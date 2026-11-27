@@ -737,12 +737,14 @@ so it was not sent in it.
 
 Every turn carries a tag that says what a condensing step may do with it:
 
-- `"pinned"`: always sent whole and never condensed. Your turns get it by
-  default, since they carry the requirements and instructions, and the system
-  prompt always has it.
-- `"verbatim"`: never reworded, and left out only as a whole. Replies get it
-  by default, since a later turn may rely on the figures, quotes and IDs they
-  hold.
+- `"pinned"`: never masked or summarised. Your turns get it by default,
+  since they carry the requirements and instructions, and the system prompt
+  always has it. A [restart](#restart) carries only your own pinned turns,
+  within `restart_chars`, and names the rest by id.
+- `"verbatim"`: not reworded, and masked only as a whole. A summariser
+  rewords it only when you add `"verbatim"` to `summary_tags`. Replies get
+  it by default, since a later turn may rely on the figures, quotes and IDs
+  they hold.
 - `"refetchable"`: content you could supply again, such as a tool's output or
   an excerpt of a document. The first candidate for condensing.
 
@@ -1416,8 +1418,9 @@ example above.
 **What they control.** The tag of each turn of a conversation: `tag` of
 `hr_say()` for your turn (`"pinned"`), `reply_tag` for the reply
 (`"verbatim"`), and `tag` of `hr_add_turn()` for a turn you add without
-sending (`"refetchable"`). A pinned turn is never condensed, a verbatim turn
-is never reworded, and a refetchable turn is the first to go. The tags change
+sending (`"refetchable"`). A pinned turn is never masked or summarised, a
+verbatim turn is reworded only by a summariser you allow with `summary_tags`,
+and a refetchable turn is the first to go. The tags change
 what is sent only when `condense` is not `"none"` (see [Masking](#set-masking)
 and [Summaries](#set-summary)).
 

@@ -146,8 +146,8 @@ summary may stand for, a whole number of 1 or more.}
 first, with \code{id} (0 for the system prompt, then 1, 2, ... in the order
 the turns were added), \code{role}, \code{origin}, \code{tag}, \code{tokens} (counted with
 the session's tokenizer for the conversation's model), \code{sent} (whether
-the turn was in the last request that went out, whole, as a stub or in
-a summary), \code{masked} (whether it is masked, so the next request carries
+the turn was in the last request that went out, whole, as a stub, in a
+summary, or quoted in a restart message, whole or cut), \code{masked} (whether it is masked, so the next request carries
 its stub), \code{summarised} (whether a summary stands for it in the next
 request) and \code{text} (the stored text, never the stub or the summary).
 }
@@ -167,11 +167,14 @@ turns".
 \details{
 Every turn carries a tag that says what a condensing step may do to it:
 \describe{
-\item{\code{"pinned"}}{Always sent whole and never condensed. The default
-for the user's turns, which carry the requirements and instructions.
-The system prompt is always pinned.}
-\item{\code{"verbatim"}}{Never reworded. A condensing step may leave it out
-only as a whole. The default for the model's replies, which carry the
+\item{\code{"pinned"}}{Never masked or summarised. The default for the
+user's turns, which carry the requirements and instructions. The
+system prompt is always pinned. A restart (\code{\link[=hr_restart]{hr_restart()}}) carries
+only the user's own pinned turns, newest first within
+\code{restart_chars}, and names the rest by id.}
+\item{\code{"verbatim"}}{Not reworded, except by a summariser when
+\code{summary_tags} includes \code{"verbatim"}. Masking leaves it out only as
+a whole. The default for the model's replies, which carry the
 figures, quotes and IDs a later turn may rely on.}
 \item{\code{"refetchable"}}{Content you could supply again, such as tool
 output or a document excerpt. The first candidate for condensing.

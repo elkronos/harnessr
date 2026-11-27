@@ -47,11 +47,14 @@
 #'
 #' Every turn carries a tag that says what a condensing step may do to it:
 #' \describe{
-#'   \item{`"pinned"`}{Always sent whole and never condensed. The default
-#'     for the user's turns, which carry the requirements and instructions.
-#'     The system prompt is always pinned.}
-#'   \item{`"verbatim"`}{Never reworded. A condensing step may leave it out
-#'     only as a whole. The default for the model's replies, which carry the
+#'   \item{`"pinned"`}{Never masked or summarised. The default for the
+#'     user's turns, which carry the requirements and instructions. The
+#'     system prompt is always pinned. A restart ([hr_restart()]) carries
+#'     only the user's own pinned turns, newest first within
+#'     `restart_chars`, and names the rest by id.}
+#'   \item{`"verbatim"`}{Not reworded, except by a summariser when
+#'     `summary_tags` includes `"verbatim"`. Masking leaves it out only as
+#'     a whole. The default for the model's replies, which carry the
 #'     figures, quotes and IDs a later turn may rely on.}
 #'   \item{`"refetchable"`}{Content you could supply again, such as tool
 #'     output or a document excerpt. The first candidate for condensing.
@@ -307,8 +310,8 @@
 #'   first, with `id` (0 for the system prompt, then 1, 2, ... in the order
 #'   the turns were added), `role`, `origin`, `tag`, `tokens` (counted with
 #'   the session's tokenizer for the conversation's model), `sent` (whether
-#'   the turn was in the last request that went out, whole, as a stub or in
-#'   a summary), `masked` (whether it is masked, so the next request carries
+#'   the turn was in the last request that went out, whole, as a stub, in a
+#'   summary, or quoted in a restart message, whole or cut), `masked` (whether it is masked, so the next request carries
 #'   its stub), `summarised` (whether a summary stands for it in the next
 #'   request) and `text` (the stored text, never the stub or the summary).
 #' @seealso [hr_say()], [hr_add_turn()], [hr_turn()], [hr_unmask()],
