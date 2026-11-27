@@ -329,8 +329,8 @@ conv_ledger_block <- function(conv, locked = FALSE) {
 }
 
 #' The ledger block put into a packed request, as one user message just
-#' before the newest turn. Earlier requests' blocks are not kept, so the
-#' messages before it are the previous request's history, unchanged.
+#' before the newest turn. Earlier requests' blocks are not kept, so a
+#' prompt cache matches only up to where the previous request put its block.
 #' @noRd
 conv_ledger_insert <- function(messages, block) {
   if (is.null(block)) return(messages)

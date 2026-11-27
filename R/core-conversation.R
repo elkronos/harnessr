@@ -196,8 +196,10 @@
 #' each item's id, text, turns, reason and rejected option. Superseded and
 #' dropped items are left out of it, not annotated. A ledger with no active
 #' item and no open question sends nothing. The ledger is not a turn: the
-#' history never stores it, so the messages before it are the history the
-#' previous request sent and a provider's prompt cache matches up to it.
+#' history never stores it, and a request leaves out the copy the previous
+#' request carried. A provider's prompt cache therefore matches only up to
+#' where the previous request put the ledger, so the previous user turn, its
+#' reply and the ledger are billed uncached on each request.
 #' Under masking its tokens count toward the trigger and the keep share,
 #' and it is never masked.
 #'

@@ -55,8 +55,9 @@
   it one delta at a time; a superseded item is marked, names its
   replacement and is kept. `hr_ledger()` returns the items or the log of
   changes. Each request carries the active items and open questions as one
-  message just before the new user turn, so the messages before it keep
-  matching the prompt cache; under masking its tokens count toward the
+  message just before the new user turn and leaves out the previous
+  request's copy, so the prompt cache matches only up to where the previous
+  request put the ledger; under masking its tokens count toward the
   trigger. Each change is a `"conversation.ledger"` step in the trace.
 * **`hr_ledger_propose()` asks the model for ledger changes; code decides.**
   The model replies with deltas in a fixed JSON form, and each is checked

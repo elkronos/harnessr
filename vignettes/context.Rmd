@@ -933,10 +933,13 @@ helps, so a superseded item is replaced in the request, not annotated. It stays 
 hr_ledger(deal, "deltas")[, c("seq", "by", "op", "id", "new_id", "applied")]
 ```
 
-The ledger is not a turn, and the history never stores it. The messages
-before it are the ones the previous request sent, so a provider's prompt
-cache still matches up to it. Under masking its tokens count toward the
-trigger, and it is never masked.
+The ledger is not a turn, and the history never stores it. Each request
+carries it once, just before your newest turn, and leaves out the copy the
+previous request carried. A provider's prompt cache therefore matches only up
+to where the previous request put the ledger: your previous turn, its reply
+and the ledger are billed uncached on every request. With a ledger on, a
+request no longer starts with the messages of the one before it. Under
+masking its tokens count toward the trigger, and it is never masked.
 
 #### The model proposes; code decides
 
@@ -1202,7 +1205,7 @@ to the end is billed mostly at the cached rate.
 | `"none"` | none | the whole history, growing each turn | matches, since each request extends the one before |
 | `"mask"` | none | a stub of a few tokens in place of each masked turn | breaks once per mask or unmask |
 | `"summary"` | one per segment, at the summariser's price, cached so a segment is summarised once | one summary per segment | breaks once per new or dropped summary |
-| ledger | none; one per turn with `ledger_propose = TRUE` | the active items, just before your turn | matches up to the ledger |
+| ledger | none; one per turn with `ledger_propose = TRUE` | the active items, just before your turn | matches up to where the previous request put the ledger, so the previous turn, its reply and the ledger are uncached |
 | restart | none | the restart message in place of the turns it covers | breaks once per restart |
 
 The trace holds the figures for your own run: `as.data.frame(conv$trace)`
