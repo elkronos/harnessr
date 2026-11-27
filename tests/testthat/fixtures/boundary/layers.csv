@@ -246,6 +246,7 @@
 "dialogue_has","core","function"
 "dialogue_options","core","function"
 "dialogue_play","core","function"
+"dialogue_summary_steps","core","function"
 "dialogue_value","core","function"
 "discordant_shares","core","function"
 "draw_duplicate","core","function"

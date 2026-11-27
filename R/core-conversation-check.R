@@ -108,10 +108,15 @@
 #' Each arm builds its conversation with the run's client and trace
 #' (`ctx$client` and `ctx$trace`; see [hr_arm()]), so every request, the
 #' summariser's included, is held to the benchmark's governor, sent at the
-#' run's draw and priced in the run's `usd`. A request that fails ends the
-#' run with that failed result, which is scored as an error. The warning of
-#' class `hr_pins_overflow` that a history still over the budget raises is
-#' muffled inside the arms: the check sets a small budget on purpose.
+#' run's draw and priced in the run's `usd`. A request of the dialogue that
+#' fails ends the run with that failed result, which is scored as an error.
+#' A summary request that fails does not: the conversation goes on
+#' unsummarised, as [hr_conversation()] does, so a summary arm whose
+#' summariser always fails scores like the ceiling. The `summaries` and
+#' `summaries_failed` columns of `hr_dialogue_summary()` show it. The
+#' warning of class `hr_pins_overflow` that a history still over the budget
+#' raises is muffled inside the arms: the check sets a small budget on
+#' purpose.
 #'
 #' @param n_facts Facts per dialogue, 2 to 10.
 #' @param n_lures How many of the facts get a lure, 0 to `n_facts - 1`.
@@ -164,7 +169,10 @@
 #'   (the share of runs on the requirement item whose reply holds the code),
 #'   `tokens_in` and `usd` (the mean input tokens and dollars of a run, every
 #'   request of the replayed dialogue and the summariser's included; `usd` is
-#'   `NA` when a model has no price) and `runs`.
+#'   `NA` when a model has no price), `summaries` and `summaries_failed`
+#'   (the mean number of summaries a run made and of summary requests that
+#'   gave none, read from the run traces in `attr(bench, "traces")`; `NA`
+#'   when those are gone; 0 for an arm that does not summarise) and `runs`.
 #' @seealso [hr_conversation()], [hr_benchmark()], [hr_script_client()],
 #'   `vignette("context")`
 #' @family harness
@@ -490,6 +498,22 @@ print.hr_dialogue_check <- function(x, ...) {
   invisible(x)
 }
 
+#' How many summaries each run of a benchmark made, and how many summary
+#' requests failed, read from the run traces. NA when the traces are gone.
+#' @noRd
+dialogue_summary_steps <- function(b, traces) {
+  count <- function(label) {
+    vapply(seq_len(nrow(b)), function(i) {
+      id <- if (is.null(b$ledger_id)) NA_character_ else b$ledger_id[i]
+      tr <- if (is.na(id) || is.null(traces)) NULL else traces[[id]]
+      if (is.null(tr)) return(NA_real_)
+      as.numeric(sum(vapply(tr$steps, function(s) identical(s$label, label), logical(1))))
+    }, numeric(1))
+  }
+  data.frame(summaries = count("conversation.summary"),
+             summaries_failed = count("conversation.summary_failed"))
+}
+
 #' @rdname hr_dialogue_check
 #' @export
 hr_dialogue_summary <- function(check, bench) {
@@ -500,8 +524,10 @@ hr_dialogue_summary <- function(check, bench) {
   if (!is.data.frame(bench) || !all(need %in% names(bench))) {
     gr_abort("`bench` must be an hr_benchmark() result.", class = "gr_bad_setting")
   }
-  b <- merge(as.data.frame(bench)[, need], check$items[, c("item", "kind", "source")],
-             by = "item")
+  b <- as.data.frame(bench)
+  steps <- dialogue_summary_steps(b, attr(bench, "traces"))
+  b <- cbind(b[, need], steps)
+  b <- merge(b, check$items[, c("item", "kind", "source")], by = "item")
   if (!nrow(b)) gr_abort("`bench` holds none of the check's items.", class = "gr_bad_setting")
   b$holds <- grepl("^answer", b$outcome)
   b$lured <- grepl("lure", b$outcome)
@@ -519,6 +545,8 @@ hr_dialogue_summary <- function(check, bench) {
                requirement_kept = rate(s$holds[s$kind == "requirement"]),
                tokens_in = mean(s$tokens_in),
                usd = mean(s$usd),
+               summaries = mean(s$summaries),
+               summaries_failed = mean(s$summaries_failed),
                runs = nrow(s), stringsAsFactors = FALSE)
   }))
   rownames(out) <- NULL

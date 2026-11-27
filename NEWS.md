@@ -121,7 +121,8 @@
   such as `summary_client`, `summary_model` or `summary_tags`, reach every
   arm. `hr_dialogue_summary()` gives fact recall, recall of the values only
   a report stated, lure intrusion, correction uptake, whether the rule was
-  kept, and the input tokens and dollars of a run. It runs offline against
+  kept, the input tokens and dollars of a run, and the summaries a run made
+  and the summary requests that failed. It runs offline against
   `hr_script_client()` or `hr_mock_client()`; `dev/run-dialogue-check.R` in
   the repository runs it against a real model with your key and writes the
   report to a folder you choose. `vignette("context")` walks through it and

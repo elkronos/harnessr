@@ -1287,6 +1287,10 @@ carries them. `lure_rate` counts replies that took the annexe's value,
 `correction_won` those that gave the corrected value and not the old one, and
 `requirement_kept` those that still carried the project code. `tokens_in` is
 what one replayed dialogue sent, the summariser's requests included.
+`summaries` counts the summaries a run made and `summaries_failed` the
+summary requests that gave none. A failed summary does not fail the run, so a
+summary arm whose summariser always fails scores like the ceiling; check
+these two columns before you read its recall.
 
 The scorer folds case, spaces and thousands separators and looks for each
 value as a whole number, so "41.3" is not found in "141.3". No model judges a

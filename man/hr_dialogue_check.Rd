@@ -91,7 +91,10 @@ share of runs on correction items that are right), \code{requirement_kept}
 (the share of runs on the requirement item whose reply holds the code),
 \code{tokens_in} and \code{usd} (the mean input tokens and dollars of a run, every
 request of the replayed dialogue and the summariser's included; \code{usd} is
-\code{NA} when a model has no price) and \code{runs}.
+\code{NA} when a model has no price), \code{summaries} and \code{summaries_failed}
+(the mean number of summaries a run made and of summary requests that
+gave none, read from the run traces in \code{attr(bench, "traces")}; \code{NA}
+when those are gone; 0 for an arm that does not summarise) and \code{runs}.
 }
 \description{
 Builds a benchmark for \code{\link[=hr_benchmark]{hr_benchmark()}} that plays one scripted dialogue
@@ -147,10 +150,15 @@ reply.
 Each arm builds its conversation with the run's client and trace
 (\code{ctx$client} and \code{ctx$trace}; see \code{\link[=hr_arm]{hr_arm()}}), so every request, the
 summariser's included, is held to the benchmark's governor, sent at the
-run's draw and priced in the run's \code{usd}. A request that fails ends the
-run with that failed result, which is scored as an error. The warning of
-class \code{hr_pins_overflow} that a history still over the budget raises is
-muffled inside the arms: the check sets a small budget on purpose.
+run's draw and priced in the run's \code{usd}. A request of the dialogue that
+fails ends the run with that failed result, which is scored as an error.
+A summary request that fails does not: the conversation goes on
+unsummarised, as \code{\link[=hr_conversation]{hr_conversation()}} does, so a summary arm whose
+summariser always fails scores like the ceiling. The \code{summaries} and
+\code{summaries_failed} columns of \code{hr_dialogue_summary()} show it. The
+warning of class \code{hr_pins_overflow} that a history still over the budget
+raises is muffled inside the arms: the check sets a small budget on
+purpose.
 }
 \examples{
 chk <- hr_dialogue_check(n_facts = 4, n_lures = 1)

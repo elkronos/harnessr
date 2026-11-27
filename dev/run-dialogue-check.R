@@ -40,7 +40,8 @@
 #
 # It writes into <out>/<date-time>/:
 #   summary.csv  hr_dialogue_summary(): recall, lure intrusion, correction
-#                uptake, the rule, tokens and dollars per arm
+#                uptake, the rule, tokens and dollars per arm, and the
+#                summaries made and failed
 #   bench.csv    one row per run, without the traces
 #   bench.rds    the hr_benchmark() result, traces included
 #   items.csv    the planted items

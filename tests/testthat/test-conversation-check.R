@@ -207,7 +207,9 @@ test_that("the summary reports recall, lure intrusion, correction uptake and the
   expect_identical(s$arm, names(chk$arms))
   expect_identical(names(s), c("arm", "fact_recall", "tool_recall", "lure_rate",
                                "correction_won", "requirement_kept", "tokens_in", "usd",
-                               "runs"))
+                               "summaries", "summaries_failed", "runs"))
+  expect_identical(s$summaries_failed, rep(0, 5))
+  expect_identical(s$summaries[s$arm %in% c("none", "mask", "restart")], c(0, 0, 0))
   none <- s[s$arm == "none", ]
   expect_identical(c(none$fact_recall, none$tool_recall, none$lure_rate, none$correction_won,
                      none$requirement_kept), c(1, 1, 0, 1, 1))
@@ -230,6 +232,30 @@ test_that("the summary reports recall, lure intrusion, correction uptake and the
   forgot <- hr_mock_client(function(messages, params) "Noted.")
   fs <- hr_dialogue_summary(chk, dc_bench(chk, forgot, arms = chk$arms["none"]))
   expect_identical(c(fs$fact_recall, fs$requirement_kept), c(0, 0))
+})
+
+test_that("the summary shows a summary arm whose summariser always fails", {
+  broken <- hr_script_client(rep(list(list(status = 500)), 200), on_mismatch = "collect")
+  chk <- hr_dialogue_check(n_facts = 4, n_lures = 1, summary_client = broken,
+                           modes = c("none", "summary"))
+  s <- hr_dialogue_summary(chk, dc_bench(chk, dc_reader()))
+  # The failed summaries leave the arm scoring like the ceiling; the
+  # columns say no summary was made.
+  expect_identical(s$fact_recall[1], s$fact_recall[2])
+  expect_identical(s$summaries, c(0, 0))
+  expect_identical(s$summaries_failed[1], 0)
+  expect_gt(s$summaries_failed[2], 0)
+  # A summariser that works makes summaries.
+  writer <- hr_mock_client(function(messages, params) "[turn 2] A site report.")
+  ok <- hr_dialogue_check(n_facts = 4, n_lures = 1, summary_client = writer,
+                          modes = "summary")
+  s2 <- hr_dialogue_summary(ok, dc_bench(ok, dc_reader()))
+  expect_gt(s2$summaries, 0)
+  expect_identical(s2$summaries_failed, 0)
+  # Without the run traces the columns are NA.
+  bench <- dc_bench(ok, dc_reader())
+  attr(bench, "traces") <- NULL
+  expect_true(is.na(hr_dialogue_summary(ok, bench)$summaries))
 })
 
 test_that("a scripted client sees what each arm sends", {
