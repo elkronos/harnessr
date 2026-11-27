@@ -157,6 +157,13 @@
   hr_conversation.ledger_propose = ev_untested(paste0(
     "Off, so the ledger costs no extra request and you write it; model-controlled ",
     "condensing is weak in the studies the plan cites (Sculptor; Verma 2026); not compared.")),
+  hr_conversation.restart_trigger = ev_untested(paste0(
+    "Off, so a conversation restarts only when you call hr_restart(); joining the ",
+    "requirements in one message rests on one study (Laban et al. 2026), not compared in ",
+    "harnessr.")),
+  hr_conversation.restart_chars = ev_untested(paste0(
+    "8,000 characters, about 2,000 tokens of the user's own words; a choice, not ",
+    "measured.")),
   hr_say.tag = ev_untested(paste0(
     "Pinned, so the requirements a user states are never condensed; the plan's rule from one ",
     "study each (Laban et al. 2026, Chen 2026), not compared in harnessr.")),
@@ -291,6 +298,8 @@
   conversation.budget = "context#set-masking",
   conversation.ledger = "context#set-ledger",
   conversation.ledger_propose = "context#set-ledger",
+  conversation.restart_trigger = "context#set-restart",
+  conversation.restart_chars = "context#set-restart",
   options.max_cost_usd = "runs#set-limits", options.max_calls = "runs#set-limits",
   options.max_tokens_total = "runs#set-limits", options.max_output_tokens = "runs#set-limits",
   options.allowed_models = "runs#set-limits", options.allow_unpriced = "models#set-unpriced",
