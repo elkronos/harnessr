@@ -221,6 +221,9 @@ str(peek$calls()[[1]]$params)
 `params`, `result` and `label`, so a test can check the exact prompts your code
 sent. `$reset()` empties the list and starts a `mode` sequence again. The
 handler may return a string or a `gr_result`, as a backend handler can (below).
+To test several requests in a row, `hr_script_client()` gives each request the
+next reply of a script and checks it against what that turn expects;
+"Masking old turns" in `vignette("context")` uses it on a conversation.
 
 A mock is for tests and practice, and it sends nothing off the machine. Its
 calls cost nothing unless you give its model a price, as [the trace](#trace)

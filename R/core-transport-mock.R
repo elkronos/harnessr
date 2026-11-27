@@ -56,7 +56,8 @@
 #' @return An object of class `gr_client`, with `$calls()`, `$embeds()` and
 #'   `$reset()`.
 #' @seealso [hr_client()], [hr_call()], [gr_result], [gr_example()] for a
-#'   document to run against
+#'   document to run against, [hr_script_client()] for a script of replies
+#'   checked request by request
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(messages, params) "mock answer")
