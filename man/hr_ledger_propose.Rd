@@ -52,11 +52,12 @@ item marked locked. Reply {"deltas": []} when nothing changed.}
 A delta is rejected, and recorded with the reason, when it cites no turn
 or a turn the conversation does not have, names an item that does not
 exist or is already superseded, touches an item you locked, sets a status
-its op may not set, or changes a pinned requirement without the user's
-later word. A pinned requirement is an item that rests on a pinned turn
-you wrote. The model may change its text or status, or supersede it, only
-with a delta that cites a turn of yours newer than every turn the item
-rests on: the turn where you changed the requirement.
+its op may not set, or changes a pinned requirement. A pinned requirement
+is an item that rests on a pinned turn you wrote. The model may cite more
+turns for it or give a reason, but may not change its text or status or
+supersede it, even when it cites a later turn of yours: code cannot tell
+whether that turn changes the requirement. When you change a requirement,
+change the item with \code{\link[=hr_ledger_edit]{hr_ledger_edit()}} or \code{\link[=hr_ledger_supersede]{hr_ledger_supersede()}}.
 
 A request that is refused or fails, or a reply that is not the JSON
 asked for, changes nothing. It is recorded as one rejected row with op

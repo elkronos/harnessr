@@ -208,16 +208,16 @@ test_that("an op outside the schema rejects the whole reply, and a parsed one is
                    "the op is not add, edit or supersede")
 })
 
-test_that("a proposal may not touch a locked item or change a pinned requirement without the user", {
+test_that("a proposal may not touch a locked item or change a pinned requirement", {
   first <- deltas_json(list(op = "add", text = "Use euros.", turns = 1))
   second <- deltas_json(
-    # The reply is not the user's later word.
     list(op = "edit", id = 1, status = "dropped", turns = 2),
     list(op = "supersede", id = 1, text = "Use dollars.", turns = 1),
     list(op = "edit", id = 2, text = "Keep the table short.", turns = 4),
     # Adding a citation changes neither text nor status, so it is allowed.
     list(op = "edit", id = 1, turns = 2, reason = "The user asked for it."),
-    # Turn 3 is the user's later word.
+    # Turn 3 is a later turn of the user's, but code cannot tell whether it
+    # changes the requirement, so the model may not act on it.
     list(op = "supersede", id = 1, text = "Use dollars.", turns = 3))
   cl <- hr_script_client(list(
     "Noted.", first, "Noted, dollars.",
@@ -231,20 +231,36 @@ test_that("a proposal may not touch a locked item or change a pinned requirement
   hr_ledger_add(conv, "Keep tables short.", turns = 1, lock = TRUE)
   hr_say(conv, "Actually, use dollars.")
   got <- hr_ledger_propose(conv)
-  expect_identical(got$applied, c(FALSE, FALSE, FALSE, TRUE, TRUE))
-  expect_identical(got$why[1:3], c(
-    paste0("item 1 is a pinned requirement; only a user turn newer than turn 1 can change ",
-           "it, and the delta cites none"),
-    paste0("item 1 is a pinned requirement; only a user turn newer than turn 1 can change ",
-           "it, and the delta cites none"),
-    "item 2 is locked by the caller"))
+  expect_identical(got$applied, c(FALSE, FALSE, FALSE, TRUE, FALSE))
+  pinned <- paste0("item 1 is a pinned requirement; a proposal may not change its text or ",
+                   "status or supersede it")
+  expect_identical(got$why[c(1:3, 5)], c(pinned, pinned, "item 2 is locked by the caller",
+                                         pinned))
   items <- hr_ledger(conv)
-  expect_identical(items$status, c("superseded", "active", "active"))
-  expect_identical(items$text[2:3], c("Keep tables short.", "Use dollars."))
+  expect_identical(items$status, c("active", "active"))
+  expect_identical(items$text, c("Use euros.", "Keep tables short."))
   expect_identical(items$turns[[1]], 1:2)
   # The caller may still change what the model may not.
   hr_ledger_edit(conv, 2, text = "Keep every table under ten rows.")
   expect_identical(hr_ledger(conv)$text[2], "Keep every table under ten rows.")
+  hr_ledger_supersede(conv, 1, "Use dollars.", turns = 3)
+  expect_identical(hr_ledger(conv)$status, c("superseded", "active", "active"))
+})
+
+test_that("a later user turn that says nothing of a requirement does not let a proposal drop it", {
+  drop <- deltas_json(list(op = "edit", id = 1, status = "dropped", turns = 3),
+                      list(op = "edit", id = 1, text = "Report in dollars.", turns = 3))
+  cl <- hr_script_client(list("Noted.", "Revenue was 4.2 million.", drop))
+  conv <- hr_conversation(cl, ledger = TRUE)
+  hr_say(conv, "Report every figure in euros.")
+  hr_ledger_add(conv, "Report every figure in euros.", turns = 1)
+  hr_say(conv, "What was revenue?")
+  got <- hr_ledger_propose(conv)
+  expect_identical(got$applied, c(FALSE, FALSE))
+  expect_match(got$why, "pinned requirement", fixed = TRUE)
+  items <- hr_ledger(conv)
+  expect_identical(items$status, "active")
+  expect_identical(items$text, "Report every figure in euros.")
 })
 
 test_that("a refetchable or tool turn does not stand for the user's word", {

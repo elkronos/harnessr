@@ -127,8 +127,8 @@ conv_ledger_pinned <- function(conv, item) {
 }
 
 #' Why a delta cannot be applied, or NULL when it can. `by` is "caller" or
-#' "model": the model may not touch a locked item, and may change a pinned
-#' requirement only by citing a user turn newer than every turn it rests on.
+#' "model": the model may not touch a locked item, and may not change the
+#' text or status of a pinned requirement or supersede it.
 #' @noRd
 conv_ledger_check <- function(conv, d, by) {
   if (!is.character(d$op) || length(d$op) != 1L || is.na(d$op) || !d$op %in% .hr_ledger_ops) {
@@ -176,15 +176,11 @@ conv_ledger_check <- function(conv, d, by) {
     }
     changes <- TRUE
   }
+  # Code cannot tell whether a turn the model cites changes the requirement,
+  # so only the caller may change one.
   if (by == "model" && changes && conv_ledger_pinned(conv, it)) {
-    newest <- max(it$turns)
-    newer_user <- vapply(conv$turns, function(t) {
-      t$id %in% d$turns && t$id > newest && identical(t$origin, "user")
-    }, logical(1))
-    if (!any(newer_user)) {
-      return(sprintf(paste0("item %d is a pinned requirement; only a user turn newer than ",
-                            "turn %d can change it, and the delta cites none"), it$id, newest))
-    }
+    return(sprintf(paste0("item %d is a pinned requirement; a proposal may not change its ",
+                          "text or status or supersede it"), it$id))
   }
   NULL
 }
@@ -582,11 +578,12 @@ hr_ledger_supersede <- function(conv, id, text, turns, status = "active", reason
 #' A delta is rejected, and recorded with the reason, when it cites no turn
 #' or a turn the conversation does not have, names an item that does not
 #' exist or is already superseded, touches an item you locked, sets a status
-#' its op may not set, or changes a pinned requirement without the user's
-#' later word. A pinned requirement is an item that rests on a pinned turn
-#' you wrote. The model may change its text or status, or supersede it, only
-#' with a delta that cites a turn of yours newer than every turn the item
-#' rests on: the turn where you changed the requirement.
+#' its op may not set, or changes a pinned requirement. A pinned requirement
+#' is an item that rests on a pinned turn you wrote. The model may cite more
+#' turns for it or give a reason, but may not change its text or status or
+#' supersede it, even when it cites a later turn of yours: code cannot tell
+#' whether that turn changes the requirement. When you change a requirement,
+#' change the item with [hr_ledger_edit()] or [hr_ledger_supersede()].
 #'
 #' A request that is refused or fails, or a reply that is not the JSON
 #' asked for, changes nothing. It is recorded as one rejected row with op

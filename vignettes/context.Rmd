@@ -946,10 +946,12 @@ proposal. `ledger_propose = TRUE` makes `hr_say()` do this after every
 reply. Code checks each delta before it applies any. A delta is rejected,
 and recorded with the reason, when it cites no turn or a turn that does not
 exist, names an item that does not exist or is already superseded, touches
-an item you locked, or changes a pinned requirement without your later
-word. A pinned requirement is an item that rests on a pinned turn you wrote;
-the model may change it only with a delta that cites a turn of yours newer
-than every turn the item rests on.
+an item you locked, or changes a pinned requirement. A pinned requirement is
+an item that rests on a pinned turn you wrote. The model may cite more turns
+for it, but may not change its text or status or supersede it, even when it
+cites a later turn of yours: code cannot tell whether that turn changes the
+requirement. When you change one, change the item yourself with
+`hr_ledger_edit()` or `hr_ledger_supersede()`.
 
 ```{r}
 propose <- function(...) {
@@ -977,9 +979,10 @@ proposed[, c("by", "op", "id", "applied")]
 proposed$why[!proposed$applied]
 ```
 
-The second proposal cited turn 4, a reply, to swap euros for dollars, and
-tried to change the table rule you locked. Code rejected both, and the
-ledger kept your words. A proposal whose reply is not the JSON asked for,
+The second proposal tried to swap euros for dollars, citing turn 4, a reply,
+and to change the table rule you locked. Code rejected both, and the ledger
+kept your words. It would have rejected the swap had it cited your turn 3 as
+well. A proposal whose reply is not the JSON asked for,
 or whose request fails or is refused, changes nothing; the next proposal
 shows the same turns again.
 

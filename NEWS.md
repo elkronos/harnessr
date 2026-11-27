@@ -62,7 +62,8 @@
   The model replies with deltas in a fixed JSON form, and each is checked
   before it applies: it must cite turns the conversation has, name an item
   that exists and is not superseded, leave items you locked alone, and
-  change a pinned requirement only by citing a newer turn of yours.
+  leave the text and status of a pinned requirement alone: only you change
+  one, with `hr_ledger_edit()` or `hr_ledger_supersede()`.
   Rejected deltas are recorded with the reason. `ledger_propose = TRUE`
   makes `hr_say()` call it after each reply, one more request per turn.
 * **`hr_restart()` starts a conversation over from one message.** From the
