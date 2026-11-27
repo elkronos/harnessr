@@ -107,6 +107,23 @@
   between changes; each is a `"conversation.summary"` step.
   `hr_unmask()`, or naming a turn, drops the summary that holds it, and a
   restart drops the summaries of the turns it covers.
+* **`hr_dialogue_check()` measures what each way of condensing a
+  conversation loses.** It builds arms for `hr_benchmark()` that play one
+  scripted dialogue under `"none"` (the ceiling), `"mask"`, `"summary"`,
+  `"mask_then_summary"` and a restart, each with a budget of `budget_share`
+  (0.6) of the dialogue's own tokens. The dialogue plants a rule in the
+  first turn, facts in a tool's site reports and in your own turns, lures
+  for near-namesakes, and a value your last turn corrects; each item
+  replays it and asks about one planted value. The scorer finds values by
+  normalised match, with no judge. Other arguments of `hr_conversation()`,
+  such as `summary_client`, `summary_model` or `summary_tags`, reach every
+  arm. `hr_dialogue_summary()` gives fact recall, recall of the values only
+  a report stated, lure intrusion, correction uptake, whether the rule was
+  kept, and the input tokens and dollars of a run. It runs offline against
+  `hr_script_client()` or `hr_mock_client()`; `dev/run-dialogue-check.R` in
+  the repository runs it against a real model with your key and writes the
+  report to a folder you choose. `vignette("context")` walks through it and
+  what each mode costs.
 * `gr_settings_table()` gains a `"conversation"` stage with the arguments of
   the three functions, the masking settings, the ledger settings, the
   restart settings and the summary settings, each default listed as

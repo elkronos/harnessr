@@ -140,6 +140,8 @@ which is why they are core.
 |---|---|---|
 | `hr_add_turn()` | test-conversation.R | Adds a turn to any conversation without sending it, such as a tool's output. |
 | `hr_conversation()` | test-conversation.R | Keeps the turns of a chat with any client, under one trace and one governor. |
+| `hr_dialogue_check()` | test-conversation-check.R | Builds benchmark arms that play one scripted dialogue under each way of condensing a conversation, with any client. |
+| `hr_dialogue_summary()` | test-conversation-check.R | Reads recall, lure intrusion, correction uptake and cost per arm from a dialogue check's benchmark. |
 | `hr_ledger()` | test-conversation-ledger.R | Returns the decisions ledger of any conversation, items or the log of changes. |
 | `hr_ledger_add()` | test-conversation-ledger.R | Adds an item to any conversation's ledger, citing the turns it rests on. |
 | `hr_ledger_edit()` | test-conversation-ledger.R | Changes an item of any conversation's ledger in place. |

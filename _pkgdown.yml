@@ -107,8 +107,8 @@ reference:
     How much room a prompt has, fitting its pieces into that room, cutting
     one piece, and a conversation that keeps its history, masks or
     summarises old turns, keeps a ledger of its decisions and restarts from
-    one message, with a scripted offline client to test it. See
-    `vignette("context")`.
+    one message, with a scripted offline client to test it and a check of
+    what each way of condensing loses. See `vignette("context")`.
   contents:
   - hr_budget
   - hr_context_fit
@@ -125,6 +125,7 @@ reference:
   - hr_ledger_propose
   - hr_restart
   - hr_script_client
+  - hr_dialogue_check
 
 - subtitle: Effort
   desc: >
