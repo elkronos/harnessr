@@ -856,8 +856,8 @@ logs$expect_failures()
 ```
 
 With `on_mismatch = "collect"`, a broken expectation is recorded and the
-reply goes out as scripted. Sent the third request again, a turn that
-expects Monday's log to stay out finds it in message 2:
+reply goes out as scripted. Send the third request again to a turn that
+expects Monday's log to stay out, and it finds the log in message 2:
 
 ```{r}
 check <- hr_script_client(list(list(absent = "Monday build log:")),
@@ -899,9 +899,9 @@ in a later version.
 
 Four options decide how much room `hr_budget()` leaves for a prompt and what
 happens when a provider refuses one. Two more walkthroughs cover a
-conversation: the tags of its turns, and masking. Each walkthrough says what the setting controls, the
-signs that point to changing it, where its default came from, and how to test
-a change.
+conversation: the tags of its turns, and masking. Each walkthrough says what
+the setting controls, the signs that point to changing it, where its default
+came from, and how to test a change.
 
 ### The margin: `safety_margin` {#set-safety-margin}
 
