@@ -832,7 +832,7 @@ These turns are never masked:
 - turns whose tag is not in `mask_tags`, which holds only `"refetchable"`
   unless you add `"verbatim"`, so replies are masked only when you ask, and
   then whole;
-- the turns added since the last request went out: the reply to it, any
+- the turns added since the last request that got a reply: that reply, any
   turns you added and your new turn;
 - the newest `mask_recent` turns (4 by default);
 - a turn your new turn names, as in "turn 1".

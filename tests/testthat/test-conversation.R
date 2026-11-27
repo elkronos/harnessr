@@ -153,6 +153,32 @@ test_that("a failed request takes the user's turn out again, so a retry sends th
   expect_identical(calls[[1]]$messages, calls[[2]]$messages)
 })
 
+test_that("an error hr_call() throws takes the user's turn out again", {
+  cl <- echo_client()
+  conv <- hr_conversation(cl, system = "S.")
+  before <- as.data.frame(conv)
+  # A bad hr_call() argument is rejected after the turn is added.
+  expect_error(hr_say(conv, "Q1.", closing = "yes"))
+  expect_identical(as.data.frame(conv), before)
+  expect_length(cl$calls(), 0L)
+  hr_say(conv, "Q2.")
+  fresh_cl <- echo_client()
+  hr_say(hr_conversation(fresh_cl, system = "S."), "Q2.")
+  expect_identical(cl$calls()[[1]]$messages, fresh_cl$calls()[[1]]$messages)
+  expect_identical(as.data.frame(conv)$id, 0:2)
+
+  # A replay miss is thrown, and leaves the history as it was.
+  tr <- hr_trace()
+  hr_say(hr_conversation(echo_client(), trace = tr), "One.")
+  path <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, path)
+  offline <- hr_conversation(hr_replay_client(path))
+  expect_error(hr_say(offline, "Different."), class = "gr_replay_miss")
+  expect_identical(nrow(as.data.frame(offline)), 0L)
+  expect_true(hr_say(offline, "One.")$ok)
+  expect_identical(as.data.frame(offline)$id, 1:2)
+})
+
 test_that("a reply cut off at the output cap is kept", {
   cl <- hr_mock_client(function(messages, params) "partial", mode = "at_cap")
   conv <- hr_conversation(cl)

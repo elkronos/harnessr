@@ -67,7 +67,7 @@
 #'
 #' These turns are never masked: pinned turns (the system prompt included),
 #' turns tagged outside `mask_tags`, the turns added since the last request
-#' went out (the newest batch: the reply to it, turns added with
+#' that got a reply (the newest batch: the reply to it, turns added with
 #' [hr_add_turn()] and the user's new turn), the newest `mask_recent` turns,
 #' and any turn the new user turn names as "turn 7". A masked turn the new
 #' user turn names is sent whole again from that request on. A turn is
@@ -80,7 +80,9 @@
 #' the messages of the one before, byte for byte, and a provider's prompt
 #' cache keeps matching. Each change starts a new epoch and is recorded in
 #' the trace as a `"conversation.mask"` or `"conversation.unmask"` step,
-#' with the turns, the epoch and the tokens saved or added. A history still
+#' with the turns, the epoch and the tokens saved or added. A change a
+#' request brings counts once that request gets a reply, and its step comes
+#' after the request's own. A history still
 #' over the budget after masking raises a warning of class
 #' `hr_conversation_unfit` and is sent as it is.
 #'
@@ -125,7 +127,7 @@
 #'   default.
 #' @param mask_recent How many of the newest turns are never masked, a
 #'   whole number of 0 or more; 4 by default. The turns added since the last
-#'   request are never masked whatever its value.
+#'   reply are never masked whatever its value.
 #' @param mask_tags The tags of the turns masking may replace:
 #'   `"refetchable"` (the default), or `c("refetchable", "verbatim")` to
 #'   also leave out verbatim turns, each as a whole. Refetchable turns go
@@ -211,6 +213,9 @@ hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL
   e$turns <- list()
   e$next_id <- 1L
   e$requests <- 0L
+  # The requests that got a reply. A turn's `batch` is this count when it
+  # was added, so the newest batch is the turns added since the last reply.
+  e$replies <- 0L
   # The ids of the turns the last request that went out carried.
   e$last_sent <- integer(0)
   # How a request is built from the history: "none", the whole history, or
@@ -262,7 +267,7 @@ conversation_add <- function(conv, text, role, origin, tag, id = NULL, title = N
   }
   conv$turns[[length(conv$turns) + 1L]] <- list(
     id = as.integer(id), role = role, origin = origin, tag = tag,
-    text = mark_utf8(text), request = conv$requests, title = title, masked = FALSE,
+    text = mark_utf8(text), batch = conv$replies, title = title, masked = FALSE,
     unmasked = 0L)
   id
 }
@@ -299,9 +304,11 @@ conversation_pack <- function(conv, max_output = NULL) {
 #' request goes out under the conversation's model, trace and label, so the
 #' trace's governor, a cache and a replay apply to it as to any call.
 #'
-#' When the request fails or the governor refuses it (`ok = FALSE`), the
-#' user's turn is taken out of the history again and no reply is added, so
-#' calling `hr_say()` again with the same text sends the same request. A
+#' When the request fails or the governor refuses it (`ok = FALSE`), or
+#' [hr_call()] throws an error, the user's turn is taken out of the history
+#' again and no reply is added. The masks, the epoch and the trace steps
+#' masking would have made are left out too, so calling `hr_say()` again
+#' with the same text sends the same request. A
 #' reply cut off at the output cap has `ok = TRUE` and is kept, with
 #' `finish_reason = "length"` on the result.
 #'
@@ -345,27 +352,38 @@ hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
              class = "gr_bad_setting")
   }
   id <- conversation_add(conv, text, "user", "user", tag)
+  # Until a reply is recorded, any way out (a refusal, a failed request or
+  # an error hr_call() throws) takes the user's turn out again.
+  replied <- FALSE
+  on.exit(if (!replied) conversation_drop(conv, id), add = TRUE)
   packed <- conversation_pack(conv, list(...)[["max_output"]])
-  if (!is.na(packed$budget) && packed$tokens > packed$budget) {
-    gr_warn(sprintf(paste0("The conversation's history is %d tokens after masking, over the ",
-                           "budget of %d. Pinned turns, the newest turns and turns outside ",
-                           "`mask_tags` are never masked. The request is sent as it is."),
-                    packed$tokens, packed$budget),
-            class = "hr_conversation_unfit")
-  }
   res <- hr_call(conv$client, packed$messages, model = conv$model, trace = conv$trace,
                  label = conv$label, ...)
-  if (!isTRUE(res[["refused", exact = TRUE]])) {
+  refused <- isTRUE(res[["refused", exact = TRUE]])
+  if (!refused) {
     conv$requests <- conv$requests + 1L
     conv$last_sent <- packed$ids
     conv$last_tokens <- packed$tokens
     conv$last_budget <- packed$budget
   }
   if (isTRUE(res$ok)) {
+    # Masks, the epoch and their trace notes count only for a request that
+    # got a reply, so a retry after a failure sends the same request.
+    mask_commit(conv, packed)
+    conv$replies <- conv$replies + 1L
     conversation_add(conv, res$text, "assistant", "assistant", reply_tag)
+    replied <- TRUE
   } else {
-    conversation_drop(conv, id)
     conv$last_sent <- setdiff(conv$last_sent, id)
+  }
+  # Warned last, once the history is settled, and only for a request that
+  # went out.
+  if (!refused && !is.na(packed$budget) && packed$tokens > packed$budget) {
+    gr_warn(sprintf(paste0("The conversation's history is %d tokens after masking, over the ",
+                           "budget of %d. Pinned turns, the newest turns and turns outside ",
+                           "`mask_tags` are never masked. The request is sent as it is."),
+                    packed$tokens, packed$budget),
+            class = "hr_conversation_unfit")
   }
   res
 }

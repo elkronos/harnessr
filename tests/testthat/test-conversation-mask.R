@@ -348,3 +348,61 @@ test_that("a scripted run checks that masking keeps the requirement and drops th
   expect_identical(cl$remaining(), 0L)
   expect_identical(as.data.frame(conv)$masked[3], TRUE)
 })
+
+test_that("a retry after a failed request sends the same request under masking", {
+  n <- 0
+  cl <- hr_mock_client(function(messages, params) {
+    n <<- n + 1
+    if (n == 2) stop("HTTP 500 boom")
+    "ok"
+  })
+  conv <- hr_conversation(cl, condense = "mask", budget = 200, mask_recent = 0)
+  hr_say(conv, big_text("Pinned requirement"))
+  hr_add_turn(conv, big_text("B"), origin = "tool", title = "B log")
+  before <- as.data.frame(conv)$masked
+  bad <- suppressWarnings(hr_say(conv, "Read B."))
+  expect_false(bad$ok)
+  expect_identical(as.data.frame(conv)$masked, before)
+  good <- suppressWarnings(hr_say(conv, "Read B."))
+  expect_true(good$ok)
+  calls <- cl$calls()
+  expect_length(calls, 3L)
+  # Turn 3 was added since the last reply, so neither request masks it.
+  expect_identical(calls[[3]]$messages, calls[[2]]$messages)
+  expect_identical(contents(calls[[3]])[3], big_text("B"))
+})
+
+test_that("a refused request leaves the masks, the epoch and the trace as they were", {
+  cl <- mask_echo()
+  conv <- hr_conversation(cl, condense = "mask", budget = 130, mask_recent = 0,
+                          governor = hr_governor(max_calls = 2))
+  hr_add_turn(conv, big_text(), origin = "tool")
+  hr_say(conv, "Read.")
+  hr_say(conv, "Next.")
+  d0 <- as.data.frame(conv)
+  expect_true(d0$masked[1])
+  epoch0 <- conv$epoch
+  labels0 <- vapply(conv$trace$steps, function(s) s$label, "")
+  # Nothing went out, so nothing is reported as sent over the budget.
+  expect_no_warning(res <- hr_say(conv, "Show turn 1 please."))
+  expect_true(isTRUE(res$refused))
+  expect_identical(as.data.frame(conv), d0)
+  expect_identical(conv$epoch, epoch0)
+  labels1 <- vapply(conv$trace$steps, function(s) s$label, "")
+  expect_false(any(c("conversation.mask", "conversation.unmask") %in%
+                     labels1[-seq_along(labels0)]))
+  expect_length(mask_steps(conv, "conversation.unmask"), 0L)
+})
+
+test_that("a refused request does not use up the hold hr_unmask() set", {
+  cl <- mask_echo()
+  gov <- hr_governor(max_calls = 2)
+  conv <- hr_conversation(cl, condense = "mask", budget = 130, mask_recent = 0,
+                          governor = gov)
+  hr_add_turn(conv, big_text(), origin = "tool")
+  hr_say(conv, "Read.")
+  hr_say(conv, "Next.")
+  hr_unmask(conv, 1)
+  expect_true(isTRUE(hr_say(conv, "Again.")$refused))
+  expect_true(isTRUE(conv$turns[[1]]$hold))
+})

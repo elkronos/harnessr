@@ -31,9 +31,11 @@ request goes out under the conversation's model, trace and label, so the
 trace's governor, a cache and a replay apply to it as to any call.
 }
 \details{
-When the request fails or the governor refuses it (\code{ok = FALSE}), the
-user's turn is taken out of the history again and no reply is added, so
-calling \code{hr_say()} again with the same text sends the same request. A
+When the request fails or the governor refuses it (\code{ok = FALSE}), or
+\code{\link[=hr_call]{hr_call()}} throws an error, the user's turn is taken out of the history
+again and no reply is added. The masks, the epoch and the trace steps
+masking would have made are left out too, so calling \code{hr_say()} again
+with the same text sends the same request. A
 reply cut off at the output cap has \code{ok = TRUE} and is kept, with
 \code{finish_reason = "length"} on the result.
 }

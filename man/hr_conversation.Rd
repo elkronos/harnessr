@@ -58,7 +58,7 @@ default.}
 
 \item{mask_recent}{How many of the newest turns are never masked, a
 whole number of 0 or more; 4 by default. The turns added since the last
-request are never masked whatever its value.}
+reply are never masked whatever its value.}
 
 \item{mask_tags}{The tags of the turns masking may replace:
 \code{"refetchable"} (the default), or \code{c("refetchable", "verbatim")} to
@@ -128,7 +128,7 @@ line.
 
 These turns are never masked: pinned turns (the system prompt included),
 turns tagged outside \code{mask_tags}, the turns added since the last request
-went out (the newest batch: the reply to it, turns added with
+that got a reply (the newest batch: the reply to it, turns added with
 \code{\link[=hr_add_turn]{hr_add_turn()}} and the user's new turn), the newest \code{mask_recent} turns,
 and any turn the new user turn names as "turn 7". A masked turn the new
 user turn names is sent whole again from that request on. A turn is
@@ -141,7 +141,9 @@ the requests after it, so between those points each request starts with
 the messages of the one before, byte for byte, and a provider's prompt
 cache keeps matching. Each change starts a new epoch and is recorded in
 the trace as a \code{"conversation.mask"} or \code{"conversation.unmask"} step,
-with the turns, the epoch and the tokens saved or added. A history still
+with the turns, the epoch and the tokens saved or added. A change a
+request brings counts once that request gets a reply, and its step comes
+after the request's own. A history still
 over the budget after masking raises a warning of class
 \code{hr_conversation_unfit} and is sent as it is.
 

@@ -103,26 +103,62 @@ mask_budget <- function(conv, max_output) {
   hr_budget(conversation_model(conv), reserve_output = max_output)$input
 }
 
+#' Unmask turns `ids` in a copy of a conversation's state: `turns` and
+#' `epoch`. Returns the new turns and epoch, the ids that were masked and the
+#' trace note that records the change, or NULL when no turn was masked.
+#' @noRd
+mask_lift_state <- function(turns, epoch, ids, how, model) {
+  at <- which(vapply(turns, function(t) t$id %in% ids && isTRUE(t$masked), logical(1)))
+  if (!length(at)) return(list(turns = turns, epoch = epoch, lifted = integer(0), note = NULL))
+  for (i in at) {
+    turns[[i]]$masked <- FALSE
+    turns[[i]]$unmasked <- turns[[i]]$unmasked + 1L
+    # Sent whole in the next request at least, so unmasking it is not undone
+    # before anyone sees it.
+    turns[[i]]$hold <- TRUE
+  }
+  epoch <- epoch + 1L
+  lifted <- vapply(turns[at], function(t) t$id, integer(1))
+  added <- sum(hr_count_tokens(vapply(turns[at], function(t) t$text, character(1)),
+                               model = model))
+  list(turns = turns, epoch = epoch, lifted = lifted,
+       note = list(label = "conversation.unmask",
+                   detail = list(epoch = epoch, turns = lifted, how = how,
+                                 tokens_added = added)))
+}
+
 #' Unmask turns `ids` of `conv`, record it in the trace and start a new
 #' epoch. Returns the ids that were masked.
 #' @noRd
 mask_lift <- function(conv, ids, how) {
-  at <- which(vapply(conv$turns, function(t) t$id %in% ids && isTRUE(t$masked), logical(1)))
-  if (!length(at)) return(integer(0))
-  for (i in at) {
-    conv$turns[[i]]$masked <- FALSE
-    conv$turns[[i]]$unmasked <- conv$turns[[i]]$unmasked + 1L
-    # Sent whole in the next request at least, so unmasking it is not undone
-    # before anyone sees it.
-    conv$turns[[i]]$hold <- TRUE
+  st <- mask_lift_state(conv$turns, conv$epoch, ids, how, conversation_model(conv))
+  if (!length(st$lifted)) return(integer(0))
+  conv$turns <- st$turns
+  conv$epoch <- st$epoch
+  trace_note(conv$trace, st$note$label, st$note$detail)
+  st$lifted
+}
+
+#' Apply the changes a packed request made to the masks: the masked and
+#' unmasked marks, the epoch and the trace notes. hr_say() calls it once the
+#' request has a reply, so a request that is refused, fails or throws leaves
+#' the conversation as it was. Hold marks are cleared: the request that
+#' carried the unmasked turns whole went out.
+#' @noRd
+mask_commit <- function(conv, packed) {
+  ch <- packed$commit
+  if (is.null(ch)) return(invisible(conv))
+  ids <- vapply(conv$turns, function(t) t$id, integer(1))
+  for (t in ch$turns) {
+    i <- match(t$id, ids)
+    if (is.na(i)) next
+    conv$turns[[i]]$masked <- isTRUE(t$masked)
+    conv$turns[[i]]$unmasked <- t$unmasked
   }
-  conv$epoch <- conv$epoch + 1L
-  lifted <- vapply(conv$turns[at], function(t) t$id, integer(1))
-  added <- sum(hr_count_tokens(vapply(conv$turns[at], function(t) t$text, character(1)),
-                               model = conversation_model(conv)))
-  trace_note(conv$trace, "conversation.unmask",
-             list(epoch = conv$epoch, turns = lifted, how = how, tokens_added = added))
-  lifted
+  for (i in seq_along(conv$turns)) conv$turns[[i]]$hold <- NULL
+  conv$epoch <- ch$epoch
+  for (n in ch$notes) trace_note(conv$trace, n$label, n$detail)
+  invisible(conv)
 }
 
 #' The packed view of a conversation under condense = "mask".
@@ -131,14 +167,21 @@ mask_lift <- function(conv, ids, how) {
 #' the trigger nothing more changes; past it, the oldest turns that may be
 #' masked are replaced by stubs until the history is at or under the keep
 #' share. hr_say() reports a history still over the budget, and sends it.
+#'
+#' The conversation is not changed here. The masks, the epoch and the trace
+#' notes this request would bring are returned as `commit`, for
+#' mask_commit() to apply once the request has a reply.
 #' @noRd
 mask_pack <- function(conv, max_output = NULL) {
   m <- conv$mask
   model <- conversation_model(conv)
   turns <- conv$turns
   newest <- turns[[length(turns)]]
-  mask_lift(conv, setdiff(mask_named_ids(newest$text), newest$id), "reference")
-  turns <- conv$turns
+  named <- mask_named_ids(newest$text)
+  st <- mask_lift_state(turns, conv$epoch, setdiff(named, newest$id), "reference", model)
+  turns <- st$turns
+  epoch <- st$epoch
+  notes <- if (is.null(st$note)) list() else list(st$note)
   budget <- mask_budget(conv, max_output)
   ids <- vapply(turns, function(t) t$id, integer(1))
   full <- hr_count_tokens(vapply(turns, function(t) t$text, character(1)), model = model)
@@ -148,9 +191,11 @@ mask_pack <- function(conv, max_output = NULL) {
   view <- ifelse(masked, stub_tokens, full)
   if (sum(view) > m$trigger * budget) {
     n <- length(turns)
-    protected <- vapply(turns, function(t) t$request == conv$requests, logical(1))
+    # The newest batch: the turns added since the last request that got a
+    # reply.
+    protected <- vapply(turns, function(t) t$batch == conv$replies, logical(1))
     if (m$recent > 0L) protected[seq.int(max(1L, n - m$recent + 1L), n)] <- TRUE
-    protected[ids %in% mask_named_ids(newest$text)] <- TRUE
+    protected[ids %in% named] <- TRUE
     protected[vapply(turns, function(t) isTRUE(t$hold), logical(1))] <- TRUE
     tags <- vapply(turns, function(t) t$tag, character(1))
     ok <- !masked & !protected & tags %in% m$tags & stub_tokens < full
@@ -168,20 +213,20 @@ mask_pack <- function(conv, max_output = NULL) {
       chosen <- c(chosen, i)
     }
     if (length(chosen)) {
-      for (i in chosen) conv$turns[[i]]$masked <- TRUE
-      conv$epoch <- conv$epoch + 1L
+      for (i in chosen) turns[[i]]$masked <- TRUE
+      epoch <- epoch + 1L
       before <- sum(view) + sum(full[chosen] - stub_tokens[chosen])
-      trace_note(conv$trace, "conversation.mask", list(
-        epoch = conv$epoch, turns = ids[chosen],
+      notes[[length(notes) + 1L]] <- list(label = "conversation.mask", detail = list(
+        epoch = epoch, turns = ids[chosen],
         tokens_saved = sum(full[chosen] - stub_tokens[chosen]),
         tokens_before = before, tokens_after = sum(view), budget = budget,
         trigger = m$trigger, keep = m$keep))
     }
   }
-  for (i in seq_along(conv$turns)) conv$turns[[i]]$hold <- NULL
   list(messages = lapply(seq_along(turns), function(i) {
     list(role = turns[[i]]$role, content = if (masked[i]) stubs[i] else turns[[i]]$text)
-  }), ids = ids, tokens = as.integer(sum(view)), budget = as.integer(budget))
+  }), ids = ids, tokens = as.integer(sum(view)), budget = as.integer(budget),
+  commit = list(turns = turns, epoch = epoch, notes = notes))
 }
 
 #' Get a turn of a conversation by id

@@ -9,8 +9,9 @@
   conversation's one trace and one governor, so limits, reserves, the cache
   and replay apply to each turn. Each request sends the whole history in
   order, the list you would build by hand, with the same cache and replay
-  keys. A request that fails or is refused takes the user's turn out of the
-  history again.
+  keys. A request that fails, is refused or throws an error takes the
+  user's turn out of the history again, with any masking it would have
+  brought, so the retry sends the same request.
 * **Each turn carries a tag and an origin.** Tags are `"pinned"` (your
   turns and the system prompt by default), `"verbatim"` (replies by default)
   and `"refetchable"` (turns added with `hr_add_turn()` by default); the
@@ -23,7 +24,7 @@
   title and the tokens left out, until the history is at or under
   `mask_keep` (0.5). The budget is `budget` tokens, or the input room of
   `hr_budget()` for the model. Pinned turns, the turns added since the last
-  request, the newest `mask_recent` (4) turns and a turn your new turn names
+  reply, the newest `mask_recent` (4) turns and a turn your new turn names
   as "turn 7" are never masked; verbatim turns only when `mask_tags` holds
   `"verbatim"`, and then whole. A masked turn stays masked, so requests
   change only when the trigger is passed or a turn is unmasked, and the
