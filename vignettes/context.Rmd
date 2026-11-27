@@ -24,13 +24,15 @@ three tools to keep the request inside it:
 Every cut can be written to the trace, so the trace records what a run left
 out.
 
-harnessr does not summarise or compact a conversation. Each `hr_call()` is
-one request with the messages you pass it, and nothing carries over from the
-call before. `hr_conversation()` keeps the turns of a chat for you and sends
-the whole history with each new turn (see [Conversations](#conversation)). A
-prompt that is too long is cut by the rules below, and the cut is
-recorded; nothing is rewritten in fewer words unless you build a step that
-does it (see [Summarising is a step you build](#summarise)).
+harnessr does not summarise a conversation. Each `hr_call()` is one request
+with the messages you pass it, and nothing carries over from the call before.
+`hr_conversation()` keeps the turns of a chat for you and sends the whole
+history with each new turn. If you ask it to, it masks old turns: each goes
+out as a short stub that names it, and the stored turn stays whole (see
+[Conversations](#conversation)). A prompt that is too long is cut by the
+rules below, and the cut is recorded; nothing is rewritten in fewer words
+unless you build a step that does it (see [Summarising is a step you
+build](#summarise)).
 
 Every example runs offline with no API key.
 
@@ -698,9 +700,10 @@ retries a refusal only where the recorded run did, so set the same
 `hr_conversation()` keeps the turns of a chat with a model. `hr_say()` adds
 your next turn, sends the history through `hr_call()` and adds the reply. The
 conversation stores every turn. Each request sends a view of that history,
-built again for each request. In this version the view is the whole history in
+built again for each request. By default the view is the whole history in
 order: the list you would build by hand, so the request, its cache key and
-its replay key are the ones that list would have.
+its replay key are the ones that list would have. With `condense = "mask"`,
+old turns go out as stubs (see [Masking old turns](#masking)).
 
 The stand-in below says how many messages it was sent:
 
@@ -771,19 +774,100 @@ Since every request is an ordinary `hr_call()`, an `hr_cache_client()` pays
 for each turn once and an `hr_replay_client()` plays a saved conversation back
 offline.
 
+### Masking old turns {#masking}
+
+A long chat with tool output in it grows until it no longer fits.
+`condense = "mask"` keeps it inside its budget: once the history passes
+`mask_trigger` (85%) of the budget, the oldest refetchable turns go out as
+stubs until the history is at or under `mask_keep` (50%). The budget is
+`budget` tokens, or by default the input room `hr_budget()` gives the model.
+Here it is 300 tokens, so the example stays short:
+
+```{r}
+logs <- hr_mock_client(function(messages, params) "Noted.")
+chat <- hr_conversation(logs, system = "You review build logs.", condense = "mask",
+                        budget = 300, mask_recent = 2)
+hr_add_turn(chat, paste("Build log:", strrep("step passed; ", 40)), origin = "tool",
+            title = "build log, Monday")
+hr_say(chat, "Did the Monday build pass?")$ok
+hr_add_turn(chat, paste("Build log:", strrep("step passed; ", 39), "step 40 failed."),
+            origin = "tool", title = "build log, Tuesday")
+hr_say(chat, "And Tuesday?")$ok
+```
+
+The second request passed 255 tokens, so Monday's log went out as a stub:
+
+```{r}
+logs$calls()[[2]]$messages[[2]]$content
+as.data.frame(chat)[, c("id", "origin", "tag", "tokens", "sent", "masked")]
+```
+
+The stub names the turn's id, its title, how many tokens it left out and
+who wrote them, so the model can see what is missing and ask for it. The
+title is the one you gave `hr_add_turn()`, or else the start of the turn's
+first line. The stored turn is whole, and `hr_turn()` returns it:
+
+```{r}
+substr(hr_turn(chat, 1), 1, 40)
+```
+
+These turns are never masked:
+
+- pinned turns, the system prompt included;
+- turns whose tag is not in `mask_tags`, which holds only `"refetchable"`
+  unless you add `"verbatim"`, so replies are masked only when you ask, and
+  then whole;
+- the turns added since the last request went out: the reply to it, any
+  turns you added and your new turn;
+- the newest `mask_recent` turns (4 by default);
+- a turn your new turn names, as in "turn 1".
+
+Naming a masked turn sends it whole again. `hr_unmask()` does the same from
+R. The turn is sent whole in the next request whatever the trigger says, and
+later it is masked again only after the turns that were never unmasked:
+
+```{r}
+hr_say(chat, "Show me turn 1 again.")$ok
+as.data.frame(chat)[, c("id", "origin", "tokens", "sent", "masked")]
+```
+
+Turn 1 went out whole, and the history passed the trigger again, so
+Tuesday's log took its place as a stub.
+
+Each change is a step in the trace, with the turns, the epoch and the tokens
+saved or added:
+
+```{r}
+changes <- Filter(function(s) startsWith(s$label, "conversation."), chat$trace$steps)
+t(vapply(changes, function(s) c(label = s$label, epoch = s$detail$epoch,
+                                turns = paste(s$detail$turns, collapse = ", ")),
+         character(3)))
+```
+
+A masked turn stays masked in the requests after it. The requests change
+only at these steps, when the history passes the trigger or a turn is
+unmasked. In between, each request starts with the messages of the one
+before it, byte for byte, so a provider's prompt cache keeps matching. Each
+change starts a new epoch. If the turns that may not be masked hold more than
+the budget, `hr_say()` warns with class `hr_conversation_unfit` and sends the
+history as it is.
+
 ### What is and is not condensed
 
-Nothing is condensed in this version. Each request carries the whole history,
-and a history longer than the model's window fails as any long prompt does
-(see [What a call does with a long prompt](#what-a-call-does-with-a-long-prompt)).
-The tags are recorded now so that a condensing mode can read them; masking
-old turns, a summary mode and a ledger of decisions come in later versions.
+Masking leaves a turn out whole and says so; it never rewords a turn, and no
+model chooses what goes. The numbers you set and the tags decide. The stored
+history never changes, so `as.data.frame()` and `hr_turn()` show every turn
+as it was added.
+
+Nothing is summarised. A summary mode, which you will be able to benchmark
+against masking, and a ledger of the decisions a conversation has made come
+in a later version.
 
 ## Choosing the settings
 
 Four options decide how much room `hr_budget()` leaves for a prompt and what
-happens when a provider refuses one. A fifth walkthrough covers the tags of a
-conversation's turns. Each walkthrough says what the setting controls, the
+happens when a provider refuses one. Two more walkthroughs cover a
+conversation: the tags of its turns, and masking. Each walkthrough says what the setting controls, the
 signs that point to changing it, where its default came from, and how to test
 a change.
 
@@ -882,9 +966,8 @@ example above.
 `hr_say()` for your turn (`"pinned"`), `reply_tag` for the reply
 (`"verbatim"`), and `tag` of `hr_add_turn()` for a turn you add without
 sending (`"refetchable"`). A pinned turn is never condensed, a verbatim turn
-is never reworded, and a refetchable turn is the first to go. In this version
-no request is condensed, so the tags change nothing that is sent; they take
-effect when a condensing mode reads them.
+is never reworded, and a refetchable turn is the first to go. The tags change
+what is sent only under `condense = "mask"` (see [Masking](#set-masking)).
 
 **Signs they need changing.** A turn of yours that pastes a long document or
 a tool's output, which you could send again, is better tagged
@@ -899,9 +982,39 @@ studies), and condense content that can be fetched again first (Lindenbauer
 et al. 2025). None of them has been compared in harnessr.
 `gr_settings_table("conversation")` lists all three as untested.
 
-**How to test them.** A tag changes a request only under a condensing mode.
-Until one exists, check the tags `as.data.frame()` shows for each turn
-against what you meant to keep.
+**How to test them.** Check the tags `as.data.frame()` shows for each turn
+against what you meant to keep. Under masking, the `masked` column and the
+requests in the trace show which turns went out as stubs.
+
+### Masking: `condense` and the `mask_` settings {#set-masking}
+
+**What they control.** `condense` of `hr_conversation()` is `"none"` by
+default, which sends the whole history, or `"mask"`. Under masking, a history
+over `mask_trigger` (0.85) of `budget` (the model's input room by default) is
+masked down to `mask_keep` (0.5) of it. The newest `mask_recent` (4) turns
+stay whole, and `mask_tags` (`"refetchable"`) says which turns may go.
+
+**Signs they need changing.** A conversation whose requests fail as too long,
+or whose cost grows with every turn because old tool output rides along,
+needs masking. A model that asks again and again for turns by id needs a
+larger `mask_recent` or `mask_keep`, or a `"verbatim"` tag on what it keeps
+asking for. Many `"conversation.mask"` steps in the trace mean the gap
+between `mask_trigger` and `mask_keep` is narrow: each step breaks the prompt
+cache, so widen the gap.
+
+**Where the defaults came from.** Masking is off so a request stays the list
+you would build by hand. Masking tool output matched model-written summaries
+at a lower cost in one study (Lindenbauer et al. 2025), hence refetchable
+turns only. The trigger of 0.85 is the example threshold of the agent
+frameworks the plan drew on; the keep share and the four recent turns are
+choices. Hive found that masking inside the newest batch caused re-fetch
+loops, so that batch is never masked. `gr_settings_table("conversation")`
+lists all six as untested.
+
+**How to test them.** Run a conversation with requirements and facts planted
+in early turns, once whole and once masked, and check each reply for them.
+The `tokens_in` of the trace's requests give the cost of each arm, and the
+`"conversation.mask"` steps show where the prompt cache broke.
 
 ## Where the document layer builds on this
 

@@ -105,8 +105,8 @@ reference:
 - subtitle: Context
   desc: >
     How much room a prompt has, fitting its pieces into that room, cutting
-    one piece, and a conversation that keeps its history. See
-    `vignette("context")`.
+    one piece, and a conversation that keeps its history and masks old
+    turns. See `vignette("context")`.
   contents:
   - hr_budget
   - hr_context_fit
@@ -116,6 +116,8 @@ reference:
   - hr_conversation
   - hr_say
   - hr_add_turn
+  - hr_turn
+  - hr_unmask
 
 - subtitle: Effort
   desc: >

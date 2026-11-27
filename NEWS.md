@@ -15,11 +15,28 @@
   turns and the system prompt by default), `"verbatim"` (replies by default)
   and `"refetchable"` (turns added with `hr_add_turn()` by default); the
   origin says whether the system prompt, the user, the model, a tool or the
-  harness wrote it. No request is condensed in this version, so the tags
-  change nothing that is sent. `as.data.frame()` lists the turns with their
-  tags, tokens and whether each was in the last request.
+  harness wrote it. `as.data.frame()` lists the turns with their tags,
+  tokens, whether each was in the last request and whether it is masked.
+* **`hr_conversation(condense = "mask")` masks old turns to ID stubs.** Off
+  by default. Once the history passes `mask_trigger` (0.85) of the budget,
+  the oldest refetchable turns go out as a stub that names the turn's id, a
+  title and the tokens left out, until the history is at or under
+  `mask_keep` (0.5). The budget is `budget` tokens, or the input room of
+  `hr_budget()` for the model. Pinned turns, the turns added since the last
+  request, the newest `mask_recent` (4) turns and a turn your new turn names
+  as "turn 7" are never masked; verbatim turns only when `mask_tags` holds
+  `"verbatim"`, and then whole. A masked turn stays masked, so requests
+  change only when the trigger is passed or a turn is unmasked, and the
+  prompt cache keeps matching in between. Each change is a
+  `"conversation.mask"` or `"conversation.unmask"` step in the trace. A
+  history the never-masked turns keep over the budget warns with class
+  `hr_conversation_unfit`. `hr_add_turn()` gains `title` for the stub.
+* **`hr_turn()` and `hr_unmask()` get a masked turn back.** `hr_turn()`
+  returns a turn's stored text by id; `hr_unmask()` sends masked turns whole
+  again from the next request on.
 * `gr_settings_table()` gains a `"conversation"` stage with the arguments of
-  the three functions, each default listed as untested.
+  the three functions and the masking settings, each default listed as
+  untested.
 
 ## Model picks marked as advisory
 

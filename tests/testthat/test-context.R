@@ -1,6 +1,7 @@
 # test-context.R -- what reaches the context window, and in what order.
 #
-# The package does not hold a conversation, so there is no dialogue to compress.
+# The readers hold no conversation, so there is no dialogue to compress here
+# (test-conversation-mask.R covers hr_conversation()'s masking).
 # What it does instead is fit: a budget computed before the prompt is built,
 # selection by relevance, and position used as a resource. These are the two
 # places that were doing it wrong.
