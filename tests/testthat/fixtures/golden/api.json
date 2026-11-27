@@ -416,6 +416,14 @@
       "formals": ["text", "model = NULL"],
       "type": "function"
     },
+    "hr_dialogue_check": {
+      "formals": ["n_facts = 6L", "n_lures = 2L", "correction = TRUE", "requirement = TRUE", "filler = 6L", "n_dialogues = 1L", "modes = .hr_dialogue_modes", "...", "budget_share = 0.6", "seed = 1L", "split = \"test\""],
+      "type": "function"
+    },
+    "hr_dialogue_summary": {
+      "formals": ["check", "bench"],
+      "type": "function"
+    },
     "hr_drift_check": {
       "formals": ["frozen", "arm", "runs = 5", "alpha = 0.05", "alert = NULL", "client", "reference", "scorer = hr_scorer_exact()", "governor = NULL", "B = 2000", "seed = NULL"],
       "type": "function"
@@ -1042,6 +1050,11 @@
     },
     "print.hr_conversation": {
       "class": "hr_conversation",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_dialogue_check": {
+      "class": "hr_dialogue_check",
       "formals": ["x", "..."],
       "generic": "print"
     },
