@@ -104,14 +104,18 @@ reference:
 
 - subtitle: Context
   desc: >
-    How much room a prompt has, fitting its pieces into that room, and cutting
-    one piece. See `vignette("context")`.
+    How much room a prompt has, fitting its pieces into that room, cutting
+    one piece, and a conversation that keeps its history. See
+    `vignette("context")`.
   contents:
   - hr_budget
   - hr_context_fit
   - hr_context_policy
   - hr_truncate
   - hr_truncate_tokens
+  - hr_conversation
+  - hr_say
+  - hr_add_turn
 
 - subtitle: Effort
   desc: >

@@ -1,5 +1,24 @@
 # harnessr 0.7.0.9000
 
+## Conversations
+
+* **`hr_conversation()` keeps the turns of a multi-turn chat.** `hr_say()`
+  adds your next turn, sends the history through `hr_call()` and adds the
+  reply; `hr_add_turn()` adds a turn, such as a tool's output, without
+  sending it. Every request is an ordinary `hr_call()` under the
+  conversation's one trace and one governor, so limits, reserves, the cache
+  and replay apply to each turn. Each request sends the whole history in
+  order, the list you would build by hand, with the same cache and replay
+  keys. A request that fails or is refused takes the user's turn out of the
+  history again.
+* **Each turn carries a tag and an origin.** Tags are `"pinned"` (your
+  turns and the system prompt by default), `"verbatim"` (replies by default)
+  and `"refetchable"` (turns added with `hr_add_turn()` by default); the
+  origin says whether the system prompt, the user, the model, a tool or the
+  harness wrote it. No request is condensed in this version, so the tags
+  change nothing that is sent. `as.data.frame()` lists the turns with their
+  tags, tokens and whether each was in the last request.
+
 ## Model picks marked as advisory
 
 * **`gr_extract(resolve = "model")` names the values a model chose.** The

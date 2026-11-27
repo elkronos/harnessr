@@ -128,6 +128,20 @@ they are core. Each has tests of its own.
 | `hr_sweep_check()` | test-sweep.R | Finds the settings of a sweep that changed nothing that was sent. |
 | `hr_tfidf()` | test-core-baseline.R | Tf-idf features from any texts, behind the baselines. |
 
+## Conversations, called by the tests only
+
+A person holds a multi-turn chat with these. The document layer reads
+documents in single requests and has no conversation to keep, so it calls
+none of them. Nothing in them knows about documents: a turn is a string with
+a role, a tag and an origin, and each request is an ordinary `hr_call()`,
+which is why they are core.
+
+| Function | Tests | Why it is core |
+|---|---|---|
+| `hr_add_turn()` | test-conversation.R | Adds a turn to any conversation without sending it, such as a tool's output. |
+| `hr_conversation()` | test-conversation.R | Keeps the turns of a chat with any client, under one trace and one governor. |
+| `hr_say()` | test-conversation.R | Sends the next user turn of a conversation through `hr_call()` and records the reply. |
+
 ## Without a caller
 
 None. Every exported `hr_` function has a caller in the document layer or a
