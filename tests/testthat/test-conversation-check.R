@@ -153,7 +153,10 @@ test_that("each mode is one arm whose conversation condenses as the mode says", 
   expect_false(any(grepl("^conversation\\.(mask|summary|restart)", dc_labels(none$trace))))
   expect_match(none$out$text, chk$items$answer[3], fixed = TRUE)
   # Masking leaves old reports out as stubs, so a tool fact is lost.
-  mask <- dc_run(chk, "mask", "g1.fact3", dc_reader())
+  # The history stays over the small budget, and the arm muffles the
+  # warning that says so.
+  expect_no_warning(mask <- dc_run(chk, "mask", "g1.fact3", dc_reader()),
+                    class = "hr_conversation_unfit")
   expect_true("conversation.mask" %in% dc_labels(mask$trace))
   expect_match(mask$out$text, "Not stated", fixed = TRUE)
   # A restart carries the user's words, so a user fact stays.
