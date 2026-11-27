@@ -47,17 +47,21 @@ not ends the choice, so an older turn is never carried without the newer
 ones. When the newest alone is over \code{chars}, it is cut at a word and
 marked, but only with at least 400 characters of room; below that it is
 left out, since a fragment can reverse the meaning of the whole. The
-carried turns are shown oldest first. A message from a restart after
-turn 6 reads:
-\preformatted{This conversation was restarted after turn 6. Its earlier turns are
+carried turns are shown oldest first. The message the example below
+sends reads:
+\preformatted{This conversation was restarted after turn 4. Its earlier turns are
 not sent again; this message carries what they settled.
 
 What the user wrote, word for word, oldest first:
 [turn 1] Report every figure in euros.
-[turn 5] Change of plan: US dollars.
+[turn 4] Change of plan: US dollars.
 
-Left out of this message: turns 2, 4 and 6 from the assistant; turn 3
-from a tool.}
+Left out of this message: turn 2 from the assistant; turn 3 from a tool.}
+
+A turn cut to fit ends with a marker in square brackets that gives the
+characters of that turn left out. The ledger follows the user's words
+under its own heading, and each reply cut off at the output cap adds the
+line "Did not complete: turn K, a reply cut off at the output cap."
 
 The stored history never changes: \code{as.data.frame(conv)} lists every
 turn and \code{\link[=hr_turn]{hr_turn()}} returns any of them. A later restart is built from

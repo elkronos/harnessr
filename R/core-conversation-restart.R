@@ -248,10 +248,10 @@ restart_due <- function(conv, packed, max_output) {
 #'
 #' Left out of this message: turn 2 from the assistant; turn 3 from a tool.}
 #'
-#' A turn cut to fit ends with "[cut here: N more characters of turn K
-#' left out]", the ledger follows the user's words under its own heading,
-#' and each reply cut off at the output cap adds the line "Did not
-#' complete: turn K, a reply cut off at the output cap."
+#' A turn cut to fit ends with a marker in square brackets that gives the
+#' characters of that turn left out. The ledger follows the user's words
+#' under its own heading, and each reply cut off at the output cap adds the
+#' line "Did not complete: turn K, a reply cut off at the output cap."
 #'
 #' The stored history never changes: `as.data.frame(conv)` lists every
 #' turn and [hr_turn()] returns any of them. A later restart is built from
