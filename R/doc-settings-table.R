@@ -125,6 +125,13 @@
   hr_step_command.held = ev_untested(paste0(
     "Off, so the result is visible to the steps after it; a choice for the ",
     "chain, not a tuned value.")),
+  hr_conversation.model = ev_untested(
+    "NULL: the client's own model, as hr_call() uses it; a choice, not a tuned value."),
+  hr_conversation.governor = ev_untested(paste0(
+    "NULL: the limits of hr_options(), as for any call; a choice for the conversation, ",
+    "not a tuned value.")),
+  hr_conversation.label = ev_untested(
+    "A name for the trace; it changes no request and is not tuned."),
   hr_say.tag = ev_untested(paste0(
     "Pinned, so the requirements a user states are never condensed; the plan's rule from one ",
     "study each (Laban et al. 2026, Chen 2026), not compared in harnessr.")),

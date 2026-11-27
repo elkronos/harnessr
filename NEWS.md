@@ -19,7 +19,7 @@
   change nothing that is sent. `as.data.frame()` lists the turns with their
   tags, tokens and whether each was in the last request.
 * `gr_settings_table()` gains a `"conversation"` stage with the arguments of
-  the three functions, the tags listed as untested.
+  the three functions, each default listed as untested.
 
 ## Model picks marked as advisory
 
