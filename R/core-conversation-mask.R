@@ -174,9 +174,11 @@ mask_commit <- function(conv, packed) {
 #'
 #' The conversation is not changed here. The masks, the epoch and the trace
 #' notes this request would bring are returned as `commit`, for
-#' mask_commit() to apply once the request has a reply.
+#' mask_commit() to apply once the request has a reply. `extra` is the
+#' tokens the request carries beside the turns, the ledger block, which
+#' counts toward the trigger and the keep share but is never masked.
 #' @noRd
-mask_pack <- function(conv, max_output = NULL) {
+mask_pack <- function(conv, max_output = NULL, extra = 0L) {
   m <- conv$mask
   model <- conversation_model(conv)
   turns <- conv$turns
@@ -193,7 +195,7 @@ mask_pack <- function(conv, max_output = NULL) {
   stub_tokens <- hr_count_tokens(stubs, model = model)
   masked <- vapply(turns, function(t) isTRUE(t$masked), logical(1))
   view <- ifelse(masked, stub_tokens, full)
-  if (sum(view) > m$trigger * budget) {
+  if (sum(view) + extra > m$trigger * budget) {
     n <- length(turns)
     # The newest batch: the turns added since the last request that got a
     # reply.
@@ -211,7 +213,7 @@ mask_pack <- function(conv, max_output = NULL) {
     goal <- m$keep * budget
     chosen <- integer(0)
     for (i in cand) {
-      if (sum(view) <= goal) break
+      if (sum(view) + extra <= goal) break
       view[i] <- stub_tokens[i]
       masked[i] <- TRUE
       chosen <- c(chosen, i)
@@ -219,17 +221,17 @@ mask_pack <- function(conv, max_output = NULL) {
     if (length(chosen)) {
       for (i in chosen) turns[[i]]$masked <- TRUE
       epoch <- epoch + 1L
-      before <- sum(view) + sum(full[chosen] - stub_tokens[chosen])
+      before <- sum(view) + extra + sum(full[chosen] - stub_tokens[chosen])
       notes[[length(notes) + 1L]] <- list(label = "conversation.mask", detail = list(
         epoch = epoch, turns = ids[chosen],
         tokens_saved = sum(full[chosen] - stub_tokens[chosen]),
-        tokens_before = before, tokens_after = sum(view), budget = budget,
+        tokens_before = before, tokens_after = sum(view) + extra, budget = budget,
         trigger = m$trigger, keep = m$keep))
     }
   }
   list(messages = lapply(seq_along(turns), function(i) {
     list(role = turns[[i]]$role, content = if (masked[i]) stubs[i] else turns[[i]]$text)
-  }), ids = ids, tokens = as.integer(sum(view)), budget = as.integer(budget),
+  }), ids = ids, tokens = as.integer(sum(view) + extra), budget = as.integer(budget),
   commit = list(turns = turns, epoch = epoch, notes = notes))
 }
 

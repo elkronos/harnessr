@@ -9,7 +9,9 @@
 # condense = "none" it packs the whole history, which is what a caller
 # building the message list by hand sends; condense = "mask" replaces old
 # turns with ID stubs (core-conversation-mask.R). Later condensing modes are
-# added to conversation_pack() and leave the stored turns as they are.
+# added to conversation_pack() and leave the stored turns as they are. With
+# ledger = TRUE the request also carries the decisions ledger
+# (core-conversation-ledger.R), which is not a turn.
 
 #' The tags a turn may carry, in the order of how much a condensing step may
 #' do to them: nothing, drop it whole, or replace it with a stub.
@@ -94,6 +96,31 @@
 #' request whatever the trigger says, and is masked again only after the
 #' turns that were never unmasked.
 #'
+#' @section Decisions ledger:
+#' With `ledger = TRUE`, the conversation keeps an itemised ledger of what
+#' it has settled: requirements, decisions, facts and open questions. Each
+#' item has an id, its text, a status (`"active"`, `"open_question"`,
+#' `"superseded"` or `"dropped"`), the ids of the turns it rests on, and
+#' optionally a reason and an option the conversation rejected. The ledger
+#' changes only by deltas: [hr_ledger_add()], [hr_ledger_edit()] and
+#' [hr_ledger_supersede()] for you, and [hr_ledger_propose()] for the
+#' model, whose deltas code checks before applying any of them. Nothing is
+#' rewritten whole or deleted: a superseded item is marked, names the item
+#' that replaced it and stays in [hr_ledger()]. Each delta, applied or
+#' rejected, is a `"conversation.ledger"` step in the trace. With
+#' `ledger_propose = TRUE`, [hr_say()] asks the model for deltas after each
+#' reply, one more request per turn.
+#'
+#' Each request carries the active items and open questions as one user
+#' message just before the new user turn, headed "Decisions ledger:", with
+#' each item's id, text, turns, reason and rejected option. Superseded and
+#' dropped items are left out of it, not annotated. A ledger with no active
+#' item and no open question sends nothing. The ledger is not a turn: the
+#' history never stores it, so the messages before it are the history the
+#' previous request sent and a provider's prompt cache matches up to it.
+#' Under masking its tokens count toward the trigger and the keep share,
+#' and it is never masked.
+#'
 #' A conversation has one trace and one governor. Every request is an
 #' ordinary [hr_call()] recorded in `trace` under `label`, so the governor's
 #' limits and reserves, an [hr_cache_client()] and an [hr_replay_client()]
@@ -137,6 +164,11 @@
 #' @param budget `NULL` (the default) for the input room [hr_budget()]
 #'   gives the conversation's model, or a positive number of tokens. Read
 #'   only when `condense = "mask"`.
+#' @param ledger `FALSE` (the default), or `TRUE` to keep a decisions
+#'   ledger and send it with each request. See "Decisions ledger".
+#' @param ledger_propose `FALSE` (the default), or `TRUE` for [hr_say()]
+#'   to ask the model for changes to the ledger after each reply, with
+#'   [hr_ledger_propose()]. Needs `ledger = TRUE`.
 #' @param x An `hr_conversation`.
 #' @param row.names Optional row names for the result.
 #' @param optional,... Ignored.
@@ -149,7 +181,7 @@
 #'   `masked` (whether it is masked, so the next request carries its stub)
 #'   and `text` (the stored text, never the stub).
 #' @seealso [hr_say()], [hr_add_turn()], [hr_turn()], [hr_unmask()],
-#'   [hr_call()], [hr_governor()]
+#'   [hr_ledger()], [hr_call()], [hr_governor()]
 #' @family conversation functions
 #' @export
 #' @examples
@@ -173,10 +205,18 @@
 #' hr_say(small, "Anything else?")$ok
 #' cl$calls()[[4]]$messages[[1]]$content
 #' as.data.frame(small)[, c("id", "tag", "tokens", "masked")]
+#'
+#' # A decisions ledger, sent with each request just before the new turn.
+#' led <- hr_conversation(cl, ledger = TRUE)
+#' hr_say(led, "Report every figure in euros.")$ok
+#' hr_ledger_add(led, "Report every figure in euros.", turns = 1)
+#' hr_say(led, "What was revenue?")$ok
+#' cl$calls()[[length(cl$calls())]]$messages[[3]]$content
 hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL,
                             trace = NULL, label = "conversation", condense = "none",
                             mask_trigger = 0.85, mask_keep = 0.5, mask_recent = 4L,
-                            mask_tags = "refetchable", budget = NULL) {
+                            mask_tags = "refetchable", budget = NULL, ledger = FALSE,
+                            ledger_propose = FALSE) {
   if (!inherits(client, "gr_client")) {
     gr_abort("`client` must come from hr_client(), hr_mock_client() or another client constructor.",
              class = "gr_bad_setting")
@@ -195,6 +235,7 @@ hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL
     gr_abort("`trace` must come from hr_trace(), or be NULL.", class = "gr_bad_setting")
   }
   mask <- check_mask_settings(condense, mask_trigger, mask_keep, mask_recent, mask_tags, budget)
+  check_ledger_settings(ledger, ledger_propose)
   if (is.null(trace)) {
     trace <- hr_trace(governor = governor)
   } else if (!is.null(governor)) {
@@ -229,6 +270,9 @@ hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL
   # The tokens and budget of the last request that went out.
   e$last_tokens <- NA_integer_
   e$last_budget <- NA_integer_
+  # The decisions ledger (core-conversation-ledger.R), or NULL when the
+  # conversation keeps none.
+  e$ledger <- conv_ledger_new(ledger, ledger_propose)
   conv <- structure(e, class = "hr_conversation")
   if (!is.null(system)) conversation_add(conv, system, "system", "system", "pinned", id = 0L)
   conv
@@ -292,11 +336,19 @@ conversation_drop <- function(conv, id) {
 #' request's output cap, which the budget reserves.
 #' @noRd
 conversation_pack <- function(conv, max_output = NULL) {
-  if (identical(conv$condense, "mask")) return(mask_pack(conv, max_output))
-  turns <- conv$turns
-  list(messages = lapply(turns, function(t) list(role = t$role, content = t$text)),
-       ids = vapply(turns, function(t) t$id, integer(1)), tokens = NA_integer_,
-       budget = NA_integer_)
+  block <- conv_ledger_block(conv)
+  if (identical(conv$condense, "mask")) {
+    extra <- if (is.null(block)) 0L else
+      as.integer(hr_count_tokens(block, model = conversation_model(conv)))
+    packed <- mask_pack(conv, max_output, extra)
+  } else {
+    turns <- conv$turns
+    packed <- list(messages = lapply(turns, function(t) list(role = t$role, content = t$text)),
+                   ids = vapply(turns, function(t) t$id, integer(1)), tokens = NA_integer_,
+                   budget = NA_integer_)
+  }
+  packed$messages <- conv_ledger_insert(packed$messages, block)
+  packed
 }
 
 #' Send the next user turn of a conversation
@@ -313,6 +365,11 @@ conversation_pack <- function(conv, max_output = NULL) {
 #' with the same text sends the same request. A
 #' reply cut off at the output cap has `ok = TRUE` and is kept, with
 #' `finish_reason = "length"` on the result.
+#'
+#' In a conversation that keeps a ledger, the request carries it just
+#' before the user's turn. With `ledger_propose = TRUE`, a reply is
+#' followed by [hr_ledger_propose()], one more request; see "Decisions
+#' ledger" in [hr_conversation()].
 #'
 #' @param conv An [hr_conversation()].
 #' @param text The user's turn, one string.
@@ -375,6 +432,7 @@ hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
     conv$replies <- conv$replies + 1L
     conversation_add(conv, res$text, "assistant", "assistant", reply_tag)
     replied <- TRUE
+    if (isTRUE(conv$ledger$propose)) hr_ledger_propose(conv)
   } else {
     conv$last_sent <- setdiff(conv$last_sent, id)
   }
@@ -489,6 +547,12 @@ print.hr_conversation <- function(x, ...) {
     cat(sprintf("  masked:       %d turn(s), epoch %d\n", sum(d$masked), as.integer(x$epoch)))
   } else {
     cat("  condensing:   none; each request sends the whole history\n")
+  }
+  if (!is.null(x$ledger)) {
+    st <- vapply(x$ledger$items, function(it) it$status, character(1))
+    cat(sprintf("  ledger:       %d active, %d open, %d superseded, %d dropped%s\n",
+                sum(st == "active"), sum(st == "open_question"), sum(st == "superseded"),
+                sum(st == "dropped"), if (x$ledger$propose) "; the model proposes changes" else ""))
   }
   if (nrow(d)) {
     shown <- utils::tail(seq_len(nrow(d)), 6L)

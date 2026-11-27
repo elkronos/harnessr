@@ -38,6 +38,11 @@ masking would have made are left out too, so calling \code{hr_say()} again
 with the same text sends the same request. A
 reply cut off at the output cap has \code{ok = TRUE} and is kept, with
 \code{finish_reason = "length"} on the result.
+
+In a conversation that keeps a ledger, the request carries it just
+before the user's turn. With \code{ledger_propose = TRUE}, a reply is
+followed by \code{\link[=hr_ledger_propose]{hr_ledger_propose()}}, one more request; see "Decisions
+ledger" in \code{\link[=hr_conversation]{hr_conversation()}}.
 }
 \examples{
 cl <- hr_mock_client(function(messages, params) {
@@ -59,6 +64,9 @@ nrow(as.data.frame(tight))
 Other conversation functions: 
 \code{\link{hr_add_turn}()},
 \code{\link{hr_conversation}()},
+\code{\link{hr_ledger}()},
+\code{\link{hr_ledger_add}()},
+\code{\link{hr_ledger_propose}()},
 \code{\link{hr_script_client}()},
 \code{\link{hr_turn}()},
 \code{\link{hr_unmask}()}

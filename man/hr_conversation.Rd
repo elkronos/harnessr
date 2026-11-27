@@ -18,7 +18,9 @@ hr_conversation(
   mask_keep = 0.5,
   mask_recent = 4L,
   mask_tags = "refetchable",
-  budget = NULL
+  budget = NULL,
+  ledger = FALSE,
+  ledger_propose = FALSE
 )
 
 \method{as.data.frame}{hr_conversation}(x, row.names = NULL, optional = FALSE, ...)
@@ -68,6 +70,13 @@ first. Pinned turns are never masked.}
 \item{budget}{\code{NULL} (the default) for the input room \code{\link[=hr_budget]{hr_budget()}}
 gives the conversation's model, or a positive number of tokens. Read
 only when \code{condense = "mask"}.}
+
+\item{ledger}{\code{FALSE} (the default), or \code{TRUE} to keep a decisions
+ledger and send it with each request. See "Decisions ledger".}
+
+\item{ledger_propose}{\code{FALSE} (the default), or \code{TRUE} for \code{\link[=hr_say]{hr_say()}}
+to ask the model for changes to the ledger after each reply, with
+\code{\link[=hr_ledger_propose]{hr_ledger_propose()}}. Needs \code{ledger = TRUE}.}
 
 \item{x}{An \code{hr_conversation}.}
 
@@ -154,6 +163,33 @@ and \code{\link[=hr_unmask]{hr_unmask()}} sends it whole again from the next req
 unmasked turn, by \code{\link[=hr_unmask]{hr_unmask()}} or by name, is sent whole in the next
 request whatever the trigger says, and is masked again only after the
 turns that were never unmasked.
+}
+
+\section{Decisions ledger}{
+
+With \code{ledger = TRUE}, the conversation keeps an itemised ledger of what
+it has settled: requirements, decisions, facts and open questions. Each
+item has an id, its text, a status (\code{"active"}, \code{"open_question"},
+\code{"superseded"} or \code{"dropped"}), the ids of the turns it rests on, and
+optionally a reason and an option the conversation rejected. The ledger
+changes only by deltas: \code{\link[=hr_ledger_add]{hr_ledger_add()}}, \code{\link[=hr_ledger_edit]{hr_ledger_edit()}} and
+\code{\link[=hr_ledger_supersede]{hr_ledger_supersede()}} for you, and \code{\link[=hr_ledger_propose]{hr_ledger_propose()}} for the
+model, whose deltas code checks before applying any of them. Nothing is
+rewritten whole or deleted: a superseded item is marked, names the item
+that replaced it and stays in \code{\link[=hr_ledger]{hr_ledger()}}. Each delta, applied or
+rejected, is a \code{"conversation.ledger"} step in the trace. With
+\code{ledger_propose = TRUE}, \code{\link[=hr_say]{hr_say()}} asks the model for deltas after each
+reply, one more request per turn.
+
+Each request carries the active items and open questions as one user
+message just before the new user turn, headed "Decisions ledger:", with
+each item's id, text, turns, reason and rejected option. Superseded and
+dropped items are left out of it, not annotated. A ledger with no active
+item and no open question sends nothing. The ledger is not a turn: the
+history never stores it, so the messages before it are the history the
+previous request sent and a provider's prompt cache matches up to it.
+Under masking its tokens count toward the trigger and the keep share,
+and it is never masked.
 
 A conversation has one trace and one governor. Every request is an
 ordinary \code{\link[=hr_call]{hr_call()}} recorded in \code{trace} under \code{label}, so the governor's
@@ -189,13 +225,23 @@ hr_say(small, "Summarise the log.")$ok
 hr_say(small, "Anything else?")$ok
 cl$calls()[[4]]$messages[[1]]$content
 as.data.frame(small)[, c("id", "tag", "tokens", "masked")]
+
+# A decisions ledger, sent with each request just before the new turn.
+led <- hr_conversation(cl, ledger = TRUE)
+hr_say(led, "Report every figure in euros.")$ok
+hr_ledger_add(led, "Report every figure in euros.", turns = 1)
+hr_say(led, "What was revenue?")$ok
+cl$calls()[[length(cl$calls())]]$messages[[3]]$content
 }
 \seealso{
 \code{\link[=hr_say]{hr_say()}}, \code{\link[=hr_add_turn]{hr_add_turn()}}, \code{\link[=hr_turn]{hr_turn()}}, \code{\link[=hr_unmask]{hr_unmask()}},
-\code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_governor]{hr_governor()}}
+\code{\link[=hr_ledger]{hr_ledger()}}, \code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_governor]{hr_governor()}}
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},
+\code{\link{hr_ledger}()},
+\code{\link{hr_ledger_add}()},
+\code{\link{hr_ledger_propose}()},
 \code{\link{hr_say}()},
 \code{\link{hr_script_client}()},
 \code{\link{hr_turn}()},

@@ -405,7 +405,7 @@
       "type": "function"
     },
     "hr_conversation": {
-      "formals": ["client", "system = NULL", "model = NULL", "governor = NULL", "trace = NULL", "label = \"conversation\"", "condense = \"none\"", "mask_trigger = 0.85", "mask_keep = 0.5", "mask_recent = 4L", "mask_tags = \"refetchable\"", "budget = NULL"],
+      "formals": ["client", "system = NULL", "model = NULL", "governor = NULL", "trace = NULL", "label = \"conversation\"", "condense = \"none\"", "mask_trigger = 0.85", "mask_keep = 0.5", "mask_recent = 4L", "mask_tags = \"refetchable\"", "budget = NULL", "ledger = FALSE", "ledger_propose = FALSE"],
       "type": "function"
     },
     "hr_cost": {
@@ -482,6 +482,26 @@
     },
     "hr_judge_validate": {
       "formals": ["judge_config", "labels", "n_pos_min = 50", "n_neg_min = 50", "positive = NULL", "B = 2000", "conf = 0.95", "seed = 1"],
+      "type": "function"
+    },
+    "hr_ledger": {
+      "formals": ["conv", "what = c(\"items\", \"deltas\")"],
+      "type": "function"
+    },
+    "hr_ledger_add": {
+      "formals": ["conv", "text", "turns", "status = \"active\"", "reason = NULL", "rejected = NULL", "lock = FALSE"],
+      "type": "function"
+    },
+    "hr_ledger_edit": {
+      "formals": ["conv", "id", "text = NULL", "status = NULL", "turns = NULL", "reason = NULL", "rejected = NULL", "lock = NULL"],
+      "type": "function"
+    },
+    "hr_ledger_propose": {
+      "formals": ["conv", "..."],
+      "type": "function"
+    },
+    "hr_ledger_supersede": {
+      "formals": ["conv", "id", "text", "turns", "status = \"active\"", "reason = NULL", "rejected = NULL", "lock = FALSE"],
       "type": "function"
     },
     "hr_load_models": {
