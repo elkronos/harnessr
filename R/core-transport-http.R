@@ -132,8 +132,36 @@ normalise_messages <- function(messages) {
     # help text that paste() joined to labelled document text before it got
     # here: paste() escapes the unlabelled part itself, so that has to be
     # labelled where the user's text comes in.
-    list(role = role, content = mark_utf8(as_chr1(m$content)))
+    list(role = role, content = mark_utf8(message_content_text(m$content)))
   })
+}
+
+#' The text a message's content sends: a string as it is, a list of content
+#' parts as the text of each part joined by newlines.
+#'
+#' as_chr1() on a list of parts gave its R source, 'list(type = "text", text =
+#' "hello")', and that string went to the provider and to the script checks.
+#' A request carries text only, so a part with no text, such as an image, is
+#' an error here rather than a part dropped without a word.
+#' @noRd
+message_content_text <- function(content) {
+  if (!is.list(content)) return(as_chr1(content))
+  # One part given on its own, not wrapped in a list.
+  if (!is.null(names(content)) && any(c("type", "text") %in% names(content))) {
+    content <- list(content)
+  }
+  parts <- vapply(content, function(p) {
+    if (!is.list(p)) return(as_chr1(p))
+    text <- p[["text", exact = TRUE]]
+    if (is.null(text)) {
+      gr_abort(sprintf(paste0("A message has a content part of type '%s' with no text. ",
+                              "Requests carry text only, so it cannot be sent."),
+                       as_chr1(p[["type", exact = TRUE]], "unknown")),
+               class = "hr_bad_content")
+    }
+    as_chr1(text)
+  }, character(1))
+  paste(parts[nzchar(parts)], collapse = "\n")
 }
 
 #' @noRd

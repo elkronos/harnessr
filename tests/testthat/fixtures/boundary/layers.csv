@@ -457,6 +457,7 @@
 "mdd_design","core","function"
 "mdd_t","core","function"
 "merge_levels","core","function"
+"message_content_text","core","function"
 "mock_mode","core","function"
 "mock_mode_handler","core","function"
 "model_call","core","function"

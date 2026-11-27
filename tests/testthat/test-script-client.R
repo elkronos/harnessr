@@ -82,6 +82,17 @@ test_that("match and absent read only the text of content parts", {
   expect_identical(harnessr:::script_message_text(list(content = "a\nb")), "a\nb")
 })
 
+test_that("content parts sent through hr_call() reach the checks as their text", {
+  cl <- hr_script_client(list(list(absent = "text", match = "^hello\nworld$", reply = "ok")),
+                         on_mismatch = "collect")
+  msg <- list(list(role = "user", content = list(list(type = "text", text = "hello"),
+                                                 list(type = "text", text = "world"))))
+  expect_identical(hr_call(cl, msg)$text, "ok")
+  expect_identical(nrow(cl$expect_failures()), 0L)
+  # The request carries the same text, not the R source of the parts.
+  expect_identical(cl$calls()[[1]]$messages[[1]]$content, "hello\nworld")
+})
+
 test_that("match is checked against the latest user message only", {
   cl <- hr_script_client(list(list(reply = "yes", match = "^And .*2023\\?$")),
                          on_mismatch = "collect")

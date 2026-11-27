@@ -606,6 +606,12 @@ move.
   default with nothing said. An effort map that names the calls of a reader
   or segmenter of your own needs that module registered first, with its
   labels in `calls`.
+* **A message given as content parts sends the text of its parts.**
+  `hr_call()` turned `content = list(list(type = "text", text = "hello"))`
+  into the R source of the list and sent that to the provider, and the
+  checks of `hr_script_client()` read it too. The text parts are now joined
+  by newlines. A part with no text, such as an image, stops the call with an
+  error of class `hr_bad_content`, since a request carries text only.
 
 ## Limits checked before every request
 
