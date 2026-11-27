@@ -1046,8 +1046,9 @@ Your turns are chosen newest first within `restart_chars` characters (8,000
 by default). Each turn that fits goes in whole, and the first that does not
 ends the choice, so an older turn never comes without the newer ones that may
 correct it. When the newest alone is over the limit it is cut at a word and
-marked, but only with at least 400 characters of room; below that it is left
-out, since a fragment can reverse the meaning of the whole. A reply that was
+marked, but only when the cut keeps at least 400 characters; otherwise, as for
+a long turn with no space in that room, it is left out, since a fragment can
+reverse the meaning of the whole. A reply that was
 cut off at the output cap gets a fixed line that says it did not complete.
 
 The stored history does not change, and `hr_turn()` still returns every

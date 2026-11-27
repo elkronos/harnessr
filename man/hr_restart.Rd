@@ -45,8 +45,9 @@ words, even when pinned. The turns are chosen newest first within \code{chars}
 characters: each turn that fits is carried whole, and the first that does
 not ends the choice, so an older turn is never carried without the newer
 ones. When the newest alone is over \code{chars}, it is cut at a word and
-marked, but only with at least 400 characters of room; below that it is
-left out, since a fragment can reverse the meaning of the whole. The
+marked, but only when the cut keeps at least 400 characters; otherwise,
+as for a long turn with no space in the room, it is left out, since a
+fragment can reverse the meaning of the whole. The
 carried turns are shown oldest first. The message the example below
 sends reads:
 \preformatted{This conversation was restarted after turn 4. Its earlier turns are

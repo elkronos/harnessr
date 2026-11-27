@@ -75,8 +75,8 @@
   your words. Your turns are chosen newest first within `restart_chars`
   (8,000) characters, and an older turn is never carried without the newer
   ones; only the newest may be cut, at a word and with a marker, and only
-  with at least 400 characters of room. A reply cut off at the output cap
-  gets a fixed "Did not complete" line. The last reply and the turns added
+  when the cut keeps at least 400 characters. A reply cut off at the output
+  cap gets a fixed "Did not complete" line. The last reply and the turns added
   after it are sent whole after the message. The stored history does not
   change, a later restart is built from the whole history again, and each
   restart is a `"conversation.restart"` step that starts a new epoch.

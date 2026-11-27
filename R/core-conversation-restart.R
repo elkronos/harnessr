@@ -11,8 +11,8 @@
 # passes a share of the budget. Each restart is a "conversation.restart"
 # step in the trace and starts a new epoch.
 
-#' Below this many characters of room the newest user turn is not cut: a
-#' fragment can reverse the meaning of the whole.
+#' The newest user turn is cut only when the cut keeps at least this many
+#' characters: a fragment can reverse the meaning of the whole.
 #' @noRd
 .hr_restart_min_cut <- 400L
 
@@ -58,13 +58,14 @@ restart_fmt_ids <- function(ids) {
 }
 
 #' The first `room` characters of `text`, cut at the last space so no word is
-#' split, with the trailing space dropped.
+#' split, with the trailing space dropped. "" when the room holds no space
+#' after the first character, since any cut there would split a word.
 #' @noRd
 restart_cut <- function(text, room) {
   head <- substr(text, 1L, room)
   at <- regexpr("[[:space:]][^[:space:]]*$", head)
-  if (at > 1L) head <- substr(head, 1L, at - 1L)
-  sub("[[:space:]]+$", "", head)
+  if (at <= 1L) return("")
+  sub("[[:space:]]+$", "", substr(head, 1L, at - 1L))
 }
 
 #' The restart of `conv` as it stands now, without changing anything, or
@@ -77,7 +78,8 @@ restart_cut <- function(text, room) {
 #' turn that fits in the room left is carried whole; the first that does not
 #' ends the choice, so an older turn is never carried without the newer
 #' ones. The newest is cut at a word, with a marker, when it alone is
-#' over the room and the room is at least .hr_restart_min_cut characters.
+#' over the room, the room is at least .hr_restart_min_cut characters and
+#' the cut keeps at least that many; otherwise it is left out.
 #' The carried turns are shown oldest first.
 #' @noRd
 restart_plan <- function(conv, chars, how, detail = list()) {
@@ -102,8 +104,10 @@ restart_plan <- function(conv, chars, how, detail = list()) {
     }
     if (k == 1L && room >= .hr_restart_min_cut) {
       head <- restart_cut(t$text, room)
-      quotes[[1L]] <- list(id = t$id, text = head, cut = TRUE, left = n - nchar(head))
-      cut <- t$id
+      if (nchar(head) >= .hr_restart_min_cut) {
+        quotes[[1L]] <- list(id = t$id, text = head, cut = TRUE, left = n - nchar(head))
+        cut <- t$id
+      }
     }
     break
   }
@@ -238,8 +242,9 @@ restart_due <- function(conv, packed, max_output) {
 #' characters: each turn that fits is carried whole, and the first that does
 #' not ends the choice, so an older turn is never carried without the newer
 #' ones. When the newest alone is over `chars`, it is cut at a word and
-#' marked, but only with at least 400 characters of room; below that it is
-#' left out, since a fragment can reverse the meaning of the whole. The
+#' marked, but only when the cut keeps at least 400 characters; otherwise,
+#' as for a long turn with no space in the room, it is left out, since a
+#' fragment can reverse the meaning of the whole. The
 #' carried turns are shown oldest first. The message the example below
 #' sends reads:
 #' \preformatted{This conversation was restarted after turn 4. Its earlier turns are

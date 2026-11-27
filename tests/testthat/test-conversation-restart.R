@@ -133,6 +133,25 @@ test_that("only the newest turn is cut, at a word, and only with 400 characters 
   expect_match(r2$text, "turns 1 and 3 from the user, which did not fit in 399", fixed = TRUE)
 })
 
+test_that("a newest turn with no space to cut at, or one that would cut to a fragment, is left out", {
+  cl <- restart_echo()
+  # No space in the room: any cut would split a token.
+  conv <- hr_conversation(cl)
+  hr_say(conv, "Older requirement.")
+  hr_say(conv, strrep("abc", 307))
+  r <- hr_restart(conv, chars = 500)
+  expect_identical(nrow(r$quotes), 0L)
+  expect_false(grepl("cut here", r$text, fixed = TRUE))
+  expect_match(r$text, "turns 1 and 3 from the user, which did not fit in 500", fixed = TRUE)
+  # The only space is near the start: the cut would keep three characters.
+  conv2 <- hr_conversation(cl)
+  hr_say(conv2, paste0("Use https://example.org/", strrep("a", 900)))
+  r2 <- hr_restart(conv2, chars = 500)
+  expect_identical(nrow(r2$quotes), 0L)
+  expect_false(grepl("[turn 1] Use", r2$text, fixed = TRUE))
+  expect_match(r2$text, "turn 1 from the user, which did not fit in 500", fixed = TRUE)
+})
+
 test_that("a restart is a trace step, starts an epoch and clears masks it covers", {
   cl <- restart_echo()
   conv <- hr_conversation(cl, condense = "mask", budget = 140, mask_recent = 0)
