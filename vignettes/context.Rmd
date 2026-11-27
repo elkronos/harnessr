@@ -978,13 +978,93 @@ ledger kept your words. A proposal whose reply is not the JSON asked for,
 or whose request fails or is refused, changes nothing; the next proposal
 shows the same turns again.
 
+### Restarting from one message {#restart}
+
+Masking and the ledger keep the old turns and send less of them. A restart
+drops them from the requests altogether. `hr_restart()` starts a fresh request
+history: from the next request on, one user message after the system prompt
+stands in for the turns it covers. It joins your pinned turns, word for word,
+the ledger as it stands, and a note of what it left out, by turn id. The last
+reply and anything added after it follow the message whole.
+
+```{r}
+fresh <- hr_script_client(list(
+  "Noted.",
+  "Noted.",
+  "Noted.",
+  list(reply = "Revenue was 4.6 million US dollars.",
+       expect = c("You answer questions about the accounts.",
+                  "This conversation was restarted after turn 6.",
+                  "[turn 1] Report every figure in euros.",
+                  "[turn 6] Change of plan: US dollars, please.",
+                  "Decisions ledger:", "What was revenue?"),
+       absent = "Sales table")
+))
+long <- hr_conversation(fresh, system = "You answer questions about the accounts.",
+                        ledger = TRUE)
+hr_say(long, "Report every figure in euros.")$ok
+hr_ledger_add(long, "Report every figure in euros.", turns = 1)
+hr_add_turn(long, "Sales table: 2023, 3.9 million; 2024, 4.2 million.", origin = "tool")
+hr_say(long, "Compare the two years.")$ok
+hr_say(long, "Change of plan: US dollars, please.")$ok
+hr_ledger_supersede(long, 1, "Report every figure in US dollars.", turns = 6,
+                    rejected = "euros")
+restart <- hr_restart(long)
+cat(restart$text)
+```
+
+The next request is four messages: the system prompt, the restart message,
+the last reply and your new turn. The script checked that the sales table
+stayed out:
+
+```{r}
+hr_say(long, "What was revenue?")$ok
+vapply(fresh$calls()[[4]]$messages, function(m) m$role, "")
+as.data.frame(long)[, c("id", "origin", "tag", "sent")]
+```
+
+Only turns you wrote are carried, by origin. Text a tool or the harness put
+in stays out even when it is pinned, so it never passes for your words. The
+message carries your words as you wrote them, euros included; the ledger
+beside it and the newer turn carry the correction. Laban et al. (2026)
+found that a model given the requirements joined in one message recovered
+most of what it lost when they arrived over many turns; the restart is that
+joined message.
+
+Your turns are chosen newest first within `restart_chars` characters (8,000
+by default). Each turn that fits goes in whole, and the first that does not
+ends the choice, so an older turn never comes without the newer ones that may
+correct it. When the newest alone is over the limit it is cut at a word and
+marked, but only with at least 400 characters of room; below that it is left
+out, since a fragment can reverse the meaning of the whole. A reply that was
+cut off at the output cap gets a fixed line that says it did not complete.
+
+The stored history does not change, and `hr_turn()` still returns every
+turn. A later restart is built from the whole history again, not from the
+message before it. Each restart starts a new epoch and is a
+`"conversation.restart"` step in the trace:
+
+```{r}
+step <- Filter(function(s) s$label == "conversation.restart", long$trace$steps)[[1]]
+step$detail[c("restart", "epoch", "through", "carried", "left_out", "tokens")]
+```
+
+`restart_trigger` makes `hr_say()` restart by itself: a request that passes
+that share of the budget, after masking, is rebuilt from a restart before it
+goes out. As with masks, the restart counts only once the request gets a
+reply, so a failed request leaves the conversation as it was. The request
+after a restart carries the ledger once, inside the restart message; once
+the ledger changes, each request carries it again before your turn, as it
+then stands.
+
 ### What is and is not condensed
 
 Masking leaves a turn out whole and says so; it never rewords a turn, and no
 model chooses what goes. The numbers you set and the tags decide. The stored
 history never changes, so `as.data.frame()` and `hr_turn()` show every turn
 as it was added. The ledger adds a message and leaves the turns alone; a
-model's proposals reach it only through the checks above.
+model's proposals reach it only through the checks above. A restart quotes
+your words and leaves every other turn out whole, by rules in code.
 
 Nothing is summarised. A summary mode, which you will be able to benchmark
 against masking, comes in a later version.
@@ -992,8 +1072,9 @@ against masking, comes in a later version.
 ## Choosing the settings
 
 Four options decide how much room `hr_budget()` leaves for a prompt and what
-happens when a provider refuses one. Three more walkthroughs cover a
-conversation: the tags of its turns, masking, and the decisions ledger. Each walkthrough says what
+happens when a provider refuses one. Four more walkthroughs cover a
+conversation: the tags of its turns, masking, the decisions ledger and
+restarts. Each walkthrough says what
 the setting controls, the signs that point to changing it, where its default
 came from, and how to test a change.
 
@@ -1169,6 +1250,35 @@ of a scripted dialogue, run it with and without the ledger, and check each
 reply for the current value and for the replaced one. The trace's
 `"conversation.ledger_propose"` requests give the cost of proposals, and the
 `"conversation.ledger"` steps show what each one changed.
+
+### Restarts: `restart_trigger` and `restart_chars` {#set-restart}
+
+**What they control.** `restart_trigger` of `hr_conversation()` is `NULL` by
+default, so a conversation restarts only when you call `hr_restart()`. A
+share of the budget, such as 0.9, makes `hr_say()` restart first when a
+request passes it. `restart_chars` (8,000) caps the characters of your pinned
+turns a restart message carries.
+
+**Signs they need changing.** A conversation whose replies lose a requirement
+stated many turns back, or whose requests keep passing the budget after
+masking, points to a restart. Restart notes that list your own turns as "did
+not fit" mean `restart_chars` is too small for what you have said; raise it,
+or record the requirements in the ledger, which the message carries whole.
+
+**Where the defaults came from.** A restart drops the model's own replies and
+every tool output from the requests, so it stays off until you ask for it.
+The case for joining the requirements in one message is one study (Laban et
+al. 2026). The 8,000 characters are about 2,000 tokens, room for many short
+requirements, and were not measured; the 400-character floor for a cut
+follows the source notes the plan drew on and was not measured either.
+`gr_settings_table("conversation")` lists both as untested.
+
+**How to test them.** Run a scripted dialogue with requirements and a
+correction planted across its turns, once whole and once with a restart
+partway through, and check the replies after the restart for the current
+value and for the replaced one. The `"conversation.restart"` steps show what
+each restart carried and left out, and the `tokens_in` of the requests after
+it give the saving.
 
 ## Where the document layer builds on this
 
