@@ -151,6 +151,12 @@
   hr_conversation.budget = ev_untested(paste0(
     "NULL: the input room hr_budget() gives the model, as for any call; a choice, not ",
     "tuned.")),
+  hr_conversation.ledger = ev_untested(paste0(
+    "Off: the case for an itemised ledger over whole rewrites rests on one documented ",
+    "collapse (Zhang, Q. et al. 2026) with two counterexamples; not compared in harnessr.")),
+  hr_conversation.ledger_propose = ev_untested(paste0(
+    "Off, so the ledger costs no extra request and you write it; model-controlled ",
+    "condensing is weak in the studies the plan cites (Sculptor; Verma 2026); not compared.")),
   hr_say.tag = ev_untested(paste0(
     "Pinned, so the requirements a user states are never condensed; the plan's rule from one ",
     "study each (Laban et al. 2026, Chen 2026), not compared in harnessr.")),
@@ -283,6 +289,8 @@
   conversation.mask_recent = "context#set-masking",
   conversation.mask_tags = "context#set-masking",
   conversation.budget = "context#set-masking",
+  conversation.ledger = "context#set-ledger",
+  conversation.ledger_propose = "context#set-ledger",
   options.max_cost_usd = "runs#set-limits", options.max_calls = "runs#set-limits",
   options.max_tokens_total = "runs#set-limits", options.max_output_tokens = "runs#set-limits",
   options.allowed_models = "runs#set-limits", options.allow_unpriced = "models#set-unpriced",

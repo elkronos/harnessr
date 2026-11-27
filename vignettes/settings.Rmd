@@ -117,8 +117,8 @@ show_settings("evaluate")
 
 The arguments of `hr_conversation()`, `hr_say()` and `hr_add_turn()`: the
 model and governor a conversation runs under, the label of its requests, the
-tag each kind of turn gets, and how old turns are masked. "Conversations" in
-`vignette("context")` covers them.
+tag each kind of turn gets, how old turns are masked, and the decisions
+ledger. "Conversations" in `vignette("context")` covers them.
 
 ```{r echo = FALSE}
 show_settings("conversation")
