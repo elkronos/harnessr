@@ -17,7 +17,8 @@
   and `"refetchable"` (turns added with `hr_add_turn()` by default); the
   origin says whether the system prompt, the user, the model, a tool or the
   harness wrote it. `as.data.frame()` lists the turns with their tags,
-  tokens, whether each was in the last request and whether it is masked.
+  tokens, whether each was in the last request and whether it is masked or
+  summarised.
 * **`hr_conversation(condense = "mask")` masks old turns to ID stubs.** Off
   by default. Once the history passes `mask_trigger` (0.85) of the budget,
   the oldest refetchable turns go out as a stub that names the turn's id, a
@@ -34,8 +35,8 @@
   `hr_pins_overflow`, a subclass of `hr_conversation_unfit`, and is sent
   as it is. `hr_add_turn()` gains `title` for the stub.
 * **`hr_turn()` and `hr_unmask()` get a masked turn back.** `hr_turn()`
-  returns a turn's stored text by id; `hr_unmask()` sends masked turns whole
-  again from the next request on.
+  returns a turn's stored text by id; `hr_unmask()` sends masked or
+  summarised turns whole again from the next request on.
 * **`hr_script_client()` plays a script of replies, one per request.** A
   turn of the script is a reply, or a list that can also set an HTTP
   status, the usage the reply reports, a pattern the latest user message
@@ -80,9 +81,36 @@
   `hr_conversation(restart_trigger = )` makes `hr_say()` restart when a
   request passes that share of the budget; off by default, and a restart
   made this way counts only once the request gets a reply.
+* **`hr_conversation(condense = "summary")` folds old turns into summaries
+  a separate summariser writes.** Off by default, and the one mode in which
+  a model decides what a request keeps. Once the history passes
+  `summary_trigger` (0.85) of the budget, segments of old turns go out as
+  one summary message each, oldest first, until the history is at or under
+  `summary_keep` (0.5). A segment is a run of consecutive turns tagged in
+  `summary_tags` (`"refetchable"`), cut at `summary_segment` turns when
+  set; add `"verbatim"` to fold replies too, as Claude Code compacts a
+  chat. Pinned turns, masked turns, the newest batch, the newest
+  `summary_recent` (4) turns and a turn your new turn names are never
+  summarised and never sent to the summariser. `condense =
+  "mask_then_summary"` masks first and summarises what is still over.
+* **The summariser is chosen apart from the conversation.**
+  `summary_client` (any client) and `summary_model`, with
+  `summary_effort` and `summary_max_output`; with neither, the
+  conversation's client and model. Each summary request carries a fixed
+  prompt that asks for figures, quotes, ids and constraints verbatim, goes
+  through the conversation's trace and governor as
+  `"<label>.summarise"`, and is priced as the summariser's model. Summaries
+  are cached by their request, so a segment is summarised once. A refused,
+  failed or capped summary request leaves the turns whole and is a
+  `"conversation.summary_failed"` step. Summaries count once the request
+  gets a reply and hold until dropped, so the prompt cache keeps matching
+  between changes; each is a `"conversation.summary"` step.
+  `hr_unmask()`, or naming a turn, drops the summary that holds it, and a
+  restart drops the summaries of the turns it covers.
 * `gr_settings_table()` gains a `"conversation"` stage with the arguments of
-  the three functions, the masking settings, the ledger settings and the
-  restart settings, each default listed as untested.
+  the three functions, the masking settings, the ledger settings, the
+  restart settings and the summary settings, each default listed as
+  untested.
 
 ## Model picks marked as advisory
 

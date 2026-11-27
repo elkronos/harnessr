@@ -105,9 +105,9 @@ reference:
 - subtitle: Context
   desc: >
     How much room a prompt has, fitting its pieces into that room, cutting
-    one piece, and a conversation that keeps its history, masks old turns,
-    keeps a ledger of its decisions and restarts from one message, with a
-    scripted offline client to test it. See
+    one piece, and a conversation that keeps its history, masks or
+    summarises old turns, keeps a ledger of its decisions and restarts from
+    one message, with a scripted offline client to test it. See
     `vignette("context")`.
   contents:
   - hr_budget
