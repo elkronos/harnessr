@@ -1127,7 +1127,8 @@ cat(reviews$calls()[[2]]$messages[[2]]$content)
 as.data.frame(folded)[, c("id", "origin", "tag", "tokens", "sent", "summarised")]
 ```
 
-A segment is a run of consecutive turns that may be summarised, so one
+A segment is a run of consecutive turns that may be summarised. Under the
+default `summary_tags` a reply ends a run; with `"verbatim"` added, one
 summary can stand for a reply and the tool output after it. A turn of yours
 ends a run, since pinned turns are never summarised and never sent to the
 summariser. `summary_segment = k` cuts a run into segments of at most `k`
@@ -1501,7 +1502,8 @@ the two can be compared, and stay off by default: masking matched summaries at a
 et al. 2025), every compressor raised hallucination in another (Zhang, Z. et
 al. 2025), and model-controlled condensing was weak in the studies the plan
 cites (Sculptor; Verma 2026). The trigger, keep share and recent turns follow
-masking's; `"refetchable"` keeps your replies whole unless you ask.
+masking's; `"refetchable"` keeps the model's replies whole unless you add
+`"verbatim"`.
 `gr_settings_table("conversation")` lists all nine as untested.
 
 **How to test them.** `hr_dialogue_check()` plays one scripted dialogue
