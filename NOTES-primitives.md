@@ -141,6 +141,7 @@ which is why they are core.
 | `hr_add_turn()` | test-conversation.R | Adds a turn to any conversation without sending it, such as a tool's output. |
 | `hr_conversation()` | test-conversation.R | Keeps the turns of a chat with any client, under one trace and one governor. |
 | `hr_say()` | test-conversation.R | Sends the next user turn of a conversation through `hr_call()` and records the reply. |
+| `hr_script_client()` | test-script-client.R, test-conversation-mask.R | An offline client that plays a script of replies and checks each request against its turn, for any multi-turn exchange. |
 | `hr_turn()` | test-conversation-mask.R | Returns any turn of a conversation by id, a masked one included. |
 | `hr_unmask()` | test-conversation-mask.R | Sends masked turns of any conversation whole again. |
 

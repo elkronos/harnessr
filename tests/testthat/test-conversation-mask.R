@@ -326,3 +326,25 @@ test_that("bad masking settings are classed errors", {
   expect_error(hr_unmask(conv, NA), class = "gr_bad_setting")
   expect_identical(hr_turn(conv, 1L), "x")
 })
+
+test_that("a scripted run checks that masking keeps the requirement and drops the log", {
+  log <- big_text("Build log")
+  stub <- "[turn 3 omitted: \"build log\""
+  cl <- hr_script_client(list(
+    list(reply = "Will do.", expect = "Quote every figure."),
+    list(reply = "It passed.", expect = c("Quote every figure.", log, "Did it pass?")),
+    # Turn 3: past the trigger. The pinned requirement is still sent, the log
+    # goes out as its stub, and its text is not in the request.
+    list(reply = "Yes.", expect = c("Quote every figure.", stub, "Second log"),
+         absent = "Build log:")
+  ))
+  conv <- hr_conversation(cl, condense = "mask", budget = 250, mask_recent = 0,
+                          mask_keep = 0.7)
+  hr_say(conv, "Quote every figure.")
+  hr_add_turn(conv, log, origin = "tool", title = "build log")
+  hr_say(conv, "Did it pass?")
+  hr_add_turn(conv, big_text("Second log"), origin = "tool")
+  hr_say(conv, "And the second?")
+  expect_identical(cl$remaining(), 0L)
+  expect_identical(as.data.frame(conv)$masked[3], TRUE)
+})

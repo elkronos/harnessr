@@ -580,6 +580,10 @@
       "formals": ["judge_config", "validation", "client", "governor = NULL", "draw_index = 0L", "judge_model = judge_config$model"],
       "type": "function"
     },
+    "hr_script_client": {
+      "formals": ["script", "fallback = NULL", "on_mismatch = c(\"error\", \"collect\")"],
+      "type": "function"
+    },
     "hr_set": {
       "formals": ["x", "..."],
       "type": "function"
@@ -769,6 +773,11 @@
     },
     "client_send.gr_mock_client": {
       "class": "gr_mock_client",
+      "formals": ["client", "req"],
+      "generic": "client_send"
+    },
+    "client_send.hr_script_client": {
+      "class": "hr_script_client",
       "formals": ["client", "req"],
       "generic": "client_send"
     },

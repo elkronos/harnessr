@@ -43,6 +43,7 @@ Other conversation functions:
 \code{\link{hr_add_turn}()},
 \code{\link{hr_conversation}()},
 \code{\link{hr_say}()},
+\code{\link{hr_script_client}()},
 \code{\link{hr_turn}()}
 }
 \concept{conversation functions}

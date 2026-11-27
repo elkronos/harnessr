@@ -193,6 +193,7 @@ as.data.frame(small)[, c("id", "tag", "tokens", "masked")]
 Other conversation functions: 
 \code{\link{hr_add_turn}()},
 \code{\link{hr_say}()},
+\code{\link{hr_script_client}()},
 \code{\link{hr_turn}()},
 \code{\link{hr_unmask}()}
 }
