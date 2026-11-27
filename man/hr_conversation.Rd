@@ -145,7 +145,8 @@ with the turns, the epoch and the tokens saved or added. A change a
 request brings counts once that request gets a reply, and its step comes
 after the request's own. A history still
 over the budget after masking raises a warning of class
-\code{hr_conversation_unfit} and is sent as it is.
+\code{hr_pins_overflow}, a subclass of \code{hr_conversation_unfit}, and is sent as
+it is: nothing the rules keep is dropped or condensed to make it fit.
 
 The stored turns never change: \code{\link[=hr_turn]{hr_turn()}} returns a masked turn's text,
 and \code{\link[=hr_unmask]{hr_unmask()}} sends it whole again from the next request on. An

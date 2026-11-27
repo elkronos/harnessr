@@ -242,6 +242,9 @@ test_that("a history over the budget after masking warns and is sent", {
                  class = "hr_conversation_unfit")
   expect_true(res$ok)
   expect_length(cl$calls(), 1L)
+  # The warning carries the class the pin overflow rule names.
+  w <- tryCatch(hr_say(conv, "Next."), warning = function(w) w)
+  expect_true(all(c("hr_pins_overflow", "hr_conversation_unfit") %in% class(w)))
 })
 
 test_that("with no budget given, the budget is hr_budget()'s input, reserving max_output", {

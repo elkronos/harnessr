@@ -84,7 +84,8 @@
 #' request brings counts once that request gets a reply, and its step comes
 #' after the request's own. A history still
 #' over the budget after masking raises a warning of class
-#' `hr_conversation_unfit` and is sent as it is.
+#' `hr_pins_overflow`, a subclass of `hr_conversation_unfit`, and is sent as
+#' it is: nothing the rules keep is dropped or condensed to make it fit.
 #'
 #' The stored turns never change: [hr_turn()] returns a masked turn's text,
 #' and [hr_unmask()] sends it whole again from the next request on. An
@@ -383,7 +384,7 @@ hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
                            "budget of %d. Pinned turns, the newest turns and turns outside ",
                            "`mask_tags` are never masked. The request is sent as it is."),
                     packed$tokens, packed$budget),
-            class = "hr_conversation_unfit")
+            class = c("hr_pins_overflow", "hr_conversation_unfit"))
   }
   res
 }

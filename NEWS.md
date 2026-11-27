@@ -31,7 +31,8 @@
   prompt cache keeps matching in between. Each change is a
   `"conversation.mask"` or `"conversation.unmask"` step in the trace. A
   history the never-masked turns keep over the budget warns with class
-  `hr_conversation_unfit`. `hr_add_turn()` gains `title` for the stub.
+  `hr_pins_overflow`, a subclass of `hr_conversation_unfit`, and is sent
+  as it is. `hr_add_turn()` gains `title` for the stub.
 * **`hr_turn()` and `hr_unmask()` get a masked turn back.** `hr_turn()`
   returns a turn's stored text by id; `hr_unmask()` sends masked turns whole
   again from the next request on.

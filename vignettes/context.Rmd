@@ -881,8 +881,8 @@ only at these steps, when the history passes the trigger or a turn is
 unmasked. In between, each request starts with the messages of the one
 before it, byte for byte, so a provider's prompt cache keeps matching. Each
 change starts a new epoch. If the turns that may not be masked hold more than
-the budget, `hr_say()` warns with class `hr_conversation_unfit` and sends the
-history as it is.
+the budget, `hr_say()` warns with class `hr_pins_overflow` (a subclass of
+`hr_conversation_unfit`) and sends the history as it is.
 
 ### What is and is not condensed
 
