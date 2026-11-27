@@ -1,0 +1,374 @@
+# core-conversation.R: a multi-turn chat whose history the package keeps.
+#
+# A conversation holds every turn it has seen, each with a tag that says how
+# a later condensing step may treat it, and an origin that says who wrote it.
+# Each hr_say() adds the user's turn, packs the history into the messages of
+# one request and sends them through hr_call(), so the conversation's one
+# governor, its one trace, the cache and replay apply to every turn as they
+# do to any call. Packing is a view: it never edits the stored turns. This
+# version packs the whole history, which is what a caller building the
+# message list by hand sends; condensing modes are added to
+# conversation_pack() and leave the stored turns as they are.
+
+#' The tags a turn may carry, in the order of how much a condensing step may
+#' do to them: nothing, drop it whole, or replace it with a stub.
+#' @noRd
+.hr_turn_tags <- c("pinned", "verbatim", "refetchable")
+
+#' Who wrote a turn: the caller's system prompt, the user, the model, a tool
+#' whose output the caller passed in, or the harness itself.
+#' @noRd
+.hr_turn_origins <- c("system", "user", "assistant", "tool", "harness")
+
+#' The arguments of hr_call() that a conversation sets itself.
+#' @noRd
+.hr_conversation_owned <- c("client", "messages", "model", "trace", "label")
+
+#' Start a multi-turn conversation
+#'
+#' A conversation keeps every turn of a chat with a model and sends each new
+#' user turn with the history before it. [hr_say()] adds a turn, sends the
+#' request through [hr_call()] and records the reply. The history is always
+#' kept whole; what a request sends is a view of it, built anew for each
+#' request. In this version that view is the whole history in order, the
+#' same messages you would send by building the list by hand, so the
+#' request, its cache key and its replay key are the same as for that
+#' list.
+#'
+#' Every turn carries a tag that says what a condensing step may do to it:
+#' \describe{
+#'   \item{`"pinned"`}{Always sent whole and never condensed. The default
+#'     for the user's turns, which carry the requirements and instructions.
+#'     The system prompt is always pinned.}
+#'   \item{`"verbatim"`}{Never reworded. A condensing step may leave it out
+#'     only as a whole. The default for the model's replies, which carry the
+#'     figures, quotes and IDs a later turn may rely on.}
+#'   \item{`"refetchable"`}{Content you could supply again, such as tool
+#'     output or a document excerpt. The first candidate for condensing.
+#'     The default for a turn added with [hr_add_turn()].}
+#' }
+#' Each turn also records its origin: `"system"`, `"user"`, `"assistant"`,
+#' `"tool"` or `"harness"`. The tag says how a turn may be condensed; the
+#' origin says who wrote it.
+#'
+#' A conversation has one trace and one governor. Every request is an
+#' ordinary [hr_call()] recorded in `trace` under `label`, so the governor's
+#' limits and reserves, an [hr_cache_client()] and an [hr_replay_client()]
+#' apply to each turn as to any other call. With `trace = NULL` the
+#' conversation starts its own, as `hr_trace(governor = governor)`. Given a
+#' trace with no governor and a `governor`, the governor is attached to that
+#' trace. A trace that already has a different governor is an error.
+#'
+#' The conversation is an environment: [hr_say()] and [hr_add_turn()] change
+#' it in place. `as.data.frame()` lists its turns, and `$trace` is its
+#' trace.
+#'
+#' @param client A client from [hr_client()], [hr_mock_client()] or another
+#'   client constructor.
+#' @param system `NULL` (the default) for no system prompt, or one string,
+#'   sent first in every request as a `"system"` message. It is turn 0 and
+#'   pinned.
+#' @param model `NULL` (the default) for the client's model, or a model id
+#'   every request of the conversation uses.
+#' @param governor `NULL` (the default), or an [hr_governor()] whose limits
+#'   hold for the whole conversation.
+#' @param trace `NULL` (the default) to start a new trace, or a trace from
+#'   [hr_trace()] to record the conversation's requests in.
+#' @param label The label of each request in the trace; `"conversation"` by
+#'   default.
+#' @param x An `hr_conversation`.
+#' @param row.names Optional row names for the result.
+#' @param optional,... Ignored.
+#' @return `hr_conversation()` returns an environment of class
+#'   `hr_conversation`. `as.data.frame()` returns one row per turn, oldest
+#'   first, with `id` (0 for the system prompt, then 1, 2, ... in the order
+#'   the turns were added), `role`, `origin`, `tag`, `tokens` (counted with
+#'   the session's tokenizer for the conversation's model), `sent` (whether
+#'   the turn was in the last request that went out) and `text`.
+#' @seealso [hr_say()], [hr_add_turn()], [hr_call()], [hr_governor()]
+#' @family conversation functions
+#' @export
+#' @examples
+#' cl <- hr_mock_client(function(messages, params) {
+#'   paste("Reply to:", messages[[length(messages)]]$content)
+#' })
+#' conv <- hr_conversation(cl, system = "Answer in one sentence.")
+#' hr_say(conv, "Use metric units throughout.")$text
+#' hr_say(conv, "How far is it from Paris to Lyon?")$text
+#' conv
+#' as.data.frame(conv)[, c("id", "role", "tag", "tokens", "sent")]
+#'
+#' # The second request carried the whole history.
+#' length(cl$calls()[[2]]$messages)
+hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL,
+                            trace = NULL, label = "conversation") {
+  if (!inherits(client, "gr_client")) {
+    gr_abort("`client` must come from hr_client(), hr_mock_client() or another client constructor.",
+             class = "gr_bad_setting")
+  }
+  if (!is.null(system) && !is_one_text(system)) {
+    gr_abort("`system` must be NULL or one non-empty string.", class = "gr_bad_setting")
+  }
+  if (!is.null(model) && !is_one_text(model)) {
+    gr_abort("`model` must be NULL or one model id.", class = "gr_bad_setting")
+  }
+  if (!is_one_text(label)) gr_abort("`label` must be one non-empty string.", class = "gr_bad_setting")
+  if (!is.null(governor) && !inherits(governor, "hr_governor")) {
+    gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
+  }
+  if (!is.null(trace) && !inherits(trace, "gr_trace")) {
+    gr_abort("`trace` must come from hr_trace(), or be NULL.", class = "gr_bad_setting")
+  }
+  if (is.null(trace)) {
+    trace <- hr_trace(governor = governor)
+  } else if (!is.null(governor)) {
+    has <- trace[["governor"]]
+    if (is.null(has)) {
+      trace$governor <- governor
+    } else if (!identical(has, governor)) {
+      gr_abort(paste0("`trace` already has a governor. Give the conversation's governor to ",
+                      "hr_trace(governor = ) or to hr_conversation(), not a different one to each."),
+               class = "gr_bad_setting")
+    }
+  }
+  e <- new.env(parent = emptyenv())
+  e$client <- client
+  e$model <- model
+  e$label <- label
+  e$trace <- trace
+  e$turns <- list()
+  e$next_id <- 1L
+  e$requests <- 0L
+  # The ids of the turns the last request that went out carried.
+  e$last_sent <- integer(0)
+  # How a request is built from the history; only "none", the whole
+  # history, exists in this version.
+  e$condense <- "none"
+  conv <- structure(e, class = "hr_conversation")
+  if (!is.null(system)) conversation_add(conv, system, "system", "system", "pinned", id = 0L)
+  conv
+}
+
+#' Whether `x` is one non-empty string.
+#' @noRd
+is_one_text <- function(x) {
+  is.character(x) && length(x) == 1L && !is.na(x) && nzchar(trimws(x))
+}
+
+#' A turn tag, checked.
+#' @noRd
+check_turn_tag <- function(tag, arg = "tag") {
+  if (!is.character(tag) || length(tag) != 1L || is.na(tag) || !tag %in% .hr_turn_tags) {
+    gr_abort(sprintf("`%s` must be one of %s.", arg,
+                     paste0("\"", .hr_turn_tags, "\"", collapse = ", ")),
+             class = "gr_bad_setting")
+  }
+  tag
+}
+
+#' A conversation, checked.
+#' @noRd
+check_conversation <- function(conv) {
+  if (!inherits(conv, "hr_conversation")) {
+    gr_abort("`conv` must come from hr_conversation().", class = "gr_bad_setting")
+  }
+  conv
+}
+
+#' Add one turn to a conversation's history and return its id.
+#' @noRd
+conversation_add <- function(conv, text, role, origin, tag, id = NULL) {
+  if (is.null(id)) {
+    id <- conv$next_id
+    conv$next_id <- id + 1L
+  }
+  conv$turns[[length(conv$turns) + 1L]] <- list(
+    id = as.integer(id), role = role, origin = origin, tag = tag,
+    text = mark_utf8(text), request = conv$requests)
+  id
+}
+
+#' Remove the turn with id `id` from the history, and give its id back when
+#' it was the last one handed out, so ids stay consecutive.
+#' @noRd
+conversation_drop <- function(conv, id) {
+  keep <- vapply(conv$turns, function(t) t$id != id, logical(1))
+  conv$turns <- conv$turns[keep]
+  if (identical(conv$next_id, id + 1L)) conv$next_id <- id
+  invisible(conv)
+}
+
+#' The view of the history one request sends: the messages and the ids of
+#' the turns they come from. With `condense = "none"` it is the whole
+#' history in order, one message per turn, the text as stored.
+#' @noRd
+conversation_pack <- function(conv) {
+  turns <- conv$turns
+  list(messages = lapply(turns, function(t) list(role = t$role, content = t$text)),
+       ids = vapply(turns, function(t) t$id, integer(1)))
+}
+
+#' Send the next user turn of a conversation
+#'
+#' `hr_say()` adds `text` to the conversation as a user turn, sends the
+#' history through [hr_call()] and adds the reply as an assistant turn. The
+#' request goes out under the conversation's model, trace and label, so the
+#' trace's governor, a cache and a replay apply to it as to any call.
+#'
+#' When the request fails or the governor refuses it (`ok = FALSE`), the
+#' user's turn is taken out of the history again and no reply is added, so
+#' calling `hr_say()` again with the same text sends the same request. A
+#' reply cut off at the output cap has `ok = TRUE` and is kept, with
+#' `finish_reason = "length"` on the result.
+#'
+#' @param conv An [hr_conversation()].
+#' @param text The user's turn, one string.
+#' @param tag The user turn's tag: `"pinned"` (the default), `"verbatim"`
+#'   or `"refetchable"`. See [hr_conversation()].
+#' @param reply_tag The reply's tag: `"verbatim"` (the default), `"pinned"`
+#'   or `"refetchable"`.
+#' @param ... Other arguments of [hr_call()], such as `max_output`,
+#'   `temperature`, `effort` or `closing`. The conversation sets `client`,
+#'   `messages`, `model`, `trace` and `label` itself.
+#' @return The [gr_result] of the request, as [hr_call()] returns it.
+#' @seealso [hr_conversation()], [hr_add_turn()], [hr_call()]
+#' @family conversation functions
+#' @export
+#' @examples
+#' cl <- hr_mock_client(function(messages, params) {
+#'   sprintf("I have seen %d message(s).", length(messages))
+#' })
+#' conv <- hr_conversation(cl)
+#' hr_say(conv, "Report every figure in euros.")$text
+#' hr_say(conv, "What was revenue in 2024?")$text
+#'
+#' # A refused request leaves the history as it was.
+#' tight <- hr_conversation(cl, governor = hr_governor(max_calls = 1))
+#' hr_say(tight, "First question.")$ok
+#' hr_say(tight, "Second question.")$ok
+#' nrow(as.data.frame(tight))
+hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
+  check_conversation(conv)
+  if (!is_one_text(text)) gr_abort("`text` must be one non-empty string.", class = "gr_bad_setting")
+  tag <- check_turn_tag(tag)
+  reply_tag <- check_turn_tag(reply_tag, "reply_tag")
+  dots <- names(list(...))
+  owned <- intersect(dots, .hr_conversation_owned)
+  if (length(owned)) {
+    gr_abort(sprintf("The conversation sets %s itself; do not pass %s to hr_say().",
+                     paste0("`", .hr_conversation_owned, "`", collapse = ", "),
+                     paste0("`", owned, "`", collapse = ", ")),
+             class = "gr_bad_setting")
+  }
+  id <- conversation_add(conv, text, "user", "user", tag)
+  packed <- conversation_pack(conv)
+  res <- hr_call(conv$client, packed$messages, model = conv$model, trace = conv$trace,
+                 label = conv$label, ...)
+  if (!isTRUE(res[["refused", exact = TRUE]])) {
+    conv$requests <- conv$requests + 1L
+    conv$last_sent <- packed$ids
+  }
+  if (isTRUE(res$ok)) {
+    conversation_add(conv, res$text, "assistant", "assistant", reply_tag)
+  } else {
+    conversation_drop(conv, id)
+    conv$last_sent <- setdiff(conv$last_sent, id)
+  }
+  res
+}
+
+#' Add a turn to a conversation without sending it
+#'
+#' `hr_add_turn()` puts a turn into the history without a request. Use it
+#' for content the next [hr_say()] should see: a tool's output, a document
+#' excerpt, or an earlier exchange you want the conversation to start from.
+#' The turn is sent with the history from the next request on.
+#'
+#' @param conv An [hr_conversation()].
+#' @param text The turn's text, one string.
+#' @param role `"user"` (the default) or `"assistant"`.
+#' @param tag `"refetchable"` (the default), `"verbatim"` or `"pinned"`. See
+#'   [hr_conversation()].
+#' @param origin Who wrote the turn: `NULL` (the default) for the role's
+#'   own origin (`"user"` or `"assistant"`), or `"tool"` or `"harness"`.
+#' @return The new turn's id, invisibly.
+#' @seealso [hr_conversation()], [hr_say()]
+#' @family conversation functions
+#' @export
+#' @examples
+#' cl <- hr_mock_client(function(messages, params) "Revenue was 4.2 million.")
+#' conv <- hr_conversation(cl)
+#' hr_add_turn(conv, "Annual report excerpt: revenue was 4.2 million euros.",
+#'             origin = "tool")
+#' hr_say(conv, "What was revenue?")$text
+#' as.data.frame(conv)[, c("id", "role", "origin", "tag")]
+hr_add_turn <- function(conv, text, role = c("user", "assistant"), tag = "refetchable",
+                        origin = NULL) {
+  check_conversation(conv)
+  if (!is_one_text(text)) gr_abort("`text` must be one non-empty string.", class = "gr_bad_setting")
+  role <- if (identical(role, c("user", "assistant"))) "user" else role
+  if (!is.character(role) || length(role) != 1L || is.na(role) ||
+      !role %in% c("user", "assistant")) {
+    gr_abort("`role` must be \"user\" or \"assistant\".", class = "gr_bad_setting")
+  }
+  tag <- check_turn_tag(tag)
+  if (is.null(origin)) origin <- role
+  if (!is.character(origin) || length(origin) != 1L || is.na(origin) ||
+      !origin %in% c(role, "tool", "harness")) {
+    gr_abort(sprintf("`origin` must be NULL, \"%s\", \"tool\" or \"harness\".", role),
+             class = "gr_bad_setting")
+  }
+  invisible(conversation_add(conv, text, role, origin, tag))
+}
+
+#' @rdname hr_conversation
+#' @export
+as.data.frame.hr_conversation <- function(x, row.names = NULL, optional = FALSE, ...) {
+  turns <- x$turns
+  text <- vapply(turns, function(t) t$text, character(1))
+  ids <- vapply(turns, function(t) t$id, integer(1))
+  out <- data.frame(
+    id = ids,
+    role = vapply(turns, function(t) t$role, character(1)),
+    origin = vapply(turns, function(t) t$origin, character(1)),
+    tag = vapply(turns, function(t) t$tag, character(1)),
+    tokens = if (length(text)) hr_count_tokens(text, model = conversation_model(x)) else
+      integer(0),
+    sent = ids %in% x$last_sent,
+    text = text,
+    stringsAsFactors = FALSE)
+  if (!is.null(row.names)) rownames(out) <- row.names
+  out
+}
+
+#' The model a conversation's requests use.
+#' @noRd
+conversation_model <- function(conv) {
+  as_chr1(conv$model %||% conv$client$model, NA_character_)
+}
+
+#' @rdname hr_conversation
+#' @export
+print.hr_conversation <- function(x, ...) {
+  d <- as.data.frame(x)
+  cat(sprintf("<hr_conversation> %d turn(s), %d request(s), model %s\n", nrow(d),
+              as.integer(x$requests), conversation_model(x)))
+  counts <- vapply(.hr_turn_tags, function(t) sum(d$tag == t), integer(1))
+  cat(sprintf("  tags:         %s\n", paste(names(counts), counts, collapse = ", ")))
+  cat(sprintf("  history:      %d tokens\n", sum(d$tokens)))
+  if (any(d$sent)) {
+    cat(sprintf("  last request: %d tokens in %d turn(s)\n", sum(d$tokens[d$sent]),
+                sum(d$sent)))
+  }
+  cat("  condensing:   none; each request sends the whole history\n")
+  if (nrow(d)) {
+    shown <- utils::tail(seq_len(nrow(d)), 6L)
+    if (nrow(d) > length(shown)) cat(sprintf("  ... %d earlier turn(s)\n", nrow(d) - length(shown)))
+    for (i in shown) {
+      one <- gsub("[[:space:]]+", " ", d$text[i])
+      if (nchar(one) > 50L) one <- paste0(substr(one, 1L, 47L), "...")
+      cat(sprintf("  %3d %-9s %-11s %s\n", d$id[i], d$role[i], d$tag[i], one))
+    }
+  }
+  invisible(x)
+}
