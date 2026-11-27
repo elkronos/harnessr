@@ -27,7 +27,8 @@
 #   --lures           facts with a lure; 2 by default
 #   --dialogues       dialogues, each with its own places and values; 2 by
 #                     default
-#   --runs            runs of each arm on each item; 2 by default
+#   --runs            runs of each arm on each item; 2 by default, a first
+#                     pass; the real check needs 5 or more
 #   --max-calls       the most requests the whole run may send; 3000 by
 #                     default
 #   --max-usd         the most the whole run may spend, for priced models;
@@ -35,8 +36,10 @@
 #
 # Each item replays the whole dialogue, so a run of one arm on one item
 # sends facts + 2 requests, more under the summary arms. With the defaults,
-# 5 arms x 14 items x 2 runs x 8 requests is about 1,100 requests. Start
-# with --dialogues=1 --runs=1 to see the cost of one pass.
+# 5 arms x 14 items x 2 runs x 8 requests is about 1,100 requests. The
+# real check, --runs=5, sends about 2,800 plus the summariser's, so raise
+# --max-calls to 6000 with it. Start with --dialogues=1 --runs=1 to see
+# the cost of one pass.
 #
 # It writes into <out>/<date-time>/:
 #   summary.csv  hr_dialogue_summary(): recall, lure intrusion, correction

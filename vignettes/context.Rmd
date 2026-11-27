@@ -1306,14 +1306,18 @@ runs against your model, with your key, at five runs or more. The package
 ships a script for it, outside the package's runtime:
 
 ```
-Rscript dev/run-dialogue-check.R --model=claude-haiku-5-5 --out=~/harnessr-runs/dialogue
+Rscript dev/run-dialogue-check.R --model=claude-haiku-5-5 --out=~/harnessr-runs/dialogue \
+  --runs=5 --max-calls=6000
 ```
 
 It caps the run with a governor (`--max-calls`, `--max-usd`), refuses an
 output folder inside a git checkout, and writes `summary.csv`, the runs and
 the planted items to a dated folder. Each item replays the whole dialogue,
-so the defaults send about 1,100 requests; the top of the script lists the
-options, such as `--summary-model` and `--runs`. Read the arms against the
+so five runs send about 2,800 requests plus the summariser's, hence the
+higher `--max-calls`. The script's own default is two runs, about 1,100
+requests: a first pass, below the five runs a benchmark report needs before
+it gives intervals. The top of the script lists the options, such as
+`--summary-model`. Read the arms against the
 ceiling and against each other. The plan's rule for adopting a condensing
 mode as a default asks for a lower bound on fact recall of at least 0.90, an
 upper bound on lure intrusion of at most 0.05 and a lower bound on
