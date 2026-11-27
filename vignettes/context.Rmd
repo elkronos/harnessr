@@ -884,22 +884,116 @@ change starts a new epoch. If the turns that may not be masked hold more than
 the budget, `hr_say()` warns with class `hr_pins_overflow` (a subclass of
 `hr_conversation_unfit`) and sends the history as it is.
 
+### A decisions ledger {#ledger}
+
+Masking keeps a long chat inside its budget, but a requirement stated in
+turn 1 and changed in turn 9 lives in two places. `ledger = TRUE` gives the
+conversation an itemised ledger of what it has settled: requirements,
+decisions, facts and open questions. Each item has an id, its text, a
+status, the ids of the turns it rests on, and optionally a reason and an
+option the conversation rejected. Each request carries the active items and
+open questions as one message just before your new turn.
+
+You change the ledger one delta at a time. `hr_ledger_add()` adds an item,
+`hr_ledger_edit()` changes one, and `hr_ledger_supersede()` replaces one and
+marks the old item `"superseded"`. Nothing is rewritten whole and nothing is
+deleted:
+
+```{r}
+notes <- hr_script_client(list(
+  "Noted.",
+  "Noted.",
+  list(reply = "Noted.",
+       expect = c("Decisions ledger:",
+                  "[2] Report every figure in US dollars. (turn 3; rejected: euros)",
+                  "What was revenue?"),
+       absent = "[1] Report every figure in euros.")
+))
+deal <- hr_conversation(notes, ledger = TRUE)
+hr_say(deal, "Report every figure in euros.")$ok
+hr_ledger_add(deal, "Report every figure in euros.", turns = 1)
+hr_say(deal, "Change of plan: US dollars, please.")$ok
+hr_ledger_supersede(deal, 1, "Report every figure in US dollars.", turns = 3,
+                    rejected = "euros")
+hr_say(deal, "What was revenue?")$ok
+hr_ledger(deal)[, c("id", "text", "status", "superseded_by")]
+```
+
+The third request carried the new item and left the old one out. Wang and Sun
+(2025) found that telling a model to ignore an earlier statement barely
+helps, so a superseded item is replaced in the request, not annotated. It stays in `hr_ledger()`, and each change is a
+`"conversation.ledger"` step in the trace:
+
+```{r}
+hr_ledger(deal, "deltas")[, c("seq", "by", "op", "id", "new_id", "applied")]
+```
+
+The ledger is not a turn, and the history never stores it. The messages
+before it are the ones the previous request sent, so a provider's prompt
+cache still matches up to it. Under masking its tokens count toward the
+trigger, and it is never masked.
+
+#### The model proposes; code decides
+
+`hr_ledger_propose()` sends one request that asks the model for deltas in a
+fixed JSON form, showing it the ledger and the turns added since the last
+proposal. `ledger_propose = TRUE` makes `hr_say()` do this after every
+reply. Code checks each delta before it applies any. A delta is rejected,
+and recorded with the reason, when it cites no turn or a turn that does not
+exist, names an item that does not exist or is already superseded, touches
+an item you locked, or changes a pinned requirement without your later
+word. A pinned requirement is an item that rests on a pinned turn you wrote;
+the model may change it only with a delta that cites a turn of yours newer
+than every turn the item rests on.
+
+```{r}
+propose <- function(...) {
+  one <- function(d) jsonlite::toJSON(d, auto_unbox = TRUE, null = "null")
+  sprintf('{"deltas": [%s]}', paste(vapply(list(...), one, ""), collapse = ", "))
+}
+delta <- function(op, id = NULL, text = NULL, turns) {
+  list(op = op, id = id, text = text, status = NULL, turns = I(turns), reason = NULL,
+       rejected = NULL)
+}
+model <- hr_script_client(list(
+  "Noted.",
+  propose(delta("add", text = "Report every figure in euros.", turns = 1),
+          delta("add", text = "Keep every table under ten rows.", turns = 1)),
+  "Revenue was 4.2 million euros.",
+  propose(delta("supersede", 1, "Report every figure in US dollars.", turns = 4),
+          delta("edit", 2, "Tables may be any length.", turns = 3))
+))
+auto <- hr_conversation(model, ledger = TRUE, ledger_propose = TRUE)
+hr_say(auto, "Report every figure in euros. Keep every table under ten rows.")$ok
+hr_ledger_edit(auto, 2, lock = TRUE)
+hr_say(auto, "What was revenue?")$ok
+proposed <- hr_ledger(auto, "deltas")
+proposed[, c("by", "op", "id", "applied")]
+proposed$why[!proposed$applied]
+```
+
+The second proposal cited turn 4, a reply, to swap euros for dollars, and
+tried to change the table rule you locked. Code rejected both, and the
+ledger kept your words. A proposal whose reply is not the JSON asked for,
+or whose request fails or is refused, changes nothing; the next proposal
+shows the same turns again.
+
 ### What is and is not condensed
 
 Masking leaves a turn out whole and says so; it never rewords a turn, and no
 model chooses what goes. The numbers you set and the tags decide. The stored
 history never changes, so `as.data.frame()` and `hr_turn()` show every turn
-as it was added.
+as it was added. The ledger adds a message and leaves the turns alone; a
+model's proposals reach it only through the checks above.
 
 Nothing is summarised. A summary mode, which you will be able to benchmark
-against masking, and a ledger of the decisions a conversation has made come
-in a later version.
+against masking, comes in a later version.
 
 ## Choosing the settings
 
 Four options decide how much room `hr_budget()` leaves for a prompt and what
-happens when a provider refuses one. Two more walkthroughs cover a
-conversation: the tags of its turns, and masking. Each walkthrough says what
+happens when a provider refuses one. Three more walkthroughs cover a
+conversation: the tags of its turns, masking, and the decisions ledger. Each walkthrough says what
 the setting controls, the signs that point to changing it, where its default
 came from, and how to test a change.
 
@@ -1047,6 +1141,34 @@ lists all six as untested.
 in early turns, once whole and once masked, and check each reply for them.
 The `tokens_in` of the trace's requests give the cost of each arm, and the
 `"conversation.mask"` steps show where the prompt cache broke.
+
+### The ledger: `ledger` and `ledger_propose` {#set-ledger}
+
+**What they control.** `ledger` of `hr_conversation()` is `FALSE` by
+default. With `TRUE`, the conversation keeps a decisions ledger and each
+request carries its active items and open questions. `ledger_propose`
+(`FALSE`) makes `hr_say()` ask the model for changes after each reply, one
+more request per turn, each change checked in code before it applies.
+
+**Signs they need changing.** Replies that drift from a requirement stated
+many turns back, or that mix an old value with the one that replaced it,
+point to a ledger. A long chat where you cannot keep the ledger by hand
+points to `ledger_propose`. Many rejected rows in `hr_ledger(conv,
+"deltas")` mean the proposals cost more than they bring: turn proposals off
+and write the ledger yourself.
+
+**Where the defaults came from.** The case for an itemised ledger over
+rewriting a summary rests on one documented collapse (Zhang, Q. et al. 2026)
+and has two counterexamples, so the plan keeps no ledger by default.
+Model-controlled condensing was weak in the studies the plan cites, so the
+model only proposes and a proposal costs a request.
+`gr_settings_table("conversation")` lists both as untested.
+
+**How to test them.** Plant requirements and a correction across the turns
+of a scripted dialogue, run it with and without the ledger, and check each
+reply for the current value and for the replaced one. The trace's
+`"conversation.ledger_propose"` requests give the cost of proposals, and the
+`"conversation.ledger"` steps show what each one changed.
 
 ## Where the document layer builds on this
 
