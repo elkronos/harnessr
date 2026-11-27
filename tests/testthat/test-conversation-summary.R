@@ -271,6 +271,47 @@ test_that("naming a summarised turn drops its summary", {
   expect_false(as.data.frame(conv)$summarised[1])
 })
 
+test_that("a turn the new user turn names is kept out of a summary in that request", {
+  cl <- sum_echo()
+  sw <- sum_writer()
+  conv <- hr_conversation(cl, condense = "summary", budget = 250, summary_recent = 0,
+                          summary_client = sw)
+  hr_add_turn(conv, sum_big(), origin = "tool")
+  hr_say(conv, "Read the log.")
+  hr_add_turn(conv, sum_big("Second log"), origin = "tool")
+  # This request is the first past the trigger, and turn 1 was never
+  # summarised, so only the name keeps it whole.
+  hr_say(conv, "Compare it with turn 1.")
+  expect_identical(sum_contents(cl$calls()[[2]])[1], sum_big())
+  expect_length(sw$calls(), 0L)
+  expect_false(as.data.frame(conv)$summarised[1])
+})
+
+test_that("turns never sent whole again are summarised before dropped ones", {
+  cl <- sum_echo()
+  sw <- sum_writer()
+  conv <- hr_conversation(cl, condense = "summary", budget = 250, summary_recent = 0,
+                          summary_client = sw)
+  hr_add_turn(conv, sum_big(), origin = "tool")
+  hr_say(conv, "Read the log.")
+  hr_add_turn(conv, sum_big("Second log"), origin = "tool")
+  hr_say(conv, "And this one?")
+  hr_unmask(conv, 1)
+  hr_say(conv, "Third.")
+  hr_unmask(conv, 4)
+  hr_add_turn(conv, sum_big("Third log"), origin = "tool")
+  # Turn 4 is held whole for this request and turn 9 is in the newest batch,
+  # so the history stays over the budget.
+  expect_warning(hr_say(conv, "Fourth."), class = "hr_conversation_unfit")
+  hr_say(conv, "Fifth.")
+  # In the fifth request turn 4 (dropped once) and turn 9 (never summarised)
+  # may both be summarised: turn 9 goes first.
+  steps <- sum_steps(conv)
+  turns <- vapply(steps, function(s) paste(s$detail$turns, collapse = ","), "")
+  expect_identical(turns, c("1", "4", "1", "9", "4"))
+  expect_identical(steps[[4]]$detail$epoch, steps[[5]]$detail$epoch)
+})
+
 test_that("summaries hold between changes, so each request starts with the one before", {
   cl <- sum_echo()
   sw <- sum_writer()
@@ -328,6 +369,22 @@ test_that("a failed summary request leaves the history unsummarised and usable",
     expect_false(any(as.data.frame(conv2)$summarised))
     expect_match(sum_steps(conv2, "conversation.summary_failed")[[1]]$detail$reason, case$why)
   }
+})
+
+test_that("after a failed summary no more segments are summarised for that request", {
+  cl <- sum_echo()
+  bad <- hr_mock_client(function(messages, params) " ")
+  conv <- hr_conversation(cl, condense = "summary", budget = 250, summary_recent = 0,
+                          summary_segment = 1, summary_client = bad)
+  hr_add_turn(conv, sum_big(), origin = "tool")
+  hr_add_turn(conv, sum_big("Second log"), origin = "tool")
+  hr_say(conv, "Read the logs.")
+  hr_say(conv, "Again.")
+  # Two segments of one turn each may be summarised; the first fails, and
+  # the second is not tried.
+  expect_length(bad$calls(), 1L)
+  expect_length(sum_steps(conv, "conversation.summary_failed"), 1L)
+  expect_false(any(as.data.frame(conv)$summarised))
 })
 
 test_that("a summary the governor refuses leaves the history unsummarised", {
@@ -423,6 +480,26 @@ test_that("mask_then_summary masks first and summarises only what is still over"
   expect_true(any(grepl("condensing:   mask above 85% of 400 tokens", out, fixed = TRUE)))
   expect_true(any(grepl("condensing:   summarise above 85% of 400 tokens", out, fixed = TRUE)))
   expect_true(any(grepl("summarised: +[0-9]+ turn\\(s\\) in [0-9]+ summar", out)))
+})
+
+test_that("mask_then_summary never summarises a masked turn", {
+  long_reply <- hr_mock_client(function(messages, params) paste("Reply:", strrep("figure 4.2; ", 40)))
+  sw <- sum_writer()
+  # Refetchable turns may be summarised here, so only the masked rule keeps
+  # the tool log away from the summariser.
+  conv <- hr_conversation(long_reply, condense = "mask_then_summary", budget = 400,
+                          mask_recent = 0, summary_recent = 0, summary_client = sw,
+                          summary_tags = c("refetchable", "verbatim"))
+  hr_add_turn(conv, sum_big(), origin = "tool")
+  hr_say(conv, "Read the log.")
+  hr_say(conv, "Second.")
+  hr_say(conv, "Third.")
+  d <- as.data.frame(conv)
+  expect_true(d$masked[1])
+  expect_false(d$summarised[1])
+  expect_true(any(d$summarised))
+  sent <- unlist(lapply(sw$calls(), sum_contents))
+  expect_false(any(grepl("all rows passed", sent, fixed = TRUE)))
 })
 
 test_that("a restart drops the summaries of the turns it covers", {
