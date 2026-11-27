@@ -135,7 +135,7 @@
     "A name for the trace; it changes no request and is not tuned."),
   hr_conversation.condense = ev_untested(paste0(
     "None, so each request is the list you would build by hand; masking and summaries stay ",
-    "opt-in until a dialogue condensation check compares them with the whole history.")),
+    "opt-in until hr_dialogue_check() on a real model compares them with the whole history.")),
   hr_conversation.mask_trigger = ev_untested(paste0(
     "0.85, the example threshold of the agent frameworks the plan drew on (deepagents, ",
     "narsil); not compared in harnessr.")),
