@@ -46,9 +46,27 @@
   `$expect_failures()` and answered as scripted. Use it to check offline
   that each request of a conversation keeps the pinned requirement and
   leaves a masked turn out; `vignette("context")` does.
+* **`hr_conversation(ledger = TRUE)` keeps a decisions ledger.** Off by
+  default. Each item has an id, its text, a status (`"active"`,
+  `"open_question"`, `"superseded"` or `"dropped"`), the ids of the turns
+  it rests on, and optionally a reason and a rejected option.
+  `hr_ledger_add()`, `hr_ledger_edit()` and `hr_ledger_supersede()` change
+  it one delta at a time; a superseded item is marked, names its
+  replacement and is kept. `hr_ledger()` returns the items or the log of
+  changes. Each request carries the active items and open questions as one
+  message just before the new user turn, so the messages before it keep
+  matching the prompt cache; under masking its tokens count toward the
+  trigger. Each change is a `"conversation.ledger"` step in the trace.
+* **`hr_ledger_propose()` asks the model for ledger changes; code decides.**
+  The model replies with deltas in a fixed JSON form, and each is checked
+  before it applies: it must cite turns the conversation has, name an item
+  that exists and is not superseded, leave items you locked alone, and
+  change a pinned requirement only by citing a newer turn of yours.
+  Rejected deltas are recorded with the reason. `ledger_propose = TRUE`
+  makes `hr_say()` call it after each reply, one more request per turn.
 * `gr_settings_table()` gains a `"conversation"` stage with the arguments of
-  the three functions and the masking settings, each default listed as
-  untested.
+  the three functions, the masking settings and the ledger settings, each
+  default listed as untested.
 
 ## Model picks marked as advisory
 

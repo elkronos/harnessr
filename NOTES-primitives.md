@@ -140,6 +140,11 @@ which is why they are core.
 |---|---|---|
 | `hr_add_turn()` | test-conversation.R | Adds a turn to any conversation without sending it, such as a tool's output. |
 | `hr_conversation()` | test-conversation.R | Keeps the turns of a chat with any client, under one trace and one governor. |
+| `hr_ledger()` | test-conversation-ledger.R | Returns the decisions ledger of any conversation, items or the log of changes. |
+| `hr_ledger_add()` | test-conversation-ledger.R | Adds an item to any conversation's ledger, citing the turns it rests on. |
+| `hr_ledger_edit()` | test-conversation-ledger.R | Changes an item of any conversation's ledger in place. |
+| `hr_ledger_propose()` | test-conversation-ledger.R | Asks the conversation's model for ledger changes and applies those that pass code checks. |
+| `hr_ledger_supersede()` | test-conversation-ledger.R | Replaces an item of any conversation's ledger and keeps the old one, marked. |
 | `hr_say()` | test-conversation.R | Sends the next user turn of a conversation through `hr_call()` and records the reply. |
 | `hr_script_client()` | test-script-client.R, test-conversation-mask.R | An offline client that plays a script of replies and checks each request against its turn, for any multi-turn exchange. |
 | `hr_turn()` | test-conversation-mask.R | Returns any turn of a conversation by id, a masked one included. |
