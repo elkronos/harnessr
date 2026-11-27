@@ -34,6 +34,8 @@ old turns, written by a summariser you choose (see [Summarising old
 turns](#summary)). Outside it, a prompt that is too long is cut by the rules
 below, and the cut is recorded; nothing is rewritten unless you build a step
 that does it (see [Summarising is a step you build](#summarise)).
+`hr_dialogue_check()` measures what each way of condensing a conversation
+loses (see [Checking what condensing loses](#dialogue-check)).
 
 Every example runs offline with no API key.
 
@@ -1185,6 +1187,125 @@ turns, your own words by default, are never sent to the summariser and never
 summarised. In one study (Chen 2026), requirements kept outside the
 compacted text were no longer broken after compaction.
 
+### What each mode costs {#conversation-cost}
+
+Each mode trades the tokens a request carries against extra requests and
+breaks in the provider's prompt cache. A cache matches a request up to its
+first changed message, so a request that repeats the one before it and adds
+to the end is billed mostly at the cached rate.
+
+| Mode | Extra requests | What every later request carries | Prompt cache |
+|---|---|---|---|
+| `"none"` | none | the whole history, growing each turn | matches, since each request extends the one before |
+| `"mask"` | none | a stub of a few tokens in place of each masked turn | breaks once per mask or unmask |
+| `"summary"` | one per segment, at the summariser's price, cached so a segment is summarised once | one summary per segment | breaks once per new or dropped summary |
+| ledger | none; one per turn with `ledger_propose = TRUE` | the active items, just before your turn | matches up to the ledger |
+| restart | none | the restart message in place of the turns it covers | breaks once per restart |
+
+The trace holds the figures for your own run: `as.data.frame(conv$trace)`
+gives the `tokens_in`, `tokens_cached` and `usd` of each request, the
+summariser's under `"conversation.summarise"`, and the notes say where each
+mode changed the requests.
+
+### Checking what condensing loses {#dialogue-check}
+
+A cheaper request is worth having only if the reply still holds what the
+earlier turns settled. The plan behind the package treats every condensing
+step as lossy until a check outside the model shows otherwise: in one study
+masking old tool output matched model-written summaries, with cost cuts of
+41% to 57% (Lindenbauer et al. 2025); every compressor raised hallucination in
+another (Zhang, Z. et al. 2025); and no model judge agreed well with people
+on whether a summary was faithful (FABLES, Kim et al. 2024). So the check
+plants values it can find again by exact match.
+
+`hr_dialogue_check()` builds that check for a conversation. It scripts one
+dialogue: a rule in your first turn ("end every answer with the project
+code"), then one round per fact, each a tool's site report added with
+`hr_add_turn()` and a turn of yours. Some facts are in the reports and some
+in your own words; a lure states the same measure for a near-namesake ("the
+Harbour depot annexe") with another value; and one value stated in the first
+report is corrected in your last turn. Each item replays the dialogue and
+asks about one planted value.
+
+```{r}
+chk <- hr_dialogue_check(n_facts = 4, n_lures = 1)
+chk
+chk$items[, c("item", "kind", "source", "answer", "lure", "superseded")]
+```
+
+`chk$arms` holds one arm per mode for `hr_benchmark()`: `"none"`, the
+ceiling, then `"mask"`, `"summary"`, `"mask_then_summary"` and `"restart"`.
+Each gets a budget of 60% of the dialogue's own tokens (`budget_share`), so
+every mode has to condense partway through. Arguments of `hr_conversation()`
+given to the check reach every arm; here a second client writes the
+summaries. The stand-in model answers from what it was sent, with the last
+value it can see for the place asked about, and the stand-in summariser keeps
+every sentence that holds a figure:
+
+```{r}
+reader <- hr_mock_client(function(messages, params) {
+  text <- paste(vapply(messages, function(m) m$content, ""), collapse = "\n")
+  ask <- messages[[length(messages)]]$content
+  code <- regmatches(text, regexpr("PX-[0-9]+", text))
+  place <- regmatches(ask, regexpr("(?<=of the |to the |did the )[A-Z][A-Za-z ]+?(?= have|[?])",
+                                   ask, perl = TRUE))
+  if (!length(place)) return(paste("Noted.", code))
+  hits <- regmatches(text, gregexpr(paste0(place, " (was|came to) [0-9.,]+"), text))[[1]]
+  paste(if (length(hits)) hits[length(hits)] else "Not stated.", code)
+})
+keeper <- hr_mock_client(function(messages, params) {
+  turns <- vapply(messages[-1], function(m) m$content, "")
+  sentences <- unlist(strsplit(turns, "(?<=[.])\\s+", perl = TRUE))
+  paste(grep("[0-9]", sentences, value = TRUE), collapse = " ")
+})
+chk <- hr_dialogue_check(n_facts = 4, n_lures = 1, summary_client = keeper)
+bench <- suppressWarnings(hr_benchmark(chk$arms, chk$reference, runs = 1, client = reader,
+                                       scorer = chk$scorer))
+hr_dialogue_summary(chk, bench)
+```
+
+`fact_recall` is the share of replies that hold the planted value, and
+`tool_recall` the same over the values only a site report stated. Masking
+and the restart lost those: the reports went out as stubs or were left out,
+and this stand-in's replies never repeated a figure. `"mask_then_summary"`
+lost them too, since masking ran first and left the summariser nothing to
+fold. A real model's replies may repeat the figures, and the check measures
+whether they do. The summaries kept them, because this summariser keeps
+every figure; a real one may not. Your own words
+survived every mode, since pinned turns are never condensed and a restart
+carries them. `lure_rate` counts replies that took the annexe's value,
+`correction_won` those that gave the corrected value and not the old one, and
+`requirement_kept` those that still carried the project code. `tokens_in` is
+what one replayed dialogue sent, the summariser's requests included.
+
+The scorer folds case, spaces and thousands separators and looks for each
+value as a whole number, so "41.3" is not found in "141.3". No model judges a
+reply.
+
+To get Claude Code-style compaction into the comparison, add
+`summary_tags = c("refetchable", "verbatim")`, which folds the model's
+replies too. To compare a ledger the model keeps, add `ledger = TRUE,
+ledger_propose = TRUE`.
+
+With a stand-in, the numbers show only that the arms work. The real check
+runs against your model, with your key, at five runs or more. The package
+ships a script for it, outside the package's runtime:
+
+```
+Rscript dev/run-dialogue-check.R --model=claude-haiku-5-5 --out=~/harnessr-runs/dialogue
+```
+
+It caps the run with a governor (`--max-calls`, `--max-usd`), refuses an
+output folder inside a git checkout, and writes `summary.csv`, the runs and
+the planted items to a dated folder. Each item replays the whole dialogue,
+so the defaults send about 1,100 requests; the top of the script lists the
+options, such as `--summary-model` and `--runs`. Read the arms against the
+ceiling and against each other. The plan's rule for adopting a condensing
+mode as a default asks for a lower bound on fact recall of at least 0.90, an
+upper bound on lure intrusion of at most 0.05 and a lower bound on
+correction uptake of at least 0.80. Those thresholds are the plan's choice,
+not published values, and every mode stays off until a result meets them.
+
 ## Choosing the settings
 
 Four options decide how much room `hr_budget()` leaves for a prompt and what
@@ -1337,10 +1458,12 @@ choices. Hive found that masking inside the newest batch caused re-fetch
 loops, so that batch is never masked. `gr_settings_table("conversation")`
 lists all six as untested.
 
-**How to test them.** Run a conversation with requirements and facts planted
-in early turns, once whole and once masked, and check each reply for them.
-The `tokens_in` of the trace's requests give the cost of each arm, and the
-`"conversation.mask"` steps show where the prompt cache broke.
+**How to test them.** Run `hr_dialogue_check()` with the settings you
+consider, such as `hr_dialogue_check(mask_recent = 8)`, against your model,
+and compare the `"mask"` arm with the `"none"` ceiling (see [Checking what
+condensing loses](#dialogue-check)). `tokens_in` and `usd` give the cost of
+each arm, and the `"conversation.mask"` steps in the runs' traces show where
+the prompt cache broke.
 
 ### Summaries: `condense = "summary"` and the `summary_` settings {#set-summary}
 
@@ -1371,12 +1494,14 @@ cites (Sculptor; Verma 2026). The trigger, keep share and recent turns follow
 masking's; `"refetchable"` keeps your replies whole unless you ask.
 `gr_settings_table("conversation")` lists all nine as untested.
 
-**How to test them.** Run one scripted dialogue with requirements and facts
-planted in early turns under `"none"`, `"mask"`, `"summary"` and
-`"mask_then_summary"`, and check each reply for the planted values. The
-`usd` and `tokens_in` of the trace's requests give the cost of each arm, the
-summariser's requests included, and the `"conversation.summary"` steps show
-which turns each summary stood for.
+**How to test them.** `hr_dialogue_check()` plays one scripted dialogue
+with requirements and facts planted in early turns under `"none"`,
+`"mask"`, `"summary"` and `"mask_then_summary"`, and checks each reply for
+the planted values. Pass the summariser and the `summary_` settings to it,
+such as `summary_model` or `summary_tags = c("refetchable", "verbatim")`.
+`usd` and `tokens_in` in `hr_dialogue_summary()` give the cost of each arm,
+the summariser's requests included, and the `"conversation.summary"` steps
+show which turns each summary stood for.
 
 ### The ledger: `ledger` and `ledger_propose` {#set-ledger}
 
@@ -1400,9 +1525,10 @@ Model-controlled condensing was weak in the studies the plan cites, so the
 model only proposes and a proposal costs a request.
 `gr_settings_table("conversation")` lists both as untested.
 
-**How to test them.** Plant requirements and a correction across the turns
-of a scripted dialogue, run it with and without the ledger, and check each
-reply for the current value and for the replaced one. The trace's
+**How to test them.** Run `hr_dialogue_check()` twice against your model,
+once as it is and once with `ledger = TRUE, ledger_propose = TRUE`, and
+compare `correction_won` and `lure_rate`: the dialogue plants a rule, a lure
+and a correction across its turns. The trace's
 `"conversation.ledger_propose"` requests give the cost of proposals, and the
 `"conversation.ledger"` steps show what each one changed.
 
@@ -1428,12 +1554,12 @@ requirements, and were not measured; the 400-character floor for a cut
 follows the source notes the plan drew on and was not measured either.
 `gr_settings_table("conversation")` lists both as untested.
 
-**How to test them.** Run a scripted dialogue with requirements and a
-correction planted across its turns, once whole and once with a restart
-partway through, and check the replies after the restart for the current
-value and for the replaced one. The `"conversation.restart"` steps show what
-each restart carried and left out, and the `tokens_in` of the requests after
-it give the saving.
+**How to test them.** The `"restart"` arm of `hr_dialogue_check()` plays a
+scripted dialogue with a rule and a correction planted across its turns and
+restarts partway through; compare it with the `"none"` ceiling, and pass
+`restart_trigger` or `restart_chars` to the check to try other values. The
+`"conversation.restart"` steps show what each restart carried and left out,
+and the `tokens_in` of the requests after it give the saving.
 
 ## Where the document layer builds on this
 
