@@ -35,7 +35,8 @@
   hr_step_command = list(stage = "evaluate", inputs = c("name", "argv", "wd")),
   hr_conversation = list(stage = "conversation", inputs = c("client", "system", "trace")),
   hr_say = list(stage = "conversation", inputs = c("conv", "text")),
-  hr_add_turn = list(stage = "conversation", inputs = c("conv", "text", "role", "origin"))
+  hr_add_turn = list(stage = "conversation", inputs = c("conv", "text", "role", "origin",
+                                                       "title"))
 )
 
 #' The arguments of those functions most runs set, as "function.argument".
@@ -132,6 +133,24 @@
     "not a tuned value.")),
   hr_conversation.label = ev_untested(
     "A name for the trace; it changes no request and is not tuned."),
+  hr_conversation.condense = ev_untested(paste0(
+    "None, so each request is the list you would build by hand; masking stays opt-in until ",
+    "a dialogue condensation check compares it with the whole history.")),
+  hr_conversation.mask_trigger = ev_untested(paste0(
+    "0.85, the example threshold of the agent frameworks the plan drew on (deepagents, ",
+    "narsil); not compared in harnessr.")),
+  hr_conversation.mask_keep = ev_untested(paste0(
+    "Half the budget, so the history grows for a while before the next mask and the ",
+    "prompt cache keeps matching in between; a choice, not tuned.")),
+  hr_conversation.mask_recent = ev_untested(paste0(
+    "Four turns, about two exchanges, beside the newest batch, which is never masked ",
+    "(hive found masking inside a batch caused re-fetch loops); the count is not tuned.")),
+  hr_conversation.mask_tags = ev_untested(paste0(
+    "Refetchable only: tool output and excerpts, the content masking matched summaries on ",
+    "(Lindenbauer et al. 2025); masking replies is left to you.")),
+  hr_conversation.budget = ev_untested(paste0(
+    "NULL: the input room hr_budget() gives the model, as for any call; a choice, not ",
+    "tuned.")),
   hr_say.tag = ev_untested(paste0(
     "Pinned, so the requirements a user states are never condensed; the plan's rule from one ",
     "study each (Laban et al. 2026, Chen 2026), not compared in harnessr.")),
@@ -258,6 +277,12 @@
   conversation.hr_say.tag = "context#set-turn-tags",
   conversation.hr_say.reply_tag = "context#set-turn-tags",
   conversation.hr_add_turn.tag = "context#set-turn-tags",
+  conversation.condense = "context#set-masking",
+  conversation.mask_trigger = "context#set-masking",
+  conversation.mask_keep = "context#set-masking",
+  conversation.mask_recent = "context#set-masking",
+  conversation.mask_tags = "context#set-masking",
+  conversation.budget = "context#set-masking",
   options.max_cost_usd = "runs#set-limits", options.max_calls = "runs#set-limits",
   options.max_tokens_total = "runs#set-limits", options.max_output_tokens = "runs#set-limits",
   options.allowed_models = "runs#set-limits", options.allow_unpriced = "models#set-unpriced",
@@ -313,8 +338,8 @@
 #'     and descriptions the first sentence of each argument's help.}
 #'   \item{`conversation`}{The arguments of [hr_conversation()], [hr_say()]
 #'     and [hr_add_turn()], leaving out the client, the trace and what
-#'     makes up a turn: the system prompt, the text, the role and the
-#'     origin.}
+#'     makes up a turn: the system prompt, the text, the role, the origin
+#'     and the title.}
 #'   \item{`options`}{Every [hr_options()] option, with its default, the
 #'     evidence its rule declares, and the first sentence of its entry in
 #'     the help page.}

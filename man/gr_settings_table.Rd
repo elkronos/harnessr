@@ -51,8 +51,8 @@ documents, the client, the trace). Defaults are the functions' own,
 and descriptions the first sentence of each argument's help.}
 \item{\code{conversation}}{The arguments of \code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_say]{hr_say()}}
 and \code{\link[=hr_add_turn]{hr_add_turn()}}, leaving out the client, the trace and what
-makes up a turn: the system prompt, the text, the role and the
-origin.}
+makes up a turn: the system prompt, the text, the role, the origin
+and the title.}
 \item{\code{options}}{Every \code{\link[=hr_options]{hr_options()}} option, with its default, the
 evidence its rule declares, and the first sentence of its entry in
 the help page.}
