@@ -70,6 +70,18 @@ test_that("absent strings must not be in any message", {
   expect_identical(f$problem, "\"secret\" is in message 1, 3, and should not be in the request")
 })
 
+test_that("match and absent read only the text of content parts", {
+  turn <- list(absent = c("text", "example.org"), match = "^hello\nworld$")
+  msg <- list(list(role = "user", content = list(
+    list(type = "text", text = "hello"),
+    list(type = "image_url", image_url = list(url = "https://example.org/a.png")),
+    list(type = "text", text = "world"))))
+  expect_identical(harnessr:::script_message_text(msg[[1]]), "hello\nworld")
+  expect_identical(harnessr:::script_problems(turn, msg), character(0))
+  # A string is read as it is.
+  expect_identical(harnessr:::script_message_text(list(content = "a\nb")), "a\nb")
+})
+
 test_that("match is checked against the latest user message only", {
   cl <- hr_script_client(list(list(reply = "yes", match = "^And .*2023\\?$")),
                          on_mismatch = "collect")

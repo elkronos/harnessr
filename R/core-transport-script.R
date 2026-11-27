@@ -180,10 +180,16 @@ script_failures <- function(turn = integer(0), problem = character(0)) {
 }
 
 #' The text of one message, for the checks: a string as it is, a list of
-#' content parts joined by newlines.
+#' content parts as the text of each part joined by newlines. A part's type
+#' label, an image's URL or data and any other field are not text.
 #' @noRd
 script_message_text <- function(m) {
-  paste(as.character(unlist(m$content, use.names = FALSE)), collapse = "\n")
+  content <- m$content
+  if (!is.list(content)) return(paste(as.character(content), collapse = "\n"))
+  parts <- vapply(content, function(p) {
+    if (is.list(p)) as_chr1(p$text, "") else paste(as.character(p), collapse = "\n")
+  }, character(1))
+  paste(parts[nzchar(parts)], collapse = "\n")
 }
 
 #' What a request breaks of a turn's expectations: one string per problem,
