@@ -34,6 +34,16 @@
 * **`hr_turn()` and `hr_unmask()` get a masked turn back.** `hr_turn()`
   returns a turn's stored text by id; `hr_unmask()` sends masked turns whole
   again from the next request on.
+* **`hr_script_client()` plays a script of replies, one per request.** A
+  turn of the script is a reply, or a list that can also set an HTTP
+  status, the usage the reply reports, a pattern the latest user message
+  must match, strings the request must hold in order (`expect`) and
+  strings it must not hold (`absent`). A request that breaks its turn's
+  expectations stops with an error of class `hr_script_mismatch` that
+  names the turn, or with `on_mismatch = "collect"` is recorded in
+  `$expect_failures()` and answered as scripted. Use it to check offline
+  that each request of a conversation keeps the pinned requirement and
+  leaves a masked turn out; `vignette("context")` does.
 * `gr_settings_table()` gains a `"conversation"` stage with the arguments of
   the three functions and the masking settings, each default listed as
   untested.

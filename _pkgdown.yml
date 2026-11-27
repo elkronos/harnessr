@@ -106,7 +106,8 @@ reference:
   desc: >
     How much room a prompt has, fitting its pieces into that room, cutting
     one piece, and a conversation that keeps its history and masks old
-    turns. See `vignette("context")`.
+    turns, with a scripted offline client to test it. See
+    `vignette("context")`.
   contents:
   - hr_budget
   - hr_context_fit
@@ -118,6 +119,7 @@ reference:
   - hr_add_turn
   - hr_turn
   - hr_unmask
+  - hr_script_client
 
 - subtitle: Effort
   desc: >
