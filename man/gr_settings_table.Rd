@@ -9,7 +9,7 @@ gr_settings_table(stage = NULL)
 \arguments{
 \item{stage}{\code{NULL} for every stage, or one or more of \code{"ingest"},
 \code{"segment"}, \code{"read"}, \code{"screen"}, \code{"extract"}, \code{"synthesise"},
-\code{"evaluate"} and \code{"options"}.}
+\code{"evaluate"}, \code{"conversation"} and \code{"options"}.}
 }
 \value{
 A data frame with one row per setting and the columns \code{stage},
@@ -26,7 +26,8 @@ section's id), or \code{NA}.
 \description{
 One table of every setting harnessr has, across the stages of a run:
 ingesting a file, cutting it into chunks, reading it, screening,
-extracting and writing a review, evaluating, and the session's options.
+extracting and writing a review, evaluating, a conversation with a
+model, and the session's options.
 \code{vignette("settings")} prints it, grouped by stage.
 }
 \details{
@@ -48,6 +49,10 @@ the functions of each stage (\code{\link[=gr_screen]{gr_screen()}}, \code{\link[
 leaving out the inputs a call works on (the
 documents, the client, the trace). Defaults are the functions' own,
 and descriptions the first sentence of each argument's help.}
+\item{\code{conversation}}{The arguments of \code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_say]{hr_say()}}
+and \code{\link[=hr_add_turn]{hr_add_turn()}}, leaving out the client, the trace and what
+makes up a turn: the system prompt, the text, the role and the
+origin.}
 \item{\code{options}}{Every \code{\link[=hr_options]{hr_options()}} option, with its default, the
 evidence its rule declares, and the first sentence of its entry in
 the help page.}
