@@ -16,9 +16,10 @@
 #' @noRd
 .hr_dialogue_modes <- c("none", "mask", "summary", "mask_then_summary", "restart")
 
-#' The arguments of hr_conversation() the check sets for every arm.
+#' The arguments of hr_conversation() the check sets for every arm. The
+#' governor comes with the run's trace.
 #' @noRd
-.hr_dialogue_owned <- c("client", "system", "trace", "condense", "budget")
+.hr_dialogue_owned <- c("client", "system", "trace", "condense", "budget", "governor")
 
 #' The system prompt of every dialogue.
 #' @noRd
@@ -127,7 +128,9 @@
 #' @param ... Other arguments of [hr_conversation()] that every arm's
 #'   conversation takes, such as `summary_client`, `summary_model`,
 #'   `summary_tags`, `mask_recent` or `restart_trigger`. The check sets
-#'   `client`, `system`, `trace`, `condense` and `budget` itself. Only the
+#'   `client`, `system`, `trace`, `condense` and `budget` itself, and the
+#'   governor of [hr_benchmark()] applies through the run's trace, so
+#'   `governor` is refused here; pass it to [hr_benchmark()]. Only the
 #'   `"restart"` arm restarts: it takes `restart_trigger`, 0.85 when not
 #'   given, and the other arms leave it out.
 #' @param budget_share The budget of every arm's conversation, as a share of
@@ -268,7 +271,8 @@ dialogue_options <- function(opts) {
   if (length(odd)) {
     set <- intersect(odd, .hr_dialogue_owned)
     msg <- if (length(set)) {
-      sprintf("The check sets %s itself.", paste0("`", set, "`", collapse = ", "))
+      paste0(sprintf("The check sets %s itself.", paste0("`", set, "`", collapse = ", ")),
+             if ("governor" %in% set) " Pass `governor` to hr_benchmark() instead." else "")
     } else {
       sprintf("%s %s not an argument of hr_conversation().",
               paste0("`", odd, "`", collapse = ", "), if (length(odd) == 1L) "is" else "are")

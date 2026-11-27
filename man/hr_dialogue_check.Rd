@@ -47,7 +47,9 @@ places and values.}
 \item{...}{Other arguments of \code{\link[=hr_conversation]{hr_conversation()}} that every arm's
 conversation takes, such as \code{summary_client}, \code{summary_model},
 \code{summary_tags}, \code{mask_recent} or \code{restart_trigger}. The check sets
-\code{client}, \code{system}, \code{trace}, \code{condense} and \code{budget} itself. Only the
+\code{client}, \code{system}, \code{trace}, \code{condense} and \code{budget} itself, and the
+governor of \code{\link[=hr_benchmark]{hr_benchmark()}} applies through the run's trace, so
+\code{governor} is refused here; pass it to \code{\link[=hr_benchmark]{hr_benchmark()}}. Only the
 \code{"restart"} arm restarts: it takes \code{restart_trigger}, 0.85 when not
 given, and the other arms leave it out.}
 

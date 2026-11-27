@@ -275,6 +275,10 @@ test_that("bad settings are refused before anything runs", {
   expect_error(hr_dialogue_check(budget_share = 1.5), class = "gr_bad_setting")
   expect_error(hr_dialogue_check(budget = 100), "sets `budget` itself", class = "gr_bad_setting")
   expect_error(hr_dialogue_check(client = hr_mock_client()), class = "gr_bad_setting")
+  # The benchmark's governor comes with the run's trace, so a second one
+  # would make every run fail.
+  expect_error(hr_dialogue_check(governor = hr_governor(max_calls = 5)),
+               "Pass `governor` to hr_benchmark()", fixed = TRUE, class = "gr_bad_setting")
   expect_error(hr_dialogue_check(colour = "red"), "not an argument", class = "gr_bad_setting")
   expect_error(hr_dialogue_check(0.85), class = "gr_bad_setting")
   # A conversation setting hr_conversation() refuses is refused here.
