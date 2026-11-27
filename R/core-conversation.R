@@ -11,7 +11,9 @@
 # turns with ID stubs (core-conversation-mask.R). Later condensing modes are
 # added to conversation_pack() and leave the stored turns as they are. With
 # ledger = TRUE the request also carries the decisions ledger
-# (core-conversation-ledger.R), which is not a turn.
+# (core-conversation-ledger.R), which is not a turn. A restart
+# (core-conversation-restart.R) replaces the turns it covers with one
+# message in every later request.
 
 #' The tags a turn may carry, in the order of how much a condensing step may
 #' do to them: nothing, drop it whole, or replace it with a stub.
@@ -121,6 +123,20 @@
 #' Under masking its tokens count toward the trigger and the keep share,
 #' and it is never masked.
 #'
+#' @section Restarting:
+#' [hr_restart()] starts a fresh request history: from the next request
+#' on, the turns it covers are not sent, and one user message after the
+#' system prompt takes their place. The message carries your pinned turns
+#' word for word (only turns whose origin is `"user"`, newest first within
+#' `restart_chars` characters, shown oldest first), the ledger when the
+#' conversation keeps one, and a note of the turns left out by id. The turns
+#' added since the last reply, that reply included, are sent whole after
+#' it. With `restart_trigger`, [hr_say()] restarts by itself when a
+#' request, after masking, passes that share of the budget, and a restart
+#' made this way counts only once the request gets a reply. The stored
+#' history never changes, and each restart is a `"conversation.restart"`
+#' step in the trace. See [hr_restart()].
+#'
 #' A conversation has one trace and one governor. Every request is an
 #' ordinary [hr_call()] recorded in `trace` under `label`, so the governor's
 #' limits and reserves, an [hr_cache_client()] and an [hr_replay_client()]
@@ -163,12 +179,18 @@
 #'   first. Pinned turns are never masked.
 #' @param budget `NULL` (the default) for the input room [hr_budget()]
 #'   gives the conversation's model, or a positive number of tokens. Read
-#'   only when `condense = "mask"`.
+#'   only when `condense = "mask"` or `restart_trigger` is set.
 #' @param ledger `FALSE` (the default), or `TRUE` to keep a decisions
 #'   ledger and send it with each request. See "Decisions ledger".
 #' @param ledger_propose `FALSE` (the default), or `TRUE` for [hr_say()]
 #'   to ask the model for changes to the ledger after each reply, with
 #'   [hr_ledger_propose()]. Needs `ledger = TRUE`.
+#' @param restart_trigger `NULL` (the default) for no restart unless you
+#'   call [hr_restart()], or the share of the budget, above 0 and at most
+#'   1, a request must pass for [hr_say()] to restart first. See
+#'   "Restarting".
+#' @param restart_chars How many characters of your pinned turns a restart
+#'   message may carry, a whole number of 0 or more; 8000 by default.
 #' @param x An `hr_conversation`.
 #' @param row.names Optional row names for the result.
 #' @param optional,... Ignored.
@@ -181,7 +203,7 @@
 #'   `masked` (whether it is masked, so the next request carries its stub)
 #'   and `text` (the stored text, never the stub).
 #' @seealso [hr_say()], [hr_add_turn()], [hr_turn()], [hr_unmask()],
-#'   [hr_ledger()], [hr_call()], [hr_governor()]
+#'   [hr_ledger()], [hr_restart()], [hr_call()], [hr_governor()]
 #' @family conversation functions
 #' @export
 #' @examples
@@ -216,7 +238,8 @@ hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL
                             trace = NULL, label = "conversation", condense = "none",
                             mask_trigger = 0.85, mask_keep = 0.5, mask_recent = 4L,
                             mask_tags = "refetchable", budget = NULL, ledger = FALSE,
-                            ledger_propose = FALSE) {
+                            ledger_propose = FALSE, restart_trigger = NULL,
+                            restart_chars = 8000L) {
   if (!inherits(client, "gr_client")) {
     gr_abort("`client` must come from hr_client(), hr_mock_client() or another client constructor.",
              class = "gr_bad_setting")
@@ -236,6 +259,7 @@ hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL
   }
   mask <- check_mask_settings(condense, mask_trigger, mask_keep, mask_recent, mask_tags, budget)
   check_ledger_settings(ledger, ledger_propose)
+  restart <- check_restart_settings(restart_trigger, restart_chars)
   if (is.null(trace)) {
     trace <- hr_trace(governor = governor)
   } else if (!is.null(governor)) {
@@ -273,6 +297,12 @@ hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL
   # The decisions ledger (core-conversation-ledger.R), or NULL when the
   # conversation keeps none.
   e$ledger <- conv_ledger_new(ledger, ledger_propose)
+  # Restarts (core-conversation-restart.R): the settings, the current
+  # restart, whose message replaces the turns it covers, and every restart
+  # so far.
+  e$restart_set <- restart
+  e$restart <- NULL
+  e$restarts <- list()
   conv <- structure(e, class = "hr_conversation")
   if (!is.null(system)) conversation_add(conv, system, "system", "system", "pinned", id = 0L)
   conv
@@ -306,7 +336,8 @@ check_conversation <- function(conv) {
 
 #' Add one turn to a conversation's history and return its id.
 #' @noRd
-conversation_add <- function(conv, text, role, origin, tag, id = NULL, title = NULL) {
+conversation_add <- function(conv, text, role, origin, tag, id = NULL, title = NULL,
+                             finish = NA_character_) {
   if (is.null(id)) {
     id <- conv$next_id
     conv$next_id <- id + 1L
@@ -314,7 +345,7 @@ conversation_add <- function(conv, text, role, origin, tag, id = NULL, title = N
   conv$turns[[length(conv$turns) + 1L]] <- list(
     id = as.integer(id), role = role, origin = origin, tag = tag,
     text = mark_utf8(text), batch = conv$replies, title = title, masked = FALSE,
-    unmasked = 0L)
+    unmasked = 0L, finish = finish)
   id
 }
 
@@ -333,20 +364,35 @@ conversation_drop <- function(conv, id) {
 #' whole history in order, one message per turn, the text as stored. With
 #' `"mask"`, mask_pack() first masks old turns when the history passes the
 #' trigger, and a masked turn is sent as its stub. `max_output` is the
-#' request's output cap, which the budget reserves.
+#' request's output cap, which the budget reserves. After a restart
+#' (core-conversation-restart.R), the turns it covers are left out and its
+#' message follows the system prompt; `restart` is the current restart, or
+#' one hr_say() is about to make.
 #' @noRd
-conversation_pack <- function(conv, max_output = NULL) {
+conversation_pack <- function(conv, max_output = NULL, restart = conv$restart) {
   block <- conv_ledger_block(conv)
+  turns <- conv$turns
+  head <- NULL
+  if (!is.null(restart)) {
+    # The restart message carries the ledger of its time; the request
+    # repeats it only once it has changed.
+    if (identical(block, restart$ledger)) block <- NULL
+    turns <- Filter(function(t) !t$id %in% restart$covered, turns)
+    head <- restart$text
+  }
   if (identical(conv$condense, "mask")) {
-    extra <- if (is.null(block)) 0L else
-      as.integer(hr_count_tokens(block, model = conversation_model(conv)))
-    packed <- mask_pack(conv, max_output, extra)
+    beside <- c(block, head)
+    extra <- if (is.null(beside)) 0L else
+      as.integer(sum(hr_count_tokens(beside, model = conversation_model(conv))))
+    packed <- mask_pack(conv, max_output, extra, turns = turns,
+                        epoch = max(conv$epoch, restart$epoch))
   } else {
-    turns <- conv$turns
     packed <- list(messages = lapply(turns, function(t) list(role = t$role, content = t$text)),
                    ids = vapply(turns, function(t) t$id, integer(1)), tokens = NA_integer_,
                    budget = NA_integer_)
   }
+  packed$messages <- restart_insert(packed$messages, head)
+  if (!is.null(restart)) packed$ids <- sort(c(packed$ids, restart$carried))
   packed$messages <- conv_ledger_insert(packed$messages, block)
   packed
 }
@@ -365,6 +411,10 @@ conversation_pack <- function(conv, max_output = NULL) {
 #' with the same text sends the same request. A
 #' reply cut off at the output cap has `ok = TRUE` and is kept, with
 #' `finish_reason = "length"` on the result.
+#'
+#' With `hr_conversation(restart_trigger = )`, a request over that share
+#' of the budget is first rebuilt from a restart (see [hr_restart()]), which
+#' counts only once the request gets a reply.
 #'
 #' In a conversation that keeps a ledger, the request carries it just
 #' before the user's turn. With `ledger_propose = TRUE`, a reply is
@@ -415,7 +465,12 @@ hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
   # an error hr_call() throws) takes the user's turn out again.
   replied <- FALSE
   on.exit(if (!replied) conversation_drop(conv, id), add = TRUE)
-  packed <- conversation_pack(conv, list(...)[["max_output"]])
+  max_output <- list(...)[["max_output"]]
+  packed <- conversation_pack(conv, max_output)
+  # A restart the trigger calls for is made in the request's view first and
+  # kept only once the request gets a reply, as masks are.
+  restart <- restart_due(conv, packed, max_output)
+  if (!is.null(restart)) packed <- conversation_pack(conv, max_output, restart = restart)
   res <- hr_call(conv$client, packed$messages, model = conv$model, trace = conv$trace,
                  label = conv$label, ...)
   refused <- isTRUE(res[["refused", exact = TRUE]])
@@ -426,11 +481,14 @@ hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
     conv$last_budget <- packed$budget
   }
   if (isTRUE(res$ok)) {
-    # Masks, the epoch and their trace notes count only for a request that
-    # got a reply, so a retry after a failure sends the same request.
+    # A restart, masks, the epoch and their trace notes count only for a
+    # request that got a reply, so a retry after a failure sends the same
+    # request.
+    if (!is.null(restart)) restart_commit(conv, restart)
     mask_commit(conv, packed)
     conv$replies <- conv$replies + 1L
-    conversation_add(conv, res$text, "assistant", "assistant", reply_tag)
+    conversation_add(conv, res$text, "assistant", "assistant", reply_tag,
+                     finish = as_chr1(res$finish_reason, NA_character_))
     replied <- TRUE
     if (isTRUE(conv$ledger$propose)) hr_ledger_propose(conv)
   } else {
@@ -546,7 +604,16 @@ print.hr_conversation <- function(x, ...) {
                 fmt_share(m$trigger), room, fmt_share(m$keep)))
     cat(sprintf("  masked:       %d turn(s), epoch %d\n", sum(d$masked), as.integer(x$epoch)))
   } else {
-    cat("  condensing:   none; each request sends the whole history\n")
+    cat(if (length(x$restarts)) "  condensing:   none; each request sends the history since the restart\n"
+        else "  condensing:   none; each request sends the whole history\n")
+  }
+  if (!is.null(x$restart_set$trigger)) {
+    cat(sprintf("  restart:      above %s of the budget, carrying up to %d characters\n",
+                fmt_share(x$restart_set$trigger), x$restart_set$chars))
+  }
+  if (length(x$restarts)) {
+    cat(sprintf("  restarts:     %d, the last after turn %d\n", length(x$restarts),
+                as.integer(x$restart$through)))
   }
   if (!is.null(x$ledger)) {
     st <- vapply(x$ledger$items, function(it) it$status, character(1))

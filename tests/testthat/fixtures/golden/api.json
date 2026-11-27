@@ -405,7 +405,7 @@
       "type": "function"
     },
     "hr_conversation": {
-      "formals": ["client", "system = NULL", "model = NULL", "governor = NULL", "trace = NULL", "label = \"conversation\"", "condense = \"none\"", "mask_trigger = 0.85", "mask_keep = 0.5", "mask_recent = 4L", "mask_tags = \"refetchable\"", "budget = NULL", "ledger = FALSE", "ledger_propose = FALSE"],
+      "formals": ["client", "system = NULL", "model = NULL", "governor = NULL", "trace = NULL", "label = \"conversation\"", "condense = \"none\"", "mask_trigger = 0.85", "mask_keep = 0.5", "mask_recent = 4L", "mask_tags = \"refetchable\"", "budget = NULL", "ledger = FALSE", "ledger_propose = FALSE", "restart_trigger = NULL", "restart_chars = 8000L"],
       "type": "function"
     },
     "hr_cost": {
@@ -578,6 +578,10 @@
     },
     "hr_report": {
       "formals": ["bench", "contrasts = NULL", "B = 2000", "conf = 0.95", "k = c(1, 3, 5)", "seed = 1", "method = c(\"auto\", \"bootstrap\", \"cluster_t\", \"bayes\", \"exact\")", "confirmatory = FALSE", "registration = NULL", "auto_bootstrap_at = c(items = 300, clusters = 30)", "min_runs = 5L"],
+      "type": "function"
+    },
+    "hr_restart": {
+      "formals": ["conv", "chars = NULL"],
       "type": "function"
     },
     "hr_say": {

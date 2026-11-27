@@ -39,6 +39,10 @@ with the same text sends the same request. A
 reply cut off at the output cap has \code{ok = TRUE} and is kept, with
 \code{finish_reason = "length"} on the result.
 
+With \code{hr_conversation(restart_trigger = )}, a request over that share
+of the budget is first rebuilt from a restart (see \code{\link[=hr_restart]{hr_restart()}}), which
+counts only once the request gets a reply.
+
 In a conversation that keeps a ledger, the request carries it just
 before the user's turn. With \code{ledger_propose = TRUE}, a reply is
 followed by \code{\link[=hr_ledger_propose]{hr_ledger_propose()}}, one more request; see "Decisions
@@ -67,6 +71,7 @@ Other conversation functions:
 \code{\link{hr_ledger}()},
 \code{\link{hr_ledger_add}()},
 \code{\link{hr_ledger_propose}()},
+\code{\link{hr_restart}()},
 \code{\link{hr_script_client}()},
 \code{\link{hr_turn}()},
 \code{\link{hr_unmask}()}

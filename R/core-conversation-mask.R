@@ -175,16 +175,18 @@ mask_commit <- function(conv, packed) {
 #' The conversation is not changed here. The masks, the epoch and the trace
 #' notes this request would bring are returned as `commit`, for
 #' mask_commit() to apply once the request has a reply. `extra` is the
-#' tokens the request carries beside the turns, the ledger block, which
-#' counts toward the trigger and the keep share but is never masked.
+#' tokens the request carries beside the turns, the ledger block and the
+#' restart message, which count toward the trigger and the keep share but
+#' are never masked. `turns` are the turns the request may send, those after
+#' a restart, and `epoch` the epoch they start from.
 #' @noRd
-mask_pack <- function(conv, max_output = NULL, extra = 0L) {
+mask_pack <- function(conv, max_output = NULL, extra = 0L, turns = conv$turns,
+                      epoch = conv$epoch) {
   m <- conv$mask
   model <- conversation_model(conv)
-  turns <- conv$turns
   newest <- turns[[length(turns)]]
   named <- mask_named_ids(newest$text)
-  st <- mask_lift_state(turns, conv$epoch, setdiff(named, newest$id), "reference", model)
+  st <- mask_lift_state(turns, epoch, setdiff(named, newest$id), "reference", model)
   turns <- st$turns
   epoch <- st$epoch
   notes <- if (is.null(st$note)) list() else list(st$note)

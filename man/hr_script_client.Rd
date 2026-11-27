@@ -103,6 +103,7 @@ Other conversation functions:
 \code{\link{hr_ledger}()},
 \code{\link{hr_ledger_add}()},
 \code{\link{hr_ledger_propose}()},
+\code{\link{hr_restart}()},
 \code{\link{hr_say}()},
 \code{\link{hr_turn}()},
 \code{\link{hr_unmask}()}

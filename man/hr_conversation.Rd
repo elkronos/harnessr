@@ -20,7 +20,9 @@ hr_conversation(
   mask_tags = "refetchable",
   budget = NULL,
   ledger = FALSE,
-  ledger_propose = FALSE
+  ledger_propose = FALSE,
+  restart_trigger = NULL,
+  restart_chars = 8000L
 )
 
 \method{as.data.frame}{hr_conversation}(x, row.names = NULL, optional = FALSE, ...)
@@ -69,7 +71,7 @@ first. Pinned turns are never masked.}
 
 \item{budget}{\code{NULL} (the default) for the input room \code{\link[=hr_budget]{hr_budget()}}
 gives the conversation's model, or a positive number of tokens. Read
-only when \code{condense = "mask"}.}
+only when \code{condense = "mask"} or \code{restart_trigger} is set.}
 
 \item{ledger}{\code{FALSE} (the default), or \code{TRUE} to keep a decisions
 ledger and send it with each request. See "Decisions ledger".}
@@ -77,6 +79,14 @@ ledger and send it with each request. See "Decisions ledger".}
 \item{ledger_propose}{\code{FALSE} (the default), or \code{TRUE} for \code{\link[=hr_say]{hr_say()}}
 to ask the model for changes to the ledger after each reply, with
 \code{\link[=hr_ledger_propose]{hr_ledger_propose()}}. Needs \code{ledger = TRUE}.}
+
+\item{restart_trigger}{\code{NULL} (the default) for no restart unless you
+call \code{\link[=hr_restart]{hr_restart()}}, or the share of the budget, above 0 and at most
+1, a request must pass for \code{\link[=hr_say]{hr_say()}} to restart first. See
+"Restarting".}
+
+\item{restart_chars}{How many characters of your pinned turns a restart
+message may carry, a whole number of 0 or more; 8000 by default.}
 
 \item{x}{An \code{hr_conversation}.}
 
@@ -190,6 +200,22 @@ history never stores it, so the messages before it are the history the
 previous request sent and a provider's prompt cache matches up to it.
 Under masking its tokens count toward the trigger and the keep share,
 and it is never masked.
+}
+
+\section{Restarting}{
+
+\code{\link[=hr_restart]{hr_restart()}} starts a fresh request history: from the next request
+on, the turns it covers are not sent, and one user message after the
+system prompt takes their place. The message carries your pinned turns
+word for word (only turns whose origin is \code{"user"}, newest first within
+\code{restart_chars} characters, shown oldest first), the ledger when the
+conversation keeps one, and a note of the turns left out by id. The turns
+added since the last reply, that reply included, are sent whole after
+it. With \code{restart_trigger}, \code{\link[=hr_say]{hr_say()}} restarts by itself when a
+request, after masking, passes that share of the budget, and a restart
+made this way counts only once the request gets a reply. The stored
+history never changes, and each restart is a \code{"conversation.restart"}
+step in the trace. See \code{\link[=hr_restart]{hr_restart()}}.
 
 A conversation has one trace and one governor. Every request is an
 ordinary \code{\link[=hr_call]{hr_call()}} recorded in \code{trace} under \code{label}, so the governor's
@@ -235,13 +261,14 @@ cl$calls()[[length(cl$calls())]]$messages[[3]]$content
 }
 \seealso{
 \code{\link[=hr_say]{hr_say()}}, \code{\link[=hr_add_turn]{hr_add_turn()}}, \code{\link[=hr_turn]{hr_turn()}}, \code{\link[=hr_unmask]{hr_unmask()}},
-\code{\link[=hr_ledger]{hr_ledger()}}, \code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_governor]{hr_governor()}}
+\code{\link[=hr_ledger]{hr_ledger()}}, \code{\link[=hr_restart]{hr_restart()}}, \code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_governor]{hr_governor()}}
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},
 \code{\link{hr_ledger}()},
 \code{\link{hr_ledger_add}()},
 \code{\link{hr_ledger_propose}()},
+\code{\link{hr_restart}()},
 \code{\link{hr_say}()},
 \code{\link{hr_script_client}()},
 \code{\link{hr_turn}()},
