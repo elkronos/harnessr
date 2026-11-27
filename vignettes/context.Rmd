@@ -24,15 +24,16 @@ three tools to keep the request inside it:
 Every cut can be written to the trace, so the trace records what a run left
 out.
 
-harnessr does not summarise a conversation. Each `hr_call()` is one request
-with the messages you pass it, and nothing carries over from the call before.
-`hr_conversation()` keeps the turns of a chat for you and sends the whole
-history with each new turn. If you ask it to, it masks old turns: each goes
-out as a short stub that names it, and the stored turn stays whole (see
-[Conversations](#conversation)). A prompt that is too long is cut by the
-rules below, and the cut is recorded; nothing is rewritten in fewer words
-unless you build a step that does it (see [Summarising is a step you
-build](#summarise)).
+Each `hr_call()` is one request with the messages you pass it, and nothing
+carries over from the call before. `hr_conversation()` keeps the turns of a
+chat for you and sends the whole history with each new turn. If you ask it
+to, it masks old turns: each goes out as a short stub that names it, and the
+stored turn stays whole (see [Conversations](#conversation)). Only one opt-in
+mode of a conversation has a model rewrite text in fewer words: summaries of
+old turns, written by a summariser you choose (see [Summarising old
+turns](#summary)). Outside it, a prompt that is too long is cut by the rules
+below, and the cut is recorded; nothing is rewritten unless you build a step
+that does it (see [Summarising is a step you build](#summarise)).
 
 Every example runs offline with no API key.
 
@@ -613,10 +614,11 @@ stage is the `"truncated"` trigger that raises the next stage's effort;
 
 ## Summarising is a step you build {#summarise}
 
-The core does not ask a model to shorten a prompt for you. Each call is one
-request, and the only way the core makes text shorter is a cut you can see in
-the trace. (The `hierarchical` reader of the document layer summarises chunks
-as its way of reading; each summary is a request of its own in the trace.)
+Outside a conversation's summary mode, the core does not ask a model to
+shorten a prompt for you. Each call is one request, and the only way the core
+makes text shorter is a cut you can see in the trace. (The `hierarchical`
+reader of the document layer summarises chunks as its way of reading; each
+summary is a request of its own in the trace.)
 When you want a summary in place of a cut, such as a long set of notes
 condensed before the next request, make it a step of its own: a call whose
 reply becomes a piece of the next prompt.
@@ -703,7 +705,8 @@ conversation stores every turn. Each request sends a view of that history,
 built again for each request. By default the view is the whole history in
 order: the list you would build by hand, so the request, its cache key and
 its replay key are the ones that list would have. With `condense = "mask"`,
-old turns go out as stubs (see [Masking old turns](#masking)).
+old turns go out as stubs (see [Masking old turns](#masking)); with
+`condense = "summary"`, as summaries (see [Summarising old turns](#summary)).
 
 The stand-in below says how many messages it was sent:
 
@@ -1057,6 +1060,116 @@ after a restart carries the ledger once, inside the restart message; once
 the ledger changes, each request carries it again before your turn, as it
 then stands.
 
+### Summarising old turns {#summary}
+
+Masking leaves a turn out whole. `condense = "summary"` puts something in its
+place: once the history passes `summary_trigger` (85%) of the budget, segments
+of old turns go out as summaries a model writes, oldest first, until the
+history is at or under `summary_keep` (50%). This is the one mode in which a
+model decides what a request keeps, and it is off by default. A summary is
+lossy: every compressor raised hallucination in the comparison of Zhang, Z. et
+al. (2025), and in the study of Lindenbauer et al. (2025) masking old tool
+output matched summaries at a lower cost. Use it when you want to compare the
+two, or when what you need to fold away cannot be fetched again.
+
+The summariser is chosen apart from the conversation. `summary_client` is any
+client: another provider, an `hr_backend_client()` function, an agent.
+`summary_model` is the model id it runs under, and `summary_effort` and
+`summary_max_output` set its effort and output cap. With neither client nor
+model, the conversation's own writes the summaries. Here the summariser is a
+second scripted client, under a cheap model registered for the example. Its
+script checks that it sees the Monday log under its turn id, and never the
+system prompt or your question:
+
+```{r}
+# Illustrative figures, in USD per million tokens.
+hr_register_model("small-summariser", context_window = 8000, max_output = 200,
+                  input_usd = 0.1, output_usd = 0.4)
+reviews <- hr_script_client(list(
+  list(reply = "Noted.", expect = "Monday build log:"),
+  list(reply = "Noted.",
+       expect = c("You review build logs.", "[Summary of turn 1", "Tuesday build log:",
+                  "And Tuesday?"),
+       absent = "Monday build log:")
+))
+writer <- hr_script_client(list(
+  list(reply = "[turn 1] The tool's log for Monday: 40 steps, all passed.",
+       expect = c("Keep every figure", "[turn 1, from a tool]", "Monday build log:"),
+       absent = c("You review build logs.", "Did the Monday build pass?"))
+))
+folded <- hr_conversation(reviews, system = "You review build logs.",
+                          condense = "summary", budget = 300, summary_recent = 2,
+                          summary_client = writer, summary_model = "small-summariser")
+hr_add_turn(folded, paste("Monday build log:", strrep("step passed; ", 40)),
+            origin = "tool")
+hr_say(folded, "Did the Monday build pass?")$ok
+hr_add_turn(folded, paste("Tuesday build log:", strrep("step passed; ", 39), "step 40 failed."),
+            origin = "tool")
+hr_say(folded, "And Tuesday?")$ok
+```
+
+The second request passed the trigger, so the Monday log went out as one user
+message that names the turn it stands for:
+
+```{r}
+cat(reviews$calls()[[2]]$messages[[2]]$content)
+as.data.frame(folded)[, c("id", "origin", "tag", "tokens", "sent", "summarised")]
+```
+
+A segment is a run of consecutive turns that may be summarised, so one
+summary can stand for a reply and the tool output after it. A turn of yours
+ends a run, since pinned turns are never summarised and never sent to the
+summariser. `summary_segment = k` cuts a run into segments of at most `k`
+turns. The rules that keep a turn whole under masking keep it whole here:
+pinned turns, turns outside `summary_tags`, the newest batch, the newest
+`summary_recent` turns (4 by default) and a turn your new turn names. A masked
+turn is not summarised either.
+
+The summary request is a request like any other, in the conversation's trace
+under `"conversation.summarise"` and held to its governor. It is priced as the
+summariser's model:
+
+```{r}
+as.data.frame(folded$trace)[, c("step", "stage", "model", "tokens_in", "usd")]
+```
+
+The summariser sees a fixed prompt, quoted in `?hr_conversation`, that tells
+it to keep every figure, quote, id, name, date, unit and constraint as the
+turns write it and to say which turn each point comes from. The conversation
+caches each summary by its request, so a segment is summarised once: drop a
+summary and need it again, and it costs no request. A summary is used only
+when it is shorter than the turns it stands for. A summary request that is
+refused, fails or is cut off at its output cap leaves the turns whole, adds a
+`"conversation.summary_failed"` step with the reason, and the conversation
+goes on.
+
+The stored turns do not change. `hr_turn()` returns the Monday log, and
+`hr_unmask()`, or naming the turn in your next message, drops the summary and
+sends every turn it stood for whole again:
+
+```{r}
+hr_unmask(folded, 1)
+as.data.frame(folded)$summarised
+```
+
+Summaries change the requests at the points masks do: when the history passes
+the trigger and when a summary is dropped. Each change breaks a provider's
+prompt cache from the first changed message, starts a new epoch, and is a
+`"conversation.summary"` or `"conversation.summary_drop"` step in the trace.
+
+`condense = "mask_then_summary"` masks first, under the `mask_` settings, and
+summarises only when the history is still over `summary_trigger`. With the
+default `mask_tags` and `summary_tags`, both `"refetchable"`, that leaves
+little to summarise. The useful split masks tool output and summarises
+replies: `summary_tags = "verbatim"`.
+
+To get the compaction Claude Code applies to a long chat, add `"verbatim"` to
+`summary_tags`, so the model's replies are folded too. The trade-off is the
+figures and quotes in those replies: a summary keeps the ones the summariser
+kept, and a figure it drops is gone from every later request until you drop
+the summary. Your own turns stay pinned and whole either way; tag a turn
+`"verbatim"` or `"refetchable"` if you want it folded.
+
 ### What is and is not condensed
 
 Masking leaves a turn out whole and says so; it never rewords a turn, and no
@@ -1066,15 +1179,18 @@ as it was added. The ledger adds a message and leaves the turns alone; a
 model's proposals reach it only through the checks above. A restart quotes
 your words and leaves every other turn out whole, by rules in code.
 
-Nothing is summarised. A summary mode, which you will be able to benchmark
-against masking, comes in a later version.
+Summaries are the exception, and only when you ask for them: a model rewords
+the turns a segment holds. Code still decides which turns it may see. Pinned
+turns, your own words by default, are never sent to the summariser and never
+summarised. In one study (Chen 2026), requirements kept outside the
+compacted text were no longer broken after compaction.
 
 ## Choosing the settings
 
 Four options decide how much room `hr_budget()` leaves for a prompt and what
-happens when a provider refuses one. Four more walkthroughs cover a
-conversation: the tags of its turns, masking, the decisions ledger and
-restarts. Each walkthrough says what
+happens when a provider refuses one. Five more walkthroughs cover a
+conversation: the tags of its turns, masking, summaries, the decisions ledger
+and restarts. Each walkthrough says what
 the setting controls, the signs that point to changing it, where its default
 came from, and how to test a change.
 
@@ -1174,7 +1290,8 @@ example above.
 (`"verbatim"`), and `tag` of `hr_add_turn()` for a turn you add without
 sending (`"refetchable"`). A pinned turn is never condensed, a verbatim turn
 is never reworded, and a refetchable turn is the first to go. The tags change
-what is sent only under `condense = "mask"` (see [Masking](#set-masking)).
+what is sent only when `condense` is not `"none"` (see [Masking](#set-masking)
+and [Summaries](#set-summary)).
 
 **Signs they need changing.** A turn of yours that pastes a long document or
 a tool's output, which you could send again, is better tagged
@@ -1196,7 +1313,9 @@ requests in the trace show which turns went out as stubs.
 ### Masking: `condense` and the `mask_` settings {#set-masking}
 
 **What they control.** `condense` of `hr_conversation()` is `"none"` by
-default, which sends the whole history, or `"mask"`. Under masking, a history
+default, which sends the whole history, or `"mask"`; `"summary"` and
+`"mask_then_summary"` have their own walkthrough
+([Summaries](#set-summary)). Under masking, a history
 over `mask_trigger` (0.85) of `budget` (the model's input room by default) is
 masked down to `mask_keep` (0.5) of it. The newest `mask_recent` (4) turns
 stay whole, and `mask_tags` (`"refetchable"`) says which turns may go.
@@ -1222,6 +1341,42 @@ lists all six as untested.
 in early turns, once whole and once masked, and check each reply for them.
 The `tokens_in` of the trace's requests give the cost of each arm, and the
 `"conversation.mask"` steps show where the prompt cache broke.
+
+### Summaries: `condense = "summary"` and the `summary_` settings {#set-summary}
+
+**What they control.** `condense = "summary"` folds segments of old turns into
+summaries once the history passes `summary_trigger` (0.85) of the budget,
+down to `summary_keep` (0.5); `"mask_then_summary"` masks first. The newest
+`summary_recent` (4) turns stay whole, `summary_tags` (`"refetchable"`) says
+which turns may be folded, and `summary_segment` (`NULL`) caps the turns one
+summary may stand for. `summary_client`, `summary_model`, `summary_effort`
+and `summary_max_output` choose the summariser; with all four `NULL`, the
+conversation's own client and model write the summaries.
+
+**Signs they need changing.** Turn summaries on to compare them with masking,
+or when the turns you need to fold cannot be fetched again. Replies that miss
+a figure stated in a summarised turn mean the summary dropped it: drop the
+summary with `hr_unmask()`, keep that turn out of `summary_tags`, or pin it.
+Many `"conversation.summary_failed"` steps mean the summariser's requests are
+refused or cut off: check the governor's limits and `summary_max_output`. A
+summariser that costs more than the tokens it saves, read from the trace's
+`"conversation.summarise"` rows, points to a cheaper `summary_model` or to
+masking.
+
+**Where the defaults came from.** Summaries are offered beside masking so
+the two can be compared, and stay off by default: masking matched summaries at a lower cost in one study (Lindenbauer
+et al. 2025), every compressor raised hallucination in another (Zhang, Z. et
+al. 2025), and model-controlled condensing was weak in the studies the plan
+cites (Sculptor; Verma 2026). The trigger, keep share and recent turns follow
+masking's; `"refetchable"` keeps your replies whole unless you ask.
+`gr_settings_table("conversation")` lists all nine as untested.
+
+**How to test them.** Run one scripted dialogue with requirements and facts
+planted in early turns under `"none"`, `"mask"`, `"summary"` and
+`"mask_then_summary"`, and check each reply for the planted values. The
+`usd` and `tokens_in` of the trace's requests give the cost of each arm, the
+summariser's requests included, and the `"conversation.summary"` steps show
+which turns each summary stood for.
 
 ### The ledger: `ledger` and `ledger_propose` {#set-ledger}
 
