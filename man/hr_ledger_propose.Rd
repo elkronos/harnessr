@@ -31,7 +31,7 @@ The request is one user message, sent through \code{\link[=hr_call]{hr_call()}} 
 conversation's model and trace, with the label \code{"<label>.ledger_propose"}
 and a JSON schema, so the governor, a cache and a replay apply to it. The
 message holds these fixed instructions, the active items and open
-questions with their ids (a locked item marked "(locked)"), and the turns
+questions with their ids (a locked item marked "locked"), and the turns
 added since the last proposal that got a usable reply, each with its id,
 role, origin and tag:
 \preformatted{You keep the decisions ledger of a conversation: the requirements,
