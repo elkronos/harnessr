@@ -120,6 +120,7 @@
 #'
 #' @param n_facts Facts per dialogue, 2 to 10.
 #' @param n_lures How many of the facts get a lure, 0 to `n_facts - 1`.
+#'   When not given, 2, or `n_facts - 1` when that is smaller.
 #' @param correction Whether the last fact is stated wrongly in the first
 #'   report and corrected by the user in the last round.
 #' @param requirement Whether the dialogue starts with a rule the user sets,
@@ -210,6 +211,7 @@ hr_dialogue_check <- function(n_facts = 6L, n_lures = 2L, correction = TRUE, req
     as.integer(x)
   }
   n_facts <- whole(n_facts, 2, length(.hr_dialogue_places), "n_facts")
+  if (missing(n_lures)) n_lures <- min(n_lures, n_facts - 1L)
   n_lures <- whole(n_lures, 0, n_facts - 1L, "n_lures")
   filler <- whole(filler, 1, length(.hr_dialogue_filler), "filler")
   n_dialogues <- whole(n_dialogues, 1, 1000, "n_dialogues")

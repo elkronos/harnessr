@@ -295,6 +295,10 @@ test_that("a failed request ends the run and is scored as an error", {
 test_that("bad settings are refused before anything runs", {
   expect_error(hr_dialogue_check(n_facts = 1), class = "gr_bad_setting")
   expect_error(hr_dialogue_check(n_facts = 3, n_lures = 3), class = "gr_bad_setting")
+  expect_error(hr_dialogue_check(n_facts = 2, n_lures = 2), class = "gr_bad_setting")
+  # Left to its default, n_lures fits the fewest facts.
+  two <- hr_dialogue_check(n_facts = 2)
+  expect_identical(two$items$kind, c("lure", "correction", "requirement"))
   expect_error(hr_dialogue_check(filler = 0), class = "gr_bad_setting")
   expect_error(hr_dialogue_check(correction = NA), class = "gr_bad_setting")
   expect_error(hr_dialogue_check(requirement = "yes"), class = "gr_bad_setting")

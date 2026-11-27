@@ -27,7 +27,8 @@ hr_dialogue_summary(check, bench)
 \arguments{
 \item{n_facts}{Facts per dialogue, 2 to 10.}
 
-\item{n_lures}{How many of the facts get a lure, 0 to \code{n_facts - 1}.}
+\item{n_lures}{How many of the facts get a lure, 0 to \code{n_facts - 1}.
+When not given, 2, or \code{n_facts - 1} when that is smaller.}
 
 \item{correction}{Whether the last fact is stated wrongly in the first
 report and corrected by the user in the last round.}
