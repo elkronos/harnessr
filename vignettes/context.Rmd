@@ -835,7 +835,7 @@ These turns are never masked:
 - the turns added since the last request that got a reply: that reply, any
   turns you added and your new turn;
 - the newest `mask_recent` turns (4 by default);
-- a turn your new turn names, as in "turn 1".
+- a turn your new turn names, as in "turn 1" or "turns 1 and 3".
 
 Naming a masked turn sends it whole again. `hr_unmask()` does the same from
 R. The turn is sent whole in the next request whatever the trigger says, and

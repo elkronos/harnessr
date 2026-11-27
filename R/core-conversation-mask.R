@@ -89,11 +89,15 @@ mask_stub <- function(turn, tokens) {
           turn$id, mask_title(turn), as.integer(tokens), from, turn$id)
 }
 
-#' The turn ids a text names as "turn 7" or "turn #7".
+#' The turn ids a text names as "turn 7" or "turn #7", or as a list after
+#' the plural: "turns 3 and 7", "turns 3, 5, or 7".
 #' @noRd
 mask_named_ids <- function(text) {
-  m <- regmatches(text, gregexpr("(?i)\\bturns?\\s*#?\\s*[0-9]+", text, perl = TRUE))[[1]]
-  unique(as.integer(sub("^\\D*", "", m)))
+  one <- "#?\\s*[0-9]+"
+  sep <- "(?:\\s*,\\s*(?:(?:and|or)\\s+)?|\\s+(?:and|or|&)\\s+)"
+  pattern <- sprintf("(?i)\\bturn\\s*%s|\\bturns\\s*%s(?:%s%s)*", one, one, sep, one)
+  m <- regmatches(text, gregexpr(pattern, text, perl = TRUE))[[1]]
+  unique(as.integer(unlist(regmatches(m, gregexpr("[0-9]+", m)))))
 }
 
 #' The input budget masking measures the history against.
@@ -261,8 +265,8 @@ hr_turn <- function(conv, id) {
 #' Send masked turns whole again
 #'
 #' `hr_unmask()` takes turns out of the mask, so the next request sends
-#' them whole. Naming a turn as "turn 7" in the text of [hr_say()] unmasks it
-#' the same way. Either changes the request at that turn, so it starts a new
+#' them whole. Naming a turn in the text of [hr_say()], as "turn 7" or in a
+#' list such as "turns 3 and 7", unmasks it the same way. Either changes the request at that turn, so it starts a new
 #' epoch and is recorded in the trace as a `"conversation.unmask"` step.
 #' The next request sends an unmasked turn whole whatever the trigger says.
 #' After that, when the history passes the trigger, it is masked again only

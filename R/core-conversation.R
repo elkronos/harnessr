@@ -69,10 +69,11 @@
 #' turns tagged outside `mask_tags`, the turns added since the last request
 #' that got a reply (the newest batch: the reply to it, turns added with
 #' [hr_add_turn()] and the user's new turn), the newest `mask_recent` turns,
-#' and any turn the new user turn names as "turn 7". A masked turn the new
-#' user turn names is sent whole again from that request on. A turn is
-#' masked only when its stub is shorter. No model takes part in any of this:
-#' the numbers you set and the tags decide.
+#' and any turn the new user turn names as "turn 7" or in a list such as
+#' "turns 3 and 7". A masked turn the new user turn names is sent whole
+#' again from that request on. A turn is masked only when its stub is
+#' shorter. No model takes part in any of this: the numbers you set and the
+#' tags decide.
 #'
 #' Masking changes a request only at two points: when the history passes
 #' the trigger, and when a turn is unmasked. A masked turn stays masked in

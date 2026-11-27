@@ -303,6 +303,12 @@ test_that("a title defaults to the start of the turn's first line", {
   expect_true(startsWith(t, "word word"))
   expect_identical(harnessr:::mask_title(list(text = "x", title = "say \"hi\"")), "say 'hi'")
   expect_identical(harnessr:::mask_named_ids("see turn 3, Turn #12 and turns 4"), c(3L, 12L, 4L))
+  # A list after the plural names every turn in it.
+  expect_identical(harnessr:::mask_named_ids("compare turns 1 and 3, and turn 5"), c(1L, 3L, 5L))
+  expect_identical(harnessr:::mask_named_ids("turns 2, 4, or #6"), c(2L, 4L, 6L))
+  expect_identical(harnessr:::mask_named_ids("Turns 7 & 8"), 7:8)
+  # The singular names one turn; a number after it is not a turn.
+  expect_identical(harnessr:::mask_named_ids("turn 5, 2024 figures"), 5L)
 })
 
 test_that("bad masking settings are classed errors", {
