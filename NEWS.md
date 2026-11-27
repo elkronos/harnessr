@@ -64,9 +64,25 @@
   change a pinned requirement only by citing a newer turn of yours.
   Rejected deltas are recorded with the reason. `ledger_propose = TRUE`
   makes `hr_say()` call it after each reply, one more request per turn.
+* **`hr_restart()` starts a conversation over from one message.** From the
+  next request on, the turns it covers are not sent; one user message after
+  the system prompt carries your pinned turns word for word, the ledger as
+  it stands, and a note of the turns left out by id. Only turns whose
+  origin is `"user"` are carried, so tool and harness text never passes for
+  your words. Your turns are chosen newest first within `restart_chars`
+  (8,000) characters, and an older turn is never carried without the newer
+  ones; only the newest may be cut, at a word and with a marker, and only
+  with at least 400 characters of room. A reply cut off at the output cap
+  gets a fixed "Did not complete" line. The last reply and the turns added
+  after it are sent whole after the message. The stored history does not
+  change, a later restart is built from the whole history again, and each
+  restart is a `"conversation.restart"` step that starts a new epoch.
+  `hr_conversation(restart_trigger = )` makes `hr_say()` restart when a
+  request passes that share of the budget; off by default, and a restart
+  made this way counts only once the request gets a reply.
 * `gr_settings_table()` gains a `"conversation"` stage with the arguments of
-  the three functions, the masking settings and the ledger settings, each
-  default listed as untested.
+  the three functions, the masking settings, the ledger settings and the
+  restart settings, each default listed as untested.
 
 ## Model picks marked as advisory
 

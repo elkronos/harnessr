@@ -145,6 +145,7 @@ which is why they are core.
 | `hr_ledger_edit()` | test-conversation-ledger.R | Changes an item of any conversation's ledger in place. |
 | `hr_ledger_propose()` | test-conversation-ledger.R | Asks the conversation's model for ledger changes and applies those that pass code checks. |
 | `hr_ledger_supersede()` | test-conversation-ledger.R | Replaces an item of any conversation's ledger and keeps the old one, marked. |
+| `hr_restart()` | test-conversation-restart.R | Starts any conversation over from one message that carries the user's own words and the ledger. |
 | `hr_say()` | test-conversation.R | Sends the next user turn of a conversation through `hr_call()` and records the reply. |
 | `hr_script_client()` | test-script-client.R, test-conversation-mask.R | An offline client that plays a script of replies and checks each request against its turn, for any multi-turn exchange. |
 | `hr_turn()` | test-conversation-mask.R | Returns any turn of a conversation by id, a masked one included. |
