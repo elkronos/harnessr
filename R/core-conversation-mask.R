@@ -163,7 +163,10 @@ mask_commit <- function(conv, packed) {
     if (!is.null(ch$folds)) conv$turns[[i]]$fold <- t$fold
   }
   if (!is.null(ch$folds)) {
-    conv$folds <- ch$folds
+    # Under a restart the commit holds only the turns after it, and the
+    # summaries of the turns it covers stay dropped.
+    kept <- vapply(ch$turns, function(t) t$id, integer(1))
+    conv$folds <- Filter(function(f) any(f$turns %in% kept), ch$folds)
     conv$fold_count <- ch$fold_count
   }
   for (i in seq_along(conv$turns)) conv$turns[[i]]$hold <- NULL

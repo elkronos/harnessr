@@ -442,6 +442,24 @@ test_that("a restart drops the summaries of the turns it covers", {
   expect_false(any(grepl("[Summary of", sum_contents(cl$calls()[[3]]), fixed = TRUE)))
 })
 
+test_that("a restart the trigger makes drops the summaries of the turns it covers", {
+  cl <- sum_echo()
+  sw <- hr_mock_client(function(messages, params) "S.")
+  conv <- hr_conversation(cl, condense = "summary", budget = 250, summary_recent = 0,
+                          summary_client = sw, restart_trigger = 0.9)
+  hr_add_turn(conv, sum_big(), origin = "tool")
+  hr_say(conv, "Read the log.")
+  hr_add_turn(conv, sum_big("Second log"), origin = "tool")
+  hr_say(conv, "And this one?")
+  expect_length(conv$folds, 1L)
+  expect_true(as.data.frame(conv)$summarised[1])
+  hr_say(conv, strrep("A long pinned note. ", 27))
+  expect_length(conv$restarts, 1L)
+  expect_false(any(as.data.frame(conv)$summarised))
+  expect_length(conv$folds, 0L)
+  expect_true(any(grepl("0 turn(s) in 0 summaries", capture.output(print(conv)), fixed = TRUE)))
+})
+
 test_that("as.data.frame() and print() show the summaries", {
   cl <- sum_echo()
   conv <- hr_conversation(cl, condense = "summary", budget = 250, summary_recent = 0,
