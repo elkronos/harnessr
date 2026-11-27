@@ -19,8 +19,8 @@ hr_add_turn(
 
 \item{role}{\code{"user"} (the default) or \code{"assistant"}.}
 
-\item{tag}{\code{"refetchable"} (the default), \code{"verbatim"} or \code{"pinned"}. See
-\code{\link[=hr_conversation]{hr_conversation()}}.}
+\item{tag}{The turn's tag: \code{"refetchable"} (the default), \code{"verbatim"} or
+\code{"pinned"}. See \code{\link[=hr_conversation]{hr_conversation()}}.}
 
 \item{origin}{Who wrote the turn: \code{NULL} (the default) for the role's
 own origin (\code{"user"} or \code{"assistant"}), or \code{"tool"} or \code{"harness"}.}

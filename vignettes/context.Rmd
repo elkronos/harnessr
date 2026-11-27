@@ -24,9 +24,11 @@ three tools to keep the request inside it:
 Every cut can be written to the trace, so the trace records what a run left
 out.
 
-harnessr does not summarise or compact a conversation. Each call is one
-request with the messages you pass it, and nothing carries over from the call
-before. A prompt that is too long is cut by the rules below, and the cut is
+harnessr does not summarise or compact a conversation. Each `hr_call()` is
+one request with the messages you pass it, and nothing carries over from the
+call before. `hr_conversation()` keeps the turns of a chat for you and sends
+the whole history with each new turn (see [Conversations](#conversation)). A
+prompt that is too long is cut by the rules below, and the cut is
 recorded; nothing is rewritten in fewer words unless you build a step that
 does it (see [Summarising is a step you build](#summarise)).
 
@@ -691,12 +693,99 @@ refused again is returned as it is, with no third try. A replay of the trace
 retries a refusal only where the recorded run did, so set the same
 `on_overflow` before you replay a run that retried.
 
+## Conversations {#conversation}
+
+`hr_conversation()` keeps the turns of a chat with a model. `hr_say()` adds
+your next turn, sends the history through `hr_call()` and adds the reply. The
+conversation stores every turn. Each request sends a view of that history,
+built again for each request. In this version the view is the whole history in
+order: the list you would build by hand, so the request, its cache key and
+its replay key are the ones that list would have.
+
+The stand-in below says how many messages it was sent:
+
+```{r}
+echo <- hr_mock_client(function(messages, params) {
+  sprintf("(%d messages) %s", length(messages), messages[[length(messages)]]$content)
+})
+conv <- hr_conversation(echo, system = "Answer in one sentence.")
+hr_say(conv, "Report every figure in euros.")$text
+hr_say(conv, "What was revenue in 2024?")$text
+conv
+```
+
+The second request carried four messages: the system prompt, your first turn,
+the reply to it, and your second turn. `as.data.frame()` lists the turns, with
+the tokens each holds and whether it was in the last request:
+
+```{r}
+as.data.frame(conv)[, c("id", "role", "origin", "tag", "tokens", "sent")]
+```
+
+The system prompt is turn 0. The last reply came back from the last request,
+so it was not sent in it.
+
+### Tags
+
+Every turn carries a tag that says what a condensing step may do with it:
+
+- `"pinned"`: always sent whole and never condensed. Your turns get it by
+  default, since they carry the requirements and instructions, and the system
+  prompt always has it.
+- `"verbatim"`: never reworded, and left out only as a whole. Replies get it
+  by default, since a later turn may rely on the figures, quotes and IDs they
+  hold.
+- `"refetchable"`: content you could supply again, such as a tool's output or
+  an excerpt of a document. The first candidate for condensing.
+
+`hr_say()` takes `tag` for your turn and `reply_tag` for the reply.
+`hr_add_turn()` adds a turn without sending it, `"refetchable"` by default,
+and records who wrote it as its `origin`:
+
+```{r}
+hr_add_turn(conv, "Sales table: 2023, 3.9 million; 2024, 4.2 million.", origin = "tool")
+hr_say(conv, "Compare the two years.")$text
+as.data.frame(conv)[, c("id", "role", "origin", "tag", "sent")]
+```
+
+The tool's output went out as a user message in the next request. The tag
+says how a turn may be condensed; the origin says who wrote it, so a later
+check can tell your words from text a tool or the harness put in.
+
+### One trace and one governor
+
+A conversation records every request in one trace, `conv$trace`, under the
+label `"conversation"` unless you give another. Give it a governor and the
+limits hold for the whole conversation, reserves included. A request the
+governor refuses is not sent, and a request that fails takes your turn out of
+the history again, so saying the same thing again sends the same request:
+
+```{r}
+short <- hr_conversation(echo, governor = hr_governor(max_calls = 2))
+vapply(c("First.", "Second.", "Third."), function(q) hr_say(short, q)$ok, logical(1))
+as.data.frame(short)[, c("id", "role", "text")]
+as.data.frame(short$trace)[, c("step", "stage", "tokens_in")]
+```
+
+Since every request is an ordinary `hr_call()`, an `hr_cache_client()` pays
+for each turn once and an `hr_replay_client()` plays a saved conversation back
+offline.
+
+### What is and is not condensed
+
+Nothing is condensed in this version. Each request carries the whole history,
+and a history longer than the model's window fails as any long prompt does
+(see [What a call does with a long prompt](#what-a-call-does-with-a-long-prompt)).
+The tags are recorded now so that a condensing mode can read them; masking
+old turns, a summary mode and a ledger of decisions come in later versions.
+
 ## Choosing the settings
 
 Four options decide how much room `hr_budget()` leaves for a prompt and what
-happens when a provider refuses one. Each walkthrough says what the option
-controls, the signs that point to changing it, where its default came from,
-and how to test a change.
+happens when a provider refuses one. A fifth walkthrough covers the tags of a
+conversation's turns. Each walkthrough says what the setting controls, the
+signs that point to changing it, where its default came from, and how to test
+a change.
 
 ### The margin: `safety_margin` {#set-safety-margin}
 
@@ -786,6 +875,33 @@ untested.
 **How to test it.** Run the requests that overflowed with your function set,
 and check the retried steps' replies against the ones you expect, as in the
 example above.
+
+### Turn tags: `tag` and `reply_tag` {#set-turn-tags}
+
+**What they control.** The tag of each turn of a conversation: `tag` of
+`hr_say()` for your turn (`"pinned"`), `reply_tag` for the reply
+(`"verbatim"`), and `tag` of `hr_add_turn()` for a turn you add without
+sending (`"refetchable"`). A pinned turn is never condensed, a verbatim turn
+is never reworded, and a refetchable turn is the first to go. In this version
+no request is condensed, so the tags change nothing that is sent; they take
+effect when a condensing mode reads them.
+
+**Signs they need changing.** A turn of yours that pastes a long document or
+a tool's output, which you could send again, is better tagged
+`"refetchable"`, or added with `hr_add_turn()` beside a short pinned
+question. A reply whose every line later turns depend on, such as a list of
+agreed requirements, can be pinned.
+
+**Where the defaults came from.** The rules of the context policy: pin the
+user's requirements (Laban et al. 2026 found a 39% loss when requirements
+arrived over several turns; one study), carry figures, quotes and IDs verbatim (single
+studies), and condense content that can be fetched again first (Lindenbauer
+et al. 2025). None of them has been compared in harnessr.
+`gr_settings_table("conversation")` lists all three as untested.
+
+**How to test them.** A tag changes a request only under a condensing mode.
+Until one exists, check the tags `as.data.frame()` shows for each turn
+against what you meant to keep.
 
 ## Where the document layer builds on this
 

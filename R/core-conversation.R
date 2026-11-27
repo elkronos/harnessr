@@ -287,8 +287,8 @@ hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
 #' @param conv An [hr_conversation()].
 #' @param text The turn's text, one string.
 #' @param role `"user"` (the default) or `"assistant"`.
-#' @param tag `"refetchable"` (the default), `"verbatim"` or `"pinned"`. See
-#'   [hr_conversation()].
+#' @param tag The turn's tag: `"refetchable"` (the default), `"verbatim"` or
+#'   `"pinned"`. See [hr_conversation()].
 #' @param origin Who wrote the turn: `NULL` (the default) for the role's
 #'   own origin (`"user"` or `"assistant"`), or `"tool"` or `"harness"`.
 #' @return The new turn's id, invisibly.
