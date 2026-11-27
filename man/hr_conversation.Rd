@@ -12,7 +12,13 @@ hr_conversation(
   model = NULL,
   governor = NULL,
   trace = NULL,
-  label = "conversation"
+  label = "conversation",
+  condense = "none",
+  mask_trigger = 0.85,
+  mask_keep = 0.5,
+  mask_recent = 4L,
+  mask_tags = "refetchable",
+  budget = NULL
 )
 
 \method{as.data.frame}{hr_conversation}(x, row.names = NULL, optional = FALSE, ...)
@@ -39,6 +45,30 @@ hold for the whole conversation.}
 \item{label}{The label of each request in the trace; \code{"conversation"} by
 default.}
 
+\item{condense}{How a request is built from the history: \code{"none"} (the
+default) sends the whole history, \code{"mask"} replaces old turns with ID
+stubs once the history passes \code{mask_trigger}. See "Masking old turns".}
+
+\item{mask_trigger}{The share of the budget, above 0 and at most 1, that
+the history must pass before turns are masked; 0.85 by default.}
+
+\item{mask_keep}{The share of the budget, above 0 and at most
+\code{mask_trigger}, that masking brings the history down to; 0.5 by
+default.}
+
+\item{mask_recent}{How many of the newest turns are never masked, a
+whole number of 0 or more; 4 by default. The turns added since the last
+request are never masked whatever its value.}
+
+\item{mask_tags}{The tags of the turns masking may replace:
+\code{"refetchable"} (the default), or \code{c("refetchable", "verbatim")} to
+also leave out verbatim turns, each as a whole. Refetchable turns go
+first. Pinned turns are never masked.}
+
+\item{budget}{\code{NULL} (the default) for the input room \code{\link[=hr_budget]{hr_budget()}}
+gives the conversation's model, or a positive number of tokens. Read
+only when \code{condense = "mask"}.}
+
 \item{x}{An \code{hr_conversation}.}
 
 \item{row.names}{Optional row names for the result.}
@@ -51,17 +81,20 @@ default.}
 first, with \code{id} (0 for the system prompt, then 1, 2, ... in the order
 the turns were added), \code{role}, \code{origin}, \code{tag}, \code{tokens} (counted with
 the session's tokenizer for the conversation's model), \code{sent} (whether
-the turn was in the last request that went out) and \code{text}.
+the turn was in the last request that went out, whole or as a stub),
+\code{masked} (whether it is masked, so the next request carries its stub)
+and \code{text} (the stored text, never the stub).
 }
 \description{
 A conversation keeps every turn of a chat with a model and sends each new
 user turn with the history before it. \code{\link[=hr_say]{hr_say()}} adds a turn, sends the
 request through \code{\link[=hr_call]{hr_call()}} and records the reply. The history is always
 kept whole; what a request sends is a view of it, built anew for each
-request. In this version that view is the whole history in order, the
-same messages you would send by building the list by hand, so the
-request, its cache key and its replay key are the same as for that
-list.
+request. By default that view is the whole history in order, the same
+messages you would send by building the list by hand, so the request,
+its cache key and its replay key are the same as for that list. With
+\code{condense = "mask"}, old turns go out as ID stubs; see "Masking old
+turns" below.
 }
 \details{
 Every turn carries a tag that says what a condensing step may do to it:
@@ -79,6 +112,44 @@ The default for a turn added with \code{\link[=hr_add_turn]{hr_add_turn()}}.}
 Each turn also records its origin: \code{"system"}, \code{"user"}, \code{"assistant"},
 \code{"tool"} or \code{"harness"}. The tag says how a turn may be condensed; the
 origin says who wrote it.
+}
+\section{Masking old turns}{
+
+With \code{condense = "mask"}, a request whose history passes \code{mask_trigger}
+of the input budget replaces the oldest turns with a tag in \code{mask_tags}
+by a stub, oldest first, until the history is at or under \code{mask_keep} of
+the budget. The budget is \code{budget} tokens, or with \code{budget = NULL} the
+\code{input} of \code{\link[=hr_budget]{hr_budget()}} for the conversation's model, reserving the
+request's \code{max_output} when \code{\link[=hr_say]{hr_say()}} is given one. A stub reads
+\preformatted{[turn 7 omitted: "<title>" (1200 tokens from a tool). Ask for turn 7 by id to see it again.]}
+It keeps the turn's role, so the messages alternate as before. The title
+is the one given to \code{\link[=hr_add_turn]{hr_add_turn()}}, or the start of the turn's first
+line.
+
+These turns are never masked: pinned turns (the system prompt included),
+turns tagged outside \code{mask_tags}, the turns added since the last request
+went out (the newest batch: the reply to it, turns added with
+\code{\link[=hr_add_turn]{hr_add_turn()}} and the user's new turn), the newest \code{mask_recent} turns,
+and any turn the new user turn names as "turn 7". A masked turn the new
+user turn names is sent whole again from that request on. A turn is
+masked only when its stub is shorter. No model takes part in any of this:
+the numbers you set and the tags decide.
+
+Masking changes a request only at two points: when the history passes
+the trigger, and when a turn is unmasked. A masked turn stays masked in
+the requests after it, so between those points each request starts with
+the messages of the one before, byte for byte, and a provider's prompt
+cache keeps matching. Each change starts a new epoch and is recorded in
+the trace as a \code{"conversation.mask"} or \code{"conversation.unmask"} step,
+with the turns, the epoch and the tokens saved or added. A history still
+over the budget after masking raises a warning of class
+\code{hr_conversation_unfit} and is sent as it is.
+
+The stored turns never change: \code{\link[=hr_turn]{hr_turn()}} returns a masked turn's text,
+and \code{\link[=hr_unmask]{hr_unmask()}} sends it whole again from the next request on. An
+unmasked turn, by \code{\link[=hr_unmask]{hr_unmask()}} or by name, is sent whole in the next
+request whatever the trigger says, and is masked again only after the
+turns that were never unmasked.
 
 A conversation has one trace and one governor. Every request is an
 ordinary \code{\link[=hr_call]{hr_call()}} recorded in \code{trace} under \code{label}, so the governor's
@@ -92,6 +163,7 @@ The conversation is an environment: \code{\link[=hr_say]{hr_say()}} and \code{\l
 it in place. \code{as.data.frame()} lists its turns, and \verb{$trace} is its
 trace.
 }
+
 \examples{
 cl <- hr_mock_client(function(messages, params) {
   paste("Reply to:", messages[[length(messages)]]$content)
@@ -104,12 +176,24 @@ as.data.frame(conv)[, c("id", "role", "tag", "tokens", "sent")]
 
 # The second request carried the whole history.
 length(cl$calls()[[2]]$messages)
+
+# Masking: past 85\% of a 140-token budget, old tool output becomes a stub.
+small <- hr_conversation(cl, condense = "mask", budget = 140, mask_recent = 0)
+hr_add_turn(small, paste("Tool log:", strrep("row ok; ", 30)), origin = "tool",
+            title = "tool log")
+hr_say(small, "Summarise the log.")$ok
+hr_say(small, "Anything else?")$ok
+cl$calls()[[4]]$messages[[1]]$content
+as.data.frame(small)[, c("id", "tag", "tokens", "masked")]
 }
 \seealso{
-\code{\link[=hr_say]{hr_say()}}, \code{\link[=hr_add_turn]{hr_add_turn()}}, \code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_governor]{hr_governor()}}
+\code{\link[=hr_say]{hr_say()}}, \code{\link[=hr_add_turn]{hr_add_turn()}}, \code{\link[=hr_turn]{hr_turn()}}, \code{\link[=hr_unmask]{hr_unmask()}},
+\code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_governor]{hr_governor()}}
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},
-\code{\link{hr_say}()}
+\code{\link{hr_say}()},
+\code{\link{hr_turn}()},
+\code{\link{hr_unmask}()}
 }
 \concept{conversation functions}

@@ -5,10 +5,11 @@
 # Each hr_say() adds the user's turn, packs the history into the messages of
 # one request and sends them through hr_call(), so the conversation's one
 # governor, its one trace, the cache and replay apply to every turn as they
-# do to any call. Packing is a view: it never edits the stored turns. This
-# version packs the whole history, which is what a caller building the
-# message list by hand sends; condensing modes are added to
-# conversation_pack() and leave the stored turns as they are.
+# do to any call. Packing is a view: it never edits the stored turns. With
+# condense = "none" it packs the whole history, which is what a caller
+# building the message list by hand sends; condense = "mask" replaces old
+# turns with ID stubs (core-conversation-mask.R). Later condensing modes are
+# added to conversation_pack() and leave the stored turns as they are.
 
 #' The tags a turn may carry, in the order of how much a condensing step may
 #' do to them: nothing, drop it whole, or replace it with a stub.
@@ -30,10 +31,11 @@
 #' user turn with the history before it. [hr_say()] adds a turn, sends the
 #' request through [hr_call()] and records the reply. The history is always
 #' kept whole; what a request sends is a view of it, built anew for each
-#' request. In this version that view is the whole history in order, the
-#' same messages you would send by building the list by hand, so the
-#' request, its cache key and its replay key are the same as for that
-#' list.
+#' request. By default that view is the whole history in order, the same
+#' messages you would send by building the list by hand, so the request,
+#' its cache key and its replay key are the same as for that list. With
+#' `condense = "mask"`, old turns go out as ID stubs; see "Masking old
+#' turns" below.
 #'
 #' Every turn carries a tag that says what a condensing step may do to it:
 #' \describe{
@@ -50,6 +52,43 @@
 #' Each turn also records its origin: `"system"`, `"user"`, `"assistant"`,
 #' `"tool"` or `"harness"`. The tag says how a turn may be condensed; the
 #' origin says who wrote it.
+#'
+#' @section Masking old turns:
+#' With `condense = "mask"`, a request whose history passes `mask_trigger`
+#' of the input budget replaces the oldest turns with a tag in `mask_tags`
+#' by a stub, oldest first, until the history is at or under `mask_keep` of
+#' the budget. The budget is `budget` tokens, or with `budget = NULL` the
+#' `input` of [hr_budget()] for the conversation's model, reserving the
+#' request's `max_output` when [hr_say()] is given one. A stub reads
+#' \preformatted{[turn 7 omitted: "<title>" (1200 tokens from a tool). Ask for turn 7 by id to see it again.]}
+#' It keeps the turn's role, so the messages alternate as before. The title
+#' is the one given to [hr_add_turn()], or the start of the turn's first
+#' line.
+#'
+#' These turns are never masked: pinned turns (the system prompt included),
+#' turns tagged outside `mask_tags`, the turns added since the last request
+#' went out (the newest batch: the reply to it, turns added with
+#' [hr_add_turn()] and the user's new turn), the newest `mask_recent` turns,
+#' and any turn the new user turn names as "turn 7". A masked turn the new
+#' user turn names is sent whole again from that request on. A turn is
+#' masked only when its stub is shorter. No model takes part in any of this:
+#' the numbers you set and the tags decide.
+#'
+#' Masking changes a request only at two points: when the history passes
+#' the trigger, and when a turn is unmasked. A masked turn stays masked in
+#' the requests after it, so between those points each request starts with
+#' the messages of the one before, byte for byte, and a provider's prompt
+#' cache keeps matching. Each change starts a new epoch and is recorded in
+#' the trace as a `"conversation.mask"` or `"conversation.unmask"` step,
+#' with the turns, the epoch and the tokens saved or added. A history still
+#' over the budget after masking raises a warning of class
+#' `hr_conversation_unfit` and is sent as it is.
+#'
+#' The stored turns never change: [hr_turn()] returns a masked turn's text,
+#' and [hr_unmask()] sends it whole again from the next request on. An
+#' unmasked turn, by [hr_unmask()] or by name, is sent whole in the next
+#' request whatever the trigger says, and is masked again only after the
+#' turns that were never unmasked.
 #'
 #' A conversation has one trace and one governor. Every request is an
 #' ordinary [hr_call()] recorded in `trace` under `label`, so the governor's
@@ -76,6 +115,24 @@
 #'   [hr_trace()] to record the conversation's requests in.
 #' @param label The label of each request in the trace; `"conversation"` by
 #'   default.
+#' @param condense How a request is built from the history: `"none"` (the
+#'   default) sends the whole history, `"mask"` replaces old turns with ID
+#'   stubs once the history passes `mask_trigger`. See "Masking old turns".
+#' @param mask_trigger The share of the budget, above 0 and at most 1, that
+#'   the history must pass before turns are masked; 0.85 by default.
+#' @param mask_keep The share of the budget, above 0 and at most
+#'   `mask_trigger`, that masking brings the history down to; 0.5 by
+#'   default.
+#' @param mask_recent How many of the newest turns are never masked, a
+#'   whole number of 0 or more; 4 by default. The turns added since the last
+#'   request are never masked whatever its value.
+#' @param mask_tags The tags of the turns masking may replace:
+#'   `"refetchable"` (the default), or `c("refetchable", "verbatim")` to
+#'   also leave out verbatim turns, each as a whole. Refetchable turns go
+#'   first. Pinned turns are never masked.
+#' @param budget `NULL` (the default) for the input room [hr_budget()]
+#'   gives the conversation's model, or a positive number of tokens. Read
+#'   only when `condense = "mask"`.
 #' @param x An `hr_conversation`.
 #' @param row.names Optional row names for the result.
 #' @param optional,... Ignored.
@@ -84,8 +141,11 @@
 #'   first, with `id` (0 for the system prompt, then 1, 2, ... in the order
 #'   the turns were added), `role`, `origin`, `tag`, `tokens` (counted with
 #'   the session's tokenizer for the conversation's model), `sent` (whether
-#'   the turn was in the last request that went out) and `text`.
-#' @seealso [hr_say()], [hr_add_turn()], [hr_call()], [hr_governor()]
+#'   the turn was in the last request that went out, whole or as a stub),
+#'   `masked` (whether it is masked, so the next request carries its stub)
+#'   and `text` (the stored text, never the stub).
+#' @seealso [hr_say()], [hr_add_turn()], [hr_turn()], [hr_unmask()],
+#'   [hr_call()], [hr_governor()]
 #' @family conversation functions
 #' @export
 #' @examples
@@ -100,8 +160,19 @@
 #'
 #' # The second request carried the whole history.
 #' length(cl$calls()[[2]]$messages)
+#'
+#' # Masking: past 85% of a 140-token budget, old tool output becomes a stub.
+#' small <- hr_conversation(cl, condense = "mask", budget = 140, mask_recent = 0)
+#' hr_add_turn(small, paste("Tool log:", strrep("row ok; ", 30)), origin = "tool",
+#'             title = "tool log")
+#' hr_say(small, "Summarise the log.")$ok
+#' hr_say(small, "Anything else?")$ok
+#' cl$calls()[[4]]$messages[[1]]$content
+#' as.data.frame(small)[, c("id", "tag", "tokens", "masked")]
 hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL,
-                            trace = NULL, label = "conversation") {
+                            trace = NULL, label = "conversation", condense = "none",
+                            mask_trigger = 0.85, mask_keep = 0.5, mask_recent = 4L,
+                            mask_tags = "refetchable", budget = NULL) {
   if (!inherits(client, "gr_client")) {
     gr_abort("`client` must come from hr_client(), hr_mock_client() or another client constructor.",
              class = "gr_bad_setting")
@@ -119,6 +190,7 @@ hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL
   if (!is.null(trace) && !inherits(trace, "gr_trace")) {
     gr_abort("`trace` must come from hr_trace(), or be NULL.", class = "gr_bad_setting")
   }
+  mask <- check_mask_settings(condense, mask_trigger, mask_keep, mask_recent, mask_tags, budget)
   if (is.null(trace)) {
     trace <- hr_trace(governor = governor)
   } else if (!is.null(governor)) {
@@ -141,9 +213,15 @@ hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL
   e$requests <- 0L
   # The ids of the turns the last request that went out carried.
   e$last_sent <- integer(0)
-  # How a request is built from the history; only "none", the whole
-  # history, exists in this version.
-  e$condense <- "none"
+  # How a request is built from the history: "none", the whole history, or
+  # "mask", old turns replaced with ID stubs (core-conversation-mask.R).
+  e$condense <- mask$condense
+  e$mask <- mask
+  # Each change masking makes to the requests starts a new epoch.
+  e$epoch <- 0L
+  # The tokens and budget of the last request that went out.
+  e$last_tokens <- NA_integer_
+  e$last_budget <- NA_integer_
   conv <- structure(e, class = "hr_conversation")
   if (!is.null(system)) conversation_add(conv, system, "system", "system", "pinned", id = 0L)
   conv
@@ -177,14 +255,15 @@ check_conversation <- function(conv) {
 
 #' Add one turn to a conversation's history and return its id.
 #' @noRd
-conversation_add <- function(conv, text, role, origin, tag, id = NULL) {
+conversation_add <- function(conv, text, role, origin, tag, id = NULL, title = NULL) {
   if (is.null(id)) {
     id <- conv$next_id
     conv$next_id <- id + 1L
   }
   conv$turns[[length(conv$turns) + 1L]] <- list(
     id = as.integer(id), role = role, origin = origin, tag = tag,
-    text = mark_utf8(text), request = conv$requests)
+    text = mark_utf8(text), request = conv$requests, title = title, masked = FALSE,
+    unmasked = 0L)
   id
 }
 
@@ -198,14 +277,19 @@ conversation_drop <- function(conv, id) {
   invisible(conv)
 }
 
-#' The view of the history one request sends: the messages and the ids of
-#' the turns they come from. With `condense = "none"` it is the whole
-#' history in order, one message per turn, the text as stored.
+#' The view of the history one request sends: the messages, the ids of the
+#' turns they come from and their tokens. With `condense = "none"` it is the
+#' whole history in order, one message per turn, the text as stored. With
+#' `"mask"`, mask_pack() first masks old turns when the history passes the
+#' trigger, and a masked turn is sent as its stub. `max_output` is the
+#' request's output cap, which the budget reserves.
 #' @noRd
-conversation_pack <- function(conv) {
+conversation_pack <- function(conv, max_output = NULL) {
+  if (identical(conv$condense, "mask")) return(mask_pack(conv, max_output))
   turns <- conv$turns
   list(messages = lapply(turns, function(t) list(role = t$role, content = t$text)),
-       ids = vapply(turns, function(t) t$id, integer(1)))
+       ids = vapply(turns, function(t) t$id, integer(1)), tokens = NA_integer_,
+       budget = NA_integer_)
 }
 
 #' Send the next user turn of a conversation
@@ -261,12 +345,21 @@ hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
              class = "gr_bad_setting")
   }
   id <- conversation_add(conv, text, "user", "user", tag)
-  packed <- conversation_pack(conv)
+  packed <- conversation_pack(conv, list(...)[["max_output"]])
+  if (!is.na(packed$budget) && packed$tokens > packed$budget) {
+    gr_warn(sprintf(paste0("The conversation's history is %d tokens after masking, over the ",
+                           "budget of %d. Pinned turns, the newest turns and turns outside ",
+                           "`mask_tags` are never masked. The request is sent as it is."),
+                    packed$tokens, packed$budget),
+            class = "hr_conversation_unfit")
+  }
   res <- hr_call(conv$client, packed$messages, model = conv$model, trace = conv$trace,
                  label = conv$label, ...)
   if (!isTRUE(res[["refused", exact = TRUE]])) {
     conv$requests <- conv$requests + 1L
     conv$last_sent <- packed$ids
+    conv$last_tokens <- packed$tokens
+    conv$last_budget <- packed$budget
   }
   if (isTRUE(res$ok)) {
     conversation_add(conv, res$text, "assistant", "assistant", reply_tag)
@@ -291,8 +384,11 @@ hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
 #'   `"pinned"`. See [hr_conversation()].
 #' @param origin Who wrote the turn: `NULL` (the default) for the role's
 #'   own origin (`"user"` or `"assistant"`), or `"tool"` or `"harness"`.
+#' @param title `NULL` (the default), or a short string a stub shows in
+#'   the turn's place when masking leaves it out. With `NULL` the stub shows
+#'   the start of the turn's first line.
 #' @return The new turn's id, invisibly.
-#' @seealso [hr_conversation()], [hr_say()]
+#' @seealso [hr_conversation()], [hr_say()], [hr_turn()]
 #' @family conversation functions
 #' @export
 #' @examples
@@ -303,7 +399,7 @@ hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
 #' hr_say(conv, "What was revenue?")$text
 #' as.data.frame(conv)[, c("id", "role", "origin", "tag")]
 hr_add_turn <- function(conv, text, role = c("user", "assistant"), tag = "refetchable",
-                        origin = NULL) {
+                        origin = NULL, title = NULL) {
   check_conversation(conv)
   if (!is_one_text(text)) gr_abort("`text` must be one non-empty string.", class = "gr_bad_setting")
   role <- if (identical(role, c("user", "assistant"))) "user" else role
@@ -318,7 +414,10 @@ hr_add_turn <- function(conv, text, role = c("user", "assistant"), tag = "refetc
     gr_abort(sprintf("`origin` must be NULL, \"%s\", \"tool\" or \"harness\".", role),
              class = "gr_bad_setting")
   }
-  invisible(conversation_add(conv, text, role, origin, tag))
+  if (!is.null(title) && !is_one_text(title)) {
+    gr_abort("`title` must be NULL or one non-empty string.", class = "gr_bad_setting")
+  }
+  invisible(conversation_add(conv, text, role, origin, tag, title = title))
 }
 
 #' @rdname hr_conversation
@@ -335,6 +434,7 @@ as.data.frame.hr_conversation <- function(x, row.names = NULL, optional = FALSE,
     tokens = if (length(text)) hr_count_tokens(text, model = conversation_model(x)) else
       integer(0),
     sent = ids %in% x$last_sent,
+    masked = vapply(turns, function(t) isTRUE(t$masked), logical(1)),
     text = text,
     stringsAsFactors = FALSE)
   if (!is.null(row.names)) rownames(out) <- row.names
@@ -357,17 +457,27 @@ print.hr_conversation <- function(x, ...) {
   cat(sprintf("  tags:         %s\n", paste(names(counts), counts, collapse = ", ")))
   cat(sprintf("  history:      %d tokens\n", sum(d$tokens)))
   if (any(d$sent)) {
-    cat(sprintf("  last request: %d tokens in %d turn(s)\n", sum(d$tokens[d$sent]),
+    sent_tokens <- if (is.na(x$last_tokens)) sum(d$tokens[d$sent]) else x$last_tokens
+    cat(sprintf("  last request: %d tokens in %d turn(s)\n", as.integer(sent_tokens),
                 sum(d$sent)))
   }
-  cat("  condensing:   none; each request sends the whole history\n")
+  if (identical(x$condense, "mask")) {
+    m <- x$mask
+    room <- if (is.null(m$budget)) "the budget" else sprintf("%d tokens", as.integer(m$budget))
+    cat(sprintf("  condensing:   mask above %s of %s, down to %s\n",
+                fmt_share(m$trigger), room, fmt_share(m$keep)))
+    cat(sprintf("  masked:       %d turn(s), epoch %d\n", sum(d$masked), as.integer(x$epoch)))
+  } else {
+    cat("  condensing:   none; each request sends the whole history\n")
+  }
   if (nrow(d)) {
     shown <- utils::tail(seq_len(nrow(d)), 6L)
     if (nrow(d) > length(shown)) cat(sprintf("  ... %d earlier turn(s)\n", nrow(d) - length(shown)))
     for (i in shown) {
       one <- gsub("[[:space:]]+", " ", d$text[i])
       if (nchar(one) > 50L) one <- paste0(substr(one, 1L, 47L), "...")
-      cat(sprintf("  %3d %-9s %-11s %s\n", d$id[i], d$role[i], d$tag[i], one))
+      cat(sprintf("  %3d %-9s %-11s %s%s\n", d$id[i], d$role[i], d$tag[i],
+                  if (d$masked[i]) "(masked) " else "", one))
     }
   }
   invisible(x)

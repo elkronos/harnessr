@@ -56,6 +56,8 @@ nrow(as.data.frame(tight))
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},
-\code{\link{hr_conversation}()}
+\code{\link{hr_conversation}()},
+\code{\link{hr_turn}()},
+\code{\link{hr_unmask}()}
 }
 \concept{conversation functions}

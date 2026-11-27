@@ -9,7 +9,8 @@ hr_add_turn(
   text,
   role = c("user", "assistant"),
   tag = "refetchable",
-  origin = NULL
+  origin = NULL,
+  title = NULL
 )
 }
 \arguments{
@@ -24,6 +25,10 @@ hr_add_turn(
 
 \item{origin}{Who wrote the turn: \code{NULL} (the default) for the role's
 own origin (\code{"user"} or \code{"assistant"}), or \code{"tool"} or \code{"harness"}.}
+
+\item{title}{\code{NULL} (the default), or a short string a stub shows in
+the turn's place when masking leaves it out. With \code{NULL} the stub shows
+the start of the turn's first line.}
 }
 \value{
 The new turn's id, invisibly.
@@ -43,10 +48,12 @@ hr_say(conv, "What was revenue?")$text
 as.data.frame(conv)[, c("id", "role", "origin", "tag")]
 }
 \seealso{
-\code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_say]{hr_say()}}
+\code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_say]{hr_say()}}, \code{\link[=hr_turn]{hr_turn()}}
 
 Other conversation functions: 
 \code{\link{hr_conversation}()},
-\code{\link{hr_say}()}
+\code{\link{hr_say}()},
+\code{\link{hr_turn}()},
+\code{\link{hr_unmask}()}
 }
 \concept{conversation functions}
