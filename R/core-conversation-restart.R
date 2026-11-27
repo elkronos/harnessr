@@ -163,16 +163,19 @@ restart_message <- function(rec, covered, words) {
   mark_utf8(paste(lines, collapse = "\n"))
 }
 
-#' Apply a restart: the covered turns lose their masks, the restart becomes
-#' the current one, a new epoch starts and the trace records it.
+#' Apply a restart: the covered turns lose their masks and summaries, the
+#' restart becomes the current one, a new epoch starts and the trace records
+#' it.
 #' @noRd
 restart_commit <- function(conv, rec) {
   for (i in seq_along(conv$turns)) {
     if (conv$turns[[i]]$id %in% rec$covered) {
       conv$turns[[i]]$masked <- FALSE
       conv$turns[[i]]$hold <- NULL
+      conv$turns[[i]]$fold <- NULL
     }
   }
+  conv$folds <- Filter(function(f) !all(f$turns %in% rec$covered), conv$folds)
   conv$restart <- rec
   conv$restarts[[length(conv$restarts) + 1L]] <- rec
   conv$epoch <- rec$epoch

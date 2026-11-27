@@ -405,7 +405,7 @@
       "type": "function"
     },
     "hr_conversation": {
-      "formals": ["client", "system = NULL", "model = NULL", "governor = NULL", "trace = NULL", "label = \"conversation\"", "condense = \"none\"", "mask_trigger = 0.85", "mask_keep = 0.5", "mask_recent = 4L", "mask_tags = \"refetchable\"", "budget = NULL", "ledger = FALSE", "ledger_propose = FALSE", "restart_trigger = NULL", "restart_chars = 8000L"],
+      "formals": ["client", "system = NULL", "model = NULL", "governor = NULL", "trace = NULL", "label = \"conversation\"", "condense = \"none\"", "mask_trigger = 0.85", "mask_keep = 0.5", "mask_recent = 4L", "mask_tags = \"refetchable\"", "budget = NULL", "ledger = FALSE", "ledger_propose = FALSE", "restart_trigger = NULL", "restart_chars = 8000L", "summary_model = NULL", "summary_client = NULL", "summary_effort = NULL", "summary_max_output = NULL", "summary_tags = \"refetchable\"", "summary_trigger = 0.85", "summary_keep = 0.5", "summary_recent = 4L", "summary_segment = NULL"],
       "type": "function"
     },
     "hr_cost": {

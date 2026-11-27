@@ -281,7 +281,8 @@ test_that("as.data.frame() and print() show the masks", {
   hr_say(conv, "Read.")
   hr_say(conv, "Next.")
   d <- as.data.frame(conv)
-  expect_named(d, c("id", "role", "origin", "tag", "tokens", "sent", "masked", "text"))
+  expect_named(d, c("id", "role", "origin", "tag", "tokens", "sent", "masked", "summarised",
+                    "text"))
   # The stub went out, so the masked turn counts as sent.
   expect_identical(d$sent, c(TRUE, TRUE, TRUE, TRUE, FALSE))
   out <- capture.output(print(conv))
@@ -313,7 +314,7 @@ test_that("a title defaults to the start of the turn's first line", {
 
 test_that("bad masking settings are classed errors", {
   cl <- mask_echo()
-  expect_error(hr_conversation(cl, condense = "summary"), class = "gr_bad_setting")
+  expect_error(hr_conversation(cl, condense = "summarise"), class = "gr_bad_setting")
   expect_error(hr_conversation(cl, condense = NA_character_), class = "gr_bad_setting")
   expect_error(hr_conversation(cl, mask_trigger = 0), class = "gr_bad_setting")
   expect_error(hr_conversation(cl, mask_trigger = 1.5), class = "gr_bad_setting")

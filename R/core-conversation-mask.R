@@ -11,7 +11,7 @@
 
 #' The condensing modes of a conversation.
 #' @noRd
-.hr_condense_modes <- c("none", "mask")
+.hr_condense_modes <- c("none", "mask", "summary", "mask_then_summary")
 
 #' The tags masking may replace, in the order it replaces them.
 #' @noRd
@@ -147,7 +147,9 @@ mask_lift <- function(conv, ids, how) {
 #' unmasked marks, the epoch and the trace notes. hr_say() calls it once the
 #' request has a reply, so a request that is refused, fails or throws leaves
 #' the conversation as it was. Hold marks are cleared: the request that
-#' carried the unmasked turns whole went out.
+#' carried the unmasked turns whole went out. Under the summary modes the
+#' commit also carries the summaries (core-conversation-summary.R): which
+#' summary each turn is in, and the summaries in force.
 #' @noRd
 mask_commit <- function(conv, packed) {
   ch <- packed$commit
@@ -158,6 +160,11 @@ mask_commit <- function(conv, packed) {
     if (is.na(i)) next
     conv$turns[[i]]$masked <- isTRUE(t$masked)
     conv$turns[[i]]$unmasked <- t$unmasked
+    if (!is.null(ch$folds)) conv$turns[[i]]$fold <- t$fold
+  }
+  if (!is.null(ch$folds)) {
+    conv$folds <- ch$folds
+    conv$fold_count <- ch$fold_count
   }
   for (i in seq_along(conv$turns)) conv$turns[[i]]$hold <- NULL
   conv$epoch <- ch$epoch
@@ -178,10 +185,14 @@ mask_commit <- function(conv, packed) {
 #' tokens the request carries beside the turns, the ledger block and the
 #' restart message, which count toward the trigger and the keep share but
 #' are never masked. `turns` are the turns the request may send, those after
-#' a restart, and `epoch` the epoch they start from.
+#' a restart, and `epoch` the epoch they start from. `fixed`, under
+#' condense = "mask_then_summary", gives the tokens each turn a summary
+#' stands for counts in the view, NA for the others; those turns are never
+#' masked (core-conversation-summary.R). Besides the messages, the result
+#' gives each turn's tokens in the view (`view`) and whether it is masked.
 #' @noRd
 mask_pack <- function(conv, max_output = NULL, extra = 0L, turns = conv$turns,
-                      epoch = conv$epoch) {
+                      epoch = conv$epoch, fixed = NULL) {
   m <- conv$mask
   model <- conversation_model(conv)
   newest <- turns[[length(turns)]]
@@ -197,6 +208,8 @@ mask_pack <- function(conv, max_output = NULL, extra = 0L, turns = conv$turns,
   stub_tokens <- hr_count_tokens(stubs, model = model)
   masked <- vapply(turns, function(t) isTRUE(t$masked), logical(1))
   view <- ifelse(masked, stub_tokens, full)
+  folded <- if (is.null(fixed)) logical(length(turns)) else !is.na(fixed)
+  view[folded] <- fixed[folded]
   if (sum(view) + extra > m$trigger * budget) {
     n <- length(turns)
     # The newest batch: the turns added since the last request that got a
@@ -206,7 +219,7 @@ mask_pack <- function(conv, max_output = NULL, extra = 0L, turns = conv$turns,
     protected[ids %in% named] <- TRUE
     protected[vapply(turns, function(t) isTRUE(t$hold), logical(1))] <- TRUE
     tags <- vapply(turns, function(t) t$tag, character(1))
-    ok <- !masked & !protected & tags %in% m$tags & stub_tokens < full
+    ok <- !masked & !folded & !protected & tags %in% m$tags & stub_tokens < full
     cand <- which(ok)
     # Refetchable turns first, then turns never unmasked before, then the
     # oldest.
@@ -234,14 +247,16 @@ mask_pack <- function(conv, max_output = NULL, extra = 0L, turns = conv$turns,
   list(messages = lapply(seq_along(turns), function(i) {
     list(role = turns[[i]]$role, content = if (masked[i]) stubs[i] else turns[[i]]$text)
   }), ids = ids, tokens = as.integer(sum(view) + extra), budget = as.integer(budget),
+  view = as.integer(view), masked = masked,
   commit = list(turns = turns, epoch = epoch, notes = notes))
 }
 
 #' Get a turn of a conversation by id
 #'
-#' `hr_turn()` returns the stored text of one turn. A turn that masking
-#' left out of the requests is stored whole, so this is how you read what a
-#' stub stands for. See "Masking old turns" in [hr_conversation()].
+#' `hr_turn()` returns the stored text of one turn. A turn that masking or
+#' a summary left out of the requests is stored whole, so this is how you
+#' read what a stub or a summary stands for. See "Masking old turns" and
+#' "Summarising old turns" in [hr_conversation()].
 #'
 #' @param conv An [hr_conversation()].
 #' @param id The turn's id, as `as.data.frame(conv)$id` and the stubs show
@@ -266,22 +281,27 @@ hr_turn <- function(conv, id) {
   conv$turns[[i]]$text
 }
 
-#' Send masked turns whole again
+#' Send masked or summarised turns whole again
 #'
 #' `hr_unmask()` takes turns out of the mask, so the next request sends
 #' them whole. Naming a turn in the text of [hr_say()], as "turn 7" or in a
-#' list such as "turns 3 and 7", unmasks it the same way. Either changes the request at that turn, so it starts a new
-#' epoch and is recorded in the trace as a `"conversation.unmask"` step.
-#' The next request sends an unmasked turn whole whatever the trigger says.
-#' After that, when the history passes the trigger, it is masked again only
-#' after the turns that were never unmasked. See "Masking old turns" in
+#' list such as "turns 3 and 7", unmasks it the same way. Either changes
+#' the request at that turn, so it starts a new epoch and is recorded in the
+#' trace as a `"conversation.unmask"` step. The next request sends an
+#' unmasked turn whole whatever the trigger says. After that, when the
+#' history passes the trigger, it is masked again only after the turns that
+#' were never unmasked. See "Masking old turns" in [hr_conversation()].
+#'
+#' A turn that a summary stands for is restored the same way: the summary
+#' is dropped and every turn it stood for is sent whole again, recorded as
+#' a `"conversation.summary_drop"` step. See "Summarising old turns" in
 #' [hr_conversation()].
 #'
 #' @param conv An [hr_conversation()].
-#' @param id One or more turn ids. Turns that are not masked are left as
-#'   they are.
-#' @return The ids of the turns that were masked and now are not,
-#'   invisibly.
+#' @param id One or more turn ids. Turns that are neither masked nor in a
+#'   summary are left as they are.
+#' @return The ids of the turns that were masked or summarised and now are
+#'   not, invisibly, in order.
 #' @seealso [hr_turn()], [hr_conversation()]
 #' @family conversation functions
 #' @export
@@ -300,7 +320,8 @@ hr_unmask <- function(conv, id) {
     gr_abort("`id` must be one or more turn ids.", class = "gr_bad_setting")
   }
   for (one in id) conversation_turn_index(conv, one)
-  invisible(mask_lift(conv, as.integer(id), "caller"))
+  id <- as.integer(id)
+  invisible(sort(unique(c(mask_lift(conv, id, "caller"), summary_lift(conv, id, "caller")))))
 }
 
 #' The position in the history of the turn with id `id`, or an error.
