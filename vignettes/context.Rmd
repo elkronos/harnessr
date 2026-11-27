@@ -781,16 +781,31 @@ A long chat with tool output in it grows until it no longer fits.
 `mask_trigger` (85%) of the budget, the oldest refetchable turns go out as
 stubs until the history is at or under `mask_keep` (50%). The budget is
 `budget` tokens, or by default the input room `hr_budget()` gives the model.
-Here it is 300 tokens, so the example stays short:
+Here it is 300 tokens, so the example stays short.
+
+The stand-in model is `hr_script_client()`. It answers each request with the
+next turn of a script, and each turn can say what its request must hold
+(`expect`, in order) and must not hold (`absent`). A request that breaks its
+turn stops the run with an error of class `hr_script_mismatch` naming the
+turn, so this example checks itself as it runs. The second turn expects
+Monday's log as a stub and not as text:
 
 ```{r}
-logs <- hr_mock_client(function(messages, params) "Noted.")
+logs <- hr_script_client(list(
+  list(reply = "Noted.", expect = c("Monday build log:", "Did the Monday build pass?")),
+  list(reply = "Noted.",
+       expect = c("You review build logs.", "[turn 1 omitted", "Tuesday build log:",
+                  "And Tuesday?"),
+       absent = "Monday build log:"),
+  list(reply = "Noted.", match = "turn 1",
+       expect = c("Monday build log:", "[turn 4 omitted"))
+))
 chat <- hr_conversation(logs, system = "You review build logs.", condense = "mask",
                         budget = 300, mask_recent = 2)
-hr_add_turn(chat, paste("Build log:", strrep("step passed; ", 40)), origin = "tool",
-            title = "build log, Monday")
+hr_add_turn(chat, paste("Monday build log:", strrep("step passed; ", 40)),
+            origin = "tool", title = "build log, Monday")
 hr_say(chat, "Did the Monday build pass?")$ok
-hr_add_turn(chat, paste("Build log:", strrep("step passed; ", 39), "step 40 failed."),
+hr_add_turn(chat, paste("Tuesday build log:", strrep("step passed; ", 39), "step 40 failed."),
             origin = "tool", title = "build log, Tuesday")
 hr_say(chat, "And Tuesday?")$ok
 ```
@@ -832,7 +847,24 @@ as.data.frame(chat)[, c("id", "origin", "tokens", "sent", "masked")]
 ```
 
 Turn 1 went out whole, and the history passed the trigger again, so
-Tuesday's log took its place as a stub.
+Tuesday's log took its place as a stub. The script's third turn checked
+both. All three turns were played and none was broken:
+
+```{r}
+logs$remaining()
+logs$expect_failures()
+```
+
+With `on_mismatch = "collect"`, a broken expectation is recorded and the
+reply goes out as scripted. Sent the third request again, a turn that
+expects Monday's log to stay out finds it in message 2:
+
+```{r}
+check <- hr_script_client(list(list(absent = "Monday build log:")),
+                          on_mismatch = "collect")
+hr_call(check, logs$calls()[[3]]$messages)$ok
+check$expect_failures()
+```
 
 Each change is a step in the trace, with the turns, the epoch and the tokens
 saved or added:
