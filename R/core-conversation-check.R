@@ -428,8 +428,8 @@ dialogue_play <- function(item, ctx, mode, share, opts) {
 #' @noRd
 dialogue_fold <- function(x) {
   x <- enc2utf8(as.character(x))
-  x <- gsub("(?<=[0-9])[,   ](?=[0-9]{3}(?![0-9]))", "", x, perl = TRUE)
-  x <- gsub("[\\s   ]+", " ", x, perl = TRUE)
+  x <- gsub("(?<=[0-9])[,\u00a0\u202f\u2009](?=[0-9]{3}(?![0-9]))", "", x, perl = TRUE)
+  x <- gsub("[\\s\u00a0\u202f\u2009]+", " ", x, perl = TRUE)
   tolower(trimws(x))
 }
 
@@ -440,7 +440,7 @@ dialogue_fold <- function(x) {
 dialogue_has <- function(value, text) {
   if (is.na(value) || !nzchar(value)) return(FALSE)
   esc <- gsub("([][{}()+*^$|\\\\?.-])", "\\\\\\1", value)
-  pat <- paste0("(?<![[:alnum:].,−-])", esc, "(?![0-9]|[.,][0-9])")
+  pat <- paste0("(?<![[:alnum:].,\u2212-])", esc, "(?![0-9]|[.,][0-9])")
   if (grepl("[[:alpha:]]$", value)) pat <- paste0(pat, "(?![[:alnum:]])")
   grepl(pat, text, perl = TRUE)
 }

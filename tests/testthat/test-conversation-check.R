@@ -126,6 +126,22 @@ test_that("the scorer finds values by normalised match, with no judge", {
   expect_identical(sc(NULL, "No idea.", num)$failure_kind, "wrong")
 })
 
+test_that("the scorer folds the separators and minus sign written outside ASCII", {
+  chk <- hr_dialogue_check(n_facts = 4, n_lures = 1)
+  sc <- chk$scorer$fn
+  lab <- c(answer = "2,370", lure = NA, superseded = NA)
+  for (sep in c("\u00a0", "\u202f", "\u2009")) {
+    expect_true(sc(NULL, paste0("The area was 2", sep, "370."), lab)$correct, info = sep)
+  }
+  num <- c(answer = "41.3", lure = NA, superseded = NA)
+  expect_false(sc(NULL, "It was \u221241.3.", num)$correct)
+  # R CMD check warns on characters outside ASCII in R code, so the scorer
+  # writes them as escapes. R/ is only in the source tree.
+  src <- test_path("..", "..")
+  skip_if_not(dir.exists(file.path(src, "R")), "R/ is not in an installed package")
+  expect_identical(tools:::.check_package_ASCII_code(src), character(0))
+})
+
 test_that("each mode is one arm whose conversation condenses as the mode says", {
   chk <- hr_dialogue_check(n_facts = 4, n_lures = 1)
   expect_identical(names(chk$arms), c("none", "mask", "summary", "mask_then_summary", "restart"))
