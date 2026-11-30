@@ -247,6 +247,36 @@ test_that("malformed steps, errors and refusals fail with gr_replay_unreadable",
   bad(k, "steps\\[\\[1\\]\\]\\$tokens")
 })
 
+test_that("token counts summed from the steps stay in the integer range", {
+  run <- tr_run()
+  j <- jsonlite::read_json(tr_saved(run$tr))
+  j$summary <- NULL
+  chat <- which(vapply(j$steps, function(st) {
+    is.list(st$tokens) && !identical(st$kind, "embedding") && !identical(st$kind, "local")
+  }, logical(1)))
+  expect_gte(length(chat), 2L)
+  for (i in chat) j$steps[[i]]$tokens$input <- 2e9
+  expect_no_warning(y <- hr_trace_read(j))
+  expect_identical(y$tokens_in, .Machine$integer.max)
+})
+
+test_that("a summary count above the integer range falls back to the steps", {
+  run <- tr_run()
+  j <- jsonlite::read_json(tr_saved(run$tr))
+  calls <- hr_trace_read(j)$calls
+  k <- j
+  k$summary <- NULL
+  from_steps <- hr_trace_read(k)$calls
+  j$summary$calls <- 1e12
+  expect_no_warning(y <- hr_trace_read(j))
+  expect_identical(y$calls, from_steps)
+  expect_false(is.na(y$calls))
+  j$summary$calls <- .Machine$integer.max
+  expect_identical(hr_trace_read(j)$calls, .Machine$integer.max)
+  j$masked <- 1e12
+  expect_error(hr_trace_read(j), "masked", class = "gr_replay_unreadable")
+})
+
 test_that("text, parsed lists, answers and traces are read too", {
   run <- tr_run()
   f <- tr_saved(run$tr)

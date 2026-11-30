@@ -38,9 +38,10 @@
 #' `NA` in the trace, never an error. `started` is read back as a date-time
 #' from its UTC stamp. `calls`, `cached`, `tokens_in`, `tokens_out` and
 #' `embed_tokens` are taken from the file's `summary`, which holds the values
-#' the run counted; a file without one, or whose entry is not a whole number,
-#' has that counter counted from its steps, where a request whose step was
-#' lost is not counted. Past those checks, the steps, errors and refusals are
+#' the run counted; a file without one, or whose entry is not a whole number
+#' from 0 to 2147483647, has that counter counted from its steps, where a
+#' request whose step was lost is not counted. A count summed from the steps
+#' stops at 2147483647. Past those checks, the steps, errors and refusals are
 #' kept as the file has them.
 #'
 #' The run's governor, when the file has one, is read back as an
@@ -163,7 +164,8 @@ json_type_ok <- function(v, type) {
   switch(type,
          string = one && is.character(v),
          number = one && is.numeric(v) && !is.na(v),
-         count = one && is.numeric(v) && !is.na(v) && is.finite(v) && v == round(v) && v >= 0,
+         count = one && is.numeric(v) && !is.na(v) && is.finite(v) && v == round(v) && v >= 0 &&
+           v <= .Machine$integer.max,
          flag = one && is.logical(v) && !is.na(v),
          object = is.list(v) && (!length(v) || !is.null(names(v))),
          array = is.list(v) && is.null(names(v)),
@@ -177,7 +179,7 @@ check_json_types <- function(obj, types, where = "") {
   for (f in intersect(names(types), names(obj))) {
     if (!json_type_ok(obj[[f]], types[[f]])) {
       want <- switch(types[[f]], string = "a string", number = "a number",
-                     count = "a whole number", flag = "true or false",
+                     count = "a whole number from 0 to 2147483647", flag = "true or false",
                      object = "a set of named fields", array = "a list")
       gr_abort(sprintf("The trace's `%s%s` must be %s or null.", where, f, want),
                class = "gr_replay_unreadable")
@@ -278,13 +280,14 @@ trace_counts <- function(summary, steps) {
   req <- Filter(function(st) !identical(st$kind, "local"), steps)
   emb <- Filter(function(st) identical(st$kind, "embedding"), req)
   chat <- Filter(function(st) !identical(st$kind, "embedding"), req)
-  # A token count that is not a number counts as 0.
+  # A token count that is not a number counts as 0. The sum is kept in the
+  # integer range, since the live counters are integers.
   tok <- function(sts, f) {
     n <- sum(vapply(sts, function(st) {
       v <- if (is.list(st$tokens)) st$tokens[[f]] else NULL
       if (json_type_ok(v, "number")) as_num1(v, 0) else 0
     }, numeric(1)))
-    as.integer(n)
+    as.integer(max(min(n, .Machine$integer.max), -.Machine$integer.max))
   }
   # Each counter is taken from the steps only when the summary has no usable
   # entry for it.
