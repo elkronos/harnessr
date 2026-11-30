@@ -106,10 +106,10 @@
 #' draft that calls `quit(status = 0)` reads as `"passed"`. Under
 #' `"testthat"` so does a draft that prints a summary line with no failures
 #' and quits before any test runs, even with `stop_on_failure = TRUE`. A
-#' held check keeps its result from later
-#' steps and its tests out of their prompts; it does not stop that. Treat a
-#' `"passed"` from a program that loaded model code as advisory: see "A check
-#' the code under test can forge" in `vignette("evaluate")`.
+#' held check keeps its result from later steps and its tests out of their
+#' prompts, and the same forgery passes it. Treat a `"passed"` from a
+#' program that loaded model code as advisory: see "A check the code under
+#' test can forge" in `vignette("evaluate")`.
 #'
 #' In a benchmark the step notes the run in the trace as a local step,
 #' `"step.command"`, with hashes of `argv` and of the output, never the output
