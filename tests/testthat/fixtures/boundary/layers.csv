@@ -725,6 +725,7 @@
 "rubric_refuse","core","function"
 "rubric_refuse_criteria","core","function"
 "rubric_scalar","core","function"
+"rubric_show","core","function"
 "rubric_text","core","function"
 "rubric_trim","core","function"
 "rubric_validations","core","function"
