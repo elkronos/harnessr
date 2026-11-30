@@ -14,8 +14,8 @@
 
 #' What a command step can report: `passed` and `failed` as its parse rule
 #' reads the result, `error` when the program could not be run or its result
-#' could not be read, `timeout` when it was stopped at its time limit, and
-#' `not_run` when nothing was run.
+#' could not be read, and `timeout` when it was stopped at its time limit.
+#' `not_run` is reserved: no step produces it.
 #' @noRd
 .hr_command_statuses <- c("passed", "failed", "error", "timeout", "not_run")
 
