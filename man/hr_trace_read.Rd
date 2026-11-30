@@ -46,14 +46,17 @@ which a later version will add. Until 1.0.0, \code{\link[=print]{print()}} and
 
 Each top-level field of the file is checked against the type it must have
 (a string, a number, a list of fields, a list of entries), and a field of
-the wrong type raises \code{gr_replay_unreadable} naming it. A field that is
-missing is \code{NULL} or \code{NA} in the trace, never an error. \code{started} is read
-back as a date-time from its UTC stamp. \code{calls}, \code{cached}, \code{tokens_in},
-\code{tokens_out} and \code{embed_tokens} are taken from the file's \code{summary}, which
-holds the values the run counted; only a file without one (or without that
-entry) has them counted from its steps, where a request whose step was lost
-is not counted. The steps, errors and refusals are kept as the file has
-them.
+the wrong type raises \code{gr_replay_unreadable} naming it. Each entry of
+\code{steps}, \code{errors} and \code{refusals} must be a set of named fields, and so must
+a step's \code{tokens}; an entry that is not raises \code{gr_replay_unreadable}
+naming it, \code{steps[[2]]} for example. A field that is missing is \code{NULL} or
+\code{NA} in the trace, never an error. \code{started} is read back as a date-time
+from its UTC stamp. \code{calls}, \code{cached}, \code{tokens_in}, \code{tokens_out} and
+\code{embed_tokens} are taken from the file's \code{summary}, which holds the values
+the run counted; a file without one, or whose entry is not a whole number,
+has that counter counted from its steps, where a request whose step was
+lost is not counted. Past those checks, the steps, errors and refusals are
+kept as the file has them.
 
 The run's governor, when the file has one, is read back as an
 \code{\link[=hr_governor]{hr_governor()}} with the limits the file holds, so the trace prints it and

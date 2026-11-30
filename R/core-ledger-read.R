@@ -31,14 +31,17 @@
 #' @section What is read:
 #' Each top-level field of the file is checked against the type it must have
 #' (a string, a number, a list of fields, a list of entries), and a field of
-#' the wrong type raises `gr_replay_unreadable` naming it. A field that is
-#' missing is `NULL` or `NA` in the trace, never an error. `started` is read
-#' back as a date-time from its UTC stamp. `calls`, `cached`, `tokens_in`,
-#' `tokens_out` and `embed_tokens` are taken from the file's `summary`, which
-#' holds the values the run counted; only a file without one (or without that
-#' entry) has them counted from its steps, where a request whose step was lost
-#' is not counted. The steps, errors and refusals are kept as the file has
-#' them.
+#' the wrong type raises `gr_replay_unreadable` naming it. Each entry of
+#' `steps`, `errors` and `refusals` must be a set of named fields, and so must
+#' a step's `tokens`; an entry that is not raises `gr_replay_unreadable`
+#' naming it, `steps[[2]]` for example. A field that is missing is `NULL` or
+#' `NA` in the trace, never an error. `started` is read back as a date-time
+#' from its UTC stamp. `calls`, `cached`, `tokens_in`, `tokens_out` and
+#' `embed_tokens` are taken from the file's `summary`, which holds the values
+#' the run counted; a file without one, or whose entry is not a whole number,
+#' has that counter counted from its steps, where a request whose step was
+#' lost is not counted. Past those checks, the steps, errors and refusals are
+#' kept as the file has them.
 #'
 #' The run's governor, when the file has one, is read back as an
 #' [hr_governor()] with the limits the file holds, so the trace prints it and
@@ -183,12 +186,33 @@ check_json_types <- function(obj, types, where = "") {
   invisible(obj)
 }
 
+#' Check the entries of a saved trace's steps, errors and refusals: each must
+#' be a set of named fields, and a step's `tokens`, when present, as well.
+#' The functions that read a trace take these apart with `$`, which fails on
+#' a number or a string with a base R error rather than a classed one.
+#' @noRd
+check_json_entries <- function(obj) {
+  for (f in c("steps", "errors", "refusals")) {
+    xs <- obj[[f]]
+    for (i in seq_along(xs)) {
+      x <- xs[[i]]
+      if (is.null(x) || !json_type_ok(x, "object")) {
+        gr_abort(sprintf("The trace's `%s[[%d]]` must be a set of named fields.", f, i),
+                 class = "gr_replay_unreadable")
+      }
+      if (f == "steps") check_json_types(x, c(tokens = "object"), sprintf("steps[[%d]]$", i))
+    }
+  }
+  invisible(obj)
+}
+
 #' A saved trace, parsed with simplifyVector = FALSE, as a read-only
 #' gr_trace. `source` is what hr_trace_read() was given, for the `source`
 #' field. The run store reads its traces through this as well.
 #' @noRd
 trace_from_json <- function(obj, source = "<object>") {
   check_json_types(obj, .hr_trace_types)
+  check_json_entries(obj)
   if (!is.null(obj[["hr_schema_version"]])) {
     gr_abort(sprintf(paste0("This trace file has format version %s, and this version of ",
                             "harnessr reads only trace files without one. Update harnessr to ",
@@ -254,19 +278,26 @@ trace_counts <- function(summary, steps) {
   req <- Filter(function(st) !identical(st$kind, "local"), steps)
   emb <- Filter(function(st) identical(st$kind, "embedding"), req)
   chat <- Filter(function(st) !identical(st$kind, "embedding"), req)
+  # A token count that is not a number counts as 0.
   tok <- function(sts, f) {
-    as.integer(sum(vapply(sts, function(st) as_int1(st$tokens[[f]], 0L), integer(1))))
+    n <- sum(vapply(sts, function(st) {
+      v <- if (is.list(st$tokens)) st$tokens[[f]] else NULL
+      if (json_type_ok(v, "number")) as_num1(v, 0) else 0
+    }, numeric(1)))
+    as.integer(n)
   }
+  # Each counter is taken from the steps only when the summary has no usable
+  # entry for it.
   from_steps <- list(
-    calls = length(req),
-    cached = sum(vapply(req, function(st) isTRUE(st$cached), logical(1))),
-    tokens_in = tok(chat, "input"),
-    tokens_out = tok(chat, "output"),
-    embed_tokens = tok(emb, "input")
+    calls = function() length(req),
+    cached = function() sum(vapply(req, function(st) isTRUE(st$cached), logical(1))),
+    tokens_in = function() tok(chat, "input"),
+    tokens_out = function() tok(chat, "output"),
+    embed_tokens = function() tok(emb, "input")
   )
   out <- lapply(names(from_steps), function(f) {
     v <- s[[f]]
-    if (json_type_ok(v, "count") && !is.null(v)) as.integer(v) else as.integer(from_steps[[f]])
+    if (json_type_ok(v, "count") && !is.null(v)) as.integer(v) else as.integer(from_steps[[f]]())
   })
   stats::setNames(out, names(from_steps))
 }

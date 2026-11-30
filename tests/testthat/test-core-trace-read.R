@@ -218,6 +218,35 @@ test_that("bad input fails with the reader's classes", {
   expect_error(hr_trace_read(j), class = "hr_file_newer")
 })
 
+test_that("malformed steps, errors and refusals fail with gr_replay_unreadable", {
+  run <- tr_run()
+  f <- tr_saved(run$tr)
+  j <- jsonlite::read_json(f)
+  bad <- function(j, field) {
+    expect_error(hr_trace_read(j), field, class = "gr_replay_unreadable")
+    g <- withr::local_tempfile(fileext = ".json")
+    jsonlite::write_json(j, g, auto_unbox = TRUE, null = "null", digits = NA)
+    expect_error(hr_trace_read(g), field, class = "gr_replay_unreadable")
+  }
+  k <- j
+  k$steps <- list(1, 2)
+  bad(k, "steps\\[\\[1\\]\\]")
+  k <- j
+  k$steps[[2]] <- "a step"
+  bad(k, "steps\\[\\[2\\]\\]")
+  k <- j
+  k$errors <- list(1)
+  bad(k, "errors\\[\\[1\\]\\]")
+  k <- j
+  k$refusals <- list(list(limit = "calls"), "refused")
+  bad(k, "refusals\\[\\[2\\]\\]")
+  # The summary holds every counter, and the steps were still read for them.
+  k <- j
+  expect_false(is.null(k$summary$tokens_in))
+  k$steps[[1]]$tokens <- "lots"
+  bad(k, "steps\\[\\[1\\]\\]\\$tokens")
+})
+
 test_that("text, parsed lists, answers and traces are read too", {
   run <- tr_run()
   f <- tr_saved(run$tr)
