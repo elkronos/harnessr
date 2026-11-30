@@ -320,6 +320,7 @@ hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise")
   if (!is.null(trace) && !inherits(trace, "gr_trace")) {
     gr_abort("`trace` must come from hr_trace(), or be NULL.", class = "gr_bad_trace")
   }
+  trace_writable(trace)
   if (!is.null(governor) && !inherits(governor, "hr_governor")) {
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }

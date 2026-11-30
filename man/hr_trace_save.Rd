@@ -19,7 +19,7 @@ hr_trace_save(trace, path)
 Writes the trace as JSON, in the form \code{\link[=as_json]{as_json()}} produces, plus one
 top-level field, \code{utc_offset}: the recording session's offset from UTC in
 seconds, which places a local step's \code{at} time when the file is read back
-in another time zone (see \code{\link[=hr_trace_summary]{hr_trace_summary()}}). \code{\link[=as_json]{as_json()}} leaves that field
+in another time zone (see \code{\link[=hr_trace_read]{hr_trace_read()}}). \code{\link[=as_json]{as_json()}} leaves that field
 out. The file is everything \code{\link[=hr_replay_client]{hr_replay_client()}} needs, so this is how a run
 leaves the session it happened in.
 }
@@ -35,6 +35,9 @@ With \code{hr_options(mask_secrets = TRUE)} key-shaped strings in the file
 your session is left as it was, and each step's \code{replay_key} was taken
 from the prompt as it was sent, so a replay of the file still finds its
 replies. \code{\link[=hr_options]{hr_options()}} lists the shapes masked.
+
+A trace read back with \code{\link[=hr_trace_read]{hr_trace_read()}} can be saved again, to mask a copy
+for example. The copy keeps the run's \code{run_id}.
 }
 \examples{
 cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
@@ -45,5 +48,5 @@ hr_trace_save(ans$trace, f)
 file.exists(f)
 }
 \seealso{
-\code{\link[=hr_replay_client]{hr_replay_client()}}, \code{\link[=as_json]{as_json()}}, \code{\link[=hr_trace]{hr_trace()}}
+\code{\link[=hr_trace_read]{hr_trace_read()}}, \code{\link[=hr_replay_client]{hr_replay_client()}}, \code{\link[=as_json]{as_json()}}, \code{\link[=hr_trace]{hr_trace()}}
 }

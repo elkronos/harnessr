@@ -165,6 +165,7 @@ effort_state <- function(trace) {
   st$escalations <- 0L
   st$calls <- 0L
   st$log <- list()
+  trace_writable(trace)
   assign("effort_state", st, envir = trace)
   st
 }
@@ -237,6 +238,7 @@ escalate_effort <- function(policy, label, trace) {
 #' when a trigger fired in the one that ended.
 #' @noRd
 effort_boundary <- function(st, policy, stage, trace) {
+  trace_writable(trace)
   fired <- effort_fired(trace, st$from, policy, st$cut_from %||% st$from)
   cut_to <- attr(fired, "cut_to")
   fired <- as.character(fired)
@@ -295,6 +297,7 @@ hr_effort_event <- function(trace, event, ...) {
   if (!is.character(event) || length(event) != 1L || is.na(event) || !nzchar(event)) {
     gr_abort("`event` must be one trigger name.", class = "gr_bad_setting")
   }
+  trace_writable(trace)
   if (!inherits(trace, "gr_trace") ||
       !is.environment(get0("effort_state", envir = trace, inherits = FALSE))) {
     return(invisible(FALSE))

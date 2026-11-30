@@ -383,6 +383,7 @@ hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL
   if (!is.null(trace) && !inherits(trace, "gr_trace")) {
     gr_abort("`trace` must come from hr_trace(), or be NULL.", class = "gr_bad_setting")
   }
+  trace_writable(trace)
   mask <- check_mask_settings(condense, mask_trigger, mask_keep, mask_recent, mask_tags, budget)
   check_ledger_settings(ledger, ledger_propose)
   restart <- check_restart_settings(restart_trigger, restart_chars)
@@ -394,6 +395,7 @@ hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL
   } else if (!is.null(governor)) {
     has <- trace[["governor"]]
     if (is.null(has)) {
+      trace_writable(trace)
       trace$governor <- governor
     } else if (!identical(has, governor)) {
       gr_abort(paste0("`trace` already has a governor. Give the conversation's governor to ",

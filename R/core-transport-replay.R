@@ -25,7 +25,7 @@
 #' Writes the trace as JSON, in the form [as_json()] produces, plus one
 #' top-level field, `utc_offset`: the recording session's offset from UTC in
 #' seconds, which places a local step's `at` time when the file is read back
-#' in another time zone (see [hr_trace_summary()]). [as_json()] leaves that field
+#' in another time zone (see [hr_trace_read()]). [as_json()] leaves that field
 #' out. The file is everything [hr_replay_client()] needs, so this is how a run
 #' leaves the session it happened in.
 #'
@@ -41,11 +41,14 @@
 #' from the prompt as it was sent, so a replay of the file still finds its
 #' replies. [hr_options()] lists the shapes masked.
 #'
+#' A trace read back with [hr_trace_read()] can be saved again, to mask a copy
+#' for example. The copy keeps the run's `run_id`.
+#'
 #' @param trace A `gr_trace`.
 #' @param path Destination file.
 #' @return `path`, invisibly. A write that fails raises an error of class
 #'   `hr_trace_unsaved`.
-#' @seealso [hr_replay_client()], [as_json()], [hr_trace()]
+#' @seealso [hr_trace_read()], [hr_replay_client()], [as_json()], [hr_trace()]
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")

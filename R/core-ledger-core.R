@@ -358,6 +358,7 @@ trace_record <- function(trace, label, messages, result, params = list(), second
                          replay_key = NULL, draw_scope = NULL, overflow = NULL,
                          overflow_retry = FALSE) {
   if (is.null(trace) || !inherits(trace, "gr_trace")) return(invisible(NULL))
+  trace_writable(trace)
   trace$calls <- trace$calls + 1L
   if (isTRUE(result$cached)) trace$cached <- trace$cached + 1L
   if (isTRUE(embedding)) {
@@ -482,6 +483,7 @@ trace_push_steps <- function(trace, new) {
   # Forced first: a caller's `new` may number its step from
   # length(trace$steps), which reads 0 once the list is taken out.
   force(new)
+  trace_writable(trace)
   steps <- trace$steps
   trace$steps <- NULL
   if (is.null(steps)) steps <- list()
@@ -509,6 +511,7 @@ trace_push_steps <- function(trace, new) {
 #' @noRd
 trace_mark_recovered <- function(trace, from) {
   if (!inherits(trace, "gr_trace")) return(invisible(NULL))
+  trace_writable(trace)
   n <- length(trace$errors)
   if (from > n) return(invisible(NULL))
   for (i in seq.int(from, n)) {
@@ -571,6 +574,7 @@ trace_draw_scope <- function(trace) {
 #' @noRd
 trace_inherit_draw <- function(child, parent) {
   if (!inherits(child, "gr_trace")) return(invisible(child))
+  trace_writable(child)
   d <- trace_draw_index(parent)
   if (d > 0L) child$draw_index <- d
   s <- trace_draw_scope(parent)
@@ -585,6 +589,7 @@ trace_inherit_draw <- function(child, parent) {
 #' @noRd
 trace_absorb <- function(parent, child) {
   if (!inherits(parent, "gr_trace") || !inherits(child, "gr_trace")) return(invisible(NULL))
+  trace_writable(parent)
   off <- length(parent$steps)
   # Exact names: `$recipe` would match the `recipes` a comparison's trace keeps.
   src <- child$meta[["source", exact = TRUE]]
@@ -629,6 +634,7 @@ trace_absorb <- function(parent, child) {
 #' @noRd
 trace_stamp <- function(trace, from, source = NULL, recipe = NULL) {
   if (!inherits(trace, "gr_trace")) return(invisible(NULL))
+  trace_writable(trace)
   n <- length(trace$steps)
   if (from > n) return(invisible(NULL))
   idx <- seq.int(from, n)
