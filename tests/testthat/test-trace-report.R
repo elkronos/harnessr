@@ -656,7 +656,7 @@ test_that("a copy found again on a resumed run is still shown as a copy", {
   co <- quiet(gr_read_many(d, "What was revenue?", "fast", client = cl, store = store))
   expect_equal(co$summary$status, c("restored", "restored"))
   h <- read_page(answer = co)
-  expect_match(h, "<th>duplicate_of</th>", fixed = TRUE)
+  expect_match(h, "<th scope=\"col\">duplicate_of</th>", fixed = TRUE)
   expect_match(h, "<h3>alpha_copy.txt</h3>\n<p class='sub'>Same text as alpha.txt", fixed = TRUE)
   expect_equal(lengths(regmatches(h, gregexpr("<h2>The answer</h2>|Where it came from</h4>", h))), 1L)
 })

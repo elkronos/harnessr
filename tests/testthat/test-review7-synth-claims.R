@@ -211,7 +211,7 @@ test_that("a synthesis from claims records which section each claim went to, and
                               stringsAsFactors = FALSE))
   html <- paste(harnessr:::audit_claims(s), collapse = "\n")
   expect_false(grepl("was not recorded with this synthesis", html, fixed = TRUE))
-  expect_match(html, "<th>section</th>", fixed = TRUE)
+  expect_match(html, "<th scope=\"col\">section</th>", fixed = TRUE)
   expect_match(html, "<td>Surveys</td>", fixed = TRUE)
   # Without claims there is no assignment to keep, whatever the outline carried.
   s0 <- quiet(gr_synthesise(r7_table(), outline = o, question = "Q?", client = cl))

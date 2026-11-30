@@ -268,7 +268,8 @@ test_that("a criterion the protocol does not list is flagged in the screening ta
                        exclude = "Participants are children", client = cl))
   expect_false(s$table$criterion_valid)
   page <- r7_page(screening = s)
-  expect_match(page, "<th>criterion</th><th>criterion_valid</th>", fixed = TRUE)
+  expect_match(page, "<th scope=\"col\">criterion</th><th scope=\"col\">criterion_valid</th>",
+               fixed = TRUE)
   expect_match(page, "<td><span class='flag'>FALSE</span></td>", fixed = TRUE)
   # A criterion the protocol lists is not flagged.
   cl2 <- hr_mock_client(function(messages, params) paste0(
