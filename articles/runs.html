@@ -96,11 +96,12 @@ can differ from one call to the next.</p>
 <p>This guide covers how harnessr handles that step: the record each run
 keeps, the limits every request is checked against before it is sent, a
 cache that makes a repeat free, and a replay that reproduces a run from
-its trace with no key and no spend. harnessr ships no model prices:
-“Prices” in <code><a href="../articles/models.html">vignette("models")</a></code> shows how to set the prices
-you pay and keep them current, with the model registry and token counts.
-How much a reasoning model reasons, and effort that rises only when a
-stage needs it (<code>effort_mode</code>), are in
+its trace with no key and no spend. “Files harnessr writes” gives the
+rules that harnessr’s newer file formats follow. harnessr ships no model
+prices: “Prices” in <code><a href="../articles/models.html">vignette("models")</a></code> shows how to set the
+prices you pay and keep them current, with the model registry and token
+counts. How much a reasoning model reasons, and effort that rises only
+when a stage needs it (<code>effort_mode</code>), are in
 <code><a href="../articles/effort.html">vignette("effort")</a></code>. <code><a href="../articles/harnessr.html">vignette("harnessr")</a></code>
 introduces the package and its ideas.</p>
 <div class="section level2">
@@ -239,7 +240,7 @@ are kept as <code>tokens$reasoning</code> and
 <span><span class="co">#&gt; List of 4</span></span>
 <span><span class="co">#&gt;  $ label      : chr "reduce"</span></span>
 <span><span class="co">#&gt;  $ attempts   : int 1</span></span>
-<span><span class="co">#&gt;  $ started_utc: chr "2026-11-30T15:19:10.868Z"</span></span>
+<span><span class="co">#&gt;  $ started_utc: chr "2026-11-30T15:31:32.679Z"</span></span>
 <span><span class="co">#&gt;  $ tokens     :List of 3</span></span>
 <span><span class="co">#&gt;   ..$ input     : int 296</span></span>
 <span><span class="co">#&gt;   ..$ output    : int 13</span></span>
@@ -319,15 +320,17 @@ values of <code>api_headers</code>, since they can hold credentials.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span>owner <span class="op">=</span> <span class="st">"finance team"</span>, run_by <span class="op">=</span> <span class="st">"ana"</span>, purpose <span class="op">=</span> <span class="st">"Q3 check"</span><span class="op">)</span></span>
 <span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261130151911.373_3310a9&gt;  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261130153133.242_e7bb3e&gt;  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   cost: no cost recorded</span></span>
 <span><span class="co">#&gt;   actor: owner = finance team, run_by = ana, purpose = Q3 check </span></span>
-<span><span class="co">#&gt;   started: 2026-11-30T15:19:11.373Z</span></span>
+<span><span class="co">#&gt;   started: 2026-11-30T15:31:33.242Z</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">tr</span><span class="op">$</span><span class="va">config</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "options"   "r_version"</span></span></code></pre></div>
 <p><code>as_json(ans)</code> writes the answer with every prompt and
 response of its run. <code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code> writes the trace
-alone, and a replay reads that file.</p>
+alone, and a replay reads that file. <code><a href="../reference/hr_trace_read.html">hr_trace_read()</a></code> reads
+it back as a trace you can print, summarise and price but not record on
+(see “Reading a saved trace” in <code><a href="../articles/core.html">vignette("core")</a></code>).</p>
 </div>
 <div class="section level3">
 <h3 id="errors-and-warnings-by-class">Errors and warnings by class<a class="anchor" aria-label="anchor" href="#errors-and-warnings-by-class"></a>
@@ -853,6 +856,172 @@ as if it ran alone, so the <code>usd</code> column can add up to more
 than <code>hr_trace_cost(cmp$trace)</code>.</p>
 </div>
 <div class="section level2">
+<h2 id="files">Files harnessr writes<a class="anchor" aria-label="anchor" href="#files"></a>
+</h2>
+<p>A trace saved with <code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code> and a cache entry
+keep the formats this guide has shown so far. File formats added after
+0.7.0 share two things instead: one way of writing JSON, and one
+envelope around the content. This section gives the rules and a set of
+test vectors, so a program in another language can write the same bytes
+and check a file’s SHA-256.</p>
+<div class="section level3">
+<h3 id="canonical-json">Canonical JSON<a class="anchor" aria-label="anchor" href="#canonical-json"></a>
+</h3>
+<p>Every portable hash is the SHA-256 of a value written as canonical
+JSON:</p>
+<ul>
+<li>Object keys are sorted by their UTF-8 bytes, the C locale order, at
+every level: <code>"B"</code> before <code>"Z"</code> before
+<code>"a"</code> before <code>"a b"</code> before <code>"é"</code>.</li>
+<li>A field that a format declares as an array stays an array at every
+length, <code>["only"]</code> for one element and <code>[]</code> for
+none. Any other single value is a scalar.</li>
+<li>No whitespace outside strings.</li>
+<li>A number is written by its value, whatever type your language gives
+it: as C’s <code>printf("%.15g")</code> writes it, or with
+<code>%.16g</code> or <code>%.17g</code> when 15 significant digits do
+not read back as the same double, as <code><a href="../reference/as_json.html">as_json()</a></code> writes
+numbers. So <code>3</code>, <code>0.1</code>,
+<code>0.3333333333333333</code>, <code>1e+15</code> and
+<code>1e-07</code>. A whole number below 1e15 in size comes out in full,
+with no decimal point. From 1e15 up it can take an exponent: Python’s
+integer <code>10**15</code> is written <code>1e+15</code>, and
+<code>10**15 + 1</code> is written <code>1000000000000001</code>. Minus
+zero is <code>0</code>. <code>NaN</code> and infinite numbers have no
+canonical form.</li>
+<li>Strings are UTF-8, with each CRLF changed to LF. <code>"</code> is
+written <code>\"</code>, <code>\</code> is <code>\\</code>, backspace,
+form feed, line feed, carriage return and tab are <code>\b</code>,
+<code>\f</code>, <code>\n</code>, <code>\r</code> and <code>\t</code>,
+and the other control characters below U+0020 are <code>\u00XX</code>
+with lowercase hex. Every other character, <code>/</code> and non-ASCII
+text included, is written as its UTF-8 bytes, unescaped.</li>
+<li>
+<code>true</code>, <code>false</code> and <code>null</code>. A
+missing value is <code>null</code>, unless a format says a missing
+string is written as <code>""</code>.</li>
+</ul>
+<p>A format that trims text, such as the outer whitespace of a rubric’s
+descriptions, trims it before the value is written.</p>
+<p>A <code>*_sha256</code> field holds that SHA-256 as 64 lowercase hex
+digits with no prefix, over canonical JSON or over a file’s bytes. A
+<code>*_hash</code> field, such as a trace’s <code>config_hash</code>,
+holds harnessr’s own hash of an R value: it is the same in every R
+session, but another language cannot rebuild it.</p>
+</div>
+<div class="section level3">
+<h3 id="the-envelope">The envelope<a class="anchor" aria-label="anchor" href="#the-envelope"></a>
+</h3>
+<p>Each file of a new format is one JSON object, written as canonical
+JSON with a final newline. Beside the format’s own fields it
+carries:</p>
+<ul>
+<li>
+<code>format</code>, the format’s name, such as
+<code>"harnessr-rubric"</code>;</li>
+<li>
+<code>hr_schema_version</code>, a whole number from 1 to 2147483647
+that rises when the format changes;</li>
+<li>
+<code>harnessr</code>, the version of the package that wrote the
+file.</li>
+</ul>
+<p>Fields of your own go under a top-level <code>"extra"</code> object,
+which harnessr keeps and does not read. A stored SHA-256 leaves out the
+<code>harnessr</code> field, so a file written by another version of the
+package keeps its hash.</p>
+<p>harnessr reads these files as plain JSON data and nothing else. It
+refuses, each with an error class you can catch:</p>
+<ul>
+<li>a file over the format’s size limit (5 MB unless the format says
+otherwise), with <code>hr_file_too_large</code>;</li>
+<li>an R serialisation, such as an <code>.rds</code> or
+<code>.RData</code> file, with <code>hr_file_rds</code>;</li>
+<li>a URL, with <code>hr_file_url</code>, since it reads only local
+files and fetches nothing;</li>
+<li>text that is not UTF-8 JSON, or holds a NUL byte, with
+<code>hr_file_unreadable</code>;</li>
+<li>a value that is not plain data, such as a function, with
+<code>hr_file_not_plain</code>;</li>
+<li>a file that is not one JSON object, an object that holds one key
+twice, an <code>hr_schema_version</code> that is not a whole number from
+1 to 2147483647, a <code>harnessr</code> field that is not one string,
+an <code>"extra"</code> that is not an object, a stored SHA-256 that is
+missing or not 64 lowercase hex digits, or a value under that SHA-256
+with no canonical form, such as <code>1e400</code> or an empty key, with
+<code>hr_file_invalid</code>;</li>
+<li>another format’s file, with <code>hr_file_wrong_format</code>;</li>
+<li>an <code>hr_schema_version</code> newer than the installed harnessr
+knows, with <code>hr_file_newer</code>: update harnessr to read it;</li>
+<li>a field the format does not define outside <code>"extra"</code>,
+with <code>hr_file_unknown_field</code>;</li>
+<li>a stored SHA-256 that no longer matches the content, with
+<code>hr_file_corrupt</code>.</li>
+</ul>
+<p>Each of these classes also has the class <code>hr_file_error</code>.
+harnessr never runs code from a file and never follows a path written
+inside one.</p>
+</div>
+<div class="section level3">
+<h3 id="test-vectors">Test vectors<a class="anchor" aria-label="anchor" href="#test-vectors"></a>
+</h3>
+<p>Each vector gives an R value, its canonical JSON and the SHA-256 of
+that text. The hashes were computed apart from harnessr, with
+<code>sha256sum</code> on the text, and the package’s tests check the
+same vectors.</p>
+<p>Nested objects:</p>
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>z <span class="op">=</span> <span class="cn">TRUE</span>, y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fl">1L</span>, <span class="st">"two"</span><span class="op">)</span><span class="op">)</span>, a <span class="op">=</span> <span class="st">"x"</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb24"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb24-1"><a href="#cb24-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"a"</span><span class="fu">:</span><span class="st">"x"</span><span class="fu">,</span><span class="dt">"b"</span><span class="fu">:{</span><span class="dt">"y"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">1</span><span class="ot">,</span><span class="st">"two"</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"z"</span><span class="fu">:</span><span class="kw">true</span><span class="fu">}}</span></span></code></pre></div>
+<p>SHA-256:
+<code>2f9f93ece8a24b44224a0c7a4bc55a52b17c6f9469d44051fc2e4b7c5bf0f364</code></p>
+<p>One-element arrays, marked with <code><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I()</a></code> in R:</p>
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>tags <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="st">"only"</span><span class="op">)</span>, ids <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fl">7L</span><span class="op">)</span>, none <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>, scalar <span class="op">=</span> <span class="st">"only"</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb26"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb26-1"><a href="#cb26-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"ids"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">7</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"none"</span><span class="fu">:</span><span class="ot">[]</span><span class="fu">,</span><span class="dt">"scalar"</span><span class="fu">:</span><span class="st">"only"</span><span class="fu">,</span><span class="dt">"tags"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"only"</span><span class="ot">]</span><span class="fu">}</span></span></code></pre></div>
+<p>SHA-256:
+<code>e41a830c6f955e535d8021d30aa533013aef0ba5a847325271489efe258502e4</code></p>
+<p>Integers, whole doubles and minus zero:</p>
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>count <span class="op">=</span> <span class="fl">42L</span>, neg <span class="op">=</span> <span class="op">-</span><span class="fl">7L</span>, whole <span class="op">=</span> <span class="fl">3</span>, zero <span class="op">=</span> <span class="op">-</span><span class="fl">0</span>, big <span class="op">=</span> <span class="fl">2</span><span class="op">^</span><span class="fl">53</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb28"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb28-1"><a href="#cb28-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"big"</span><span class="fu">:</span><span class="dv">9007199254740992</span><span class="fu">,</span><span class="dt">"count"</span><span class="fu">:</span><span class="dv">42</span><span class="fu">,</span><span class="dt">"neg"</span><span class="fu">:</span><span class="dv">-7</span><span class="fu">,</span><span class="dt">"whole"</span><span class="fu">:</span><span class="dv">3</span><span class="fu">,</span><span class="dt">"zero"</span><span class="fu">:</span><span class="dv">0</span><span class="fu">}</span></span></code></pre></div>
+<p>SHA-256:
+<code>4722b928eb89c377055a75d02d098584a2ffa5b735bebd3ec52eb94515d4e3f9</code></p>
+<p>Numbers that are not whole, and an exponent:</p>
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>p <span class="op">=</span> <span class="fl">0.1</span>, third <span class="op">=</span> <span class="fl">1</span><span class="op">/</span><span class="fl">3</span>, small <span class="op">=</span> <span class="fl">1e-7</span>, mean <span class="op">=</span> <span class="fl">2.5</span>, large <span class="op">=</span> <span class="fl">1e15</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb30"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb30-1"><a href="#cb30-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"large"</span><span class="fu">:</span><span class="dv">1e+15</span><span class="fu">,</span><span class="dt">"mean"</span><span class="fu">:</span><span class="fl">2.5</span><span class="fu">,</span><span class="dt">"p"</span><span class="fu">:</span><span class="fl">0.1</span><span class="fu">,</span><span class="dt">"small"</span><span class="fu">:</span><span class="dv">1e-07</span><span class="fu">,</span><span class="dt">"third"</span><span class="fu">:</span><span class="fl">0.3333333333333333</span><span class="fu">}</span></span></code></pre></div>
+<p>SHA-256:
+<code>c7e572cd9cb67b1e812a32f6d0ca1135b031e9b477aa85f2828380e47001d931</code></p>
+<p>Non-ASCII text, escaped characters and a CRLF:</p>
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>text <span class="op">=</span> <span class="st">"café 日本"</span>, quote <span class="op">=</span> <span class="st">"say \"hi\" \\ /"</span>, ctl <span class="op">=</span> <span class="st">"tab\there\r\nline\u0001"</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb32"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb32-1"><a href="#cb32-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"ctl"</span><span class="fu">:</span><span class="st">"tab</span><span class="ch">\t</span><span class="st">here</span><span class="ch">\n</span><span class="st">line</span><span class="ch">\u0001</span><span class="st">"</span><span class="fu">,</span><span class="dt">"quote"</span><span class="fu">:</span><span class="st">"say </span><span class="ch">\"</span><span class="st">hi</span><span class="ch">\"</span><span class="st"> </span><span class="ch">\\</span><span class="st"> /"</span><span class="fu">,</span><span class="dt">"text"</span><span class="fu">:</span><span class="st">"café 日本"</span><span class="fu">}</span></span></code></pre></div>
+<p>SHA-256:
+<code>ed70aa8f526b44eb9c6a5777bff14b157341b21c74d42d7e68f58da0a8b85116</code></p>
+<p>Key order by bytes:</p>
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b <span class="op">=</span> <span class="fl">1L</span>, a <span class="op">=</span> <span class="fl">2L</span>, B <span class="op">=</span> <span class="fl">3L</span>, <span class="st">"é"</span> <span class="op">=</span> <span class="fl">4L</span>, Z <span class="op">=</span> <span class="fl">5L</span>, <span class="st">"a b"</span> <span class="op">=</span> <span class="fl">6L</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb34"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb34-1"><a href="#cb34-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"B"</span><span class="fu">:</span><span class="dv">3</span><span class="fu">,</span><span class="dt">"Z"</span><span class="fu">:</span><span class="dv">5</span><span class="fu">,</span><span class="dt">"a"</span><span class="fu">:</span><span class="dv">2</span><span class="fu">,</span><span class="dt">"a b"</span><span class="fu">:</span><span class="dv">6</span><span class="fu">,</span><span class="dt">"b"</span><span class="fu">:</span><span class="dv">1</span><span class="fu">,</span><span class="dt">"é"</span><span class="fu">:</span><span class="dv">4</span><span class="fu">}</span></span></code></pre></div>
+<p>SHA-256:
+<code>c3ea39e19a92cc01c94c5ed1bf004ee41c38cb4878225082d5c87988364e19e7</code></p>
+<p>Missing values and empty containers:</p>
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>missing <span class="op">=</span> <span class="cn">NA</span>, none <span class="op">=</span> <span class="cn">NULL</span>, empty <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, obj <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb36"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb36-1"><a href="#cb36-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"empty"</span><span class="fu">:</span><span class="ot">[]</span><span class="fu">,</span><span class="dt">"missing"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"none"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"obj"</span><span class="fu">:{}}</span></span></code></pre></div>
+<p>SHA-256:
+<code>c1aacb504100f4547f348a663b1908dd8736f1464c4c4e2a9da52d8e220d6682</code></p>
+<p>Whole numbers by value. An integer and a double of the same value are
+written alike, and a JSON integer such as <code>1000000000000000</code>
+from another writer is written <code>1e+15</code>:</p>
+<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>int <span class="op">=</span> <span class="fl">7L</span>, dbl <span class="op">=</span> <span class="fl">7</span>, max_int <span class="op">=</span> <span class="fl">2147483647L</span>, e15 <span class="op">=</span> <span class="fl">1000000000000000</span>, e15_plus_1 <span class="op">=</span> <span class="fl">1000000000000001</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb38"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb38-1"><a href="#cb38-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"dbl"</span><span class="fu">:</span><span class="dv">7</span><span class="fu">,</span><span class="dt">"e15"</span><span class="fu">:</span><span class="dv">1e+15</span><span class="fu">,</span><span class="dt">"e15_plus_1"</span><span class="fu">:</span><span class="dv">1000000000000001</span><span class="fu">,</span><span class="dt">"int"</span><span class="fu">:</span><span class="dv">7</span><span class="fu">,</span><span class="dt">"max_int"</span><span class="fu">:</span><span class="dv">2147483647</span><span class="fu">}</span></span></code></pre></div>
+<p>SHA-256:
+<code>9878408c5aa86562a27ec9c63c5e0fac2172466e9ccb731478e2e24c685763a9</code></p>
+</div>
+</div>
+<div class="section level2">
 <h2 id="choosing-the-settings">Choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
 </h2>
 <p>Two walkthroughs cover the settings that hold a run in: the limits
@@ -909,7 +1078,7 @@ rounds ends with no answer and <code>stop_reason</code> set.</p>
 an arm, so a sweep can only test which settings fit under it. A reader’s
 output caps decide how much of the limit each request reserves, so sweep
 the merge’s cap and hold each arm’s five runs to the same $0.02:</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">qa</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_qa_reference.html">gr_qa_reference</a></span><span class="op">(</span>questions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>revenue <span class="op">=</span> <span class="st">"What was revenue in 2024?"</span><span class="op">)</span>,</span>
 <span>                      documents <span class="op">=</span> <span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, answers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"45.2 million"</span><span class="op">)</span>,</span>
 <span>                      split <span class="op">=</span> <span class="st">"dev"</span><span class="op">)</span></span>
@@ -955,7 +1124,7 @@ runs needs several thousand. Size the governor for the benchmark: arms x
 items x runs x requests per run.</p>
 <p><strong>How to test it.</strong> Count the requests one run makes,
 multiply, and check how much of the governor was used:</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">per_run</span> <span class="op">&lt;-</span> <span class="fl">6</span>  <span class="co"># map_reduce over five chunks: five chunk requests and a merge</span></span>
 <span><span class="va">needed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">arms</span><span class="op">)</span> <span class="op">*</span> <span class="fl">1</span> <span class="op">*</span> <span class="fl">5</span> <span class="op">*</span> <span class="va">per_run</span></span>
 <span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="va">arms</span>, <span class="va">qa</span>, runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="va">cl</span>, split <span class="op">=</span> <span class="st">"dev"</span>,</span>

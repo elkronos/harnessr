@@ -80,6 +80,8 @@ writes `started` in UTC, as ISO 8601 with a trailing `Z`. `utc_offset`
 is the recording session's offset from UTC in seconds, which places a
 local step's `at` (see
 [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md));
+[`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
+writes it and
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
 leaves it out. `cached` counts the calls answered from an
 [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
@@ -305,12 +307,12 @@ ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 150))
 invisible(gr_read(ch, "What was revenue?", cl, "map_reduce", trace = tr))
 #> Reading with 'map_reduce' (all|N+logN|tree) over 5 chunk(s).
 print(tr)
-#> <gr_trace run_20261130151341.630_48d1cc>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
+#> <gr_trace run_20261130152534.740_a9f3ac>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
 #>   steps: map.answer x5, preflight x1, reduce x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-11
-#>   time: 0.06 s (requests 10%, local 0%, overhead 90%)
+#>   time: 0.07 s (requests 9%, local 0%, overhead 91%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-11-30T15:13:41.630Z 
+#>   started: 2026-11-30T15:25:34.740Z 
 
 # One row per request, with what each cost and how long it took.
 reqs <- as.data.frame(tr)

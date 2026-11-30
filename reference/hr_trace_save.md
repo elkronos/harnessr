@@ -2,7 +2,12 @@
 
 Writes the trace as JSON, in the form
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
-produces. The file is everything
+produces, plus one top-level field, `utc_offset`: the recording
+session's offset from UTC in seconds, which places a local step's `at`
+time when the file is read back in another time zone (see
+[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)).
+[`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
+leaves that field out. The file is everything
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
 needs, so this is how a run leaves the session it happened in.
 
@@ -24,9 +29,20 @@ hr_trace_save(trace, path)
 
 ## Value
 
-`path`, invisibly.
+`path`, invisibly. A write that fails raises an error of class
+`hr_trace_unsaved`, whose message gives the reason the system reported.
 
 ## Details
+
+The JSON goes to a temporary file in the same directory, which is then
+renamed to `path`, as
+[`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
+writes its entries. An error or an interrupt during the write leaves any
+file already at `path` as it was and never leaves half a file there, and
+the temporary file is removed. A file already at `path` keeps its
+permissions, so a file you restricted to your own user stays that way.
+When `path` is a symbolic link, the file it points to gets the new
+content and the link stays.
 
 With `hr_options(mask_secrets = TRUE)` key-shaped strings in the file
 (an API key echoed in an error, a token in a prompt) are replaced with
@@ -37,8 +53,14 @@ replies.
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 lists the shapes masked.
 
+A trace read back with
+[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
+can be saved again, to mask a copy for example. The copy keeps the run's
+`run_id`.
+
 ## See also
 
+[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md),
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md),
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md),
 [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)

@@ -395,7 +395,81 @@
   step’s output, since an error body or a program’s output can echo a
   key. Off, every copy is byte for byte what it was.
 
+### Saved traces
+
+- **[`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
+  writes the file whole or not at all.** The JSON goes to a temporary
+  file in the same directory, which is then renamed, as the cache writes
+  its entries. An error or an interrupt during the save leaves any file
+  already at the path as it was and removes the temporary file. A file
+  already there keeps its permissions, and a path that is a symbolic
+  link is followed, so the link stays. A save that fails raises an error
+  of class `hr_trace_unsaved` that gives the reason.
+
+- **A saved trace records its `utc_offset`.**
+  [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
+  adds the recording session’s offset from UTC, in seconds, so the local
+  steps of a run read back in another time zone are placed in time.
+  [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
+  is unchanged and leaves the field out, so the JSON of a trace in your
+  session and every recorded run fixture stay as they were. A file is
+  one field longer than before.
+
+- **[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
+  reads a saved trace back.** It takes the file
+  [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
+  wrote, the JSON text of a trace or an answer, or the parsed list, and
+  returns a trace of class `c("hr_trace_saved", "gr_trace")`.
+  [`print()`](https://rdrr.io/r/base/print.html),
+  [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html),
+  [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
+  [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md),
+  [`hr_signals()`](https://elkronos.github.io/harnessr/reference/hr_signal.md)
+  and
+  [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+  work on it as on a live trace. The counters come from the file’s
+  summary, the governor is read back as an
+  [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md),
+  and fields a file lacks are `NULL` or `NA`. `source`,
+  `legacy_version`, `usage_provenance`, `params_kind` and `tz` say where
+  it came from and what the file could not record; see
+  [`?hr_trace_read`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md).
+  Only JSON is read: a trace saved with
+  [`saveRDS()`](https://rdrr.io/r/base/readRDS.html) is not, and
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) keep
+  working on one you load with
+  [`readRDS()`](https://rdrr.io/r/base/readRDS.html) until 1.0.0.
+
+- **A trace read back takes no new requests.**
+  [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
+  [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
+  [`hr_embed()`](https://elkronos.github.io/harnessr/reference/hr_embed.md),
+  [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
+  [`hr_signal()`](https://elkronos.github.io/harnessr/reference/hr_signal.md)
+  and
+  [`hr_effort_event()`](https://elkronos.github.io/harnessr/reference/hr_effort_event.md)
+  refuse it with an error of class `gr_trace_readonly` before they send
+  or record anything, and every function that records into a trace
+  refuses it too.
+  [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
+  saves it again, under its `run_id`. Traces made with
+  [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)
+  are unaffected.
+
 ### Documentation
+
+- **Rules for new file formats.** “Files harnessr writes” in
+  [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
+  sets out the canonical JSON that every portable `*_sha256` hash covers
+  (keys sorted by UTF-8 bytes, no whitespace, numbers as
+  [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
+  writes them), the envelope each new format carries (`format`,
+  `hr_schema_version`, `harnessr` and an `"extra"` object for your own
+  fields) and the error classes a reader raises, such as `hr_file_newer`
+  for a file from a newer harnessr. Eight test vectors give an R value,
+  its canonical text and its SHA-256, so a program in another language
+  can check its output. No file format uses them yet.
 
 - **A diagram of one request.**
   [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)

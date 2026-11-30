@@ -577,13 +577,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261130151649.680_c3377c>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261130152900.719_1840ad>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-11
-#>   time: 0.01 s (requests 34%, local 0%, overhead 66%)
+#>   time: 0.01 s (requests 31%, local 0%, overhead 69%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-11-30T15:16:49.681Z
+#>   started: 2026-11-30T15:29:00.719Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -664,7 +664,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1      0.01         0       0          0        0.3365         0.6635
+#> 1      0.01         0       0          0        0.3078         0.6922
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,
@@ -689,7 +689,73 @@ writes the trace as JSON, the form
 returns, and
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
 reads that file. The file holds every prompt and reply, so treat it as
-you would the documents the run read.
+you would the documents the run read. It also holds `utc_offset`, the
+offset from UTC of the session that recorded the run, which
+[`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
+leaves out. The write goes to a temporary file that is then renamed, so
+an interrupted save never leaves half a file.
+
+### Reading a saved trace
+
+[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
+turns the file back into a trace.
+[`print()`](https://rdrr.io/r/base/print.html),
+[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html),
+[`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
+[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
+and
+[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+work on it as on the trace of a run in your session:
+
+``` r
+
+saved <- hr_trace()
+invisible(hr_call(cl, "What was revenue in 2024?", trace = saved))
+f <- tempfile(fileext = ".json")
+hr_trace_save(saved, f)
+
+back <- hr_trace_read(f)
+class(back)
+#> [1] "hr_trace_saved" "gr_trace"
+hr_trace_summary(back)[, c("calls", "tokens_in", "tokens_out")]
+#>   calls tokens_in tokens_out
+#> 1     1        12         13
+```
+
+The counters come from the summary the file holds, so they match the
+live trace, and `elapsed_s` matches it to 0.01 seconds. A trace read
+back is the record of a run that has ended. Anything that would record
+on it, such as
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+or
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
+stops with an error of class `gr_trace_readonly` before it sends a
+request:
+
+``` r
+
+tryCatch(hr_call(cl, "And costs?", trace = back),
+         gr_trace_readonly = function(e) "refused")
+#> [1] "refused"
+```
+
+[`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
+can save it again, to mask a copy with
+`hr_options(mask_secrets = TRUE)`; the copy keeps its `run_id`. A file
+written before `utc_offset` was saved has its local steps placed by the
+offset its requests show; with no request, they cannot be placed, and
+`elapsed_s` is the time the requests and local steps measured. `back$tz`
+says which applies.
+
+Only JSON is read. A trace saved with
+[`saveRDS()`](https://rdrr.io/r/base/readRDS.html) is not, since reading
+an `.rds` file safely needs a reader that rebuilds the trace from plain
+fields, which a later version will add. Until 1.0.0,
+[`print()`](https://rdrr.io/r/base/print.html) and
+[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) keep
+working on such a trace once you have loaded it with
+[`readRDS()`](https://rdrr.io/r/base/readRDS.html) from a file you
+trust.
 
 ### Who a run is for
 
