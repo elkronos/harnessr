@@ -240,3 +240,22 @@ test_that("hr_judge_validate counts every pass level of a rubric as positive", {
   expect_error(hr_judge_validate(cfg, lab, positive = "5", B = 0),
                "30 and 90", class = "hr_judge_too_few_labels")
 })
+
+test_that("hr_judge_validate reads integer grades as rubric levels", {
+  cfg <- hr_judge_config("mock-model", five_point(), mode = "grade")
+  # read.csv() gives integer columns for grades on a 5:1 scale.
+  lab <- data.frame(judge = rep(5:2, each = 30), human = rep(5:2, each = 30))
+  v <- hr_judge_validate(cfg, lab, B = 0)
+  expect_identical(c(v$n_pos, v$n_neg), c(60L, 60L))
+  expect_equal(v$sensitivity$estimate, 1)
+  # Integer grades with no pass level among them name the pass levels.
+  low <- data.frame(judge = rep(3:2, each = 60), human = rep(3:2, each = 60))
+  err <- expect_error(hr_judge_validate(cfg, low, B = 0), class = "gr_bad_setting")
+  expect_match(conditionMessage(err), "pass levels (\"5\", \"4\")", fixed = TRUE)
+  expect_no_match(conditionMessage(err), "Set `positive`", fixed = TRUE)
+  # Logical labels beside a rubric object point to the levels, not to `positive`.
+  tf <- data.frame(judge = rep(c(TRUE, FALSE), 60), human = rep(c(TRUE, FALSE), 60))
+  err <- expect_error(hr_judge_validate(cfg, tf, positive = "5", B = 0),
+                      class = "gr_bad_setting")
+  expect_match(conditionMessage(err), "leave `positive` `NULL`", fixed = TRUE)
+})

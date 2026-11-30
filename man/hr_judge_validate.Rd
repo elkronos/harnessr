@@ -53,7 +53,9 @@ the call stops with \code{gr_bad_setting}.
 \code{NULL} (the default) takes the configuration's positive grade (such as
 \code{"pass"}), or every pass level of its rubric object, when the
 configuration is in mode \code{"grade"} and the \code{judge} or \code{human} column
-holds text, and \code{TRUE} otherwise.}
+holds text, and \code{TRUE} otherwise. With a rubric object, a numeric
+column holds grades too, so integer grades read back with
+\code{utils::read.csv()} count every pass level as positive.}
 
 \item{B}{Bootstrap resamples for the kappa interval.}
 

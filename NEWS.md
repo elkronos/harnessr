@@ -317,8 +317,9 @@
   verdict outside the levels makes the judgement `"failed"`.
   `hr_scorer_judge()` counts a grade in `pass_levels` as right, and
   `hr_judge_validate()` counts every pass level as positive for text
-  labels. The configuration hash covers the rendered text,
-  `rubric_sha256` and the pass levels, so an anchor edit or a change to
+  labels and for numeric ones, such as integer grades from `read.csv()`.
+  The configuration hash covers the rendered text, `rubric_sha256` and the
+  pass levels, so an anchor edit or a change to
   the renderer voids validation records. Select and pairwise judges refuse
   a rubric object with `hr_rubric_mode`, and `positive` is refused beside
   one. A string rubric keeps the hash it had, so existing records stay

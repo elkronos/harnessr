@@ -729,7 +729,9 @@ print.hr_judgement <- function(x, ...) {
 #'   `NULL` (the default) takes the configuration's positive grade (such as
 #'   `"pass"`), or every pass level of its rubric object, when the
 #'   configuration is in mode `"grade"` and the `judge` or `human` column
-#'   holds text, and `TRUE` otherwise.
+#'   holds text, and `TRUE` otherwise. With a rubric object, a numeric
+#'   column holds grades too, so integer grades read back with
+#'   `utils::read.csv()` count every pass level as positive.
 #' @param B Bootstrap resamples for the kappa interval.
 #' @param conf Confidence level of every interval.
 #' @param seed Seed for the bootstrap.
@@ -791,15 +793,21 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   # Columns by exact name: `$` on a data frame would take `consistently_long`
   # for a missing `consistent`.
   column <- function(nm) if (nm %in% names(labels)) labels[[nm]] else NULL
+  pass_levels <- judge_config[["pass_levels", exact = TRUE]]
+  by_pass_levels <- FALSE
   if (is.null(positive)) {
     # Labels copied from grade-mode judgements carry the grade text, so the
     # configuration's positive grade is the natural default there.
-    # With a rubric object, every pass level counts as positive.
-    texty <- function(v) is.character(v) || is.factor(v)
+    # With a rubric object, every pass level counts as positive, and
+    # numeric grades (a 5:1 scale read back by read.csv()) are grades too.
+    texty <- function(v) {
+      is.character(v) || is.factor(v) || (!is.null(pass_levels) && is.numeric(v))
+    }
     grade_text <- identical(judge_config$mode, "grade") &&
       (texty(column("judge")) || texty(column("human")))
-    pass <- judge_config[["pass_levels", exact = TRUE]] %||% judge_config$positive
+    pass <- pass_levels %||% judge_config$positive
     positive <- if (grade_text && !is.null(pass)) pass else TRUE
+    by_pass_levels <- grade_text && !is.null(pass_levels)
   } else if (length(positive) != 1L || is.na(positive)) {
     gr_abort("`positive` must be one value.", class = "gr_bad_setting")
   }
@@ -822,11 +830,23 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   n_pos <- sum(pos_h); n_neg <- sum(!pos_h)
   if (n_pos == 0L && length(pos_h)) {
     seen <- unique(as.character(human[keep]))
-    gr_abort(sprintf(paste0("No `human` label equals `positive` (%s); the labels hold %s. ",
-                            "Set `positive` to the value that marks a positive item."),
-                     paste(encodeString(as.character(positive), quote = "\""), collapse = ", "),
-                     paste(encodeString(utils::head(seen, 5), quote = "\""), collapse = ", ")),
-             class = "gr_bad_setting")
+    quoted <- function(v) paste(encodeString(as.character(v), quote = "\""), collapse = ", ")
+    msg <- if (by_pass_levels) {
+      sprintf(paste0("No `human` label is one of the rubric's pass levels (%s); the labels ",
+                     "hold %s. Give `judge` and `human` as the rubric's levels, as text or ",
+                     "numbers."), quoted(positive), quoted(utils::head(seen, 5)))
+    } else if (!is.null(pass_levels)) {
+      sprintf(paste0("No `human` label equals `positive` (%s); the labels hold %s. With a ",
+                     "rubric object, give `judge` and `human` as the rubric's levels (%s) ",
+                     "and leave `positive` `NULL`, so every pass level counts as positive."),
+              quoted(positive), quoted(utils::head(seen, 5)),
+              quoted(judge_config$rubric_object$levels %||% pass_levels))
+    } else {
+      sprintf(paste0("No `human` label equals `positive` (%s); the labels hold %s. ",
+                     "Set `positive` to the value that marks a positive item."),
+              quoted(positive), quoted(utils::head(seen, 5)))
+    }
+    gr_abort(msg, class = "gr_bad_setting")
   }
   # A judge column on another scale than `human` (TRUE/FALSE beside
   # "pass"/"fail") would never equal `positive` and count as all negative.
