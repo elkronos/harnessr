@@ -236,6 +236,17 @@
   less their reserves. See "A reserve for the closing request" in
   `vignette("runs")`.
 
+## Captions and column scopes in the audit report
+
+* **The data tables in `gr_audit_report()` have a caption and column
+  scopes.** Each table with a header row (the screening decisions, the
+  extracted values, the synthesis, the requests and the other per-row
+  tables) names itself in a `<caption>`, and each column header is a
+  `<th scope="col">`, so a screen reader can name the table and read each
+  cell with its column. The label and value tables of an answer (Document,
+  Recipe, Reader, Requests and the rest) keep their plain row headers and
+  have no caption. The rows and the text around the tables are unchanged.
+
 ## Context-too-long refusals
 
 * **A provider's refusal of a prompt longer than the window has a name.**
@@ -342,17 +353,6 @@
   function that records into a trace refuses it too. `hr_trace_save()`
   saves it again, under its `run_id`. Traces made with `hr_trace()` are
   unaffected.
-
-## Captions and column scopes in the audit report
-
-* **The data tables in `gr_audit_report()` have a caption and column
-  scopes.** Each table with a header row (the screening decisions, the
-  extracted values, the synthesis, the requests and the other per-row
-  tables) names itself in a `<caption>`, and each column header is a
-  `<th scope="col">`, so a screen reader can name the table and read each
-  cell with its column. The label and value tables of an answer (Document,
-  Recipe, Reader, Requests and the rest) keep their plain row headers and
-  have no caption. The rows and the text around the tables are unchanged.
 
 ## Documentation
 
