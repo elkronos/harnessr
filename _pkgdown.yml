@@ -185,6 +185,7 @@ reference:
     spending limit. See `vignette("evaluate")` and `vignette("compare")`.
   contents:
   - hr_benchmark
+  - hr_bench_save
   - hr_report
   - hr_error_correlation
   - hr_mdd

@@ -35,6 +35,7 @@ Other harness:
 \code{\link{gr_qa_reference}()},
 \code{\link{gr_scorer_answer}()},
 \code{\link{hr_arm}()},
+\code{\link{hr_bench_save}()},
 \code{\link{hr_benchmark}()},
 \code{\link{hr_chain}()},
 \code{\link{hr_contrast}()},

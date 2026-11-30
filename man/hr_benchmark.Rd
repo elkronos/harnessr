@@ -203,6 +203,7 @@ Other harness:
 \code{\link{gr_reverse_text}()},
 \code{\link{gr_scorer_answer}()},
 \code{\link{hr_arm}()},
+\code{\link{hr_bench_save}()},
 \code{\link{hr_chain}()},
 \code{\link{hr_contrast}()},
 \code{\link{hr_dialogue_check}()},
