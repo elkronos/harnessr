@@ -433,3 +433,29 @@ test_that("command_env_keep is checked when it is set", {
     expect_error(hr_options(command_env_keep = bad), class = "gr_bad_option")
   }
 })
+
+test_that("failure messages are masked with the output, and stderr is hashed before masking", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  key <- sec_keys()[["github"]]
+  f <- tempfile("hr-sec-test-", fileext = ".R")
+  on.exit(unlink(f), add = TRUE)
+  writeLines(sprintf("testthat::test_that('leaks', stop('bad key %s'))", key), f)
+  step <- hr_step_command("leak", c(sec_rscript, "-e", sprintf(
+    "message('err %s'); testthat::test_file('%s', reporter = 'check')", key,
+    gsub("\\\\", "/", f))), parse = "testthat")
+  tr <- hr_trace()
+  plain <- step(list(), list(trace = tr))$check
+  expect_match(plain$failures$message, key, fixed = TRUE)
+  hash <- tr$steps[[1]]$detail$stderr_hash
+  expect_identical(hash, plain$stderr_hash)
+  hr_options(mask_secrets = TRUE)
+  tr <- hr_trace()
+  masked <- step(list(), list(trace = tr))$check
+  expect_identical(masked$failures$test, "leaks")
+  expect_false(grepl(key, masked$failures$message, fixed = TRUE))
+  expect_match(masked$failures$message, "<masked>", fixed = TRUE)
+  expect_false(grepl(key, masked$stderr, fixed = TRUE))
+  expect_identical(masked$stderr_hash, hash)
+  expect_identical(masked$fingerprint, plain$fingerprint)
+})

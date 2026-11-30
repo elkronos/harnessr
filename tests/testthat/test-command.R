@@ -190,7 +190,8 @@ test_that("the trace notes the run by hash, never its output", {
   expect_identical(steps[[1]]$label, "step.command")
   d <- steps[[1]]$detail
   expect_identical(sort(names(d)), sort(c("name", "argv_hash", "exit", "status", "seconds",
-                                          "degradation", "stdout_hash", "hidden_env")))
+                                          "degradation", "stdout_hash", "stderr_hash",
+                                          "fingerprint", "hidden_env")))
   expect_false(grepl("secret-output-text", paste(unlist(d), collapse = " "), fixed = TRUE))
   expect_identical(nrow(as.data.frame(tr)), 0L)
 })
@@ -362,4 +363,105 @@ test_that("a fixed chain with command steps sends the same requests under the sa
     sort(basename(harnessr:::cache_files(file.path(work, "cache")))),
     c("2bdb7e55c84a6fda527ea762d43d9bb2018166bc7212366b66c08e5bb86429a1.rds",
       "e6aaacb3e941e84e4d8ba41b84f587b8b662da6d548335bce293764d4d4863f6.rds"))
+})
+
+# The output of fixtures/command/test-sum.R under each reporter, as
+# dev/record-command-fixtures.R recorded it from the installed testthat.
+command_fixture <- function(name) {
+  f <- test_path("fixtures", "command", paste0(name, ".txt"))
+  readChar(f, file.size(f), useBytes = TRUE)
+}
+
+test_that("failure headers of the default, progress and check reporters parse to one row each", {
+  want <- data.frame(
+    test = c("adds up", "stops"),
+    location = c("test-sum.R:2:3", "test-sum.R:5:3"),
+    message = c("1 + 1 (`actual`) not equal to 3 (`expected`).",
+                "Error in `eval(code, test_env)`: no sum here"),
+    stringsAsFactors = FALSE)
+  for (nm in c("default", "progress", "check", "check-ascii")) {
+    got <- harnessr:::command_testthat_failures(command_fixture(nm))
+    expect_identical(got, want, info = nm)
+    # The counts on the same output agree with the rows.
+    expect_identical(harnessr:::command_testthat_counts(command_fixture(nm))$fail, 2L,
+                     info = nm)
+  }
+})
+
+test_that("the summary reporter and other formats give zero failure rows", {
+  none <- data.frame(test = character(0), location = character(0), message = character(0),
+                     stringsAsFactors = FALSE)
+  parse <- harnessr:::command_testthat_failures
+  expect_identical(parse(command_fixture("summary")), none)
+  for (x in list("", NA_character_, character(0), "all fine\n",
+                 "Failure: adds up\nno location\n",
+                 "1. Failure ('a.R:1:1'): numbered\nmsg\n",
+                 "Warning ('a.R:1:1'): warned\nmsg\n",
+                 "Error: object 'x' not found\n")) {
+    expect_identical(parse(x), none, info = paste(x, collapse = ""))
+  }
+  # A header with nothing after it has no message.
+  r <- parse("Failure ('a.R:1:1'): last\n")
+  expect_identical(r$test, "last")
+  expect_true(is.na(r$message))
+})
+
+test_that("a command result carries its failures, a fingerprint and a hash of stderr", {
+  fail <- command_testfile(c("test_that('first', expect_equal(1, 2))",
+                             "test_that('second', stop('boom'))",
+                             "test_that('third', expect_true(TRUE))"))
+  on.exit(unlink(fail), add = TRUE)
+  r <- hr_step_command("check", command_testthat_argv(fail),
+                       parse = "testthat")(list(), list())$check
+  expect_identical(r$status, "failed")
+  expect_identical(r$failures$test, c("first", "second"))
+  expect_identical(sub(":[0-9]+$", "", r$failures$location),
+                   paste0(basename(fail), c(":2", ":3")))
+  expect_match(r$failures$message[2], "boom", fixed = TRUE)
+  expect_identical(r$fingerprint,
+                   harnessr:::hr_hash(list("failed", r$counts, c("first", "second"))))
+  expect_identical(r$stderr_hash, harnessr:::hr_hash(r$stderr))
+  # Under "exit" the headers are not read, and the fingerprint is of the
+  # status and the exit code.
+  e <- command_r("cat(\"Failure ('a.R:1:1'): forged\\nmsg\\n\"); quit(status = 3)")(
+    list(), list())$check
+  expect_identical(nrow(e$failures), 0L)
+  expect_identical(names(e$failures), c("test", "location", "message"))
+  expect_identical(e$fingerprint, harnessr:::hr_hash(list("failed", 3L)))
+  # A run that never reaches the program has the fields too.
+  gone <- hr_step_command("check", file.path(tempdir(), "no-such-program"),
+                          parse = "testthat")(list(), list())$check
+  expect_identical(nrow(gone$failures), 0L)
+  expect_identical(gone$fingerprint, harnessr:::hr_hash(list("error", NULL, character(0))))
+  expect_identical(gone$stderr_hash, harnessr:::hr_hash(gone$stderr))
+})
+
+test_that("the fingerprint of a failing draft is the same across runs with different timings", {
+  fail <- command_testfile(c(
+    "cat('started at', format(Sys.time(), '%H:%M:%OS6'), '\\n')",
+    "test_that('slow', { Sys.sleep(runif(1, 0, 0.3)); expect_equal(1, 2) })",
+    "test_that('fast', expect_equal(1, 1))"))
+  on.exit(unlink(fail), add = TRUE)
+  step <- hr_step_command("check", command_testthat_argv(fail), parse = "testthat")
+  tr1 <- hr_trace()
+  tr2 <- hr_trace()
+  a <- step(list(), list(trace = tr1))$check
+  b <- step(list(), list(trace = tr2))$check
+  expect_identical(a$status, "failed")
+  expect_false(identical(a$stdout, b$stdout))
+  expect_false(identical(tr1$steps[[1]]$detail$stdout_hash, tr2$steps[[1]]$detail$stdout_hash))
+  expect_identical(a$fingerprint, b$fingerprint)
+  expect_identical(tr1$steps[[1]]$detail$fingerprint, a$fingerprint)
+  # Under "exit" too.
+  ex <- command_r("cat(format(Sys.time(), '%H:%M:%OS6')); quit(status = 1)")
+  x1 <- ex(list(), list())$check
+  x2 <- ex(list(), list())$check
+  expect_false(identical(x1$stdout, x2$stdout))
+  expect_identical(x1$fingerprint, x2$fingerprint)
+  # A different failing test changes it.
+  other <- command_testfile("test_that('other', expect_equal(1, 2))")
+  on.exit(unlink(other), add = TRUE)
+  c3 <- hr_step_command("check", command_testthat_argv(other),
+                        parse = "testthat")(list(), list())$check
+  expect_false(identical(c3$fingerprint, a$fingerprint))
 })

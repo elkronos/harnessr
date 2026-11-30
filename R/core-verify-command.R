@@ -108,20 +108,44 @@
 #' [hr_scorer()] reads. A held step must come last: [hr_chain()] refuses a
 #' step that is not held after one that is, with class `hr_held_not_last`.
 #'
+#' In a benchmark the step notes the run in the trace as a local step,
+#' `"step.command"`, with hashes of `argv`, of stdout and of stderr, the
+#' result's `fingerprint`, never the output itself, and `hidden_env`, the
+#' number of variables hidden from the program (never their names or values).
+#' It sends no request, so it costs nothing.
+#'
+#' @section Result:
+#' The result is a list of class `hr_command_result` (see Value). Besides
+#' the status and the output it holds:
+#' \describe{
+#'   \item{`failures`}{A data frame with the columns `test`, `location` and
+#'     `message`, one row per failure or error header testthat printed on
+#'     stdout, such as `Failure ('test-sum.R:2:3'): adds up`, with the first
+#'     line after the header as the message. The parse is pinned to the
+#'     default, `"progress"` and `"check"` reporters; the `"summary"`
+#'     reporter's numbered headers, any other format and `parse = "exit"`
+#'     give zero rows.}
+#'   \item{`fingerprint`}{A hash of the status, the counts and the failing
+#'     tests' names under `"testthat"`, or of the status and the exit code
+#'     under `"exit"`. Timings and temporary paths in the output do not
+#'     change it, so two runs that fail the same tests share it.}
+#'   \item{`stderr_hash`}{A hash of stderr as the program printed it, before
+#'     any masking.}
+#' }
+#' `fingerprint` and `stderr_hash` are hashes of output that can hold a
+#' secret, so keep them out of prompts.
+#'
+#' @section Forging:
 #' Both rules read what the program reports, so code the program loads, such
 #' as a draft it runs with [source()], can set the result. Under `"exit"` a
 #' draft that calls `quit(status = 0)` reads as `"passed"`. Under
 #' `"testthat"` so does a draft that prints a summary line with no failures
-#' and quits before any test runs, even with `stop_on_failure = TRUE`. A
-#' held check keeps its result from later steps and its tests out of their
-#' prompts, and the same forgery passes it. Treat a `"passed"` from a
-#' program that loaded model code as advisory: see "A check the code under
+#' and quits before any test runs, even with `stop_on_failure = TRUE`. The
+#' failure headers come from stdout as well, so a draft can print false ones
+#' or none. A held check keeps its result from later steps and its tests out
+#' of their prompts, and the same forgery passes it. Treat a `"passed"` from
+#' a program that loaded model code as advisory: see "A check the code under
 #' test can forge" in `vignette("evaluate")`.
-#'
-#' In a benchmark the step notes the run in the trace as a local step,
-#' `"step.command"`, with hashes of `argv` and of the output, never the output
-#' itself, and `hidden_env`, the number of variables hidden from the program
-#' (never their names or values). It sends no request, so it costs nothing.
 #'
 #' @section Credentials:
 #' The child process inherits the session's environment variables except the
@@ -173,12 +197,14 @@
 #' logins, such as `~/.pgpass`, finds nothing, but it can still read the files
 #' under your real home by their full path.
 #'
-#' With `hr_options(mask_secrets = TRUE)` the `stdout` and `stderr` kept in
-#' the result have key-shaped strings replaced with `<masked>`, and the step
-#' records how many in the trace as `masked`. The values of the variables
-#' hidden as credentials are masked as well; a variable hidden only because
-#' `command_env_keep` does not keep it, such as `HOME`, is not. The hash of
-#' the output is taken before masking. Masking matches the exact text of a
+#' With `hr_options(mask_secrets = TRUE)` the `stdout`, `stderr` and
+#' `failures` kept in the result have key-shaped strings replaced with
+#' `<masked>`, and the step
+#' records how many in stdout and stderr in the trace as `masked`. The
+#' values of the variables hidden as credentials are masked as well; a
+#' variable hidden only because `command_env_keep` does not keep it, such as
+#' `HOME`, is not. The hashes of the output, and the fingerprint, are taken
+#' before masking. Masking matches the exact text of a
 #' value or a key shape: a key the program prints changed, such as base64
 #' encoded, URL encoded or split across lines, is not masked. The masked
 #' output is what the step passes on in `$check`, so a later step that builds
@@ -206,8 +232,9 @@
 #'   by path, as `"check.timeout"`. The result it records is a list of class
 #'   `hr_command_result`: `name`, `argv`, `status`, `exit` (the exit code, or
 #'   `NA`), `seconds`, `degradation` (`NA` unless timed out), `counts` (for
-#'   `"testthat"`: `fail`, `warn`, `skip` and `pass`, else `NULL`), and
-#'   `stdout` and `stderr`, each cut to its last 64 KB.
+#'   `"testthat"`: `fail`, `warn`, `skip` and `pass`, else `NULL`),
+#'   `failures`, `stdout` and `stderr`, each cut to its last 64 KB,
+#'   `fingerprint` and `stderr_hash` (see "Result").
 #' @seealso [hr_step()], [hr_chain()], [hr_scorer()]
 #' @family harness
 #' @export
@@ -284,7 +311,8 @@ command_build <- function(name, argv, wd) {
       note <- list(
         name = step, argv_hash = hr_hash(args), exit = res$exit, status = res$status,
         seconds = res$seconds, degradation = res$degradation,
-        stdout_hash = res$stdout_hash, hidden_env = res$hidden_env)
+        stdout_hash = res$stdout_hash, stderr_hash = res$stderr_hash,
+        fingerprint = res$fingerprint, hidden_env = res$hidden_env)
       if (!is.null(res$masked)) note$masked <- res$masked
       trace_note(trace, "step.command", note)
       res$stdout_hash <- NULL
@@ -343,9 +371,15 @@ command_exec <- function(name, argv, parse, timeout, wd) {
   secrets <- unname(hidden[attr(hidden, "secret")])
   hidden <- c(hidden)
   mask <- isTRUE(hr_options("mask_secrets"))
+  testthat <- identical(parse, "testthat")
   result <- function(status, exit, stdout = "", stderr = "", counts = NULL) {
-    # The hash is of what the program printed, before any masking.
+    # The hashes are of what the program printed, before any masking, and so
+    # are the failures the fingerprint reads.
     hash <- hr_hash(stdout)
+    err_hash <- hr_hash(stderr)
+    failures <- if (testthat) command_testthat_failures(stdout) else command_no_failures()
+    fingerprint <- if (testthat) hr_hash(list(status, counts, failures$test))
+                   else hr_hash(list(status, exit))
     masked <- NULL
     if (mask) {
       m_out <- mask_secrets(stdout, values = secrets)
@@ -353,13 +387,18 @@ command_exec <- function(name, argv, parse, timeout, wd) {
       stdout <- m_out$text
       stderr <- m_err$text
       masked <- m_out$n + m_err$n
+      for (col in names(failures)) {
+        failures[[col]] <- mask_secrets(failures[[col]], values = secrets)$text
+      }
     }
     structure(list(
       name = name, argv = argv, status = status, exit = exit,
       seconds = round(proc.time()[["elapsed"]] - started, 3),
       degradation = if (identical(status, "timeout")) .hr_degradation_codes[["command_timeout"]]
                     else NA_character_,
-      counts = counts, stdout = command_tail(stdout), stderr = command_tail(stderr),
+      counts = counts, failures = failures,
+      stdout = command_tail(stdout), stderr = command_tail(stderr),
+      fingerprint = fingerprint, stderr_hash = err_hash,
       stdout_hash = hash, hidden_env = length(hidden), masked = masked),
       class = "hr_command_result")
   }
@@ -527,6 +566,53 @@ command_testthat_counts <- function(text) {
   n <- suppressWarnings(as.integer(regmatches(hits[length(hits)],
                                               gregexpr("[0-9]+", hits[length(hits)]))[[1]]))
   list(fail = n[1], warn = n[2], skip = n[3], pass = n[4])
+}
+
+#' The failures a testthat run printed, as a data frame with the columns
+#' `test`, `location` and `message`: one row per failure or error header,
+#' such as "Failure ('test-x.R:2:3'): adds up", with the first line after it
+#' as the message. The default, progress and check reporters print these
+#' headers: the default and check reporters between rules of U+2500 (box
+#' drawing), or of hyphens without UTF-8, and the progress reporter bare. The
+#' progress reporter prints each failure twice, so when the output has a
+#' "Failed tests" heading only the headers after the last one are read. Any
+#' other format, such as the summary reporter's numbered headers, gives zero
+#' rows. The headers are text on stdout, so the program can print false ones.
+#' @noRd
+command_testthat_failures <- function(text) {
+  if (!is.character(text) || length(text) != 1L || is.na(text) || !nzchar(text)) {
+    return(command_no_failures())
+  }
+  text <- iconv(text, "UTF-8", "UTF-8", sub = "")
+  if (is.na(text)) return(command_no_failures())
+  lines <- strsplit(text, "\r\n|\r|\n", perl = TRUE)[[1]]
+  lines <- gsub("\033\\[[0-9;]*[A-Za-z]", "", lines, perl = TRUE)
+  rule <- "(?:\u2500|\u2550|-|=)"
+  section <- grep(paste0("^", rule, "{2} Failed tests"), lines, perl = TRUE)
+  if (length(section)) lines <- lines[-seq_len(section[length(section)])]
+  header <- paste0("^(?:(?:\u2500\u2500|--) )?(?:Failure|Error) \\('([^']*)'\\): (.*?)",
+                   "(?: (?:\u2500+|-+))?$")
+  at <- grep(header, lines, perl = TRUE)
+  if (!length(at)) return(command_no_failures())
+  parts <- regmatches(lines[at], regexec(header, lines[at], perl = TRUE))
+  message <- vapply(at, function(i) {
+    nxt <- lines[seq_len(length(lines) - i) + i]
+    nxt <- nxt[nzchar(trimws(nxt))]
+    if (!length(nxt) || grepl(header, nxt[1], perl = TRUE) ||
+        grepl(paste0("^", rule, "{2}"), nxt[1], perl = TRUE)) {
+      return(NA_character_)
+    }
+    trimws(nxt[1])
+  }, character(1))
+  data.frame(test = vapply(parts, `[`, "", 3L), location = vapply(parts, `[`, "", 2L),
+             message = message, stringsAsFactors = FALSE)
+}
+
+#' A failures table with no rows.
+#' @noRd
+command_no_failures <- function() {
+  data.frame(test = character(0), location = character(0), message = character(0),
+             stringsAsFactors = FALSE)
 }
 
 #' Whether a step is a held command step.

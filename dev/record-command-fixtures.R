@@ -1,5 +1,5 @@
 # record-command-fixtures.R: write the testthat reporter output that
-# test-command-failures.R parses.
+# test-command.R parses.
 #
 # Run from the repository root:
 #

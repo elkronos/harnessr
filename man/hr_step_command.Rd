@@ -39,8 +39,9 @@ A step (see \code{\link[=hr_step]{hr_step()}}) of class
 by path, as \code{"check.timeout"}. The result it records is a list of class
 \code{hr_command_result}: \code{name}, \code{argv}, \code{status}, \code{exit} (the exit code, or
 \code{NA}), \code{seconds}, \code{degradation} (\code{NA} unless timed out), \code{counts} (for
-\code{"testthat"}: \code{fail}, \code{warn}, \code{skip} and \code{pass}, else \code{NULL}), and
-\code{stdout} and \code{stderr}, each cut to its last 64 KB.
+\code{"testthat"}: \code{fail}, \code{warn}, \code{skip} and \code{pass}, else \code{NULL}),
+\code{failures}, \code{stdout} and \code{stderr}, each cut to its last 64 KB,
+\code{fingerprint} and \code{stderr_hash} (see "Result").
 }
 \description{
 \code{hr_step_command()} builds a step that runs one program you name, such as
@@ -90,21 +91,49 @@ unchanged, records the status as the signal \code{"command.<step>"} (see
 \code{\link[=hr_scorer]{hr_scorer()}} reads. A held step must come last: \code{\link[=hr_chain]{hr_chain()}} refuses a
 step that is not held after one that is, with class \code{hr_held_not_last}.
 
+In a benchmark the step notes the run in the trace as a local step,
+\code{"step.command"}, with hashes of \code{argv}, of stdout and of stderr, the
+result's \code{fingerprint}, never the output itself, and \code{hidden_env}, the
+number of variables hidden from the program (never their names or values).
+It sends no request, so it costs nothing.
+}
+\section{Result}{
+
+The result is a list of class \code{hr_command_result} (see Value). Besides
+the status and the output it holds:
+\describe{
+\item{\code{failures}}{A data frame with the columns \code{test}, \code{location} and
+\code{message}, one row per failure or error header testthat printed on
+stdout, such as \verb{Failure ('test-sum.R:2:3'): adds up}, with the first
+line after the header as the message. The parse is pinned to the
+default, \code{"progress"} and \code{"check"} reporters; the \code{"summary"}
+reporter's numbered headers, any other format and \code{parse = "exit"}
+give zero rows.}
+\item{\code{fingerprint}}{A hash of the status, the counts and the failing
+tests' names under \code{"testthat"}, or of the status and the exit code
+under \code{"exit"}. Timings and temporary paths in the output do not
+change it, so two runs that fail the same tests share it.}
+\item{\code{stderr_hash}}{A hash of stderr as the program printed it, before
+any masking.}
+}
+\code{fingerprint} and \code{stderr_hash} are hashes of output that can hold a
+secret, so keep them out of prompts.
+}
+
+\section{Forging}{
+
 Both rules read what the program reports, so code the program loads, such
 as a draft it runs with \code{\link[=source]{source()}}, can set the result. Under \code{"exit"} a
 draft that calls \code{quit(status = 0)} reads as \code{"passed"}. Under
 \code{"testthat"} so does a draft that prints a summary line with no failures
-and quits before any test runs, even with \code{stop_on_failure = TRUE}. A
-held check keeps its result from later steps and its tests out of their
-prompts, and the same forgery passes it. Treat a \code{"passed"} from a
-program that loaded model code as advisory: see "A check the code under
+and quits before any test runs, even with \code{stop_on_failure = TRUE}. The
+failure headers come from stdout as well, so a draft can print false ones
+or none. A held check keeps its result from later steps and its tests out
+of their prompts, and the same forgery passes it. Treat a \code{"passed"} from
+a program that loaded model code as advisory: see "A check the code under
 test can forge" in \code{vignette("evaluate")}.
-
-In a benchmark the step notes the run in the trace as a local step,
-\code{"step.command"}, with hashes of \code{argv} and of the output, never the output
-itself, and \code{hidden_env}, the number of variables hidden from the program
-(never their names or values). It sends no request, so it costs nothing.
 }
+
 \section{Credentials}{
 
 The child process inherits the session's environment variables except the
@@ -156,12 +185,14 @@ at an empty folder, so a program that looks in \code{~} for configuration or
 logins, such as \verb{~/.pgpass}, finds nothing, but it can still read the files
 under your real home by their full path.
 
-With \code{hr_options(mask_secrets = TRUE)} the \code{stdout} and \code{stderr} kept in
-the result have key-shaped strings replaced with \verb{<masked>}, and the step
-records how many in the trace as \code{masked}. The values of the variables
-hidden as credentials are masked as well; a variable hidden only because
-\code{command_env_keep} does not keep it, such as \code{HOME}, is not. The hash of
-the output is taken before masking. Masking matches the exact text of a
+With \code{hr_options(mask_secrets = TRUE)} the \code{stdout}, \code{stderr} and
+\code{failures} kept in the result have key-shaped strings replaced with
+\verb{<masked>}, and the step
+records how many in stdout and stderr in the trace as \code{masked}. The
+values of the variables hidden as credentials are masked as well; a
+variable hidden only because \code{command_env_keep} does not keep it, such as
+\code{HOME}, is not. The hashes of the output, and the fingerprint, are taken
+before masking. Masking matches the exact text of a
 value or a key shape: a key the program prints changed, such as base64
 encoded, URL encoded or split across lines, is not masked. The masked
 output is what the step passes on in \verb{$check}, so a later step that builds
