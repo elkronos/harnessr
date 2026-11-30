@@ -727,8 +727,9 @@ print.hr_judgement <- function(x, ...) {
 #'   in `human` (logical judge calls beside `"pass"`/`"fail"` labels, say),
 #'   the call stops with `gr_bad_setting`.
 #'   `NULL` (the default) takes the configuration's positive grade (such as
-#'   `"pass"`) when the configuration is in mode `"grade"` and the `judge` or
-#'   `human` column holds text, and `TRUE` otherwise.
+#'   `"pass"`), or every pass level of its rubric object, when the
+#'   configuration is in mode `"grade"` and the `judge` or `human` column
+#'   holds text, and `TRUE` otherwise.
 #' @param B Bootstrap resamples for the kappa interval.
 #' @param conf Confidence level of every interval.
 #' @param seed Seed for the bootstrap.
@@ -793,12 +794,13 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   if (is.null(positive)) {
     # Labels copied from grade-mode judgements carry the grade text, so the
     # configuration's positive grade is the natural default there.
+    # With a rubric object, every pass level counts as positive.
     texty <- function(v) is.character(v) || is.factor(v)
-    positive <- if (identical(judge_config$mode, "grade") && !is.null(judge_config$positive) &&
-                    (texty(column("judge")) || texty(column("human")))) judge_config$positive
-                else TRUE
-  }
-  if (length(positive) != 1L || is.na(positive)) {
+    grade_text <- identical(judge_config$mode, "grade") &&
+      (texty(column("judge")) || texty(column("human")))
+    pass <- judge_config[["pass_levels", exact = TRUE]] %||% judge_config$positive
+    positive <- if (grade_text && !is.null(pass)) pass else TRUE
+  } else if (length(positive) != 1L || is.na(positive)) {
     gr_abort("`positive` must be one value.", class = "gr_bad_setting")
   }
   if (!is.null(column("config_hash"))) {
@@ -812,17 +814,17 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   human <- column("human")
   keep <- !is.na(human)
   n_dropped <- sum(!keep)
-  pos_h <- as.character(human[keep]) == as.character(positive)
+  pos_h <- as.character(human[keep]) %in% as.character(positive)
   judge <- column("judge")[keep]
   resolved <- !is.na(judge)
   # An unresolved or failed verdict is not a positive call, as in the scorer.
-  pos_j <- resolved & as.character(judge) == as.character(positive)
+  pos_j <- resolved & as.character(judge) %in% as.character(positive)
   n_pos <- sum(pos_h); n_neg <- sum(!pos_h)
   if (n_pos == 0L && length(pos_h)) {
     seen <- unique(as.character(human[keep]))
     gr_abort(sprintf(paste0("No `human` label equals `positive` (%s); the labels hold %s. ",
                             "Set `positive` to the value that marks a positive item."),
-                     encodeString(as.character(positive), quote = "\""),
+                     paste(encodeString(as.character(positive), quote = "\""), collapse = ", "),
                      paste(encodeString(utils::head(seen, 5), quote = "\""), collapse = ", ")),
              class = "gr_bad_setting")
   }

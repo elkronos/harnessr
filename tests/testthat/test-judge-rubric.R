@@ -225,3 +225,19 @@ test_that("print names the rubric and its hash", {
   expect_match(outl, "rubric: One two three four five six seven eight ..., rubric_sha256",
                fixed = TRUE, all = FALSE)
 })
+
+test_that("hr_judge_validate counts every pass level of a rubric as positive", {
+  cfg <- hr_judge_config("mock-model", five_point(), mode = "grade")
+  lab <- data.frame(judge = rep(c("5", "4", "3", "2"), each = 30),
+                    human = rep(c("5", "4", "3", "2"), each = 30))
+  v <- hr_judge_validate(cfg, lab, B = 0)
+  expect_identical(c(v$n_pos, v$n_neg), c(60L, 60L))
+  expect_equal(v$sensitivity$estimate, 1)
+  expect_equal(v$specificity$estimate, 1)
+  # A judge that calls a 3 a 4 passes items a person failed.
+  lab$judge[lab$human == "3"] <- "4"
+  expect_equal(hr_judge_validate(cfg, lab, B = 0)$specificity$estimate, 0.5)
+  # A `positive` given by hand counts that one grade only: 30 items of 5.
+  expect_error(hr_judge_validate(cfg, lab, positive = "5", B = 0),
+               "30 and 90", class = "hr_judge_too_few_labels")
+})

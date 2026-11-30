@@ -51,8 +51,9 @@ Both columns must be on one scale: when no resolved \code{judge} value occurs
 in \code{human} (logical judge calls beside \code{"pass"}/\code{"fail"} labels, say),
 the call stops with \code{gr_bad_setting}.
 \code{NULL} (the default) takes the configuration's positive grade (such as
-\code{"pass"}) when the configuration is in mode \code{"grade"} and the \code{judge} or
-\code{human} column holds text, and \code{TRUE} otherwise.}
+\code{"pass"}), or every pass level of its rubric object, when the
+configuration is in mode \code{"grade"} and the \code{judge} or \code{human} column
+holds text, and \code{TRUE} otherwise.}
 
 \item{B}{Bootstrap resamples for the kappa interval.}
 
