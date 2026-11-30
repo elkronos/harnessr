@@ -408,7 +408,9 @@ unlink(skill_dir, recursive = TRUE)
 Steps do not have to read documents. This chain drafts code with a model, runs
 the tests on the draft, and asks the model once to fix a draft that failed.
 `hr_step_command()` (see `vignette("evaluate")`) runs the tests: it runs one
-program you name and reads its result as `"passed"` or `"failed"`.
+program you name and reads its result as `"passed"` or `"failed"`. You write
+each step and their order: harnessr has no multi-agent orchestration, and no
+model picks the next step.
 
 The chain has two checks:
 
@@ -422,6 +424,13 @@ a held step must come last. `hr_chain()` refuses a step that is not held after
 one that is, with an error of class `hr_held_not_last`. Here the visible and
 the held check run the same tests; a held check can also run tests the revise
 step never sees.
+
+Holding a check back keeps its tests out of the prompts. It does not stop the
+draft from forging the result, since the draft runs in the program that
+reports it. Hiding and masking are not a security boundary, and a check that
+loads model code in the process that reports its result is advisory against a
+deliberate forger. "Guards against a forged result" below shows what you can
+add.
 
 The example puts the tests and the drafts in a temporary folder. The stand-in
 model drafts a `clamp()` with a bug, and sends the fixed version when told the draft failed:
@@ -489,6 +498,11 @@ hr_signals(cb, "command.held")[1:2, c("arm", "run", "value")]
 unlink(work, recursive = TRUE)
 ```
 
+The two arms are not matched in cost. The chain sends a second request
+whenever the first draft fails, and no arm spends that request on a fresh
+draft instead, so the table cannot say whether revising beats drawing again.
+It shows how to build the comparison.
+
 For a testthat file, give the check `parse = "testthat"`. It reads the last
 `[ FAIL n | WARN n | SKIP n | PASS n ]` line the run printed, and a run with
 a failed test is `"failed"` whatever its exit code. Run the file with a
@@ -503,6 +517,71 @@ its calls, or remembers the last request, answers by the order the requests
 come in. That order changes when runs go to parallel workers, when a cache or
 a recording answers some requests, and when you add arms. The same benchmark
 would then score differently from one run to the next.
+
+### Guards against a forged result
+
+The draft runs inside the program that reports its result, so it can make a
+check read `"passed"` ("A check the code under test can forge" in
+`vignette("evaluate")` shows how). Two guards need no change to harnessr.
+Neither closes the gap.
+
+A static pre-check step reads the draft before any check runs and lists the
+calls that could end the program early or rewrite what it prints:
+
+```{r}
+banned <- c("quit", "q", "reg.finalizer", "Sys.setenv", "system", "system2", "sink")
+precheck <- hr_step("precheck", function(input, ctx) {
+  data <- utils::getParseData(parse(input$code, keep.source = TRUE))
+  input$precheck <- intersect(data$text[data$token == "SYMBOL_FUNCTION_CALL"], banned)
+  input
+})
+wrong <- "clamp <- function(x, lo, hi) x"
+forged <- tempfile(fileext = ".R")
+writeLines(c(wrong, "quit(status = 0)"), forged)
+precheck(list(code = forged), list())$precheck
+writeLines(c(wrong, "do.call(paste0('qu', 'it'), list(status = 0))"), forged)
+precheck(list(code = forged), list())$precheck
+```
+
+Put it after the draft step, and have the revise step and the scorer count a
+draft with a non-empty `$precheck` as failed. It misses the second draft,
+which builds the name `quit` as it runs.
+
+A result file shows that `testthat::test_file()` returned. The command
+writes it after the tests finish, and your scorer reads it in your session,
+outside the program the draft runs in. A draft that prints a fake summary
+line and quits leaves no file:
+
+```{r}
+test_clamp <- tempfile(fileext = ".R")
+writeLines(c("testthat::test_that('clamp', {",
+             "  testthat::expect_equal(clamp(5, 0, 3), 3)",
+             "})"), test_clamp)
+slash <- function(path) gsub("\\\\", "/", path)
+with_file <- function(input, ctx) {
+  c(rscript, "-e", sprintf(paste0(
+    "source('%s'); r <- as.data.frame(testthat::test_file('%s')); ",
+    "writeLines(if (sum(r$failed) + sum(r$error) == 0) 'passed' else 'failed', '%s')"),
+    slash(input$code), slash(test_clamp), slash(paste0(input$code, ".result"))))
+}
+held <- hr_step_command("held", with_file, parse = "testthat", held = TRUE)
+from_file <- function(output) {
+  f <- paste0(output$code, ".result")
+  if (file.exists(f)) readLines(f) else "error"
+}
+both <- function(lines) {
+  code <- tempfile(fileext = ".R")
+  writeLines(lines, code)
+  out <- held(list(code = code), list())
+  c(step = attr(out, "hr_held")$held$status, file = from_file(out))
+}
+both(c(wrong, "cat('[ FAIL 0 | WARN 0 | SKIP 0 | PASS 9 ]\\n')", "quit(status = 0)"))
+both("clamp <- function(x, lo, hi) max(lo, min(x, hi))")
+```
+
+A scorer from `hr_scorer()` can call `from_file()` on each run's output. The
+draft runs with your permissions and can read the command that names the
+file, so a draft that writes the file itself, then quits, still passes.
 
 ## Two goals, start to finish
 
