@@ -500,7 +500,12 @@ check_option <- function(name, value) {
 #'     whose value is one of the `api_headers` values, or the key set with
 #'     `options(harnessr.api_key =)`, of 8 characters or more (see
 #'     "Credentials" in
-#'     [hr_step_command()]). Untested: a choice.}
+#'     [hr_step_command()]). Hiding goes by name and value, so it misses a
+#'     credential named another way, such as `STRIPE_SECRET_KEY` or a
+#'     `DATABASE_URL` that holds a password, until you add a pattern for it.
+#'     Hiding and masking are not a security boundary, and a check that
+#'     loads model code in the process that reports its result is advisory
+#'     against a deliberate forger. Untested: a choice.}
 #'   \item{`command_temp_home` (FALSE)}{Whether [hr_step_command()] runs its
 #'     program with `HOME` (and `USERPROFILE` on Windows) set to an empty
 #'     folder made for the call, so it does not read your configuration files
@@ -522,7 +527,9 @@ check_option <- function(name, value) {
 #'     text as it was. A command step passes its masked output on in
 #'     `$check`, so a later step that builds a prompt from it sends the
 #'     masked text, under another cache key. Off, nothing is masked and
-#'     every copy is byte for byte what it was. Untested: a choice.}
+#'     every copy is byte for byte what it was. Masking matches whole values
+#'     and known shapes, so it misses a key that was encoded or split; it is
+#'     not a security boundary. Untested: a choice.}
 #'   \item{`price_max_age_days` (120)}{How old a price may be, in days, before
 #'     a cost computed from it warns with class `hr_stale_price`. A price's age
 #'     is counted from the first day of its `as_of` month (see [hr_models()]),

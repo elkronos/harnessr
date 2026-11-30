@@ -90,6 +90,16 @@ unchanged, records the status as the signal \code{"command.<step>"} (see
 \code{\link[=hr_scorer]{hr_scorer()}} reads. A held step must come last: \code{\link[=hr_chain]{hr_chain()}} refuses a
 step that is not held after one that is, with class \code{hr_held_not_last}.
 
+Both rules read what the program reports, so code the program loads, such
+as a draft it runs with \code{\link[=source]{source()}}, can set the result. Under \code{"exit"} a
+draft that calls \code{quit(status = 0)} reads as \code{"passed"}. Under
+\code{"testthat"} so does a draft that prints a summary line with no failures
+and quits before any test runs, even with \code{stop_on_failure = TRUE}. A
+held check keeps its result from later
+steps and its tests out of their prompts; it does not stop that. Treat a
+\code{"passed"} from a program that loaded model code as advisory: see "A check
+the code under test can forge" in \code{vignette("evaluate")}.
+
 In a benchmark the step notes the run in the trace as a local step,
 \code{"step.command"}, with hashes of \code{argv} and of the output, never the output
 itself, and \code{hidden_env}, the number of variables hidden from the program
@@ -116,15 +126,25 @@ program with \code{HOME} (and \code{USERPROFILE} on Windows) set to an empty fol
 made for the call and removed after it, so it does not read your
 configuration files and stored logins.
 
+Hiding goes by name and by value, so it misses a credential named another
+way, such as \code{STRIPE_SECRET_KEY} or a \code{DATABASE_URL} that holds a
+password; add a pattern to \code{command_hide_env} for it. A variable that
+names a file, such as \code{DB_PASSWORD_FILE}, stays visible, and the program
+can read the file. Files under \code{HOME} stay readable unless
+\code{command_temp_home = TRUE}.
+
 With \code{hr_options(mask_secrets = TRUE)} the \code{stdout} and \code{stderr} kept in
 the result have key-shaped strings replaced with \verb{<masked>}, and the step
 records how many in the trace as \code{masked}. The values of the hidden
 variables are masked as well. The hash of the output is taken before
 masking. The masked output is what the step passes on in \verb{$check}, so a
 later step that builds a prompt from it sends the masked text.
-\code{\link[=hr_options]{hr_options()}} lists the shapes masked. Neither setting
-confines the program: it still runs with your permissions and can read
-your files.
+\code{\link[=hr_options]{hr_options()}} lists the shapes masked. Masking matches whole values and
+known shapes, so it misses a key the program encodes or splits. Neither
+setting confines the program: it still runs with your permissions and can
+read your files. Hiding and masking are not a security boundary, and a
+check that loads model code in the process that reports its result is
+advisory against a deliberate forger.
 }
 
 \examples{
