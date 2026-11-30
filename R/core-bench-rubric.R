@@ -1,0 +1,619 @@
+# core-bench-rubric.R: a grading rubric as an object and a file, with a
+# SHA-256 over what decides a judge's grades.
+#
+# The rubric block (criterion, reference, scale, levels, pass levels, anchors
+# and examples) is normalised and hashed as canonical JSON
+# (core-util-canonical.R). The id, version, author, creation time and notes
+# describe the rubric and stay out of the hash, so relabelling a rubric does
+# not make it a new one, while any change to what the judge reads does.
+# Validation records ride along in `validations` for sharing; they are kept
+# as read and never make the rubric itself "validated".
+
+#' The rubric file's format name and the newest version this reader knows.
+#' @noRd
+.hr_rubric_format <- "harnessr-rubric"
+#' @noRd
+.hr_rubric_schema_version <- 1L
+
+#' The fields of a rubric file beside the envelope, and of its rubric block.
+#' @noRd
+.hr_rubric_file_fields <- c("id", "version", "author", "created_utc", "notes", "rubric",
+                            "rubric_sha256", "validations")
+#' @noRd
+.hr_rubric_block_fields <- c("criterion", "reference", "scale", "levels", "pass_levels",
+                             "anchors", "examples")
+#' @noRd
+.hr_rubric_example_fields <- c("input", "output", "grade", "why")
+
+#' A grading rubric: what a judge grades, on which scale, with a SHA-256
+#'
+#' `hr_rubric()` builds a rubric for a judge that grades one response against
+#' a reference answer: one criterion, the grades it allows, which of them
+#' count as a pass, a description of each grade and worked examples.
+#' `rubric_sha256` is the SHA-256 of the rubric's canonical JSON, so two
+#' people holding rubrics with the same `rubric_sha256` hold the same
+#' rubric, whatever language wrote the file. [hr_rubric_save()] writes it as
+#' a file and [hr_rubric_read()] reads one back.
+#'
+#' `rubric_sha256` covers the criterion, `reference` (always `"required"`),
+#' the scale, the levels, the pass levels, the anchors and the examples. It
+#' does not cover `id`, `version`, `author`, `notes` or the creation time: a
+#' new author or version label leaves the hash as it was, and any change to
+#' what the judge reads gives a new hash. Before hashing, the text is
+#' normalised:
+#'
+#' - each string is trimmed of spaces, tabs and line ends at either end, and
+#'   CRLF becomes LF;
+#' - levels, pass levels and examples are always arrays; pass levels are put
+#'   in the order of `levels`;
+#' - anchors are an object keyed by level, so their order does not matter;
+#' - each example has all four fields, with `NA` or a missing `input`,
+#'   `output` or `why` written as `""`.
+#'
+#' The rubric's prompt text comes from a person, and a shared rubric from
+#' someone else. Printing a rubric shows its criterion and anchors in full,
+#' so read them before you use a rubric you were sent. This version does not
+#' yet connect a rubric to [hr_judge_config()].
+#'
+#' @param criterion What is judged, one non-blank string.
+#' @param levels The grades a judge may give, two or more distinct non-blank
+#'   strings. Whole numbers are allowed and stored as strings, so `5:1` gives
+#'   `"5"` to `"1"`. For an ordinal scale, list the best grade first.
+#' @param anchors `NULL`, or a description for each level: a named character
+#'   vector or a named list of strings, one per level. A level without one is
+#'   refused. An anchor for a name that is not a level is dropped with a
+#'   warning of class `hr_rubric_anchor_dropped`.
+#' @param scale `"nominal"` (the grades have no order) or `"ordinal"` (they
+#'   are ranked, best first).
+#' @param pass_levels The grades that count as a pass, a subset of `levels`
+#'   with at least one grade left out; the first level by default. On an
+#'   ordinal scale they must be the best grades: with `levels = 5:1`,
+#'   `pass_levels = c(5, 4)` makes a 4 a pass.
+#' @param examples `NULL`, or a data frame of worked examples with columns
+#'   `grade` (a level) and any of `input`, `output` and `why`. A missing
+#'   column or `NA` is `""`. Any other column is refused.
+#' @param id,version,author,notes `NULL`, or one string each describing the
+#'   rubric: a short name, a version label (a whole number is stored as a
+#'   string), who wrote it and anything else. None of them is in
+#'   `rubric_sha256`.
+#' @param ... Not used. Any other argument is refused with class
+#'   `hr_bad_rubric`; `criteria` is reserved for rubrics with more than one
+#'   criterion, which this version does not support.
+#' @param x An `hr_rubric`.
+#' @param pretty For `as_json()`, `TRUE` to indent the text; `FALSE` gives
+#'   the canonical text the file holds, without its final newline.
+#' @return `hr_rubric()` returns an object of class `hr_rubric`: a list of
+#'   `criterion`, `reference`, `scale`, `levels`, `pass_levels`, `anchors`
+#'   (a named character vector in level order, empty when none), `examples`
+#'   (a data frame with columns `input`, `output`, `grade` and `why`, with no
+#'   rows when none), `id`, `version`, `author`, `notes`, `created_utc` (when
+#'   it was made, UTC), `rubric_sha256`, `validations` (validation records
+#'   carried for sharing, a list, empty here) and `extra` (fields of your own
+#'   from a file, or `NULL`). `as_json()` returns the file's JSON as a
+#'   `json`-classed string. `print()` returns `x` invisibly.
+#' @section Errors:
+#' A rubric that breaks a rule above is refused with class `hr_bad_rubric`.
+#' @seealso [hr_rubric_save()], [hr_judge_config()]
+#' @family judges
+#' @export
+#' @examples
+#' r <- hr_rubric("Does the response give the reference's answer?",
+#'                anchors = c(pass = "States the same figure as the reference.",
+#'                            fail = "States another figure, or none."),
+#'                id = "faithful-answer", version = 1)
+#' r
+#' r$rubric_sha256
+#'
+#' # Outer whitespace and anchor order do not change the hash.
+#' same <- hr_rubric("  Does the response give the reference's answer?\n",
+#'                   anchors = c(fail = "States another figure, or none.",
+#'                               pass = "States the same figure as the reference."))
+#' identical(same$rubric_sha256, r$rubric_sha256)
+#'
+#' # A five-point scale where a 4 or a 5 passes.
+#' hr_rubric("How well does the summary keep the source's findings?",
+#'           levels = 5:1, scale = "ordinal", pass_levels = c(5, 4))
+hr_rubric <- function(criterion, levels = c("pass", "fail"), anchors = NULL,
+                      scale = c("nominal", "ordinal"), pass_levels = levels[1],
+                      examples = NULL, id = NULL, version = NULL, author = NULL,
+                      notes = NULL, ...) {
+  dots <- list(...)
+  if (length(dots)) {
+    nms <- names(dots) %||% rep("", length(dots))
+    if ("criteria" %in% nms) rubric_refuse_criteria()
+    nms[!nzchar(nms)] <- "(unnamed)"
+    rubric_refuse(sprintf("hr_rubric() has no argument %s.",
+                          paste0("`", nms, "`", collapse = ", ")))
+  }
+  if (missing(criterion)) rubric_refuse("Give `criterion`, what the judge grades.")
+  if (identical(scale, c("nominal", "ordinal"))) scale <- "nominal"
+  rubric_build(criterion = criterion, levels = levels, anchors = anchors, scale = scale,
+               pass_levels = pass_levels, examples = examples, id = id, version = version,
+               author = author, notes = notes, created_utc = rubric_now())
+}
+
+#' Build and check a rubric from its parts: what hr_rubric() and
+#' hr_rubric_read() share.
+#' @noRd
+rubric_build <- function(criterion, levels, anchors, scale, pass_levels, examples,
+                         id = NULL, version = NULL, author = NULL, notes = NULL,
+                         created_utc = NULL, validations = list(), extra = NULL,
+                         reference = "required") {
+  if (!identical(reference, "required")) {
+    rubric_refuse(paste("`reference` must be \"required\": this version grades a response",
+                        "against a reference answer only."))
+  }
+  criterion <- rubric_text(criterion, "criterion")
+  if (!is.character(scale) || length(scale) != 1L || is.na(scale) ||
+      !scale %in% c("nominal", "ordinal")) {
+    rubric_refuse("`scale` must be \"nominal\" or \"ordinal\".")
+  }
+  levels <- rubric_labels(levels, "levels")
+  if (length(levels) < 2L) rubric_refuse("`levels` must hold two grades or more.")
+  if (anyDuplicated(levels)) {
+    rubric_refuse(sprintf("`levels` holds \"%s\" twice.", levels[anyDuplicated(levels)]))
+  }
+  pass_levels <- rubric_labels(pass_levels, "pass_levels")
+  if (!length(pass_levels)) rubric_refuse("`pass_levels` must name at least one level.")
+  odd <- setdiff(pass_levels, levels)
+  if (length(odd)) {
+    rubric_refuse(sprintf("`pass_levels` must be levels; %s is not.",
+                          paste0("\"", odd, "\"", collapse = ", ")))
+  }
+  pass_levels <- levels[levels %in% pass_levels]
+  if (length(pass_levels) == length(levels)) {
+    rubric_refuse("`pass_levels` must leave out at least one level, or every grade passes.")
+  }
+  if (scale == "ordinal" && !identical(pass_levels, levels[seq_along(pass_levels)])) {
+    rubric_refuse(paste("On an ordinal scale the pass levels must be the best grades, listed",
+                        "first in `levels`. List the levels best first."))
+  }
+  anchors <- rubric_anchors(anchors, levels)
+  examples <- rubric_examples(examples, levels)
+  validations <- rubric_validations(validations)
+  if (!is.null(extra) && (!is.list(extra) || is.null(names(extra)))) {
+    rubric_refuse("`extra` must be a named list, a JSON object in the file.")
+  }
+  x <- list(criterion = criterion, reference = "required", scale = scale, levels = levels,
+            pass_levels = pass_levels, anchors = anchors, examples = examples,
+            id = rubric_note(id, "id"), version = rubric_note(version, "version", number = TRUE),
+            author = rubric_note(author, "author"), notes = rubric_note(notes, "notes"),
+            created_utc = rubric_note(created_utc, "created_utc"),
+            rubric_sha256 = NA_character_, validations = validations, extra = extra)
+  x$rubric_sha256 <- canonical_sha256(rubric_block(x))
+  structure(x, class = "hr_rubric")
+}
+
+#' The rubric block as canonical JSON writes it: the part `rubric_sha256`
+#' covers.
+#' @noRd
+rubric_block <- function(x) {
+  anchors <- as.list(x$anchors)
+  if (!length(anchors)) anchors <- stats::setNames(list(), character(0))
+  ex <- x$examples
+  examples <- lapply(seq_len(nrow(ex)), function(i) {
+    list(input = ex$input[i], output = ex$output[i], grade = ex$grade[i], why = ex$why[i])
+  })
+  list(criterion = x$criterion, reference = x$reference, scale = x$scale,
+       levels = I(x$levels), pass_levels = I(x$pass_levels), anchors = anchors,
+       examples = examples)
+}
+
+#' The file body of a rubric: every field but the envelope's own and
+#' `rubric_sha256`, which envelope_make() adds.
+#' @noRd
+rubric_body <- function(x) {
+  body <- list(id = x$id, version = x$version, author = x$author,
+               created_utc = x$created_utc, notes = x$notes, rubric = rubric_block(x),
+               validations = unname(x$validations))
+  body <- body[!vapply(body, is.null, logical(1))]
+  if (!is.null(x$extra)) body$extra <- x$extra
+  body
+}
+
+#' A rubric, checked: built by hr_rubric() or hr_rubric_read() and unchanged
+#' since.
+#' @noRd
+check_rubric <- function(x, arg = "rubric") {
+  if (!inherits(x, "hr_rubric") || !is.character(x$rubric_sha256)) {
+    rubric_refuse(sprintf("`%s` must come from hr_rubric() or hr_rubric_read().", arg))
+  }
+  again <- rubric_build(criterion = x$criterion, levels = x$levels, anchors = x$anchors,
+                        scale = x$scale, pass_levels = x$pass_levels, examples = x$examples,
+                        id = x$id, version = x$version, author = x$author, notes = x$notes,
+                        created_utc = x$created_utc, validations = x$validations,
+                        extra = x$extra, reference = x$reference)
+  if (!identical(again$rubric_sha256, x$rubric_sha256)) {
+    gr_abort(sprintf(paste("`%s` was changed after it was built, so its `rubric_sha256` no",
+                           "longer describes it. Build it again with hr_rubric()."), arg),
+             class = "hr_rubric_hash_mismatch")
+  }
+  again
+}
+
+#' @noRd
+rubric_refuse <- function(msg, class = character(0), ...) {
+  stop(structure(class = c(class, "hr_bad_rubric", "gr_error", "error", "condition"),
+                 list(message = msg, call = NULL, ...)))
+}
+
+#' @noRd
+rubric_refuse_criteria <- function() {
+  rubric_refuse(paste("`criteria` is reserved for rubrics with more than one criterion,",
+                      "which this version does not support. Give one `criterion`."))
+}
+
+#' The time now, as the file writes it.
+#' @noRd
+rubric_now <- function() format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+
+#' Trim spaces, tabs and line ends at both ends, after CRLF becomes LF.
+#' @noRd
+rubric_trim <- function(x) {
+  x <- gsub("\r\n", "\n", enc2utf8(as.character(x)), fixed = TRUE)
+  mark_utf8(gsub("^[ \t\r\n]+|[ \t\r\n]+$", "", x, perl = TRUE))
+}
+
+#' One non-blank string, trimmed.
+#' @noRd
+rubric_text <- function(x, what) {
+  if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(rubric_trim(x))) {
+    rubric_refuse(sprintf("`%s` must be one non-blank string.", what))
+  }
+  rubric_trim(x)
+}
+
+#' Grade labels: a character vector, or whole numbers stored as strings.
+#' @noRd
+rubric_labels <- function(x, what) {
+  if (is.list(x) && !is.data.frame(x)) {
+    ok <- vapply(x, function(el) (is.character(el) || is.numeric(el)) && length(el) == 1L,
+                 logical(1))
+    if (!all(ok)) rubric_refuse(sprintf("`%s` must hold strings only.", what))
+    x <- unlist(x, use.names = FALSE)
+  }
+  if (is.numeric(x)) {
+    if (anyNA(x) || any(!is.finite(x)) || any(x != round(x))) {
+      rubric_refuse(sprintf("`%s` must be strings or whole numbers.", what))
+    }
+    x <- format(x, scientific = FALSE, trim = TRUE)
+  }
+  if (!is.character(x) || anyNA(x)) {
+    rubric_refuse(sprintf("`%s` must be strings or whole numbers, with none missing.", what))
+  }
+  x <- rubric_trim(unname(x))
+  if (!all(nzchar(x))) rubric_refuse(sprintf("`%s` must not hold a blank grade.", what))
+  x
+}
+
+#' Anchors as a named character vector in level order.
+#' @noRd
+rubric_anchors <- function(anchors, levels) {
+  if (is.null(anchors) || !length(anchors)) return(stats::setNames(character(0), character(0)))
+  if (is.list(anchors)) {
+    ok <- vapply(anchors, function(el) is.null(el) || (is.character(el) && length(el) == 1L),
+                 logical(1))
+    if (!all(ok)) rubric_refuse("Each anchor must be one string.")
+    anchors <- vapply(anchors, function(el) if (is.null(el)) NA_character_ else el,
+                      character(1))
+  }
+  nms <- names(anchors)
+  if (!is.character(anchors) || is.null(nms) || anyNA(nms) || !all(nzchar(nms))) {
+    rubric_refuse("`anchors` must be named by level: a description for each grade.")
+  }
+  nms <- rubric_trim(nms)
+  if (anyDuplicated(nms)) {
+    rubric_refuse(sprintf("`anchors` names the level \"%s\" twice.", nms[anyDuplicated(nms)]))
+  }
+  dropped <- setdiff(nms, levels)
+  if (length(dropped)) {
+    msg <- sprintf("Dropped the anchors for %s, which %s not among the levels.",
+                   paste0("\"", dropped, "\"", collapse = ", "),
+                   if (length(dropped) == 1L) "is" else "are")
+    warning(structure(class = c("hr_rubric_anchor_dropped", "gr_warning", "warning", "condition"),
+                      list(message = msg, call = NULL, dropped = dropped)))
+  }
+  txt <- ifelse(is.na(anchors), "", rubric_trim(ifelse(is.na(anchors), "", anchors)))
+  names(txt) <- nms
+  missing <- levels[!levels %in% nms[nzchar(txt)]]
+  if (length(missing)) {
+    rubric_refuse(sprintf(paste("Give an anchor for every level, or none. %s %s no",
+                                "description."),
+                          paste0("\"", missing, "\"", collapse = ", "),
+                          if (length(missing) == 1L) "has" else "have"))
+  }
+  stats::setNames(unname(txt[levels]), levels)
+}
+
+#' Examples as a data frame of four character columns.
+#' @noRd
+rubric_examples <- function(examples, levels) {
+  empty <- data.frame(input = character(0), output = character(0), grade = character(0),
+                      why = character(0), stringsAsFactors = FALSE)
+  if (is.null(examples)) return(empty)
+  if (!is.data.frame(examples)) {
+    rubric_refuse("`examples` must be a data frame with a `grade` column, or NULL.")
+  }
+  odd <- setdiff(names(examples), .hr_rubric_example_fields)
+  if ("criteria" %in% odd) rubric_refuse_criteria()
+  if (length(odd)) {
+    rubric_refuse(sprintf("`examples` has columns a rubric does not define: %s.",
+                          paste0("`", odd, "`", collapse = ", ")))
+  }
+  if (!"grade" %in% names(examples)) rubric_refuse("`examples` needs a `grade` column.")
+  if (!nrow(examples)) return(empty)
+  col <- function(nm) {
+    v <- examples[[nm]]
+    if (is.null(v)) return(rep("", nrow(examples)))
+    if (is.factor(v)) v <- as.character(v)
+    if (!is.atomic(v) || !(is.character(v) || is.numeric(v) || all(is.na(v)))) {
+      rubric_refuse(sprintf("The `%s` column of `examples` must hold text.", nm))
+    }
+    v <- if (is.numeric(v)) ifelse(is.na(v), NA_character_,
+                                   format(v, scientific = FALSE, trim = TRUE)) else as.character(v)
+    ifelse(is.na(v), "", rubric_trim(ifelse(is.na(v), "", v)))
+  }
+  out <- data.frame(input = col("input"), output = col("output"), grade = col("grade"),
+                    why = col("why"), stringsAsFactors = FALSE)
+  bad <- which(!out$grade %in% levels)
+  if (length(bad)) {
+    rubric_refuse(sprintf("Example %d has the grade \"%s\", which is not a level.", bad[1],
+                          out$grade[bad[1]]))
+  }
+  rownames(out) <- NULL
+  out
+}
+
+#' Validation records carried for sharing: a list of JSON objects, kept as
+#' read. They are not part of `rubric_sha256`.
+#' @noRd
+rubric_validations <- function(v) {
+  if (is.null(v)) return(list())
+  if (!is.list(v) || !is.null(names(v))) {
+    rubric_refuse("`validations` must be an array of validation records.")
+  }
+  ok <- vapply(v, function(el) is.list(el) && !is.null(names(el)), logical(1))
+  if (!all(ok)) rubric_refuse("Each entry of `validations` must be a JSON object.")
+  v
+}
+
+#' One optional descriptive string, trimmed; `NULL` when absent.
+#' @noRd
+rubric_note <- function(x, what, number = FALSE) {
+  if (is.null(x)) return(NULL)
+  if (number && is.numeric(x) && length(x) == 1L && !is.na(x) && is.finite(x) && x == round(x)) {
+    x <- format(x, scientific = FALSE, trim = TRUE)
+  }
+  if (!is.character(x) || length(x) != 1L || is.na(x)) {
+    rubric_refuse(sprintf("`%s` must be one string, or NULL.", what))
+  }
+  rubric_trim(x)
+}
+
+#' @rdname hr_rubric
+#' @export
+print.hr_rubric <- function(x, ...) {
+  label <- paste(c(x$id, if (!is.null(x$version)) paste("version", x$version)), collapse = " ")
+  cat(sprintf("<hr_rubric %s>%s %s scale, reference required\n", substr(x$rubric_sha256, 1, 12),
+              if (nzchar(label)) paste0(" ", label, ",") else "", x$scale))
+  cat(sprintf("  criterion: %s\n", x$criterion))
+  cat(sprintf("  levels: %s (pass: %s)\n", paste(x$levels, collapse = ", "),
+              paste(x$pass_levels, collapse = ", ")))
+  if (length(x$anchors)) {
+    cat("  anchors:\n")
+    for (lv in names(x$anchors)) cat(sprintf("    %s: %s\n", lv, x$anchors[[lv]]))
+  }
+  cat(sprintf("  examples: %d\n", nrow(x$examples)))
+  if (!is.null(x$author)) cat(sprintf("  author: %s\n", x$author))
+  if (!is.null(x$notes)) cat(sprintf("  notes: %s\n", x$notes))
+  n_val <- length(x$validations)
+  cat(sprintf("  validations: %d carried, not checked here\n", n_val))
+  invisible(x)
+}
+
+#' @rdname hr_rubric
+#' @export
+as_json.hr_rubric <- function(x, pretty = TRUE, ...) {
+  x <- check_rubric(x, "x")
+  env <- envelope_make(.hr_rubric_format, .hr_rubric_schema_version, rubric_body(x),
+                       sha256_field = "rubric_sha256", sha256_of = function(obj) obj[["rubric"]])
+  txt <- canonical_json(env)
+  if (isTRUE(pretty)) {
+    # prettify() spreads an empty array or object over lines; a raw line end
+    # cannot occur inside a JSON string, so this touches no text.
+    txt <- as.character(jsonlite::prettify(txt, indent = 2))
+    txt <- mark_utf8(gsub("\\{\n\\s*\\}", "{}", gsub("\\[\n\\s*\\]", "[]", txt)))
+  }
+  structure(txt, class = "json")
+}
+
+#' Save a rubric as a file, and read one back
+#'
+#' `hr_rubric_save()` writes an [hr_rubric()] as a `"harnessr-rubric"` file:
+#' one JSON object in canonical form (keys sorted, no spaces outside strings)
+#' with a final newline, UTF-8 without a byte order mark. The file is written
+#' under a temporary name and then renamed, so a reader never sees half a
+#' file. Saving a rubric read from a file gives the same bytes again.
+#'
+#' `hr_rubric_read()` reads such a file, or the same JSON as text. It parses
+#' the JSON as plain data and nothing else: it runs no code, follows no path
+#' written in the file and fetches nothing. It rebuilds the rubric with the
+#' rules of [hr_rubric()], computes `rubric_sha256` again and compares it
+#' with the stored one.
+#'
+#' The file holds `format`, `hr_schema_version` (1), `harnessr` (the version
+#' that wrote it), the optional `id`, `version`, `author`, `created_utc` and
+#' `notes`, the `rubric` block, `rubric_sha256` and `validations`, an array of
+#' validation records carried for sharing. A record says which judge
+#' configuration it was made for; this version keeps the records as read and
+#' does not check them. Fields of your own go under a top-level `extra`
+#' object, which is kept as read. `vignette("evaluate")`, section "Rubrics",
+#' shows a file and a test vector.
+#'
+#' @param rubric An `hr_rubric`.
+#' @param path Where to write the file.
+#' @param x A path to a rubric file, or its JSON as one string.
+#' @return `hr_rubric_save()` returns `path`, invisibly. `hr_rubric_read()`
+#'   returns an `hr_rubric`.
+#' @section Errors:
+#' `hr_rubric_read()` refuses, each with an error class:
+#'
+#' - a file over 5 MB, an R serialisation, a URL, text that is not UTF-8
+#'   JSON, another format's file, or an `hr_schema_version` newer than 1,
+#'   with the classes `vignette("runs")` lists under "Files harnessr writes";
+#' - a field outside `extra` that the format does not define, at the top
+#'   level, in the rubric block or in an example, with `hr_bad_rubric` (and
+#'   `hr_file_unknown_field`); a field named `criteria` is reserved and
+#'   refused;
+#' - a rubric that breaks a rule of [hr_rubric()], with `hr_bad_rubric`;
+#' - a stored `rubric_sha256` that is missing or not 64 lowercase hex
+#'   digits, with `hr_file_invalid`;
+#' - a stored `rubric_sha256` that differs from the one computed again, with
+#'   `hr_rubric_hash_mismatch` (and `hr_file_corrupt`).
+#'
+#' `hr_rubric_save()` refuses a rubric changed after it was built, with
+#' `hr_rubric_hash_mismatch`.
+#' @seealso [hr_rubric()]
+#' @family judges
+#' @export
+#' @examples
+#' r <- hr_rubric("Does the response give the reference's answer?",
+#'                anchors = c(pass = "States the same figure as the reference.",
+#'                            fail = "States another figure, or none."),
+#'                id = "faithful-answer", author = "A. Person")
+#' path <- tempfile(fileext = ".json")
+#' hr_rubric_save(r, path)
+#' back <- hr_rubric_read(path)
+#' identical(back$rubric_sha256, r$rubric_sha256)
+#'
+#' # The same JSON as text reads alike.
+#' txt <- paste(readLines(path, encoding = "UTF-8"), collapse = "\n")
+#' identical(hr_rubric_read(txt)$rubric_sha256, r$rubric_sha256)
+#' unlink(path)
+hr_rubric_save <- function(rubric, path) {
+  rubric <- check_rubric(rubric)
+  if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path)) {
+    gr_abort("`path` must be one file path.", class = "gr_bad_setting")
+  }
+  envelope_write(path, .hr_rubric_format, .hr_rubric_schema_version, rubric_body(rubric),
+                 sha256_field = "rubric_sha256", sha256_of = function(obj) obj[["rubric"]])
+}
+
+#' @rdname hr_rubric_save
+#' @export
+hr_rubric_read <- function(x) {
+  obj <- tryCatch(
+    envelope_read(x, .hr_rubric_format, .hr_rubric_schema_version,
+                  known = .hr_rubric_file_fields),
+    hr_file_unknown_field = function(e) {
+      if ("criteria" %in% e$fields) rubric_refuse_criteria()
+      rubric_refuse(conditionMessage(e), class = c("hr_file_unknown_field", "hr_file_error"),
+                    fields = e$fields)
+    })
+  stored <- obj[["rubric_sha256"]]
+  if (!is.character(stored) || length(stored) != 1L || !grepl("^[0-9a-f]{64}$", stored)) {
+    file_refuse("`rubric_sha256` must be 64 lowercase hex digits.", "hr_file_invalid")
+  }
+  block <- obj[["rubric"]]
+  if (!is.list(block) || is.null(names(block))) {
+    rubric_refuse("The file's `rubric` must be a JSON object.")
+  }
+  rubric_known(names(block), .hr_rubric_block_fields, "the rubric block")
+  need <- setdiff(c("criterion", "reference", "scale", "levels", "pass_levels"), names(block))
+  if (length(need)) {
+    rubric_refuse(sprintf("The rubric block lacks %s.", paste0("`", need, "`", collapse = ", ")))
+  }
+  r <- rubric_build(criterion = rubric_scalar(block$criterion, "criterion"),
+                    levels = rubric_array(block$levels, "levels"),
+                    anchors = rubric_anchor_object(block$anchors),
+                    scale = rubric_scalar(block$scale, "scale"),
+                    pass_levels = rubric_array(block$pass_levels, "pass_levels"),
+                    examples = rubric_example_array(block$examples),
+                    id = rubric_scalar(obj$id, "id", optional = TRUE),
+                    version = rubric_scalar(obj$version, "version", optional = TRUE),
+                    author = rubric_scalar(obj$author, "author", optional = TRUE),
+                    notes = rubric_scalar(obj$notes, "notes", optional = TRUE),
+                    created_utc = rubric_scalar(obj$created_utc, "created_utc", optional = TRUE),
+                    validations = obj$validations %||% list(),
+                    extra = obj$extra,
+                    reference = rubric_scalar(block$reference, "reference"))
+  if (!identical(r$rubric_sha256, stored)) {
+    file_refuse(paste("The file's rubric does not match its `rubric_sha256`: it was changed",
+                      "or damaged, or written by a program that hashes it another way."),
+                c("hr_rubric_hash_mismatch", "hr_file_corrupt"),
+                stored = stored, computed = r$rubric_sha256)
+  }
+  r
+}
+
+#' Refuse field names a part of the file does not define.
+#' @noRd
+rubric_known <- function(nms, known, where) {
+  if ("criteria" %in% nms) rubric_refuse_criteria()
+  odd <- setdiff(nms, known)
+  if (length(odd)) {
+    rubric_refuse(sprintf("%s has fields the format does not define: %s. Put your own fields under the top-level `extra`.",
+                          where, paste0("`", odd, "`", collapse = ", ")),
+                  class = c("hr_file_unknown_field", "hr_file_error"), fields = odd)
+  }
+}
+
+#' One JSON string from the file; `NULL` for an absent or null optional field.
+#' @noRd
+rubric_scalar <- function(v, what, optional = FALSE) {
+  if (is.null(v) && optional) return(NULL)
+  if (what == "version" && is.numeric(v) && length(v) == 1L) return(v)
+  if (!is.character(v) || length(v) != 1L) {
+    rubric_refuse(sprintf("`%s` must be one string.", what))
+  }
+  v
+}
+
+#' A JSON array of strings from the file.
+#' @noRd
+rubric_array <- function(v, what) {
+  if (!is.list(v) || !is.null(names(v)) ||
+      !all(vapply(v, function(el) is.character(el) && length(el) == 1L, logical(1)))) {
+    rubric_refuse(sprintf("`%s` must be an array of strings.", what))
+  }
+  vapply(v, identity, character(1))
+}
+
+#' The anchors object from the file.
+#' @noRd
+rubric_anchor_object <- function(v) {
+  if (is.null(v)) return(NULL)
+  if (!is.list(v) || (length(v) && is.null(names(v)))) {
+    rubric_refuse("`anchors` must be a JSON object of strings, keyed by level.")
+  }
+  if (!length(v)) return(NULL)
+  ok <- vapply(v, function(el) is.character(el) && length(el) == 1L, logical(1))
+  if (!all(ok)) rubric_refuse("Each anchor must be one string.")
+  vapply(v, identity, character(1))
+}
+
+#' The examples array from the file, as a data frame.
+#' @noRd
+rubric_example_array <- function(v) {
+  if (is.null(v)) return(NULL)
+  if (!is.list(v) || !is.null(names(v))) rubric_refuse("`examples` must be an array of objects.")
+  if (!length(v)) return(NULL)
+  rows <- lapply(seq_along(v), function(i) {
+    el <- v[[i]]
+    if (!is.list(el) || (length(el) && is.null(names(el)))) {
+      rubric_refuse(sprintf("Example %d must be a JSON object.", i))
+    }
+    rubric_known(names(el), .hr_rubric_example_fields, sprintf("Example %d", i))
+    vals <- vapply(.hr_rubric_example_fields, function(f) {
+      x <- el[[f]]
+      if (is.null(x)) return(NA_character_)
+      if (!is.character(x) || length(x) != 1L) {
+        rubric_refuse(sprintf("The `%s` of example %d must be one string.", f, i))
+      }
+      x
+    }, character(1))
+    vals
+  })
+  m <- do.call(rbind, rows)
+  as.data.frame(m, stringsAsFactors = FALSE)
+}
