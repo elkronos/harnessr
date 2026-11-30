@@ -23,9 +23,9 @@ question.
 Steps and chains are part of the core. Most examples below chain the document
 layer's stages over the example report, because a short document makes each
 step's input and output easy to see. The draft, check and revise chain near
-the end reads no document. A step makes its requests through its `ctx`, so the trace, the
-limits and the cache apply to them as to any call (`vignette("core")` and
-`vignette("runs")`).
+the end reads no document. A step makes its requests through its `ctx`, so
+the trace, the limits and the cache apply to them as to any call
+(`vignette("core")` and `vignette("runs")`).
 
 `hr_chain()` passes each step's output to the next step. A step's settings
 come from its schema and reach it as `ctx$step_params`. No step that is not
