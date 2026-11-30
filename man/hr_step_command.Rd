@@ -130,8 +130,10 @@ Hiding goes by name and by value, so it misses a credential named another
 way, such as \code{STRIPE_SECRET_KEY} or a \code{DATABASE_URL} that holds a
 password; add a pattern to \code{command_hide_env} for it. A variable that
 names a file, such as \code{DB_PASSWORD_FILE}, stays visible, and the program
-can read the file. Files under \code{HOME} stay readable unless
-\code{command_temp_home = TRUE}.
+can read the file. \code{command_temp_home = TRUE} points \code{HOME} at an empty
+folder, so a program that looks in \code{~} for configuration or logins finds
+nothing, but it can still read the files under your real home by their
+full path.
 
 With \code{hr_options(mask_secrets = TRUE)} the \code{stdout} and \code{stderr} kept in
 the result have key-shaped strings replaced with \verb{<masked>}, and the step

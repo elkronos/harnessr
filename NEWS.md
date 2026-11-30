@@ -328,12 +328,14 @@
   `parse = "exit"` it quits with status 0, and under `parse = "testthat"` it
   prints a fake summary line and quits before any test, even with
   `stop_on_failure = TRUE`. A result reported from the process that loaded
-  model code is advisory against a deliberate forger, held or not, and the
-  section lists the partial guards and what each misses.
+  model code is advisory against a deliberate forger, held or not. The
+  section names the two options that narrow the gap and what each misses,
+  and the two that do not stop a forger.
   `vignette("compose")` adds a static pre-check and a result-file example.
   The guides and `?hr_step_command` now say which variables are hidden and
   what hiding misses (`STRIPE_SECRET_KEY`, a `DATABASE_URL` with a password,
-  files under `HOME` unless `command_temp_home = TRUE`), and that hiding and
+  files under your real home, which `command_temp_home = TRUE` hides from a
+  lookup through `~` but leaves readable by full path), and that hiding and
   masking are not a security boundary. The coding example in
   `vignette("compose")` is now "A draft, check and revise chain", since it
   runs one revise pass, and the guide says its comparison with the first

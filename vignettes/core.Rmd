@@ -736,8 +736,10 @@ the program. `STRIPE_SECRET_KEY` ends in `_KEY`, not `_API_KEY`, and a
 `DATABASE_URL` that holds a password matches no rule; add patterns such as
 `"_SECRET_KEY$"` or `"^DATABASE_URL$"` to `command_hide_env` for those. A
 variable that names a file, such as `DB_PASSWORD_FILE`, stays visible, and the
-program can read the file. Files under `HOME` stay readable unless
-`command_temp_home = TRUE`, and files elsewhere stay readable.
+program can read the file. `command_temp_home = TRUE` points `HOME` at an
+empty folder, so a program that looks in `~` for configuration or logins finds
+nothing. It still runs with your permissions and can read the files under your
+real home, and any other file you can read, by their full path.
 
 Output can still echo a key that a program read from a file, and an HTTP error
 body can echo the key that was sent. `hr_options(mask_secrets = TRUE)` replaces

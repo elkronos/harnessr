@@ -140,8 +140,10 @@
 #' way, such as `STRIPE_SECRET_KEY` or a `DATABASE_URL` that holds a
 #' password; add a pattern to `command_hide_env` for it. A variable that
 #' names a file, such as `DB_PASSWORD_FILE`, stays visible, and the program
-#' can read the file. Files under `HOME` stay readable unless
-#' `command_temp_home = TRUE`.
+#' can read the file. `command_temp_home = TRUE` points `HOME` at an empty
+#' folder, so a program that looks in `~` for configuration or logins finds
+#' nothing, but it can still read the files under your real home by their
+#' full path.
 #'
 #' With `hr_options(mask_secrets = TRUE)` the `stdout` and `stderr` kept in
 #' the result have key-shaped strings replaced with `<masked>`, and the step
