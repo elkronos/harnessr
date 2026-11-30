@@ -361,3 +361,49 @@ test_that("the reader reads paths, text and bytes alike, and drops a byte order 
   expect_identical(harnessr:::canonical_json(from_file), txt)
   expect_identical(Encoding(from_file$text), "UTF-8")
 })
+
+# ---------------------------------------------------------------------------
+# The guide's test vectors.
+# ---------------------------------------------------------------------------
+
+# The lines of vignettes/runs.Rmd from the source tree, or from the copy a
+# built package installs in doc/. An install without vignettes skips.
+runs_guide_lines <- function() {
+  path <- test_path("..", "..", "vignettes", "runs.Rmd")
+  if (!file.exists(path)) path <- system.file("doc", "runs.Rmd", package = "harnessr")
+  skip_if_not(nzchar(path) && file.exists(path), "runs.Rmd is not installed")
+  readLines(path, warn = FALSE, encoding = "UTF-8")
+}
+
+# Each vector under "### Test vectors": the ```r block, the ```json block and
+# the "SHA-256:" line, in order.
+guide_vectors <- function(lines) {
+  start <- grep("^### Test vectors\\s*$", lines)
+  expect_length(start, 1L)
+  ends <- grep("^##? ", lines)
+  end <- c(ends[ends > start], length(lines) + 1L)[1]
+  sec <- lines[seq(start + 1L, end - 1L)]
+  blocks <- function(lang) {
+    open <- which(sec == paste0("```", lang))
+    vapply(open, function(i) {
+      close <- which(sec == "```" & seq_along(sec) > i)[1]
+      paste(sec[seq(i + 1L, close - 1L)], collapse = "\n")
+    }, character(1))
+  }
+  sha <- sub("^SHA-256: `([0-9a-f]+)`\\s*$", "\\1", grep("^SHA-256: ", sec, value = TRUE))
+  list(input = blocks("r"), json = blocks("json"), sha256 = sha)
+}
+
+test_that("the test vectors in vignette('runs') equal the literals here", {
+  g <- guide_vectors(runs_guide_lines())
+  expect_identical(g$input, vapply(canonical_vectors, `[[`, "", "input"))
+  expect_identical(enc2utf8(g$json), vapply(canonical_vectors, `[[`, "", "json"))
+  expect_identical(g$sha256, vapply(canonical_vectors, `[[`, "", "sha256"))
+  # And each holds for the guide's own text.
+  for (i in seq_along(g$input)) {
+    x <- vector_input(list(input = g$input[i]))
+    if (is.null(x)) next
+    expect_identical(harnessr:::canonical_json(x), enc2utf8(g$json[i]))
+    expect_identical(harnessr:::sha256_hex(g$json[i]), g$sha256[i])
+  }
+})
