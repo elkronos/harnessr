@@ -32,3 +32,196 @@ test_that("string-rubric configurations keep their golden hashes and key parts",
   expect_identical(names(v$config), c("model", "mode", "rubric", "prompt", "schema", "orders",
                                       "aggregation", "positive"))
 })
+
+# The rubric from vignette("evaluate"), section "Rubrics".
+guide_rubric <- function(...) {
+  args <- utils::modifyList(list(
+    "Does the response give the reference's answer?",
+    anchors = c(pass = "States the same figure as the reference.",
+                fail = "States another figure, or none."),
+    examples = data.frame(input = "What was revenue in 2024?",
+                          output = "Revenue came to 45.2 million.",
+                          grade = "pass", why = "The figure matches."),
+    id = "faithful-answer", version = 1, author = "A. Person"), list(...))
+  do.call(hr_rubric, args)
+}
+
+# A five-point scale where a 5 or a 4 passes.
+five_point <- function() {
+  hr_rubric("How well does the summary keep the source's findings?",
+            levels = 5:1, scale = "ordinal", pass_levels = c("5", "4"),
+            anchors = c("5" = "Every finding, nothing added.", "4" = "Every main finding.",
+                        "3" = "Most findings.", "2" = "Few findings.", "1" = "None."))
+}
+
+# A mock judge that records each request and grades by `rule(user text)`.
+rubric_judge <- function(rule) {
+  log <- new.env()
+  log$sent <- list()
+  cl <- hr_mock_client(function(messages, params) {
+    log$sent[[length(log$sent) + 1L]] <- list(messages = messages, params = params)
+    sprintf('{"verdict": "%s", "reason": "checked"}', rule(messages[[2]]$content))
+  })
+  list(client = cl, log = log)
+}
+
+test_that("a rubric object is rendered, criterion then anchors then examples", {
+  cfg <- hr_judge_config("mock-model", guide_rubric(), mode = "grade")
+  expect_identical(cfg$rubric, paste(
+    "Does the response give the reference's answer?",
+    "",
+    "Grades:",
+    "- pass: States the same figure as the reference.",
+    "- fail: States another figure, or none.",
+    "",
+    "Example 1:",
+    "Input: What was revenue in 2024?",
+    "Output: Revenue came to 45.2 million.",
+    "Grade: pass",
+    "Why: The figure matches.", sep = "\n"))
+  # Anchors come in level order and an ordinal scale says which grade is best.
+  five <- hr_judge_config("mock-model", five_point(), mode = "grade")
+  expect_match(five$rubric, paste("Grades, best first:", "- 5: Every finding, nothing added.",
+                                  "- 4: Every main finding.", sep = "\n"), fixed = TRUE)
+  # Without anchors or examples the criterion stands alone.
+  bare <- hr_judge_config("mock-model", hr_rubric("Is the answer right?"), mode = "grade")
+  expect_identical(bare$rubric, "Is the answer right?")
+})
+
+test_that("select and pairwise judges refuse a rubric object", {
+  r <- guide_rubric()
+  for (m in c("select", "pairwise")) {
+    expect_error(hr_judge_config("mock-model", r, mode = m), class = "hr_rubric_mode")
+  }
+  expect_error(hr_judge_config("mock-model", r), class = "hr_rubric_mode")
+  expect_error(hr_judge(c("a", "b"), hr_mock_client(), rubric = r), class = "hr_rubric_mode")
+  # The pass levels decide what passes, so `positive` is refused beside them.
+  expect_error(hr_judge_config("mock-model", r, mode = "grade", positive = "pass"),
+               class = "gr_bad_setting")
+  # A rubric changed after it was built is refused.
+  bent <- r
+  bent$criterion <- "Is it right?"
+  expect_error(hr_judge_config("mock-model", bent, mode = "grade"),
+               class = "hr_rubric_hash_mismatch")
+})
+
+test_that("the key parts hold the rendered text, rubric_sha256 and the pass levels", {
+  r <- guide_rubric()
+  cfg <- hr_judge_config("mock-model", r, mode = "grade")
+  v <- hr_judge_validate(cfg, data.frame(judge = rep(c(TRUE, FALSE), each = 60),
+                                         human = rep(c(TRUE, FALSE), each = 60)), B = 0)
+  expect_identical(names(v$config), c("model", "mode", "rubric", "rubric_sha256",
+                                      "pass_levels", "prompt", "schema", "orders",
+                                      "aggregation", "positive"))
+  expect_identical(v$config$rubric_sha256, r$rubric_sha256)
+  expect_identical(v$config$pass_levels, "pass")
+  expect_null(v$config$positive)
+  # The rendered text as a string is another configuration.
+  expect_false(identical(hr_judge_config("mock-model", cfg$rubric, mode = "grade")$hash,
+                         cfg$hash))
+  # A new author or version leaves the configuration as it was.
+  expect_identical(hr_judge_config("mock-model", guide_rubric(author = "B. Person", version = 2),
+                                   mode = "grade")$hash, cfg$hash)
+})
+
+test_that("an anchor edit or a renderer change gives a new configuration hash", {
+  cfg <- hr_judge_config("mock-model", guide_rubric(), mode = "grade")
+  edited <- guide_rubric(anchors = c(pass = "States the same figure as the reference.",
+                                     fail = "States another figure."))
+  expect_false(identical(hr_judge_config("mock-model", edited, mode = "grade")$hash, cfg$hash))
+  render <- harnessr:::rubric_render
+  local_mocked_bindings(rubric_render = function(x) paste0(render(x), "\n"))
+  changed <- hr_judge_config("mock-model", guide_rubric(), mode = "grade")
+  expect_identical(changed$rubric_sha256, cfg$rubric_sha256)
+  expect_false(identical(changed$hash, cfg$hash))
+})
+
+test_that("a rubric judge is asked for the rubric's levels and answers with them", {
+  j <- rubric_judge(function(txt) "4")
+  cfg <- hr_judge_config("mock-model", five_point(), mode = "grade")
+  out <- hr_judge("The summary.", j$client, mode = "grade", reference = "The source.",
+                  model = "mock-model", rubric = five_point())
+  expect_identical(out$outcome, "answered")
+  expect_identical(out$value, "4")
+  expect_identical(out$config_hash, cfg$hash)
+  expect_length(j$log$sent, 2L)
+  for (s in j$log$sent) {
+    enum <- unlist(s$params$schema$properties$verdict$enum)
+    expect_identical(enum, c("5", "4", "3", "2", "1"))
+    expect_match(s$messages[[2]]$content, "Allowed grades: 5, 4, 3, 2, 1.", fixed = TRUE)
+    expect_match(s$messages[[2]]$content, cfg$rubric, fixed = TRUE)
+  }
+  # A verdict outside the levels fails as any disallowed verdict does.
+  odd <- hr_judge("The summary.", rubric_judge(function(txt) "pass")$client, mode = "grade",
+                  reference = "The source.", model = "mock-model", rubric = five_point())
+  expect_identical(odd$outcome, "failed")
+  expect_false(any(odd$verdicts$ok))
+})
+
+test_that("a schema of your own still wins, and the levels stay the only grades", {
+  schema <- list(type = "object",
+                 properties = list(verdict = list(type = "string",
+                                                  enum = list("pass", "fail", "unsure")),
+                                   reason = list(type = "string")))
+  cfg <- hr_judge_config("mock-model", guide_rubric(), mode = "grade", schema = schema)
+  expect_identical(cfg$grades, c("pass", "fail"))
+  j <- rubric_judge(function(txt) "unsure")
+  out <- hr_judge("x", j$client, mode = "grade", reference = "y", model = "mock-model",
+                  rubric = guide_rubric(), schema = schema)
+  expect_identical(j$log$sent[[1]]$params$schema, schema)
+  expect_identical(out$outcome, "failed")
+})
+
+test_that("the scorer passes a verdict in pass_levels: a 4 of five is right, a 3 is not", {
+  cfg <- hr_judge_config("mock-model", five_point(), mode = "grade")
+  v <- hr_judge_validate(cfg, data.frame(judge = rep(c(TRUE, FALSE), each = 60),
+                                         human = rep(c(TRUE, FALSE), each = 60)), B = 0)
+  expect_true(hr_judge_valid(v, cfg))
+  grade <- function(g) {
+    hr_scorer_judge(cfg, v, rubric_judge(function(txt) g)$client)$fn("q", "an answer", "ref")
+  }
+  four <- grade("4")
+  expect_true(four$correct)
+  expect_identical(four$outcome, "4")
+  three <- grade("3")
+  expect_false(three$correct)
+  expect_identical(three$failure_kind, "wrong")
+  expect_true(grade("5")$correct)
+  bad <- grade("six")
+  expect_false(bad$correct)
+  expect_identical(bad$outcome, "judge_failed")
+})
+
+test_that("hr_judge_valid voids a record when the rubric changes", {
+  cfg <- hr_judge_config("mock-model", guide_rubric(), mode = "grade")
+  v <- hr_judge_validate(cfg, data.frame(judge = rep(c(TRUE, FALSE), each = 60),
+                                         human = rep(c(TRUE, FALSE), each = 60)), B = 0)
+  expect_true(hr_judge_valid(v, cfg))
+  edited <- guide_rubric(anchors = c(pass = "States the same figure as the reference.",
+                                     fail = "States another figure."))
+  ok <- hr_judge_valid(v, hr_judge_config("mock-model", edited, mode = "grade"))
+  expect_false(ok)
+  expect_match(attr(ok, "reason"), "rubric, rubric_sha256")
+  # A record made with the string rubric does not hold for the rubric object.
+  s <- hr_judge_config("mock-model", guide_rubric()$criterion, mode = "grade")
+  vs <- hr_judge_validate(s, data.frame(judge = rep(c(TRUE, FALSE), each = 60),
+                                        human = rep(c(TRUE, FALSE), each = 60)), B = 0)
+  expect_false(hr_judge_valid(vs, cfg))
+  expect_error(hr_scorer_judge(cfg, vs, hr_mock_client()), class = "hr_judge_unvalidated")
+})
+
+test_that("print names the rubric and its hash", {
+  r <- guide_rubric()
+  out <- capture.output(print(hr_judge_config("mock-model", r, mode = "grade")))
+  expect_match(out, "grades: pass, fail (pass: pass)", fixed = TRUE, all = FALSE)
+  expect_match(out, sprintf("rubric: faithful-answer, rubric_sha256 %s",
+                            substr(r$rubric_sha256, 1, 12)), fixed = TRUE, all = FALSE)
+  out5 <- capture.output(print(hr_judge_config("mock-model", five_point(), mode = "grade")))
+  expect_match(out5, "grades: 5, 4, 3, 2, 1 (pass: 5, 4)", fixed = TRUE, all = FALSE)
+  expect_match(out5, "rubric: How well does the summary keep the source's ..., rubric_sha256",
+               fixed = TRUE, all = FALSE)
+  long <- hr_rubric("One two three four five six seven eight nine ten.")
+  outl <- capture.output(print(hr_judge_config("mock-model", long, mode = "grade")))
+  expect_match(outl, "rubric: One two three four five six seven eight ..., rubric_sha256",
+               fixed = TRUE, all = FALSE)
+})

@@ -19,7 +19,8 @@ hr_judge_config(
 \arguments{
 \item{model}{The judge's model, one string.}
 
-\item{rubric}{What the judge is to decide, in words, one string.}
+\item{rubric}{What the judge is to decide: one string in words, or, for
+mode \code{"grade"}, an \code{\link[=hr_rubric]{hr_rubric()}}.}
 
 \item{mode}{\code{"select"} (choose one of several candidates), \code{"grade"}
 (grade one response against a reference) or \code{"pairwise"} (A, B or a tie).}
@@ -39,9 +40,12 @@ other modes.}
 }
 \value{
 An object of class \code{hr_judge_config}: a list of \code{model}, \code{mode},
-\code{rubric}, \code{prompt} (the package's instructions for the mode), \code{schema},
-\code{orders}, \code{aggregation}, \code{positive}, \code{grades} and \code{hash} (SHA-256 of the
-others).
+\code{rubric} (the text the judge reads), \code{prompt} (the package's
+instructions for the mode), \code{schema}, \code{orders}, \code{aggregation},
+\code{positive}, \code{grades} and \code{hash} (SHA-256 of the others). With a rubric
+object, \code{positive} is \code{NULL} and the list also holds \code{rubric_sha256}
+and \code{pass_levels}, both in the hash, and \code{rubric_object}, the
+\code{\link[=hr_rubric]{hr_rubric()}} itself.
 }
 \description{
 Everything that decides what a judge answers, held in one object with a
@@ -66,6 +70,49 @@ the verdict is a candidate's letter, for \code{"pairwise"} \code{"A"}, \code{"B"
 \code{schema} gives others as the \code{enum} of its \code{verdict} property. A \code{schema}
 of your own must be an object schema with a string \code{verdict} property.
 }
+\section{Rubric objects}{
+
+\code{rubric} may be an \code{\link[=hr_rubric]{hr_rubric()}} instead of a string, in mode \code{"grade"}
+only; \code{"select"} and \code{"pairwise"} give no grade and refuse one with an
+error of class \code{hr_rubric_mode}. The judge reads the rubric as text the
+package renders from it in a fixed layout: the criterion, then the
+anchors in level order (under \verb{Grades:}, or \verb{Grades, best first:} on an
+ordinal scale), then each example with its input, output, grade and why.
+Empty example fields are left out, and so are the anchor and example
+blocks when the rubric has none. The rubric from \code{vignette("evaluate")},
+section "Rubrics", reads:
+
+\if{html}{\out{<div class="sourceCode">}}\preformatted{Does the response give the reference's answer?
+
+Grades:
+- pass: States the same figure as the reference.
+- fail: States another figure, or none.
+
+Example 1:
+Input: What was revenue in 2024?
+Output: Revenue came to 45.2 million.
+Grade: pass
+Why: The figure matches.
+}\if{html}{\out{</div>}}
+
+The rubric's levels are the allowed grades, and the reply schema's
+\code{verdict} enum is those levels. A \code{schema} of your own is sent instead,
+but a verdict outside the levels still makes the judgement \code{"failed"}, as
+any verdict outside the allowed grades does. A grade counts as positive
+when it is one of the rubric's \code{pass_levels}, so leave \code{positive} \code{NULL}.
+
+The hash covers the rendered text, the rubric's \code{rubric_sha256} and its
+pass levels. An edited anchor, or a new version of harnessr that renders
+rubrics differently, gives a new hash, and \code{\link[=hr_judge_valid]{hr_judge_valid()}} then voids
+the records made with the old one. A new author or version label on the
+rubric leaves the hash as it was. A configuration with a string rubric
+has the same hash as before rubric objects existed.
+
+A rubric read from a file with \code{\link[=hr_rubric_read]{hr_rubric_read()}} becomes prompt text
+your judge reads, written by whoever wrote the file. Print the rubric and
+read its criterion, anchors and examples before you use it.
+}
+
 \examples{
 cfg <- hr_judge_config("mock-model", "Is the response's answer the reference's?",
                        mode = "grade")
@@ -73,6 +120,17 @@ cfg
 # Another rubric is another configuration.
 other <- hr_judge_config("mock-model", "Is the response fully correct?", mode = "grade")
 identical(cfg$hash, other$hash)
+
+# A rubric object: a five-point scale where a 5 or a 4 passes.
+r <- hr_rubric("How well does the summary keep the source's findings?",
+               levels = 5:1, scale = "ordinal", pass_levels = c(5, 4),
+               anchors = c("5" = "Every finding, nothing added.",
+                           "4" = "Every main finding.", "3" = "Most findings.",
+                           "2" = "Few findings.", "1" = "None."))
+graded <- hr_judge_config("mock-model", r, mode = "grade")
+graded
+cat(graded$rubric)
+try(hr_judge_config("mock-model", r, mode = "select"))
 }
 \seealso{
 \code{\link[=hr_judge]{hr_judge()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_scorer_judge]{hr_scorer_judge()}}

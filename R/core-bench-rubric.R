@@ -54,8 +54,9 @@
 #' someone else. Printing a rubric shows its criterion, anchors and examples
 #' in full, with control characters and the marks that reorder text written
 #' as visible escape codes, so a terminal cannot hide any of it. Print a
-#' rubric you were sent and read all three before you use it. This version
-#' does not yet connect a rubric to [hr_judge_config()].
+#' rubric you were sent and read all three before you use it.
+#' [hr_judge_config()] takes a rubric for a grade-mode judge and shows the
+#' text the judge reads.
 #'
 #' @param criterion What is judged, one non-blank string.
 #' @param levels The grades a judge may give, two or more distinct non-blank
@@ -440,6 +441,30 @@ rubric_show <- function(s, indent = "") {
     ch[hide] <- sprintf("\\u%04x", cp[hide])
     gsub("\n", paste0("\n", indent), paste(ch, collapse = ""), fixed = TRUE)
   }, character(1), USE.NAMES = FALSE)
+}
+
+#' The text a judge reads for a rubric: the criterion, then the anchors in
+#' level order, then the examples. hr_judge_config() keys the judge by this
+#' text, so any change to it here voids every validation record made with a
+#' rubric. ?hr_judge_config shows the layout; keep the two in step.
+#' @noRd
+rubric_render <- function(x) {
+  parts <- x$criterion
+  if (length(x$anchors)) {
+    head <- if (identical(x$scale, "ordinal")) "Grades, best first:" else "Grades:"
+    parts <- c(parts, paste(c(head, sprintf("- %s: %s", names(x$anchors), unname(x$anchors))),
+                            collapse = "\n"))
+  }
+  ex <- x$examples
+  for (i in seq_len(nrow(ex))) {
+    lines <- sprintf("Example %d:", i)
+    if (nzchar(ex$input[i])) lines <- c(lines, sprintf("Input: %s", ex$input[i]))
+    if (nzchar(ex$output[i])) lines <- c(lines, sprintf("Output: %s", ex$output[i]))
+    lines <- c(lines, sprintf("Grade: %s", ex$grade[i]))
+    if (nzchar(ex$why[i])) lines <- c(lines, sprintf("Why: %s", ex$why[i]))
+    parts <- c(parts, paste(lines, collapse = "\n"))
+  }
+  mark_utf8(paste(parts, collapse = "\n\n"))
 }
 
 #' @rdname hr_rubric

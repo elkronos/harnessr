@@ -76,8 +76,51 @@
 #' `schema` gives others as the `enum` of its `verdict` property. A `schema`
 #' of your own must be an object schema with a string `verdict` property.
 #'
+#' @section Rubric objects:
+#' `rubric` may be an [hr_rubric()] instead of a string, in mode `"grade"`
+#' only; `"select"` and `"pairwise"` give no grade and refuse one with an
+#' error of class `hr_rubric_mode`. The judge reads the rubric as text the
+#' package renders from it in a fixed layout: the criterion, then the
+#' anchors in level order (under `Grades:`, or `Grades, best first:` on an
+#' ordinal scale), then each example with its input, output, grade and why.
+#' Empty example fields are left out, and so are the anchor and example
+#' blocks when the rubric has none. The rubric from `vignette("evaluate")`,
+#' section "Rubrics", reads:
+#'
+#' ```
+#' Does the response give the reference's answer?
+#'
+#' Grades:
+#' - pass: States the same figure as the reference.
+#' - fail: States another figure, or none.
+#'
+#' Example 1:
+#' Input: What was revenue in 2024?
+#' Output: Revenue came to 45.2 million.
+#' Grade: pass
+#' Why: The figure matches.
+#' ```
+#'
+#' The rubric's levels are the allowed grades, and the reply schema's
+#' `verdict` enum is those levels. A `schema` of your own is sent instead,
+#' but a verdict outside the levels still makes the judgement `"failed"`, as
+#' any verdict outside the allowed grades does. A grade counts as positive
+#' when it is one of the rubric's `pass_levels`, so leave `positive` `NULL`.
+#'
+#' The hash covers the rendered text, the rubric's `rubric_sha256` and its
+#' pass levels. An edited anchor, or a new version of harnessr that renders
+#' rubrics differently, gives a new hash, and [hr_judge_valid()] then voids
+#' the records made with the old one. A new author or version label on the
+#' rubric leaves the hash as it was. A configuration with a string rubric
+#' has the same hash as before rubric objects existed.
+#'
+#' A rubric read from a file with [hr_rubric_read()] becomes prompt text
+#' your judge reads, written by whoever wrote the file. Print the rubric and
+#' read its criterion, anchors and examples before you use it.
+#'
 #' @param model The judge's model, one string.
-#' @param rubric What the judge is to decide, in words, one string.
+#' @param rubric What the judge is to decide: one string in words, or, for
+#'   mode `"grade"`, an [hr_rubric()].
 #' @param mode `"select"` (choose one of several candidates), `"grade"`
 #'   (grade one response against a reference) or `"pairwise"` (A, B or a tie).
 #' @param orders How many presentation orders each item is judged in.
@@ -89,9 +132,12 @@
 #' @param x An `hr_judge_config`.
 #' @param ... Ignored.
 #' @return An object of class `hr_judge_config`: a list of `model`, `mode`,
-#'   `rubric`, `prompt` (the package's instructions for the mode), `schema`,
-#'   `orders`, `aggregation`, `positive`, `grades` and `hash` (SHA-256 of the
-#'   others).
+#'   `rubric` (the text the judge reads), `prompt` (the package's
+#'   instructions for the mode), `schema`, `orders`, `aggregation`,
+#'   `positive`, `grades` and `hash` (SHA-256 of the others). With a rubric
+#'   object, `positive` is `NULL` and the list also holds `rubric_sha256`
+#'   and `pass_levels`, both in the hash, and `rubric_object`, the
+#'   [hr_rubric()] itself.
 #' @seealso [hr_judge()], [hr_judge_validate()], [hr_scorer_judge()]
 #' @family judges
 #' @export
@@ -102,15 +148,39 @@
 #' # Another rubric is another configuration.
 #' other <- hr_judge_config("mock-model", "Is the response fully correct?", mode = "grade")
 #' identical(cfg$hash, other$hash)
+#'
+#' # A rubric object: a five-point scale where a 5 or a 4 passes.
+#' r <- hr_rubric("How well does the summary keep the source's findings?",
+#'                levels = 5:1, scale = "ordinal", pass_levels = c(5, 4),
+#'                anchors = c("5" = "Every finding, nothing added.",
+#'                            "4" = "Every main finding.", "3" = "Most findings.",
+#'                            "2" = "Few findings.", "1" = "None."))
+#' graded <- hr_judge_config("mock-model", r, mode = "grade")
+#' graded
+#' cat(graded$rubric)
+#' try(hr_judge_config("mock-model", r, mode = "select"))
 hr_judge_config <- function(model, rubric, mode = c("select", "grade", "pairwise"), orders = 2,
                             schema = NULL, positive = NULL) {
   mode <- match.arg(mode)
   if (!is_bench_string(model)) {
     gr_abort("`model` must be one non-blank string.", class = "gr_bad_setting")
   }
-  if (missing(rubric) || !is_bench_string(rubric)) {
-    gr_abort("`rubric` must be one non-blank string saying what the judge decides.",
-             class = "gr_bad_setting")
+  spec <- NULL
+  if (!missing(rubric) && inherits(rubric, "hr_rubric")) {
+    if (mode != "grade") {
+      gr_abort(sprintf(paste0("A rubric object works with mode \"grade\" only: a %s ",
+                              "verdict is not a grade. Give mode \"grade\", or a string ",
+                              "rubric."), mode), class = c("hr_rubric_mode", "gr_bad_setting"))
+    }
+    spec <- check_rubric(rubric)
+    if (!is.null(positive)) {
+      gr_abort(paste0("With a rubric object, its `pass_levels` say which grades pass. Leave ",
+                      "`positive` NULL."), class = "gr_bad_setting")
+    }
+    rubric <- rubric_render(spec)
+  } else if (missing(rubric) || !is_bench_string(rubric)) {
+    gr_abort(paste0("`rubric` must be one non-blank string saying what the judge decides, ",
+                    "or an hr_rubric() for mode \"grade\"."), class = "gr_bad_setting")
   }
   if (!is.numeric(orders) || length(orders) != 1L || is.na(orders) || !is.finite(orders) ||
       orders < 1 || orders != round(orders)) {
@@ -138,7 +208,10 @@ hr_judge_config <- function(model, rubric, mode = c("select", "grade", "pairwise
     e <- v[["enum", exact = TRUE]]
     if (length(e)) grades <- as.character(unlist(e, use.names = FALSE))
   }
-  if (mode == "grade") {
+  if (!is.null(spec)) {
+    # The rubric's levels are the only grades, whatever the schema's enum.
+    grades <- spec$levels
+  } else if (mode == "grade") {
     if (is.null(schema)) grades <- .hr_judge_grades
     if (is.null(positive)) {
       if (is.null(grades)) {
@@ -158,6 +231,11 @@ hr_judge_config <- function(model, rubric, mode = c("select", "grade", "pairwise
   cfg <- list(model = model, mode = mode, rubric = rubric, prompt = .hr_judge_prompts[[mode]],
               schema = schema, orders = orders, aggregation = .hr_judge_aggregation,
               positive = positive, grades = grades)
+  if (!is.null(spec)) {
+    cfg$rubric_sha256 <- spec$rubric_sha256
+    cfg$pass_levels <- spec$pass_levels
+    cfg$rubric_object <- spec
+  }
   cfg$hash <- judge_config_hash(cfg)
   structure(cfg, class = "hr_judge_config")
 }
@@ -167,9 +245,37 @@ hr_judge_config <- function(model, rubric, mode = c("select", "grade", "pairwise
 .hr_judge_key_parts <- c("model", "mode", "rubric", "prompt", "schema", "orders",
                          "aggregation", "positive")
 
+#' The parts a rubric object adds, beside its rendered text.
+#' @noRd
+.hr_judge_rubric_parts <- c("rubric_sha256", "pass_levels")
+
+#' The key parts of one configuration: a string rubric keeps the original
+#' eight, so its hash is the one it always had; a rubric object adds its
+#' SHA-256 and pass levels after `rubric`.
+#' @noRd
+judge_key_parts <- function(cfg) {
+  if (is.null(cfg[["rubric_sha256", exact = TRUE]])) return(.hr_judge_key_parts)
+  append(.hr_judge_key_parts, .hr_judge_rubric_parts, after = match("rubric", .hr_judge_key_parts))
+}
+
 #' @noRd
 judge_config_hash <- function(cfg) {
-  hr_hash(unclass(cfg)[.hr_judge_key_parts])
+  hr_hash(unclass(cfg)[judge_key_parts(cfg)])
+}
+
+#' The first eight words of a text, for naming it on one line.
+#' @noRd
+judge_first_words <- function(text, n = 8L) {
+  words <- strsplit(trimws(text), "[[:space:]]+")[[1L]]
+  if (length(words) <= n) return(paste(words, collapse = " "))
+  paste0(paste(words[seq_len(n)], collapse = " "), " ...")
+}
+
+#' Whether a grade passes under a configuration: one of its rubric's pass
+#' levels, or its positive grade.
+#' @noRd
+judge_passes <- function(cfg, value) {
+  !is.na(value) && value %in% (cfg[["pass_levels", exact = TRUE]] %||% cfg$positive)
 }
 
 #' A configuration, checked: built by hr_judge_config() and unchanged since.
@@ -192,6 +298,15 @@ print.hr_judge_config <- function(x, ...) {
   cat(sprintf("<hr_judge_config %s> %s, %d order(s), %s\n", substr(x$hash, 1, 12), x$mode,
               x$orders, x$aggregation))
   cat(sprintf("  model: %s\n", x$model))
+  if (!is.null(x$rubric_sha256)) {
+    r <- x$rubric_object
+    name <- if (!is.null(r$id)) r$id else judge_first_words(r$criterion)
+    cat(sprintf("  grades: %s (pass: %s)\n", paste(rubric_show(x$grades), collapse = ", "),
+                paste(rubric_show(x$pass_levels), collapse = ", ")))
+    cat(sprintf("  rubric: %s, rubric_sha256 %s\n", rubric_show(name),
+                substr(x$rubric_sha256, 1, 12)))
+    return(invisible(x))
+  }
   if (identical(x$mode, "grade")) {
     cat(sprintf("  grades: %s (positive: %s)\n",
                 paste(x$grades %||% "(any)", collapse = ", "), x$positive))
@@ -250,7 +365,8 @@ print.hr_judge_config <- function(x, ...) {
 #'   reference answer. Required for `"grade"`.
 #' @param model The judge's model; the client's model when `NULL`.
 #' @param orders Presentation orders. See [hr_judge_config()].
-#' @param rubric What the judge decides, in words.
+#' @param rubric What the judge decides, in words, or an [hr_rubric()] for
+#'   mode `"grade"` (see [hr_judge_config()]).
 #' @param schema `NULL`, or a reply schema with a string `verdict` property.
 #' @param trace Optional `gr_trace` of the run the judge is part of. Its
 #'   draw index, draw scope and governor apply to the judge's requests, which
@@ -767,7 +883,7 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   sens <- pick("sensitivity", n_pos)
   rec <- list(
     config_hash = judge_config$hash,
-    config = unclass(judge_config)[.hr_judge_key_parts],
+    config = unclass(judge_config)[judge_key_parts(judge_config)],
     n = as.integer(sum(keep)), n_pos = as.integer(n_pos), n_neg = as.integer(n_neg),
     n_unresolved = as.integer(sum(!resolved)), n_dropped = as.integer(n_dropped),
     kappa = pick("kappa"), sensitivity = sens,
@@ -805,10 +921,11 @@ hr_judge_valid <- function(validation, judge_config) {
     return(no("`judge_config` is not an unchanged hr_judge_config()"))
   }
   if (!identical(validation$config_hash, judge_config$hash)) {
-    now <- unclass(judge_config)[.hr_judge_key_parts]
+    now <- unclass(judge_config)[judge_key_parts(judge_config)]
     then <- validation$config
-    diff <- .hr_judge_key_parts[!vapply(.hr_judge_key_parts, function(p) {
-      identical(hr_hash(now[p]), hr_hash(then[p]))
+    parts <- union(names(now), names(then))
+    diff <- parts[!vapply(parts, function(p) {
+      identical(hr_hash(now[[p]]), hr_hash(then[[p]]))
     }, logical(1))]
     return(no(sprintf("the judge configuration changed since validation (%s)",
                       if (length(diff)) paste(diff, collapse = ", ") else "hash")))
@@ -850,7 +967,9 @@ print.hr_judge_validation <- function(x, ...) {
 #'
 #' Each output is graded in the configuration's orders with the label as the
 #' reference (several accepted answers are listed). A run is right when the
-#' judgement is answered with the configuration's positive grade. A run the
+#' judgement is answered with the configuration's positive grade, or with
+#' one of its rubric's `pass_levels` when it was built from an
+#' [hr_rubric()]. A run the
 #' judge left unresolved is wrong with outcome `"judge_unresolved"`, and one
 #' it failed on is an `"error"` with outcome `"judge_failed"`: counting them
 #' wrong keeps the arm's accuracy from rising on the items the judge could
@@ -947,10 +1066,10 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
     ref <- if (length(accepted) == 1L) accepted
            else paste(c("Any of these is right:", paste("-", accepted)), collapse = "\n")
     j <- judge_run(cfg, text, ref, client, jt, draw_index = draw_index)
+    pass <- judge_passes(cfg, j$value)
     switch(j$outcome,
-      answered = list(correct = identical(j$value, cfg$positive), outcome = j$value,
-                      failure_kind = if (identical(j$value, cfg$positive)) NA_character_
-                                     else "wrong"),
+      answered = list(correct = pass, outcome = j$value,
+                      failure_kind = if (pass) NA_character_ else "wrong"),
       unresolved = list(correct = FALSE, outcome = "judge_unresolved", failure_kind = "wrong"),
       list(correct = FALSE, outcome = "judge_failed", failure_kind = "error"))
   }
