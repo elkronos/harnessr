@@ -158,8 +158,8 @@ whose value is one of the \code{api_headers} values, or the key set with
 \code{options(harnessr.api_key =)}, of 8 characters or more (see
 "Credentials" in
 \code{\link[=hr_step_command]{hr_step_command()}}). Hiding goes by name and value, so it misses a
-credential named another way, such as \code{DB_PASS} or a \code{DATABASE_URL}
-that holds a password, until you add a pattern for it.
+credential named another way, such as \code{DB_PASS}, until you add a
+pattern for it.
 Hiding and masking are not a security boundary, and a check that
 loads model code in the process that reports its result is advisory
 against a deliberate forger. Untested: a choice.}
@@ -167,6 +167,12 @@ against a deliberate forger. Untested: a choice.}
 program with \code{HOME} (and \code{USERPROFILE} on Windows) set to an empty
 folder made for the call, so it does not read your configuration files
 and stored logins. Untested: a choice.}
+\item{\code{command_hide_url_credentials} (FALSE)}{Whether
+\code{\link[=hr_step_command]{hr_step_command()}} also hides a variable whose value is a URL with a
+user and a password, one that matches \verb{://[^/:@]+:[^@]+@}, such as
+\verb{DATABASE_URL=postgres://user:pass@host/db}. Off by default, since a
+program that connects to a database through such a variable stops
+working when it is on. Untested: a choice.}
 \item{\code{mask_secrets} (FALSE)}{Whether key-shaped strings are replaced
 with \verb{<masked>} in the copies harnessr stores or shows: the output a
 command step keeps, the file \code{\link[=hr_trace_save]{hr_trace_save()}} writes, and a printed
@@ -245,7 +251,8 @@ than the default joins the store key of \code{\link[=gr_read_many]{gr_read_many(
 The settings listed last above were constants in the code until they were
 options; each keeps the constant's value. A trace records them, and
 \code{price_max_age_days}, \code{reserve_calls}, \code{reserve_usd}, \code{on_overflow},
-\code{command_hide_env}, \code{command_temp_home} and \code{mask_secrets}, (in its
+\code{command_hide_env}, \code{command_temp_home}, \code{command_hide_url_credentials}
+and \code{mask_secrets}, (in its
 options snapshot) only when one is not its default, so a trace
 made at the defaults reads as it did before they existed. A function given
 as \code{on_overflow} is recorded as \code{"<function>"}. Each tuning setting's entry
@@ -253,7 +260,7 @@ above (\code{temperature}, \code{max_retries}, \code{retry_pause_base},
 \code{request_timeout}, \code{safety_margin}, \code{min_output_tokens}, \code{workers},
 \code{price_max_age_days} and the settings listed last) says where its default
 came from, as do those of \code{allow_unpriced}, the reserves, \code{on_overflow}
-and the three credential settings;
+and the four credential settings;
 "untested" means no measurement backs the value. The other entries are
 switches, limits and names, which are choices rather than tuned values.
 }

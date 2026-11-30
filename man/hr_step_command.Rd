@@ -120,7 +120,11 @@ it is one of the provider variables \code{OPENAI_API_KEY}, \code{ANTHROPIC_API_K
 longer and is one of the values of \code{hr_options(api_headers =)} or the key
 set with \code{options(harnessr.api_key =)}, such as a gateway key read with
 \code{\link[=Sys.getenv]{Sys.getenv()}}; a shorter value, such as \code{"true"}, is no credential and
-hides nothing.
+hides nothing. With \code{hr_options(command_hide_url_credentials = TRUE)} a
+variable whose value is a URL with a user and a password, such as
+\verb{DATABASE_URL=postgres://user:pass@host/db}, is hidden too. That switch is
+off by default because a program that connects to a database through
+such a variable stops working when it is on.
 A program that needs one of these variables cannot read it; pass what it
 needs another way. \code{hr_options(command_temp_home = TRUE)} also runs the
 program with \code{HOME} (and \code{USERPROFILE} on Windows) set to an empty folder
@@ -128,13 +132,12 @@ made for the call and removed after it, so it does not read your
 configuration files and stored logins.
 
 Hiding goes by name and by value, so it misses a credential named another
-way, such as \code{DB_PASS} or a \code{DATABASE_URL} that holds a password; add a
-pattern to \code{command_hide_env} for it. A variable that
-names a file, such as \code{DB_PASSWORD_FILE}, stays visible, and the program
-can read the file. \code{command_temp_home = TRUE} points \code{HOME} at an empty
-folder, so a program that looks in \code{~} for configuration or logins finds
-nothing, but it can still read the files under your real home by their
-full path.
+way, such as \code{DB_PASS}; add a pattern to \code{command_hide_env} for it. A
+variable that names a file, such as \code{DB_PASSWORD_FILE}, stays visible, and
+the program can read the file. \code{command_temp_home = TRUE} points \code{HOME} at
+an empty folder, so a program that looks in \code{~} for configuration or
+logins finds nothing, but it can still read the files under your real home
+by their full path.
 
 With \code{hr_options(mask_secrets = TRUE)} the \code{stdout} and \code{stderr} kept in
 the result have key-shaped strings replaced with \verb{<masked>}, and the step

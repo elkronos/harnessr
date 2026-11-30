@@ -296,6 +296,13 @@
   are off by default. See "Credentials and the program" in
   `vignette("core")`.
 
+* **`hr_options()` gains `command_hide_url_credentials`**, off by default.
+  Turned on, a command step also hides a variable whose value is a URL with
+  a user and a password (one that matches `://[^/:@]+:[^@]+@`), such as
+  `DATABASE_URL=postgres://user:pass@host/db`. It is off because a program
+  that connects to a database through such a variable stops working when
+  it is on.
+
 * **`hr_options()` gains `mask_secrets`**, off by default. Turned on, it
   replaces key-shaped strings (OpenAI, Anthropic, GitHub, Google, Slack and
   Hugging Face keys, AWS access key IDs, JSON web tokens and the token after
@@ -387,7 +394,7 @@
   and the two that do not stop a forger.
   `vignette("compose")` adds a static pre-check and a result-file example.
   The guides and `?hr_step_command` now say which variables are hidden and
-  what hiding misses (`DB_PASS`, a `DATABASE_URL` with a password,
+  what hiding misses (a credential under another name, such as `DB_PASS`, and
   files under your real home, which `command_temp_home = TRUE` hides from a
   lookup through `~` but leaves readable by full path), and that hiding and
   masking are not a security boundary. The coding example in

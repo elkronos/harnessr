@@ -770,20 +770,23 @@ show_env(list(), list())$check$stdout
 ```
 
 `hr_options(command_hide_env =)` adds patterns of your own, such as
-`"^DEMO_REGION$"`, and `command_temp_home = TRUE` gives the program an empty
+`"^DEMO_REGION$"`. `command_hide_url_credentials = TRUE` also hides a
+variable whose value is a URL with a user and a password, such as
+`DATABASE_URL=postgres://user:pass@host/db`. It is off by default because a
+program that connects to a database through such a variable stops working
+when it is on. `command_temp_home = TRUE` gives the program an empty
 `HOME` for the call, so it does not read your configuration files or stored
 logins. A command step's note in the trace counts the variables hidden as
 `hidden_env`, and never names them.
 
 Hiding goes by name and by value, so a credential under another name reaches
-the program. `DB_PASS` ends in none of the endings above, and a
-`DATABASE_URL` that holds a password matches no rule; add patterns such as
-`"^DB_PASS$"` or `"^DATABASE_URL$"` to `command_hide_env` for those. A
-variable that names a file, such as `DB_PASSWORD_FILE`, stays visible, and the
-program can read the file. `command_temp_home = TRUE` points `HOME` at an
-empty folder, so a program that looks in `~` for configuration or logins finds
-nothing. It still runs with your permissions and can read the files under your
-real home, and any other file you can read, by their full path.
+the program. `DB_PASS` ends in none of the endings above; add a pattern such
+as `"^DB_PASS$"` to `command_hide_env` for it. A variable that names a file,
+such as `DB_PASSWORD_FILE`, stays visible, and the program can read the file.
+`command_temp_home = TRUE` points `HOME` at an empty folder, so a program that
+looks in `~` for configuration or logins finds nothing. It still runs with your
+permissions and can read the files under your real home, and any other file you
+can read, by their full path.
 
 Output can still echo a key that a program read from a file, and an HTTP error
 body can echo the key that was sent. `hr_options(mask_secrets = TRUE)` replaces

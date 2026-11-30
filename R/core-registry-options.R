@@ -69,6 +69,7 @@ gr_defaults <- list(
   # of key-shaped strings in stored and printed copies.
   command_hide_env    = character(0),
   command_temp_home   = FALSE,
+  command_hide_url_credentials = FALSE,
   mask_secrets        = FALSE,
   # Prices older than this many days, counted from the first day of their
   # as_of month, warn once per model when a cost is computed from them. NULL =
@@ -100,7 +101,7 @@ gr_defaults <- list(
                       "output_reserve_share", "near_verbatim_sim", "near_verbatim_sim_short",
                       "near_verbatim_short_chars", "price_max_age_days", "reserve_calls",
                       "reserve_usd", "on_overflow", "command_hide_env", "command_temp_home",
-                      "mask_secrets")
+                      "command_hide_url_credentials", "mask_secrets")
 
 #' The options among `names` that are not their default, as a named list.
 #' Empty at the defaults, so a key built with it is the key built without it.
@@ -227,6 +228,10 @@ nondefault_options <- function(names = .gr_late_options) {
                            evidence = list(status = "untested", source = paste0(
                              "Off, so a program finds the files it found before; a choice, ",
                              "not a tuned value."))),
+  command_hide_url_credentials = list(kind = "switch",
+                           evidence = list(status = "untested", source = paste0(
+                             "Off, so a program that connects through DATABASE_URL still ",
+                             "can; a choice, not a tuned value."))),
   mask_secrets      = list(kind = "switch",
                            evidence = list(status = "untested", source = paste0(
                              "Off, so traces and output are written as they were; a choice, ",
@@ -270,7 +275,7 @@ check_option <- function(name, value) {
     }
     return(unname(value))
   }
-  if (name %in% c("command_temp_home", "mask_secrets")) {
+  if (name %in% c("command_temp_home", "command_hide_url_credentials", "mask_secrets")) {
     if (!is.logical(value) || length(value) != 1L || is.na(value)) {
       gr_abort(sprintf("hr_options(%s = ) must be TRUE or FALSE.", name), class = "gr_bad_option")
     }
@@ -502,8 +507,8 @@ check_option <- function(name, value) {
 #'     `options(harnessr.api_key =)`, of 8 characters or more (see
 #'     "Credentials" in
 #'     [hr_step_command()]). Hiding goes by name and value, so it misses a
-#'     credential named another way, such as `DB_PASS` or a `DATABASE_URL`
-#'     that holds a password, until you add a pattern for it.
+#'     credential named another way, such as `DB_PASS`, until you add a
+#'     pattern for it.
 #'     Hiding and masking are not a security boundary, and a check that
 #'     loads model code in the process that reports its result is advisory
 #'     against a deliberate forger. Untested: a choice.}
@@ -511,6 +516,12 @@ check_option <- function(name, value) {
 #'     program with `HOME` (and `USERPROFILE` on Windows) set to an empty
 #'     folder made for the call, so it does not read your configuration files
 #'     and stored logins. Untested: a choice.}
+#'   \item{`command_hide_url_credentials` (FALSE)}{Whether
+#'     [hr_step_command()] also hides a variable whose value is a URL with a
+#'     user and a password, one that matches `://[^/:@]+:[^@]+@`, such as
+#'     `DATABASE_URL=postgres://user:pass@host/db`. Off by default, since a
+#'     program that connects to a database through such a variable stops
+#'     working when it is on. Untested: a choice.}
 #'   \item{`mask_secrets` (FALSE)}{Whether key-shaped strings are replaced
 #'     with `<masked>` in the copies harnessr stores or shows: the output a
 #'     command step keeps, the file [hr_trace_save()] writes, and a printed
@@ -587,7 +598,8 @@ check_option <- function(name, value) {
 #' The settings listed last above were constants in the code until they were
 #' options; each keeps the constant's value. A trace records them, and
 #' `price_max_age_days`, `reserve_calls`, `reserve_usd`, `on_overflow`,
-#' `command_hide_env`, `command_temp_home` and `mask_secrets`, (in its
+#' `command_hide_env`, `command_temp_home`, `command_hide_url_credentials`
+#' and `mask_secrets`, (in its
 #' options snapshot) only when one is not its default, so a trace
 #' made at the defaults reads as it did before they existed. A function given
 #' as `on_overflow` is recorded as `"<function>"`. Each tuning setting's entry
@@ -595,7 +607,7 @@ check_option <- function(name, value) {
 #' `request_timeout`, `safety_margin`, `min_output_tokens`, `workers`,
 #' `price_max_age_days` and the settings listed last) says where its default
 #' came from, as do those of `allow_unpriced`, the reserves, `on_overflow`
-#' and the three credential settings;
+#' and the four credential settings;
 #' "untested" means no measurement backs the value. The other entries are
 #' switches, limits and names, which are choices rather than tuned values.
 #'

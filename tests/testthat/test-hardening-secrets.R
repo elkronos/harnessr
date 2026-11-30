@@ -47,6 +47,29 @@ test_that("names ending in _SECRET_KEY, _PASSWD and _CREDENTIALS are hidden by d
   expect_identical(Sys.getenv("AWS_CREDENTIALS"), "made-up-creds-3")
 })
 
+test_that("a URL with a password is visible by default and hidden when asked", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  vars <- c(DATABASE_URL = "postgres://u:p@h/db", HRT_PLAIN_URL = "https://example.org/x",
+            HRT_USER_URL = "https://u@example.org/x", HRT_PORT_URL = "postgres://h:5432/db")
+  withr::local_envvar(vars)
+  step <- sec_env_step(names(vars))
+  expect_identical(sec_seen(step(list(), list())), vars)
+  hr_options(command_hide_url_credentials = TRUE)
+  tr <- hr_trace()
+  seen <- sec_seen(step(list(), list(trace = tr)))
+  expect_identical(unname(seen["DATABASE_URL"]), "")
+  # A URL with no user, a user and no password, or a port is not hidden.
+  expect_identical(seen[-1], vars[-1])
+  expect_identical(Sys.getenv("DATABASE_URL"), "postgres://u:p@h/db")
+  expect_false(grepl("u:p@h", as.character(as_json(tr)), fixed = TRUE))
+  expect_identical(hr_options("command_hide_url_credentials"), TRUE)
+  expect_error(hr_options(command_hide_url_credentials = NA), class = "gr_bad_option")
+  expect_error(hr_options(command_hide_url_credentials = "yes"), class = "gr_bad_option")
+  expect_error(hr_options(command_hide_url_credentials = c(TRUE, FALSE)),
+               class = "gr_bad_option")
+})
+
 test_that("the provider variables and api_headers values are hidden", {
   withr::local_envvar(c(GITHUB_PAT = "gh-pat-value", OPENAI_API_KEY = "sk-not-real",
                         HRT_GATEWAY = "gateway-secret-value"))

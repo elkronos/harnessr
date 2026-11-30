@@ -39,6 +39,12 @@
                                  "_SECRET_ACCESS_KEY$", "_SECRET_KEY$", "_PASSWD$",
                                  "_CREDENTIALS?$")
 
+#' A value that holds a URL with a user and a password, such as
+#' postgres://user:pass@host/db. Variables with such a value are hidden only
+#' under hr_options(command_hide_url_credentials = TRUE).
+#' @noRd
+.hr_command_url_credentials <- "://[^/:@]+:[^@]+@"
+
 #' @noRd
 .hr_command_hidden_names <- c("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY",
                               "GEMINI_API_KEY", "AZURE_OPENAI_API_KEY", "GITHUB_PAT",
@@ -131,7 +137,11 @@
 #' longer and is one of the values of `hr_options(api_headers =)` or the key
 #' set with `options(harnessr.api_key =)`, such as a gateway key read with
 #' [Sys.getenv()]; a shorter value, such as `"true"`, is no credential and
-#' hides nothing.
+#' hides nothing. With `hr_options(command_hide_url_credentials = TRUE)` a
+#' variable whose value is a URL with a user and a password, such as
+#' `DATABASE_URL=postgres://user:pass@host/db`, is hidden too. That switch is
+#' off by default because a program that connects to a database through
+#' such a variable stops working when it is on.
 #' A program that needs one of these variables cannot read it; pass what it
 #' needs another way. `hr_options(command_temp_home = TRUE)` also runs the
 #' program with `HOME` (and `USERPROFILE` on Windows) set to an empty folder
@@ -139,13 +149,12 @@
 #' configuration files and stored logins.
 #'
 #' Hiding goes by name and by value, so it misses a credential named another
-#' way, such as `DB_PASS` or a `DATABASE_URL` that holds a password; add a
-#' pattern to `command_hide_env` for it. A variable that
-#' names a file, such as `DB_PASSWORD_FILE`, stays visible, and the program
-#' can read the file. `command_temp_home = TRUE` points `HOME` at an empty
-#' folder, so a program that looks in `~` for configuration or logins finds
-#' nothing, but it can still read the files under your real home by their
-#' full path.
+#' way, such as `DB_PASS`; add a pattern to `command_hide_env` for it. A
+#' variable that names a file, such as `DB_PASSWORD_FILE`, stays visible, and
+#' the program can read the file. `command_temp_home = TRUE` points `HOME` at
+#' an empty folder, so a program that looks in `~` for configuration or
+#' logins finds nothing, but it can still read the files under your real home
+#' by their full path.
 #'
 #' With `hr_options(mask_secrets = TRUE)` the `stdout` and `stderr` kept in
 #' the result have key-shaped strings replaced with `<masked>`, and the step
@@ -392,9 +401,10 @@ command_exec <- function(name, argv, parse, timeout, wd) {
 #' vector of their values: those whose name matches
 #' .hr_command_hidden_patterns or the patterns of
 #' hr_options("command_hide_env"), those named in .hr_command_hidden_names,
-#' and those whose value is one of hr_options("api_headers"), or the key set
+#' those whose value is one of hr_options("api_headers"), or the key set
 #' with options(harnessr.api_key), and at least .hr_command_header_min bytes
-#' long.
+#' long, and, under hr_options(command_hide_url_credentials = TRUE), those
+#' whose value matches .hr_command_url_credentials.
 #' @noRd
 command_hidden_env <- function() {
   env <- Sys.getenv()
@@ -415,6 +425,9 @@ command_hidden_env <- function() {
   # a value that is not valid UTF-8 has no count in characters.
   values <- values[!is.na(values) & nchar(values, type = "bytes") >= .hr_command_header_min]
   if (length(values)) hit <- hit | (env %in% values & nzchar(env))
+  if (isTRUE(hr_options("command_hide_url_credentials"))) {
+    hit <- hit | grepl(.hr_command_url_credentials, env, perl = TRUE, useBytes = TRUE)
+  }
   env[hit]
 }
 
