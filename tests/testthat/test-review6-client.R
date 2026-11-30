@@ -592,3 +592,18 @@ test_that("tiktoken counts document text that spells a special token", {
   invisible(hr_call(hr_mock_client(), txt, model = "mock-model"))
   expect_true("mock-model" %in% unlist(seen))
 })
+
+test_that("normalise_messages() sends the text of content parts", {
+  nm <- harnessr:::normalise_messages
+  parts <- list(list(type = "text", text = "hello"), list(type = "text", text = "world"))
+  expect_identical(nm(list(list(role = "user", content = parts)))[[1]]$content, "hello\nworld")
+  # One part given on its own, and plain strings in a list.
+  expect_identical(nm(list(list(role = "user", content = parts[[1]])))[[1]]$content, "hello")
+  expect_identical(nm(list(list(role = "user", content = list("a", "b"))))[[1]]$content, "a\nb")
+  # A string is sent as it is.
+  expect_identical(nm(list(list(role = "user", content = "a\nb")))[[1]]$content, "a\nb")
+  # A part with no text cannot go in a text request.
+  img <- list(type = "image_url", image_url = list(url = "https://example.org/a.png"))
+  expect_error(nm(list(list(role = "user", content = list(parts[[1]], img)))),
+               class = "hr_bad_content", regexp = "image_url")
+})

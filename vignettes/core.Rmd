@@ -84,9 +84,11 @@ section further down.
 knitr::include_graphics("../man/figures/request.svg")
 ```
 
-Each call stands alone. harnessr keeps no conversation between calls, so a
+Each call stands alone. `hr_call()` keeps no conversation between calls, so a
 second call sees only the messages you pass it. To continue a conversation,
-pass the earlier turns again as `"assistant"` and `"user"` messages.
+pass the earlier turns again as `"assistant"` and `"user"` messages, or let
+`hr_conversation()` keep them for you; "Conversations" in `vignette("context")`
+shows how.
 
 `hr_call()` has a few more arguments, each covered further down: `trace` and
 `label` record the call, `schema` and `schema_name` ask for a structured reply,
@@ -219,6 +221,9 @@ str(peek$calls()[[1]]$params)
 `params`, `result` and `label`, so a test can check the exact prompts your code
 sent. `$reset()` empties the list and starts a `mode` sequence again. The
 handler may return a string or a `gr_result`, as a backend handler can (below).
+To test several requests in a row, `hr_script_client()` gives each request the
+next reply of a script and checks it against what that turn expects;
+"Masking old turns" in `vignette("context")` uses it on a conversation.
 
 A mock is for tests and practice, and it sends nothing off the machine. Its
 calls cost nothing unless you give its model a price, as [the trace](#trace)

@@ -32,7 +32,11 @@
                                                  "schema", "trace")),
   gr_compare = list(stage = "evaluate", inputs = c("source", "question", "client", "correct")),
   hr_error_correlation = list(stage = "evaluate", inputs = "bench"),
-  hr_step_command = list(stage = "evaluate", inputs = c("name", "argv", "wd"))
+  hr_step_command = list(stage = "evaluate", inputs = c("name", "argv", "wd")),
+  hr_conversation = list(stage = "conversation", inputs = c("client", "system", "trace")),
+  hr_say = list(stage = "conversation", inputs = c("conv", "text")),
+  hr_add_turn = list(stage = "conversation", inputs = c("conv", "text", "role", "origin",
+                                                       "title"))
 )
 
 #' The arguments of those functions most runs set, as "function.argument".
@@ -51,7 +55,7 @@
   "hr_benchmark.runs", "hr_benchmark.scorer", "hr_benchmark.governor",
   "hr_report.conf", "hr_report.method",
   "hr_judge.mode", "hr_judge.model", "hr_judge.orders",
-  "gr_compare.recipes", "hr_step_command.parse")
+  "gr_compare.recipes", "hr_step_command.parse", "hr_say.tag")
 
 #' Where the defaults of the stage arguments the walkthroughs cover come
 #' from, as "function.argument". The others declare none.
@@ -121,7 +125,41 @@
     "not tuned.")),
   hr_step_command.held = ev_untested(paste0(
     "Off, so the result is visible to the steps after it; a choice for the ",
-    "chain, not a tuned value."))
+    "chain, not a tuned value.")),
+  hr_conversation.model = ev_untested(
+    "NULL: the client's own model, as hr_call() uses it; a choice, not a tuned value."),
+  hr_conversation.governor = ev_untested(paste0(
+    "NULL: the limits of hr_options(), as for any call; a choice for the conversation, ",
+    "not a tuned value.")),
+  hr_conversation.label = ev_untested(
+    "A name for the trace; it changes no request and is not tuned."),
+  hr_conversation.condense = ev_untested(paste0(
+    "None, so each request is the list you would build by hand; masking stays opt-in until ",
+    "a dialogue condensation check compares it with the whole history.")),
+  hr_conversation.mask_trigger = ev_untested(paste0(
+    "0.85, the example threshold of the agent frameworks the plan drew on (deepagents, ",
+    "narsil); not compared in harnessr.")),
+  hr_conversation.mask_keep = ev_untested(paste0(
+    "Half the budget, so the history grows for a while before the next mask and the ",
+    "prompt cache keeps matching in between; a choice, not tuned.")),
+  hr_conversation.mask_recent = ev_untested(paste0(
+    "Four turns, about two exchanges, beside the newest batch, which is never masked ",
+    "(hive found masking inside a batch caused re-fetch loops); the count is not tuned.")),
+  hr_conversation.mask_tags = ev_untested(paste0(
+    "Refetchable only: tool output and excerpts, the content masking matched summaries on ",
+    "(Lindenbauer et al. 2025); masking replies is left to you.")),
+  hr_conversation.budget = ev_untested(paste0(
+    "NULL: the input room hr_budget() gives the model, as for any call; a choice, not ",
+    "tuned.")),
+  hr_say.tag = ev_untested(paste0(
+    "Pinned, so the requirements a user states are never condensed; the plan's rule from one ",
+    "study each (Laban et al. 2026, Chen 2026), not compared in harnessr.")),
+  hr_say.reply_tag = ev_untested(paste0(
+    "Verbatim, so the figures, quotes and IDs in a reply are never reworded; a design rule ",
+    "from single studies, not compared in harnessr.")),
+  hr_add_turn.tag = ev_untested(paste0(
+    "Refetchable, so content the caller can supply again is the first to condense ",
+    "(Lindenbauer et al. 2025); not compared in harnessr."))
 )
 
 #' The entries of an ingest spec's `cleaner_opts` the built-in cleaners
@@ -235,6 +273,16 @@
   evaluate.hr_step_command.timeout = "evaluate#set-command-timeout",
   evaluate.hr_step_command.parse = "evaluate#set-command-parse",
   evaluate.hr_step_command.held = "evaluate#set-command-held",
+  conversation.governor = "runs#set-governor",
+  conversation.hr_say.tag = "context#set-turn-tags",
+  conversation.hr_say.reply_tag = "context#set-turn-tags",
+  conversation.hr_add_turn.tag = "context#set-turn-tags",
+  conversation.condense = "context#set-masking",
+  conversation.mask_trigger = "context#set-masking",
+  conversation.mask_keep = "context#set-masking",
+  conversation.mask_recent = "context#set-masking",
+  conversation.mask_tags = "context#set-masking",
+  conversation.budget = "context#set-masking",
   options.max_cost_usd = "runs#set-limits", options.max_calls = "runs#set-limits",
   options.max_tokens_total = "runs#set-limits", options.max_output_tokens = "runs#set-limits",
   options.allowed_models = "runs#set-limits", options.allow_unpriced = "models#set-unpriced",
@@ -260,13 +308,14 @@
 #' The stages of gr_settings_table(), in the order a run uses them.
 #' @noRd
 .gr_setting_stages <- c("ingest", "segment", "read", "screen", "extract", "synthesise",
-                        "evaluate", "options")
+                        "evaluate", "conversation", "options")
 
 #' Every setting of every stage
 #'
 #' One table of every setting harnessr has, across the stages of a run:
 #' ingesting a file, cutting it into chunks, reading it, screening,
-#' extracting and writing a review, evaluating, and the session's options.
+#' extracting and writing a review, evaluating, a conversation with a
+#' model, and the session's options.
 #' `vignette("settings")` prints it, grouped by stage.
 #'
 #' The table is built when it is asked for, from what declares each
@@ -287,6 +336,10 @@
 #'     leaving out the inputs a call works on (the
 #'     documents, the client, the trace). Defaults are the functions' own,
 #'     and descriptions the first sentence of each argument's help.}
+#'   \item{`conversation`}{The arguments of [hr_conversation()], [hr_say()]
+#'     and [hr_add_turn()], leaving out the client, the trace and what
+#'     makes up a turn: the system prompt, the text, the role, the origin
+#'     and the title.}
 #'   \item{`options`}{Every [hr_options()] option, with its default, the
 #'     evidence its rule declares, and the first sentence of its entry in
 #'     the help page.}
@@ -296,7 +349,7 @@
 #'
 #' @param stage `NULL` for every stage, or one or more of `"ingest"`,
 #'   `"segment"`, `"read"`, `"screen"`, `"extract"`, `"synthesise"`,
-#'   `"evaluate"` and `"options"`.
+#'   `"evaluate"`, `"conversation"` and `"options"`.
 #' @return A data frame with one row per setting and the columns `stage`,
 #'   `name`, `where` (the function that takes it, as `"gr_read_spec()"`, or
 #'   `"hr_options()"`), `default` (as text: a string without quotes, the

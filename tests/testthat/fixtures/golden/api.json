@@ -304,6 +304,10 @@
       "formals": ["answer", "chunks = NULL"],
       "type": "function"
     },
+    "hr_add_turn": {
+      "formals": ["conv", "text", "role = c(\"user\", \"assistant\")", "tag = \"refetchable\"", "origin = NULL", "title = NULL"],
+      "type": "function"
+    },
     "hr_agreement": {
       "formals": ["x", "y = NULL", "coders = NULL", "level = c(\"nominal\", \"ordinal\", \"interval\", \"ratio\")", "positive = NULL", "B = 2000", "conf = 0.95", "seed = 1"],
       "type": "function"
@@ -398,6 +402,10 @@
     },
     "hr_contrast": {
       "formals": ["new", "reference", "margin", "confirmatory = TRUE", "cost_test = TRUE"],
+      "type": "function"
+    },
+    "hr_conversation": {
+      "formals": ["client", "system = NULL", "model = NULL", "governor = NULL", "trace = NULL", "label = \"conversation\"", "condense = \"none\"", "mask_trigger = 0.85", "mask_keep = 0.5", "mask_recent = 4L", "mask_tags = \"refetchable\"", "budget = NULL"],
       "type": "function"
     },
     "hr_cost": {
@@ -552,6 +560,10 @@
       "formals": ["bench", "contrasts = NULL", "B = 2000", "conf = 0.95", "k = c(1, 3, 5)", "seed = 1", "method = c(\"auto\", \"bootstrap\", \"cluster_t\", \"bayes\", \"exact\")", "confirmatory = FALSE", "registration = NULL", "auto_bootstrap_at = c(items = 300, clusters = 30)", "min_runs = 5L"],
       "type": "function"
     },
+    "hr_say": {
+      "formals": ["conv", "text", "tag = \"pinned\"", "reply_tag = \"verbatim\"", "..."],
+      "type": "function"
+    },
     "hr_schema": {
       "formals": ["..."],
       "type": "function"
@@ -566,6 +578,10 @@
     },
     "hr_scorer_judge": {
       "formals": ["judge_config", "validation", "client", "governor = NULL", "draw_index = 0L", "judge_model = judge_config$model"],
+      "type": "function"
+    },
+    "hr_script_client": {
+      "formals": ["script", "fallback = NULL", "on_mismatch = c(\"error\", \"collect\")"],
       "type": "function"
     },
     "hr_set": {
@@ -644,6 +660,14 @@
       "formals": ["text", "n", "marker = \" ...[truncated]\""],
       "type": "function"
     },
+    "hr_turn": {
+      "formals": ["conv", "id"],
+      "type": "function"
+    },
+    "hr_unmask": {
+      "formals": ["conv", "id"],
+      "type": "function"
+    },
     "hr_validate": {
       "formals": ["schema", "values = list()"],
       "type": "function"
@@ -674,6 +698,11 @@
     },
     "as.data.frame.gr_trace": {
       "class": "gr_trace",
+      "formals": ["x", "row.names = NULL", "optional = FALSE", "..."],
+      "generic": "as.data.frame"
+    },
+    "as.data.frame.hr_conversation": {
+      "class": "hr_conversation",
       "formals": ["x", "row.names = NULL", "optional = FALSE", "..."],
       "generic": "as.data.frame"
     },
@@ -744,6 +773,11 @@
     },
     "client_send.gr_mock_client": {
       "class": "gr_mock_client",
+      "formals": ["client", "req"],
+      "generic": "client_send"
+    },
+    "client_send.hr_script_client": {
+      "class": "hr_script_client",
       "formals": ["client", "req"],
       "generic": "client_send"
     },
@@ -979,6 +1013,11 @@
     },
     "print.hr_contrast_registration": {
       "class": "hr_contrast_registration",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_conversation": {
+      "class": "hr_conversation",
       "formals": ["x", "..."],
       "generic": "print"
     },

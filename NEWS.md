@@ -1,5 +1,55 @@
 # harnessr 0.7.0.9000
 
+## Conversations
+
+* **`hr_conversation()` keeps the turns of a multi-turn chat.** `hr_say()`
+  adds your next turn, sends the history through `hr_call()` and adds the
+  reply; `hr_add_turn()` adds a turn, such as a tool's output, without
+  sending it. Every request is an ordinary `hr_call()` under the
+  conversation's one trace and one governor, so limits, reserves, the cache
+  and replay apply to each turn. Each request sends the whole history in
+  order, the list you would build by hand, with the same cache and replay
+  keys. A request that fails, is refused or throws an error takes the
+  user's turn out of the history again, with any masking it would have
+  brought, so the retry sends the same request.
+* **Each turn carries a tag and an origin.** Tags are `"pinned"` (your
+  turns and the system prompt by default), `"verbatim"` (replies by default)
+  and `"refetchable"` (turns added with `hr_add_turn()` by default); the
+  origin says whether the system prompt, the user, the model, a tool or the
+  harness wrote it. `as.data.frame()` lists the turns with their tags,
+  tokens, whether each was in the last request and whether it is masked.
+* **`hr_conversation(condense = "mask")` masks old turns to ID stubs.** Off
+  by default. Once the history passes `mask_trigger` (0.85) of the budget,
+  the oldest refetchable turns go out as a stub that names the turn's id, a
+  title and the tokens left out, until the history is at or under
+  `mask_keep` (0.5). The budget is `budget` tokens, or the input room of
+  `hr_budget()` for the model. Pinned turns, the turns added since the last
+  reply, the newest `mask_recent` (4) turns and a turn your new turn names
+  as "turn 7" are never masked; verbatim turns only when `mask_tags` holds
+  `"verbatim"`, and then whole. A masked turn stays masked, so requests
+  change only when the trigger is passed or a turn is unmasked, and the
+  prompt cache keeps matching in between. Each change is a
+  `"conversation.mask"` or `"conversation.unmask"` step in the trace. A
+  history the never-masked turns keep over the budget warns with class
+  `hr_pins_overflow`, a subclass of `hr_conversation_unfit`, and is sent
+  as it is. `hr_add_turn()` gains `title` for the stub.
+* **`hr_turn()` and `hr_unmask()` get a masked turn back.** `hr_turn()`
+  returns a turn's stored text by id; `hr_unmask()` sends masked turns whole
+  again from the next request on.
+* **`hr_script_client()` plays a script of replies, one per request.** A
+  turn of the script is a reply, or a list that can also set an HTTP
+  status, the usage the reply reports, a pattern the latest user message
+  must match, strings the request must hold in order (`expect`) and
+  strings it must not hold (`absent`). A request that breaks its turn's
+  expectations stops with an error of class `hr_script_mismatch` that
+  names the turn, or with `on_mismatch = "collect"` is recorded in
+  `$expect_failures()` and answered as scripted. Use it to check offline
+  that each request of a conversation keeps the pinned requirement and
+  leaves a masked turn out; `vignette("context")` does.
+* `gr_settings_table()` gains a `"conversation"` stage with the arguments of
+  the three functions and the masking settings, each default listed as
+  untested.
+
 ## Model picks marked as advisory
 
 * **`gr_extract(resolve = "model")` names the values a model chose.** The
@@ -556,6 +606,12 @@ move.
   default with nothing said. An effort map that names the calls of a reader
   or segmenter of your own needs that module registered first, with its
   labels in `calls`.
+* **A message given as content parts sends the text of its parts.**
+  `hr_call()` turned `content = list(list(type = "text", text = "hello"))`
+  into the R source of the list and sent that to the provider, and the
+  checks of `hr_script_client()` read it too. The text parts are now joined
+  by newlines. A part with no text, such as an image, stops the call with an
+  error of class `hr_bad_content`, since a request carries text only.
 
 ## Limits checked before every request
 
