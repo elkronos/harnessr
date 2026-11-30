@@ -343,6 +343,35 @@
   saves it again, under its `run_id`. Traces made with `hr_trace()` are
   unaffected.
 
+## Rubric files
+
+* **`hr_rubric()` makes a grading rubric an object with a hash.** A rubric
+  holds one criterion, the grades a judge may give (`levels`), the grades
+  that pass (`pass_levels`, so a 4 and a 5 can both pass on a five-point
+  `"ordinal"` scale), a description of each grade (`anchors`) and worked
+  `examples`. It grades a response against a reference answer, as grade
+  mode does. `rubric_sha256` is the SHA-256 of the rubric block as
+  canonical JSON, after trimming outer whitespace, writing a missing or
+  `NA` example field as `""` and keying the anchors by level, so outer
+  whitespace, key order and anchor order leave it unchanged. It leaves out
+  `id`, `version`, `author`, `notes` and the creation time: a new author
+  keeps the hash, an edited anchor gives a new one.
+* **`hr_rubric_save()` and `hr_rubric_read()` write and read the
+  `"harnessr-rubric"` file.** The file is canonical JSON in the shared
+  envelope (`hr_schema_version` 1), and saving a rubric read from a file
+  gives the same bytes. The reader takes a path or the same JSON as text,
+  reads it as plain data, rebuilds the rubric with the rules of
+  `hr_rubric()` and refuses a stored hash that differs with
+  `hr_rubric_hash_mismatch`. A field the format does not define is refused
+  with `hr_bad_rubric` unless it sits under `"extra"`, which is kept; the
+  field name `criteria` is reserved for rubrics with more than one
+  criterion and refused. `validations` carries validation records for
+  sharing, kept as read and not checked in this version. `print()` shows
+  the criterion and anchors in full, and `as_json()` gives the file's
+  text. "Rubrics" in `vignette("evaluate")` shows them, with a test vector
+  computed apart from harnessr. `hr_judge_config()` still takes its rubric
+  as a string.
+
 ## Documentation
 
 * **Rules for new file formats.** "Files harnessr writes" in
@@ -353,7 +382,8 @@
   your own fields) and the error classes a reader raises, such as
   `hr_file_newer` for a file from a newer harnessr. Eight test vectors give
   an R value, its canonical text and its SHA-256, so a program in another
-  language can check its output. No file format uses them yet.
+  language can check its output. The rubric file is the first format to
+  use them.
 
 * **A diagram of one request.** `vignette("core")` shows the steps of an
   `hr_call()` request in order: the count and cap, the governor before the
