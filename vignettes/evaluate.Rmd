@@ -984,7 +984,7 @@ leaves part of it open:
   `"error"`.
 - **A static pre-check step** that looks for calls such as `quit()`, `q()`,
   `reg.finalizer()`, `Sys.setenv()`, `system()`, `system2()` and `sink()`.
-  "A draft, check and revise chain" in `vignette("compose")` shows one;
+  "Guards against a forged result" in `vignette("compose")` shows one;
   harnessr does not ship one. A draft can call a function by a name it builds
   as it runs, and the pre-check never sees that name.
 - **A result file** that the command writes only after
