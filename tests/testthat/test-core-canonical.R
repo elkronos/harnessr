@@ -25,14 +25,14 @@ canonical_vectors <- list(
        json = '{"large":1e+15,"mean":2.5,"p":0.1,"small":1e-07,"third":0.3333333333333333}',
        sha256 = "c7e572cd9cb67b1e812a32f6d0ca1135b031e9b477aa85f2828380e47001d931"),
   list(name = "non-ASCII and escaped characters",
-       input = paste0('list(text = "caf\\u00e9 \\u65e5\\u672c", quote = "say \\"hi\\" \\\\ /", ',
+       input = paste0('list(text = "caf\u00e9 \u65e5\u672c", quote = "say \\"hi\\" \\\\ /", ',
                       'ctl = "tab\\there\\r\\nline\\u0001")'),
        json = paste0('{"ctl":"tab\\there\\nline\\u0001","quote":"say \\"hi\\" \\\\ /",',
-                     '"text":"café 日本"}'),
+                     '"text":"caf\u00e9 \u65e5\u672c"}'),
        sha256 = "ed70aa8f526b44eb9c6a5777bff14b157341b21c74d42d7e68f58da0a8b85116"),
   list(name = "key order",
-       input = 'list(b = 1L, a = 2L, B = 3L, "\\u00e9" = 4L, Z = 5L, "a b" = 6L)',
-       json = '{"B":3,"Z":5,"a":2,"a b":6,"b":1,"é":4}',
+       input = 'list(b = 1L, a = 2L, B = 3L, "\u00e9" = 4L, Z = 5L, "a b" = 6L)',
+       json = '{"B":3,"Z":5,"a":2,"a b":6,"b":1,"\u00e9":4}',
        sha256 = "c3ea39e19a92cc01c94c5ed1bf004ee41c38cb4878225082d5c87988364e19e7"),
   list(name = "missing values and empty containers",
        input = "list(missing = NA, none = NULL, empty = list(), obj = setNames(list(), character(0)))",
@@ -40,14 +40,24 @@ canonical_vectors <- list(
        sha256 = "c1aacb504100f4547f348a663b1908dd8736f1464c4c4e2a9da52d8e220d6682")
 )
 
-vector_input <- function(v) eval(parse(text = v$input, keep.source = FALSE), globalenv())
+# encoding = "UTF-8", so the non-ASCII text in an input stays as it is in a
+# session whose locale is not UTF-8. A non-ASCII argument name is the
+# exception: R makes it a symbol in the session's encoding, so in the C locale
+# "\u00e9" = 4L names the element "<U+00E9>". Such an input is built only in a
+# UTF-8 session (NULL elsewhere); the key order test below builds the same
+# value with [[<- in every locale.
+vector_input <- function(v) {
+  if (!isTRUE(l10n_info()[["UTF-8"]]) && grepl('"[^"]*[^ -~][^"]*" =', v$input)) return(NULL)
+  eval(parse(text = v$input, keep.source = FALSE, encoding = "UTF-8"), globalenv())
+}
 
 test_that("each vector has its literal canonical text and SHA-256", {
   for (v in canonical_vectors) {
+    expect_identical(harnessr:::sha256_hex(v$json), v$sha256, label = v$name)
     x <- vector_input(v)
+    if (is.null(x)) next
     expect_identical(harnessr:::canonical_json(x), v$json, label = v$name)
     expect_identical(harnessr:::canonical_sha256(x), v$sha256, label = v$name)
-    expect_identical(harnessr:::sha256_hex(v$json), v$sha256, label = v$name)
     expect_identical(harnessr:::sha256_hex(charToRaw(enc2utf8(v$json))), v$sha256,
                      label = v$name)
   }
@@ -66,8 +76,8 @@ test_that("key order in the input does not change the output, at any depth", {
 
 test_that("keys sort by UTF-8 bytes whatever the session's collation", {
   x <- list(b = 1L, a = 2L, B = 3L, Z = 5L, "a b" = 6L)
-  x[["é"]] <- 4L
-  want <- '{"B":3,"Z":5,"a":2,"a b":6,"b":1,"é":4}'
+  x[["\u00e9"]] <- 4L
+  want <- '{"B":3,"Z":5,"a":2,"a b":6,"b":1,"\u00e9":4}'
   expect_identical(harnessr:::canonical_json(x), want)
   old <- Sys.getlocale("LC_COLLATE")
   on.exit(Sys.setlocale("LC_COLLATE", old), add = TRUE)
@@ -93,8 +103,8 @@ test_that("canonical text read back as plain data gives the same text", {
 test_that("strings are UTF-8 with LF line ends, whatever their declared encoding", {
   latin <- "caf\xe9"
   Encoding(latin) <- "latin1"
-  expect_identical(harnessr:::canonical_json(latin), "\"café\"")
-  expect_identical(harnessr:::canonical_json("café"), "\"café\"")
+  expect_identical(harnessr:::canonical_json(latin), "\"caf\u00e9\"")
+  expect_identical(harnessr:::canonical_json("caf\u00e9"), "\"caf\u00e9\"")
   expect_identical(harnessr:::canonical_json("a\r\nb\rc\nd"), '"a\\nb\\rc\\nd"')
   # The other control characters are \u00XX with lowercase hex; DEL, `/` and
   # U+2028 are written as they are.
@@ -134,7 +144,8 @@ test_that("values with no canonical form are refused with a class", {
     nan = NaN,
     complex = 1i,
     raw = as.raw(1),
-    bytes = list(s = "\xff")
+    bytes = list(s = "\xff"),
+    declared_bytes = list(s = `Encoding<-`("caf\xe9", "bytes"))
   )
   for (n in names(bad)) {
     expect_error(harnessr:::canonical_json(bad[[n]]), class = "hr_canonical_unsupported",

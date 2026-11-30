@@ -111,9 +111,20 @@ canonical_atomic <- function(x) {
 }
 
 #' Strings as UTF-8 with LF line ends, refused when not valid UTF-8.
+#'
+#' A string with no declared encoding that is valid UTF-8 is read as UTF-8
+#' (label_utf8()). One that is not is converted from the session's encoding
+#' only in a Latin-1 session; elsewhere, and for a string declared as bytes,
+#' it is refused: in the C locale enc2utf8() would write a byte 0xff as the
+#' four characters `<ff>`, and the hash would cover text nobody wrote.
 #' @noRd
 canonical_strings <- function(x) {
-  x <- enc2utf8(label_utf8(x))
+  x <- label_utf8(x)
+  enc <- Encoding(x)
+  odd <- !is.na(x) & !validUTF8(x) &
+    (enc == "bytes" | (enc == "unknown" & !isTRUE(l10n_info()[["Latin-1"]])))
+  if (any(odd)) canonical_refuse("it holds a string that is not valid UTF-8")
+  x <- enc2utf8(x)
   ok <- is.na(x) | validUTF8(x)
   if (!all(ok)) canonical_refuse("it holds a string that is not valid UTF-8")
   x <- gsub("\r\n", "\n", x, fixed = TRUE, useBytes = TRUE)
