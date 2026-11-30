@@ -334,8 +334,8 @@
   keep working on one you load with `readRDS()` until 1.0.0.
 
 * **A trace read back takes no new requests.** `hr_call()`,
-  `hr_conversation()`, `hr_embed()`, `hr_judge()`, `gr_lapply()`,
-  `hr_signal()` and `hr_effort_event()` refuse it with an error of class
+  `hr_conversation()`, `hr_embed()`, `hr_judge()`, `hr_signal()` and
+  `hr_effort_event()` refuse it with an error of class
   `gr_trace_readonly` before they send or record anything, and every
   function that records into a trace refuses it too. `hr_trace_save()`
   saves it again, under its `run_id`. Traces made with `hr_trace()` are

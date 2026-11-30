@@ -16,8 +16,8 @@
 #'
 #' The trace read back is a record of a run that has ended, so nothing can be
 #' added to it: [hr_call()], [hr_conversation()], [hr_embed()], [hr_judge()],
-#' [gr_lapply()], [hr_signal()] and [hr_effort_event()] refuse it with an
-#' error of class `gr_trace_readonly` before they send or record anything, and
+#' [hr_signal()] and [hr_effort_event()] refuse it with an error of class
+#' `gr_trace_readonly` before they send or record anything, and
 #' so does every function that records into a trace. Record new requests on a
 #' trace from [hr_trace()]. [hr_trace_save()] can save it again, to mask a
 #' copy for example; the copy keeps the run's `run_id`.

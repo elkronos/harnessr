@@ -30,8 +30,8 @@ as on the trace of a run in your session.
 \details{
 The trace read back is a record of a run that has ended, so nothing can be
 added to it: \code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_embed]{hr_embed()}}, \code{\link[=hr_judge]{hr_judge()}},
-\code{\link[=gr_lapply]{gr_lapply()}}, \code{\link[=hr_signal]{hr_signal()}} and \code{\link[=hr_effort_event]{hr_effort_event()}} refuse it with an
-error of class \code{gr_trace_readonly} before they send or record anything, and
+\code{\link[=hr_signal]{hr_signal()}} and \code{\link[=hr_effort_event]{hr_effort_event()}} refuse it with an error of class
+\code{gr_trace_readonly} before they send or record anything, and
 so does every function that records into a trace. Record new requests on a
 trace from \code{\link[=hr_trace]{hr_trace()}}. \code{\link[=hr_trace_save]{hr_trace_save()}} can save it again, to mask a
 copy for example; the copy keeps the run's \code{run_id}.
