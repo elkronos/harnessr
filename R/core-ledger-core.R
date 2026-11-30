@@ -36,7 +36,8 @@
 #'   version, so a saved trace says what it ran under. [as_json()] writes
 #'   `started` in UTC, as ISO 8601 with a trailing `Z`. `utc_offset` is the
 #'   recording session's offset from UTC in seconds, which places a local
-#'   step's `at` (see [hr_trace_summary()]); [as_json()] leaves it out.
+#'   step's `at` (see [hr_trace_summary()]); [hr_trace_save()] writes it and
+#'   [as_json()] leaves it out.
 #'   `cached` counts the calls answered from an [hr_cache()] or a
 #'   [hr_replay_client()] rather than the network, so `calls - cached` is what
 #'   the run paid for. `calls` includes requests to an embeddings endpoint,
