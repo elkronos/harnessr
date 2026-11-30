@@ -796,7 +796,9 @@ name, with regard to case except on Windows, so `"PATH"` keeps `PATH` alone
 and `"LC_.*"` keeps every `LC_` variable. A good start is `PATH`, `R_HOME`,
 `R_LIBS.*`, `LANG`, `LC_.*`, `TMPDIR`, `TEMP`, `TMP` and `SystemRoot`. R finds
 a user library through `HOME` or `R_LIBS_USER`, so keep one of them when the
-program loads packages from there:
+program loads packages from there. With `command_temp_home = TRUE` the program
+also gets `HOME` (and `USERPROFILE` on Windows) set to the empty folder,
+whether or not the list keeps them:
 
 ```{r}
 prev <- hr_options(command_env_keep = c("PATH", "R_HOME", "R_LIBS.*", "LANG",
@@ -817,7 +819,8 @@ body can echo the key that was sent. `hr_options(mask_secrets = TRUE)` replaces
 key-shaped strings with `<masked>` in the output a command step keeps, in the
 file `hr_trace_save()` writes and in a printed trace, and counts what it
 replaced. In a command step's output it also masks the values of the variables
-the step hid. The trace in your session, the cache and every key keep the text
+hidden as credentials; a variable hidden only because `command_env_keep` does
+not keep it, such as `HOME`, is not masked. The trace in your session, the cache and every key keep the text
 as it was. A later step that reads the command's `$check` gets the masked
 output, so a prompt built from it changes with the setting:
 

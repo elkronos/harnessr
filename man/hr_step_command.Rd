@@ -136,7 +136,9 @@ except on Windows. A kept variable that a name ending above,
 \code{command_hide_env} or \code{command_hide_url_credentials} would hide is shown.
 A provider variable, or one that holds an \code{api_headers} value or the
 \code{harnessr.api_key} key, is shown only when an entry is its name itself.
-\code{\link[=hr_options]{hr_options()}} gives a starting list.
+With \code{command_temp_home = TRUE} the program also gets \code{HOME} (and
+\code{USERPROFILE} on Windows) set to the empty folder, whether or not the list
+keeps them. \code{\link[=hr_options]{hr_options()}} gives a starting list.
 
 \code{hr_options(command_temp_home = TRUE)} also runs the
 program with \code{HOME} (and \code{USERPROFILE} on Windows) set to an empty folder

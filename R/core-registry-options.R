@@ -550,8 +550,10 @@ check_option <- function(name, value) {
 #'     `"OPENAI_API_KEY"` does. A starting list is `c("PATH", "R_HOME",
 #'     "R_LIBS.*", "LANG", "LC_.*", "TMPDIR", "TEMP", "TMP", "SystemRoot")`;
 #'     R finds a user library through `HOME` or `R_LIBS_USER`, so keep one of
-#'     them for a program that loads packages from there. An empty vector is
-#'     refused. Untested: a choice.}
+#'     them for a program that loads packages from there. With
+#'     `command_temp_home = TRUE` the program also gets `HOME` (and
+#'     `USERPROFILE` on Windows) set to the empty folder, whether or not the
+#'     list keeps them. An empty vector is refused. Untested: a choice.}
 #'   \item{`command_temp_home` (FALSE)}{Whether [hr_step_command()] runs its
 #'     program with `HOME` (and `USERPROFILE` on Windows) set to an empty
 #'     folder made for the call, so it does not read your configuration files
@@ -573,8 +575,10 @@ check_option <- function(name, value) {
 #'     (`ghp_...`, `github_pat_...`), AWS access key ids (`AKIA...`), Google
 #'     API keys (`AIza...`), Slack tokens (`xox...`), Hugging Face tokens
 #'     (`hf_...`), JSON web tokens and the token after `Bearer `. In a
-#'     command step's output the values of the variables the step hides are
-#'     masked too; in a saved or printed trace only the shapes are. The trace
+#'     command step's output the values of the variables hidden as
+#'     credentials are masked too; a variable hidden only because
+#'     `command_env_keep` does not keep it, such as `HOME`, is not. In a
+#'     saved or printed trace only the shapes are masked. The trace
 #'     records how many were masked: `masked` in a command step's note and at
 #'     the top of a saved trace, and a `masked:` line in the print. The trace
 #'     in your session, the cache and every cache and replay key keep the

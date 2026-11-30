@@ -320,7 +320,9 @@
   Hugging Face keys, AWS access key IDs, JSON web tokens and the token after
   `Bearer `) with `<masked>` in the output a command step keeps, in the file
   `hr_trace_save()` writes and in a printed trace. A command step's output
-  also has the values of the variables it hid masked. The step's note
+  also has the values of the variables hidden as credentials masked; a
+  variable hidden only because `command_env_keep` does not keep it is not.
+  The step's note
   records `masked`, a saved trace a top-level `masked`, and the print a
   `masked:` line, each a count. The trace in your session, the cache and
   every cache and replay key keep the text as it was, so a replay of a

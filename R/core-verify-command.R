@@ -153,7 +153,9 @@
 #' `command_hide_env` or `command_hide_url_credentials` would hide is shown.
 #' A provider variable, or one that holds an `api_headers` value or the
 #' `harnessr.api_key` key, is shown only when an entry is its name itself.
-#' [hr_options()] gives a starting list.
+#' With `command_temp_home = TRUE` the program also gets `HOME` (and
+#' `USERPROFILE` on Windows) set to the empty folder, whether or not the list
+#' keeps them. [hr_options()] gives a starting list.
 #'
 #' `hr_options(command_temp_home = TRUE)` also runs the
 #' program with `HOME` (and `USERPROFILE` on Windows) set to an empty folder

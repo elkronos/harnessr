@@ -179,8 +179,10 @@ such as \code{OPENAI_API_KEY}, and a variable that holds one of the
 an entry is the name itself: \code{".*"} does not show them, and
 \code{"OPENAI_API_KEY"} does. A starting list is \code{c("PATH", "R_HOME", "R_LIBS.*", "LANG", "LC_.*", "TMPDIR", "TEMP", "TMP", "SystemRoot")};
 R finds a user library through \code{HOME} or \code{R_LIBS_USER}, so keep one of
-them for a program that loads packages from there. An empty vector is
-refused. Untested: a choice.}
+them for a program that loads packages from there. With
+\code{command_temp_home = TRUE} the program also gets \code{HOME} (and
+\code{USERPROFILE} on Windows) set to the empty folder, whether or not the
+list keeps them. An empty vector is refused. Untested: a choice.}
 \item{\code{command_temp_home} (FALSE)}{Whether \code{\link[=hr_step_command]{hr_step_command()}} runs its
 program with \code{HOME} (and \code{USERPROFILE} on Windows) set to an empty
 folder made for the call, so it does not read your configuration files
@@ -202,8 +204,10 @@ masked are OpenAI and Anthropic keys (\code{sk-...}), GitHub tokens
 (\code{ghp_...}, \code{github_pat_...}), AWS access key ids (\code{AKIA...}), Google
 API keys (\code{AIza...}), Slack tokens (\code{xox...}), Hugging Face tokens
 (\code{hf_...}), JSON web tokens and the token after \code{Bearer }. In a
-command step's output the values of the variables the step hides are
-masked too; in a saved or printed trace only the shapes are. The trace
+command step's output the values of the variables hidden as
+credentials are masked too; a variable hidden only because
+\code{command_env_keep} does not keep it, such as \code{HOME}, is not. In a
+saved or printed trace only the shapes are masked. The trace
 records how many were masked: \code{masked} in a command step's note and at
 the top of a saved trace, and a \verb{masked:} line in the print. The trace
 in your session, the cache and every cache and replay key keep the
