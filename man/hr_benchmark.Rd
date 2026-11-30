@@ -205,6 +205,7 @@ Other harness:
 \code{\link{hr_arm}()},
 \code{\link{hr_chain}()},
 \code{\link{hr_contrast}()},
+\code{\link{hr_dialogue_check}()},
 \code{\link{hr_drift_check}()},
 \code{\link{hr_effort_check}()},
 \code{\link{hr_effort_escalate}()},

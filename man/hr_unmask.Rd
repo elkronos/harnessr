@@ -2,28 +2,34 @@
 % Please edit documentation in R/core-conversation-mask.R
 \name{hr_unmask}
 \alias{hr_unmask}
-\title{Send masked turns whole again}
+\title{Send masked or summarised turns whole again}
 \usage{
 hr_unmask(conv, id)
 }
 \arguments{
 \item{conv}{An \code{\link[=hr_conversation]{hr_conversation()}}.}
 
-\item{id}{One or more turn ids. Turns that are not masked are left as
-they are.}
+\item{id}{One or more turn ids. Turns that are neither masked nor in a
+summary are left as they are.}
 }
 \value{
-The ids of the turns that were masked and now are not,
-invisibly.
+The ids of the turns that were masked or summarised and now are
+not, invisibly, in order.
 }
 \description{
 \code{hr_unmask()} takes turns out of the mask, so the next request sends
 them whole. Naming a turn in the text of \code{\link[=hr_say]{hr_say()}}, as "turn 7" or in a
-list such as "turns 3 and 7", unmasks it the same way. Either changes the request at that turn, so it starts a new
-epoch and is recorded in the trace as a \code{"conversation.unmask"} step.
-The next request sends an unmasked turn whole whatever the trigger says.
-After that, when the history passes the trigger, it is masked again only
-after the turns that were never unmasked. See "Masking old turns" in
+list such as "turns 3 and 7", unmasks it the same way. Either changes
+the request at that turn, so it starts a new epoch and is recorded in the
+trace as a \code{"conversation.unmask"} step. The next request sends an
+unmasked turn whole whatever the trigger says. After that, when the
+history passes the trigger, it is masked again only after the turns that
+were never unmasked. See "Masking old turns" in \code{\link[=hr_conversation]{hr_conversation()}}.
+}
+\details{
+A turn that a summary stands for is restored the same way: the summary
+is dropped and every turn it stood for is sent whole again, recorded as
+a \code{"conversation.summary_drop"} step. See "Summarising old turns" in
 \code{\link[=hr_conversation]{hr_conversation()}}.
 }
 \examples{
@@ -42,6 +48,10 @@ as.data.frame(conv)$masked
 Other conversation functions: 
 \code{\link{hr_add_turn}()},
 \code{\link{hr_conversation}()},
+\code{\link{hr_ledger}()},
+\code{\link{hr_ledger_add}()},
+\code{\link{hr_ledger_propose}()},
+\code{\link{hr_restart}()},
 \code{\link{hr_say}()},
 \code{\link{hr_script_client}()},
 \code{\link{hr_turn}()}

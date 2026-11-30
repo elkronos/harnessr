@@ -405,7 +405,7 @@
       "type": "function"
     },
     "hr_conversation": {
-      "formals": ["client", "system = NULL", "model = NULL", "governor = NULL", "trace = NULL", "label = \"conversation\"", "condense = \"none\"", "mask_trigger = 0.85", "mask_keep = 0.5", "mask_recent = 4L", "mask_tags = \"refetchable\"", "budget = NULL"],
+      "formals": ["client", "system = NULL", "model = NULL", "governor = NULL", "trace = NULL", "label = \"conversation\"", "condense = \"none\"", "mask_trigger = 0.85", "mask_keep = 0.5", "mask_recent = 4L", "mask_tags = \"refetchable\"", "budget = NULL", "ledger = FALSE", "ledger_propose = FALSE", "restart_trigger = NULL", "restart_chars = 8000L", "summary_model = NULL", "summary_client = NULL", "summary_effort = NULL", "summary_max_output = NULL", "summary_tags = \"refetchable\"", "summary_trigger = 0.85", "summary_keep = 0.5", "summary_recent = 4L", "summary_segment = NULL"],
       "type": "function"
     },
     "hr_cost": {
@@ -414,6 +414,14 @@
     },
     "hr_count_tokens": {
       "formals": ["text", "model = NULL"],
+      "type": "function"
+    },
+    "hr_dialogue_check": {
+      "formals": ["n_facts = 6L", "n_lures = 2L", "correction = TRUE", "requirement = TRUE", "filler = 6L", "n_dialogues = 1L", "modes = .hr_dialogue_modes", "...", "budget_share = 0.6", "seed = 1L", "split = \"test\""],
+      "type": "function"
+    },
+    "hr_dialogue_summary": {
+      "formals": ["check", "bench"],
       "type": "function"
     },
     "hr_drift_check": {
@@ -482,6 +490,26 @@
     },
     "hr_judge_validate": {
       "formals": ["judge_config", "labels", "n_pos_min = 50", "n_neg_min = 50", "positive = NULL", "B = 2000", "conf = 0.95", "seed = 1"],
+      "type": "function"
+    },
+    "hr_ledger": {
+      "formals": ["conv", "what = c(\"items\", \"deltas\")"],
+      "type": "function"
+    },
+    "hr_ledger_add": {
+      "formals": ["conv", "text", "turns", "status = \"active\"", "reason = NULL", "rejected = NULL", "lock = FALSE"],
+      "type": "function"
+    },
+    "hr_ledger_edit": {
+      "formals": ["conv", "id", "text = NULL", "status = NULL", "turns = NULL", "reason = NULL", "rejected = NULL", "lock = NULL"],
+      "type": "function"
+    },
+    "hr_ledger_propose": {
+      "formals": ["conv", "..."],
+      "type": "function"
+    },
+    "hr_ledger_supersede": {
+      "formals": ["conv", "id", "text", "turns", "status = \"active\"", "reason = NULL", "rejected = NULL", "lock = FALSE"],
       "type": "function"
     },
     "hr_load_models": {
@@ -558,6 +586,10 @@
     },
     "hr_report": {
       "formals": ["bench", "contrasts = NULL", "B = 2000", "conf = 0.95", "k = c(1, 3, 5)", "seed = 1", "method = c(\"auto\", \"bootstrap\", \"cluster_t\", \"bayes\", \"exact\")", "confirmatory = FALSE", "registration = NULL", "auto_bootstrap_at = c(items = 300, clusters = 30)", "min_runs = 5L"],
+      "type": "function"
+    },
+    "hr_restart": {
+      "formals": ["conv", "chars = NULL"],
       "type": "function"
     },
     "hr_say": {
@@ -1018,6 +1050,11 @@
     },
     "print.hr_conversation": {
       "class": "hr_conversation",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_dialogue_check": {
+      "class": "hr_dialogue_check",
       "formals": ["x", "..."],
       "generic": "print"
     },

@@ -121,7 +121,9 @@ test_that("turns carry the default tags and origins the plan gives them", {
   expect_identical(d$role, c("system", "user", "user", "assistant", "assistant"))
   expect_identical(d$origin, c("system", "tool", "user", "assistant", "assistant"))
   expect_identical(d$tag, c("pinned", "refetchable", "pinned", "verbatim", "verbatim"))
-  expect_named(d, c("id", "role", "origin", "tag", "tokens", "sent", "masked", "text"))
+  expect_named(d, c("id", "role", "origin", "tag", "tokens", "sent", "masked", "summarised",
+                    "text"))
+  expect_false(any(d$summarised))
   expect_identical(d$tokens, hr_count_tokens(d$text, model = "mock-model"))
   # The turn added after the request was not in it, nor was the reply.
   expect_identical(d$sent, c(TRUE, TRUE, TRUE, FALSE, FALSE))
