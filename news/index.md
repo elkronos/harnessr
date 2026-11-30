@@ -418,6 +418,29 @@
   and hand-built recipe examples are left to
   [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md).
 
+- **What a command check can and cannot vouch for.** A new section of
+  [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+  “A check the code under test can forge”, runs a draft that reads as
+  `"passed"` in a visible and a held check: under `parse = "exit"` it
+  quits with status 0, and under `parse = "testthat"` it prints a fake
+  summary line and quits before any test, even with
+  `stop_on_failure = TRUE`. A result reported from the process that
+  loaded model code is advisory against a deliberate forger, held or
+  not. The section names the two options that narrow the gap and what
+  each misses, and the two that do not stop a forger.
+  [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
+  adds a static pre-check and a result-file example. The guides and
+  [`?hr_step_command`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)
+  now say which variables are hidden and what hiding misses
+  (`STRIPE_SECRET_KEY`, a `DATABASE_URL` with a password, files under
+  your real home, which `command_temp_home = TRUE` hides from a lookup
+  through `~` but leaves readable by full path), and that hiding and
+  masking are not a security boundary. The coding example in
+  [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
+  is now “A draft, check and revise chain”, since it runs one revise
+  pass, and the guide says its comparison with the first draft is not
+  matched in cost and has no resample arm.
+
 ## harnessr 0.7.0
 
 harnessr 0.7.0 is the first release under the name harnessr. It reframes

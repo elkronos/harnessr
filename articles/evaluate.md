@@ -851,10 +851,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-11-30T06:02:36.651Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-11-30T15:17:20.520Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash 91e83933cf24
+#>   Margins and MDD in points; reference d453122a93af; hash 272d5eaa6ac1
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -1053,8 +1053,19 @@ The step runs the program with your own privileges, through
 [`system2()`](https://rdrr.io/r/base/system2.html). Each element of
 `argv` is one argument, never split on spaces. There is no default
 command, and the step never takes a command from a model’s reply. The
-API key is unset for the call, and the program inherits the rest of the
-environment. A command step sends no request, so it adds no cost.
+program inherits your environment variables except the ones that look
+like credentials: names ending in `_API_KEY`, `_TOKEN`, `_SECRET`,
+`_PASSWORD`, `_PAT` or `_SECRET_ACCESS_KEY`, the common provider
+variables, and any variable whose value is one of your `api_headers`
+values or the key you set with `options(harnessr.api_key =)`. They are
+unset for the call and put back after it. “Credentials and the program”
+in
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
+gives the rules and what they miss. Hiding and masking are not a
+security boundary, and a check that loads model code in the process that
+reports its result is advisory against a deliberate forger; “A check the
+code under test can forge” below shows why. A command step sends no
+request, so it adds no cost.
 
 The examples below run the R that builds this guide, so they work
 offline. The draft step writes a small R file for each item in place of
@@ -1231,7 +1242,112 @@ unlink(tf)
 
 The revised chain passes every draft, so it is scored wrong on `t2`,
 whose label says the draft should fail. A command step checks only what
-its command checks, and the package never chooses the command.
+its command checks, and the package never chooses the command. A held
+check keeps its result out of later prompts; the next section shows what
+it cannot keep out.
+
+## A check the code under test can forge
+
+A command step reads what the program reports: its exit code, or the
+last summary line it printed. When the program loads the code it checks,
+as [`source()`](https://rdrr.io/r/base/source.html) does, that code runs
+in the same process and can write the report itself. Here a test file
+checks `clamp()`, and the command loads a draft and then runs the tests
+with `stop_on_failure = TRUE`. `statuses()` writes a draft, runs a
+visible and a held check on it, and returns both results:
+
+``` r
+
+forge <- file.path(tempdir(), "forge")
+dir.create(forge, showWarnings = FALSE)
+test_clamp <- file.path(forge, "test-clamp.R")
+writeLines(c("testthat::test_that('clamp', {",
+             "  testthat::expect_equal(clamp(5, 0, 3), 3)",
+             "})"), test_clamp)
+code <- file.path(forge, "clamp.R")
+slash <- function(path) gsub("\\\\", "/", path)
+by_tests <- function(input, ctx) {
+  c(rscript, "-e", sprintf(
+    "source('%s'); testthat::test_file('%s', stop_on_failure = TRUE, reporter = 'check')",
+    slash(input$code), slash(test_clamp)))
+}
+statuses <- function(lines, parse) {
+  writeLines(lines, code)
+  look <- hr_step_command("look", by_tests, parse = parse)
+  check <- hr_step_command("check", by_tests, parse = parse, held = TRUE)
+  c(visible = look(list(code = code), list())$check$status,
+    held = attr(check(list(code = code), list()), "hr_held")$check$status)
+}
+wrong <- "clamp <- function(x, lo, hi) x"
+statuses(wrong, "exit")
+#>  visible     held 
+#> "failed" "failed"
+statuses(c(wrong, "quit(status = 0)"), "exit")
+#>  visible     held 
+#> "passed" "passed"
+```
+
+The wrong draft fails both checks. With one more line it passes both
+under `parse = "exit"`: it quits with status 0 before the tests run.
+
+`parse = "testthat"` does not help, and neither does
+`stop_on_failure = TRUE`. The draft prints a summary line of its own and
+quits before any test runs. It needs to know nothing about the tests, so
+a held check reads the same:
+
+``` r
+
+fake <- c(wrong, "cat('[ FAIL 0 | WARN 0 | SKIP 0 | PASS 9 ]\\n')", "quit(status = 0)")
+statuses(wrong, "testthat")
+#> visible    held 
+#> "error" "error"
+statuses(fake, "testthat")
+#>  visible     held 
+#> "passed" "passed"
+unlink(forge, recursive = TRUE)
+```
+
+Without `stop_on_failure = TRUE` the draft does not even have to quit. A
+finalizer registered with
+`reg.finalizer(globalenv(), ..., onexit = TRUE)` prints its line after
+the real summary, and the step reads the last line.
+
+A result reported by the process that loaded model code is advisory
+against a deliberate forger, held or not. Hiding and masking are not a
+security boundary either. Before you trust a pass rate from such a
+check, read some of the drafts that passed. Of the options below, the
+static pre-check and the result file narrow the gap, and neither closes
+it. Sourcing inside `test_that()` and a held check are often taken for
+guards, and neither stops a forger:
+
+- **Source the draft inside a `test_that()` block.** A draft that fails
+  to load becomes a failed test rather than an `"error"`. A fake summary
+  line still passes, and a draft that quits before printing one already
+  reads as `"error"`.
+- **A static pre-check step** that looks for calls such as
+  [`quit()`](https://rdrr.io/r/base/quit.html),
+  [`q()`](https://rdrr.io/r/base/quit.html),
+  [`reg.finalizer()`](https://rdrr.io/r/base/reg.finalizer.html),
+  [`Sys.setenv()`](https://rdrr.io/r/base/Sys.setenv.html),
+  [`system()`](https://rdrr.io/r/base/system.html),
+  [`system2()`](https://rdrr.io/r/base/system2.html) and
+  [`sink()`](https://rdrr.io/r/base/sink.html). “Guards against a forged
+  result” in
+  [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
+  shows one; harnessr does not ship one. A draft can call a function by
+  a name it builds as it runs, and the pre-check never sees that name.
+- **A result file** that the command writes only after
+  [`testthat::test_file()`](https://testthat.r-lib.org/reference/test_file.html)
+  returns, read by the scorer rather than the step (also in
+  [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)).
+  A draft that quits early leaves no file. A draft can write the file
+  itself.
+- **A held check.** Held tests stop a draft from being fitted to the
+  tests that score it. They do not stop a draft from forging the result.
+
+The fix is to run the draft where it cannot reach the report: a separate
+process or machine that writes the result where the draft cannot.
+harnessr does not isolate processes, so that part is yours to build.
 
 ## Baselines without a model
 

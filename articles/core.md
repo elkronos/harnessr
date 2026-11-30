@@ -577,13 +577,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261130060209.032_b60fc8>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261130151649.680_c3377c>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-11
-#>   time: 0.01 s (requests 37%, local 0%, overhead 63%)
+#>   time: 0.01 s (requests 34%, local 0%, overhead 66%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-11-30T06:02:09.032Z
+#>   started: 2026-11-30T15:16:49.681Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -664,7 +664,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1      0.01         0       0          0        0.3749         0.6251
+#> 1      0.01         0       0          0        0.3365         0.6635
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,
@@ -975,12 +975,16 @@ cat(wrong$check$stderr)
 
 You write the command. harnessr never takes one from a model’s reply,
 never chooses one, and does not isolate the program: it runs with your
-permissions. The step sends no request, so it costs nothing.
-`parse = "testthat"` reads a testthat summary line together with the
-exit code: `"passed"` needs no failures and an exit code of 0. No
-summary line, or no failures with a non-zero exit, gives `"error"`, as
-does a program that cannot be found. `timeout` stops a program that runs
-too long, with the status `"timeout"`. “Checks that run a program” in
+permissions. Code the program loads runs with it and can set its exit
+code or print its summary line, so a `"passed"` for code a model wrote
+is advisory (“A check the code under test can forge” in
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)).
+The step sends no request, so it costs nothing. `parse = "testthat"`
+reads a testthat summary line together with the exit code: `"passed"`
+needs no failures and an exit code of 0. No summary line, or no failures
+with a non-zero exit, gives `"error"`, as does a program that cannot be
+found. `timeout` stops a program that runs too long, with the status
+`"timeout"`. “Checks that run a program” in
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
 covers those settings and how a benchmark counts the results, and
 [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
@@ -1011,6 +1015,17 @@ empty `HOME` for the call, so it does not read your configuration files
 or stored logins. A command step’s note in the trace counts the
 variables hidden as `hidden_env`, and never names them.
 
+Hiding goes by name and by value, so a credential under another name
+reaches the program. `STRIPE_SECRET_KEY` ends in `_KEY`, not `_API_KEY`,
+and a `DATABASE_URL` that holds a password matches no rule; add patterns
+such as `"_SECRET_KEY$"` or `"^DATABASE_URL$"` to `command_hide_env` for
+those. A variable that names a file, such as `DB_PASSWORD_FILE`, stays
+visible, and the program can read the file. `command_temp_home = TRUE`
+points `HOME` at an empty folder, so a program that looks in `~` for
+configuration or logins finds nothing. It still runs with your
+permissions and can read the files under your real home, and any other
+file you can read, by their full path.
+
 Output can still echo a key that a program read from a file, and an HTTP
 error body can echo the key that was sent.
 `hr_options(mask_secrets = TRUE)` replaces key-shaped strings with
@@ -1034,9 +1049,15 @@ Sys.unsetenv(c("DEMO_SERVICE_TOKEN", "DEMO_REGION"))
 ```
 
 Neither setting confines the program: it still runs with your
-permissions. Masking is off by default so that traces and output stay
-byte for byte what they were; turn it on before you share a trace file
-or a step’s output.
+permissions. Masking matches whole values and known shapes, so it misses
+a key the program encodes, splits or prints in pieces. Hiding and
+masking are not a security boundary, and a check that loads model code
+in the process that reports its result is advisory against a deliberate
+forger. “A check the code under test can forge” in
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+shows the second part. Masking is off by default so that traces and
+output stay byte for byte what they were; turn it on before you share a
+trace file or a step’s output.
 [`?hr_options`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 lists the shapes masked.
 
@@ -1487,8 +1508,8 @@ starts there.
   limits, the governor, caching across sessions, and replaying a whole
   run.
 - [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md):
-  steps and chains built from calls like these, and a coding sub-agent
-  that checks its own code.
+  steps and chains built from calls like these, and a draft, check and
+  revise chain for code a model writes.
 - [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md):
   benchmarks, judges, checks that run a program, and calibrating
   signals.

@@ -632,13 +632,13 @@ names what the call was for:</p>
 <span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"Check the draft against the report."</span>, model <span class="op">=</span> <span class="st">"priced-mock"</span>,</span>
 <span>             trace <span class="op">=</span> <span class="va">tr</span>, label <span class="op">=</span> <span class="st">"check"</span><span class="op">)</span></span>
 <span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261130060209.032_b60fc8&gt;  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261130151649.680_c3377c&gt;  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   steps: check x1, draft x1 </span></span>
 <span><span class="co">#&gt;   cost: $0.0003 across priced-mock, prices as of 2026-11</span></span>
-<span><span class="co">#&gt;   time: 0.01 s (requests 37%, local 0%, overhead 63%)</span></span>
+<span><span class="co">#&gt;   time: 0.01 s (requests 34%, local 0%, overhead 66%)</span></span>
 <span><span class="co">#&gt;   usage: estimated locally for 100% of requests (the provider reported none)</span></span>
 <span><span class="co">#&gt;   actor: purpose = core guide </span></span>
-<span><span class="co">#&gt;   started: 2026-11-30T06:02:09.032Z</span></span></code></pre></div>
+<span><span class="co">#&gt;   started: 2026-11-30T15:16:49.681Z</span></span></code></pre></div>
 <p>The trace is an environment, so every call that is passed it records
 into the same object, and you need not collect it from each result.
 Printing it gives the number of steps and calls, the tokens, the errors,
@@ -699,7 +699,7 @@ went:</p>
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_trace_summary.html">hr_trace_summary</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"elapsed_s"</span>, <span class="st">"request_s"</span>, <span class="st">"local_s"</span>, <span class="st">"overhead_s"</span>,</span>
 <span>                         <span class="st">"request_share"</span>, <span class="st">"overhead_share"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   elapsed_s request_s local_s overhead_s request_share overhead_share</span></span>
-<span><span class="co">#&gt; 1      0.01         0       0          0        0.3749         0.6251</span></span></code></pre></div>
+<span><span class="co">#&gt; 1      0.01         0       0          0        0.3365         0.6635</span></span></code></pre></div>
 <p><code>elapsed_s</code> runs from the trace’s start to the end of its
 last step, read from the steps, so a summary taken tomorrow, or of a
 trace saved with <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS()</a></code> and read back in another time
@@ -968,13 +968,16 @@ keeps what the program printed:</p>
 <span><span class="co">#&gt; Execution halted</span></span></code></pre></div>
 <p>You write the command. harnessr never takes one from a model’s reply,
 never chooses one, and does not isolate the program: it runs with your
-permissions. The step sends no request, so it costs nothing.
-<code>parse = "testthat"</code> reads a testthat summary line together
-with the exit code: <code>"passed"</code> needs no failures and an exit
-code of 0. No summary line, or no failures with a non-zero exit, gives
-<code>"error"</code>, as does a program that cannot be found.
-<code>timeout</code> stops a program that runs too long, with the status
-<code>"timeout"</code>. “Checks that run a program” in
+permissions. Code the program loads runs with it and can set its exit
+code or print its summary line, so a <code>"passed"</code> for code a
+model wrote is advisory (“A check the code under test can forge” in
+<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>). The step sends no request, so it
+costs nothing. <code>parse = "testthat"</code> reads a testthat summary
+line together with the exit code: <code>"passed"</code> needs no
+failures and an exit code of 0. No summary line, or no failures with a
+non-zero exit, gives <code>"error"</code>, as does a program that cannot
+be found. <code>timeout</code> stops a program that runs too long, with
+the status <code>"timeout"</code>. “Checks that run a program” in
 <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> covers those settings and how a
 benchmark counts the results, and <code><a href="../articles/compose.html">vignette("compose")</a></code> puts
 the step in a chain.</p>
@@ -1002,6 +1005,19 @@ own, such as <code>"^DEMO_REGION$"</code>, and
 <code>HOME</code> for the call, so it does not read your configuration
 files or stored logins. A command step’s note in the trace counts the
 variables hidden as <code>hidden_env</code>, and never names them.</p>
+<p>Hiding goes by name and by value, so a credential under another name
+reaches the program. <code>STRIPE_SECRET_KEY</code> ends in
+<code>_KEY</code>, not <code>_API_KEY</code>, and a
+<code>DATABASE_URL</code> that holds a password matches no rule; add
+patterns such as <code>"_SECRET_KEY$"</code> or
+<code>"^DATABASE_URL$"</code> to <code>command_hide_env</code> for
+those. A variable that names a file, such as
+<code>DB_PASSWORD_FILE</code>, stays visible, and the program can read
+the file. <code>command_temp_home = TRUE</code> points <code>HOME</code>
+at an empty folder, so a program that looks in <code>~</code> for
+configuration or logins finds nothing. It still runs with your
+permissions and can read the files under your real home, and any other
+file you can read, by their full path.</p>
 <p>Output can still echo a key that a program read from a file, and an
 HTTP error body can echo the key that was sent.
 <code>hr_options(mask_secrets = TRUE)</code> replaces key-shaped strings
@@ -1021,10 +1037,15 @@ from it changes with the setting:</p>
 <span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.unsetenv</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"DEMO_SERVICE_TOKEN"</span>, <span class="st">"DEMO_REGION"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>Neither setting confines the program: it still runs with your
-permissions. Masking is off by default so that traces and output stay
-byte for byte what they were; turn it on before you share a trace file
-or a step’s output. <code><a href="../reference/hr_options.html">?hr_options</a></code> lists the shapes
-masked.</p>
+permissions. Masking matches whole values and known shapes, so it misses
+a key the program encodes, splits or prints in pieces. Hiding and
+masking are not a security boundary, and a check that loads model code
+in the process that reports its result is advisory against a deliberate
+forger. “A check the code under test can forge” in
+<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> shows the second part. Masking is off
+by default so that traces and output stay byte for byte what they were;
+turn it on before you share a trace file or a step’s output.
+<code><a href="../reference/hr_options.html">?hr_options</a></code> lists the shapes masked.</p>
 </div>
 </div>
 <div class="section level2">
@@ -1451,7 +1472,8 @@ call by call or stage by stage.</li>
 sessions, and replaying a whole run.</li>
 <li>
 <code><a href="../articles/compose.html">vignette("compose")</a></code>: steps and chains built from calls
-like these, and a coding sub-agent that checks its own code.</li>
+like these, and a draft, check and revise chain for code a model
+writes.</li>
 <li>
 <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>: benchmarks, judges, checks that
 run a program, and calibrating signals.</li>

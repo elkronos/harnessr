@@ -172,6 +172,15 @@ unchanged, records the status as the signal <code>"command.&lt;step&gt;"</code> 
 <code>attr(output, "hr_held")</code>, a list named by step, which a scorer from
 <code><a href="hr_scorer.html">hr_scorer()</a></code> reads. A held step must come last: <code><a href="hr_chain.html">hr_chain()</a></code> refuses a
 step that is not held after one that is, with class <code>hr_held_not_last</code>.</p>
+<p>Both rules read what the program reports, so code the program loads, such
+as a draft it runs with <code><a href="https://rdrr.io/r/base/source.html" class="external-link">source()</a></code>, can set the result. Under <code>"exit"</code> a
+draft that calls <code>quit(status = 0)</code> reads as <code>"passed"</code>. Under
+<code>"testthat"</code> so does a draft that prints a summary line with no failures
+and quits before any test runs, even with <code>stop_on_failure = TRUE</code>. A
+held check keeps its result from later steps and its tests out of their
+prompts, and the same forgery passes it. Treat a <code>"passed"</code> from a
+program that loaded model code as advisory: see "A check the code under
+test can forge" in <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>.</p>
 <p>In a benchmark the step notes the run in the trace as a local step,
 <code>"step.command"</code>, with hashes of <code>argv</code> and of the output, never the output
 itself, and <code>hidden_env</code>, the number of variables hidden from the program
@@ -199,15 +208,26 @@ needs another way. <code>hr_options(command_temp_home = TRUE)</code> also runs t
 program with <code>HOME</code> (and <code>USERPROFILE</code> on Windows) set to an empty folder
 made for the call and removed after it, so it does not read your
 configuration files and stored logins.</p>
+<p>Hiding goes by name and by value, so it misses a credential named another
+way, such as <code>STRIPE_SECRET_KEY</code> or a <code>DATABASE_URL</code> that holds a
+password; add a pattern to <code>command_hide_env</code> for it. A variable that
+names a file, such as <code>DB_PASSWORD_FILE</code>, stays visible, and the program
+can read the file. <code>command_temp_home = TRUE</code> points <code>HOME</code> at an empty
+folder, so a program that looks in <code>~</code> for configuration or logins finds
+nothing, but it can still read the files under your real home by their
+full path.</p>
 <p>With <code>hr_options(mask_secrets = TRUE)</code> the <code>stdout</code> and <code>stderr</code> kept in
 the result have key-shaped strings replaced with <code>&lt;masked&gt;</code>, and the step
 records how many in the trace as <code>masked</code>. The values of the hidden
 variables are masked as well. The hash of the output is taken before
 masking. The masked output is what the step passes on in <code>$check</code>, so a
 later step that builds a prompt from it sends the masked text.
-<code><a href="hr_options.html">hr_options()</a></code> lists the shapes masked. Neither setting
-confines the program: it still runs with your permissions and can read
-your files.</p>
+<code><a href="hr_options.html">hr_options()</a></code> lists the shapes masked. Masking matches whole values and
+known shapes, so it misses a key the program encodes or splits. Neither
+setting confines the program: it still runs with your permissions and can
+read your files. Hiding and masking are not a security boundary, and a
+check that loads model code in the process that reports its result is
+advisory against a deliberate forger.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

@@ -225,7 +225,7 @@ guides build on them.
   (`compose`): steps of your own and the built-in ones, chains run as
   one arm, registering a step and checking a module, deriving a chain by
   dropping or replacing a step, settings and sweeps by path, skills, and
-  a coding sub-agent.
+  a draft, check and revise chain for code.
 - [Measuring and comparing
   configurations](https://elkronos.github.io/harnessr/articles/evaluate.html)
   (`evaluate`): reference sets and label sheets, benchmarks and their

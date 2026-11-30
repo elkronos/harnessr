@@ -259,6 +259,11 @@ changing an option mid-session affects subsequent runs.
   `options(harnessr.api_key =)`, of 8 characters or more (see
   "Credentials" in
   [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)).
+  Hiding goes by name and value, so it misses a credential named another
+  way, such as `STRIPE_SECRET_KEY` or a `DATABASE_URL` that holds a
+  password, until you add a pattern for it. Hiding and masking are not a
+  security boundary, and a check that loads model code in the process
+  that reports its result is advisory against a deliberate forger.
   Untested: a choice.
 
 - `command_temp_home` (FALSE):
@@ -288,7 +293,9 @@ changing an option mid-session affects subsequent runs.
   replay key keep the text as it was. A command step passes its masked
   output on in `$check`, so a later step that builds a prompt from it
   sends the masked text, under another cache key. Off, nothing is masked
-  and every copy is byte for byte what it was. Untested: a choice.
+  and every copy is byte for byte what it was. Masking matches whole
+  values and known shapes, so it misses a key that was encoded or split;
+  it is not a security boundary. Untested: a choice.
 
 - `price_max_age_days` (120):
 
