@@ -781,12 +781,13 @@ logins. A command step's note in the trace counts the variables hidden as
 
 Hiding goes by name and by value, so a credential under another name reaches
 the program. `DB_PASS` ends in none of the endings above; add a pattern such
-as `"^DB_PASS$"` to `command_hide_env` for it. A variable that names a file,
-such as `DB_PASSWORD_FILE`, stays visible, and the program can read the file.
+as `"^DB_PASS$"` to `command_hide_env` for it. A variable that names a file
+holding a secret, such as `DB_PASSWORD_FILE=/home/me/.db-pass`, holds a path,
+so no rule hides it, and the program can open the file.
 `command_temp_home = TRUE` points `HOME` at an empty folder, so a program that
-looks in `~` for configuration or logins finds nothing. It still runs with your
-permissions and can read the files under your real home, and any other file you
-can read, by their full path.
+looks in `~` for configuration or logins, such as `~/.pgpass`, finds nothing.
+It still runs with your permissions and can read the files under your real
+home, and any other file you can read, by their full path.
 
 `hr_options(command_env_keep =)` turns the rule around: the program sees only
 the variables you keep, and every other one is unset for the call and put
@@ -830,10 +831,11 @@ Sys.unsetenv(c("DEMO_SERVICE_TOKEN", "DEMO_REGION"))
 ```
 
 Neither setting confines the program: it still runs with your permissions.
-Masking matches whole values and known shapes, so it misses a key the program
-encodes, splits or prints in pieces. Hiding and masking are not a security
-boundary, and a check that loads model code in the process that reports its
-result is advisory against a deliberate forger. "A check the code under test
+Masking matches the exact text of a value or a key shape, so a key the program
+prints changed, such as base64 encoded, URL encoded or split across lines,
+stays in the output. Hiding and masking are not a security boundary, and a
+check that loads model code in the process that reports its result is advisory
+against a deliberate forger. "A check the code under test
 can forge" in `vignette("evaluate")` shows the second part. Masking is off by
 default so that traces and output stay byte for byte what they were; turn it
 on before you share a trace file or a step's output.

@@ -145,25 +145,27 @@ configuration files and stored logins.
 
 Hiding goes by name and by value, so it misses a credential named another
 way, such as \code{DB_PASS}; add a pattern to \code{command_hide_env} for it. A
-variable that names a file, such as \code{DB_PASSWORD_FILE}, stays visible, and
-the program can read the file. \code{command_temp_home = TRUE} points \code{HOME} at
-an empty folder, so a program that looks in \code{~} for configuration or
-logins finds nothing, but it can still read the files under your real home
-by their full path.
+variable that names a file holding a secret, such as
+\verb{DB_PASSWORD_FILE=/home/me/.db-pass}, holds a path, so no rule hides it,
+and the program can read the file. \code{command_temp_home = TRUE} points \code{HOME}
+at an empty folder, so a program that looks in \code{~} for configuration or
+logins, such as \verb{~/.pgpass}, finds nothing, but it can still read the files
+under your real home by their full path.
 
 With \code{hr_options(mask_secrets = TRUE)} the \code{stdout} and \code{stderr} kept in
 the result have key-shaped strings replaced with \verb{<masked>}, and the step
 records how many in the trace as \code{masked}. The values of the variables
 hidden as credentials are masked as well; a variable hidden only because
 \code{command_env_keep} does not keep it, such as \code{HOME}, is not. The hash of
-the output is taken before masking. The masked output is what the step passes on in \verb{$check}, so a
-later step that builds a prompt from it sends the masked text.
-\code{\link[=hr_options]{hr_options()}} lists the shapes masked. Masking matches whole values and
-known shapes, so it misses a key the program encodes or splits. Neither
-setting confines the program: it still runs with your permissions and can
-read your files. Hiding and masking are not a security boundary, and a
-check that loads model code in the process that reports its result is
-advisory against a deliberate forger.
+the output is taken before masking. Masking matches the exact text of a
+value or a key shape: a key the program prints changed, such as base64
+encoded, URL encoded or split across lines, is not masked. The masked
+output is what the step passes on in \verb{$check}, so a later step that builds
+a prompt from it sends the masked text. \code{\link[=hr_options]{hr_options()}} lists the shapes
+masked. Neither setting confines the program: it still runs with your
+permissions and can read your files. Hiding and masking are not a security
+boundary, and a check that loads model code in the process that reports
+its result is advisory against a deliberate forger.
 }
 
 \examples{

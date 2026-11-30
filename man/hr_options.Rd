@@ -184,7 +184,9 @@ refused. Untested: a choice.}
 \item{\code{command_temp_home} (FALSE)}{Whether \code{\link[=hr_step_command]{hr_step_command()}} runs its
 program with \code{HOME} (and \code{USERPROFILE} on Windows) set to an empty
 folder made for the call, so it does not read your configuration files
-and stored logins. Untested: a choice.}
+and stored logins. A secret file under \code{HOME} that the program is given
+by its full path, as a variable such as \code{DB_PASSWORD_FILE} gives it,
+stays readable. Untested: a choice.}
 \item{\code{command_hide_url_credentials} (FALSE)}{Whether
 \code{\link[=hr_step_command]{hr_step_command()}} also hides a variable whose value is a URL with a
 user and a password, one that matches \verb{://[^/:@]+:[^@]+@}, such as
@@ -208,9 +210,10 @@ in your session, the cache and every cache and replay key keep the
 text as it was. A command step passes its masked output on in
 \verb{$check}, so a later step that builds a prompt from it sends the
 masked text, under another cache key. Off, nothing is masked and
-every copy is byte for byte what it was. Masking matches whole values
-and known shapes, so it misses a key that was encoded or split; it is
-not a security boundary. Untested: a choice.}
+every copy is byte for byte what it was. Masking matches exact text,
+so a key printed changed, such as base64 encoded, URL encoded or split
+across lines, is not masked; it is not a security boundary. Untested:
+a choice.}
 \item{\code{price_max_age_days} (120)}{How old a price may be, in days, before
 a cost computed from it warns with class \code{hr_stale_price}. A price's age
 is counted from the first day of its \code{as_of} month (see \code{\link[=hr_models]{hr_models()}}),
