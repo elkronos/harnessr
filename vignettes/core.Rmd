@@ -809,10 +809,13 @@ hr_options(prev)
 ```
 
 A kept name that would be hidden as a credential is shown, so listing
-`DEMO_SERVICE_TOKEN` there lets the program read it. A provider variable such
-as `OPENAI_API_KEY`, or one holding your `api_headers` value or
-`harnessr.api_key` key, needs its exact name in the list: `".*"` does not
-show it.
+`DEMO_SERVICE_TOKEN` there lets the program read it. The same goes for
+`GOOGLE_APPLICATION_CREDENTIALS`, which the ending `_CREDENTIALS` hides: it
+holds the path to the key file that gcloud and the Google client libraries
+need, so a program that calls Google needs it in the list. A provider variable
+such as `OPENAI_API_KEY`, or one holding your `api_headers` value or
+`harnessr.api_key` key, needs its exact name in the list: `".*"` does not show
+it.
 
 Output can still echo a key that a program read from a file, and an HTTP error
 body can echo the key that was sent. `hr_options(mask_secrets = TRUE)` replaces

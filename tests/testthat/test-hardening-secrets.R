@@ -292,6 +292,18 @@ test_that("with command_env_keep only the kept variables reach the program", {
   expect_identical(Sys.getenv("HRT_DROP_B"), "dropped-b")
 })
 
+test_that("GOOGLE_APPLICATION_CREDENTIALS is hidden by default and shown when kept", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  path <- "/made/up/hrt-service-account.json"
+  withr::local_envvar(c(GOOGLE_APPLICATION_CREDENTIALS = path))
+  step <- sec_env_step("GOOGLE_APPLICATION_CREDENTIALS")
+  expect_identical(unname(sec_seen(step(list(), list()))), "")
+  hr_options(command_env_keep = c("PATH", "R_HOME", "GOOGLE_APPLICATION_CREDENTIALS"))
+  expect_identical(unname(sec_seen(step(list(), list()))), path)
+  expect_identical(Sys.getenv("GOOGLE_APPLICATION_CREDENTIALS"), path)
+})
+
 test_that("with command_env_keep a program without R's start-up sees exactly the kept names", {
   # env(1) prints the environment it was given; Windows has no such
   # program, so this part runs on Unix-alikes only.

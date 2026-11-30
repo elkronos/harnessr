@@ -124,7 +124,9 @@ hides nothing. With \code{hr_options(command_hide_url_credentials = TRUE)} a
 variable whose value is a URL with a user and a password, such as
 \verb{DATABASE_URL=postgres://user:pass@host/db}, is hidden too. That switch is
 off by default because a program that connects to a database through
-such a variable stops working when it is on.
+such a variable stops working when it is on. The ending \verb{_CREDENTIALS}
+also hides \code{GOOGLE_APPLICATION_CREDENTIALS}, the path to the key file that
+gcloud and the Google client libraries need.
 A program that needs one of these variables cannot read it; pass what it
 needs another way, or name it in \code{hr_options(command_env_keep =)}.
 

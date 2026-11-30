@@ -286,9 +286,11 @@
   `_PASSWD` and `_CREDENTIAL` or `_CREDENTIALS`**, in any case, so
   `STRIPE_SECRET_KEY`, `DB_PASSWD` and `AWS_CREDENTIALS` no longer reach the
   program. This changes what a command sees: a program that read one of
-  them finds it empty. To let a program see one again, name it in
-  `hr_options(command_env_keep =)`, which also hides every variable the
-  list does not keep (see below).
+  them finds it empty. That includes `GOOGLE_APPLICATION_CREDENTIALS`, the
+  path to the key file that gcloud and the Google client libraries need, so
+  a program that calls Google through them finds no credentials. To let a
+  program see one again, name it in `hr_options(command_env_keep =)`, which
+  also hides every variable the list does not keep (see below).
 
 * **`hr_options()` gains `command_hide_env` and `command_temp_home`.**
   `command_hide_env` adds regular expressions matched against variable
