@@ -1092,7 +1092,7 @@ hr_options(old)
 - `vignette("runs")`: limits, the governor, caching across sessions, and
   replaying a whole run.
 - `vignette("compose")`: steps and chains built from calls like these, and a
-  coding sub-agent that checks its own code.
+  draft, check and revise chain for code a model writes.
 - `vignette("evaluate")`: benchmarks, judges, checks that run a program, and
   calibrating signals.
 - `vignette("extending")`: registering your own modules and checking them

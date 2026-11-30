@@ -277,6 +277,9 @@ test_that("composition.svg names every composition verb and the held step rule",
   expect_true(all(c("hr_step", "hr_chain", "hr_step_command") %in% verbs))
   for (v in verbs) expect_match(txt, paste0(v, "()"), fixed = TRUE, info = v)
   expect_match(txt, "hr_held_not_last", fixed = TRUE)
+  # One revise pass is a chain, not a loop.
+  expect_match(txt, "A draft, check and revise chain", fixed = TRUE)
+  expect_no_match(txt, "loop", fixed = TRUE)
 })
 
 test_that("rerunning dev/build-diagrams.R gives byte-identical files", {

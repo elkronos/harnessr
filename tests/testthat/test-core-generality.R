@@ -1,6 +1,7 @@
-# test-core-generality.R: a coding loop built from exported names only.
+# test-core-generality.R: a draft, check and revise chain built from
+# exported names only.
 #
-# The loop has nothing to do with documents: a model drafts an R function,
+# The chain has nothing to do with documents: a model drafts an R function,
 # a command step runs its tests, a revise step fixes a draft that failed,
 # and a held check scores the result. That it runs as a benchmark arm,
 # passes hr_check_module() and keeps its held check out of every prompt

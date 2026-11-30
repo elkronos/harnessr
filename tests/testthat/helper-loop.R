@@ -1,10 +1,10 @@
-# helper-loop.R: the coding loop of test-core-generality.R.
+# helper-loop.R: the draft, check and revise chain of test-core-generality.R.
 #
 # A chain drafts an R function with a model, runs its tests, asks the model
-# to revise a draft that failed, and runs the tests again as a held check
-# that only the scorer sees. Every name it uses from the package is
+# once to revise a draft that failed, and runs the tests again as a held
+# check that only the scorer sees. Every name it uses from the package is
 # exported (test-core-generality.R checks this with codetools), so anyone
-# can build the same loop from outside the package. The tasks are in
+# can build the same chain from outside the package. The tasks are in
 # fixtures/loop: each has a buggy first draft, the fixed version and a
 # testthat file with two tests.
 

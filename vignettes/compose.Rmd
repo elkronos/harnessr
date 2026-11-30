@@ -22,8 +22,8 @@ question.
 
 Steps and chains are part of the core. Most examples below chain the document
 layer's stages over the example report, because a short document makes each
-step's input and output easy to see. The coding sub-agent near the end reads
-no document. A step makes its requests through its `ctx`, so the trace, the
+step's input and output easy to see. The draft, check and revise chain near
+the end reads no document. A step makes its requests through its `ctx`, so the trace, the
 limits and the cache apply to them as to any call (`vignette("core")` and
 `vignette("runs")`).
 
@@ -31,7 +31,7 @@ limits and the cache apply to them as to any call (`vignette("core")` and
 come from its schema and reach it as `ctx$step_params`. No step that is not
 held may follow a held command step:
 
-```{r composition, echo = FALSE, out.width = "100%", fig.alt = "hr_chain() runs ingest (document in, doc out), segment (doc in, chunks out), retrieve (chunks in, chunks out) and read (chunks in, answer out), each step handing its output to the next. Settings declared with hr_param() and hr_schema() pass through hr_step() and hr_validate() to ctx$step_params; hr_settings() lists them by path, hr_set() changes them and hr_sweep() makes one arm per row. A coding loop runs draft, visible check, revise and held check, and the held command step comes last."}
+```{r composition, echo = FALSE, out.width = "100%", fig.alt = "hr_chain() runs ingest (document in, doc out), segment (doc in, chunks out), retrieve (chunks in, chunks out) and read (chunks in, answer out), each step handing its output to the next. Settings declared with hr_param() and hr_schema() pass through hr_step() and hr_validate() to ctx$step_params; hr_settings() lists them by path, hr_set() changes them and hr_sweep() makes one arm per row. A draft, check and revise chain runs draft, visible check, revise and held check, and the held command step comes last."}
 knitr::include_graphics("../man/figures/composition.svg")
 ```
 
@@ -403,14 +403,14 @@ names(arms)
 unlink(skill_dir, recursive = TRUE)
 ```
 
-## A coding sub-agent
+## A draft, check and revise chain
 
-Steps do not have to read documents. A coding sub-agent drafts code with a model,
-runs the tests on the draft, and asks the model to fix a draft that failed.
+Steps do not have to read documents. This chain drafts code with a model, runs
+the tests on the draft, and asks the model once to fix a draft that failed.
 `hr_step_command()` (see `vignette("evaluate")`) runs the tests: it runs one
 program you name and reads its result as `"passed"` or `"failed"`.
 
-The loop has two checks:
+The chain has two checks:
 
 - A visible check runs after the draft. The revise step reads its result in
   `input$check`.
@@ -420,15 +420,15 @@ The loop has two checks:
 A revise step that saw the scoring check could fit the code to that check, so
 a held step must come last. `hr_chain()` refuses a step that is not held after
 one that is, with an error of class `hr_held_not_last`. Here the visible and
-the held check run the same tests; a held check can also run tests the loop
-never sees.
+the held check run the same tests; a held check can also run tests the revise
+step never sees.
 
 The example puts the tests and the drafts in a temporary folder. The stand-in
 model drafts a `clamp()` with a bug, and sends the fixed version when told the draft failed:
 
 ```{r}
 rscript <- file.path(R.home("bin"), "Rscript")
-work <- file.path(tempdir(), "coding-loop")
+work <- file.path(tempdir(), "coding-chain")
 dir.create(work, showWarnings = FALSE)
 tests <- file.path(work, "test-clamp.R")
 writeLines(c("stopifnot(clamp(5, 0, 3) == 3)", "stopifnot(clamp(2, 0, 3) == 2)"), tests)
@@ -471,7 +471,7 @@ coding <- hr_chain(draft = draft,
 ```
 
 The scorer reads the held check. The second arm is the same chain without the
-visible check and the revise step, so it scores the first draft. The loop
+visible check and the revise step, so it scores the first draft. The chain
 passes on every run:
 
 ```{r}
@@ -537,7 +537,7 @@ every chunk; in chunks of 500 tokens, a `top_k` of 2 does. `hr_sweep_check()`
 finds the arms that sent the same requests as another arm, and those rows
 compare a configuration with itself.
 
-### Chain steps into a sub-agent of your own
+### Add a judge step to a chain of your own
 
 Here you compare a chain that has a judge step with the same chain without
 it, and sweep the chain over `top_k`. A cache answers any request sent twice.
@@ -562,8 +562,8 @@ aggregate(correct ~ arm, bench, mean)
 table(hr_signals(bench, "ok")$arm)
 ```
 
-You build a coding sub-agent the same way, as in the section above: a draft
-step, a visible check, a revise step, and the held check last.
+You build a draft, check and revise chain the same way, as in the section
+above: a draft step, a visible check, a revise step, and the held check last.
 
 ```{r include = FALSE}
 hr_options(old)
