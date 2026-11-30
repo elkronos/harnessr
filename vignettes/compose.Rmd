@@ -501,7 +501,8 @@ unlink(work, recursive = TRUE)
 The two arms are not matched in cost. The chain sends a second request
 whenever the first draft fails, and no arm spends that request on a fresh
 draft instead, so the table cannot say whether revising beats drawing again.
-It shows how to build the comparison.
+The example shows how to wire a chain arm beside a first-draft arm. A fair
+test also needs an arm that spends the extra request on a fresh draft.
 
 For a testthat file, give the check `parse = "testthat"`. It reads the last
 `[ FAIL n | WARN n | SKIP n | PASS n ]` line the run printed, and a run with
@@ -531,7 +532,12 @@ calls that could end the program early or rewrite what it prints:
 ```{r}
 banned <- c("quit", "q", "reg.finalizer", "Sys.setenv", "system", "system2", "sink")
 precheck <- hr_step("precheck", function(input, ctx) {
-  data <- utils::getParseData(parse(input$code, keep.source = TRUE))
+  parsed <- tryCatch(parse(input$code, keep.source = TRUE), error = function(e) NULL)
+  if (is.null(parsed)) {
+    input$precheck <- "parse_error"
+    return(input)
+  }
+  data <- utils::getParseData(parsed)
   input$precheck <- intersect(data$text[data$token == "SYMBOL_FUNCTION_CALL"], banned)
   input
 })
@@ -541,10 +547,15 @@ writeLines(c(wrong, "quit(status = 0)"), forged)
 precheck(list(code = forged), list())$precheck
 writeLines(c(wrong, "do.call(paste0('qu', 'it'), list(status = 0))"), forged)
 precheck(list(code = forged), list())$precheck
+writeLines("clamp <- function(x {", forged)
+precheck(list(code = forged), list())$precheck
 ```
 
-Put it after the draft step, and have the revise step and the scorer count a
-draft with a non-empty `$precheck` as failed. It misses the second draft,
+A draft that does not parse gets `"parse_error"` rather than stopping the run.
+Put the step after the draft step and again after the revise step, before the
+held check: the revise step rewrites the file, and the held check scores the
+rewritten code. Have the revise step and the scorer count a draft with a
+non-empty `$precheck` as failed. The step misses the second draft above,
 which builds the name `quit` as it runs.
 
 A result file shows that `testthat::test_file()` returned. The command
