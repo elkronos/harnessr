@@ -622,6 +622,9 @@ guide has shown so far. File formats added after 0.7.0 share two things
 instead: one way of writing JSON, and one envelope around the content. This
 section gives the rules and a set of test vectors, so a program in another
 language can write the same bytes and check a file's SHA-256.
+The rubric file (`"harnessr-rubric"`) is the first of these formats.
+`vignette("evaluate")` describes it under "Rubrics", with a test vector of its
+own.
 
 ### Canonical JSON
 

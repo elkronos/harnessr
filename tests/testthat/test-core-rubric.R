@@ -3,7 +3,8 @@
 # The test vector's canonical text and SHA-256 are literals. The hash was
 # computed apart from harnessr, with `printf '%s' '<text>' | sha256sum` on the
 # canonical text, and again with Python's json.dumps(sort_keys = True,
-# separators = (",", ":")) and hashlib.
+# separators = (",", ":")) and hashlib. vignette("evaluate") shows the same
+# vector under "The rubric test vector", and a test below checks they agree.
 
 rubric_vector <- list(
   input = paste0(
@@ -336,4 +337,30 @@ test_that("as_json() gives the file's text, indented or canonical", {
   expect_true(grepl("\n  \"rubric\": {", pretty, fixed = TRUE))
   expect_true(grepl("\"validations\": []", pretty, fixed = TRUE))
   expect_identical(hr_rubric_read(unclass(pretty)), hr_rubric_read(s$path))
+})
+
+# ---------------------------------------------------------------------------
+# The guide's test vector.
+# ---------------------------------------------------------------------------
+
+test_that("the rubric test vector in vignette('evaluate') equals the literals here", {
+  path <- test_path("..", "..", "vignettes", "evaluate.Rmd")
+  if (!file.exists(path)) path <- system.file("doc", "evaluate.Rmd", package = "harnessr")
+  skip_if_not(nzchar(path) && file.exists(path), "evaluate.Rmd is not installed")
+  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  start <- grep("^### The rubric test vector\\s*$", lines)
+  expect_length(start, 1L)
+  ends <- grep("^##? |^### ", lines)
+  end <- c(ends[ends > start], length(lines) + 1L)[1]
+  sec <- lines[seq(start + 1L, end - 1L)]
+  block <- function(lang) {
+    i <- which(sec == paste0("```", lang))
+    expect_length(i, 1L)
+    close <- which(sec == "```" & seq_along(sec) > i)[1]
+    paste(sec[seq(i + 1L, close - 1L)], collapse = "\n")
+  }
+  sha <- sub("^SHA-256: `([0-9a-f]+)`\\s*$", "\\1", grep("^SHA-256: ", sec, value = TRUE))
+  expect_identical(block("r"), rubric_vector$input)
+  expect_identical(enc2utf8(block("json")), rubric_vector$json)
+  expect_identical(sha, rubric_vector$sha256)
 })

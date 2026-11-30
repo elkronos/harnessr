@@ -29,9 +29,9 @@ does to one document, and its output is descriptive only.
 The sections follow the order of the work: a reference set and its splits, the
 arms to compare and the rule that scores them, a benchmark held to one spending
 limit, the report and how to read it, planning the size of a comparison before
-you run it, judges, baselines that use no model, drift, and the signals the
-package records about its own work. The statistics functions underneath come
-last. Measuring a screener against people, several reviewers and agreement
+you run it, judges and their rubrics, baselines that use no model, drift, and
+the signals the package records about its own work. The statistics functions
+underneath come last. Measuring a screener against people, several reviewers and agreement
 between extraction tables belong to a review, so `vignette("review")` covers
 them. `vignette("compare")` puts these functions to work on worked comparisons
 of readers, segmenters, settings, screening and judges.
@@ -751,6 +751,110 @@ The judge alone gives 0.698. Corrected with the 150 labels, the estimate is
 labelled items were drawn with unequal probabilities, pass `inclusion_prob` and
 the correction is inverse probability weighted. The interval is a normal
 approximation and runs narrow with few labels at small inclusion probabilities.
+
+### Rubrics
+
+A rubric passed to `hr_judge_config()` as a string has no version, no author
+and no hash of its own, so two people cannot tell whether they graded with the
+same one. `hr_rubric()` makes it an object: one criterion, the grades a judge
+may give, the grades that pass, a description of each grade (its anchor) and
+worked examples. Its `rubric_sha256` is a SHA-256 over what the judge reads,
+so the same rubric has the same hash on any machine and in any language:
+
+```{r}
+rubric <- hr_rubric("Does the response give the reference's answer?",
+                    anchors = c(pass = "States the same figure as the reference.",
+                                fail = "States another figure, or none."),
+                    examples = data.frame(input = "What was revenue in 2024?",
+                                          output = "Revenue came to 45.2 million.",
+                                          grade = "pass", why = "The figure matches."),
+                    id = "faithful-answer", version = 1, author = "A. Person")
+rubric
+```
+
+The hash covers the criterion, the levels, the pass levels, the anchors and
+the examples. It leaves out the id, the version, the author, the notes and the
+creation time. A new author or version label keeps the hash, and any change to
+what the judge reads gives a new one. Spaces and line ends around the text and
+the order of the anchors do not count:
+
+```{r}
+relabelled <- hr_rubric("Does the response give the reference's answer?\n",
+                        anchors = c(fail = "States another figure, or none.",
+                                    pass = "States the same figure as the reference."),
+                        examples = rubric$examples, author = "B. Person")
+identical(relabelled$rubric_sha256, rubric$rubric_sha256)
+```
+
+A rubric judges a response against a reference answer, as grade mode does;
+every rubric file says `"reference": "required"`. On a ranked scale,
+`pass_levels` names every grade that passes, so with 4 and 5 passing a 4
+counts as a pass. List the grades best first:
+
+```{r}
+hr_rubric("How well does the summary keep the source's findings?",
+          levels = 5:1, scale = "ordinal", pass_levels = c(5, 4))$pass_levels
+```
+
+`hr_rubric_save()` writes the rubric as a `"harnessr-rubric"` file in the
+envelope `vignette("runs")` describes under "Files harnessr writes", and
+`hr_rubric_read()` reads a file, or the same JSON as text, back:
+
+```{r}
+path <- tempfile(fileext = ".json")
+hr_rubric_save(rubric, path)
+back <- hr_rubric_read(path)
+identical(back$rubric_sha256, rubric$rubric_sha256)
+as_json(back)
+```
+
+Saving the rubric you read gives the same bytes again. The reader rebuilds the
+rubric with the rules of `hr_rubric()` and computes `rubric_sha256` again, so
+an edit to the rubric block that kept the old hash is refused with
+`hr_rubric_hash_mismatch`:
+
+```{r}
+edited <- sub("States the same figure", "States any figure",
+              as_json(rubric, pretty = FALSE), fixed = TRUE)
+tryCatch(hr_rubric_read(edited), hr_rubric_hash_mismatch = conditionMessage)
+```
+
+A field the format does not define is refused with `hr_bad_rubric`; put fields
+of your own under a top-level `"extra"` object, which the reader keeps. The
+name `criteria` is reserved for rubrics with more than one criterion and
+refused. `validations` carries validation records for sharing. Each record
+holds for the one judge configuration, model included, that it was made for,
+and this version keeps the records as read without checking them. A record
+never makes the rubric itself "validated".
+
+A rubric someone sends you is prompt text a stranger wrote. Print it and read
+the criterion and the anchors before your judge reads them. For now,
+`hr_judge_config()` still takes its rubric as a string.
+
+### The rubric test vector
+
+The rubric block of this rubric, written as canonical JSON, and its SHA-256.
+Before writing it, `hr_rubric()` trims each string, writes a missing or `NA`
+example field as `""`, keeps the levels in their order and puts the pass
+levels in that order. The hash was computed apart from harnessr, with
+`sha256sum` on the text and with Python's
+`json.dumps(block, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`
+and `hashlib.sha256`, and the package's tests check the same vector.
+
+```r
+hr_rubric("Does the response give the reference's answer?",
+          anchors = c(fail = "States another figure, or none.",
+                      pass = "States the same figure as the reference."),
+          examples = data.frame(input = "What was revenue in 2024?",
+                                output = "Revenue came to 45.2 million.",
+                                grade = "pass", why = NA))
+```
+
+```json
+{"anchors":{"fail":"States another figure, or none.","pass":"States the same figure as the reference."},"criterion":"Does the response give the reference's answer?","examples":[{"grade":"pass","input":"What was revenue in 2024?","output":"Revenue came to 45.2 million.","why":""}],"levels":["pass","fail"],"pass_levels":["pass"],"reference":"required","scale":"nominal"}
+```
+
+SHA-256: `20817ad5f397b96432f5adb271cadf23c85d3889d223c95af3e8f2ed1b2c7d91`
 
 ## Checks that run a program
 
