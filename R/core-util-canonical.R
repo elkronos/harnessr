@@ -16,11 +16,12 @@
 #'   marked with [I()], is an array, so a format's array fields stay arrays at
 #'   length one and zero: the format's normaliser marks them.
 #' - No whitespace outside strings.
-#' - Numbers as as_json() writes them. An integer is written in full. A double
-#'   is written as C's `printf("%.15g")` writes it, or with `%.16g` or `%.17g`
-#'   when 15 significant digits do not read back as the same double: `3`,
-#'   `0.1`, `0.3333333333333333`, `1e+15`, `1e-07`. So a whole number below
-#'   1e15 has no decimal point and no exponent. Minus zero is written `0`.
+#' - Numbers as as_json() writes them, by value whatever their type: as C's
+#'   `printf("%.15g")` writes them, or with `%.16g` or `%.17g` when 15
+#'   significant digits do not read back as the same double: `3`, `0.1`,
+#'   `0.3333333333333333`, `1e+15`, `1e-07`. So a whole number below 1e15 has
+#'   no decimal point and no exponent, and an integer and a double of the same
+#'   value are written alike. Minus zero is written `0`.
 #' - Logicals as `true` and `false`.
 #' - Strings converted to UTF-8 with enc2utf8(), CRLF changed to LF, and
 #'   escaped as jsonlite writes them: `"` as `\"`, `\` as `\\`, backspace,
@@ -33,8 +34,9 @@
 #'   where format-specific trimming belongs.
 #'
 #' Anything else is refused with class `hr_canonical_unsupported`: a value
-#' with a class other than `AsIs` (a factor, a date, a data frame), an atomic
-#' vector with names, a list with some names blank, duplicate keys, `NaN` or an
+#' with a class other than `AsIs` (a factor, a date, a data frame), a value
+#' with any other attribute besides `names` on a list (a matrix's `dim`, for
+#' one), an atomic vector with names, a list with some names blank, duplicate keys, `NaN` or an
 #' infinite number, a string that is not valid UTF-8, a function, an
 #' environment, or nesting deeper than 100 levels.
 #'
@@ -58,12 +60,22 @@ canonical_value <- function(x, depth) {
   if (!is.null(cls) && !identical(cls, "AsIs")) {
     canonical_refuse(sprintf("it holds a value of class %s", cls[1]))
   }
-  if (is.list(x)) return(canonical_list(x, depth))
+  if (is.list(x)) {
+    other <- setdiff(names(attributes(x)), c("class", "names"))
+    if (length(other)) {
+      canonical_refuse(sprintf("it holds a list with the attribute `%s`", other[1]))
+    }
+    return(canonical_list(x, depth))
+  }
   if (!is.atomic(x) || is.complex(x) || is.raw(x)) {
     canonical_refuse(sprintf("it holds a value of type %s", typeof(x)))
   }
   if (!is.null(attr(x, "names", exact = TRUE))) {
     canonical_refuse("it holds an atomic vector with names; use a list for an object")
+  }
+  other <- setdiff(names(attributes(x)), c("class", "names"))
+  if (length(other)) {
+    canonical_refuse(sprintf("it holds a value with the attribute `%s`", other[1]))
   }
   x <- unclass(x)
   attributes(x) <- NULL
@@ -156,11 +168,38 @@ canonical_refuse <- function(why) {
 
 #' SHA-256 of bytes, as 64 lowercase hex digits with no prefix.
 #'
-#' `x` is a raw vector (file bytes) or one string, hashed as its UTF-8 bytes.
+#' `x` is a raw vector (file bytes) or one string, hashed as its UTF-8 bytes
+#' (utf8_raw()). A string that is not valid UTF-8 is refused with class
+#' `hr_canonical_unsupported`.
 #' @noRd
 sha256_hex <- function(x) {
-  if (is.character(x)) x <- charToRaw(enc2utf8(x))
+  if (is.character(x)) {
+    x <- utf8_raw(x)
+    if (!validUTF8(rawToChar(x))) {
+      gr_abort("Only UTF-8 text can be hashed as text; pass its bytes as a raw vector.",
+               class = "hr_canonical_unsupported")
+    }
+  }
   digest::digest(x, algo = "sha256", serialize = FALSE)
+}
+
+#' The UTF-8 bytes of one string, the same in any locale.
+#'
+#' A string declared UTF-8 or bytes, and one with no declared encoding that is
+#' valid UTF-8 (label_utf8()), gives its bytes unchanged. A Latin-1 string, and
+#' in a Latin-1 session an undeclared string that is not valid UTF-8, is
+#' converted with enc2utf8(). Any other string keeps its bytes for the caller
+#' to check with validUTF8(): in the C locale enc2utf8() would write the byte
+#' 0xc3 as the four characters `<c3>`.
+#' @noRd
+utf8_raw <- function(x) {
+  x <- label_utf8(x)
+  enc <- Encoding(x)
+  if (enc == "latin1" ||
+      (enc == "unknown" && !validUTF8(x) && isTRUE(l10n_info()[["Latin-1"]]))) {
+    x <- enc2utf8(x)
+  }
+  charToRaw(x)
 }
 
 #' SHA-256 of the canonical JSON text of `x`: what every `*_sha256` field
@@ -253,7 +292,9 @@ looks_like_rds <- function(b) {
 
 #' Refuse anything in `x` that is not plain data: what parse_json() can
 #' return, so `NULL`, logical, integer, double and character vectors with no
-#' attributes, and lists whose only attribute is `names`.
+#' attributes, and lists whose only attribute is `names`. An object that holds
+#' one key twice is refused with `hr_file_invalid`: the envelope's checks and a
+#' stored SHA-256 would see only the first.
 #' @return `x`, invisibly.
 #' @noRd
 plain_data_check <- function(x, depth = 0L) {
@@ -269,6 +310,12 @@ plain_data_check <- function(x, depth = 0L) {
   extra <- setdiff(names(attributes(x)), if (is.list(x)) "names")
   if (length(extra)) bad(sprintf("a value with the attribute `%s`", extra[1]))
   if (is.list(x)) {
+    nms <- attr(x, "names", exact = TRUE)
+    if (anyDuplicated(nms)) {
+      file_refuse(sprintf("The input holds the key \"%s\" twice in one object.",
+                          nms[anyDuplicated(nms)]),
+                  "hr_file_invalid")
+    }
     for (el in x) plain_data_check(el, depth + 1L)
     return(invisible(x))
   }
@@ -276,6 +323,15 @@ plain_data_check <- function(x, depth = 0L) {
     bad(sprintf("a value of type %s", typeof(x)))
   }
   invisible(x)
+}
+
+#' Do these bytes start, after an optional UTF-8 byte order mark and blanks,
+#' with `{` or `[`? Then a string holding them is JSON text, not a path.
+#' @noRd
+looks_like_json_text <- function(b) {
+  if (length(b) >= 3L && identical(b[1:3], as.raw(c(0xef, 0xbb, 0xbf)))) b <- b[-(1:3)]
+  first <- b[!b %in% charToRaw(" \t\n\r\f\v")][1]
+  !is.na(first) && first %in% charToRaw("[{")
 }
 
 #' Read plain data from a JSON file, JSON text or bytes, and nothing else.
@@ -290,11 +346,14 @@ plain_data_check <- function(x, depth = 0L) {
 #' - `hr_file_url`: `x` is a URL;
 #' - `hr_file_too_large`: more than `max_bytes` bytes (5 MB by default);
 #' - `hr_file_rds`: an R serialisation (RDS, RData or serialize() output);
-#' - `hr_file_unreadable`: no such file, not UTF-8, or not JSON;
+#' - `hr_file_unreadable`: no such file, not UTF-8, a NUL byte, or not JSON;
 #' - `hr_file_not_plain`: a parsed list holding a function, an environment or
-#'   another value that is not plain data.
+#'   another value that is not plain data;
+#' - `hr_file_invalid`: an object that holds one key twice.
 #'
-#' A UTF-8 byte order mark at the start is dropped.
+#' A UTF-8 byte order mark at the start is dropped, from a file, from bytes and
+#' from text. Text is read as its UTF-8 bytes (utf8_raw()), so text, the same
+#' bytes and a file holding them read alike in any locale.
 #' @return The parsed value, with `simplifyVector = FALSE`: objects as named
 #'   lists, arrays as unnamed lists.
 #' @noRd
@@ -306,8 +365,9 @@ read_plain_json <- function(x, max_bytes = 5 * 1024^2) {
     if (!is.character(x) || length(x) != 1L || is.na(x)) {
       file_refuse("Give a path, JSON text or raw bytes.", "hr_file_unreadable")
     }
-    if (grepl("^\\s*[\\[{]", x)) {
-      bytes <- charToRaw(enc2utf8(x))
+    text_bytes <- utf8_raw(x)
+    if (looks_like_json_text(text_bytes)) {
+      bytes <- text_bytes
     } else {
       if (grepl("^[A-Za-z][A-Za-z0-9+.-]*://", x)) {
         file_refuse(sprintf("%s is a URL; harnessr reads only local files.", x), "hr_file_url")
@@ -334,6 +394,9 @@ read_plain_json <- function(x, max_bytes = 5 * 1024^2) {
   if (length(bytes) >= 3L && identical(bytes[1:3], as.raw(c(0xef, 0xbb, 0xbf)))) {
     bytes <- bytes[-(1:3)]
   }
+  if (any(bytes == as.raw(0L))) {
+    file_refuse("The input holds a NUL byte, so it is not JSON text.", "hr_file_unreadable")
+  }
   txt <- rawToChar(bytes)
   if (!validUTF8(txt)) file_refuse("The input is not valid UTF-8.", "hr_file_unreadable")
   Encoding(txt) <- "UTF-8"
@@ -351,9 +414,12 @@ read_plain_json <- function(x, max_bytes = 5 * 1024^2) {
 #' read_plain_json() first, with its refusals. Then, each with its class (and
 #' class `hr_file_error`):
 #'
-#' - `hr_file_invalid`: not a JSON object; `hr_schema_version` not one whole
-#'   number from 1; `harnessr` not one string; `extra` not an object; a
-#'   missing or malformed stored SHA-256;
+#' - `hr_file_invalid`: not a JSON object; an object that holds one key twice;
+#'   `hr_schema_version` not one whole number from 1 to 2147483647 (R's
+#'   largest integer); `harnessr` not one string; `extra` not an object; a
+#'   missing or malformed stored SHA-256; a value the stored SHA-256 would
+#'   cover that has no canonical JSON form, such as an infinite number or an
+#'   empty key;
 #' - `hr_file_wrong_format`: `format` is not `format`;
 #' - `hr_file_newer`: `hr_schema_version` is newer than `version`, the newest
 #'   this reader knows. The condition carries `found` and `known`;
@@ -385,8 +451,11 @@ envelope_read <- function(x, format, version, known = character(), sha256_field 
                 "hr_file_wrong_format", found = found, expected = format)
   }
   v <- obj[["hr_schema_version"]]
-  if (!is.numeric(v) || length(v) != 1L || is.na(v) || v < 1 || v != round(v)) {
-    file_refuse("`hr_schema_version` must be one whole number from 1.", "hr_file_invalid")
+  if (!is.numeric(v) || length(v) != 1L || is.na(v) || v < 1 || v != round(v) ||
+      v > .Machine$integer.max) {
+    file_refuse(sprintf("`hr_schema_version` must be one whole number from 1 to %d.",
+                        .Machine$integer.max),
+                "hr_file_invalid")
   }
   if (v > version) {
     file_refuse(sprintf(paste("The file has hr_schema_version %d, newer than %d, the newest",
@@ -412,7 +481,13 @@ envelope_read <- function(x, format, version, known = character(), sha256_field 
     if (!is.character(stored) || length(stored) != 1L || !grepl("^[0-9a-f]{64}$", stored)) {
       file_refuse(sprintf("`%s` must be 64 lowercase hex digits.", sha256_field), "hr_file_invalid")
     }
-    if (!identical(canonical_sha256(sha256_of(obj)), stored)) {
+    computed <- tryCatch(canonical_sha256(sha256_of(obj)),
+                         hr_canonical_unsupported = function(e) {
+                           file_refuse(sprintf("The file's `%s` cannot be checked. %s",
+                                               sha256_field, conditionMessage(e)),
+                                       "hr_file_invalid")
+                         })
+    if (!identical(computed, stored)) {
       file_refuse(sprintf("The file's content does not match its `%s`: it was changed or damaged.",
                           sha256_field),
                   "hr_file_corrupt")

@@ -313,7 +313,7 @@
   as `as_json()` writes them), the envelope each new format carries
   (`format`, `hr_schema_version`, `harnessr` and an `"extra"` object for
   your own fields) and the error classes a reader raises, such as
-  `hr_file_newer` for a file from a newer harnessr. Seven test vectors give
+  `hr_file_newer` for a file from a newer harnessr. Eight test vectors give
   an R value, its canonical text and its SHA-256, so a program in another
   language can check its output. No file format uses them yet.
 

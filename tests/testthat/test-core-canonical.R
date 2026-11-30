@@ -37,7 +37,12 @@ canonical_vectors <- list(
   list(name = "missing values and empty containers",
        input = "list(missing = NA, none = NULL, empty = list(), obj = setNames(list(), character(0)))",
        json = '{"empty":[],"missing":null,"none":null,"obj":{}}',
-       sha256 = "c1aacb504100f4547f348a663b1908dd8736f1464c4c4e2a9da52d8e220d6682")
+       sha256 = "c1aacb504100f4547f348a663b1908dd8736f1464c4c4e2a9da52d8e220d6682"),
+  list(name = "whole numbers by value",
+       input = paste0("list(int = 7L, dbl = 7, max_int = 2147483647L, ",
+                      "e15 = 1000000000000000, e15_plus_1 = 1000000000000001)"),
+       json = '{"dbl":7,"e15":1e+15,"e15_plus_1":1000000000000001,"int":7,"max_int":2147483647}',
+       sha256 = "9878408c5aa86562a27ec9c63c5e0fac2172466e9ccb731478e2e24c685763a9")
 )
 
 # encoding = "UTF-8", so the non-ASCII text in an input stays as it is in a
@@ -130,6 +135,19 @@ test_that("numbers are written as as_json() writes them", {
   expect_identical(harnessr:::canonical_json(NA_character_), "null")
 })
 
+test_that("a whole number is written by its value, as another language writes it", {
+  # A writer in another language writes these as integers; R reads them as
+  # doubles. The canonical text and its SHA-256 are the same either way.
+  txt <- '{"dbl":7,"e15":1000000000000000,"e15_plus_1":1000000000000001,"int":7,"max_int":2147483647}'
+  v <- canonical_vectors[[8]]
+  expect_identical(harnessr:::canonical_json(harnessr:::read_plain_json(txt)), v$json)
+  expect_identical(harnessr:::canonical_sha256(harnessr:::read_plain_json(txt)), v$sha256)
+  # A file whose SHA-256 a writer computed over that canonical text is read.
+  h <- harnessr:::sha256_hex('{"format":"f","hr_schema_version":1,"n":1e+15}')
+  env <- sprintf('{"format":"f","hr_schema_version":1,"harnessr":"1","n":1000000000000000,"s":"%s"}', h)
+  expect_identical(harnessr:::envelope_read(env, "f", 1L, known = "n", sha256_field = "s")$n, 1e15)
+})
+
 test_that("values with no canonical form are refused with a class", {
   bad <- list(
     fun = list(f = function() 1),
@@ -145,7 +163,12 @@ test_that("values with no canonical form are refused with a class", {
     complex = 1i,
     raw = as.raw(1),
     bytes = list(s = "\xff"),
-    declared_bytes = list(s = `Encoding<-`("caf\xe9", "bytes"))
+    declared_bytes = list(s = `Encoding<-`("caf\xe9", "bytes")),
+    # Attributes other than names would be dropped without notice.
+    matrix = matrix(1:4, 2),
+    array = list(a = array(1)),
+    attr_atomic = structure(1, foo = "bar"),
+    attr_list = structure(list(a = 1), foo = "bar")
   )
   for (n in names(bad)) {
     expect_error(harnessr:::canonical_json(bad[[n]]), class = "hr_canonical_unsupported",
@@ -205,6 +228,61 @@ test_that("a newer hr_schema_version is refused with hr_file_newer", {
   # The same version and an older one are read.
   expect_identical(harnessr:::envelope_read(txt, "harnessr-test", 3L, known = "name")$name, "x")
   expect_identical(harnessr:::envelope_read(txt, "harnessr-test", 4L, known = "name")$name, "x")
+})
+
+test_that("an object that holds one key twice is refused at any depth", {
+  dup_version <- '{"format":"f","hr_schema_version":1,"hr_schema_version":9,"harnessr":"0.7.0"}'
+  err <- expect_error(harnessr:::envelope_read(dup_version, "f", 1L), class = "hr_file_invalid")
+  expect_s3_class(err, "hr_file_error")
+  expect_error(harnessr:::envelope_read('{"format":"f","format":"g","hr_schema_version":1,"harnessr":"1"}',
+                                        "f", 1L),
+               class = "hr_file_invalid")
+  expect_error(harnessr:::read_plain_json('{"a":{"b":[{"c":1,"c":2}]}}'), class = "hr_file_invalid")
+  # An extra copy of a hashed field does not get past the stored SHA-256.
+  h <- harnessr:::canonical_sha256(list(format = "f", hr_schema_version = 1L, x = "safe"))
+  tampered <- sprintf(paste0('{"format":"f","hr_schema_version":1,"harnessr":"1",',
+                             '"x":"safe","x":"tampered","s":"%s"}'), h)
+  expect_error(harnessr:::envelope_read(tampered, "f", 1L, known = "x", sha256_field = "s"),
+               class = "hr_file_invalid")
+  # The same file with one copy is read.
+  ok <- sprintf('{"format":"f","hr_schema_version":1,"harnessr":"1","x":"safe","s":"%s"}', h)
+  expect_identical(harnessr:::envelope_read(ok, "f", 1L, known = "x", sha256_field = "s")$x, "safe")
+})
+
+test_that("an hr_schema_version past R's integer range is refused as invalid", {
+  for (v in c("3000000000", "1e10", "1e400")) {
+    txt <- sprintf('{"format":"f","hr_schema_version":%s,"harnessr":"1"}', v)
+    err <- expect_error(expect_no_warning(harnessr:::envelope_read(txt, "f", 1L)),
+                        class = "hr_file_invalid", label = v)
+    expect_s3_class(err, "hr_file_error")
+    expect_false(grepl("NA", conditionMessage(err)), label = v)
+  }
+  txt <- '{"format":"f","hr_schema_version":2147483647,"harnessr":"1"}'
+  err <- expect_error(harnessr:::envelope_read(txt, "f", 1L), class = "hr_file_newer")
+  expect_identical(err$found, .Machine$integer.max)
+})
+
+test_that("a value with no canonical form under a stored SHA-256 is refused as hr_file_error", {
+  env <- harnessr:::envelope_make("f", 1L, list(x = 1L), sha256_field = "s")
+  txt <- harnessr:::canonical_json(env)
+  expect_identical(harnessr:::envelope_read(txt, "f", 1L, known = "x", sha256_field = "s")$x, 1L)
+  for (bad in c('"x":1e400', '"x":{"":1}')) {
+    t2 <- sub('"x":1', bad, txt, fixed = TRUE)
+    err <- expect_error(harnessr:::envelope_read(t2, "f", 1L, known = "x", sha256_field = "s"),
+                        class = "hr_file_invalid", label = bad)
+    expect_s3_class(err, "hr_file_error")
+  }
+})
+
+test_that("a NUL byte is refused with hr_file_unreadable", {
+  for (b in list(as.raw(c(0x7b, 0x00, 0x7d)), as.raw(c(0x7b, 0x7d, 0x00)))) {
+    err <- expect_error(harnessr:::read_plain_json(b), class = "hr_file_unreadable")
+    expect_s3_class(err, "hr_file_error")
+    f <- withr::local_tempfile(fileext = ".json")
+    writeBin(b, f)
+    expect_error(harnessr:::read_plain_json(f), class = "hr_file_unreadable")
+    expect_error(harnessr:::envelope_read(f, "f", 1L), class = "hr_file_unreadable")
+  }
 })
 
 test_that("the envelope's fields are checked, each with its class", {
@@ -360,6 +438,36 @@ test_that("the reader reads paths, text and bytes alike, and drops a byte order 
   expect_identical(from_file, harnessr:::read_plain_json(charToRaw(enc2utf8(txt))))
   expect_identical(harnessr:::canonical_json(from_file), txt)
   expect_identical(Encoding(from_file$text), "UTF-8")
+  # Text with a byte order mark is still text, not a path.
+  expect_identical(harnessr:::read_plain_json(paste0("\ufeff", txt)), from_file)
+})
+
+test_that("text with no declared encoding reads and hashes alike in any locale", {
+  # UTF-8 bytes in a string with no declared encoding, as readLines() or a
+  # script literal gives them. In the C locale enc2utf8() would turn the
+  # bytes c3 a9 into the text "<c3><a9>".
+  bytes <- charToRaw('{"k":"caf\u00e9"}')
+  txt <- rawToChar(bytes)
+  Encoding(txt) <- "unknown"
+  word <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  f <- withr::local_tempfile(fileext = ".json")
+  writeBin(bytes, f)
+  old <- Sys.getlocale("LC_CTYPE")
+  withr::defer(suppressWarnings(Sys.setlocale("LC_CTYPE", old)))
+  for (loc in c("C", "C.UTF-8", "en_US.UTF-8")) {
+    if (!nzchar(suppressWarnings(Sys.setlocale("LC_CTYPE", loc)))) next
+    from_text <- harnessr:::read_plain_json(txt)
+    expect_identical(charToRaw(from_text$k), as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)), label = loc)
+    expect_identical(from_text, harnessr:::read_plain_json(bytes), label = loc)
+    expect_identical(from_text, harnessr:::read_plain_json(f), label = loc)
+    expect_identical(harnessr:::canonical_json(from_text), '{"k":"caf\u00e9"}', label = loc)
+    # sha256sum of the five bytes 63 61 66 c3 a9.
+    expect_identical(harnessr:::sha256_hex(word),
+                     "850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e", label = loc)
+  }
+  # A string that is not UTF-8 has no UTF-8 bytes to hash.
+  expect_error(harnessr:::sha256_hex(`Encoding<-`("caf\xe9", "bytes")),
+               class = "hr_canonical_unsupported")
 })
 
 # ---------------------------------------------------------------------------

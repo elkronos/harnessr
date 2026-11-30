@@ -631,11 +631,14 @@ Every portable hash is the SHA-256 of a value written as canonical JSON:
   `["only"]` for one element and `[]` for none. Any other single value is a
   scalar.
 - No whitespace outside strings.
-- An integer is written in full. A double is written as C's `printf("%.15g")`
-  writes it, or with `%.16g` or `%.17g` when 15 significant digits do not
-  read back as the same number, as `as_json()` writes numbers. So `3`, `0.1`,
-  `0.3333333333333333`, `1e+15` and `1e-07`. Minus zero is `0`. `NaN` and
-  infinite numbers have no canonical form.
+- A number is written by its value, whatever type your language gives it:
+  as C's `printf("%.15g")` writes it, or with `%.16g` or `%.17g` when 15
+  significant digits do not read back as the same double, as `as_json()`
+  writes numbers. So `3`, `0.1`, `0.3333333333333333`, `1e+15` and `1e-07`.
+  A whole number below 1e15 in size comes out in full, with no decimal point.
+  From 1e15 up it can take an exponent: Python's integer `10**15` is written
+  `1e+15`, and `10**15 + 1` is written `1000000000000001`. Minus zero is `0`.
+  `NaN` and infinite numbers have no canonical form.
 - Strings are UTF-8, with each CRLF changed to LF. `"` is written `\"`, `\`
   is `\\`, backspace, form feed, line feed, carriage return and tab are `\b`,
   `\f`, `\n`, `\r` and `\t`, and the other control characters below U+0020
@@ -658,7 +661,8 @@ Each file of a new format is one JSON object, written as canonical JSON with a
 final newline. Beside the format's own fields it carries:
 
 - `format`, the format's name, such as `"harnessr-rubric"`;
-- `hr_schema_version`, a whole number that rises when the format changes;
+- `hr_schema_version`, a whole number from 1 to 2147483647 that rises when
+  the format changes;
 - `harnessr`, the version of the package that wrote the file.
 
 Fields of your own go under a top-level `"extra"` object, which harnessr keeps
@@ -673,9 +677,16 @@ each with an error class you can catch:
 - an R serialisation, such as an `.rds` or `.RData` file, with `hr_file_rds`;
 - a URL, with `hr_file_url`, since it reads only local files and fetches
   nothing;
-- text that is not UTF-8 JSON, with `hr_file_unreadable`;
+- text that is not UTF-8 JSON, or holds a NUL byte, with
+  `hr_file_unreadable`;
 - a value that is not plain data, such as a function, with
   `hr_file_not_plain`;
+- a file that is not one JSON object, an object that holds one key twice, an
+  `hr_schema_version` that is not a whole number from 1 to 2147483647, a
+  `harnessr` field that is not one string, an `"extra"` that is not an
+  object, a stored SHA-256 that is missing or not 64 lowercase hex digits, or
+  a value under that SHA-256 with no canonical form, such as `1e400` or an
+  empty key, with `hr_file_invalid`;
 - another format's file, with `hr_file_wrong_format`;
 - an `hr_schema_version` newer than the installed harnessr knows, with
   `hr_file_newer`: update harnessr to read it;
@@ -776,6 +787,20 @@ list(missing = NA, none = NULL, empty = list(), obj = setNames(list(), character
 ```
 
 SHA-256: `c1aacb504100f4547f348a663b1908dd8736f1464c4c4e2a9da52d8e220d6682`
+
+Whole numbers by value. An integer and a double of the same value are
+written alike, and a JSON integer such as `1000000000000000` from another
+writer is written `1e+15`:
+
+```r
+list(int = 7L, dbl = 7, max_int = 2147483647L, e15 = 1000000000000000, e15_plus_1 = 1000000000000001)
+```
+
+```json
+{"dbl":7,"e15":1e+15,"e15_plus_1":1000000000000001,"int":7,"max_int":2147483647}
+```
+
+SHA-256: `9878408c5aa86562a27ec9c63c5e0fac2172466e9ccb731478e2e24c685763a9`
 
 ## Choosing the settings
 
