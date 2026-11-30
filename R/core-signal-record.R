@@ -98,6 +98,7 @@ hr_signal <- function(name, value, trace = NULL, item_id = NA_character_, refs =
     }
   }
   tr <- signal_trace(trace)
+  trace_writable(tr)
   step <- NA_integer_
   if (!is.null(tr)) {
     trace_note(tr, "signal", list(signal = name, type = type, value = value,

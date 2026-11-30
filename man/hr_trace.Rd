@@ -53,7 +53,8 @@ of \code{api_headers} left out, since they can hold credentials) and the R
 version, so a saved trace says what it ran under. \code{\link[=as_json]{as_json()}} writes
 \code{started} in UTC, as ISO 8601 with a trailing \code{Z}. \code{utc_offset} is the
 recording session's offset from UTC in seconds, which places a local
-step's \code{at} (see \code{\link[=hr_trace_summary]{hr_trace_summary()}}); \code{\link[=as_json]{as_json()}} leaves it out.
+step's \code{at} (see \code{\link[=hr_trace_summary]{hr_trace_summary()}}); \code{\link[=hr_trace_save]{hr_trace_save()}} writes it and
+\code{\link[=as_json]{as_json()}} leaves it out.
 \code{cached} counts the calls answered from an \code{\link[=hr_cache]{hr_cache()}} or a
 \code{\link[=hr_replay_client]{hr_replay_client()}} rather than the network, so \code{calls - cached} is what
 the run paid for. \code{calls} includes requests to an embeddings endpoint,

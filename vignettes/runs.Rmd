@@ -192,6 +192,8 @@ names(tr$config)
 
 `as_json(ans)` writes the answer with every prompt and response of its run.
 `hr_trace_save()` writes the trace alone, and a replay reads that file.
+`hr_trace_read()` reads it back as a trace you can print, summarise and price
+but not record on (see "Reading a saved trace" in `vignette("core")`).
 
 ### Errors and warnings by class
 

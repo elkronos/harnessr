@@ -176,9 +176,12 @@ test_that("a saved trace and a printed trace are masked only when asked", {
   hr_call(cl, sprintf("my key is %s", key), trace = tr)
   f <- tempfile(fileext = ".json")
   on.exit(unlink(f), add = TRUE)
-  # Off: the file is as_json() byte for byte, and the print shows the text.
+  # Off: the file is what as_json() writes plus the session's utc_offset, byte
+  # for byte, and the print shows the text.
   hr_trace_save(tr, f)
-  expect_identical(paste(readLines(f), collapse = "\n"), as.character(as_json(tr)))
+  expect_identical(paste(readLines(f), collapse = "\n"),
+                   as.character(as_json(c(harnessr:::trace_as_list(tr),
+                                          list(utc_offset = tr$utc_offset)))))
   expect_true(any(grepl(key, capture.output(print(tr)), fixed = TRUE)))
   hr_options(mask_secrets = TRUE)
   hr_trace_save(tr, f)

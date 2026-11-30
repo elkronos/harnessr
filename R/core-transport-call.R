@@ -259,6 +259,7 @@ hr_call <- function(client, messages, model = NULL, max_output = NULL,
                     closing = FALSE) {
   # Checked here too, so the error names the function the user called.
   if (!inherits(client, "gr_client")) gr_abort("`client` must come from hr_client() or hr_mock_client().")
+  trace_writable(trace)
   # After `...`, so it is matched only by its full name: `...` is the request
   # body's own fields, and a field a gateway happens to call `eff` must still
   # go to the gateway.
@@ -307,6 +308,8 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
                        effort = NULL, draw_index = 0L, closing = FALSE,
                        overflow_retry = FALSE) {
   if (!inherits(client, "gr_client")) gr_abort("`client` must come from hr_client() or hr_mock_client().")
+  # Before anything is sent: a trace read back from a file takes no requests.
+  trace_writable(trace)
   messages <- normalise_messages(messages)
   model <- as_chr1(model %||% client$model)
   info <- hr_model_info(model)

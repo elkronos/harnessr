@@ -440,6 +440,7 @@ bench_governor <- function(parent) fork_governor(parent)
 #' draw 0, and under a cache the arm was refused for repeating a draw.
 #' @noRd
 bench_ctx <- function(client, trace, run, item_id, arm) {
+  trace_writable(trace)
   trace$draw_index <- run
   list(client = client, trace = trace, governor = trace$governor, draw_index = run,
        item_id = item_id, arm = arm$name, run = run, params = arm$params,

@@ -12,20 +12,35 @@ hr_trace_save(trace, path)
 \item{path}{Destination file.}
 }
 \value{
-\code{path}, invisibly.
+\code{path}, invisibly. A write that fails raises an error of class
+\code{hr_trace_unsaved}, whose message gives the reason the system reported.
 }
 \description{
-Writes the trace as JSON, in the form \code{\link[=as_json]{as_json()}} produces. The file is
-everything \code{\link[=hr_replay_client]{hr_replay_client()}} needs, so this is how a run leaves the
-session it happened in.
+Writes the trace as JSON, in the form \code{\link[=as_json]{as_json()}} produces, plus one
+top-level field, \code{utc_offset}: the recording session's offset from UTC in
+seconds, which places a local step's \code{at} time when the file is read back
+in another time zone (see \code{\link[=hr_trace_read]{hr_trace_read()}}). \code{\link[=as_json]{as_json()}} leaves that field
+out. The file is everything \code{\link[=hr_replay_client]{hr_replay_client()}} needs, so this is how a run
+leaves the session it happened in.
 }
 \details{
+The JSON goes to a temporary file in the same directory, which is then
+renamed to \code{path}, as \code{\link[=hr_cache]{hr_cache()}} writes its entries. An error or an
+interrupt during the write leaves any file already at \code{path} as it was and
+never leaves half a file there, and the temporary file is removed. A file
+already at \code{path} keeps its permissions, so a file you restricted to your
+own user stays that way. When \code{path} is a symbolic link, the file it points
+to gets the new content and the link stays.
+
 With \code{hr_options(mask_secrets = TRUE)} key-shaped strings in the file
 (an API key echoed in an error, a token in a prompt) are replaced with
 \verb{<masked>}, and a top-level field \code{masked} says how many. The trace in
 your session is left as it was, and each step's \code{replay_key} was taken
 from the prompt as it was sent, so a replay of the file still finds its
 replies. \code{\link[=hr_options]{hr_options()}} lists the shapes masked.
+
+A trace read back with \code{\link[=hr_trace_read]{hr_trace_read()}} can be saved again, to mask a copy
+for example. The copy keeps the run's \code{run_id}.
 }
 \examples{
 cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
@@ -36,5 +51,5 @@ hr_trace_save(ans$trace, f)
 file.exists(f)
 }
 \seealso{
-\code{\link[=hr_replay_client]{hr_replay_client()}}, \code{\link[=as_json]{as_json()}}, \code{\link[=hr_trace]{hr_trace()}}
+\code{\link[=hr_trace_read]{hr_trace_read()}}, \code{\link[=hr_replay_client]{hr_replay_client()}}, \code{\link[=as_json]{as_json()}}, \code{\link[=hr_trace]{hr_trace()}}
 }

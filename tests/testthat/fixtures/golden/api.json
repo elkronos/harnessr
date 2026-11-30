@@ -676,6 +676,10 @@
       "formals": ["trace"],
       "type": "function"
     },
+    "hr_trace_read": {
+      "formals": ["source"],
+      "type": "function"
+    },
     "hr_trace_save": {
       "formals": ["trace", "path"],
       "type": "function"

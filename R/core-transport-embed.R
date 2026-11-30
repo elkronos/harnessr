@@ -88,6 +88,7 @@ hr_embed <- function(client, texts, model = NULL, batch_size = 64L, cache = NULL
                      trace = NULL, fallback = c("lexical", "error", "none"),
                      embedder = NULL) {
   fallback <- match.arg(fallback)
+  trace_writable(trace)
   texts <- vapply(texts %||% character(0), as_chr1, character(1), USE.NAMES = FALSE)
   if (!length(texts)) return(matrix(numeric(0), nrow = 0, ncol = 0))
   cache <- isTRUE(cache %||% hr_options("cache_embeddings"))

@@ -305,6 +305,44 @@
   since an error body or a program's output can echo a key. Off, every copy
   is byte for byte what it was.
 
+## Saved traces
+
+* **`hr_trace_save()` writes the file whole or not at all.** The JSON goes
+  to a temporary file in the same directory, which is then renamed, as the
+  cache writes its entries. An error or an interrupt during the save leaves
+  any file already at the path as it was and removes the temporary file. A
+  file already there keeps its permissions, and a path that is a symbolic
+  link is followed, so the link stays. A save that fails raises an error of
+  class `hr_trace_unsaved` that gives the reason.
+
+* **A saved trace records its `utc_offset`.** `hr_trace_save()` adds the
+  recording session's offset from UTC, in seconds, so the local steps of a
+  run read back in another time zone are placed in time. `as_json()` is
+  unchanged and leaves the field out, so the JSON of a trace in your session
+  and every recorded run fixture stay as they were. A file is one field
+  longer than before.
+
+* **`hr_trace_read()` reads a saved trace back.** It takes the file
+  `hr_trace_save()` wrote, the JSON text of a trace or an answer, or the
+  parsed list, and returns a trace of class
+  `c("hr_trace_saved", "gr_trace")`. `print()`, `as.data.frame()`,
+  `hr_trace_summary()`, `hr_trace_cost()`, `hr_signals()` and
+  `hr_replay_client()` work on it as on a live trace. The counters come
+  from the file's summary, the governor is read back as an `hr_governor()`,
+  and fields a file lacks are `NULL` or `NA`. `source`, `legacy_version`,
+  `usage_provenance`, `params_kind` and `tz` say where it came from and what
+  the file could not record; see `?hr_trace_read`. Only JSON is read: a
+  trace saved with `saveRDS()` is not, and `print()` and `as.data.frame()`
+  keep working on one you load with `readRDS()` until 1.0.0.
+
+* **A trace read back takes no new requests.** `hr_call()`,
+  `hr_conversation()`, `hr_embed()`, `hr_judge()`, `hr_signal()` and
+  `hr_effort_event()` refuse it with an error of class
+  `gr_trace_readonly` before they send or record anything, and every
+  function that records into a trace refuses it too. `hr_trace_save()`
+  saves it again, under its `run_id`. Traces made with `hr_trace()` are
+  unaffected.
+
 ## Documentation
 
 * **Rules for new file formats.** "Files harnessr writes" in

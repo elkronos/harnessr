@@ -22,9 +22,20 @@
 
 #' Save a trace to a file
 #'
-#' Writes the trace as JSON, in the form [as_json()] produces. The file is
-#' everything [hr_replay_client()] needs, so this is how a run leaves the
-#' session it happened in.
+#' Writes the trace as JSON, in the form [as_json()] produces, plus one
+#' top-level field, `utc_offset`: the recording session's offset from UTC in
+#' seconds, which places a local step's `at` time when the file is read back
+#' in another time zone (see [hr_trace_read()]). [as_json()] leaves that field
+#' out. The file is everything [hr_replay_client()] needs, so this is how a run
+#' leaves the session it happened in.
+#'
+#' The JSON goes to a temporary file in the same directory, which is then
+#' renamed to `path`, as [hr_cache()] writes its entries. An error or an
+#' interrupt during the write leaves any file already at `path` as it was and
+#' never leaves half a file there, and the temporary file is removed. A file
+#' already at `path` keeps its permissions, so a file you restricted to your
+#' own user stays that way. When `path` is a symbolic link, the file it points
+#' to gets the new content and the link stays.
 #'
 #' With `hr_options(mask_secrets = TRUE)` key-shaped strings in the file
 #' (an API key echoed in an error, a token in a prompt) are replaced with
@@ -33,10 +44,14 @@
 #' from the prompt as it was sent, so a replay of the file still finds its
 #' replies. [hr_options()] lists the shapes masked.
 #'
+#' A trace read back with [hr_trace_read()] can be saved again, to mask a copy
+#' for example. The copy keeps the run's `run_id`.
+#'
 #' @param trace A `gr_trace`.
 #' @param path Destination file.
-#' @return `path`, invisibly.
-#' @seealso [hr_replay_client()], [as_json()], [hr_trace()]
+#' @return `path`, invisibly. A write that fails raises an error of class
+#'   `hr_trace_unsaved`, whose message gives the reason the system reported.
+#' @seealso [hr_trace_read()], [hr_replay_client()], [as_json()], [hr_trace()]
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
@@ -51,18 +66,85 @@ hr_trace_save <- function(trace, path) {
   if (!nzchar(path)) gr_abort("`path` must be a file name.")
   dir <- dirname(path)
   if (!dir.exists(dir)) dir.create(dir, recursive = TRUE, showWarnings = FALSE)
-  json <- if (isTRUE(hr_options("mask_secrets"))) {
+  out <- trace_save_list(trace)
+  if (isTRUE(hr_options("mask_secrets"))) {
     # Masked in the copy written, never in the trace: the steps' replay keys
     # were taken from the prompts as they were sent.
-    m <- mask_secrets_walk(trace_as_list(trace))
+    m <- mask_secrets_walk(out)
     out <- m$value
     out$masked <- m$n
-    as_json.default(out, pretty = TRUE)
-  } else {
-    as_json(trace, pretty = TRUE)
   }
-  writeLines(as.character(json), path, useBytes = TRUE)
+  write_text_atomic(as.character(as_json.default(out, pretty = TRUE)), path)
   invisible(path)
+}
+
+#' The list hr_trace_save() writes: trace_as_list(), which as_json() writes
+#' too, plus the recording session's `utc_offset`. Kept out of as_json() on
+#' purpose: the golden run fixtures record as_json(trace), and an offset there
+#' would make them depend on the time zone of the machine that recorded them.
+#' A trace with no known offset (one read back from a file without it) is
+#' written without the field rather than with a guessed one.
+#' @noRd
+trace_save_list <- function(trace) {
+  out <- trace_as_list(trace)
+  off <- as_num1(trace$utc_offset, NA_real_)
+  if (!is.na(off)) out$utc_offset <- off
+  out
+}
+
+#' Write `text` to `path` through a temporary file in the same directory and
+#' a rename, so `path` holds either its old content or all of the new. The
+#' temporary name follows the cache's (`<path>.tmp-<pid>`). A `path` that is a
+#' symbolic link is followed: the link stays, and the file it points to gets
+#' the new content. A file already there keeps its permissions. A failure, an
+#' interrupt included, removes the temporary file; a failure raises
+#' `hr_trace_unsaved` with the reason the system gave.
+#' @noRd
+write_text_atomic <- function(text, path) {
+  target <- link_target(path)
+  tmp <- paste0(target, ".tmp-", Sys.getpid())
+  done <- FALSE
+  on.exit(if (!done && file.exists(tmp) && !dir.exists(tmp)) unlink(tmp), add = TRUE)
+  mode <- if (file.exists(target) && !dir.exists(target)) file.mode(target) else NA
+  cause <- NULL
+  ok <- tryCatch({
+    write_lines_raw(text, tmp)
+    if (!is.na(mode)) Sys.chmod(tmp, mode, use_umask = FALSE)
+    file.rename(tmp, target)
+  }, error = function(e) {
+    cause <<- e
+    FALSE
+  }, warning = function(w) {
+    cause <<- w
+    FALSE
+  })
+  if (!isTRUE(ok)) {
+    why <- if (is.null(cause)) "" else paste0(" (", conditionMessage(cause), ")")
+    gr_abort(sprintf("Could not write the trace to '%s'%s. Any file already there is unchanged.",
+                     path, why), class = "hr_trace_unsaved", parent = cause)
+  }
+  done <- TRUE
+  invisible(path)
+}
+
+#' writeLines() with bytes kept as they are. A function of its own so a test
+#' can interrupt a write part way.
+#' @noRd
+write_lines_raw <- function(text, path) {
+  writeLines(text, path, useBytes = TRUE)
+}
+
+#' The file a symbolic link at `path` points to, following a chain of links;
+#' `path` itself when it is not a link (and on Windows, where Sys.readlink()
+#' reads none).
+#' @noRd
+link_target <- function(path) {
+  for (i in seq_len(40L)) {
+    to <- Sys.readlink(path)
+    if (is.na(to) || !nzchar(to)) break
+    path <- if (grepl("^(/|[A-Za-z]:)", to)) to else file.path(dirname(path), to)
+  }
+  path
 }
 
 #' A client that answers from a recorded run

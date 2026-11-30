@@ -81,6 +81,7 @@ reference:
   - hr_trace_summary
   - hr_trace_cost
   - hr_trace_save
+  - hr_trace_read
   - as_json
   - hr_signal
   - hr_param

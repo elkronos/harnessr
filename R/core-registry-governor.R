@@ -460,6 +460,7 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
 #' @noRd
 governor_refuse <- function(trace, cnd) {
   if (inherits(trace, "gr_trace")) {
+    trace_writable(trace)
     trace$budget_stop <- TRUE
     trace$stop_reason <- cnd$limit
     trace$refusals <- c(trace$refusals, list(list(
@@ -515,6 +516,7 @@ governor_headroom <- function(trace, closing = FALSE) {
 trace_can_call <- function(trace, n = 1L) {
   if (is.null(trace) || !inherits(trace, "gr_trace")) return(TRUE)
   if (n > governor_headroom(trace)$calls) {
+    trace_writable(trace)
     trace$budget_stop <- TRUE
     trace$stop_reason <- "calls"
     return(FALSE)
@@ -522,6 +524,7 @@ trace_can_call <- function(trace, n = 1L) {
   limit <- finite_limit(trace_governor(trace)$max_cost_usd)
   spent <- budget_spent(trace)
   if (!is.null(limit) && (spent > limit || (spent == limit && spent > 0))) {
+    trace_writable(trace)
     trace$budget_stop <- TRUE
     trace$stop_reason <- "cost"
     return(FALSE)

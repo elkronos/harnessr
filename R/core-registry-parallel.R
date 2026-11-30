@@ -66,6 +66,7 @@ worker_state <- function() {
 
 gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label = "task",
                       trace = NULL, client = NULL, item_usd = NULL) {
+  trace_writable(trace)
   # In this process, one item after another, with a progress line when someone
   # is watching (see core-progress.R).
   sequential <- function() {
@@ -339,9 +340,11 @@ batch_collect <- function(out, trace, state, rerun = NULL) {
     cap <- finite_limit(gov$max_calls)
     limit <- finite_limit(gov$max_cost_usd)
     if (!is.null(cap) && trace$calls > cap) {
+      trace_writable(trace)
       trace$budget_stop <- TRUE
       trace$stop_reason <- "calls"
     } else if (!is.null(limit) && budget_spent(trace) > limit) {
+      trace_writable(trace)
       trace$budget_stop <- TRUE
       trace$stop_reason <- "cost"
     }
