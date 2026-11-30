@@ -50,6 +50,12 @@
 #' no new requests. A limit the file holds as `null` (no limit, or `Inf`) is
 #' `NULL`.
 #'
+#' The state of an [hr_effort_escalate()] policy, which [hr_trace_save()]
+#' writes as `effort_state` when a policy sent a request on the trace, is
+#' read back too, so [hr_effort_log()] lists the raises of the run. A file
+#' without it, from a run with no policy or from an older harnessr, gives an
+#' empty log.
+#'
 #' @section Fields only a trace read back has:
 #' \describe{
 #'   \item{`source`}{The file's name (its [basename()]), `"<text>"` for JSON
@@ -144,7 +150,7 @@ hr_trace_read <- function(source) {
   config = "object", summary = "object", steps = "array", errors = "array",
   budget_stop = "flag", stop_reason = "string", spent_usd = "number",
   replayed_usd = "number", refusals = "array", governor = "object", masked = "count",
-  utc_offset = "number", hr_schema_version = "count"
+  utc_offset = "number", hr_schema_version = "count", effort_state = "object"
 )
 
 #' The fields of a saved governor and the JSON type each must have, as
@@ -239,6 +245,8 @@ trace_from_json <- function(obj, source = "<object>") {
   e$replayed_usd <- as_num1(obj[["replayed_usd"]], 0)
   e$refusals <- obj[["refusals"]] %||% list()
   e$governor <- governor_from_json(obj[["governor"]])
+  effort <- effort_state_from_json(obj[["effort_state"]])
+  if (!is.null(effort)) e$effort_state <- effort
   e$source <- as_chr1(source, "<object>")
   e$masked_at_save <- as_int1(obj[["masked"]], NA_integer_)
   meta <- if (is.list(obj[["meta"]])) obj[["meta"]] else list()

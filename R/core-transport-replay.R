@@ -22,12 +22,15 @@
 
 #' Save a trace to a file
 #'
-#' Writes the trace as JSON, in the form [as_json()] produces, plus one
-#' top-level field, `utc_offset`: the recording session's offset from UTC in
-#' seconds, which places a local step's `at` time when the file is read back
-#' in another time zone (see [hr_trace_read()]). [as_json()] leaves that field
-#' out. The file is everything [hr_replay_client()] needs, so this is how a run
-#' leaves the session it happened in.
+#' Writes the trace as JSON, in the form [as_json()] produces, plus two
+#' top-level fields [as_json()] leaves out. `utc_offset` is the recording
+#' session's offset from UTC in seconds, which places a local step's `at` time
+#' when the file is read back in another time zone (see [hr_trace_read()]).
+#' `effort_state`, written only when an [hr_effort_escalate()] policy sent a
+#' request on the trace, is the policy's state at the end of the run, from
+#' which [hr_effort_log()] lists the raises of a trace read back. The file is
+#' everything [hr_replay_client()] needs, so this is how a run leaves the
+#' session it happened in.
 #'
 #' The JSON goes to a temporary file in the same directory, which is then
 #' renamed to `path`, as [hr_cache()] writes its entries. An error or an
@@ -83,12 +86,17 @@ hr_trace_save <- function(trace, path) {
 #' purpose: the golden run fixtures record as_json(trace), and an offset there
 #' would make them depend on the time zone of the machine that recorded them.
 #' A trace with no known offset (one read back from a file without it) is
-#' written without the field rather than with a guessed one.
+#' written without the field rather than with a guessed one. A trace an
+#' escalation policy ran on adds its `effort_state` (effort_state_list()), so
+#' hr_effort_log() works on the trace read back; a trace without one is
+#' written as before.
 #' @noRd
 trace_save_list <- function(trace) {
   out <- trace_as_list(trace)
   off <- as_num1(trace$utc_offset, NA_real_)
   if (!is.na(off)) out$utc_offset <- off
+  effort <- effort_state_list(trace)
+  if (!is.null(effort)) out$effort_state <- effort
   out
 }
 

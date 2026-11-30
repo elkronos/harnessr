@@ -16,12 +16,15 @@ hr_trace_save(trace, path)
 \code{hr_trace_unsaved}, whose message gives the reason the system reported.
 }
 \description{
-Writes the trace as JSON, in the form \code{\link[=as_json]{as_json()}} produces, plus one
-top-level field, \code{utc_offset}: the recording session's offset from UTC in
-seconds, which places a local step's \code{at} time when the file is read back
-in another time zone (see \code{\link[=hr_trace_read]{hr_trace_read()}}). \code{\link[=as_json]{as_json()}} leaves that field
-out. The file is everything \code{\link[=hr_replay_client]{hr_replay_client()}} needs, so this is how a run
-leaves the session it happened in.
+Writes the trace as JSON, in the form \code{\link[=as_json]{as_json()}} produces, plus two
+top-level fields \code{\link[=as_json]{as_json()}} leaves out. \code{utc_offset} is the recording
+session's offset from UTC in seconds, which places a local step's \code{at} time
+when the file is read back in another time zone (see \code{\link[=hr_trace_read]{hr_trace_read()}}).
+\code{effort_state}, written only when an \code{\link[=hr_effort_escalate]{hr_effort_escalate()}} policy sent a
+request on the trace, is the policy's state at the end of the run, from
+which \code{\link[=hr_effort_log]{hr_effort_log()}} lists the raises of a trace read back. The file is
+everything \code{\link[=hr_replay_client]{hr_replay_client()}} needs, so this is how a run leaves the
+session it happened in.
 }
 \details{
 The JSON goes to a temporary file in the same directory, which is then
