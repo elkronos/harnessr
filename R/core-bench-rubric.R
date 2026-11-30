@@ -51,9 +51,11 @@
 #'   `output` or `why` written as `""`.
 #'
 #' The rubric's prompt text comes from a person, and a shared rubric from
-#' someone else. Printing a rubric shows its criterion and anchors in full,
-#' so read them before you use a rubric you were sent. This version does not
-#' yet connect a rubric to [hr_judge_config()].
+#' someone else. Printing a rubric shows its criterion, anchors and examples
+#' in full, with control characters and the marks that reorder text written
+#' as visible escape codes, so a terminal cannot hide any of it. Print a
+#' rubric you were sent and read all three before you use it. This version
+#' does not yet connect a rubric to [hr_judge_config()].
 #'
 #' @param criterion What is judged, one non-blank string.
 #' @param levels The grades a judge may give, two or more distinct non-blank
@@ -76,9 +78,10 @@
 #'   rubric: a short name, a version label (a whole number is stored as a
 #'   string), who wrote it and anything else. None of them is in
 #'   `rubric_sha256`.
-#' @param ... Not used. Any other argument is refused with class
+#' @param ... `hr_rubric()` refuses any other argument with class
 #'   `hr_bad_rubric`; `criteria` is reserved for rubrics with more than one
-#'   criterion, which this version does not support.
+#'   criterion, which this version does not support. `print()` and
+#'   `as_json()` ignore other arguments.
 #' @param x An `hr_rubric`.
 #' @param pretty For `as_json()`, `TRUE` to indent the text; `FALSE` gives
 #'   the canonical text the file holds, without its final newline.
@@ -393,22 +396,50 @@ rubric_note <- function(x, what, number = FALSE) {
 #' @rdname hr_rubric
 #' @export
 print.hr_rubric <- function(x, ...) {
+  show <- function(s, indent = "") rubric_show(s, indent)
   label <- paste(c(x$id, if (!is.null(x$version)) paste("version", x$version)), collapse = " ")
   cat(sprintf("<hr_rubric %s>%s %s scale, reference required\n", substr(x$rubric_sha256, 1, 12),
-              if (nzchar(label)) paste0(" ", label, ",") else "", x$scale))
-  cat(sprintf("  criterion: %s\n", x$criterion))
-  cat(sprintf("  levels: %s (pass: %s)\n", paste(x$levels, collapse = ", "),
-              paste(x$pass_levels, collapse = ", ")))
+              if (nzchar(label)) paste0(" ", show(label), ",") else "", show(x$scale)))
+  cat(sprintf("  criterion: %s\n", show(x$criterion, "    ")))
+  cat(sprintf("  levels: %s (pass: %s)\n", paste(show(x$levels), collapse = ", "),
+              paste(show(x$pass_levels), collapse = ", ")))
   if (length(x$anchors)) {
     cat("  anchors:\n")
-    for (lv in names(x$anchors)) cat(sprintf("    %s: %s\n", lv, x$anchors[[lv]]))
+    for (lv in names(x$anchors)) {
+      cat(sprintf("    %s: %s\n", show(lv), show(x$anchors[[lv]], "      ")))
+    }
   }
-  cat(sprintf("  examples: %d\n", nrow(x$examples)))
-  if (!is.null(x$author)) cat(sprintf("  author: %s\n", x$author))
-  if (!is.null(x$notes)) cat(sprintf("  notes: %s\n", x$notes))
+  n_ex <- nrow(x$examples)
+  cat(sprintf("  examples: %d\n", n_ex))
+  for (i in seq_len(n_ex)) {
+    cat(sprintf("    %d. grade: %s\n", i, show(x$examples$grade[i])))
+    for (f in c("input", "output", "why")) {
+      v <- x$examples[[f]][i]
+      if (nzchar(v)) cat(sprintf("       %s: %s\n", f, show(v, "         ")))
+    }
+  }
+  if (!is.null(x$author)) cat(sprintf("  author: %s\n", show(x$author, "    ")))
+  if (!is.null(x$notes)) cat(sprintf("  notes: %s\n", show(x$notes, "    ")))
   n_val <- length(x$validations)
   cat(sprintf("  validations: %d carried, not checked here\n", n_val))
   invisible(x)
+}
+
+#' Text from a rubric made safe to print: control characters other than tab
+#' and line end, and the Unicode marks that reorder text, are written as
+#' visible `\uXXXX`, so a terminal cannot hide or overwrite part of the text.
+#' Each line after the first starts with `indent`.
+#' @noRd
+rubric_show <- function(s, indent = "") {
+  vapply(s, function(one) {
+    cp <- utf8ToInt(enc2utf8(one))
+    if (anyNA(cp)) return(encodeString(one))
+    hide <- (cp < 32L & !cp %in% c(9L, 10L)) | (cp >= 127L & cp <= 159L) |
+      cp %in% c(0x200EL, 0x200FL, 0x202AL:0x202EL, 0x2066L:0x2069L)
+    ch <- intToUtf8(cp, multiple = TRUE)
+    ch[hide] <- sprintf("\\u%04x", cp[hide])
+    gsub("\n", paste0("\n", indent), paste(ch, collapse = ""), fixed = TRUE)
+  }, character(1), USE.NAMES = FALSE)
 }
 
 #' @rdname hr_rubric
@@ -433,7 +464,10 @@ as_json.hr_rubric <- function(x, pretty = TRUE, ...) {
 #' one JSON object in canonical form (keys sorted, no spaces outside strings)
 #' with a final newline, UTF-8 without a byte order mark. The file is written
 #' under a temporary name and then renamed, so a reader never sees half a
-#' file. Saving a rubric read from a file gives the same bytes again.
+#' file. Saving a rubric read from a file this version of harnessr wrote
+#' gives the same bytes again. A file from another version comes back with
+#' this version in `harnessr`, and a numeric `version` comes back as a
+#' string, so compare `rubric_sha256` across versions.
 #'
 #' `hr_rubric_read()` reads such a file, or the same JSON as text. It parses
 #' the JSON as plain data and nothing else: it runs no code, follows no path
@@ -468,8 +502,11 @@ as_json.hr_rubric <- function(x, pretty = TRUE, ...) {
 #' - a rubric that breaks a rule of [hr_rubric()], with `hr_bad_rubric`;
 #' - a stored `rubric_sha256` that is missing or not 64 lowercase hex
 #'   digits, with `hr_file_invalid`;
+#' - `extra` or `validations` holding a value canonical JSON cannot write,
+#'   such as an infinite number or a blank key, with `hr_file_invalid`;
 #' - a stored `rubric_sha256` that differs from the one computed again, with
-#'   `hr_rubric_hash_mismatch` (and `hr_file_corrupt`).
+#'   `hr_rubric_hash_mismatch` (and `hr_file_corrupt`). To change a rubric,
+#'   read it, build it again with [hr_rubric()] and save that.
 #'
 #' `hr_rubric_save()` refuses a rubric changed after it was built, with
 #' `hr_rubric_hash_mismatch`.
@@ -518,7 +555,7 @@ hr_rubric_read <- function(x) {
   if (!is.list(block) || is.null(names(block))) {
     rubric_refuse("The file's `rubric` must be a JSON object.")
   }
-  rubric_known(names(block), .hr_rubric_block_fields, "the rubric block")
+  rubric_known(names(block), .hr_rubric_block_fields, "The rubric block")
   need <- setdiff(c("criterion", "reference", "scale", "levels", "pass_levels"), names(block))
   if (length(need)) {
     rubric_refuse(sprintf("The rubric block lacks %s.", paste0("`", need, "`", collapse = ", ")))
@@ -537,9 +574,19 @@ hr_rubric_read <- function(x) {
                     validations = obj$validations %||% list(),
                     extra = obj$extra,
                     reference = rubric_scalar(block$reference, "reference"))
+  # `extra` and `validations` are written back as read, so each must have a
+  # canonical form: no infinite number and no blank key.
+  for (f in c("extra", "validations")) {
+    tryCatch(canonical_json(r[[f]]), hr_canonical_unsupported = function(e) {
+      file_refuse(sprintf("The file's `%s` cannot be written again. %s", f, conditionMessage(e)),
+                  "hr_file_invalid")
+    })
+  }
   if (!identical(r$rubric_sha256, stored)) {
     file_refuse(paste("The file's rubric does not match its `rubric_sha256`: it was changed",
-                      "or damaged, or written by a program that hashes it another way."),
+                      "or damaged, or written by a program that hashes it another way.",
+                      "To change a rubric, read it, build it again with hr_rubric() and save",
+                      "that."),
                 c("hr_rubric_hash_mismatch", "hr_file_corrupt"),
                 stored = stored, computed = r$rubric_sha256)
   }

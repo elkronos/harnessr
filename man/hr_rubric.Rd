@@ -53,9 +53,10 @@ rubric: a short name, a version label (a whole number is stored as a
 string), who wrote it and anything else. None of them is in
 \code{rubric_sha256}.}
 
-\item{...}{Not used. Any other argument is refused with class
+\item{...}{\code{hr_rubric()} refuses any other argument with class
 \code{hr_bad_rubric}; \code{criteria} is reserved for rubrics with more than one
-criterion, which this version does not support.}
+criterion, which this version does not support. \code{print()} and
+\code{as_json()} ignore other arguments.}
 
 \item{x}{An \code{hr_rubric}.}
 
@@ -100,9 +101,11 @@ in the order of \code{levels};
 }
 
 The rubric's prompt text comes from a person, and a shared rubric from
-someone else. Printing a rubric shows its criterion and anchors in full,
-so read them before you use a rubric you were sent. This version does not
-yet connect a rubric to \code{\link[=hr_judge_config]{hr_judge_config()}}.
+someone else. Printing a rubric shows its criterion, anchors and examples
+in full, with control characters and the marks that reorder text written
+as visible escape codes, so a terminal cannot hide any of it. Print a
+rubric you were sent and read all three before you use it. This version
+does not yet connect a rubric to \code{\link[=hr_judge_config]{hr_judge_config()}}.
 }
 \section{Errors}{
 

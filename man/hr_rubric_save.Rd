@@ -25,7 +25,10 @@ returns an \code{hr_rubric}.
 one JSON object in canonical form (keys sorted, no spaces outside strings)
 with a final newline, UTF-8 without a byte order mark. The file is written
 under a temporary name and then renamed, so a reader never sees half a
-file. Saving a rubric read from a file gives the same bytes again.
+file. Saving a rubric read from a file this version of harnessr wrote
+gives the same bytes again. A file from another version comes back with
+this version in \code{harnessr}, and a numeric \code{version} comes back as a
+string, so compare \code{rubric_sha256} across versions.
 }
 \details{
 \code{hr_rubric_read()} reads such a file, or the same JSON as text. It parses
@@ -57,8 +60,11 @@ refused;
 \item a rubric that breaks a rule of \code{\link[=hr_rubric]{hr_rubric()}}, with \code{hr_bad_rubric};
 \item a stored \code{rubric_sha256} that is missing or not 64 lowercase hex
 digits, with \code{hr_file_invalid};
+\item \code{extra} or \code{validations} holding a value canonical JSON cannot write,
+such as an infinite number or a blank key, with \code{hr_file_invalid};
 \item a stored \code{rubric_sha256} that differs from the one computed again, with
-\code{hr_rubric_hash_mismatch} (and \code{hr_file_corrupt}).
+\code{hr_rubric_hash_mismatch} (and \code{hr_file_corrupt}). To change a rubric,
+read it, build it again with \code{\link[=hr_rubric]{hr_rubric()}} and save that.
 }
 
 \code{hr_rubric_save()} refuses a rubric changed after it was built, with

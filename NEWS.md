@@ -359,15 +359,18 @@
 * **`hr_rubric_save()` and `hr_rubric_read()` write and read the
   `"harnessr-rubric"` file.** The file is canonical JSON in the shared
   envelope (`hr_schema_version` 1), and saving a rubric read from a file
-  gives the same bytes. The reader takes a path or the same JSON as text,
+  this version wrote gives the same bytes; across versions, compare
+  `rubric_sha256`. The reader takes a path or the same JSON as text,
   reads it as plain data, rebuilds the rubric with the rules of
   `hr_rubric()` and refuses a stored hash that differs with
-  `hr_rubric_hash_mismatch`. A field the format does not define is refused
+  `hr_rubric_hash_mismatch`, and an `extra` or `validations` that canonical
+  JSON cannot write again with `hr_file_invalid`. A field the format does not define is refused
   with `hr_bad_rubric` unless it sits under `"extra"`, which is kept; the
   field name `criteria` is reserved for rubrics with more than one
   criterion and refused. `validations` carries validation records for
   sharing, kept as read and not checked in this version. `print()` shows
-  the criterion and anchors in full, and `as_json()` gives the file's
+  the criterion, anchors and examples in full, with control characters
+  written as visible escape codes, and `as_json()` gives the file's
   text. "Rubrics" in `vignette("evaluate")` shows them, with a test vector
   computed apart from harnessr. `hr_judge_config()` still takes its rubric
   as a string.

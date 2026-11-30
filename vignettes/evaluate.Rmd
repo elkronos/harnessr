@@ -772,8 +772,8 @@ rubric <- hr_rubric("Does the response give the reference's answer?",
 rubric
 ```
 
-The hash covers the criterion, the levels, the pass levels, the anchors and
-the examples. It leaves out the id, the version, the author, the notes and the
+The hash covers the criterion, the reference rule, the scale, the levels, the
+pass levels, the anchors and the examples. It leaves out the id, the version, the author, the notes and the
 creation time. A new author or version label keeps the hash, and any change to
 what the judge reads gives a new one. Spaces and line ends around the text and
 the order of the anchors do not count:
@@ -808,7 +808,10 @@ identical(back$rubric_sha256, rubric$rubric_sha256)
 as_json(back)
 ```
 
-Saving the rubric you read gives the same bytes again. The reader rebuilds the
+Saving a rubric you read from a file this version of harnessr wrote gives the
+same bytes again. A file from another version comes back with this version in
+its `harnessr` field, so compare `rubric_sha256`, not the bytes, across
+versions. The reader rebuilds the
 rubric with the rules of `hr_rubric()` and computes `rubric_sha256` again, so
 an edit to the rubric block that kept the old hash is refused with
 `hr_rubric_hash_mismatch`:
@@ -817,6 +820,17 @@ an edit to the rubric block that kept the old hash is refused with
 edited <- sub("States the same figure", "States any figure",
               as_json(rubric, pretty = FALSE), fixed = TRUE)
 tryCatch(hr_rubric_read(edited), hr_rubric_hash_mismatch = conditionMessage)
+```
+
+To change a rubric you were sent, read it, build it again with `hr_rubric()`
+from its parts and your change, and save the new one. It gets a new hash:
+
+```{r}
+anchors <- back$anchors
+anchors[["fail"]] <- "States another figure."
+changed <- hr_rubric(back$criterion, anchors = anchors, examples = back$examples,
+                     id = back$id, version = 2, author = back$author)
+changed$rubric_sha256 == back$rubric_sha256
 ```
 
 A field the format does not define is refused with `hr_bad_rubric`; put fields
@@ -828,7 +842,9 @@ and this version keeps the records as read without checking them. A record
 never makes the rubric itself "validated".
 
 A rubric someone sends you is prompt text a stranger wrote. Print it and read
-the criterion and the anchors before your judge reads them. For now,
+the criterion, the anchors and the examples before your judge reads them.
+Printing shows all three in full and writes control characters as visible
+escape codes, so a terminal cannot hide part of the text. For now,
 `hr_judge_config()` still takes its rubric as a string.
 
 ### The rubric test vector
