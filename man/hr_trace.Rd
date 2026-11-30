@@ -80,8 +80,8 @@ says which: \code{"calls"} for \code{max_calls}, \code{"cost"} for \code{max_cos
 \code{"unpriced"} for the other limits of \code{\link[=hr_governor]{hr_governor()}} (see \code{\link[=hr_options]{hr_options()}}).
 \code{refusals} has one entry per request the governor did not send: its
 \code{label}, \code{model}, the \code{limit} it would have passed, its worst-case cost
-\code{worst_usd}, the run's \code{calls} and \code{spent_usd} at that moment, and the
-\code{message}. A refused request is not a call and has no step. \code{spent_usd}
+\code{worst_usd}, the run's \code{calls} and \code{spent_usd} at that moment, the
+number of steps the trace held then (\code{after_step}), and the \code{message}. A refused request is not a call and has no step. \code{spent_usd}
 is what the calls so far cost. A call to a model with no registered price
 (sent under \code{allow_unpriced = TRUE}, the default) adds nothing to it, so
 \code{\link[=hr_trace_cost]{hr_trace_cost()}} is the full account. \code{replayed_usd} is what the calls a

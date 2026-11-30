@@ -63,8 +63,8 @@
 #'   `"unpriced"` for the other limits of [hr_governor()] (see [hr_options()]).
 #'   `refusals` has one entry per request the governor did not send: its
 #'   `label`, `model`, the `limit` it would have passed, its worst-case cost
-#'   `worst_usd`, the run's `calls` and `spent_usd` at that moment, and the
-#'   `message`. A refused request is not a call and has no step. `spent_usd`
+#'   `worst_usd`, the run's `calls` and `spent_usd` at that moment, the
+#'   number of steps the trace held then (`after_step`), and the `message`. A refused request is not a call and has no step. `spent_usd`
 #'   is what the calls so far cost. A call to a model with no registered price
 #'   (sent under `allow_unpriced = TRUE`, the default) adds nothing to it, so
 #'   [hr_trace_cost()] is the full account. `replayed_usd` is what the calls a
@@ -620,7 +620,24 @@ trace_absorb <- function(parent, child) {
   }))
   parent$spent_usd <- (parent$spent_usd %||% 0) + (child$spent_usd %||% 0)
   parent$replayed_usd <- as_num1(parent$replayed_usd, 0) + as_num1(child$replayed_usd, 0)
-  parent$refusals <- c(parent$refusals, child$refusals)
+  # A refusal's `calls` counts its own trace's requests, so it cannot say
+  # where the refusal falls among the parent's steps. `after_step` can, once
+  # it moves with the steps. A refusal from a trace saved before it was
+  # recorded is placed after the child's request its count ends at.
+  child_req <- which(vapply(child$steps, function(st) {
+    is.list(st) && !identical(st[["kind", exact = TRUE]], "local")
+  }, logical(1)))
+  parent$refusals <- c(parent$refusals, lapply(child$refusals, function(r) {
+    if (!is.list(r)) return(r)
+    a <- as_int1(r[["after_step", exact = TRUE]], NA_integer_)
+    if (is.na(a)) {
+      n <- as_int1(r[["calls", exact = TRUE]], NA_integer_)
+      a <- if (is.na(n) || n < 0L || n > length(child_req)) length(child$steps)
+           else if (n == 0L) 0L else child_req[n]
+    }
+    r$after_step <- a + off
+    r
+  }))
   if (isTRUE(child$budget_stop)) {
     parent$budget_stop <- TRUE
     parent$stop_reason <- child$stop_reason %||% NA_character_

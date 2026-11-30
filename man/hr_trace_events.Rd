@@ -30,13 +30,15 @@ Every local step is listed whatever its label: the conversation's
 document layer or your own code wrote, such as \code{segment} or \code{preflight}.
 The function reads the label as it is and does not interpret it.
 
-An error sits at the step of the request that failed. A refusal records
-only how many requests the trace had made when the request was refused,
-with no time, so its row follows that request (or comes first, when it was
-refused before any request), and a local step recorded between that request
-and the refusal is listed after it. A refusal whose count passes the
-trace's requests, such as one from a trace folded in by a benchmark or a
-batch, which counts its own trace's requests, is listed at the end. The
+An error sits at the step of the request that failed. A refusal has no
+time and no step of its own. It records how many steps the trace held when
+the request was refused, so its row follows the last of them, also for a
+refusal folded in from a benchmark, a batch or another stage, whose count
+moves with the steps it came with. A trace saved by harnessr 0.7.0 records
+only how many requests had been made: the row then follows that request (or
+comes first, when it was refused before any request), a local step
+recorded between that request and the refusal is listed after it, and a
+refusal whose count passes the trace's requests is listed at the end. The
 budget stop, when the run had one, is the last row.
 }
 \section{Columns}{

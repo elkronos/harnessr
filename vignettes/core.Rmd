@@ -594,8 +594,8 @@ hr_trace_events(small)[, c("step", "kind", "label", "detail", "note")]
 
 Each local step is listed under the label it was recorded with, whichever
 code wrote it. An error sits at the step of the request that failed. A refusal
-records how many requests the run had made, not when it happened, so its row
-follows that request and its times are `NA`. Here the signal came after the
+records how many steps the trace held, not when it happened, so its row
+follows the last of those steps and its times are `NA`. Here the signal came after the
 refusal and is listed after it. The budget stop comes last.
 
 `detail` is the step's record on one line, cut at 200 characters. `at` is the

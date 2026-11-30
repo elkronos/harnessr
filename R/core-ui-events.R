@@ -21,13 +21,15 @@
 #' document layer or your own code wrote, such as `segment` or `preflight`.
 #' The function reads the label as it is and does not interpret it.
 #'
-#' An error sits at the step of the request that failed. A refusal records
-#' only how many requests the trace had made when the request was refused,
-#' with no time, so its row follows that request (or comes first, when it was
-#' refused before any request), and a local step recorded between that request
-#' and the refusal is listed after it. A refusal whose count passes the
-#' trace's requests, such as one from a trace folded in by a benchmark or a
-#' batch, which counts its own trace's requests, is listed at the end. The
+#' An error sits at the step of the request that failed. A refusal has no
+#' time and no step of its own. It records how many steps the trace held when
+#' the request was refused, so its row follows the last of them, also for a
+#' refusal folded in from a benchmark, a batch or another stage, whose count
+#' moves with the steps it came with. A trace saved by harnessr 0.7.0 records
+#' only how many requests had been made: the row then follows that request (or
+#' comes first, when it was refused before any request), a local step
+#' recorded between that request and the refusal is listed after it, and a
+#' refusal whose count passes the trace's requests is listed at the end. The
 #' budget stop, when the run had one, is the last row.
 #'
 #' @section Columns:
@@ -120,11 +122,14 @@ hr_trace_events <- function(trace) {
         event_text(e[["error", exact = TRUE]]),
         if (isTRUE(e[["recovered", exact = TRUE]])) "recovered by a fallback" else NA_character_)
   }
-  # A refusal follows the request its count of calls ends at.
+  # A refusal follows the step its `after_step` names. One saved by harnessr
+  # 0.7.0 has none and follows the request its count of calls ends at.
   requests <- which(is_step & !local)
   for (r in Filter(is.list, trace$refusals %||% list())) {
+    a <- as_int1(r[["after_step", exact = TRUE]], NA_integer_)
     n <- as_int1(r[["calls", exact = TRUE]], NA_integer_)
-    key <- if (is.na(n) || n < 0L || n > length(requests)) Inf
+    key <- if (!is.na(a) && a >= 0L && a <= length(steps)) a + 0.5
+           else if (is.na(n) || n < 0L || n > length(requests)) Inf
            else if (n == 0L) 0.5 else requests[n] + 0.5
     add(key, NA_integer_, NA_character_, "refusal",
         as_chr1(r[["label", exact = TRUE]], NA_character_),

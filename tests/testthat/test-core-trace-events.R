@@ -146,6 +146,73 @@ test_that("refusals before any request, past the requests, and a recovered error
   expect_true(is.na(ev$detail[2]))
 })
 
+test_that("a refusal follows a local step recorded before it in the same trace", {
+  cl <- hr_mock_client(function(m, p) "ok")
+  tr <- hr_trace(governor = hr_governor(max_calls = 1))
+  hr_call(cl, "one", trace = tr, label = "first")
+  hr_signal("demo.sure", TRUE, tr)
+  hr_call(cl, "two", trace = tr, label = "second")
+  harnessr:::trace_note(tr, "after", list())
+  expect_identical(tr$refusals[[1]]$after_step, 2L)
+  ev <- hr_trace_events(tr)
+  expect_identical(ev$kind, c("local", "refusal", "local", "budget_stop"))
+  expect_identical(ev$label, c("signal", "second", "after", "calls"))
+  # The saved file gives the same order.
+  f <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, f)
+  expect_identical(hr_trace_events(f), ev)
+})
+
+test_that("a refusal folded in from a child trace keeps its place among the parent's steps", {
+  cl <- hr_mock_client(function(m, p) "ok")
+  parent <- hr_trace()
+  for (i in 1:3) hr_call(cl, paste("p", i), trace = parent, label = paste0("item1.", i))
+  harnessr:::trace_note(parent, "item1.done", list())
+  child <- hr_trace(governor = hr_governor(max_calls = 1))
+  hr_call(cl, "c1", trace = child, label = "item2.a")
+  hr_call(cl, "c2", trace = child, label = "item2.b")
+  # The child's count of calls (1) is within the parent's three requests.
+  expect_identical(child$refusals[[1]]$calls, 1L)
+  harnessr:::trace_absorb(parent, child)
+  harnessr:::trace_note(parent, "end", list())
+  expect_identical(parent$refusals[[1]]$after_step, 5L)
+  ev <- hr_trace_events(parent)
+  expect_identical(ev$kind, c("local", "refusal", "local", "budget_stop"))
+  expect_identical(ev$label, c("item1.done", "item2.b", "end", "calls"))
+  # A child refusal saved with no after_step is placed after the child's
+  # request its count ends at, in the parent's numbering.
+  p2 <- hr_trace()
+  for (i in 1:3) hr_call(cl, paste("p", i), trace = p2, label = paste0("item1.", i))
+  harnessr:::trace_note(p2, "item1.done", list())
+  old <- hr_trace()
+  hr_call(cl, "c1", trace = old, label = "item2.a")
+  harnessr:::trace_note(old, "item2.note", list())
+  old$refusals <- list(list(label = "item2.b", calls = 1L, message = "no"))
+  harnessr:::trace_absorb(p2, old)
+  expect_identical(p2$refusals[[1]]$after_step, 5L)
+  expect_identical(hr_trace_events(p2)$label, c("item1.done", "item2.b", "item2.note"))
+})
+
+test_that("refusals from a benchmark's runs follow the steps of the runs before them", {
+  cl <- hr_mock_client(function(m, p) "Paris")
+  ref <- hr_reference(list(q1 = "France?", q2 = "Again?"), c("Paris", "Paris"),
+                      c("a", "b"), split = "test")
+  arm <- hr_arm("two", function(item, ctx) {
+    hr_call(ctx$client, "a", trace = ctx$trace, label = "first")
+    hr_signal("mid", TRUE, ctx$trace)
+    hr_call(ctx$client, "b", trace = ctx$trace, label = "second")$text
+  })
+  b <- suppressWarnings(suppressMessages(
+    hr_benchmark(arm, ref, runs = 2, client = cl, governor = hr_governor(max_calls = 1))))
+  tr <- attr(b, "trace")
+  # Run 1 sent its first request and noted its signal; every later request
+  # was refused.
+  expect_length(tr$steps, 2L)
+  ev <- hr_trace_events(tr)
+  expect_identical(ev$kind, c("local", rep("refusal", 4), "budget_stop"))
+  expect_identical(ev$label, c("signal", "second", "first", "first", "first", "calls"))
+})
+
 test_that("at_utc is NA exactly when no offset is known", {
   tr <- hr_trace()
   harnessr:::trace_note(tr, "a", list(n = 1L))

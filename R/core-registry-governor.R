@@ -466,8 +466,8 @@ governor_refuse <- function(trace, cnd) {
     trace$refusals <- c(trace$refusals, list(list(
       label = cnd$label, model = cnd$model, limit = cnd$limit,
       worst_usd = as_num1(cnd$worst_usd, NA_real_),
-      calls = as_int1(trace$calls, 0L), spent_usd = usd12(budget_spent(trace)),
-      message = cnd$message)))
+      calls = as_int1(trace$calls, 0L), after_step = length(trace$steps),
+      spent_usd = usd12(budget_spent(trace)), message = cnd$message)))
   }
   signalCondition(cnd)
   invisible(cnd)
