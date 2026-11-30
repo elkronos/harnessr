@@ -307,3 +307,59 @@ test_that("a testthat count beyond integer range gives status 'error', not an er
                                    parse = "testthat")(list(), list())$check)
   expect_identical(r$status, "error")
 })
+
+test_that("a fixed chain with command steps sends the same requests under the same keys", {
+  # A draft, a visible check, a revise step and a held check. The revise
+  # prompt carries the check's status and counts, never its output, so the
+  # requests depend on nothing that changes between runs. The hashes were
+  # recorded before the command result gained failures, fingerprint and
+  # stderr_hash; a command step sends no request, so they must not move.
+  work <- tempfile("hr-command-fixed-")
+  dir.create(work)
+  on.exit(unlink(work, recursive = TRUE), add = TRUE)
+  tf <- file.path(work, "test.R")
+  writeLines(c("testthat::test_that('clamp', {",
+               "  testthat::expect_equal(clamp(5, 0, 3), 3)",
+               "  testthat::expect_equal(clamp(2, 0, 3), 2)",
+               "})"), tf)
+  mock <- hr_mock_client(function(messages, params) {
+    text <- messages[[length(messages)]]$content
+    if (grepl("failed", text, fixed = TRUE)) "clamp <- function(x, lo, hi) max(lo, min(x, hi))"
+    else "clamp <- function(x, lo, hi) x"
+  })
+  mock$.client_id <- "fixed-mock"
+  client <- hr_cache_client(mock, hr_cache(file.path(work, "cache")))
+  argv <- function(input, ctx) {
+    c(command_rscript(), "-e", sprintf(
+      "source('%s'); testthat::test_file('%s', reporter = 'check')",
+      gsub("\\\\", "/", input$code), gsub("\\\\", "/", tf)))
+  }
+  chain <- hr_chain(
+    draft = hr_step("draft", function(input, ctx) {
+      code <- file.path(work, "code.R")
+      writeLines(ctx$call("Write clamp.")$text, code)
+      list(code = code)
+    }),
+    check = hr_step_command("check", argv, parse = "testthat"),
+    revise = hr_step("revise", function(input, ctx) {
+      if (identical(input$check$status, "passed")) return(input)
+      n <- input$check$counts
+      writeLines(ctx$call(sprintf("It failed: status %s, FAIL %d, PASS %d.",
+                                  input$check$status, n$fail, n$pass))$text, input$code)
+      input
+    }),
+    held = hr_step_command("held", argv, parse = "testthat", held = TRUE),
+    name = "fixed")
+  out <- chain$run(list(), list(client = client,
+                                call = function(m, ...) hr_call(client, m, ...)))
+  expect_identical(attr(out, "hr_held")$held$status, "passed")
+  calls <- mock$calls()
+  expect_length(calls, 2L)
+  expect_identical(
+    harnessr:::hr_hash(lapply(calls, function(x) list(x$messages, x$params))),
+    "030d793400c93216f6f9e87fb0918219a78f585c2ba8a29ba76ebe38f8f34c22")
+  expect_identical(
+    sort(basename(harnessr:::cache_files(file.path(work, "cache")))),
+    c("2bdb7e55c84a6fda527ea762d43d9bb2018166bc7212366b66c08e5bb86429a1.rds",
+      "e6aaacb3e941e84e4d8ba41b84f587b8b662da6d548335bce293764d4d4863f6.rds"))
+})
