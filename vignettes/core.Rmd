@@ -581,6 +581,30 @@ condition of class `hr_budget_refused` is signalled, which you can catch with
 `withCallingHandlers()`. It is not a step of the trace; `small$refusals` lists
 it with the limit it would have passed. `vignette("runs")` covers every limit.
 
+### Events of a run {#events}
+
+`as.data.frame()` lists the requests. `hr_trace_events()` lists everything
+else, one row each in the order it happened: local steps such as signals,
+masks or a segmentation, errors, refusals and the budget stop:
+
+```{r}
+hr_signal("demo.sure", TRUE, small, item_id = "q1")
+hr_trace_events(small)[, c("step", "kind", "label", "detail", "note")]
+```
+
+Each local step is listed under the label it was recorded with, whichever
+code wrote it. An error sits at the step of the request that failed. A refusal
+records how many requests the run had made, not when it happened, so its row
+follows that request and its times are `NA`. Here the signal came after the
+refusal and is listed after it. The budget stop comes last.
+
+`detail` is the step's record on one line, cut at 200 characters. `at` is the
+local time the trace wrote, and `at_utc` the same moment in UTC when the trace
+knows its offset from UTC, else `NA`. Every signal row reads "advisory,
+uncalibrated", and a signal whose name contains `agreement` adds that agreement
+cannot detect shared errors. The function also takes a saved file, or anything
+else `hr_trace_read()` reads.
+
 ## Structured replies {#structured}
 
 To get data back rather than prose, pass `schema`, a JSON Schema written as an
