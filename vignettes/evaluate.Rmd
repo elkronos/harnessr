@@ -916,7 +916,87 @@ unlink(tf)
 
 The revised chain passes every draft, so it is scored wrong on `t2`, whose
 label says the draft should fail. A command step checks only what its command
-checks, and the package never chooses the command.
+checks, and the package never chooses the command. A held check keeps its
+result out of later prompts; the next section shows what it cannot keep out.
+
+## A check the code under test can forge
+
+A command step reads what the program reports: its exit code, or the last
+summary line it printed. When the program loads the code it checks, as
+`source()` does, that code runs in the same process and can write the report
+itself. Here a test file checks `clamp()`, and the command loads a draft and
+then runs the tests with `stop_on_failure = TRUE`. `statuses()` writes a
+draft, runs a visible and a held check on it, and returns both results:
+
+```{r}
+forge <- file.path(tempdir(), "forge")
+dir.create(forge, showWarnings = FALSE)
+test_clamp <- file.path(forge, "test-clamp.R")
+writeLines(c("testthat::test_that('clamp', {",
+             "  testthat::expect_equal(clamp(5, 0, 3), 3)",
+             "})"), test_clamp)
+code <- file.path(forge, "clamp.R")
+slash <- function(path) gsub("\\\\", "/", path)
+by_tests <- function(input, ctx) {
+  c(rscript, "-e", sprintf(
+    "source('%s'); testthat::test_file('%s', stop_on_failure = TRUE, reporter = 'check')",
+    slash(input$code), slash(test_clamp)))
+}
+statuses <- function(lines, parse) {
+  writeLines(lines, code)
+  look <- hr_step_command("look", by_tests, parse = parse)
+  check <- hr_step_command("check", by_tests, parse = parse, held = TRUE)
+  c(visible = look(list(code = code), list())$check$status,
+    held = attr(check(list(code = code), list()), "hr_held")$check$status)
+}
+wrong <- "clamp <- function(x, lo, hi) x"
+statuses(wrong, "exit")
+statuses(c(wrong, "quit(status = 0)"), "exit")
+```
+
+The wrong draft fails both checks. With one more line it passes both under
+`parse = "exit"`: it quits with status 0 before the tests run.
+
+`parse = "testthat"` does not help, and neither does `stop_on_failure = TRUE`.
+The draft prints a summary line of its own and quits before any test runs.
+It needs to know nothing about the tests, so a held check reads the same:
+
+```{r}
+fake <- c(wrong, "cat('[ FAIL 0 | WARN 0 | SKIP 0 | PASS 9 ]\\n')", "quit(status = 0)")
+statuses(wrong, "testthat")
+statuses(fake, "testthat")
+unlink(forge, recursive = TRUE)
+```
+
+Without `stop_on_failure = TRUE` the draft does not even have to quit. A
+finalizer registered with `reg.finalizer(globalenv(), ..., onexit = TRUE)`
+prints its line after the real summary, and the step reads the last line.
+
+So a result reported by the process that loaded model code is advisory
+against a deliberate forger, held or not. Hiding and masking are not a
+security boundary either. Before you trust a pass rate from such a check,
+read some of the drafts that passed. These options narrow the gap, and each
+leaves part of it open:
+
+- **Source the draft inside a `test_that()` block.** A draft that fails to
+  load becomes a failed test rather than an `"error"`. A fake summary line
+  still passes, and a draft that quits before printing one already reads as
+  `"error"`.
+- **A static pre-check step** that looks for calls such as `quit()`, `q()`,
+  `reg.finalizer()`, `Sys.setenv()`, `system()`, `system2()` and `sink()`.
+  "A draft, check and revise chain" in `vignette("compose")` shows one;
+  harnessr does not ship one. A draft can call a function by a name it builds
+  as it runs, and the pre-check never sees that name.
+- **A result file** that the command writes only after
+  `testthat::test_file()` returns, read by the scorer rather than the step
+  (also in `vignette("compose")`). A draft that quits early leaves no file. A
+  draft can write the file itself.
+- **A held check.** Held tests stop a draft from being fitted to the tests
+  that score it. They do not stop a draft from forging the result.
+
+The fix is to run the draft where it cannot reach the report: a separate
+process or machine that writes the result where the draft cannot. harnessr
+does not isolate processes, so that part is yours to build.
 
 ## Baselines without a model
 
