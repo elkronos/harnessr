@@ -310,8 +310,10 @@
 * **`hr_trace_save()` writes the file whole or not at all.** The JSON goes
   to a temporary file in the same directory, which is then renamed, as the
   cache writes its entries. An error or an interrupt during the save leaves
-  any file already at the path as it was. A save that fails raises an error
-  of class `hr_trace_unsaved`.
+  any file already at the path as it was and removes the temporary file. A
+  file already there keeps its permissions, and a path that is a symbolic
+  link is followed, so the link stays. A save that fails raises an error of
+  class `hr_trace_unsaved` that gives the reason.
 
 * **A saved trace records its `utc_offset`.** `hr_trace_save()` adds the
   recording session's offset from UTC, in seconds, so the local steps of a

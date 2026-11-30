@@ -60,6 +60,56 @@ test_that("hr_trace_save() writes through a temporary file and a rename", {
   expect_length(list.files(dirname(f), pattern = paste0("^", basename(f), "\\.tmp-")), 0L)
 })
 
+test_that("hr_trace_save() keeps the permissions of the file it replaces", {
+  skip_on_os("windows")
+  old_umask <- Sys.umask("022")
+  withr::defer(Sys.umask(old_umask))
+  run <- tr_run()
+  f <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(run$tr, f)
+  Sys.chmod(f, "600", use_umask = FALSE)
+  hr_trace_save(run$tr, f)
+  expect_identical(format(file.mode(f)), "600")
+})
+
+test_that("hr_trace_save() writes through a symbolic link and keeps it", {
+  skip_on_os("windows")
+  run <- tr_run()
+  d <- withr::local_tempdir()
+  real <- file.path(d, "real.json")
+  writeLines("x", real)
+  link <- file.path(d, "latest.json")
+  # A relative link, as `ln -s real.json latest.json` makes.
+  withr::with_dir(d, file.symlink("real.json", "latest.json"))
+  hr_trace_save(run$tr, link)
+  expect_identical(Sys.readlink(link), "real.json")
+  expect_identical(jsonlite::read_json(real)$run_id, run$tr$run_id)
+  expect_setequal(list.files(d), c("real.json", "latest.json"))
+})
+
+test_that("a failed save gives the reason, and an interrupt leaves no temporary file", {
+  run <- tr_run()
+  d <- withr::local_tempdir()
+  afile <- file.path(d, "afile")
+  writeLines("x", afile)
+  # The parent of the path is a file, so the system cannot open it.
+  e <- expect_error(hr_trace_save(run$tr, file.path(afile, "t.json")),
+                    class = "hr_trace_unsaved")
+  expect_match(conditionMessage(e), "cannot open file", fixed = TRUE)
+  expect_s3_class(e$parent, "condition")
+
+  f <- file.path(d, "t.json")
+  writeLines("old", f)
+  local_mocked_bindings(write_lines_raw = function(text, path) {
+    writeLines("half", path)
+    stop(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+  })
+  got <- tryCatch(hr_trace_save(run$tr, f), interrupt = function(i) "interrupted")
+  expect_identical(got, "interrupted")
+  expect_identical(readLines(f), "old")
+  expect_setequal(list.files(d), c("afile", "t.json"))
+})
+
 test_that("a saved run reads back with the same summary, cost and rows", {
   tr <- tr_run()$tr
   f <- tr_saved(tr)

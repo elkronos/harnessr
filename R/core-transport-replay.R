@@ -32,7 +32,10 @@
 #' The JSON goes to a temporary file in the same directory, which is then
 #' renamed to `path`, as [hr_cache()] writes its entries. An error or an
 #' interrupt during the write leaves any file already at `path` as it was and
-#' never leaves half a file there.
+#' never leaves half a file there, and the temporary file is removed. A file
+#' already at `path` keeps its permissions, so a file you restricted to your
+#' own user stays that way. When `path` is a symbolic link, the file it points
+#' to gets the new content and the link stays.
 #'
 #' With `hr_options(mask_secrets = TRUE)` key-shaped strings in the file
 #' (an API key echoed in an error, a token in a prompt) are replaced with
@@ -47,7 +50,7 @@
 #' @param trace A `gr_trace`.
 #' @param path Destination file.
 #' @return `path`, invisibly. A write that fails raises an error of class
-#'   `hr_trace_unsaved`.
+#'   `hr_trace_unsaved`, whose message gives the reason the system reported.
 #' @seealso [hr_trace_read()], [hr_replay_client()], [as_json()], [hr_trace()]
 #' @export
 #' @examples
@@ -91,21 +94,57 @@ trace_save_list <- function(trace) {
 
 #' Write `text` to `path` through a temporary file in the same directory and
 #' a rename, so `path` holds either its old content or all of the new. The
-#' temporary name follows the cache's (`<path>.tmp-<pid>`). A failure removes
-#' the temporary file and raises `hr_trace_unsaved`.
+#' temporary name follows the cache's (`<path>.tmp-<pid>`). A `path` that is a
+#' symbolic link is followed: the link stays, and the file it points to gets
+#' the new content. A file already there keeps its permissions. A failure, an
+#' interrupt included, removes the temporary file; a failure raises
+#' `hr_trace_unsaved` with the reason the system gave.
 #' @noRd
 write_text_atomic <- function(text, path) {
-  tmp <- paste0(path, ".tmp-", Sys.getpid())
+  target <- link_target(path)
+  tmp <- paste0(target, ".tmp-", Sys.getpid())
+  done <- FALSE
+  on.exit(if (!done && file.exists(tmp) && !dir.exists(tmp)) unlink(tmp), add = TRUE)
+  mode <- if (file.exists(target) && !dir.exists(target)) file.mode(target) else NA
+  cause <- NULL
   ok <- tryCatch({
-    writeLines(text, tmp, useBytes = TRUE)
-    file.rename(tmp, path)
-  }, error = function(e) FALSE, warning = function(w) FALSE)
+    write_lines_raw(text, tmp)
+    if (!is.na(mode)) Sys.chmod(tmp, mode, use_umask = FALSE)
+    file.rename(tmp, target)
+  }, error = function(e) {
+    cause <<- e
+    FALSE
+  }, warning = function(w) {
+    cause <<- w
+    FALSE
+  })
   if (!isTRUE(ok)) {
-    if (file.exists(tmp) && !dir.exists(tmp)) unlink(tmp)
-    gr_abort(sprintf("Could not write the trace to '%s'. Any file already there is unchanged.",
-                     path), class = "hr_trace_unsaved")
+    why <- if (is.null(cause)) "" else paste0(" (", conditionMessage(cause), ")")
+    gr_abort(sprintf("Could not write the trace to '%s'%s. Any file already there is unchanged.",
+                     path, why), class = "hr_trace_unsaved", parent = cause)
   }
+  done <- TRUE
   invisible(path)
+}
+
+#' writeLines() with bytes kept as they are. A function of its own so a test
+#' can interrupt a write part way.
+#' @noRd
+write_lines_raw <- function(text, path) {
+  writeLines(text, path, useBytes = TRUE)
+}
+
+#' The file a symbolic link at `path` points to, following a chain of links;
+#' `path` itself when it is not a link (and on Windows, where Sys.readlink()
+#' reads none).
+#' @noRd
+link_target <- function(path) {
+  for (i in seq_len(40L)) {
+    to <- Sys.readlink(path)
+    if (is.na(to) || !nzchar(to)) break
+    path <- if (grepl("^(/|[A-Za-z]:)", to)) to else file.path(dirname(path), to)
+  }
+  path
 }
 
 #' A client that answers from a recorded run

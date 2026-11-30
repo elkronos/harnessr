@@ -13,7 +13,7 @@ hr_trace_save(trace, path)
 }
 \value{
 \code{path}, invisibly. A write that fails raises an error of class
-\code{hr_trace_unsaved}.
+\code{hr_trace_unsaved}, whose message gives the reason the system reported.
 }
 \description{
 Writes the trace as JSON, in the form \code{\link[=as_json]{as_json()}} produces, plus one
@@ -27,7 +27,10 @@ leaves the session it happened in.
 The JSON goes to a temporary file in the same directory, which is then
 renamed to \code{path}, as \code{\link[=hr_cache]{hr_cache()}} writes its entries. An error or an
 interrupt during the write leaves any file already at \code{path} as it was and
-never leaves half a file there.
+never leaves half a file there, and the temporary file is removed. A file
+already at \code{path} keeps its permissions, so a file you restricted to your
+own user stays that way. When \code{path} is a symbolic link, the file it points
+to gets the new content and the link stays.
 
 With \code{hr_options(mask_secrets = TRUE)} key-shaped strings in the file
 (an API key echoed in an error, a token in a prompt) are replaced with
