@@ -972,11 +972,13 @@ Without `stop_on_failure = TRUE` the draft does not even have to quit. A
 finalizer registered with `reg.finalizer(globalenv(), ..., onexit = TRUE)`
 prints its line after the real summary, and the step reads the last line.
 
-So a result reported by the process that loaded model code is advisory
-against a deliberate forger, held or not. Hiding and masking are not a
-security boundary either. Before you trust a pass rate from such a check,
-read some of the drafts that passed. These options narrow the gap, and each
-leaves part of it open:
+A result reported by the process that loaded model code is advisory against
+a deliberate forger, held or not. Hiding and masking are not a security
+boundary either. Before you trust a pass rate from such a check, read some of
+the drafts that passed. Of the options below, the static pre-check and the
+result file narrow the gap, and neither closes it. Sourcing inside
+`test_that()` and a held check are often taken for guards, and neither stops
+a forger:
 
 - **Source the draft inside a `test_that()` block.** A draft that fails to
   load becomes a failed test rather than an `"error"`. A fake summary line
