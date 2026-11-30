@@ -20,11 +20,12 @@ command_testthat_argv <- function(f) {
     sprintf("testthat::test_file('%s', stop_on_failure = TRUE)", gsub("\\\\", "/", f)))
 }
 
-test_that("a command step is an hr_step with three settings and no default command", {
+test_that("a command step is an hr_step with four settings and no default command", {
   s <- command_r("quit(status = 0)")
   expect_s3_class(s, c("hr_step_command", "hr_step", "function"))
-  expect_identical(names(attr(s, "schema")), c("parse", "timeout", "held"))
-  expect_identical(attr(s, "resolved"), list(parse = "exit", timeout = 60, held = FALSE))
+  expect_identical(names(attr(s, "schema")), c("parse", "timeout", "held", "expect_pass"))
+  expect_identical(attr(s, "resolved"), list(parse = "exit", timeout = 60, held = FALSE,
+                                             expect_pass = NULL))
   expect_identical(attr(s, "params"), list())
   expect_error(hr_step_command("check"), class = "hr_bad_step")
   expect_error(hr_step_command("check", character(0)), class = "hr_bad_step")
@@ -246,7 +247,7 @@ test_that("a chain's command settings are set and swept by path", {
   draft <- hr_step("draft", function(input, ctx) list(item = input))
   chain <- hr_chain(draft = draft, check = command_r("quit(status = 0)"), name = "c")
   s <- hr_settings(chain)
-  expect_identical(s$param[s$step == "check"], c("parse", "timeout", "held"))
+  expect_identical(s$param[s$step == "check"], c("parse", "timeout", "held", "expect_pass"))
   five <- hr_set(chain, check.timeout = 5)
   expect_identical(attr(attr(five, "hr_steps")$check, "resolved")$timeout, 5)
   expect_s3_class(attr(five, "hr_steps")$check, "hr_step_command")
@@ -464,4 +465,96 @@ test_that("the fingerprint of a failing draft is the same across runs with diffe
   c3 <- hr_step_command("check", command_testthat_argv(other),
                         parse = "testthat")(list(), list())$check
   expect_false(identical(c3$fingerprint, a$fingerprint))
+})
+
+test_that("expect_pass is a whole number for parse = 'testthat' only", {
+  rs <- command_rscript()
+  expect_error(hr_step_command("check", rs, expect_pass = 2), class = "hr_expect_pass_exit")
+  expect_error(hr_step_command("check", rs, parse = "exit", expect_pass = 2),
+               class = "hr_expect_pass_exit")
+  expect_error(hr_step_command("check", rs, parse = "exit", expect_pass = 2),
+               class = "hr_bad_step")
+  for (bad in list(0, 1.5, -1, NA, "2", c(1, 2), 3e9)) {
+    expect_error(hr_step_command("check", rs, parse = "testthat", expect_pass = bad),
+                 class = "gr_bad_setting", info = paste(bad, collapse = ","))
+  }
+  s <- hr_step_command("check", rs, parse = "testthat", expect_pass = 2)
+  expect_identical(attr(s, "resolved")$expect_pass, 2L)
+  expect_identical(attr(s, "params"), list(parse = "testthat", expect_pass = 2))
+  # NULL given is the default: the same settings and the same chain hash.
+  none <- hr_step_command("check", rs, parse = "testthat", expect_pass = NULL)
+  expect_identical(attr(none, "params"), list(parse = "testthat"))
+  expect_identical(attr(hr_chain(check = none, name = "a"), "hr_config"),
+                   attr(hr_chain(check = hr_step_command("check", rs, parse = "testthat"),
+                                 name = "a"), "hr_config"))
+  # By path, as any setting, and refused the same way under "exit".
+  chain <- hr_chain(check = hr_step_command("check", rs, parse = "testthat"), name = "c")
+  two <- hr_set(chain, check.expect_pass = 2)
+  expect_identical(attr(attr(two, "hr_steps")$check, "resolved")$expect_pass, 2L)
+  expect_error(hr_set(two, check.parse = "exit"), class = "hr_expect_pass_exit")
+})
+
+test_that("with expect_pass a pass needs that PASS count and no warning or skip", {
+  two <- command_testfile("test_that('x', { expect_equal(1, 1); expect_equal(2, 2) })")
+  skip1 <- command_testfile(c("test_that('x', { expect_equal(1, 1); expect_equal(2, 2) })",
+                              "test_that('y', skip('later'))"))
+  warn1 <- command_testfile(c("test_that('x', { expect_equal(1, 1); expect_equal(2, 2) })",
+                              "test_that('y', { warning('w'); expect_true(TRUE) })"))
+  on.exit(unlink(c(two, skip1, warn1)), add = TRUE)
+  run <- function(f, n) {
+    hr_step_command("check", command_testthat_argv(f), parse = "testthat",
+                    expect_pass = n)(list(), list())$check
+  }
+  expect_identical(run(two, NULL)$status, "passed")
+  expect_identical(run(two, 2)$status, "passed")
+  r <- run(two, 3)
+  expect_identical(r$status, "failed")
+  expect_identical(r$counts, list(fail = 0L, warn = 0L, skip = 0L, pass = 2L))
+  expect_identical(run(skip1, NULL)$status, "passed")
+  expect_identical(run(skip1, 2)$status, "failed")
+  expect_identical(run(warn1, 3)$status, "failed")
+  # The count is not in the result, so a step that reads $check cannot learn it.
+  expect_false("expect_pass" %in% names(r))
+  expect_false(any(grepl("expect_pass", unlist(lapply(r, as.character)), fixed = TRUE)))
+})
+
+test_that("a draft that prints a fake summary and quits passes, unless the count is wrong", {
+  # The forge: the draft prints a summary line of its own with a large PASS
+  # count and quits with 0 before any test runs. It needs to know nothing
+  # about the tests, so a held check reads it the same way. This is the
+  # documented limit of a check that loads the code it checks.
+  dir <- tempfile("hr-command-forge-")
+  dir.create(dir)
+  on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+  test <- file.path(dir, "test-clamp.R")
+  writeLines(c("testthat::test_that('clamp', {",
+               "  testthat::expect_equal(clamp(5, 0, 3), 3)",
+               "  testthat::expect_equal(clamp(2, 0, 3), 2)",
+               "})"), test)
+  code <- file.path(dir, "clamp.R")
+  argv <- function(input, ctx) {
+    c(command_rscript(), "-e", sprintf(
+      "source('%s'); testthat::test_file('%s', stop_on_failure = TRUE, reporter = 'check')",
+      gsub("\\\\", "/", code), gsub("\\\\", "/", test)))
+  }
+  statuses <- function(lines, n = NULL) {
+    writeLines(lines, code)
+    look <- hr_step_command("look", argv, parse = "testthat", expect_pass = n)
+    held <- hr_step_command("held", argv, parse = "testthat", held = TRUE, expect_pass = n)
+    c(visible = look(list(code = code), list())$check$status,
+      held = attr(held(list(code = code), list()), "hr_held")$held$status)
+  }
+  wrong <- "clamp <- function(x, lo, hi) x"
+  right <- "clamp <- function(x, lo, hi) max(lo, min(x, hi))"
+  fake <- function(pass) {
+    c(wrong, sprintf("cat('[ FAIL 0 | WARN 0 | SKIP 0 | PASS %d ]\\n')", pass),
+      "quit(status = 0)")
+  }
+  both <- function(s) c(visible = s, held = s)
+  expect_identical(statuses(wrong), both("failed"))
+  expect_identical(statuses(fake(999999)), both("passed"))
+  expect_identical(statuses(fake(999999), 2), both("failed"))
+  expect_identical(statuses(fake(2), 2), both("passed"))
+  expect_identical(statuses(right, 2), both("passed"))
+  expect_identical(statuses(right, 3), both("failed"))
 })

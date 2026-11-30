@@ -669,7 +669,7 @@
       "type": "function"
     },
     "hr_step_command": {
-      "formals": ["name", "argv", "parse = c(\"exit\", \"testthat\")", "timeout = 60", "held = FALSE", "wd = NULL"],
+      "formals": ["name", "argv", "parse = c(\"exit\", \"testthat\")", "timeout = 60", "held = FALSE", "wd = NULL", "expect_pass = NULL"],
       "type": "function"
     },
     "hr_sweep": {

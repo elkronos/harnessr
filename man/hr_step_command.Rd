@@ -10,7 +10,8 @@ hr_step_command(
   parse = c("exit", "testthat"),
   timeout = 60,
   held = FALSE,
-  wd = NULL
+  wd = NULL,
+  expect_pass = NULL
 )
 }
 \arguments{
@@ -31,11 +32,16 @@ left for the scorer.}
 
 \item{wd}{The folder the program runs in, or \code{NULL} for the current one.
 The working directory is set back afterwards.}
+
+\item{expect_pass}{The exact \code{PASS} count a testthat run must report to
+pass, or \code{NULL} for none. Only with \code{parse = "testthat"}: under \code{"exit"}
+a count is refused with an error of class \code{hr_expect_pass_exit}.}
 }
 \value{
 A step (see \code{\link[=hr_step]{hr_step()}}) of class
 \code{c("hr_step_command", "hr_step", "function")} with the settings
-\code{parse}, \code{timeout} and \code{held}, which \code{\link[=hr_set]{hr_set()}} and \code{\link[=hr_sweep]{hr_sweep()}} change
+\code{parse}, \code{timeout}, \code{held} and \code{expect_pass}, which \code{\link[=hr_set]{hr_set()}} and
+\code{\link[=hr_sweep]{hr_sweep()}} change
 by path, as \code{"check.timeout"}. The result it records is a list of class
 \code{hr_command_result}: \code{name}, \code{argv}, \code{status}, \code{exit} (the exit code, or
 \code{NA}), \code{seconds}, \code{degradation} (\code{NA} unless timed out), \code{counts} (for
@@ -76,7 +82,10 @@ line, or a summary of no failures and a non-zero exit, the status is
 given \code{stop_on_failure = TRUE}. Use a reporter that prints the
 summary line, such as the default, \code{"progress"} or \code{"check"}: under
 \code{"summary"} no such line is printed and the status is \code{"error"}.
-\code{stop_on_failure = TRUE} makes the exit code agree with the result.}
+\code{stop_on_failure = TRUE} makes the exit code agree with the result.
+With \code{expect_pass}, \code{"passed"} also needs \code{PASS} equal to
+\code{expect_pass} and \code{WARN} and \code{SKIP} both 0; any other count is
+\code{"failed"}.}
 }
 A program stopped at \code{timeout} seconds is \code{"timeout"}, with the
 degradation \code{"command_timeout"}, and a program that cannot be found is
@@ -129,7 +138,15 @@ draft that calls \code{quit(status = 0)} reads as \code{"passed"}. Under
 and quits before any test runs, even with \code{stop_on_failure = TRUE}. The
 failure headers come from stdout as well, so a draft can print false ones
 or none. A held check keeps its result from later steps and its tests out
-of their prompts, and the same forgery passes it. Treat a \code{"passed"} from
+of their prompts, and the same forgery passes it.
+
+\code{expect_pass} narrows the gap and does not close it. A draft that prints
+a summary line with a large \code{PASS} count fails it, but the count of a
+test file can be guessed or read from the file, and a draft that prints
+the right count passes. A floor in place of an exact count would add
+nothing, since a forger prints a count above any floor. The step keeps
+\code{expect_pass} out of its result, so a revise step that reads \verb{$check}
+does not learn it. Treat a \code{"passed"} from
 a program that loaded model code as advisory: see "A check the code under
 test can forge" in \code{vignette("evaluate")}.
 }

@@ -252,6 +252,7 @@
 "command_check_argv","core","function"
 "command_env_kept","core","function"
 "command_exec","core","function"
+"command_expect_pass","core","function"
 "command_hidden_env","core","function"
 "command_home_vars","core","function"
 "command_mask_argv","core","function"

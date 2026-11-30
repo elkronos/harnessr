@@ -7,6 +7,26 @@
 # command step sends no request, so it adds nothing to a run's cost, and a
 # chain without one sends what it sent before.
 
+#' The rule of a command step's `expect_pass`: NULL, or one whole number of
+#' 1 or more, and only with parse = "testthat", which `params` holds by the
+#' time it runs (the schema lists parse first). An exit code has no count to
+#' match, so a count under "exit" is refused rather than ignored.
+#' @noRd
+command_expect_pass <- function(x, p, params) {
+  if (is.null(x)) return(NULL)
+  if (!is.numeric(x) || length(x) != 1L || is.na(x) || x < 1 || x != round(x) ||
+      x > .Machine$integer.max) {
+    gr_abort("`expect_pass` must be NULL or one whole number, 1 or more.",
+             class = c("hr_bad_step", "gr_bad_setting"))
+  }
+  if (!identical(params$parse, "testthat")) {
+    gr_abort(paste0("`expect_pass` needs parse = \"testthat\": it is matched against the PASS ",
+                    "count of the summary line, and an exit code has none."),
+             class = c("hr_expect_pass_exit", "hr_bad_step", "gr_bad_setting"))
+  }
+  as.integer(x)
+}
+
 #' The settings of a command step. The settings table reads the same
 #' evidence from .gr_stage_evidence, and a test checks the two agree.
 #' @noRd
@@ -27,7 +47,14 @@
            cost_class = "none", tier = "advanced",
            evidence = ev_untested(paste0(
              "Off, so the result is visible to the steps after it; a choice for the ",
-             "chain, not a tuned value."))))
+             "chain, not a tuned value."))),
+  hr_param("expect_pass", "integer", default = NULL,
+           help = "The exact PASS count a testthat run must report to pass, or NULL for none.",
+           cost_class = "none", tier = "advanced",
+           evidence = ev_untested(paste0(
+             "NULL, so no count is read, as before the setting existed; an exact count stops ",
+             "only a forger who does not know it.")),
+           resolve = command_expect_pass))
 
 #' The environment variables a command never sees, by name: a pattern list
 #' matched without regard to case, and the names harnessr and the common
@@ -93,7 +120,10 @@
 #'     given `stop_on_failure = TRUE`. Use a reporter that prints the
 #'     summary line, such as the default, `"progress"` or `"check"`: under
 #'     `"summary"` no such line is printed and the status is `"error"`.
-#'     `stop_on_failure = TRUE` makes the exit code agree with the result.}
+#'     `stop_on_failure = TRUE` makes the exit code agree with the result.
+#'     With `expect_pass`, `"passed"` also needs `PASS` equal to
+#'     `expect_pass` and `WARN` and `SKIP` both 0; any other count is
+#'     `"failed"`.}
 #' }
 #' A program stopped at `timeout` seconds is `"timeout"`, with the
 #' degradation `"command_timeout"`, and a program that cannot be found is
@@ -143,7 +173,15 @@
 #' and quits before any test runs, even with `stop_on_failure = TRUE`. The
 #' failure headers come from stdout as well, so a draft can print false ones
 #' or none. A held check keeps its result from later steps and its tests out
-#' of their prompts, and the same forgery passes it. Treat a `"passed"` from
+#' of their prompts, and the same forgery passes it.
+#'
+#' `expect_pass` narrows the gap and does not close it. A draft that prints
+#' a summary line with a large `PASS` count fails it, but the count of a
+#' test file can be guessed or read from the file, and a draft that prints
+#' the right count passes. A floor in place of an exact count would add
+#' nothing, since a forger prints a count above any floor. The step keeps
+#' `expect_pass` out of its result, so a revise step that reads `$check`
+#' does not learn it. Treat a `"passed"` from
 #' a program that loaded model code as advisory: see "A check the code under
 #' test can forge" in `vignette("evaluate")`.
 #'
@@ -232,9 +270,13 @@
 #'   left for the scorer.
 #' @param wd The folder the program runs in, or `NULL` for the current one.
 #'   The working directory is set back afterwards.
+#' @param expect_pass The exact `PASS` count a testthat run must report to
+#'   pass, or `NULL` for none. Only with `parse = "testthat"`: under `"exit"`
+#'   a count is refused with an error of class `hr_expect_pass_exit`.
 #' @return A step (see [hr_step()]) of class
 #'   `c("hr_step_command", "hr_step", "function")` with the settings
-#'   `parse`, `timeout` and `held`, which [hr_set()] and [hr_sweep()] change
+#'   `parse`, `timeout`, `held` and `expect_pass`, which [hr_set()] and
+#'   [hr_sweep()] change
 #'   by path, as `"check.timeout"`. The result it records is a list of class
 #'   `hr_command_result`: `name`, `argv`, `status`, `exit` (the exit code, or
 #'   `NA`), `seconds`, `degradation` (`NA` unless timed out), `counts` (for
@@ -270,7 +312,7 @@
 #' table(bench$outcome)
 #' unlink(f)
 hr_step_command <- function(name, argv, parse = c("exit", "testthat"), timeout = 60,
-                            held = FALSE, wd = NULL) {
+                            held = FALSE, wd = NULL, expect_pass = NULL) {
   if (missing(name) || !is_bench_string(name)) {
     gr_abort("`name` must be one non-blank string.", class = c("hr_bad_step", "gr_bad_setting"))
   }
@@ -291,6 +333,8 @@ hr_step_command <- function(name, argv, parse = c("exit", "testthat"), timeout =
   if (!missing(parse)) params$parse <- tryCatch(match.arg(parse), error = function(e) parse)
   if (!missing(timeout)) params$timeout <- timeout
   if (!missing(held)) params$held <- held
+  # Given as NULL is the default, and keeps the step's settings as they were.
+  if (!is.null(expect_pass)) params$expect_pass <- expect_pass
   build <- command_build(name, argv, wd)
   step <- hr_step(name, build = build, params = params, schema = .hr_command_schema,
                   version = "0.1.0")
@@ -312,7 +356,7 @@ command_build <- function(name, argv, wd) {
       step <- if (is_bench_string(ctx[["step"]])) ctx[["step"]] else name
       what <- sprintf("Command step '%s'", step)
       args <- if (is.function(argv)) command_check_argv(argv(input, ctx), what) else argv
-      res <- command_exec(step, args, p$parse, p$timeout, wd)
+      res <- command_exec(step, args, p$parse, p$timeout, wd, p$expect_pass)
       trace <- ctx[["trace"]]
       note <- list(
         name = step, argv_hash = hr_hash(res$argv), exit = res$exit, status = res$status,
@@ -365,7 +409,7 @@ command_check_argv <- function(argv, what) {
 #' when asked), the working directory set and put back, and system2()'s
 #' warnings about a time limit or a failed start are turned into statuses.
 #' @noRd
-command_exec <- function(name, argv, parse, timeout, wd) {
+command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
   out <- tempfile("hr-cmd-out-")
   err <- tempfile("hr-cmd-err-")
   on.exit(unlink(c(out, err)), add = TRUE)
@@ -464,6 +508,13 @@ command_exec <- function(name, argv, parse, timeout, wd) {
     status <- if (is.null(counts) || anyNA(unlist(counts))) "error"
               else if (counts[["fail"]] > 0L) "failed"
               else if (exit == 0L) "passed" else "error"
+    # With a count to expect, a pass also needs exactly that many passing
+    # expectations and nothing warned or skipped.
+    if (identical(status, "passed") && !is.null(expect_pass) &&
+        (counts[["pass"]] != expect_pass || counts[["warn"]] > 0L ||
+         counts[["skip"]] > 0L)) {
+      status <- "failed"
+    }
     return(result(status, exit, stdout, stderr, counts = counts))
   }
   result(if (exit == 0L) "passed" else "failed", exit, stdout, stderr)

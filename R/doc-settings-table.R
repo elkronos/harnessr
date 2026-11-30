@@ -126,6 +126,9 @@
   hr_step_command.held = ev_untested(paste0(
     "Off, so the result is visible to the steps after it; a choice for the ",
     "chain, not a tuned value.")),
+  hr_step_command.expect_pass = ev_untested(paste0(
+    "NULL, so no count is read, as before the setting existed; an exact count stops ",
+    "only a forger who does not know it.")),
   hr_conversation.model = ev_untested(
     "NULL: the client's own model, as hr_call() uses it; a choice, not a tuned value."),
   hr_conversation.governor = ev_untested(paste0(
@@ -310,6 +313,7 @@
   evaluate.hr_step_command.timeout = "evaluate#set-command-timeout",
   evaluate.hr_step_command.parse = "evaluate#set-command-parse",
   evaluate.hr_step_command.held = "evaluate#set-command-held",
+  evaluate.hr_step_command.expect_pass = "evaluate#set-command-expect-pass",
   conversation.governor = "runs#set-governor",
   conversation.hr_say.tag = "context#set-turn-tags",
   conversation.hr_say.reply_tag = "context#set-turn-tags",
