@@ -175,6 +175,10 @@ test_that("save, read and save again gives identical bytes", {
   expect_identical(readBin(second$path, "raw", 1e6), readBin(first$path, "raw", 1e6))
   expect_identical(back$created_utc, r$created_utc)
   expect_identical(back$examples, r$examples)
+  # The creation time is the file's, not the time of reading.
+  dated <- edited_file(r, function(o) { o$created_utc <- "2021-06-01T12:00:00Z"; o })
+  expect_identical(hr_rubric_read(dated)$created_utc, "2021-06-01T12:00:00Z")
+  expect_identical(saved(hr_rubric_read(dated))$text, paste0(dated, "\n"))
   expect_identical(back$anchors, r$anchors)
   # UTF-8 with a final newline and no byte order mark.
   bytes <- readBin(first$path, "raw", 1e6)
