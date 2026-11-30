@@ -362,7 +362,8 @@ audit_stage_runs <- function(stages, version) {
   tab$harnessr[is.na(tab$harnessr)] <- "not recorded"
   c("<p class='sub'>When each stage ran, and the harnessr version that ran it, from the stage's",
     "own trace. They can differ from the report's.</p>",
-    html_table(tab, flag = list(harnessr = function(v) differs)),
+    html_table(tab, flag = list(harnessr = function(v) differs),
+               caption = "When each stage ran, and its harnessr version", scope = TRUE),
     if (any(differs))
       sprintf(paste0("<p class='flag'>%s ran on a harnessr version other than this report's ",
                      "(%s). Prompts and readers change between versions, so read the run as ",
@@ -436,7 +437,8 @@ protocol_schema <- function(fields, label = "Extraction schema") {
                           description = vapply(fields, function(f) as_chr1(f$description,
                                                                            NA_character_),
                                                character(1)),
-                          stringsAsFactors = FALSE)))
+                          stringsAsFactors = FALSE),
+               caption = label %||% "Extraction schema", scope = TRUE))
 }
 
 #' @noRd
@@ -444,7 +446,8 @@ protocol_outline <- function(outline, label = "Write-up outline") {
   if (!length(outline)) return(NULL)
   c(sprintf("<p><strong>%s</strong></p>", esc(label)),
     html_table(data.frame(section = names(outline), `must cover` = unname(outline),
-                          check.names = FALSE, stringsAsFactors = FALSE)))
+                          check.names = FALSE, stringsAsFactors = FALSE),
+               caption = label, scope = TRUE))
 }
 
 #' Where a protocol and the stages run under it disagree.
@@ -545,7 +548,7 @@ audit_flow <- function(screening, extraction, records = NULL, claims = NULL) {
   if (!nrow(fl)) return(NULL)
   c("<h2>What happened to every document</h2>",
     "<p class='sub'>Every source is accounted for at every stage it reached.</p>",
-    html_table(fl, numeric_cols = "n"))
+    html_table(fl, numeric_cols = "n", caption = "Documents at each stage", scope = TRUE))
 }
 
 #' Whether each file is the paper its record names, from the `identity`
@@ -568,7 +571,10 @@ audit_identity <- function(screening = NULL, extraction = NULL, answer = NULL) {
               if (any(id %in% FALSE)) sprintf("<span class='flag'>%d</span>", sum(id %in% FALSE))
               else "0",
               sum(is.na(id))),
-      if (nrow(wrong)) html_table(wrong))
+      if (nrow(wrong))
+        html_table(wrong, scope = TRUE,
+                   caption = sprintf("%s: documents that may not be the paper their record names",
+                                     nm)))
   })
   c("<h2>Is each file the paper its record names?</h2>",
     paste0("<p class='sub'>The first 6,000 characters of each document's text are searched for ",
@@ -601,7 +607,8 @@ audit_screening <- function(screening) {
     html_table(t[, intersect(keep, names(t)), drop = FALSE],
                flag = list(decision = function(v) v %in% c("unclear", NA),
                            criterion_valid = function(v) !is.na(v) & !v,
-                           verified = function(v) !is.na(v) & !v)))
+                           verified = function(v) !is.na(v) & !v),
+               caption = "The screening decision for each document", scope = TRUE))
 }
 
 #' @noRd
@@ -633,7 +640,7 @@ audit_extraction <- function(extraction) {
       "check each one against its quote in the evidence below.</p>"),
     html_table(t[, setdiff(names(t), drop), drop = FALSE],
                numeric_cols = intersect(c("n_filled", "n_unverified"), names(t)),
-               flag = flags),
+               flag = flags, caption = "The values extracted from each document", scope = TRUE),
     if (any(!is.na(t$conflicts))) c(
       "<p class='sub'><strong>Documents that contradicted themselves.</strong> The field is named;",
       paste0("The value kept is the earlier one under <code>resolve = \"first\"</code> (the ",
@@ -641,7 +648,8 @@ audit_extraction <- function(extraction) {
              "earlier of a tie), and the one a further call chose under ",
              "<code>resolve = \"model\"</code> (an advisory pick, named in ",
              "<code>model_picks</code>), or the earlier one when that call did not settle it.</p>"),
-      html_table(t[!is.na(t$conflicts), c("document", "conflicts"), drop = FALSE])))
+      html_table(t[!is.na(t$conflicts), c("document", "conflicts"), drop = FALSE],
+                 caption = "Documents whose chunks gave different values", scope = TRUE)))
 }
 
 #' @noRd
@@ -681,7 +689,8 @@ audit_evidence <- function(extraction) {
             else ""),
     html_table(ev[, keep, drop = FALSE],
                numeric_cols = intersect(c("page", "match"), keep),
-               flag = list(verified = function(v) !isTRUE_vec(v))))
+               flag = list(verified = function(v) !isTRUE_vec(v)),
+               caption = "Each extracted value and the quote it came from", scope = TRUE))
 }
 
 #' Which evidence rows quote their chunk word for word (`match` 1) for the
@@ -776,10 +785,12 @@ audit_claims <- function(synthesis, claims = NULL) {
     html_table(tab, numeric_cols = c("claim_id", "n_support", "n_contradict"),
                flag = list(n_support = function(v) suppressWarnings(as.numeric(v)) <= 1,
                            # A claim the outline gave to no section was not written up.
-                           section = function(v) is.na(v))),
+                           section = function(v) is.na(v)),
+               caption = "Each claim and the studies behind it", scope = TRUE),
     "<h3>Every claim, study by study</h3>",
     html_table(detail, numeric_cols = c("claim_id", "study"),
-               flag = list(role = function(v) v == "contradicts")),
+               flag = list(role = function(v) v == "contradicts"),
+               caption = "Each claim, study by study", scope = TRUE),
     audit_moderators(cm),
     audit_unverified(cm),
     if (nrow(cm$dropped))
@@ -789,7 +800,7 @@ audit_claims <- function(synthesis, claims = NULL) {
                        "row whose reason is that no supporting study was left removed a claim; ",
                        "the others took a study number or a moderator off a claim that was ",
                        "kept.</p>")),
-        html_table(cm$dropped)))
+        html_table(cm$dropped, caption = "What verification removed", scope = TRUE)))
 }
 
 #' The moderators the claims name, tested (moderator_tests()), and the ICEMAN
@@ -811,11 +822,12 @@ audit_moderators <- function(cm) {
                    "studies; they are not tests of an interaction on effect sizes.</p>"),
             nrow(mt), sum(isTRUE_vec(mt$declared))),
     html_table(show, numeric_cols = c("claim_id", "n_support", "n_contradict"),
-               flag = list(exploratory = function(v) v %in% c("TRUE", TRUE))),
+               flag = list(exploratory = function(v) v %in% c("TRUE", TRUE)),
+               caption = "The moderators the claims name", scope = TRUE),
     paste0("<p class='sub'>Assess each moderator you rely on against these ICEMAN items ",
            "(Schandelmaier et al. 2020). harnessr scores none of them; the last column says ",
            "what it reports that bears on each.</p>"),
-    html_table(.gr_iceman_items))
+    html_table(.gr_iceman_items, caption = "ICEMAN items for judging a moderator", scope = TRUE))
 }
 
 #' The extracted values whose quotes did not verify, as the claims stage
@@ -834,7 +846,8 @@ audit_unverified <- function(cm) {
             else "They were left out of the claims prompt, so no claim rests on them."),
     html_table(un[, intersect(c("study", "document", "field", "value", "quote", "shown"),
                               names(un)), drop = FALSE],
-               numeric_cols = "study"))
+               numeric_cols = "study", caption = "Extracted values whose quotes did not verify",
+               scope = TRUE))
 }
 
 #' The sentences of the published text that cite no verified record, from
@@ -855,7 +868,8 @@ audit_sentences <- function(synthesis) {
       c(sprintf(paste0("<p class='flag'>%d sentence(s) cite no study, or only studies with no ",
                        "verified value. Nothing is marked partial for this; read them before ",
                        "relying on them.</p>"), nrow(bad)),
-        html_table(bad[, c("section", "sentence", "studies", "flag"), drop = FALSE])))
+        html_table(bad[, c("section", "sentence", "studies", "flag"), drop = FALSE],
+                   caption = "Sentences with no verified study behind them", scope = TRUE)))
 }
 
 #' The studies the published text cites nowhere (`$uncited`), and whether
@@ -876,7 +890,8 @@ audit_uncited <- function(synthesis) {
                    "quota: a review need not cite every study, but one it was shown and passed ",
                    "over is worth a look.</p>"), nrow(un), n, sum(isTRUE_vec(un$shown))),
     html_table(un[, intersect(c("study", "document", "shown"), names(un)), drop = FALSE],
-               numeric_cols = "study"))
+               numeric_cols = "study", caption = "Studies the published text cites nowhere",
+               scope = TRUE))
 }
 
 #' Sentences that cite a study contradicting the claim they state, without a
@@ -889,7 +904,8 @@ audit_contradictions <- function(synthesis) {
     sprintf(paste0("<p class='flag'>%d sentence(s) state a claim and cite a study that ",
                    "contradicts it, with no hedge and no word of contrast. Found by counting ",
                    "words, with no model: read each one.</p>"), length(unique(cf$sentence))),
-    html_table(cf, numeric_cols = c("claim_id", "study")))
+    html_table(cf, numeric_cols = c("claim_id", "study"),
+               caption = "Unhedged citations of a contradicting study", scope = TRUE))
 }
 
 #' What was written, and what each part of it rests on.
@@ -976,7 +992,8 @@ audit_synthesis <- function(synthesis) {
         "<p class='flag'>This section cites nothing.</p>",
       if (!is.null(ci) && nrow(ci))
         html_table(ci[, intersect(c("study", "document"), names(ci)), drop = FALSE],
-                   numeric_cols = "study"))
+                   numeric_cols = "study",
+                   caption = sprintf("Studies cited in %s", s$section[i]), scope = TRUE))
   }
   lost <- synthesis$claims$lost
   # Honest citations the revision left as markers; see gr_synthesise(). print()
@@ -1028,7 +1045,8 @@ audit_synthesis <- function(synthesis) {
       # any check refuses, and the reader is the one left to see it.
       html_table(rep_df[, intersect(c("pass", "ran", "kept", "words_before", "words_after",
                                       "reason"), names(rep_df)), drop = FALSE],
-                 numeric_cols = c("words_before", "words_after"))),
+                 numeric_cols = c("words_before", "words_after"),
+                 caption = "Revision passes", scope = TRUE)),
     audit_figures(synthesis, revised),
     audit_sentences(synthesis),
     audit_contradictions(synthesis),
@@ -1071,7 +1089,8 @@ synthesis_published <- function(synthesis) {
     if (is.null(tab)) "<p class='flag'>The published text cites nothing.</p>"
     else c("<p class='sub'>The studies each heading of the published text cites.</p>",
            html_table(tab, numeric_cols = "study",
-                      flag = list(document = function(v) is.na(v)))))
+                      flag = list(document = function(v) is.na(v)),
+                      caption = "The studies each heading cites", scope = TRUE)))
 }
 
 #' The figures check of a synthesis (see synth_figures()): what the published
@@ -1110,7 +1129,9 @@ audit_figures <- function(synthesis, revised = FALSE) {
             if (!is.null(pub$field) && any(!is.na(pub$field)))
               sprintf(", %d of them linked to the field they report", sum(!is.na(pub$field)))
             else ""),
-    if (!is.null(found)) html_table(found, numeric_cols = "figures"),
+    if (!is.null(found))
+      html_table(found, numeric_cols = "figures", caption = "Where the checked figures were found",
+                 scope = TRUE),
     if (nrow(bad)) c(
       paste0("<p class='flag'>These figures are in nothing the sentence was written from. ",
              "Each is arithmetic the sentence does not show, or the writer's invention. The ",
@@ -1118,7 +1139,8 @@ audit_figures <- function(synthesis, revised = FALSE) {
       html_table(figure_rows_shown(bad[, intersect(c("stage", "section", "number", "studies",
                                                      "pool", "chance", "sentence"),
                                                    names(bad)), drop = FALSE]),
-                 numeric_cols = "pool"))
+                 numeric_cols = "pool", scope = TRUE,
+                 caption = "Figures in nothing the sentence was written from"))
     else if (nrow(fig)) "<p class='ok'>Every figure was found in what its sentence was written from.</p>")
 }
 
@@ -1170,7 +1192,8 @@ audit_cost <- function(screening = NULL, extraction = NULL, synthesis = NULL, re
     "<p class='sub'>Only requests that were sent are counted. A reply served from a cache",
     "cost nothing, however large its prompt. A model with no price set makes its stage's",
     "cost unknown, shown as a dash, never as 0.</p>",
-    html_table(tab, numeric_cols = c("calls", "cached", "tokens_in", "tokens_out", "usd")))
+    html_table(tab, numeric_cols = c("calls", "cached", "tokens_in", "tokens_out", "usd"),
+               caption = "What each stage cost", scope = TRUE))
 }
 
 #' The prices column of the cost table: the month of the prices behind a
@@ -1336,7 +1359,8 @@ audit_calibration <- function(calibration) {
       n <- if (is.list(a)) a[["note", exact = TRUE]]
       if (is.character(n) && length(n) == 1L) n else NA_character_
     }, "")))
-    c("<p><b>Agreement with the person</b></p>", html_table(rows),
+    c("<p><b>Agreement with the person</b></p>",
+      html_table(rows, caption = "Agreement with the person", scope = TRUE),
       if (length(notes))
         sprintf("<p class='sub'>No kappa or AC1 interval: %s</p>", esc(paste(notes, collapse = " "))),
       if (isTRUE(ag$kept$paradox))
@@ -1356,7 +1380,8 @@ audit_calibration <- function(calibration) {
                             eligible = as.integer(d[, "eligible"]),
                             `not eligible` = as.integer(d[, "not eligible"]),
                             check.names = FALSE, stringsAsFactors = FALSE),
-                 numeric_cols = c("eligible", "not eligible")))
+                 numeric_cols = c("eligible", "not eligible"),
+                 caption = "The screener's decisions against the person's", scope = TRUE))
   }
   proj <- if (!is.null(calibration$projected)) {
     pr <- calibration$projected
@@ -1369,7 +1394,9 @@ audit_calibration <- function(calibration) {
     "<p class='flag'>%d eligible stud%s excluded by the screener: %s.</p>",
     nrow(calibration$missed), if (nrow(calibration$missed) == 1L) "y was" else "ies were",
     esc(paste(report_url(utils::head(calibration$missed$document, 8)), collapse = ", ")))
-  c("<h2>How good the screening is</h2>", head, html_table(tab), counts, kap, proj,
+  c("<h2>How good the screening is</h2>", head,
+    html_table(tab, caption = "The screener's accuracy against the person", scope = TRUE),
+    counts, kap, proj,
     audit_calibration_recall(calibration), warn, miss)
 }
 
@@ -1438,7 +1465,7 @@ audit_search <- function(records) {
   c("<h2>The search</h2>",
     "<p class='sub'>What was searched, with what query and when. Reproducing the review",
     "starts here.</p>",
-    html_table(tab), extra)
+    html_table(tab, caption = "What was searched", scope = TRUE), extra)
 }
 
 #' How much of a seed set of known papers the search found: the figure from
@@ -1459,12 +1486,14 @@ audit_search_recall <- function(recall) {
     sprintf(paste0("<p class='sub'>Known-item recall against %d seed paper(s), with %.0f%% ",
                    "Clopper-Pearson intervals. %s</p>"),
             nrow(recall$seeds), 100 * r$conf[1], esc(recall$note)),
-    html_table(tab, numeric_cols = c("found", "seeds")),
+    html_table(tab, numeric_cols = c("found", "seeds"), caption = "Known-item recall",
+               scope = TRUE),
     if (nrow(recall$excluded))
       c(sprintf(paste0("<p class='sub'>%d seed(s) used to build the search are left out of the ",
                        "figure: the search was written to find them.</p>"),
                 nrow(recall$excluded)),
-        html_table(show(recall$excluded))),
+        html_table(show(recall$excluded), caption = "Seeds used to build the search",
+                   scope = TRUE)),
     if (nrow(recall$refused))
       c(sprintf(paste0("<p class='flag'>%d missed seed(s) were refused by the matching rules ",
                        "rather than absent: check them by hand before reporting the ",
@@ -1473,7 +1502,8 @@ audit_search_recall <- function(recall) {
       c("<p><b>Seeds the search did not find</b></p>",
         html_table(show(recall$missed),
                    flag = list(reason = function(v) v %in% c("short_title", "multi_doi",
-                                                               "not_confirmed")))))
+                                                               "not_confirmed")),
+                   caption = "Seeds the search did not find", scope = TRUE)))
 }
 
 # --- an answer, and the passages behind it --------------------------------
@@ -1923,7 +1953,8 @@ request_table <- function(trace) {
             nrow(df), took),
     html_table(df[, keep, drop = FALSE],
                numeric_cols = c("step", "tokens_in", "tokens_out", "usd", "seconds"),
-               flag = list(ok = function(v) !v, error = function(v) !is.na(v))))
+               flag = list(ok = function(v) !v, error = function(v) !is.na(v)),
+               caption = "Every request", scope = TRUE))
 }
 
 #' Every document of a corpus: one row each, then each answer and its passages.
@@ -1986,7 +2017,8 @@ audit_corpus <- function(x) {
     html_table(tab, numeric_cols = intersect(c("calls", "cost_usd", "seconds"), names(tab)),
                flag = list(status = function(v) v %in% c("failed", "skipped"),
                            partial = function(v) isTRUE_vec(v),
-                           identity = function(v) v %in% FALSE)),
+                           identity = function(v) v %in% FALSE),
+               caption = "Every document", scope = TRUE),
     # Said only when there were answers to keep: a run in which every document
     # failed has none either way, and each row says why.
     if (!length(answers) && any(s$status %in% c("ok", "restored", "duplicate")))

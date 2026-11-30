@@ -258,3 +258,27 @@ test_that("the calibration section shows the 3x2 counts and the class-wise rates
   h1 <- paste(harnessr:::audit_calibration(one), collapse = "\n")
   expect_match(h1, "The screener's decisions against the person's", fixed = TRUE)
 })
+
+test_that("every table of the report has a caption and column scopes", {
+  fx <- audit_fixture()
+  cl <- audit_client()
+  p <- audit_protocol()
+  s <- quiet(gr_screen(fx$sources, p, client = cl))
+  x <- quiet(gr_extract(fx$sources, p, client = cl, recipe = "fast"))
+  lines <- strsplit(read_report(screening = s, extraction = x, protocol = p), "\n",
+                    fixed = TRUE)[[1]]
+  # A header row has header cells and no data cells. The label and value rows
+  # of a fact table have a <td> and keep their row header as it was.
+  header <- grepl("^<tr><th", lines) & !grepl("<td", lines, fixed = TRUE)
+  expect_gt(sum(header), 3L)
+  for (h in lines[header]) {
+    expect_identical(lengths(regmatches(h, gregexpr("<th>", h, fixed = TRUE))), 0L, info = h)
+    expect_match(h, "<th scope=\"col\">", fixed = TRUE)
+  }
+  # Each header row follows its table's caption.
+  caps <- which(header) - 1L
+  expect_true(all(grepl("^<caption>[^<]+</caption>$", lines[caps])))
+  expect_true(all(lines[caps - 1L] == "<table>"))
+  expect_true(any(lines == "<caption>The screening decision for each document</caption>"))
+  expect_true(any(lines == "<caption>The values extracted from each document</caption>"))
+})

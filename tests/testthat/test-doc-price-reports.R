@@ -56,7 +56,7 @@ test_that("the audit report's cost table names the month of the prices, or the m
   a <- quiet(answer_document(dpr_doc(), "What was revenue?", "fast", client = cl,
                              model = "dpr-priced"))
   html <- paste(harnessr:::audit_cost(reading = a), collapse = "\n")
-  expect_match(html, "<th>prices</th>", fixed = TRUE)
+  expect_match(html, "<th scope=\"col\">prices</th>", fixed = TRUE)
   expect_match(html, "as of 2026-11", fixed = TRUE)
   b <- quiet(answer_document(dpr_doc(), "What was revenue?", "fast", client = cl,
                              model = "dpr-unpriced"))
@@ -113,7 +113,7 @@ test_that("gr_read_many() gives each document's price columns after `warnings`",
   expect_true(all(s$as_of == "2026-11"))
   expect_true(all(s$certain))
   html <- paste(harnessr:::audit_corpus(out), collapse = "\n")
-  expect_match(html, "<th>prices</th>", fixed = TRUE)
+  expect_match(html, "<th scope=\"col\">prices</th>", fixed = TRUE)
   expect_match(html, "as of 2026-11", fixed = TRUE)
 
   un <- quiet(gr_read_many(docs, "What was revenue?", "fast", client = cl,

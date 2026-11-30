@@ -67,7 +67,7 @@ test_that("gr_read_many() checks each file against its record, and drops nothing
   html <- paste(readLines(f, warn = FALSE), collapse = "\n")
   expect_match(html, "Is each file the paper its record names?", fixed = TRUE)
   expect_match(html, "2 of 3 document(s) name their record", fixed = TRUE)
-  expect_match(html, "<th>identity</th>", fixed = TRUE)
+  expect_match(html, "<th scope=\"col\">identity</th>", fixed = TRUE)
 })
 
 test_that("the check reaches screening and extraction, and gr_flow() does not move", {

@@ -343,6 +343,14 @@
   saves it again, under its `run_id`. Traces made with `hr_trace()` are
   unaffected.
 
+## Captions and column scopes in the audit report
+
+* **Every table in `gr_audit_report()` has a caption and column scopes.**
+  Each table names itself in a `<caption>`, and each column header is a
+  `<th scope="col">`, so a screen reader can name the table and read each
+  cell with its column. The rows and the text around the tables are
+  unchanged.
+
 ## Documentation
 
 * **Rules for new file formats.** "Files harnessr writes" in

@@ -238,8 +238,10 @@ test_that("the audit report shows the counts beside each pass", {
   quiet(gr_audit_report(p, synthesis = syn, open = FALSE))
   h <- gsub("[[:space:]]+", " ", paste(readLines(p, encoding = "UTF-8", warn = FALSE),
                                        collapse = "\n"))
-  expect_match(h, paste0("<tr><th>pass</th><th>ran</th><th>kept</th><th>words_before</th>",
-                         "<th>words_after</th><th>reason</th></tr>"), fixed = TRUE)
+  expect_match(h, paste0("<tr><th scope=\"col\">pass</th><th scope=\"col\">ran</th>",
+                         "<th scope=\"col\">kept</th><th scope=\"col\">words_before</th>",
+                         "<th scope=\"col\">words_after</th><th scope=\"col\">reason</th></tr>"),
+               fixed = TRUE)
   expect_match(h, paste0("<td>cut</td><td>TRUE</td><td>FALSE</td><td class=\"num\">19</td>",
                          "<td class=\"num\">19</td><td>the cut pass did not shorten the review: ",
                          "19 words before, 19 after</td>"), fixed = TRUE)
@@ -248,7 +250,8 @@ test_that("the audit report shows the counts beside each pass", {
   old$coherence <- old$coherence[, c("pass", "ran", "kept", "lost", "added", "reason")]
   quiet(gr_audit_report(p, synthesis = old, open = FALSE))
   h <- paste(readLines(p, encoding = "UTF-8", warn = FALSE), collapse = "\n")
-  expect_match(h, "<th>pass</th><th>ran</th><th>kept</th><th>reason</th>", fixed = TRUE)
+  expect_match(h, paste0("<th scope=\"col\">pass</th><th scope=\"col\">ran</th>",
+                         "<th scope=\"col\">kept</th><th scope=\"col\">reason</th>"), fixed = TRUE)
 })
 
 test_that("the gr_synthesise() help names the new reason, its class and the counts", {
