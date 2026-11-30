@@ -495,14 +495,15 @@ check_option <- function(name, value) {
 #'     programs [hr_step_command()] runs: a character vector of regular
 #'     expressions matched against variable names, without regard to case,
 #'     such as `"^MY_GATEWAY$"`. Added to the built-in list, which hides names
-#'     ending in `_API_KEY`, `_TOKEN`, `_SECRET`, `_PASSWORD`, `_PAT` or
-#'     `_SECRET_ACCESS_KEY`, the common provider variables, and variables
+#'     ending in `_API_KEY`, `_TOKEN`, `_SECRET`, `_PASSWORD`, `_PAT`,
+#'     `_SECRET_ACCESS_KEY`, `_SECRET_KEY`, `_PASSWD`, `_CREDENTIAL` or
+#'     `_CREDENTIALS`, the common provider variables, and variables
 #'     whose value is one of the `api_headers` values, or the key set with
 #'     `options(harnessr.api_key =)`, of 8 characters or more (see
 #'     "Credentials" in
 #'     [hr_step_command()]). Hiding goes by name and value, so it misses a
-#'     credential named another way, such as `STRIPE_SECRET_KEY` or a
-#'     `DATABASE_URL` that holds a password, until you add a pattern for it.
+#'     credential named another way, such as `DB_PASS` or a `DATABASE_URL`
+#'     that holds a password, until you add a pattern for it.
 #'     Hiding and masking are not a security boundary, and a check that
 #'     loads model code in the process that reports its result is advisory
 #'     against a deliberate forger. Untested: a choice.}

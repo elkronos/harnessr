@@ -36,7 +36,8 @@
 #' well (see command_hidden_env()).
 #' @noRd
 .hr_command_hidden_patterns <- c("_API_KEY$", "_TOKEN$", "_SECRET$", "_PASSWORD$", "_PAT$",
-                                 "_SECRET_ACCESS_KEY$")
+                                 "_SECRET_ACCESS_KEY$", "_SECRET_KEY$", "_PASSWD$",
+                                 "_CREDENTIALS?$")
 
 #' @noRd
 .hr_command_hidden_names <- c("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY",
@@ -120,7 +121,8 @@
 #' The child process inherits the session's environment variables except the
 #' ones that look like credentials, which are unset for the call and put back
 #' after it. A variable is hidden when its name ends in `_API_KEY`, `_TOKEN`,
-#' `_SECRET`, `_PASSWORD`, `_PAT` or `_SECRET_ACCESS_KEY` (in any case), when
+#' `_SECRET`, `_PASSWORD`, `_PAT`, `_SECRET_ACCESS_KEY`, `_SECRET_KEY`,
+#' `_PASSWD`, `_CREDENTIAL` or `_CREDENTIALS` (in any case), when
 #' it is one of the provider variables `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`,
 #' `GOOGLE_API_KEY`, `GEMINI_API_KEY`, `AZURE_OPENAI_API_KEY`, `GITHUB_PAT`,
 #' `GITHUB_TOKEN`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` and
@@ -137,8 +139,8 @@
 #' configuration files and stored logins.
 #'
 #' Hiding goes by name and by value, so it misses a credential named another
-#' way, such as `STRIPE_SECRET_KEY` or a `DATABASE_URL` that holds a
-#' password; add a pattern to `command_hide_env` for it. A variable that
+#' way, such as `DB_PASS` or a `DATABASE_URL` that holds a password; add a
+#' pattern to `command_hide_env` for it. A variable that
 #' names a file, such as `DB_PASSWORD_FILE`, stays visible, and the program
 #' can read the file. `command_temp_home = TRUE` points `HOME` at an empty
 #' folder, so a program that looks in `~` for configuration or logins finds

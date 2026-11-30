@@ -110,7 +110,8 @@ itself, and \code{hidden_env}, the number of variables hidden from the program
 The child process inherits the session's environment variables except the
 ones that look like credentials, which are unset for the call and put back
 after it. A variable is hidden when its name ends in \verb{_API_KEY}, \verb{_TOKEN},
-\verb{_SECRET}, \verb{_PASSWORD}, \verb{_PAT} or \verb{_SECRET_ACCESS_KEY} (in any case), when
+\verb{_SECRET}, \verb{_PASSWORD}, \verb{_PAT}, \verb{_SECRET_ACCESS_KEY}, \verb{_SECRET_KEY},
+\verb{_PASSWD}, \verb{_CREDENTIAL} or \verb{_CREDENTIALS} (in any case), when
 it is one of the provider variables \code{OPENAI_API_KEY}, \code{ANTHROPIC_API_KEY},
 \code{GOOGLE_API_KEY}, \code{GEMINI_API_KEY}, \code{AZURE_OPENAI_API_KEY}, \code{GITHUB_PAT},
 \code{GITHUB_TOKEN}, \code{AWS_SECRET_ACCESS_KEY}, \code{AWS_SESSION_TOKEN} and
@@ -127,8 +128,8 @@ made for the call and removed after it, so it does not read your
 configuration files and stored logins.
 
 Hiding goes by name and by value, so it misses a credential named another
-way, such as \code{STRIPE_SECRET_KEY} or a \code{DATABASE_URL} that holds a
-password; add a pattern to \code{command_hide_env} for it. A variable that
+way, such as \code{DB_PASS} or a \code{DATABASE_URL} that holds a password; add a
+pattern to \code{command_hide_env} for it. A variable that
 names a file, such as \code{DB_PASSWORD_FILE}, stays visible, and the program
 can read the file. \code{command_temp_home = TRUE} points \code{HOME} at an empty
 folder, so a program that looks in \code{~} for configuration or logins finds

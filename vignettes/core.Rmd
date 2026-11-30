@@ -755,8 +755,9 @@ results, and `vignette("compose")` puts the step in a chain.
 ### Credentials and the program {#set-credentials}
 
 The program inherits your environment variables, less the ones that look like
-credentials: names ending in `_API_KEY`, `_TOKEN`, `_SECRET`, `_PASSWORD`, `_PAT`
-or `_SECRET_ACCESS_KEY`, the common provider variables, and any variable whose
+credentials: names ending in `_API_KEY`, `_TOKEN`, `_SECRET`, `_PASSWORD`, `_PAT`,
+`_SECRET_ACCESS_KEY`, `_SECRET_KEY`, `_PASSWD`, `_CREDENTIAL` or `_CREDENTIALS`
+(in any case), the common provider variables, and any variable whose
 value is one of your `api_headers` values, or the key you set with
 `options(harnessr.api_key =)`, of 8 characters or more. They are unset for the
 call and put back after it, and a program that prints one finds nothing:
@@ -775,9 +776,9 @@ logins. A command step's note in the trace counts the variables hidden as
 `hidden_env`, and never names them.
 
 Hiding goes by name and by value, so a credential under another name reaches
-the program. `STRIPE_SECRET_KEY` ends in `_KEY`, not `_API_KEY`, and a
+the program. `DB_PASS` ends in none of the endings above, and a
 `DATABASE_URL` that holds a password matches no rule; add patterns such as
-`"_SECRET_KEY$"` or `"^DATABASE_URL$"` to `command_hide_env` for those. A
+`"^DB_PASS$"` or `"^DATABASE_URL$"` to `command_hide_env` for those. A
 variable that names a file, such as `DB_PASSWORD_FILE`, stays visible, and the
 program can read the file. `command_temp_home = TRUE` points `HOME` at an
 empty folder, so a program that looks in `~` for configuration or logins finds

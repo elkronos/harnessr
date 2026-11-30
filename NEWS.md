@@ -282,6 +282,12 @@
   in the trace gains `hidden_env`, the number of variables hidden, never
   their names or values.
 
+* **Three more name endings are hidden by default: `_SECRET_KEY`,
+  `_PASSWD` and `_CREDENTIAL` or `_CREDENTIALS`**, in any case, so
+  `STRIPE_SECRET_KEY`, `DB_PASSWD` and `AWS_CREDENTIALS` no longer reach the
+  program. This changes what a command sees: a program that read one of
+  them finds it empty.
+
 * **`hr_options()` gains `command_hide_env` and `command_temp_home`.**
   `command_hide_env` adds regular expressions matched against variable
   names to the list above. `command_temp_home = TRUE` runs the program with
@@ -381,7 +387,7 @@
   and the two that do not stop a forger.
   `vignette("compose")` adds a static pre-check and a result-file example.
   The guides and `?hr_step_command` now say which variables are hidden and
-  what hiding misses (`STRIPE_SECRET_KEY`, a `DATABASE_URL` with a password,
+  what hiding misses (`DB_PASS`, a `DATABASE_URL` with a password,
   files under your real home, which `command_temp_home = TRUE` hides from a
   lookup through `~` but leaves readable by full path), and that hiding and
   masking are not a security boundary. The coding example in

@@ -151,14 +151,15 @@ Untested: a choice, not a tuned value.}
 programs \code{\link[=hr_step_command]{hr_step_command()}} runs: a character vector of regular
 expressions matched against variable names, without regard to case,
 such as \code{"^MY_GATEWAY$"}. Added to the built-in list, which hides names
-ending in \verb{_API_KEY}, \verb{_TOKEN}, \verb{_SECRET}, \verb{_PASSWORD}, \verb{_PAT} or
-\verb{_SECRET_ACCESS_KEY}, the common provider variables, and variables
+ending in \verb{_API_KEY}, \verb{_TOKEN}, \verb{_SECRET}, \verb{_PASSWORD}, \verb{_PAT},
+\verb{_SECRET_ACCESS_KEY}, \verb{_SECRET_KEY}, \verb{_PASSWD}, \verb{_CREDENTIAL} or
+\verb{_CREDENTIALS}, the common provider variables, and variables
 whose value is one of the \code{api_headers} values, or the key set with
 \code{options(harnessr.api_key =)}, of 8 characters or more (see
 "Credentials" in
 \code{\link[=hr_step_command]{hr_step_command()}}). Hiding goes by name and value, so it misses a
-credential named another way, such as \code{STRIPE_SECRET_KEY} or a
-\code{DATABASE_URL} that holds a password, until you add a pattern for it.
+credential named another way, such as \code{DB_PASS} or a \code{DATABASE_URL}
+that holds a password, until you add a pattern for it.
 Hiding and masking are not a security boundary, and a check that
 loads model code in the process that reports its result is advisory
 against a deliberate forger. Untested: a choice.}

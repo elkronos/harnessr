@@ -30,6 +30,23 @@ test_that("a variable matching each pattern is hidden from the program, and put 
   expect_identical(Sys.getenv("HRT_SVC_API_KEY"), "v-api-key-1")
 })
 
+test_that("names ending in _SECRET_KEY, _PASSWD and _CREDENTIALS are hidden by default", {
+  vars <- c(STRIPE_SECRET_KEY = "sk-stripe-made-up-1", DB_PASSWD = "made-up-passwd-2",
+            AWS_CREDENTIALS = "made-up-creds-3", HRT_SVC_CREDENTIAL = "made-up-cred-4",
+            hrt_lower_passwd = "made-up-lower-5", HRT_SECRET_KEYRING = "keyring-6",
+            HRT_CREDENTIALS_DIR = "creds-dir-7")
+  withr::local_envvar(vars)
+  seen <- sec_seen(sec_env_step(names(vars))(list(), list()))
+  expect_identical(unname(seen[names(vars)[1:5]]), rep("", 5L))
+  # Only the end of the name counts.
+  expect_identical(unname(seen[c("HRT_SECRET_KEYRING", "HRT_CREDENTIALS_DIR")]),
+                   c("keyring-6", "creds-dir-7"))
+  # Put back after the call.
+  expect_identical(Sys.getenv("STRIPE_SECRET_KEY"), "sk-stripe-made-up-1")
+  expect_identical(Sys.getenv("DB_PASSWD"), "made-up-passwd-2")
+  expect_identical(Sys.getenv("AWS_CREDENTIALS"), "made-up-creds-3")
+})
+
 test_that("the provider variables and api_headers values are hidden", {
   withr::local_envvar(c(GITHUB_PAT = "gh-pat-value", OPENAI_API_KEY = "sk-not-real",
                         HRT_GATEWAY = "gateway-secret-value"))
