@@ -102,7 +102,9 @@ are left as they are.
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
 [gr_result](https://elkronos.github.io/harnessr/reference/gr_result.md),
 [`gr_example()`](https://elkronos.github.io/harnessr/reference/gr_example.md)
-for a document to run against
+for a document to run against,
+[`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md)
+for a script of replies checked request by request
 
 ## Examples
 

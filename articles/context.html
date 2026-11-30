@@ -104,12 +104,17 @@ one piece to a number of tokens, keeping the part you choose.</li>
 </ul>
 <p>Every cut can be written to the trace, so the trace records what a
 run left out.</p>
-<p>harnessr does not summarise or compact a conversation. Each call is
-one request with the messages you pass it, and nothing carries over from
-the call before. A prompt that is too long is cut by the rules below,
-and the cut is recorded; nothing is rewritten in fewer words unless you
-build a step that does it (see <a href="#summarise">Summarising is a
-step you build</a>).</p>
+<p>harnessr does not summarise a conversation. Each
+<code><a href="../reference/hr_call.html">hr_call()</a></code> is one request with the messages you pass it, and
+nothing carries over from the call before.
+<code><a href="../reference/hr_conversation.html">hr_conversation()</a></code> keeps the turns of a chat for you and
+sends the whole history with each new turn. If you ask it to, it masks
+old turns: each goes out as a short stub that names it, and the stored
+turn stays whole (see <a href="#conversation">Conversations</a>). A
+prompt that is too long is cut by the rules below, and the cut is
+recorded; nothing is rewritten in fewer words unless you build a step
+that does it (see <a href="#summarise">Summarising is a step you
+build</a>).</p>
 <p>Every example runs offline with no API key.</p>
 <div class="section level2">
 <h2 id="setting-up">Setting up<a class="anchor" aria-label="anchor" href="#setting-up"></a>
@@ -839,11 +844,11 @@ among its steps, and <code><a href="https://rdrr.io/r/base/as.data.frame.html" c
 out, since it lists requests only:</p>
 <div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261127174431.709_0098a7&gt;  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261130022951.793_e03d8b&gt;  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   steps: truncate x1 </span></span>
 <span><span class="co">#&gt;   cost: no cost recorded</span></span>
 <span><span class="co">#&gt;   time: 0.00 s (requests 0%, local 0%, overhead 100%)</span></span>
-<span><span class="co">#&gt;   started: 2026-11-27T17:44:31.710Z</span></span></code></pre></div>
+<span><span class="co">#&gt;   started: 2026-11-30T02:29:51.793Z</span></span></code></pre></div>
 <p>Two other parts of the core read or write these steps.
 <code><a href="../reference/hr_embed.html">hr_embed()</a></code> cuts a text longer than the embedding model’s
 window and writes the cut as a <code>"truncate"</code> step whose
@@ -939,12 +944,271 @@ the trace retries a refusal only where the recorded run did, so set the
 same <code>on_overflow</code> before you replay a run that retried.</p>
 </div>
 <div class="section level2">
+<h2 id="conversation">Conversations<a class="anchor" aria-label="anchor" href="#conversation"></a>
+</h2>
+<p><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code> keeps the turns of a chat with a
+model. <code><a href="../reference/hr_say.html">hr_say()</a></code> adds your next turn, sends the history
+through <code><a href="../reference/hr_call.html">hr_call()</a></code> and adds the reply. The conversation
+stores every turn. Each request sends a view of that history, built
+again for each request. By default the view is the whole history in
+order: the list you would build by hand, so the request, its cache key
+and its replay key are the ones that list would have. With
+<code>condense = "mask"</code>, old turns go out as stubs (see <a href="#masking">Masking old turns</a>).</p>
+<p>The stand-in below says how many messages it was sent:</p>
+<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">echo</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"(%d messages) %s"</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">messages</span><span class="op">)</span>, <span class="va">messages</span><span class="op">[[</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">messages</span><span class="op">)</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="va">conv</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_conversation.html">hr_conversation</a></span><span class="op">(</span><span class="va">echo</span>, system <span class="op">=</span> <span class="st">"Answer in one sentence."</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_say.html">hr_say</a></span><span class="op">(</span><span class="va">conv</span>, <span class="st">"Report every figure in euros."</span><span class="op">)</span><span class="op">$</span><span class="va">text</span></span>
+<span><span class="co">#&gt; [1] "(2 messages) Report every figure in euros."</span></span>
+<span><span class="fu"><a href="../reference/hr_say.html">hr_say</a></span><span class="op">(</span><span class="va">conv</span>, <span class="st">"What was revenue in 2024?"</span><span class="op">)</span><span class="op">$</span><span class="va">text</span></span>
+<span><span class="co">#&gt; [1] "(4 messages) What was revenue in 2024?"</span></span>
+<span><span class="va">conv</span></span>
+<span><span class="co">#&gt; &lt;hr_conversation&gt; 5 turn(s), 2 request(s), model mock-model</span></span>
+<span><span class="co">#&gt;   tags:         pinned 3, verbatim 2, refetchable 0</span></span>
+<span><span class="co">#&gt;   history:      61 tokens</span></span>
+<span><span class="co">#&gt;   last request: 45 tokens in 4 turn(s)</span></span>
+<span><span class="co">#&gt;   condensing:   none; each request sends the whole history</span></span>
+<span><span class="co">#&gt;     0 system    pinned      Answer in one sentence.</span></span>
+<span><span class="co">#&gt;     1 user      pinned      Report every figure in euros.</span></span>
+<span><span class="co">#&gt;     2 assistant verbatim    (2 messages) Report every figure in euros.</span></span>
+<span><span class="co">#&gt;     3 user      pinned      What was revenue in 2024?</span></span>
+<span><span class="co">#&gt;     4 assistant verbatim    (4 messages) What was revenue in 2024?</span></span></code></pre></div>
+<p>The second request carried four messages: the system prompt, your
+first turn, the reply to it, and your second turn.
+<code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> lists the turns, with the tokens each holds
+and whether it was in the last request:</p>
+<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">conv</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"role"</span>, <span class="st">"origin"</span>, <span class="st">"tag"</span>, <span class="st">"tokens"</span>, <span class="st">"sent"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   id      role    origin      tag tokens  sent</span></span>
+<span><span class="co">#&gt; 1  0    system    system   pinned      9  TRUE</span></span>
+<span><span class="co">#&gt; 2  1      user      user   pinned     10  TRUE</span></span>
+<span><span class="co">#&gt; 3  2 assistant assistant verbatim     14  TRUE</span></span>
+<span><span class="co">#&gt; 4  3      user      user   pinned     12  TRUE</span></span>
+<span><span class="co">#&gt; 5  4 assistant assistant verbatim     16 FALSE</span></span></code></pre></div>
+<p>The system prompt is turn 0. The last reply came back from the last
+request, so it was not sent in it.</p>
+<div class="section level3">
+<h3 id="tags">Tags<a class="anchor" aria-label="anchor" href="#tags"></a>
+</h3>
+<p>Every turn carries a tag that says what a condensing step may do with
+it:</p>
+<ul>
+<li>
+<code>"pinned"</code>: always sent whole and never condensed. Your
+turns get it by default, since they carry the requirements and
+instructions, and the system prompt always has it.</li>
+<li>
+<code>"verbatim"</code>: never reworded, and left out only as a
+whole. Replies get it by default, since a later turn may rely on the
+figures, quotes and IDs they hold.</li>
+<li>
+<code>"refetchable"</code>: content you could supply again, such as
+a tool’s output or an excerpt of a document. The first candidate for
+condensing.</li>
+</ul>
+<p><code><a href="../reference/hr_say.html">hr_say()</a></code> takes <code>tag</code> for your turn and
+<code>reply_tag</code> for the reply. <code><a href="../reference/hr_add_turn.html">hr_add_turn()</a></code> adds a
+turn without sending it, <code>"refetchable"</code> by default, and
+records who wrote it as its <code>origin</code>:</p>
+<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_add_turn.html">hr_add_turn</a></span><span class="op">(</span><span class="va">conv</span>, <span class="st">"Sales table: 2023, 3.9 million; 2024, 4.2 million."</span>, origin <span class="op">=</span> <span class="st">"tool"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_say.html">hr_say</a></span><span class="op">(</span><span class="va">conv</span>, <span class="st">"Compare the two years."</span><span class="op">)</span><span class="op">$</span><span class="va">text</span></span>
+<span><span class="co">#&gt; [1] "(7 messages) Compare the two years."</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">conv</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"role"</span>, <span class="st">"origin"</span>, <span class="st">"tag"</span>, <span class="st">"sent"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   id      role    origin         tag  sent</span></span>
+<span><span class="co">#&gt; 1  0    system    system      pinned  TRUE</span></span>
+<span><span class="co">#&gt; 2  1      user      user      pinned  TRUE</span></span>
+<span><span class="co">#&gt; 3  2 assistant assistant    verbatim  TRUE</span></span>
+<span><span class="co">#&gt; 4  3      user      user      pinned  TRUE</span></span>
+<span><span class="co">#&gt; 5  4 assistant assistant    verbatim  TRUE</span></span>
+<span><span class="co">#&gt; 6  5      user      tool refetchable  TRUE</span></span>
+<span><span class="co">#&gt; 7  6      user      user      pinned  TRUE</span></span>
+<span><span class="co">#&gt; 8  7 assistant assistant    verbatim FALSE</span></span></code></pre></div>
+<p>The tool’s output went out as a user message in the next request. The
+tag says how a turn may be condensed; the origin says who wrote it, so a
+later check can tell your words from text a tool or the harness put
+in.</p>
+</div>
+<div class="section level3">
+<h3 id="one-trace-and-one-governor">One trace and one governor<a class="anchor" aria-label="anchor" href="#one-trace-and-one-governor"></a>
+</h3>
+<p>A conversation records every request in one trace,
+<code>conv$trace</code>, under the label <code>"conversation"</code>
+unless you give another. Give it a governor and the limits hold for the
+whole conversation, reserves included. A request the governor refuses is
+not sent, and a request that fails takes your turn out of the history
+again, so saying the same thing again sends the same request:</p>
+<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">short</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_conversation.html">hr_conversation</a></span><span class="op">(</span><span class="va">echo</span>, governor <span class="op">=</span> <span class="fu"><a href="../reference/hr_governor.html">hr_governor</a></span><span class="op">(</span>max_calls <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"First."</span>, <span class="st">"Second."</span>, <span class="st">"Third."</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">q</span><span class="op">)</span> <span class="fu"><a href="../reference/hr_say.html">hr_say</a></span><span class="op">(</span><span class="va">short</span>, <span class="va">q</span><span class="op">)</span><span class="op">$</span><span class="va">ok</span>, <span class="fu"><a href="https://rdrr.io/r/base/logical.html" class="external-link">logical</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;  First. Second.  Third. </span></span>
+<span><span class="co">#&gt;    TRUE    TRUE   FALSE</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">short</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"role"</span>, <span class="st">"text"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   id      role                 text</span></span>
+<span><span class="co">#&gt; 1  1      user               First.</span></span>
+<span><span class="co">#&gt; 2  2 assistant  (1 messages) First.</span></span>
+<span><span class="co">#&gt; 3  3      user              Second.</span></span>
+<span><span class="co">#&gt; 4  4 assistant (3 messages) Second.</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">short</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"stage"</span>, <span class="st">"tokens_in"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   step        stage tokens_in</span></span>
+<span><span class="co">#&gt; 1    1 conversation         5</span></span>
+<span><span class="co">#&gt; 2    2 conversation        20</span></span></code></pre></div>
+<p>Since every request is an ordinary <code><a href="../reference/hr_call.html">hr_call()</a></code>, an
+<code><a href="../reference/hr_cache_client.html">hr_cache_client()</a></code> pays for each turn once and an
+<code><a href="../reference/hr_replay_client.html">hr_replay_client()</a></code> plays a saved conversation back
+offline.</p>
+</div>
+<div class="section level3">
+<h3 id="masking">Masking old turns<a class="anchor" aria-label="anchor" href="#masking"></a>
+</h3>
+<p>A long chat with tool output in it grows until it no longer fits.
+<code>condense = "mask"</code> keeps it inside its budget: once the
+history passes <code>mask_trigger</code> (85%) of the budget, the oldest
+refetchable turns go out as stubs until the history is at or under
+<code>mask_keep</code> (50%). The budget is <code>budget</code> tokens,
+or by default the input room <code><a href="../reference/hr_budget.html">hr_budget()</a></code> gives the model.
+Here it is 300 tokens, so the example stays short.</p>
+<p>The stand-in model is <code><a href="../reference/hr_script_client.html">hr_script_client()</a></code>. It answers
+each request with the next turn of a script, and each turn can say what
+its request must hold (<code>expect</code>, in order) and must not hold
+(<code>absent</code>). A request that breaks its turn stops the run with
+an error of class <code>hr_script_mismatch</code> naming the turn, so
+this example checks itself as it runs. The second turn expects Monday’s
+log as a stub and not as text:</p>
+<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">logs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">"Noted."</span>, expect <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Monday build log:"</span>, <span class="st">"Did the Monday build pass?"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">"Noted."</span>,</span>
+<span>       expect <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"You review build logs."</span>, <span class="st">"[turn 1 omitted"</span>, <span class="st">"Tuesday build log:"</span>,</span>
+<span>                  <span class="st">"And Tuesday?"</span><span class="op">)</span>,</span>
+<span>       absent <span class="op">=</span> <span class="st">"Monday build log:"</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">"Noted."</span>, match <span class="op">=</span> <span class="st">"turn 1"</span>,</span>
+<span>       expect <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Monday build log:"</span>, <span class="st">"[turn 4 omitted"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">chat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_conversation.html">hr_conversation</a></span><span class="op">(</span><span class="va">logs</span>, system <span class="op">=</span> <span class="st">"You review build logs."</span>, condense <span class="op">=</span> <span class="st">"mask"</span>,</span>
+<span>                        budget <span class="op">=</span> <span class="fl">300</span>, mask_recent <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_add_turn.html">hr_add_turn</a></span><span class="op">(</span><span class="va">chat</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"Monday build log:"</span>, <span class="fu"><a href="https://rdrr.io/r/base/strrep.html" class="external-link">strrep</a></span><span class="op">(</span><span class="st">"step passed; "</span>, <span class="fl">40</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>            origin <span class="op">=</span> <span class="st">"tool"</span>, title <span class="op">=</span> <span class="st">"build log, Monday"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_say.html">hr_say</a></span><span class="op">(</span><span class="va">chat</span>, <span class="st">"Did the Monday build pass?"</span><span class="op">)</span><span class="op">$</span><span class="va">ok</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span>
+<span><span class="fu"><a href="../reference/hr_add_turn.html">hr_add_turn</a></span><span class="op">(</span><span class="va">chat</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"Tuesday build log:"</span>, <span class="fu"><a href="https://rdrr.io/r/base/strrep.html" class="external-link">strrep</a></span><span class="op">(</span><span class="st">"step passed; "</span>, <span class="fl">39</span><span class="op">)</span>, <span class="st">"step 40 failed."</span><span class="op">)</span>,</span>
+<span>            origin <span class="op">=</span> <span class="st">"tool"</span>, title <span class="op">=</span> <span class="st">"build log, Tuesday"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_say.html">hr_say</a></span><span class="op">(</span><span class="va">chat</span>, <span class="st">"And Tuesday?"</span><span class="op">)</span><span class="op">$</span><span class="va">ok</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
+<p>The second request passed 255 tokens, so Monday’s log went out as a
+stub:</p>
+<div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">logs</span><span class="op">$</span><span class="fu">calls</span><span class="op">(</span><span class="op">)</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">messages</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span></span>
+<span><span class="co">#&gt; [1] "[turn 1 omitted: \"build log, Monday\" (128 tokens from a tool). Ask for turn 1 by id to see it again.]"</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">chat</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"origin"</span>, <span class="st">"tag"</span>, <span class="st">"tokens"</span>, <span class="st">"sent"</span>, <span class="st">"masked"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   id    origin         tag tokens  sent masked</span></span>
+<span><span class="co">#&gt; 1  0    system      pinned      8  TRUE  FALSE</span></span>
+<span><span class="co">#&gt; 2  1      tool refetchable    128  TRUE   TRUE</span></span>
+<span><span class="co">#&gt; 3  2      user      pinned      9  TRUE  FALSE</span></span>
+<span><span class="co">#&gt; 4  3 assistant    verbatim      5  TRUE  FALSE</span></span>
+<span><span class="co">#&gt; 5  4      tool refetchable    130  TRUE  FALSE</span></span>
+<span><span class="co">#&gt; 6  5      user      pinned      6  TRUE  FALSE</span></span>
+<span><span class="co">#&gt; 7  6 assistant    verbatim      5 FALSE  FALSE</span></span></code></pre></div>
+<p>The stub names the turn’s id, its title, how many tokens it left out
+and who wrote them, so the model can see what is missing and ask for it.
+The title is the one you gave <code><a href="../reference/hr_add_turn.html">hr_add_turn()</a></code>, or else the
+start of the turn’s first line. The stored turn is whole, and
+<code><a href="../reference/hr_turn.html">hr_turn()</a></code> returns it:</p>
+<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/substr.html" class="external-link">substr</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_turn.html">hr_turn</a></span><span class="op">(</span><span class="va">chat</span>, <span class="fl">1</span><span class="op">)</span>, <span class="fl">1</span>, <span class="fl">40</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "Monday build log: step passed; step pass"</span></span></code></pre></div>
+<p>These turns are never masked:</p>
+<ul>
+<li>pinned turns, the system prompt included;</li>
+<li>turns whose tag is not in <code>mask_tags</code>, which holds only
+<code>"refetchable"</code> unless you add <code>"verbatim"</code>, so
+replies are masked only when you ask, and then whole;</li>
+<li>the turns added since the last request that got a reply: that reply,
+any turns you added and your new turn;</li>
+<li>the newest <code>mask_recent</code> turns (4 by default);</li>
+<li>a turn your new turn names, as in “turn 1” or “turns 1 and 3”.</li>
+</ul>
+<p>Naming a masked turn sends it whole again. <code><a href="../reference/hr_unmask.html">hr_unmask()</a></code>
+does the same from R. The turn is sent whole in the next request
+whatever the trigger says, and later it is masked again only after the
+turns that were never unmasked:</p>
+<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_say.html">hr_say</a></span><span class="op">(</span><span class="va">chat</span>, <span class="st">"Show me turn 1 again."</span><span class="op">)</span><span class="op">$</span><span class="va">ok</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">chat</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"origin"</span>, <span class="st">"tokens"</span>, <span class="st">"sent"</span>, <span class="st">"masked"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   id    origin tokens  sent masked</span></span>
+<span><span class="co">#&gt; 1  0    system      8  TRUE  FALSE</span></span>
+<span><span class="co">#&gt; 2  1      tool    128  TRUE  FALSE</span></span>
+<span><span class="co">#&gt; 3  2      user      9  TRUE  FALSE</span></span>
+<span><span class="co">#&gt; 4  3 assistant      5  TRUE  FALSE</span></span>
+<span><span class="co">#&gt; 5  4      tool    130  TRUE   TRUE</span></span>
+<span><span class="co">#&gt; 6  5      user      6  TRUE  FALSE</span></span>
+<span><span class="co">#&gt; 7  6 assistant      5  TRUE  FALSE</span></span>
+<span><span class="co">#&gt; 8  7      user     10  TRUE  FALSE</span></span>
+<span><span class="co">#&gt; 9  8 assistant      5 FALSE  FALSE</span></span></code></pre></div>
+<p>Turn 1 went out whole, and the history passed the trigger again, so
+Tuesday’s log took its place as a stub. The script’s third turn checked
+both. All three turns were played and none was broken:</p>
+<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">logs</span><span class="op">$</span><span class="fu">remaining</span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 0</span></span>
+<span><span class="va">logs</span><span class="op">$</span><span class="fu">expect_failures</span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] turn    problem</span></span>
+<span><span class="co">#&gt; &lt;0 rows&gt; (or 0-length row.names)</span></span></code></pre></div>
+<p>With <code>on_mismatch = "collect"</code>, a broken expectation is
+recorded and the reply goes out as scripted. Send the third request
+again to a turn that expects Monday’s log to stay out, and it finds the
+log in message 2:</p>
+<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">check</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>absent <span class="op">=</span> <span class="st">"Monday build log:"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                          on_mismatch <span class="op">=</span> <span class="st">"collect"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">check</span>, <span class="va">logs</span><span class="op">$</span><span class="fu">calls</span><span class="op">(</span><span class="op">)</span><span class="op">[[</span><span class="fl">3</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">messages</span><span class="op">)</span><span class="op">$</span><span class="va">ok</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span>
+<span><span class="va">check</span><span class="op">$</span><span class="fu">expect_failures</span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   turn                                                               problem</span></span>
+<span><span class="co">#&gt; 1    1 "Monday build log:" is in message 2, and should not be in the request</span></span></code></pre></div>
+<p>Each change is a step in the trace, with the turns, the epoch and the
+tokens saved or added:</p>
+<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">changes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/funprog.html" class="external-link">Filter</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">s</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/startsWith.html" class="external-link">startsWith</a></span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">label</span>, <span class="st">"conversation."</span><span class="op">)</span>, <span class="va">chat</span><span class="op">$</span><span class="va">trace</span><span class="op">$</span><span class="va">steps</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">changes</span>, <span class="kw">function</span><span class="op">(</span><span class="va">s</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>label <span class="op">=</span> <span class="va">s</span><span class="op">$</span><span class="va">label</span>, epoch <span class="op">=</span> <span class="va">s</span><span class="op">$</span><span class="va">detail</span><span class="op">$</span><span class="va">epoch</span>,</span>
+<span>                                turns <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">detail</span><span class="op">$</span><span class="va">turns</span>, collapse <span class="op">=</span> <span class="st">", "</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>         <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      label                 epoch turns</span></span>
+<span><span class="co">#&gt; [1,] "conversation.mask"   "1"   "1"  </span></span>
+<span><span class="co">#&gt; [2,] "conversation.unmask" "2"   "1"  </span></span>
+<span><span class="co">#&gt; [3,] "conversation.mask"   "3"   "4"</span></span></code></pre></div>
+<p>A masked turn stays masked in the requests after it. The requests
+change only at these steps, when the history passes the trigger or a
+turn is unmasked. In between, each request starts with the messages of
+the one before it, byte for byte, so a provider’s prompt cache keeps
+matching. Each change starts a new epoch. If the turns that may not be
+masked hold more than the budget, <code><a href="../reference/hr_say.html">hr_say()</a></code> warns with class
+<code>hr_pins_overflow</code> (a subclass of
+<code>hr_conversation_unfit</code>) and sends the history as it is.</p>
+</div>
+<div class="section level3">
+<h3 id="what-is-and-is-not-condensed">What is and is not condensed<a class="anchor" aria-label="anchor" href="#what-is-and-is-not-condensed"></a>
+</h3>
+<p>Masking leaves a turn out whole and says so; it never rewords a turn,
+and no model chooses what goes. The numbers you set and the tags decide.
+The stored history never changes, so <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> and
+<code><a href="../reference/hr_turn.html">hr_turn()</a></code> show every turn as it was added.</p>
+<p>Nothing is summarised. A summary mode, which you will be able to
+benchmark against masking, and a ledger of the decisions a conversation
+has made come in a later version.</p>
+</div>
+</div>
+<div class="section level2">
 <h2 id="choosing-the-settings">Choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
 </h2>
 <p>Four options decide how much room <code><a href="../reference/hr_budget.html">hr_budget()</a></code> leaves for
-a prompt and what happens when a provider refuses one. Each walkthrough
-says what the option controls, the signs that point to changing it,
-where its default came from, and how to test a change.</p>
+a prompt and what happens when a provider refuses one. Two more
+walkthroughs cover a conversation: the tags of its turns, and masking.
+Each walkthrough says what the setting controls, the signs that point to
+changing it, where its default came from, and how to test a change.</p>
 <div class="section level3">
 <h3 id="set-safety-margin">The margin: <code>safety_margin</code><a class="anchor" aria-label="anchor" href="#set-safety-margin"></a>
 </h3>
@@ -967,7 +1231,7 @@ as untested.</p>
 <p><strong>How to test it.</strong> Compare the input room at each
 margin you consider, and the local count of your prompts with the prompt
 tokens your provider reports:</p>
-<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.05</span>, <span class="fl">0.10</span>, <span class="fl">0.20</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="fu"><a href="../reference/hr_budget.html">hr_budget</a></span><span class="op">(</span><span class="st">"gpt-4o"</span>, safety_margin <span class="op">=</span> <span class="va">m</span><span class="op">)</span><span class="op">$</span><span class="va">input</span>,</span>
 <span>       <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 111616 105216  98816  86016</span></span></code></pre></div>
@@ -1003,7 +1267,7 @@ not measured. <code>gr_settings_table("options")</code> lists both as
 untested.</p>
 <p><strong>How to test them.</strong> See how the input room moves with
 the share, on the model you use:</p>
-<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb56"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"output_reserve_share"</span>, <span class="st">"min_output_tokens"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="va">room</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.10</span>, <span class="fl">0.25</span>, <span class="fl">0.40</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">s</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>output_reserve_share <span class="op">=</span> <span class="va">s</span><span class="op">)</span></span>
@@ -1042,6 +1306,74 @@ untested.</p>
 <p><strong>How to test it.</strong> Run the requests that overflowed
 with your function set, and check the retried steps’ replies against the
 ones you expect, as in the example above.</p>
+</div>
+<div class="section level3">
+<h3 id="set-turn-tags">Turn tags: <code>tag</code> and <code>reply_tag</code><a class="anchor" aria-label="anchor" href="#set-turn-tags"></a>
+</h3>
+<p><strong>What they control.</strong> The tag of each turn of a
+conversation: <code>tag</code> of <code><a href="../reference/hr_say.html">hr_say()</a></code> for your turn
+(<code>"pinned"</code>), <code>reply_tag</code> for the reply
+(<code>"verbatim"</code>), and <code>tag</code> of
+<code><a href="../reference/hr_add_turn.html">hr_add_turn()</a></code> for a turn you add without sending
+(<code>"refetchable"</code>). A pinned turn is never condensed, a
+verbatim turn is never reworded, and a refetchable turn is the first to
+go. The tags change what is sent only under
+<code>condense = "mask"</code> (see <a href="#set-masking">Masking</a>).</p>
+<p><strong>Signs they need changing.</strong> A turn of yours that
+pastes a long document or a tool’s output, which you could send again,
+is better tagged <code>"refetchable"</code>, or added with
+<code><a href="../reference/hr_add_turn.html">hr_add_turn()</a></code> beside a short pinned question. A reply whose
+every line later turns depend on, such as a list of agreed requirements,
+can be pinned.</p>
+<p><strong>Where the defaults came from.</strong> The rules of the
+context policy: pin the user’s requirements (Laban et al. 2026 found a
+39% loss when requirements arrived over several turns; one study), carry
+figures, quotes and IDs verbatim (single studies), and condense content
+that can be fetched again first (Lindenbauer et al. 2025). None of them
+has been compared in harnessr.
+<code>gr_settings_table("conversation")</code> lists all three as
+untested.</p>
+<p><strong>How to test them.</strong> Check the tags
+<code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> shows for each turn against what you meant
+to keep. Under masking, the <code>masked</code> column and the requests
+in the trace show which turns went out as stubs.</p>
+</div>
+<div class="section level3">
+<h3 id="set-masking">Masking: <code>condense</code> and the <code>mask_</code>
+settings<a class="anchor" aria-label="anchor" href="#set-masking"></a>
+</h3>
+<p><strong>What they control.</strong> <code>condense</code> of
+<code><a href="../reference/hr_conversation.html">hr_conversation()</a></code> is <code>"none"</code> by default, which
+sends the whole history, or <code>"mask"</code>. Under masking, a
+history over <code>mask_trigger</code> (0.85) of <code>budget</code>
+(the model’s input room by default) is masked down to
+<code>mask_keep</code> (0.5) of it. The newest <code>mask_recent</code>
+(4) turns stay whole, and <code>mask_tags</code>
+(<code>"refetchable"</code>) says which turns may go.</p>
+<p><strong>Signs they need changing.</strong> A conversation whose
+requests fail as too long, or whose cost grows with every turn because
+old tool output rides along, needs masking. A model that asks again and
+again for turns by id needs a larger <code>mask_recent</code> or
+<code>mask_keep</code>, or a <code>"verbatim"</code> tag on what it
+keeps asking for. Many <code>"conversation.mask"</code> steps in the
+trace mean the gap between <code>mask_trigger</code> and
+<code>mask_keep</code> is narrow: each step breaks the prompt cache, so
+widen the gap.</p>
+<p><strong>Where the defaults came from.</strong> Masking is off so a
+request stays the list you would build by hand. Masking tool output
+matched model-written summaries at a lower cost in one study
+(Lindenbauer et al. 2025), hence refetchable turns only. The trigger of
+0.85 is the example threshold of the agent frameworks the plan drew on;
+the keep share and the four recent turns are choices. Hive found that
+masking inside the newest batch caused re-fetch loops, so that batch is
+never masked. <code>gr_settings_table("conversation")</code> lists all
+six as untested.</p>
+<p><strong>How to test them.</strong> Run a conversation with
+requirements and facts planted in early turns, once whole and once
+masked, and check each reply for them. The <code>tokens_in</code> of the
+trace’s requests give the cost of each arm, and the
+<code>"conversation.mask"</code> steps show where the prompt cache
+broke.</p>
 </div>
 </div>
 <div class="section level2">

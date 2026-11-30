@@ -130,6 +130,24 @@ documents, which is why they are core. Each has tests of its own.
 | [`hr_sweep_check()`](https://elkronos.github.io/harnessr/reference/hr_sweep_check.md) | test-sweep.R | Finds the settings of a sweep that changed nothing that was sent. |
 | [`hr_tfidf()`](https://elkronos.github.io/harnessr/reference/hr_tfidf.md) | test-core-baseline.R | Tf-idf features from any texts, behind the baselines. |
 
+## Conversations, called by the tests only
+
+A person holds a multi-turn chat with these. The document layer reads
+documents in single requests and has no conversation to keep, so it
+calls none of them. Nothing in them knows about documents: a turn is a
+string with a role, a tag and an origin, and each request is an ordinary
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
+which is why they are core.
+
+| Function | Tests | Why it is core |
+|----|----|----|
+| [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md) | test-conversation.R | Adds a turn to any conversation without sending it, such as a tool’s output. |
+| [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | test-conversation.R | Keeps the turns of a chat with any client, under one trace and one governor. |
+| [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md) | test-conversation.R | Sends the next user turn of a conversation through [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md) and records the reply. |
+| [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md) | test-script-client.R, test-conversation-mask.R | An offline client that plays a script of replies and checks each request against its turn, for any multi-turn exchange. |
+| [`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md) | test-conversation-mask.R | Returns any turn of a conversation by id, a masked one included. |
+| [`hr_unmask()`](https://elkronos.github.io/harnessr/reference/hr_unmask.md) | test-conversation-mask.R | Sends masked turns of any conversation whole again. |
+
 ## Without a caller
 
 None. Every exported `hr_` function has a caller in the document layer

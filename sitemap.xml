@@ -100,6 +100,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/gr_synthesise.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/gr_verify_evidence.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/harnessr-package.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_add_turn.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_agreement.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_alt_test.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_api_key.html</loc></url>
@@ -123,6 +124,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_context_fit.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_context_policy.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_contrast.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_conversation.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_cost.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_count_tokens.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_drift_check.html</loc></url>
@@ -157,9 +159,11 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_register_model.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_replay_client.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_report.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_say.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_schema.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_scorer.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_scorer_judge.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_script_client.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_set.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_set_tokenizer.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_settings.html</loc></url>
@@ -178,6 +182,8 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_trace_summary.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_truncate.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_truncate_tokens.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_turn.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_unmask.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_validate.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/index.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/is_not_found.html</loc></url>

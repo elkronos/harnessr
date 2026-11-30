@@ -17,12 +17,18 @@ harnessr gives you three tools to keep the request inside it:
 Every cut can be written to the trace, so the trace records what a run
 left out.
 
-harnessr does not summarise or compact a conversation. Each call is one
-request with the messages you pass it, and nothing carries over from the
-call before. A prompt that is too long is cut by the rules below, and
-the cut is recorded; nothing is rewritten in fewer words unless you
-build a step that does it (see [Summarising is a step you
-build](#summarise)).
+harnessr does not summarise a conversation. Each
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+is one request with the messages you pass it, and nothing carries over
+from the call before.
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
+keeps the turns of a chat for you and sends the whole history with each
+new turn. If you ask it to, it masks old turns: each goes out as a short
+stub that names it, and the stored turn stays whole (see
+[Conversations](#conversation)). A prompt that is too long is cut by the
+rules below, and the cut is recorded; nothing is rewritten in fewer
+words unless you build a step that does it (see [Summarising is a step
+you build](#summarise)).
 
 Every example runs offline with no API key.
 
@@ -829,11 +835,11 @@ trace leaves them out, since it lists requests only:
 ``` r
 
 tr
-#> <gr_trace run_20261127174431.709_0098a7>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261130022951.793_e03d8b>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   steps: truncate x1 
 #>   cost: no cost recorded
 #>   time: 0.00 s (requests 0%, local 0%, overhead 100%)
-#>   started: 2026-11-27T17:44:31.710Z
+#>   started: 2026-11-30T02:29:51.793Z
 ```
 
 Two other parts of the core read or write these steps.
@@ -949,13 +955,326 @@ refused again is returned as it is, with no third try. A replay of the
 trace retries a refusal only where the recorded run did, so set the same
 `on_overflow` before you replay a run that retried.
 
+## Conversations
+
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
+keeps the turns of a chat with a model.
+[`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
+adds your next turn, sends the history through
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+and adds the reply. The conversation stores every turn. Each request
+sends a view of that history, built again for each request. By default
+the view is the whole history in order: the list you would build by
+hand, so the request, its cache key and its replay key are the ones that
+list would have. With `condense = "mask"`, old turns go out as stubs
+(see [Masking old turns](#masking)).
+
+The stand-in below says how many messages it was sent:
+
+``` r
+
+echo <- hr_mock_client(function(messages, params) {
+  sprintf("(%d messages) %s", length(messages), messages[[length(messages)]]$content)
+})
+conv <- hr_conversation(echo, system = "Answer in one sentence.")
+hr_say(conv, "Report every figure in euros.")$text
+#> [1] "(2 messages) Report every figure in euros."
+hr_say(conv, "What was revenue in 2024?")$text
+#> [1] "(4 messages) What was revenue in 2024?"
+conv
+#> <hr_conversation> 5 turn(s), 2 request(s), model mock-model
+#>   tags:         pinned 3, verbatim 2, refetchable 0
+#>   history:      61 tokens
+#>   last request: 45 tokens in 4 turn(s)
+#>   condensing:   none; each request sends the whole history
+#>     0 system    pinned      Answer in one sentence.
+#>     1 user      pinned      Report every figure in euros.
+#>     2 assistant verbatim    (2 messages) Report every figure in euros.
+#>     3 user      pinned      What was revenue in 2024?
+#>     4 assistant verbatim    (4 messages) What was revenue in 2024?
+```
+
+The second request carried four messages: the system prompt, your first
+turn, the reply to it, and your second turn.
+[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) lists the
+turns, with the tokens each holds and whether it was in the last
+request:
+
+``` r
+
+as.data.frame(conv)[, c("id", "role", "origin", "tag", "tokens", "sent")]
+#>   id      role    origin      tag tokens  sent
+#> 1  0    system    system   pinned      9  TRUE
+#> 2  1      user      user   pinned     10  TRUE
+#> 3  2 assistant assistant verbatim     14  TRUE
+#> 4  3      user      user   pinned     12  TRUE
+#> 5  4 assistant assistant verbatim     16 FALSE
+```
+
+The system prompt is turn 0. The last reply came back from the last
+request, so it was not sent in it.
+
+### Tags
+
+Every turn carries a tag that says what a condensing step may do with
+it:
+
+- `"pinned"`: always sent whole and never condensed. Your turns get it
+  by default, since they carry the requirements and instructions, and
+  the system prompt always has it.
+- `"verbatim"`: never reworded, and left out only as a whole. Replies
+  get it by default, since a later turn may rely on the figures, quotes
+  and IDs they hold.
+- `"refetchable"`: content you could supply again, such as a tool’s
+  output or an excerpt of a document. The first candidate for
+  condensing.
+
+[`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
+takes `tag` for your turn and `reply_tag` for the reply.
+[`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md)
+adds a turn without sending it, `"refetchable"` by default, and records
+who wrote it as its `origin`:
+
+``` r
+
+hr_add_turn(conv, "Sales table: 2023, 3.9 million; 2024, 4.2 million.", origin = "tool")
+hr_say(conv, "Compare the two years.")$text
+#> [1] "(7 messages) Compare the two years."
+as.data.frame(conv)[, c("id", "role", "origin", "tag", "sent")]
+#>   id      role    origin         tag  sent
+#> 1  0    system    system      pinned  TRUE
+#> 2  1      user      user      pinned  TRUE
+#> 3  2 assistant assistant    verbatim  TRUE
+#> 4  3      user      user      pinned  TRUE
+#> 5  4 assistant assistant    verbatim  TRUE
+#> 6  5      user      tool refetchable  TRUE
+#> 7  6      user      user      pinned  TRUE
+#> 8  7 assistant assistant    verbatim FALSE
+```
+
+The tool’s output went out as a user message in the next request. The
+tag says how a turn may be condensed; the origin says who wrote it, so a
+later check can tell your words from text a tool or the harness put in.
+
+### One trace and one governor
+
+A conversation records every request in one trace, `conv$trace`, under
+the label `"conversation"` unless you give another. Give it a governor
+and the limits hold for the whole conversation, reserves included. A
+request the governor refuses is not sent, and a request that fails takes
+your turn out of the history again, so saying the same thing again sends
+the same request:
+
+``` r
+
+short <- hr_conversation(echo, governor = hr_governor(max_calls = 2))
+vapply(c("First.", "Second.", "Third."), function(q) hr_say(short, q)$ok, logical(1))
+#>  First. Second.  Third. 
+#>    TRUE    TRUE   FALSE
+as.data.frame(short)[, c("id", "role", "text")]
+#>   id      role                 text
+#> 1  1      user               First.
+#> 2  2 assistant  (1 messages) First.
+#> 3  3      user              Second.
+#> 4  4 assistant (3 messages) Second.
+as.data.frame(short$trace)[, c("step", "stage", "tokens_in")]
+#>   step        stage tokens_in
+#> 1    1 conversation         5
+#> 2    2 conversation        20
+```
+
+Since every request is an ordinary
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
+an
+[`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)
+pays for each turn once and an
+[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+plays a saved conversation back offline.
+
+### Masking old turns
+
+A long chat with tool output in it grows until it no longer fits.
+`condense = "mask"` keeps it inside its budget: once the history passes
+`mask_trigger` (85%) of the budget, the oldest refetchable turns go out
+as stubs until the history is at or under `mask_keep` (50%). The budget
+is `budget` tokens, or by default the input room
+[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
+gives the model. Here it is 300 tokens, so the example stays short.
+
+The stand-in model is
+[`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md).
+It answers each request with the next turn of a script, and each turn
+can say what its request must hold (`expect`, in order) and must not
+hold (`absent`). A request that breaks its turn stops the run with an
+error of class `hr_script_mismatch` naming the turn, so this example
+checks itself as it runs. The second turn expects Monday’s log as a stub
+and not as text:
+
+``` r
+
+logs <- hr_script_client(list(
+  list(reply = "Noted.", expect = c("Monday build log:", "Did the Monday build pass?")),
+  list(reply = "Noted.",
+       expect = c("You review build logs.", "[turn 1 omitted", "Tuesday build log:",
+                  "And Tuesday?"),
+       absent = "Monday build log:"),
+  list(reply = "Noted.", match = "turn 1",
+       expect = c("Monday build log:", "[turn 4 omitted"))
+))
+chat <- hr_conversation(logs, system = "You review build logs.", condense = "mask",
+                        budget = 300, mask_recent = 2)
+hr_add_turn(chat, paste("Monday build log:", strrep("step passed; ", 40)),
+            origin = "tool", title = "build log, Monday")
+hr_say(chat, "Did the Monday build pass?")$ok
+#> [1] TRUE
+hr_add_turn(chat, paste("Tuesday build log:", strrep("step passed; ", 39), "step 40 failed."),
+            origin = "tool", title = "build log, Tuesday")
+hr_say(chat, "And Tuesday?")$ok
+#> [1] TRUE
+```
+
+The second request passed 255 tokens, so Monday’s log went out as a
+stub:
+
+``` r
+
+logs$calls()[[2]]$messages[[2]]$content
+#> [1] "[turn 1 omitted: \"build log, Monday\" (128 tokens from a tool). Ask for turn 1 by id to see it again.]"
+as.data.frame(chat)[, c("id", "origin", "tag", "tokens", "sent", "masked")]
+#>   id    origin         tag tokens  sent masked
+#> 1  0    system      pinned      8  TRUE  FALSE
+#> 2  1      tool refetchable    128  TRUE   TRUE
+#> 3  2      user      pinned      9  TRUE  FALSE
+#> 4  3 assistant    verbatim      5  TRUE  FALSE
+#> 5  4      tool refetchable    130  TRUE  FALSE
+#> 6  5      user      pinned      6  TRUE  FALSE
+#> 7  6 assistant    verbatim      5 FALSE  FALSE
+```
+
+The stub names the turn’s id, its title, how many tokens it left out and
+who wrote them, so the model can see what is missing and ask for it. The
+title is the one you gave
+[`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),
+or else the start of the turn’s first line. The stored turn is whole,
+and
+[`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md)
+returns it:
+
+``` r
+
+substr(hr_turn(chat, 1), 1, 40)
+#> [1] "Monday build log: step passed; step pass"
+```
+
+These turns are never masked:
+
+- pinned turns, the system prompt included;
+- turns whose tag is not in `mask_tags`, which holds only
+  `"refetchable"` unless you add `"verbatim"`, so replies are masked
+  only when you ask, and then whole;
+- the turns added since the last request that got a reply: that reply,
+  any turns you added and your new turn;
+- the newest `mask_recent` turns (4 by default);
+- a turn your new turn names, as in “turn 1” or “turns 1 and 3”.
+
+Naming a masked turn sends it whole again.
+[`hr_unmask()`](https://elkronos.github.io/harnessr/reference/hr_unmask.md)
+does the same from R. The turn is sent whole in the next request
+whatever the trigger says, and later it is masked again only after the
+turns that were never unmasked:
+
+``` r
+
+hr_say(chat, "Show me turn 1 again.")$ok
+#> [1] TRUE
+as.data.frame(chat)[, c("id", "origin", "tokens", "sent", "masked")]
+#>   id    origin tokens  sent masked
+#> 1  0    system      8  TRUE  FALSE
+#> 2  1      tool    128  TRUE  FALSE
+#> 3  2      user      9  TRUE  FALSE
+#> 4  3 assistant      5  TRUE  FALSE
+#> 5  4      tool    130  TRUE   TRUE
+#> 6  5      user      6  TRUE  FALSE
+#> 7  6 assistant      5  TRUE  FALSE
+#> 8  7      user     10  TRUE  FALSE
+#> 9  8 assistant      5 FALSE  FALSE
+```
+
+Turn 1 went out whole, and the history passed the trigger again, so
+Tuesday’s log took its place as a stub. The script’s third turn checked
+both. All three turns were played and none was broken:
+
+``` r
+
+logs$remaining()
+#> [1] 0
+logs$expect_failures()
+#> [1] turn    problem
+#> <0 rows> (or 0-length row.names)
+```
+
+With `on_mismatch = "collect"`, a broken expectation is recorded and the
+reply goes out as scripted. Send the third request again to a turn that
+expects Monday’s log to stay out, and it finds the log in message 2:
+
+``` r
+
+check <- hr_script_client(list(list(absent = "Monday build log:")),
+                          on_mismatch = "collect")
+hr_call(check, logs$calls()[[3]]$messages)$ok
+#> [1] TRUE
+check$expect_failures()
+#>   turn                                                               problem
+#> 1    1 "Monday build log:" is in message 2, and should not be in the request
+```
+
+Each change is a step in the trace, with the turns, the epoch and the
+tokens saved or added:
+
+``` r
+
+changes <- Filter(function(s) startsWith(s$label, "conversation."), chat$trace$steps)
+t(vapply(changes, function(s) c(label = s$label, epoch = s$detail$epoch,
+                                turns = paste(s$detail$turns, collapse = ", ")),
+         character(3)))
+#>      label                 epoch turns
+#> [1,] "conversation.mask"   "1"   "1"  
+#> [2,] "conversation.unmask" "2"   "1"  
+#> [3,] "conversation.mask"   "3"   "4"
+```
+
+A masked turn stays masked in the requests after it. The requests change
+only at these steps, when the history passes the trigger or a turn is
+unmasked. In between, each request starts with the messages of the one
+before it, byte for byte, so a provider’s prompt cache keeps matching.
+Each change starts a new epoch. If the turns that may not be masked hold
+more than the budget,
+[`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
+warns with class `hr_pins_overflow` (a subclass of
+`hr_conversation_unfit`) and sends the history as it is.
+
+### What is and is not condensed
+
+Masking leaves a turn out whole and says so; it never rewords a turn,
+and no model chooses what goes. The numbers you set and the tags decide.
+The stored history never changes, so
+[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) and
+[`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md)
+show every turn as it was added.
+
+Nothing is summarised. A summary mode, which you will be able to
+benchmark against masking, and a ledger of the decisions a conversation
+has made come in a later version.
+
 ## Choosing the settings
 
 Four options decide how much room
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
-leaves for a prompt and what happens when a provider refuses one. Each
-walkthrough says what the option controls, the signs that point to
-changing it, where its default came from, and how to test a change.
+leaves for a prompt and what happens when a provider refuses one. Two
+more walkthroughs cover a conversation: the tags of its turns, and
+masking. Each walkthrough says what the setting controls, the signs that
+point to changing it, where its default came from, and how to test a
+change.
 
 ### The margin: `safety_margin`
 
@@ -1062,6 +1381,71 @@ untested.
 **How to test it.** Run the requests that overflowed with your function
 set, and check the retried steps’ replies against the ones you expect,
 as in the example above.
+
+### Turn tags: `tag` and `reply_tag`
+
+**What they control.** The tag of each turn of a conversation: `tag` of
+[`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
+for your turn (`"pinned"`), `reply_tag` for the reply (`"verbatim"`),
+and `tag` of
+[`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md)
+for a turn you add without sending (`"refetchable"`). A pinned turn is
+never condensed, a verbatim turn is never reworded, and a refetchable
+turn is the first to go. The tags change what is sent only under
+`condense = "mask"` (see [Masking](#set-masking)).
+
+**Signs they need changing.** A turn of yours that pastes a long
+document or a tool’s output, which you could send again, is better
+tagged `"refetchable"`, or added with
+[`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md)
+beside a short pinned question. A reply whose every line later turns
+depend on, such as a list of agreed requirements, can be pinned.
+
+**Where the defaults came from.** The rules of the context policy: pin
+the user’s requirements (Laban et al. 2026 found a 39% loss when
+requirements arrived over several turns; one study), carry figures,
+quotes and IDs verbatim (single studies), and condense content that can
+be fetched again first (Lindenbauer et al. 2025). None of them has been
+compared in harnessr. `gr_settings_table("conversation")` lists all
+three as untested.
+
+**How to test them.** Check the tags
+[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) shows for
+each turn against what you meant to keep. Under masking, the `masked`
+column and the requests in the trace show which turns went out as stubs.
+
+### Masking: `condense` and the `mask_` settings
+
+**What they control.** `condense` of
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
+is `"none"` by default, which sends the whole history, or `"mask"`.
+Under masking, a history over `mask_trigger` (0.85) of `budget` (the
+model’s input room by default) is masked down to `mask_keep` (0.5) of
+it. The newest `mask_recent` (4) turns stay whole, and `mask_tags`
+(`"refetchable"`) says which turns may go.
+
+**Signs they need changing.** A conversation whose requests fail as too
+long, or whose cost grows with every turn because old tool output rides
+along, needs masking. A model that asks again and again for turns by id
+needs a larger `mask_recent` or `mask_keep`, or a `"verbatim"` tag on
+what it keeps asking for. Many `"conversation.mask"` steps in the trace
+mean the gap between `mask_trigger` and `mask_keep` is narrow: each step
+breaks the prompt cache, so widen the gap.
+
+**Where the defaults came from.** Masking is off so a request stays the
+list you would build by hand. Masking tool output matched model-written
+summaries at a lower cost in one study (Lindenbauer et al. 2025), hence
+refetchable turns only. The trigger of 0.85 is the example threshold of
+the agent frameworks the plan drew on; the keep share and the four
+recent turns are choices. Hive found that masking inside the newest
+batch caused re-fetch loops, so that batch is never masked.
+`gr_settings_table("conversation")` lists all six as untested.
+
+**How to test them.** Run a conversation with requirements and facts
+planted in early turns, once whole and once masked, and check each reply
+for them. The `tokens_in` of the trace’s requests give the cost of each
+arm, and the `"conversation.mask"` steps show where the prompt cache
+broke.
 
 ## Where the document layer builds on this
 

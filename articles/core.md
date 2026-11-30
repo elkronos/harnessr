@@ -99,10 +99,15 @@ hr_context_overflow, and an on_overflow function can retry it once with
 a smaller prompt. The call returns a
 gr_result.](../reference/figures/request.svg)
 
-Each call stands alone. harnessr keeps no conversation between calls, so
-a second call sees only the messages you pass it. To continue a
-conversation, pass the earlier turns again as `"assistant"` and `"user"`
-messages.
+Each call stands alone.
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+keeps no conversation between calls, so a second call sees only the
+messages you pass it. To continue a conversation, pass the earlier turns
+again as `"assistant"` and `"user"` messages, or let
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
+keep them for you; “Conversations” in
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)
+shows how.
 
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
 has a few more arguments, each covered further down: `trace` and `label`
@@ -289,7 +294,12 @@ str(peek$calls()[[1]]$params)
 `messages`, `params`, `result` and `label`, so a test can check the
 exact prompts your code sent. `$reset()` empties the list and starts a
 `mode` sequence again. The handler may return a string or a `gr_result`,
-as a backend handler can (below).
+as a backend handler can (below). To test several requests in a row,
+[`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md)
+gives each request the next reply of a script and checks it against what
+that turn expects; “Masking old turns” in
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)
+uses it on a conversation.
 
 A mock is for tests and practice, and it sends nothing off the machine.
 Its calls cost nothing unless you give its model a price, as [the
@@ -567,13 +577,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261127174437.222_338a22>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261130023000.733_745765>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-11
-#>   time: 0.00 s (requests 54%, local 0%, overhead 46%)
+#>   time: 0.01 s (requests 30%, local 0%, overhead 70%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-11-27T17:44:37.222Z
+#>   started: 2026-11-30T02:30:00.734Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -654,7 +664,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1         0         0       0          0        0.5384         0.4616
+#> 1      0.01         0       0          0        0.2997         0.7003
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,

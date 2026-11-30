@@ -364,8 +364,9 @@ See
 
 ### Context
 
-How much room a prompt has, fitting its pieces into that room, and
-cutting one piece. See
+How much room a prompt has, fitting its pieces into that room, cutting
+one piece, and a conversation that keeps its history and masks old
+turns, with a scripted offline client to test it. See
 [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md).
 
 - [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
@@ -385,6 +386,26 @@ cutting one piece. See
   :
 
   Truncate text to at most `n` tokens
+
+- [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
+  [`as.data.frame(`*`<hr_conversation>`*`)`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
+  [`print(`*`<hr_conversation>`*`)`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
+  : Start a multi-turn conversation
+
+- [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
+  : Send the next user turn of a conversation
+
+- [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md)
+  : Add a turn to a conversation without sending it
+
+- [`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md)
+  : Get a turn of a conversation by id
+
+- [`hr_unmask()`](https://elkronos.github.io/harnessr/reference/hr_unmask.md)
+  : Send masked turns whole again
+
+- [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md)
+  : An offline client that plays a script of replies, turn by turn
 
 ### Effort
 

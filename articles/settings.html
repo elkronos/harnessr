@@ -100,20 +100,21 @@ change.</p>
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/elkronos/harnessr" class="external-link">harnessr</a></span><span class="op">)</span></span>
 <span><span class="va">old</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">FALSE</span>, embedder <span class="op">=</span> <span class="st">"lexical"</span><span class="op">)</span></span>
 <span><span class="va">settings</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_settings_table.html">gr_settings_table</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="va">core</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"options"</span>, <span class="st">"evaluate"</span><span class="op">)</span></span>
+<span><span class="va">core</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"options"</span>, <span class="st">"evaluate"</span>, <span class="st">"conversation"</span><span class="op">)</span></span>
 <span><span class="va">stages</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">settings</span><span class="op">$</span><span class="va">stage</span><span class="op">)</span></span>
 <span><span class="va">stages</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sets.html" class="external-link">intersect</a></span><span class="op">(</span><span class="va">core</span>, <span class="va">stages</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/sets.html" class="external-link">setdiff</a></span><span class="op">(</span><span class="va">stages</span>, <span class="va">core</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">settings</span><span class="op">$</span><span class="va">stage</span>, <span class="va">settings</span><span class="op">$</span><span class="va">tier</span><span class="op">)</span><span class="op">[</span><span class="va">stages</span>, <span class="op">]</span></span>
-<span><span class="co">#&gt;             </span></span>
-<span><span class="co">#&gt;              advanced basic</span></span>
-<span><span class="co">#&gt;   options          36     5</span></span>
-<span><span class="co">#&gt;   evaluate         20    10</span></span>
-<span><span class="co">#&gt;   ingest           18     3</span></span>
-<span><span class="co">#&gt;   segment          17     3</span></span>
-<span><span class="co">#&gt;   read             42     8</span></span>
-<span><span class="co">#&gt;   screen           23    11</span></span>
-<span><span class="co">#&gt;   extract           7     3</span></span>
-<span><span class="co">#&gt;   synthesise       26     5</span></span></code></pre></div>
+<span><span class="co">#&gt;               </span></span>
+<span><span class="co">#&gt;                advanced basic</span></span>
+<span><span class="co">#&gt;   options            36     5</span></span>
+<span><span class="co">#&gt;   evaluate           20    10</span></span>
+<span><span class="co">#&gt;   conversation       11     1</span></span>
+<span><span class="co">#&gt;   ingest             18     3</span></span>
+<span><span class="co">#&gt;   segment            17     3</span></span>
+<span><span class="co">#&gt;   read               42     8</span></span>
+<span><span class="co">#&gt;   screen             23    11</span></span>
+<span><span class="co">#&gt;   extract             7     3</span></span>
+<span><span class="co">#&gt;   synthesise         26     5</span></span></code></pre></div>
 <div class="section level2">
 <h2 id="reading-the-tables">Reading the tables<a class="anchor" aria-label="anchor" href="#reading-the-tables"></a>
 </h2>
@@ -173,8 +174,8 @@ reports which values sent the same requests.</p>
 <h2 id="core-settings">Core settings<a class="anchor" aria-label="anchor" href="#core-settings"></a>
 </h2>
 <p>These settings belong to the core: the session options every call
-reads, and the arguments of the functions that measure
-configurations.</p>
+reads, the arguments of the functions that measure configurations, and
+those of a conversation.</p>
 <div class="section level3">
 <h3 id="options">Options<a class="anchor" aria-label="anchor" href="#options"></a>
 </h3>
@@ -874,6 +875,146 @@ drawn with; the caller’s random state is left as it was.</td>
 <td align="left">untested</td>
 <td align="left">Whether the result is kept from the steps after this
 one and left for the scorer.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section level3">
+<h3 id="conversations">Conversations<a class="anchor" aria-label="anchor" href="#conversations"></a>
+</h3>
+<p>The arguments of <code><a href="../reference/hr_conversation.html">hr_conversation()</a></code>,
+<code><a href="../reference/hr_say.html">hr_say()</a></code> and <code><a href="../reference/hr_add_turn.html">hr_add_turn()</a></code>: the model and
+governor a conversation runs under, the label of its requests, the tag
+each kind of turn gets, and how old turns are masked. “Conversations” in
+<code><a href="../articles/context.html">vignette("context")</a></code> covers them.</p>
+<table class="table">
+<colgroup>
+<col width="6%">
+<col width="8%">
+<col width="6%">
+<col width="3%">
+<col width="3%">
+<col width="70%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">setting</th>
+<th align="left">where</th>
+<th align="left">default</th>
+<th align="left">tier</th>
+<th align="left">status</th>
+<th align="left">description</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left"><code>model</code></td>
+<td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
+<td align="left"><code>NULL</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">NULL (the default) for the client’s model, or a model
+id every request of the conversation uses.</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="runs.html#set-governor"><code>governor</code></a></td>
+<td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
+<td align="left"><code>NULL</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">NULL (the default), or an hr_governor() whose limits
+hold for the whole conversation.</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>label</code></td>
+<td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
+<td align="left"><code>conversation</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">The label of each request in the trace; “conversation”
+by default.</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="context.html#set-masking"><code>condense</code></a></td>
+<td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
+<td align="left"><code>none</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">How a request is built from the history: “none” (the
+default) sends the whole history, “mask” replaces old turns with ID
+stubs once the history passes mask_trigger.</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="context.html#set-masking"><code>mask_trigger</code></a></td>
+<td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
+<td align="left"><code>0.85</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">The share of the budget, above 0 and at most 1, that
+the history must pass before turns are masked; 0.85 by default.</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="context.html#set-masking"><code>mask_keep</code></a></td>
+<td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
+<td align="left"><code>0.5</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">The share of the budget, above 0 and at most
+mask_trigger, that masking brings the history down to; 0.5 by
+default.</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="context.html#set-masking"><code>mask_recent</code></a></td>
+<td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
+<td align="left"><code>4</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">How many of the newest turns are never masked, a whole
+number of 0 or more; 4 by default.</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="context.html#set-masking"><code>mask_tags</code></a></td>
+<td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
+<td align="left"><code>refetchable</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">The tags of the turns masking may replace:
+“refetchable” (the default), or c(“refetchable”, “verbatim”) to also
+leave out verbatim turns, each as a whole.</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="context.html#set-masking"><code>budget</code></a></td>
+<td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
+<td align="left"><code>NULL</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">NULL (the default) for the input room hr_budget() gives
+the conversation’s model, or a positive number of tokens.</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="context.html#set-turn-tags"><code>tag</code></a></td>
+<td align="left"><code><a href="../reference/hr_say.html">hr_say()</a></code></td>
+<td align="left"><code>pinned</code></td>
+<td align="left">basic</td>
+<td align="left">untested</td>
+<td align="left">The user turn’s tag: “pinned” (the default), “verbatim”
+or “refetchable”.</td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="context.html#set-turn-tags"><code>reply_tag</code></a></td>
+<td align="left"><code><a href="../reference/hr_say.html">hr_say()</a></code></td>
+<td align="left"><code>verbatim</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">The reply’s tag: “verbatim” (the default), “pinned” or
+“refetchable”.</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="context.html#set-turn-tags"><code>tag</code></a></td>
+<td align="left"><code><a href="../reference/hr_add_turn.html">hr_add_turn()</a></code></td>
+<td align="left"><code>refetchable</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">The turn’s tag: “refetchable” (the default), “verbatim”
+or “pinned”.</td>
 </tr>
 </tbody>
 </table>

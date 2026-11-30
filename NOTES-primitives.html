@@ -375,6 +375,31 @@
 <td>Tf-idf features from any texts, behind the baselines.</td>
 </tr></tbody></table></div>
 <div class="section level2">
+<h2 id="conversations-called-by-the-tests-only">Conversations, called by the tests only<a class="anchor" aria-label="anchor" href="#conversations-called-by-the-tests-only"></a></h2>
+<p>A person holds a multi-turn chat with these. The document layer reads documents in single requests and has no conversation to keep, so it calls none of them. Nothing in them knows about documents: a turn is a string with a role, a tag and an origin, and each request is an ordinary <code><a href="reference/hr_call.html">hr_call()</a></code>, which is why they are core.</p>
+<table class="table"><colgroup><col width="33%"><col width="33%"><col width="33%"></colgroup><thead><tr><th>Function</th>
+<th>Tests</th>
+<th>Why it is core</th>
+</tr></thead><tbody><tr><td><code><a href="reference/hr_add_turn.html">hr_add_turn()</a></code></td>
+<td>test-conversation.R</td>
+<td>Adds a turn to any conversation without sending it, such as a tool’s output.</td>
+</tr><tr><td><code><a href="reference/hr_conversation.html">hr_conversation()</a></code></td>
+<td>test-conversation.R</td>
+<td>Keeps the turns of a chat with any client, under one trace and one governor.</td>
+</tr><tr><td><code><a href="reference/hr_say.html">hr_say()</a></code></td>
+<td>test-conversation.R</td>
+<td>Sends the next user turn of a conversation through <code><a href="reference/hr_call.html">hr_call()</a></code> and records the reply.</td>
+</tr><tr><td><code><a href="reference/hr_script_client.html">hr_script_client()</a></code></td>
+<td>test-script-client.R, test-conversation-mask.R</td>
+<td>An offline client that plays a script of replies and checks each request against its turn, for any multi-turn exchange.</td>
+</tr><tr><td><code><a href="reference/hr_turn.html">hr_turn()</a></code></td>
+<td>test-conversation-mask.R</td>
+<td>Returns any turn of a conversation by id, a masked one included.</td>
+</tr><tr><td><code><a href="reference/hr_unmask.html">hr_unmask()</a></code></td>
+<td>test-conversation-mask.R</td>
+<td>Sends masked turns of any conversation whole again.</td>
+</tr></tbody></table></div>
+<div class="section level2">
 <h2 id="without-a-caller">Without a caller<a class="anchor" aria-label="anchor" href="#without-a-caller"></a></h2>
 <p>None. Every exported <code>hr_</code> function has a caller in the document layer or a test.</p>
 </div>

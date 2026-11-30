@@ -16,20 +16,21 @@ should change it, where its default came from and how to test a change.
 library(harnessr)
 old <- hr_options(verbose = FALSE, embedder = "lexical")
 settings <- gr_settings_table()
-core <- c("options", "evaluate")
+core <- c("options", "evaluate", "conversation")
 stages <- unique(settings$stage)
 stages <- c(intersect(core, stages), setdiff(stages, core))
 table(settings$stage, settings$tier)[stages, ]
-#>             
-#>              advanced basic
-#>   options          36     5
-#>   evaluate         20    10
-#>   ingest           18     3
-#>   segment          17     3
-#>   read             42     8
-#>   screen           23    11
-#>   extract           7     3
-#>   synthesise       26     5
+#>               
+#>                advanced basic
+#>   options            36     5
+#>   evaluate           20    10
+#>   conversation       11     1
+#>   ingest             18     3
+#>   segment            17     3
+#>   read               42     8
+#>   screen             23    11
+#>   extract             7     3
+#>   synthesise         26     5
 ```
 
 ## Reading the tables
@@ -104,7 +105,8 @@ show_settings <- function(stage) {
 ## Core settings
 
 These settings belong to the core: the session options every call reads,
-and the arguments of the functions that measure configurations.
+the arguments of the functions that measure configurations, and those of
+a conversation.
 
 ### Options
 
@@ -220,6 +222,34 @@ comparisons.
 | [`parse`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-command-parse) | [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md) | `exit` | basic | untested | How the result is read: “exit” or “testthat”. |
 | [`timeout`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-command-timeout) | [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md) | `60` | advanced | untested | Seconds the program may run before it is stopped, from 1 to 86400. |
 | [`held`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-command-held) | [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md) | `FALSE` | advanced | untested | Whether the result is kept from the steps after this one and left for the scorer. |
+
+### Conversations
+
+The arguments of
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
+[`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
+and
+[`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md):
+the model and governor a conversation runs under, the label of its
+requests, the tag each kind of turn gets, and how old turns are masked.
+“Conversations” in
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)
+covers them.
+
+| setting | where | default | tier | status | description |
+|:---|:---|:---|:---|:---|:---|
+| `model` | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `NULL` | advanced | untested | NULL (the default) for the client’s model, or a model id every request of the conversation uses. |
+| [`governor`](https://elkronos.github.io/harnessr/articles/runs.html#set-governor) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `NULL` | advanced | untested | NULL (the default), or an hr_governor() whose limits hold for the whole conversation. |
+| `label` | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `conversation` | advanced | untested | The label of each request in the trace; “conversation” by default. |
+| [`condense`](https://elkronos.github.io/harnessr/articles/context.html#set-masking) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `none` | advanced | untested | How a request is built from the history: “none” (the default) sends the whole history, “mask” replaces old turns with ID stubs once the history passes mask_trigger. |
+| [`mask_trigger`](https://elkronos.github.io/harnessr/articles/context.html#set-masking) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `0.85` | advanced | untested | The share of the budget, above 0 and at most 1, that the history must pass before turns are masked; 0.85 by default. |
+| [`mask_keep`](https://elkronos.github.io/harnessr/articles/context.html#set-masking) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `0.5` | advanced | untested | The share of the budget, above 0 and at most mask_trigger, that masking brings the history down to; 0.5 by default. |
+| [`mask_recent`](https://elkronos.github.io/harnessr/articles/context.html#set-masking) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `4` | advanced | untested | How many of the newest turns are never masked, a whole number of 0 or more; 4 by default. |
+| [`mask_tags`](https://elkronos.github.io/harnessr/articles/context.html#set-masking) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `refetchable` | advanced | untested | The tags of the turns masking may replace: “refetchable” (the default), or c(“refetchable”, “verbatim”) to also leave out verbatim turns, each as a whole. |
+| [`budget`](https://elkronos.github.io/harnessr/articles/context.html#set-masking) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `NULL` | advanced | untested | NULL (the default) for the input room hr_budget() gives the conversation’s model, or a positive number of tokens. |
+| [`tag`](https://elkronos.github.io/harnessr/articles/context.html#set-turn-tags) | [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md) | `pinned` | basic | untested | The user turn’s tag: “pinned” (the default), “verbatim” or “refetchable”. |
+| [`reply_tag`](https://elkronos.github.io/harnessr/articles/context.html#set-turn-tags) | [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md) | `verbatim` | advanced | untested | The reply’s tag: “verbatim” (the default), “pinned” or “refetchable”. |
+| [`tag`](https://elkronos.github.io/harnessr/articles/context.html#set-turn-tags) | [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md) | `refetchable` | advanced | untested | The turn’s tag: “refetchable” (the default), “verbatim” or “pinned”. |
 
 ## Document settings
 
