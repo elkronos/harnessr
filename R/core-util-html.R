@@ -47,8 +47,14 @@ esc <- function(x) {
 #' `flag` is a named list of predicates over a column; rows where one holds are
 #' marked. It is how the report shows the parts of a run that went wrong without
 #' the reader having to compare columns by eye.
+#'
+#' `caption`, when given, is written as the table's `<caption>`, escaped, so a
+#' screen reader can name the table. `scope = TRUE` writes each header cell as
+#' `<th scope="col">`, which ties every cell to its column header. With both at
+#' their defaults the output is what it was before either existed.
 #' @noRd
-html_table <- function(df, numeric_cols = character(0), flag = list()) {
+html_table <- function(df, numeric_cols = character(0), flag = list(), caption = NULL,
+                       scope = FALSE) {
   if (!is.data.frame(df) || !nrow(df)) return("<p class='sub'>(nothing)</p>")
   # A document fetched from the web is named by its address, and an error
   # about it quotes the address; either can carry the link's credentials.
@@ -71,8 +77,10 @@ html_table <- function(df, numeric_cols = character(0), flag = list()) {
   }
   cells <- lapply(names(df), function(col) cell(df[[col]], col))
   body <- do.call(paste0, cells)
-  c("<table>", sprintf("<tr>%s</tr>", paste0(sprintf("<th>%s</th>", esc(names(df))),
-                                             collapse = "")),
+  th <- if (isTRUE(scope)) "<th scope=\"col\">%s</th>" else "<th>%s</th>"
+  c("<table>",
+    if (!is.null(caption)) sprintf("<caption>%s</caption>", esc(paste(caption, collapse = " "))),
+    sprintf("<tr>%s</tr>", paste0(sprintf(th, esc(names(df))), collapse = "")),
     sprintf("<tr>%s</tr>", body), "</table>")
 }
 
