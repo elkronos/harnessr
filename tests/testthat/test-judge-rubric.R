@@ -5,7 +5,6 @@
 # hr_judge_config() took a rubric object. A string rubric must keep these
 # exactly, so validation records made before then stay valid.
 test_that("string-rubric configurations keep their golden hashes and key parts", {
-  skip_if_not_installed("digest")
   r <- "Does the response give the reference's answer?"
   pick <- "Which candidate is right?"
   schema <- list(type = "object",
