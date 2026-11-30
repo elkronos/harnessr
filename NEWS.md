@@ -307,6 +307,16 @@
 
 ## Documentation
 
+* **Rules for new file formats.** "Files harnessr writes" in
+  `vignette("runs")` sets out the canonical JSON that every portable
+  `*_sha256` hash covers (keys sorted by UTF-8 bytes, no whitespace, numbers
+  as `as_json()` writes them), the envelope each new format carries
+  (`format`, `hr_schema_version`, `harnessr` and an `"extra"` object for
+  your own fields) and the error classes a reader raises, such as
+  `hr_file_newer` for a file from a newer harnessr. Eight test vectors give
+  an R value, its canonical text and its SHA-256, so a program in another
+  language can check its output. No file format uses them yet.
+
 * **A diagram of one request.** `vignette("core")` shows the steps of an
   `hr_call()` request in order: the count and cap, the governor before the
   cache, the cache, the governor on a miss with the reserves, the client and

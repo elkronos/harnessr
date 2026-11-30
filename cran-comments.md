@@ -19,7 +19,7 @@ NOTE and skipped the CRAN incoming check. That check gives the second NOTE.
 * checking installed package size ... NOTE
 
   ```
-  installed size is  7.6Mb
+  installed size is  7.7Mb
   sub-directories of 1Mb or more:
     doc    2.7Mb
     help   1.2Mb
