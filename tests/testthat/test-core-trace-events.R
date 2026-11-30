@@ -278,6 +278,15 @@ test_that("detail is one line of at most 200 characters, masked under mask_secre
   masked <- hr_trace_events(tr)
   expect_false(grepl(key, masked$detail[2], fixed = TRUE))
   expect_match(masked$detail[2], "<masked>", fixed = TRUE)
+  # A key that crosses the 200-character cut is masked before the cut, so
+  # no part of it is left.
+  long_key <- paste0("sk-", strrep("b", 40))
+  tr2 <- hr_trace()
+  harnessr:::trace_note(tr2, "keyed", list(pad = strrep("x", 179), key = long_key))
+  d <- hr_trace_events(tr2)$detail
+  expect_lte(nchar(d), 200L)
+  expect_match(d, "key=<masked>", fixed = TRUE)
+  expect_false(grepl("sk-b", d, fixed = TRUE))
 })
 
 test_that("a trace with no events gives zero rows with the documented columns and types", {
