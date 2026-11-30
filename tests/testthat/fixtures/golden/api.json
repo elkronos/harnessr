@@ -592,6 +592,18 @@
       "formals": ["conv", "chars = NULL"],
       "type": "function"
     },
+    "hr_rubric": {
+      "formals": ["criterion", "levels = c(\"pass\", \"fail\")", "anchors = NULL", "scale = c(\"nominal\", \"ordinal\")", "pass_levels = levels[1]", "examples = NULL", "id = NULL", "version = NULL", "author = NULL", "notes = NULL", "..."],
+      "type": "function"
+    },
+    "hr_rubric_read": {
+      "formals": ["x"],
+      "type": "function"
+    },
+    "hr_rubric_save": {
+      "formals": ["rubric", "path"],
+      "type": "function"
+    },
     "hr_say": {
       "formals": ["conv", "text", "tag = \"pinned\"", "reply_tag = \"verbatim\"", "..."],
       "type": "function"
@@ -788,6 +800,11 @@
     },
     "as_json.hr_calibration": {
       "class": "hr_calibration",
+      "formals": ["x", "pretty = TRUE", "..."],
+      "generic": "as_json"
+    },
+    "as_json.hr_rubric": {
+      "class": "hr_rubric",
       "formals": ["x", "pretty = TRUE", "..."],
       "generic": "as_json"
     },
@@ -1118,6 +1135,11 @@
     },
     "print.hr_reference": {
       "class": "hr_reference",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_rubric": {
+      "class": "hr_rubric",
       "formals": ["x", "..."],
       "generic": "print"
     },
