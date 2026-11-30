@@ -253,10 +253,22 @@ test_that("a trace read back saves again under its run_id", {
 
 test_that("every write to a trace read back fails and leaves it unchanged", {
   run <- tr_run()
-  cl <- run$cl
+  # A client that counts what reaches it: the entry points refuse before
+  # they send, so the count stays at 0 through every refusal below.
+  sent <- 0L
+  cl <- hr_backend_client(function(m, p) {
+    sent <<- sent + 1L
+    "ok"
+  }, embed = function(texts, params) {
+    sent <<- sent + 1L
+    matrix(1, nrow = length(texts), ncol = 3L)
+  })
   y <- hr_trace_read(tr_saved(run$tr))
   before <- tr_snap(y)
-  ro <- function(expr) expect_error(expr, class = "gr_trace_readonly")
+  ro <- function(expr) {
+    expect_error(expr, class = "gr_trace_readonly")
+    expect_identical(sent, 0L)
+  }
   ro(harnessr:::trace_note(y, "x"))
   ro(harnessr:::trace_push_steps(y, list(list(step = 99L, label = "x"))))
   ro(harnessr:::trace_record(y, "x", list(), gr_result(TRUE, text = "x", model = "tr-chat")))
@@ -275,21 +287,30 @@ test_that("every write to a trace read back fails and leaves it unchanged", {
   ro(harnessr:::bench_ctx(cl, y, 1L, "item-1", list(name = "arm", params = list())))
   ro(hr_embed(cl, "more text", model = "tr-embed", trace = y))
   ro(hr_signal("more", 1, trace = y))
-  ro(gr_lapply(1:2, function(i, trace) i, trace = y))
+  ro(gr_lapply(1:2, function(i, trace) {
+    sent <<- sent + 1L
+    i
+  }, trace = y))
   ro(hr_judge(c("a", "b"), cl, mode = "select", rubric = "Pick the better one.", trace = y))
   expect_identical(tr_snap(y), before)
 })
 
 test_that("hr_conversation() refuses a trace read back before setting its governor", {
   local_registries()
-  cl <- hr_mock_client(function(m, p) "ok")
+  sent <- 0L
+  cl <- hr_mock_client(function(m, p) {
+    sent <<- sent + 1L
+    "ok"
+  })
   tr <- hr_trace()
   hr_call(cl, "one", trace = tr)
+  sent <- 0L
   y <- hr_trace_read(tr_saved(tr))
   expect_null(y$governor)
   before <- tr_snap(y)
   expect_error(hr_conversation(cl, trace = y, governor = hr_governor(max_calls = 3)),
                class = "gr_trace_readonly")
+  expect_identical(sent, 0L)
   expect_null(y$governor)
   expect_identical(tr_snap(y), before)
 })
