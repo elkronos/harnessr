@@ -64,6 +64,10 @@ The new turn's id, invisibly.
 
 Other conversation functions:
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
+[`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md),
+[`hr_ledger_add()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md),
+[`hr_ledger_propose()`](https://elkronos.github.io/harnessr/reference/hr_ledger_propose.md),
+[`hr_restart()`](https://elkronos.github.io/harnessr/reference/hr_restart.md),
 [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md),
 [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md),
 [`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md),

@@ -61,6 +61,18 @@ would have made are left out too, so calling `hr_say()` again with the
 same text sends the same request. A reply cut off at the output cap has
 `ok = TRUE` and is kept, with `finish_reason = "length"` on the result.
 
+With `hr_conversation(restart_trigger = )`, a request over that share of
+the budget is first rebuilt from a restart (see
+[`hr_restart()`](https://elkronos.github.io/harnessr/reference/hr_restart.md)),
+which counts only once the request gets a reply.
+
+In a conversation that keeps a ledger, the request carries it just
+before the user's turn. With `ledger_propose = TRUE`, a reply is
+followed by
+[`hr_ledger_propose()`](https://elkronos.github.io/harnessr/reference/hr_ledger_propose.md),
+one more request; see "Decisions ledger" in
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md).
+
 ## See also
 
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
@@ -70,6 +82,10 @@ same text sends the same request. A reply cut off at the output cap has
 Other conversation functions:
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
+[`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md),
+[`hr_ledger_add()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md),
+[`hr_ledger_propose()`](https://elkronos.github.io/harnessr/reference/hr_ledger_propose.md),
+[`hr_restart()`](https://elkronos.github.io/harnessr/reference/hr_restart.md),
 [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md),
 [`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md),
 [`hr_unmask()`](https://elkronos.github.io/harnessr/reference/hr_unmask.md)

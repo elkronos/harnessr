@@ -115,7 +115,7 @@ s <- gr_settings_table()
 table(s$stage)
 #> 
 #> conversation     evaluate      extract       ingest      options         read 
-#>           12           30           10           21           41           50 
+#>           25           30           10           21           41           50 
 #>       screen      segment   synthesise 
 #>           34           20           31 
 s[s$tier == "basic", c("stage", "name", "default")]
@@ -163,12 +163,12 @@ s[s$tier == "basic", c("stage", "name", "default")]
 #> 183     evaluate         orders                               2
 #> 186     evaluate        recipes c("fast", "needle", "thorough")
 #> 194     evaluate          parse                            exit
-#> 206 conversation            tag                          pinned
-#> 209      options        verbose                            TRUE
-#> 211      options          model                   gpt-5.6-terra
-#> 224      options      cache_dir                            NULL
-#> 228      options   max_cost_usd                               5
-#> 229      options      max_calls                             400
+#> 219 conversation            tag                          pinned
+#> 222      options        verbose                            TRUE
+#> 224      options          model                   gpt-5.6-terra
+#> 237      options      cache_dir                            NULL
+#> 241      options   max_cost_usd                               5
+#> 242      options      max_calls                             400
 gr_settings_table("synthesise")[, c("name", "default", "status")]
 #>                  name                                   default   status
 #> 1               model                                      NULL     <NA>

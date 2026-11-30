@@ -1,8 +1,9 @@
 # Get a turn of a conversation by id
 
-`hr_turn()` returns the stored text of one turn. A turn that masking
-left out of the requests is stored whole, so this is how you read what a
-stub stands for. See "Masking old turns" in
+`hr_turn()` returns the stored text of one turn. A turn that masking or
+a summary left out of the requests is stored whole, so this is how you
+read what a stub or a summary stands for. See "Masking old turns" and
+"Summarising old turns" in
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md).
 
 ## Usage
@@ -36,6 +37,10 @@ The turn's text, one string, as it was added.
 Other conversation functions:
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
+[`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md),
+[`hr_ledger_add()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md),
+[`hr_ledger_propose()`](https://elkronos.github.io/harnessr/reference/hr_ledger_propose.md),
+[`hr_restart()`](https://elkronos.github.io/harnessr/reference/hr_restart.md),
 [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md),
 [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md),
 [`hr_unmask()`](https://elkronos.github.io/harnessr/reference/hr_unmask.md)

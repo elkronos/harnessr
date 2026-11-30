@@ -153,7 +153,7 @@ setting, <code><a href="../articles/settings.html">vignette("settings")</a></cod
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">stage</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> conversation     evaluate      extract       ingest      options         read </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>           12           30           10           21           41           50 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>           25           30           10           21           41           50 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       screen      segment   synthesise </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>           34           20           31 </span>
 <span class="r-in"><span><span class="va">s</span><span class="op">[</span><span class="va">s</span><span class="op">$</span><span class="va">tier</span> <span class="op">==</span> <span class="st">"basic"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"stage"</span>, <span class="st">"name"</span>, <span class="st">"default"</span><span class="op">)</span><span class="op">]</span></span></span>
@@ -201,12 +201,12 @@ setting, <code><a href="../articles/settings.html">vignette("settings")</a></cod
 <span class="r-out co"><span class="r-pr">#&gt;</span> 183     evaluate         orders                               2</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 186     evaluate        recipes c("fast", "needle", "thorough")</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 194     evaluate          parse                            exit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 206 conversation            tag                          pinned</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 209      options        verbose                            TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 211      options          model                   gpt-5.6-terra</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 224      options      cache_dir                            NULL</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 228      options   max_cost_usd                               5</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 229      options      max_calls                             400</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 219 conversation            tag                          pinned</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 222      options        verbose                            TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 224      options          model                   gpt-5.6-terra</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 237      options      cache_dir                            NULL</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 241      options   max_cost_usd                               5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 242      options      max_calls                             400</span>
 <span class="r-in"><span><span class="fu">gr_settings_table</span><span class="op">(</span><span class="st">"synthesise"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"default"</span>, <span class="st">"status"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                  name                                   default   status</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1               model                                      NULL     &lt;NA&gt;</span>

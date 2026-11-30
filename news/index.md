@@ -28,7 +28,7 @@
   model, a tool or the harness wrote it.
   [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) lists
   the turns with their tags, tokens, whether each was in the last
-  request and whether it is masked.
+  request and whether it is masked or summarised.
 - **`hr_conversation(condense = "mask")` masks old turns to ID stubs.**
   Off by default. Once the history passes `mask_trigger` (0.85) of the
   budget, the oldest refetchable turns go out as a stub that names the
@@ -55,7 +55,7 @@
   [`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md)
   returns a turn’s stored text by id;
   [`hr_unmask()`](https://elkronos.github.io/harnessr/reference/hr_unmask.md)
-  sends masked turns whole again from the next request on.
+  sends masked or summarised turns whole again from the next request on.
 - **[`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md)
   plays a script of replies, one per request.** A turn of the script is
   a reply, or a list that can also set an HTTP status, the usage the
@@ -69,9 +69,117 @@
   out;
   [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)
   does.
+- **`hr_conversation(ledger = TRUE)` keeps a decisions ledger.** Off by
+  default. Each item has an id, its text, a status (`"active"`,
+  `"open_question"`, `"superseded"` or `"dropped"`), the ids of the
+  turns it rests on, and optionally a reason and a rejected option.
+  [`hr_ledger_add()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md),
+  [`hr_ledger_edit()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md)
+  and
+  [`hr_ledger_supersede()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md)
+  change it one delta at a time; a superseded item is marked, names its
+  replacement and is kept.
+  [`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md)
+  returns the items or the log of changes. Each request carries the
+  active items and open questions as one message just before the new
+  user turn and leaves out the previous request’s copy, so the prompt
+  cache matches only up to where the previous request put the ledger;
+  under masking its tokens count toward the trigger. Each change is a
+  `"conversation.ledger"` step in the trace.
+- **[`hr_ledger_propose()`](https://elkronos.github.io/harnessr/reference/hr_ledger_propose.md)
+  asks the model for ledger changes; code decides.** The model replies
+  with deltas in a fixed JSON form, and each is checked before it
+  applies: it must cite turns the conversation has, name an item that
+  exists and is not superseded, leave items you locked alone, and leave
+  the text and status of a pinned requirement alone: only you change
+  one, with
+  [`hr_ledger_edit()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md)
+  or
+  [`hr_ledger_supersede()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md).
+  Rejected deltas are recorded with the reason. `ledger_propose = TRUE`
+  makes
+  [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
+  call it after each reply, one more request per turn.
+- **[`hr_restart()`](https://elkronos.github.io/harnessr/reference/hr_restart.md)
+  starts a conversation over from one message.** From the next request
+  on, the turns it covers are not sent; one user message after the
+  system prompt carries your pinned turns word for word, the ledger as
+  it stands, and a note of the turns left out by id. Only turns whose
+  origin is `"user"` are carried, so tool and harness text never passes
+  for your words. Your turns are chosen newest first within
+  `restart_chars` (8,000) characters, and an older turn is never carried
+  without the newer ones; only the newest may be cut, at a word and with
+  a marker, and only when the cut keeps at least 400 characters. A reply
+  cut off at the output cap gets a fixed “Did not complete” line. The
+  last reply and the turns added after it are sent whole after the
+  message. The stored history does not change, a later restart is built
+  from the whole history again, and each restart is a
+  `"conversation.restart"` step that starts a new epoch.
+  `hr_conversation(restart_trigger = )` makes
+  [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
+  restart when a request passes that share of the budget; off by
+  default, and a restart made this way counts only once the request gets
+  a reply.
+- **`hr_conversation(condense = "summary")` folds old turns into
+  summaries a separate summariser writes.** Off by default, and the one
+  mode in which a model decides what a request keeps. Once the history
+  passes `summary_trigger` (0.85) of the budget, segments of old turns
+  go out as one summary message each, oldest first, until the history is
+  at or under `summary_keep` (0.5). A segment is a run of consecutive
+  turns tagged in `summary_tags` (`"refetchable"`), cut at
+  `summary_segment` turns when set; add `"verbatim"` to fold replies
+  too, as Claude Code compacts a chat. Pinned turns, masked turns, the
+  newest batch, the newest `summary_recent` (4) turns and a turn your
+  new turn names are never summarised and never sent to the summariser.
+  `condense = "mask_then_summary"` masks first and summarises what is
+  still over.
+- **The summariser is chosen apart from the conversation.**
+  `summary_client` (any client) and `summary_model`, with
+  `summary_effort` and `summary_max_output`; with neither, the
+  conversation’s client and model. Each summary request carries a fixed
+  prompt that asks for figures, quotes, ids and constraints verbatim,
+  goes through the conversation’s trace and governor as
+  `"<label>.summarise"`, and is priced as the summariser’s model.
+  Summaries are cached by their request, so a segment is summarised
+  once. A refused, failed or capped summary request leaves the turns
+  whole and is a `"conversation.summary_failed"` step. Summaries count
+  once the request gets a reply and hold until dropped, so the prompt
+  cache keeps matching between changes; each is a
+  `"conversation.summary"` step.
+  [`hr_unmask()`](https://elkronos.github.io/harnessr/reference/hr_unmask.md),
+  or naming a turn, drops the summary that holds it, and a restart drops
+  the summaries of the turns it covers.
+- **[`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md)
+  measures what each way of condensing a conversation loses.** It builds
+  arms for
+  [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+  that play one scripted dialogue under `"none"` (the ceiling),
+  `"mask"`, `"summary"`, `"mask_then_summary"` and a restart, each with
+  a budget of `budget_share` (0.6) of the dialogue’s own tokens. The
+  dialogue plants a rule in the first turn, facts in a tool’s site
+  reports and in your own turns, lures for near-namesakes, and a value
+  your last turn corrects; each item replays it and asks about one
+  planted value. The scorer finds values by normalised match, with no
+  judge. Other arguments of
+  [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
+  such as `summary_client`, `summary_model` or `summary_tags`, reach
+  every arm.
+  [`hr_dialogue_summary()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md)
+  gives fact recall, recall of the values only a report stated, lure
+  intrusion, correction uptake, whether the rule was kept, the input
+  tokens and dollars of a run, and the summaries a run made and the
+  summary requests that failed. It runs offline against
+  [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md)
+  or
+  [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md);
+  `dev/run-dialogue-check.R` in the repository runs it against a real
+  model with your key and writes the report to a folder you choose.
+  [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)
+  walks through it and what each mode costs.
 - [`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
   gains a `"conversation"` stage with the arguments of the three
-  functions and the masking settings, each default listed as untested.
+  functions, the masking settings, the ledger settings, the restart
+  settings and the summary settings, each default listed as untested.
 
 ### Model picks marked as advisory
 

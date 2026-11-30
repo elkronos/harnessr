@@ -365,8 +365,10 @@ See
 ### Context
 
 How much room a prompt has, fitting its pieces into that room, cutting
-one piece, and a conversation that keeps its history and masks old
-turns, with a scripted offline client to test it. See
+one piece, and a conversation that keeps its history, masks or
+summarises old turns, keeps a ledger of its decisions and restarts from
+one message, with a scripted offline client to test it and a check of
+what each way of condensing loses. See
 [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md).
 
 - [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
@@ -402,10 +404,29 @@ turns, with a scripted offline client to test it. See
   : Get a turn of a conversation by id
 
 - [`hr_unmask()`](https://elkronos.github.io/harnessr/reference/hr_unmask.md)
-  : Send masked turns whole again
+  : Send masked or summarised turns whole again
+
+- [`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md)
+  : The decisions ledger of a conversation
+
+- [`hr_ledger_add()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md)
+  [`hr_ledger_edit()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md)
+  [`hr_ledger_supersede()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md)
+  : Change a conversation's decisions ledger
+
+- [`hr_ledger_propose()`](https://elkronos.github.io/harnessr/reference/hr_ledger_propose.md)
+  : Ask the model for changes to the decisions ledger
+
+- [`hr_restart()`](https://elkronos.github.io/harnessr/reference/hr_restart.md)
+  : Restart a conversation from one message
 
 - [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md)
   : An offline client that plays a script of replies, turn by turn
+
+- [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md)
+  [`print(`*`<hr_dialogue_check>`*`)`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md)
+  [`hr_dialogue_summary()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md)
+  : A test of what a conversation keeps as it condenses its history
 
 ### Effort
 

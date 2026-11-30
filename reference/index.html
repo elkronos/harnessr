@@ -266,7 +266,7 @@
       </dl></div><div class="section level2">
 
       <h3 id="context">Context<a class="anchor" aria-label="anchor" href="#context"></a></h3>
-      <div class="section-desc"><p>How much room a prompt has, fitting its pieces into that room, cutting one piece, and a conversation that keeps its history and masks old turns, with a scripted offline client to test it. See <code><a href="../articles/context.html">vignette("context")</a></code>.</p></div>
+      <div class="section-desc"><p>How much room a prompt has, fitting its pieces into that room, cutting one piece, and a conversation that keeps its history, masks or summarises old turns, keeps a ledger of its decisions and restarts from one message, with a scripted offline client to test it and a check of what each way of condensing loses. See <code><a href="../articles/context.html">vignette("context")</a></code>.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -341,7 +341,35 @@
           <code><a href="hr_unmask.html">hr_unmask()</a></code>
 
         </dt>
-        <dd>Send masked turns whole again</dd>
+        <dd>Send masked or summarised turns whole again</dd>
+
+        <dt>
+
+          <code><a href="hr_ledger.html">hr_ledger()</a></code>
+
+        </dt>
+        <dd>The decisions ledger of a conversation</dd>
+
+        <dt>
+
+          <code><a href="hr_ledger_add.html">hr_ledger_add()</a></code> <code><a href="hr_ledger_add.html">hr_ledger_edit()</a></code> <code><a href="hr_ledger_add.html">hr_ledger_supersede()</a></code>
+
+        </dt>
+        <dd>Change a conversation's decisions ledger</dd>
+
+        <dt>
+
+          <code><a href="hr_ledger_propose.html">hr_ledger_propose()</a></code>
+
+        </dt>
+        <dd>Ask the model for changes to the decisions ledger</dd>
+
+        <dt>
+
+          <code><a href="hr_restart.html">hr_restart()</a></code>
+
+        </dt>
+        <dd>Restart a conversation from one message</dd>
 
         <dt>
 
@@ -349,6 +377,13 @@
 
         </dt>
         <dd>An offline client that plays a script of replies, turn by turn</dd>
+
+        <dt>
+
+          <code><a href="hr_dialogue_check.html">hr_dialogue_check()</a></code> <code><a href="hr_dialogue_check.html">print(<i>&lt;hr_dialogue_check&gt;</i>)</a></code> <code><a href="hr_dialogue_check.html">hr_dialogue_summary()</a></code>
+
+        </dt>
+        <dd>A test of what a conversation keeps as it condenses its history</dd>
       </dl></div><div class="section level2">
 
       <h3 id="effort">Effort<a class="anchor" aria-label="anchor" href="#effort"></a></h3>

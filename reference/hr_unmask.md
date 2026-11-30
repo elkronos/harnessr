@@ -1,4 +1,4 @@
-# Send masked turns whole again
+# Send masked or summarised turns whole again
 
 `hr_unmask()` takes turns out of the mask, so the next request sends
 them whole. Naming a turn in the text of
@@ -26,11 +26,20 @@ hr_unmask(conv, id)
 
 - id:
 
-  One or more turn ids. Turns that are not masked are left as they are.
+  One or more turn ids. Turns that are neither masked nor in a summary
+  are left as they are.
 
 ## Value
 
-The ids of the turns that were masked and now are not, invisibly.
+The ids of the turns that were masked or summarised and now are not,
+invisibly, in order.
+
+## Details
+
+A turn that a summary stands for is restored the same way: the summary
+is dropped and every turn it stood for is sent whole again, recorded as
+a `"conversation.summary_drop"` step. See "Summarising old turns" in
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md).
 
 ## See also
 
@@ -40,6 +49,10 @@ The ids of the turns that were masked and now are not, invisibly.
 Other conversation functions:
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
+[`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md),
+[`hr_ledger_add()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md),
+[`hr_ledger_propose()`](https://elkronos.github.io/harnessr/reference/hr_ledger_propose.md),
+[`hr_restart()`](https://elkronos.github.io/harnessr/reference/hr_restart.md),
 [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md),
 [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md),
 [`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md)

@@ -143,10 +143,18 @@ which is why they are core.
 |----|----|----|
 | [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md) | test-conversation.R | Adds a turn to any conversation without sending it, such as a tool’s output. |
 | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | test-conversation.R | Keeps the turns of a chat with any client, under one trace and one governor. |
+| [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md) | test-conversation-check.R | Builds benchmark arms that play one scripted dialogue under each way of condensing a conversation, with any client. |
+| [`hr_dialogue_summary()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md) | test-conversation-check.R | Reads recall, lure intrusion, correction uptake and cost per arm from a dialogue check’s benchmark. |
+| [`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md) | test-conversation-ledger.R | Returns the decisions ledger of any conversation, items or the log of changes. |
+| [`hr_ledger_add()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md) | test-conversation-ledger.R | Adds an item to any conversation’s ledger, citing the turns it rests on. |
+| [`hr_ledger_edit()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md) | test-conversation-ledger.R | Changes an item of any conversation’s ledger in place. |
+| [`hr_ledger_propose()`](https://elkronos.github.io/harnessr/reference/hr_ledger_propose.md) | test-conversation-ledger.R | Asks the conversation’s model for ledger changes and applies those that pass code checks. |
+| [`hr_ledger_supersede()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md) | test-conversation-ledger.R | Replaces an item of any conversation’s ledger and keeps the old one, marked. |
+| [`hr_restart()`](https://elkronos.github.io/harnessr/reference/hr_restart.md) | test-conversation-restart.R | Starts any conversation over from one message that carries the user’s own words and the ledger. |
 | [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md) | test-conversation.R | Sends the next user turn of a conversation through [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md) and records the reply. |
 | [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md) | test-script-client.R, test-conversation-mask.R | An offline client that plays a script of replies and checks each request against its turn, for any multi-turn exchange. |
-| [`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md) | test-conversation-mask.R | Returns any turn of a conversation by id, a masked one included. |
-| [`hr_unmask()`](https://elkronos.github.io/harnessr/reference/hr_unmask.md) | test-conversation-mask.R | Sends masked turns of any conversation whole again. |
+| [`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md) | test-conversation-mask.R, test-conversation-summary.R | Returns any turn of a conversation by id, a masked or summarised one included. |
+| [`hr_unmask()`](https://elkronos.github.io/harnessr/reference/hr_unmask.md) | test-conversation-mask.R, test-conversation-summary.R | Sends masked or summarised turns of any conversation whole again. |
 
 ## Without a caller
 

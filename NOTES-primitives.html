@@ -386,6 +386,30 @@
 </tr><tr><td><code><a href="reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td>test-conversation.R</td>
 <td>Keeps the turns of a chat with any client, under one trace and one governor.</td>
+</tr><tr><td><code><a href="reference/hr_dialogue_check.html">hr_dialogue_check()</a></code></td>
+<td>test-conversation-check.R</td>
+<td>Builds benchmark arms that play one scripted dialogue under each way of condensing a conversation, with any client.</td>
+</tr><tr><td><code><a href="reference/hr_dialogue_check.html">hr_dialogue_summary()</a></code></td>
+<td>test-conversation-check.R</td>
+<td>Reads recall, lure intrusion, correction uptake and cost per arm from a dialogue check’s benchmark.</td>
+</tr><tr><td><code><a href="reference/hr_ledger.html">hr_ledger()</a></code></td>
+<td>test-conversation-ledger.R</td>
+<td>Returns the decisions ledger of any conversation, items or the log of changes.</td>
+</tr><tr><td><code><a href="reference/hr_ledger_add.html">hr_ledger_add()</a></code></td>
+<td>test-conversation-ledger.R</td>
+<td>Adds an item to any conversation’s ledger, citing the turns it rests on.</td>
+</tr><tr><td><code><a href="reference/hr_ledger_add.html">hr_ledger_edit()</a></code></td>
+<td>test-conversation-ledger.R</td>
+<td>Changes an item of any conversation’s ledger in place.</td>
+</tr><tr><td><code><a href="reference/hr_ledger_propose.html">hr_ledger_propose()</a></code></td>
+<td>test-conversation-ledger.R</td>
+<td>Asks the conversation’s model for ledger changes and applies those that pass code checks.</td>
+</tr><tr><td><code><a href="reference/hr_ledger_add.html">hr_ledger_supersede()</a></code></td>
+<td>test-conversation-ledger.R</td>
+<td>Replaces an item of any conversation’s ledger and keeps the old one, marked.</td>
+</tr><tr><td><code><a href="reference/hr_restart.html">hr_restart()</a></code></td>
+<td>test-conversation-restart.R</td>
+<td>Starts any conversation over from one message that carries the user’s own words and the ledger.</td>
 </tr><tr><td><code><a href="reference/hr_say.html">hr_say()</a></code></td>
 <td>test-conversation.R</td>
 <td>Sends the next user turn of a conversation through <code><a href="reference/hr_call.html">hr_call()</a></code> and records the reply.</td>
@@ -393,11 +417,11 @@
 <td>test-script-client.R, test-conversation-mask.R</td>
 <td>An offline client that plays a script of replies and checks each request against its turn, for any multi-turn exchange.</td>
 </tr><tr><td><code><a href="reference/hr_turn.html">hr_turn()</a></code></td>
-<td>test-conversation-mask.R</td>
-<td>Returns any turn of a conversation by id, a masked one included.</td>
+<td>test-conversation-mask.R, test-conversation-summary.R</td>
+<td>Returns any turn of a conversation by id, a masked or summarised one included.</td>
 </tr><tr><td><code><a href="reference/hr_unmask.html">hr_unmask()</a></code></td>
-<td>test-conversation-mask.R</td>
-<td>Sends masked turns of any conversation whole again.</td>
+<td>test-conversation-mask.R, test-conversation-summary.R</td>
+<td>Sends masked or summarised turns of any conversation whole again.</td>
 </tr></tbody></table></div>
 <div class="section level2">
 <h2 id="without-a-caller">Without a caller<a class="anchor" aria-label="anchor" href="#without-a-caller"></a></h2>

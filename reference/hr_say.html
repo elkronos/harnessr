@@ -119,6 +119,13 @@ masking would have made are left out too, so calling <code>hr_say()</code> again
 with the same text sends the same request. A
 reply cut off at the output cap has <code>ok = TRUE</code> and is kept, with
 <code>finish_reason = "length"</code> on the result.</p>
+<p>With <code>hr_conversation(restart_trigger = )</code>, a request over that share
+of the budget is first rebuilt from a restart (see <code><a href="hr_restart.html">hr_restart()</a></code>), which
+counts only once the request gets a reply.</p>
+<p>In a conversation that keeps a ledger, the request carries it just
+before the user's turn. With <code>ledger_propose = TRUE</code>, a reply is
+followed by <code><a href="hr_ledger_propose.html">hr_ledger_propose()</a></code>, one more request; see "Decisions
+ledger" in <code><a href="hr_conversation.html">hr_conversation()</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -126,6 +133,10 @@ reply cut off at the output cap has <code>ok = TRUE</code> and is kept, with
 <p>Other conversation functions:
 <code><a href="hr_add_turn.html">hr_add_turn()</a></code>,
 <code><a href="hr_conversation.html">hr_conversation()</a></code>,
+<code><a href="hr_ledger.html">hr_ledger()</a></code>,
+<code><a href="hr_ledger_add.html">hr_ledger_add()</a></code>,
+<code><a href="hr_ledger_propose.html">hr_ledger_propose()</a></code>,
+<code><a href="hr_restart.html">hr_restart()</a></code>,
 <code><a href="hr_script_client.html">hr_script_client()</a></code>,
 <code><a href="hr_turn.html">hr_turn()</a></code>,
 <code><a href="hr_unmask.html">hr_unmask()</a></code></p></div>

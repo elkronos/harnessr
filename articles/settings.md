@@ -24,7 +24,7 @@ table(settings$stage, settings$tier)[stages, ]
 #>                advanced basic
 #>   options            36     5
 #>   evaluate           20    10
-#>   conversation       11     1
+#>   conversation       24     1
 #>   ingest             18     3
 #>   segment            17     3
 #>   read               42     8
@@ -231,8 +231,8 @@ The arguments of
 and
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md):
 the model and governor a conversation runs under, the label of its
-requests, the tag each kind of turn gets, and how old turns are masked.
-“Conversations” in
+requests, the tag each kind of turn gets, how old turns are masked or
+summarised, the decisions ledger, and restarts. “Conversations” in
 [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)
 covers them.
 
@@ -241,12 +241,25 @@ covers them.
 | `model` | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `NULL` | advanced | untested | NULL (the default) for the client’s model, or a model id every request of the conversation uses. |
 | [`governor`](https://elkronos.github.io/harnessr/articles/runs.html#set-governor) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `NULL` | advanced | untested | NULL (the default), or an hr_governor() whose limits hold for the whole conversation. |
 | `label` | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `conversation` | advanced | untested | The label of each request in the trace; “conversation” by default. |
-| [`condense`](https://elkronos.github.io/harnessr/articles/context.html#set-masking) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `none` | advanced | untested | How a request is built from the history: “none” (the default) sends the whole history, “mask” replaces old turns with ID stubs once the history passes mask_trigger. |
+| [`condense`](https://elkronos.github.io/harnessr/articles/context.html#set-masking) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `none` | advanced | untested | How a request is built from the history: “none” (the default) sends the whole history, “mask” replaces old turns with ID stubs once the history passes mask_trigger, “summary” replaces segments of old turns with summaries once it passes summary_trigger, and “mask_then_summary” masks first and summarises what is still over. |
 | [`mask_trigger`](https://elkronos.github.io/harnessr/articles/context.html#set-masking) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `0.85` | advanced | untested | The share of the budget, above 0 and at most 1, that the history must pass before turns are masked; 0.85 by default. |
 | [`mask_keep`](https://elkronos.github.io/harnessr/articles/context.html#set-masking) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `0.5` | advanced | untested | The share of the budget, above 0 and at most mask_trigger, that masking brings the history down to; 0.5 by default. |
 | [`mask_recent`](https://elkronos.github.io/harnessr/articles/context.html#set-masking) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `4` | advanced | untested | How many of the newest turns are never masked, a whole number of 0 or more; 4 by default. |
 | [`mask_tags`](https://elkronos.github.io/harnessr/articles/context.html#set-masking) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `refetchable` | advanced | untested | The tags of the turns masking may replace: “refetchable” (the default), or c(“refetchable”, “verbatim”) to also leave out verbatim turns, each as a whole. |
 | [`budget`](https://elkronos.github.io/harnessr/articles/context.html#set-masking) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `NULL` | advanced | untested | NULL (the default) for the input room hr_budget() gives the conversation’s model, or a positive number of tokens. |
+| [`ledger`](https://elkronos.github.io/harnessr/articles/context.html#set-ledger) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `FALSE` | advanced | untested | FALSE (the default), or TRUE to keep a decisions ledger and send it with each request. |
+| [`ledger_propose`](https://elkronos.github.io/harnessr/articles/context.html#set-ledger) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `FALSE` | advanced | untested | FALSE (the default), or TRUE for hr_say() to ask the model for changes to the ledger after each reply, with hr_ledger_propose(). |
+| [`restart_trigger`](https://elkronos.github.io/harnessr/articles/context.html#set-restart) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `NULL` | advanced | untested | NULL (the default) for no restart unless you call hr_restart(), or the share of the budget, above 0 and at most 1, a request must pass for hr_say() to restart first. |
+| [`restart_chars`](https://elkronos.github.io/harnessr/articles/context.html#set-restart) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `8000` | advanced | untested | How many characters of your pinned turns a restart message may carry, a whole number of 0 or more; 8000 by default. |
+| [`summary_model`](https://elkronos.github.io/harnessr/articles/context.html#set-summary) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `NULL` | advanced | untested | NULL (the default), or the model id that writes the summaries, on summary_client or else on client. |
+| [`summary_client`](https://elkronos.github.io/harnessr/articles/context.html#set-summary) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `NULL` | advanced | untested | NULL (the default) for the conversation’s client, or another client that writes the summaries. |
+| [`summary_effort`](https://elkronos.github.io/harnessr/articles/context.html#set-summary) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `NULL` | advanced | untested | NULL (the default), or the reasoning effort of the summary requests, as hr_call() takes it. |
+| [`summary_max_output`](https://elkronos.github.io/harnessr/articles/context.html#set-summary) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `NULL` | advanced | untested | NULL (the default) for the client’s output cap, or the output cap of a summary request, a whole number of 1 or more. |
+| [`summary_tags`](https://elkronos.github.io/harnessr/articles/context.html#set-summary) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `refetchable` | advanced | untested | The tags of the turns summaries may fold: “refetchable” (the default), or c(“refetchable”, “verbatim”) to fold the model’s replies too. |
+| [`summary_trigger`](https://elkronos.github.io/harnessr/articles/context.html#set-summary) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `0.85` | advanced | untested | The share of the budget, above 0 and at most 1, that the history must pass before turns are summarised; 0.85 by default. |
+| [`summary_keep`](https://elkronos.github.io/harnessr/articles/context.html#set-summary) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `0.5` | advanced | untested | The share of the budget, above 0 and at most summary_trigger, that summaries bring the history down to; 0.5 by default. |
+| [`summary_recent`](https://elkronos.github.io/harnessr/articles/context.html#set-summary) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `4` | advanced | untested | How many of the newest turns are never summarised, a whole number of 0 or more; 4 by default. |
+| [`summary_segment`](https://elkronos.github.io/harnessr/articles/context.html#set-summary) | [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md) | `NULL` | advanced | untested | NULL (the default) to summarise each run of turns between two kept turns as one segment, or the most turns one summary may stand for, a whole number of 1 or more. |
 | [`tag`](https://elkronos.github.io/harnessr/articles/context.html#set-turn-tags) | [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md) | `pinned` | basic | untested | The user turn’s tag: “pinned” (the default), “verbatim” or “refetchable”. |
 | [`reply_tag`](https://elkronos.github.io/harnessr/articles/context.html#set-turn-tags) | [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md) | `verbatim` | advanced | untested | The reply’s tag: “verbatim” (the default), “pinned” or “refetchable”. |
 | [`tag`](https://elkronos.github.io/harnessr/articles/context.html#set-turn-tags) | [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md) | `refetchable` | advanced | untested | The turn’s tag: “refetchable” (the default), “verbatim” or “pinned”. |

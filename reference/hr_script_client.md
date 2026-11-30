@@ -108,6 +108,10 @@ does, and records every request it answers in `$calls()`.
 Other conversation functions:
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
+[`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md),
+[`hr_ledger_add()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md),
+[`hr_ledger_propose()`](https://elkronos.github.io/harnessr/reference/hr_ledger_propose.md),
+[`hr_restart()`](https://elkronos.github.io/harnessr/reference/hr_restart.md),
 [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md),
 [`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md),
 [`hr_unmask()`](https://elkronos.github.io/harnessr/reference/hr_unmask.md)
