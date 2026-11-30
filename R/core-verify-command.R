@@ -197,6 +197,12 @@
 #' logins, such as `~/.pgpass`, finds nothing, but it can still read the files
 #' under your real home by their full path.
 #'
+#' An element of `argv` that equals the value of a variable hidden as a
+#' credential is replaced with `<masked>` in the result's `argv`, and the
+#' trace hashes it that way, whatever `mask_secrets` says. The program gets
+#' the value as written. A credential inside a longer argument, such as
+#' `--token=<value>`, is not replaced.
+#'
 #' With `hr_options(mask_secrets = TRUE)` the `stdout`, `stderr` and
 #' `failures` kept in the result have key-shaped strings replaced with
 #' `<masked>`, and the step
@@ -309,7 +315,7 @@ command_build <- function(name, argv, wd) {
       res <- command_exec(step, args, p$parse, p$timeout, wd)
       trace <- ctx[["trace"]]
       note <- list(
-        name = step, argv_hash = hr_hash(args), exit = res$exit, status = res$status,
+        name = step, argv_hash = hr_hash(res$argv), exit = res$exit, status = res$status,
         seconds = res$seconds, degradation = res$degradation,
         stdout_hash = res$stdout_hash, stderr_hash = res$stderr_hash,
         fingerprint = res$fingerprint, hidden_env = res$hidden_env)
@@ -392,7 +398,7 @@ command_exec <- function(name, argv, parse, timeout, wd) {
       }
     }
     structure(list(
-      name = name, argv = argv, status = status, exit = exit,
+      name = name, argv = command_mask_argv(argv, secrets), status = status, exit = exit,
       seconds = round(proc.time()[["elapsed"]] - started, 3),
       degradation = if (identical(status, "timeout")) .hr_degradation_codes[["command_timeout"]]
                     else NA_character_,
@@ -461,6 +467,16 @@ command_exec <- function(name, argv, parse, timeout, wd) {
     return(result(status, exit, stdout, stderr, counts = counts))
   }
   result(if (exit == 0L) "passed" else "failed", exit, stdout, stderr)
+}
+
+#' A command with each argument that equals the value of a variable hidden
+#' as a credential replaced with the marker, as the result and the trace
+#' keep it. The program itself gets the arguments as written.
+#' @noRd
+command_mask_argv <- function(argv, secrets) {
+  secrets <- secrets[!is.na(secrets) & nzchar(secrets)]
+  if (length(secrets)) argv[argv %in% secrets] <- .hr_secret_marker
+  argv
 }
 
 #' The environment variables a command is not shown, as a named character

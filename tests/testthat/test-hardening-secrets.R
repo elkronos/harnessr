@@ -459,3 +459,45 @@ test_that("failure messages are masked with the output, and stderr is hashed bef
   expect_identical(masked$stderr_hash, hash)
   expect_identical(masked$fingerprint, plain$fingerprint)
 })
+
+test_that("an argument equal to a hidden value never reaches the result or the trace", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  secret <- "made-up-argv-token-value"
+  withr::local_envvar(c(HRT_ARGV_TOKEN = secret, HRT_ARGV_PLAIN = "plain-argv-value"))
+  argv <- c(sec_rscript, "-e", "cat(commandArgs(TRUE), sep = '|')", secret,
+            "plain-argv-value")
+  visible <- hr_step_command("look", argv)
+  held <- hr_step_command("held", argv, held = TRUE)
+  for (mask in c(FALSE, TRUE)) {
+    hr_options(mask_secrets = mask)
+    info <- sprintf("mask_secrets = %s", mask)
+    tr <- hr_trace()
+    out <- visible(list(), list(trace = tr))
+    out <- held(out, list(trace = tr))
+    seen <- list(out$check$argv, attr(out, "hr_held")$held$argv)
+    for (a in seen) {
+      expect_identical(a[4:5], c("<masked>", "plain-argv-value"), info = info)
+      expect_false(any(grepl(secret, a, fixed = TRUE)), info = info)
+    }
+    # The program got the value as written.
+    expected <- if (mask) "<masked>|plain-argv-value" else paste0(secret, "|plain-argv-value")
+    expect_identical(out$check$stdout, expected, info = info)
+    notes <- Filter(function(s) identical(s$label, "step.command"), tr$steps)
+    expect_length(notes, 2L)
+    for (n in notes) {
+      expect_identical(n$detail$argv_hash, harnessr:::hr_hash(out$check$argv), info = info)
+    }
+    expect_false(grepl(secret, as.character(as_json(tr)), fixed = TRUE), info = info)
+    # With masking on, no stdout or stderr field holds it either.
+    if (mask) {
+      for (r in list(out$check, attr(out, "hr_held")$held)) {
+        expect_false(grepl(secret, r$stdout, fixed = TRUE), info = info)
+        expect_false(grepl(secret, r$stderr, fixed = TRUE), info = info)
+      }
+    }
+  }
+  # An argument with no hidden value, as before.
+  plain <- hr_step_command("p", c(sec_rscript, "-e", "1"))(list(), list())$check
+  expect_identical(plain$argv, c(sec_rscript, "-e", "1"))
+})

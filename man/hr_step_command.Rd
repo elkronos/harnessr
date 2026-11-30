@@ -185,6 +185,12 @@ at an empty folder, so a program that looks in \code{~} for configuration or
 logins, such as \verb{~/.pgpass}, finds nothing, but it can still read the files
 under your real home by their full path.
 
+An element of \code{argv} that equals the value of a variable hidden as a
+credential is replaced with \verb{<masked>} in the result's \code{argv}, and the
+trace hashes it that way, whatever \code{mask_secrets} says. The program gets
+the value as written. A credential inside a longer argument, such as
+\verb{--token=<value>}, is not replaced.
+
 With \code{hr_options(mask_secrets = TRUE)} the \code{stdout}, \code{stderr} and
 \code{failures} kept in the result have key-shaped strings replaced with
 \verb{<masked>}, and the step

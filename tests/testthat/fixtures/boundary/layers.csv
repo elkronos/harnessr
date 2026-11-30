@@ -254,6 +254,7 @@
 "command_exec","core","function"
 "command_hidden_env","core","function"
 "command_home_vars","core","function"
+"command_mask_argv","core","function"
 "command_no_failures","core","function"
 "command_read","core","function"
 "command_tail","core","function"
