@@ -1,6 +1,7 @@
-# test-core-generality.R: a coding loop built from exported names only.
+# test-core-generality.R: a draft, check and revise chain built from
+# exported names only.
 #
-# The loop has nothing to do with documents: a model drafts an R function,
+# The chain has nothing to do with documents: a model drafts an R function,
 # a command step runs its tests, a revise step fixes a draft that failed,
 # and a held check scores the result. That it runs as a benchmark arm,
 # passes hr_check_module() and keeps its held check out of every prompt
@@ -40,7 +41,7 @@ test_that("one run of the loop passes hr_check_module() with the loop's rules", 
   expect_s3_class(report, "hr_conformance")
   expect_identical(report$rule, c("is_function", "runs", names(loop_rules())))
   expect_true(all(report$ok), info = paste(report$rule, report$detail, collapse = "; "))
-  # The core's step rules hold for the loop too: its held check is last and
+  # The core's step rules hold for the chain too: its held check is last and
   # attaches its result.
   ctx_steps <- loop_ctx(loop_client())
   steps <- hr_check_module(chain$run, run = function() chain$run(item, ctx_steps),

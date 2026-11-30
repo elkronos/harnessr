@@ -589,7 +589,7 @@ probe <- ns$hr_chain(p = ns$hr_step("p", function(input, ctx) ctx$step_params$k,
                                     params = list(k = 7L)), name = "probe")
 must(identical(probe$run("x", list()), 7L), "a step in a chain reads ctx$step_params")
 
-# The coding loop: no step that is not held may follow a held command step.
+# The draft, check and revise chain: no step that is not held may follow a held command step.
 rscript <- file.path(R.home("bin"), "Rscript")
 cmd_visible <- ns$hr_step_command("check", c(rscript, "-e", "1"))
 cmd_held <- ns$hr_step_command("held", c(rscript, "-e", "1"), held = TRUE)
@@ -597,9 +597,9 @@ must(!ns$step_held(cmd_visible) && ns$step_held(cmd_held),
      "hr_step_command() is held only with held = TRUE")
 draft <- ns$hr_step("draft", function(input, ctx) input)
 revise <- ns$hr_step("revise", function(input, ctx) input)
-loop <- ns$hr_chain(draft = draft, check = cmd_visible, revise = revise, held = cmd_held,
-                    name = "loop")
-must(identical(names(attr(loop, "hr_steps")), c("draft", "check", "revise", "held")),
+coding <- ns$hr_chain(draft = draft, check = cmd_visible, revise = revise, held = cmd_held,
+                      name = "coding")
+must(identical(names(attr(coding, "hr_steps")), c("draft", "check", "revise", "held")),
      "a chain takes draft, visible check, revise, held check")
 held_error <- tryCatch({
   ns$hr_chain(draft = draft, held = cmd_held, revise = revise, name = "bad")
@@ -667,7 +667,7 @@ draw_composition <- function() {
   txt(cv, 24, 450, sprintf("%s() finds arms that sent the same requests.",
                            fn("hr_sweep_check", "core")), 13, color = muted)
 
-  section(478, "A coding loop: held command steps come last")
+  section(478, "A draft, check and revise chain: held command steps come last")
   loop_boxes <- list(
     list(list(ln("draft", 15, bold = TRUE), ln("hr_step()", 13, cls = "fn"),
               ln("writes a draft", 13, color = muted)), "core"),
@@ -706,8 +706,8 @@ draw_composition <- function() {
                         collapse = ", "),
                   ". Settings flow from hr_param() and hr_schema() through hr_step() and ",
                   "hr_validate() to ctx$step_params; hr_settings() lists them by path, hr_set() ",
-                  "changes them and hr_sweep() makes one arm per row. A coding loop runs draft, ",
-                  "visible check, revise and held check. No step that is not held may follow a ",
+                  "changes them and hr_sweep() makes one arm per row. A draft, check and revise ",
+                  "chain runs draft, visible check, revise and held check. No step that is not held may follow a ",
                   "held command step."))
 }
 

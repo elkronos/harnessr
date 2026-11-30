@@ -101,6 +101,16 @@
 #' [hr_scorer()] reads. A held step must come last: [hr_chain()] refuses a
 #' step that is not held after one that is, with class `hr_held_not_last`.
 #'
+#' Both rules read what the program reports, so code the program loads, such
+#' as a draft it runs with [source()], can set the result. Under `"exit"` a
+#' draft that calls `quit(status = 0)` reads as `"passed"`. Under
+#' `"testthat"` so does a draft that prints a summary line with no failures
+#' and quits before any test runs, even with `stop_on_failure = TRUE`. A
+#' held check keeps its result from later steps and its tests out of their
+#' prompts, and the same forgery passes it. Treat a `"passed"` from a
+#' program that loaded model code as advisory: see "A check the code under
+#' test can forge" in `vignette("evaluate")`.
+#'
 #' In a benchmark the step notes the run in the trace as a local step,
 #' `"step.command"`, with hashes of `argv` and of the output, never the output
 #' itself, and `hidden_env`, the number of variables hidden from the program
@@ -126,15 +136,27 @@
 #' made for the call and removed after it, so it does not read your
 #' configuration files and stored logins.
 #'
+#' Hiding goes by name and by value, so it misses a credential named another
+#' way, such as `STRIPE_SECRET_KEY` or a `DATABASE_URL` that holds a
+#' password; add a pattern to `command_hide_env` for it. A variable that
+#' names a file, such as `DB_PASSWORD_FILE`, stays visible, and the program
+#' can read the file. `command_temp_home = TRUE` points `HOME` at an empty
+#' folder, so a program that looks in `~` for configuration or logins finds
+#' nothing, but it can still read the files under your real home by their
+#' full path.
+#'
 #' With `hr_options(mask_secrets = TRUE)` the `stdout` and `stderr` kept in
 #' the result have key-shaped strings replaced with `<masked>`, and the step
 #' records how many in the trace as `masked`. The values of the hidden
 #' variables are masked as well. The hash of the output is taken before
 #' masking. The masked output is what the step passes on in `$check`, so a
 #' later step that builds a prompt from it sends the masked text.
-#' [hr_options()] lists the shapes masked. Neither setting
-#' confines the program: it still runs with your permissions and can read
-#' your files.
+#' [hr_options()] lists the shapes masked. Masking matches whole values and
+#' known shapes, so it misses a key the program encodes or splits. Neither
+#' setting confines the program: it still runs with your permissions and can
+#' read your files. Hiding and masking are not a security boundary, and a
+#' check that loads model code in the process that reports its result is
+#' advisory against a deliberate forger.
 #'
 #' @param name The step's name, one string.
 #' @param argv The command: a character vector whose first element is the

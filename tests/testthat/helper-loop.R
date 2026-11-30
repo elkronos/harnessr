@@ -1,10 +1,10 @@
-# helper-loop.R: the coding loop of test-core-generality.R.
+# helper-loop.R: the draft, check and revise chain of test-core-generality.R.
 #
 # A chain drafts an R function with a model, runs its tests, asks the model
-# to revise a draft that failed, and runs the tests again as a held check
-# that only the scorer sees. Every name it uses from the package is
+# once to revise a draft that failed, and runs the tests again as a held
+# check that only the scorer sees. Every name it uses from the package is
 # exported (test-core-generality.R checks this with codetools), so anyone
-# can build the same loop from outside the package. The tasks are in
+# can build the same chain from outside the package. The tasks are in
 # fixtures/loop: each has a buggy first draft, the fixed version and a
 # testthat file with two tests.
 
@@ -90,7 +90,7 @@ loop_revise <- function() {
   })
 }
 
-# The loop: draft, a visible check, revise, and a held check last.
+# The chain: draft, a visible check, revise, and a held check last.
 loop_chain <- function(name = "loop") {
   hr_chain(draft = loop_draft(),
            check = hr_step_command("check", loop_argv("progress"), parse = "testthat"),
@@ -114,7 +114,7 @@ loop_scorer <- function(keep = NULL) {
   }, name = "held_passes")
 }
 
-# The rules a run of the loop must meet, for hr_check_module().
+# The rules a run of the chain must meet, for hr_check_module().
 loop_rules <- function() {
   list(
     returns_list = function(v) is.list(v),
