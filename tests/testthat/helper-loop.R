@@ -90,7 +90,7 @@ loop_revise <- function() {
   })
 }
 
-# The loop: draft, a visible check, revise, and a held check last.
+# The chain: draft, a visible check, revise, and a held check last.
 loop_chain <- function(name = "loop") {
   hr_chain(draft = loop_draft(),
            check = hr_step_command("check", loop_argv("progress"), parse = "testthat"),
@@ -114,7 +114,7 @@ loop_scorer <- function(keep = NULL) {
   }, name = "held_passes")
 }
 
-# The rules a run of the loop must meet, for hr_check_module().
+# The rules a run of the chain must meet, for hr_check_module().
 loop_rules <- function() {
   list(
     returns_list = function(v) is.list(v),
