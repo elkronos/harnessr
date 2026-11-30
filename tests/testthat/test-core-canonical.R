@@ -144,3 +144,209 @@ test_that("values with no canonical form are refused with a class", {
   for (i in 1:150) deep <- list(deep)
   expect_error(harnessr:::canonical_json(deep), class = "hr_canonical_unsupported")
 })
+
+# ---------------------------------------------------------------------------
+# The envelope and the plain-data reader.
+# ---------------------------------------------------------------------------
+
+test_body <- function() {
+  list(name = "clarity", levels = I(c("low", "high")), weight = 0.5,
+       extra = list(note = "kept"))
+}
+
+test_that("an envelope is written as canonical JSON and read back", {
+  f <- withr::local_tempfile(fileext = ".json")
+  harnessr:::envelope_write(f, "harnessr-test", 1L, test_body())
+  bytes <- readBin(f, "raw", file.size(f))
+  txt <- rawToChar(bytes)
+  Encoding(txt) <- "UTF-8"
+  expect_true(endsWith(txt, "}\n"))
+  env <- harnessr:::envelope_read(f, "harnessr-test", 1L, known = c("name", "levels", "weight"))
+  expect_identical(env$format, "harnessr-test")
+  expect_identical(env$hr_schema_version, 1L)
+  expect_identical(env$harnessr, as.character(utils::packageVersion("harnessr")))
+  expect_identical(env$extra, list(note = "kept"))
+  expect_identical(paste0(harnessr:::canonical_json(env), "\n"), txt)
+  # Written, read and written again: the same bytes.
+  g <- withr::local_tempfile(fileext = ".json")
+  body <- env[setdiff(names(env), c("format", "hr_schema_version", "harnessr"))]
+  harnessr:::envelope_write(g, "harnessr-test", 1L, body)
+  expect_identical(readBin(g, "raw", file.size(g)), bytes)
+  # No temporary file is left beside it.
+  expect_identical(list.files(dirname(f), pattern = "^\\.tmp-"), character(0))
+})
+
+test_that("an envelope body cannot set the envelope's own fields", {
+  expect_error(harnessr:::envelope_make("harnessr-test", 1L, list(format = "x")),
+               class = "hr_canonical_unsupported")
+  expect_error(harnessr:::envelope_make("harnessr-test", 1L, list(1)),
+               class = "hr_canonical_unsupported")
+})
+
+test_that("a newer hr_schema_version is refused with hr_file_newer", {
+  txt <- harnessr:::canonical_json(list(format = "harnessr-test", hr_schema_version = 3L,
+                                        harnessr = "9.9.9", name = "x"))
+  err <- expect_error(harnessr:::envelope_read(txt, "harnessr-test", 2L, known = "name"),
+                      class = "hr_file_newer")
+  expect_s3_class(err, "hr_file_error")
+  expect_identical(err$found, 3L)
+  expect_identical(err$known, 2L)
+  # The same version and an older one are read.
+  expect_identical(harnessr:::envelope_read(txt, "harnessr-test", 3L, known = "name")$name, "x")
+  expect_identical(harnessr:::envelope_read(txt, "harnessr-test", 4L, known = "name")$name, "x")
+})
+
+test_that("the envelope's fields are checked, each with its class", {
+  ok <- list(format = "harnessr-test", hr_schema_version = 1L, harnessr = "0.7.0", name = "x")
+  read <- function(x, ...) {
+    harnessr:::envelope_read(harnessr:::canonical_json(x), "harnessr-test", 1L,
+                             known = "name", ...)
+  }
+  expect_identical(read(ok)$name, "x")
+  expect_error(read(utils::modifyList(ok, list(format = "harnessr-other"))),
+               class = "hr_file_wrong_format")
+  expect_error(read(ok[setdiff(names(ok), "format")]), class = "hr_file_wrong_format")
+  expect_error(read(utils::modifyList(ok, list(hr_schema_version = 1.5))),
+               class = "hr_file_invalid")
+  expect_error(read(utils::modifyList(ok, list(hr_schema_version = "1"))),
+               class = "hr_file_invalid")
+  expect_error(read(ok[setdiff(names(ok), "harnessr")]), class = "hr_file_invalid")
+  expect_error(read(list(1, 2)), class = "hr_file_invalid")
+  err <- expect_error(read(c(ok, list(surprise = 1L))), class = "hr_file_unknown_field")
+  expect_identical(err$fields, "surprise")
+  expect_identical(read(c(ok, list(extra = list(surprise = 1L))))$extra, list(surprise = 1L))
+  expect_error(read(c(ok, list(extra = "text"))), class = "hr_file_invalid")
+  expect_error(read(c(ok, list(extra = list(1L)))), class = "hr_file_invalid")
+})
+
+test_that("a stored SHA-256 is computed again on reading", {
+  f <- withr::local_tempfile(fileext = ".json")
+  harnessr:::envelope_write(f, "harnessr-test", 1L, test_body(), sha256_field = "body_sha256")
+  known <- c("name", "levels", "weight")
+  env <- harnessr:::envelope_read(f, "harnessr-test", 1L, known = known,
+                                  sha256_field = "body_sha256")
+  # The hash covers the envelope without the hash and the package version.
+  want <- harnessr:::canonical_sha256(
+    list(format = "harnessr-test", hr_schema_version = 1L, name = "clarity",
+         levels = I(c("low", "high")), weight = 0.5, extra = list(note = "kept")))
+  expect_identical(env$body_sha256, want)
+  txt <- readLines(f, encoding = "UTF-8")
+  # Another package version wrote it: the hash still holds.
+  writeLines(sub(env$harnessr, "0.0.1", txt, fixed = TRUE), f, useBytes = TRUE)
+  expect_silent(harnessr:::envelope_read(f, "harnessr-test", 1L, known = known,
+                                         sha256_field = "body_sha256"))
+  # One byte of the content changed.
+  writeLines(sub('"clarity"', '"clarify"', txt, fixed = TRUE), f, useBytes = TRUE)
+  err <- expect_error(harnessr:::envelope_read(f, "harnessr-test", 1L, known = known,
+                                               sha256_field = "body_sha256"),
+                      class = "hr_file_corrupt")
+  expect_s3_class(err, "hr_file_error")
+  # A missing or malformed hash.
+  writeLines(sub(env$body_sha256, "abc", txt, fixed = TRUE), f, useBytes = TRUE)
+  expect_error(harnessr:::envelope_read(f, "harnessr-test", 1L, known = known,
+                                        sha256_field = "body_sha256"),
+               class = "hr_file_invalid")
+  # A format can say what its hash covers.
+  harnessr:::envelope_write(f, "harnessr-test", 1L, test_body(), sha256_field = "name_sha256",
+                            sha256_of = function(obj) obj["name"])
+  env <- harnessr:::envelope_read(f, "harnessr-test", 1L, known = known,
+                                  sha256_field = "name_sha256",
+                                  sha256_of = function(obj) obj["name"])
+  expect_identical(env$name_sha256, harnessr:::canonical_sha256(list(name = "clarity")))
+})
+
+test_that("the reader refuses functions and other values that are not plain data", {
+  bad <- list(
+    fun = list(name = "x", f = function() 1),
+    env = list(name = "x", e = globalenv()),
+    s4 = list(methods::getClass("numeric")),
+    classed = list(name = "x", d = as.Date("2026-01-01")),
+    nested_fun = list(a = list(b = list(c = sum))),
+    attr = list(a = structure(1, dim = 1L))
+  )
+  for (n in names(bad)) {
+    err <- expect_error(harnessr:::read_plain_json(bad[[n]]), class = "hr_file_not_plain",
+                        label = n)
+    expect_s3_class(err, "hr_file_error")
+  }
+  expect_error(harnessr:::read_plain_json(function() 1), class = "hr_file_not_plain")
+  expect_error(harnessr:::envelope_read(list(format = "harnessr-test", hr_schema_version = 1L,
+                                             harnessr = "0.7.0", name = identity),
+                                        "harnessr-test", 1L, known = "name"),
+               class = "hr_file_not_plain")
+  plain <- list(a = list(1L, "b", NULL, TRUE), b = 2.5)
+  expect_identical(harnessr:::read_plain_json(plain), plain)
+})
+
+test_that("the reader refuses RDS and RData files and serialised bytes", {
+  obj <- list(format = "harnessr-test", hr_schema_version = 1L, harnessr = "0.7.0",
+              name = "x")
+  dir <- withr::local_tempdir()
+  files <- c(gzip = "gz.rds", plain = "plain.rds", bzip2 = "bz.rds", xz = "xz.rds",
+             ascii = "ascii.rds", rdata = "obj.RData", rdata_plain = "plain.RData")
+  saveRDS(obj, file.path(dir, files[["gzip"]]))
+  saveRDS(obj, file.path(dir, files[["plain"]]), compress = FALSE)
+  saveRDS(obj, file.path(dir, files[["bzip2"]]), compress = "bzip2")
+  saveRDS(obj, file.path(dir, files[["xz"]]), compress = "xz")
+  saveRDS(obj, file.path(dir, files[["ascii"]]), ascii = TRUE)
+  save(obj, file = file.path(dir, files[["rdata"]]))
+  save(obj, file = file.path(dir, files[["rdata_plain"]]), compress = FALSE)
+  for (n in names(files)) {
+    err <- expect_error(harnessr:::read_plain_json(file.path(dir, files[[n]])),
+                        class = "hr_file_rds", label = n)
+    expect_s3_class(err, "hr_file_error")
+    expect_error(harnessr:::envelope_read(file.path(dir, files[[n]]), "harnessr-test", 1L,
+                                          known = "name"),
+                 class = "hr_file_rds", label = n)
+  }
+  expect_error(harnessr:::read_plain_json(serialize(obj, NULL)), class = "hr_file_rds")
+  expect_error(harnessr:::read_plain_json(serialize(obj, NULL, xdr = FALSE)),
+               class = "hr_file_rds")
+  expect_error(harnessr:::read_plain_json(serialize(obj, NULL, ascii = TRUE)),
+               class = "hr_file_rds")
+})
+
+test_that("the reader holds to its size limit", {
+  f <- withr::local_tempfile(fileext = ".json")
+  harnessr:::envelope_write(f, "harnessr-test", 1L, list(name = strrep("a", 2000)))
+  err <- expect_error(harnessr:::read_plain_json(f, max_bytes = 1000), class = "hr_file_too_large")
+  expect_s3_class(err, "hr_file_error")
+  expect_identical(err$max_bytes, 1000)
+  expect_error(harnessr:::envelope_read(f, "harnessr-test", 1L, known = "name", max_bytes = 1000),
+               class = "hr_file_too_large")
+  txt <- paste(readLines(f), collapse = "\n")
+  expect_error(harnessr:::read_plain_json(txt, max_bytes = 1000), class = "hr_file_too_large")
+  expect_error(harnessr:::read_plain_json(charToRaw(txt), max_bytes = 1000),
+               class = "hr_file_too_large")
+  expect_identical(nchar(harnessr:::read_plain_json(f)$name), 2000L)
+  expect_identical(formals(harnessr:::read_plain_json)$max_bytes, quote(5 * 1024^2))
+})
+
+test_that("the reader fetches no URL and runs nothing it reads", {
+  expect_error(harnessr:::read_plain_json("https://example.org/rubric.json"),
+               class = "hr_file_url")
+  expect_error(harnessr:::read_plain_json("file:///tmp/rubric.json"), class = "hr_file_url")
+  expect_error(harnessr:::read_plain_json(file.path(tempdir(), "no-such-file.json")),
+               class = "hr_file_unreadable")
+  expect_error(harnessr:::read_plain_json(tempdir()), class = "hr_file_unreadable")
+  f <- withr::local_tempfile(fileext = ".R")
+  writeLines("stop('ran')", f)
+  expect_error(harnessr:::read_plain_json(f), class = "hr_file_unreadable")
+  expect_error(harnessr:::read_plain_json("{\"a\": 1"), class = "hr_file_unreadable")
+  expect_error(harnessr:::read_plain_json(as.raw(c(0x7b, 0x22, 0xff, 0x22, 0x7d))),
+               class = "hr_file_unreadable")
+  # Code and paths inside a file stay strings.
+  x <- harnessr:::read_plain_json('{"code": "stop(\'ran\')", "path": "other.json"}')
+  expect_identical(x, list(code = "stop('ran')", path = "other.json"))
+})
+
+test_that("the reader reads paths, text and bytes alike, and drops a byte order mark", {
+  txt <- canonical_vectors[[5]]$json
+  f <- withr::local_tempfile(fileext = ".json")
+  writeBin(c(as.raw(c(0xef, 0xbb, 0xbf)), charToRaw(enc2utf8(txt))), f)
+  from_file <- harnessr:::read_plain_json(f)
+  expect_identical(from_file, harnessr:::read_plain_json(txt))
+  expect_identical(from_file, harnessr:::read_plain_json(charToRaw(enc2utf8(txt))))
+  expect_identical(harnessr:::canonical_json(from_file), txt)
+  expect_identical(Encoding(from_file$text), "UTF-8")
+})
