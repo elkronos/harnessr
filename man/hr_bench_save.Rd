@@ -50,7 +50,9 @@ double that is not a finite number is the string \code{"NaN"}, \code{"Inf"} or
 typed as a column is, with \code{type}, \code{values} and, for a named vector
 or list, \code{names}; a list has \code{type} \code{"list"} and holds typed values; a
 data frame (the \code{arms} table) has \code{type} \code{"data.frame"} and the
-fields of \code{rows}; \code{NULL} has \code{type} \code{"null"}.}
+fields of \code{rows}; \code{NULL} has \code{type} \code{"null"}. R gives \code{dim},
+\code{dimnames}, \code{levels} and \code{tsp} a meaning of their own, so neither
+function takes an attribute by those names.}
 \item{\code{trace}}{The benchmark's trace as one string: the JSON text
 \code{\link[=hr_trace_save]{hr_trace_save()}} writes for it, without indents. \code{null} when the
 benchmark has no trace.}
@@ -73,10 +75,11 @@ saved: the columns with their types and \code{NA}s, the attributes in their
 order, the row names. One exception: the file is canonical JSON, which
 writes a CRLF line end inside a string as LF, so a string holding one
 reads back with LF. A value the file has no type for, such as a date
-column, a list column or an attribute that holds a function, is refused
-by \code{hr_bench_save()} with an error of class \code{hr_bench_unsupported} that
-names it, and a string that is not valid UTF-8 with class
-\code{hr_canonical_unsupported}, before anything is written.
+column, a list column, a factor with a missing level or an attribute
+that holds a function, is refused by \code{hr_bench_save()} with an error of
+class \code{hr_bench_unsupported} that names it, and a string that is not
+valid UTF-8 with class \code{hr_canonical_unsupported}, before anything is
+written.
 
 \code{hr_bench_save()} writes to a temporary file beside \code{path} and renames it,
 so the path holds the old file or all of the new one. It refuses, with

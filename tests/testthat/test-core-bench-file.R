@@ -290,6 +290,19 @@ test_that("hr_bench_read() reads JSON text and refuses what is not a benchmark f
   bad <- obj
   bad$traces$values[[1]] <- list(steps = list())
   expect_error(hr_bench_read(write_obj(bad)), class = "hr_file_invalid")
+  # Attribute names R treats specially are refused, not applied.
+  specials <- list(dim = list(type = "integer", values = list(1L, length(b))),
+                   dim = list(type = "integer", values = list(7L)),
+                   dimnames = list(type = "null"),
+                   levels = list(type = "character", values = list("a")),
+                   tsp = list(type = "double", values = list(1, 2, 3)))
+  for (i in seq_along(specials)) {
+    bad <- obj
+    nm <- names(specials)[[i]]
+    bad$attributes <- c(bad$attributes, list(list(name = nm, value = specials[[i]])))
+    bad$attribute_order <- c(bad$attribute_order, list(nm))
+    expect_error(hr_bench_read(write_obj(bad)), class = "hr_file_invalid", info = nm)
+  }
   bad <- obj
   bad$traces$values[[1]] <- "{\"steps\": 3}"
   expect_error(hr_bench_read(write_obj(bad)), class = "gr_replay_unreadable")
@@ -332,6 +345,20 @@ test_that("values a benchmark file has no type for are refused before anything i
   attr(odd, "fn") <- function() 1
   expect_error(hr_bench_save(odd, f), class = "hr_bench_unsupported")
   expect_false(file.exists(f))
+  # A factor with an NA level: the reader takes only strings as levels.
+  na_level <- b
+  na_level$z <- factor(rep(c("a", NA, "b", "a"), length.out = nrow(b)), exclude = NULL)
+  expect_true(anyNA(levels(na_level$z)))
+  expect_error(hr_bench_save(na_level, f), class = "hr_bench_unsupported")
+  expect_false(file.exists(f))
+  # Attributes R treats specially on a data frame.
+  specials <- list(dim = c(1L, length(b)), levels = "x", tsp = c(1, length(b), 1))
+  for (a in names(specials)) {
+    special <- b
+    attr(special, a) <- specials[[a]]
+    expect_error(hr_bench_save(special, f), class = "hr_bench_unsupported", info = a)
+    expect_false(file.exists(f))
+  }
   expect_error(hr_bench_save(as.data.frame(unclass(b)), f), class = "hr_bad_bench")
   expect_error(hr_bench_save(b, NA_character_), class = "gr_bad_setting")
   # The writer holds to the reader's limit, 256 MB: past it, nothing is

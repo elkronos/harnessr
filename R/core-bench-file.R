@@ -26,6 +26,12 @@
 #' @noRd
 .hr_bench_fields <- c("class", "attribute_order", "rows", "attributes", "trace", "traces")
 
+#' Attribute names R gives a meaning on a data frame or list. A benchmark
+#' never holds them, and setting one changes or breaks the object, so the
+#' writer and the reader refuse them.
+#' @noRd
+.hr_bench_reserved_attrs <- c("dim", "dimnames", "levels", "tsp")
+
 #' The column and value types a benchmark file holds.
 #' @noRd
 .hr_bench_atomic <- c("logical", "integer", "double", "character")
@@ -60,7 +66,9 @@
 #'     typed as a column is, with `type`, `values` and, for a named vector
 #'     or list, `names`; a list has `type` `"list"` and holds typed values; a
 #'     data frame (the `arms` table) has `type` `"data.frame"` and the
-#'     fields of `rows`; `NULL` has `type` `"null"`.}
+#'     fields of `rows`; `NULL` has `type` `"null"`. R gives `dim`,
+#'     `dimnames`, `levels` and `tsp` a meaning of their own, so neither
+#'     function takes an attribute by those names.}
 #'   \item{`trace`}{The benchmark's trace as one string: the JSON text
 #'     [hr_trace_save()] writes for it, without indents. `null` when the
 #'     benchmark has no trace.}
@@ -83,10 +91,11 @@
 #' order, the row names. One exception: the file is canonical JSON, which
 #' writes a CRLF line end inside a string as LF, so a string holding one
 #' reads back with LF. A value the file has no type for, such as a date
-#' column, a list column or an attribute that holds a function, is refused
-#' by `hr_bench_save()` with an error of class `hr_bench_unsupported` that
-#' names it, and a string that is not valid UTF-8 with class
-#' `hr_canonical_unsupported`, before anything is written.
+#' column, a list column, a factor with a missing level or an attribute
+#' that holds a function, is refused by `hr_bench_save()` with an error of
+#' class `hr_bench_unsupported` that names it, and a string that is not
+#' valid UTF-8 with class `hr_canonical_unsupported`, before anything is
+#' written.
 #'
 #' `hr_bench_save()` writes to a temporary file beside `path` and renames it,
 #' so the path holds the old file or all of the new one. It refuses, with
@@ -175,6 +184,10 @@ bench_file_body <- function(bench) {
   at <- attributes(bench)
   structural <- c("names", "row.names", "class", "trace", "traces")
   others <- setdiff(names(at), structural)
+  reserved <- intersect(others, .hr_bench_reserved_attrs)
+  if (length(reserved)) {
+    bench_unsupported(sprintf("attribute `%s` is one R treats specially", reserved[[1]]))
+  }
   list(
     class = I(as.character(class(bench))),
     attribute_order = I(names(at)),
@@ -218,7 +231,11 @@ bench_column_out <- function(x, where) {
     if (!identical(class(x), "factor") || length(extra)) {
       bench_unsupported(sprintf("%s is a factor with other attributes", where))
     }
-    return(list(type = "factor", levels = I(as.character(levels(x))),
+    lev <- levels(x)
+    if (anyNA(lev) || anyDuplicated(lev)) {
+      bench_unsupported(sprintf("%s is a factor with a missing or repeated level", where))
+    }
+    return(list(type = "factor", levels = I(as.character(lev)),
                 values = I(as.integer(unclass(x)))))
   }
   type <- bench_atomic_type(x)
@@ -343,7 +360,8 @@ bench_from_file <- function(obj, label) {
   for (i in seq_along(entries)) {
     e <- bench_object(entries[[i]], c("name", "value"), sprintf("attributes[[%d]]", i))
     nm <- bench_strings(e[["name"]], sprintf("attributes[[%d]]$name", i), one = TRUE)
-    if (nm %in% c("names", "row.names", "class", "trace", "traces", names(vals))) {
+    if (nm %in% c("names", "row.names", "class", "trace", "traces",
+                  .hr_bench_reserved_attrs, names(vals))) {
       file_refuse(sprintf("`attributes[[%d]]` names `%s`, which it may not hold.", i, nm),
                   "hr_file_invalid")
     }

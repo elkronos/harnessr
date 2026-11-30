@@ -28,6 +28,7 @@
 ".hr_bench_fields","core","value"
 ".hr_bench_format","core","value"
 ".hr_bench_max_bytes","core","value"
+".hr_bench_reserved_attrs","core","value"
 ".hr_bench_version","core","value"
 ".hr_calibration_key_fields","core","value"
 ".hr_calibration_min_errors","core","value"

@@ -331,8 +331,10 @@
   `hr_file_unknown_field`, a newer version with `hr_file_newer`, and a file
   over 256 MB with `hr_file_too_large`. A CRLF line end inside a string
   reads back as LF, as in every canonical file, and a value the file has no
-  type for, such as a date column, is refused before anything is written
-  with `hr_bench_unsupported`. `as_json()` is unchanged. See "Keeping a
+  type for, such as a date column or a factor with a missing level, is
+  refused before anything is written with `hr_bench_unsupported`. Both
+  functions refuse an attribute named `dim`, `dimnames`, `levels` or `tsp`,
+  which R gives a meaning of its own. `as_json()` is unchanged. See "Keeping a
   benchmark" in `vignette("evaluate")`.
 
 * **A saved trace keeps its escalation state.** `hr_effort_log()` reads the
