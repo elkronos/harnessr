@@ -501,7 +501,50 @@ input tokens the provider served from its cache when it served any.
 
 `hr_trace_save()` writes the trace as JSON, the form `as_json()` returns, and
 `hr_replay_client()` reads that file. The file holds every prompt and reply, so
-treat it as you would the documents the run read.
+treat it as you would the documents the run read. It also holds `utc_offset`,
+the offset from UTC of the session that recorded the run, which `as_json()`
+leaves out. The write goes to a temporary file that is then renamed, so an
+interrupted save never leaves half a file.
+
+### Reading a saved trace
+
+`hr_trace_read()` turns the file back into a trace. `print()`,
+`as.data.frame()`, `hr_trace_summary()`, `hr_trace_cost()` and
+`hr_replay_client()` work on it as on the trace of a run in your session:
+
+```{r}
+saved <- hr_trace()
+invisible(hr_call(cl, "What was revenue in 2024?", trace = saved))
+f <- tempfile(fileext = ".json")
+hr_trace_save(saved, f)
+
+back <- hr_trace_read(f)
+class(back)
+hr_trace_summary(back)[, c("calls", "tokens_in", "tokens_out")]
+```
+
+The counters come from the summary the file holds, so they match the live
+trace, and `elapsed_s` matches it to 0.01 seconds. A trace read back is the
+record of a run that has ended. Anything that would record on it, such as
+`hr_call()` or `hr_conversation()`, stops with an error of class
+`gr_trace_readonly` before it sends a request:
+
+```{r}
+tryCatch(hr_call(cl, "And costs?", trace = back),
+         gr_trace_readonly = function(e) "refused")
+```
+
+`hr_trace_save()` can save it again, to mask a copy with
+`hr_options(mask_secrets = TRUE)`; the copy keeps its `run_id`. A file written
+before `utc_offset` was saved has its local steps placed by the offset its
+requests show; with no request, they cannot be placed, and `elapsed_s` is the
+time the requests and local steps measured. `back$tz` says which applies.
+
+Only JSON is read. A trace saved with `saveRDS()` is not, since reading an
+`.rds` file safely needs a reader that rebuilds the trace from plain fields,
+which a later version will add. Until 1.0.0, `print()` and `as.data.frame()`
+keep working on such a trace once you have loaded it with `readRDS()` from a
+file you trust.
 
 ### Who a run is for
 

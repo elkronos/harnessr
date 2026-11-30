@@ -320,6 +320,27 @@
   and every recorded run fixture stay as they were. A file is one field
   longer than before.
 
+* **`hr_trace_read()` reads a saved trace back.** It takes the file
+  `hr_trace_save()` wrote, the JSON text of a trace or an answer, or the
+  parsed list, and returns a trace of class
+  `c("hr_trace_saved", "gr_trace")`. `print()`, `as.data.frame()`,
+  `hr_trace_summary()`, `hr_trace_cost()`, `hr_signals()` and
+  `hr_replay_client()` work on it as on a live trace. The counters come
+  from the file's summary, the governor is read back as an `hr_governor()`,
+  and fields a file lacks are `NULL` or `NA`. `source`, `legacy_version`,
+  `usage_provenance`, `params_kind` and `tz` say where it came from and what
+  the file could not record; see `?hr_trace_read`. Only JSON is read: a
+  trace saved with `saveRDS()` is not, and `print()` and `as.data.frame()`
+  keep working on one you load with `readRDS()` until 1.0.0.
+
+* **A trace read back takes no new requests.** `hr_call()`,
+  `hr_conversation()`, `hr_embed()`, `hr_judge()`, `gr_lapply()`,
+  `hr_signal()` and `hr_effort_event()` refuse it with an error of class
+  `gr_trace_readonly` before they send or record anything, and every
+  function that records into a trace refuses it too. `hr_trace_save()`
+  saves it again, under its `run_id`. Traces made with `hr_trace()` are
+  unaffected.
+
 ## Documentation
 
 * **A diagram of one request.** `vignette("core")` shows the steps of an
