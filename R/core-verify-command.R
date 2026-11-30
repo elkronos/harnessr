@@ -143,7 +143,19 @@
 #' off by default because a program that connects to a database through
 #' such a variable stops working when it is on.
 #' A program that needs one of these variables cannot read it; pass what it
-#' needs another way. `hr_options(command_temp_home = TRUE)` also runs the
+#' needs another way, or name it in `hr_options(command_env_keep =)`.
+#'
+#' `hr_options(command_env_keep =)` turns the rule around: the program sees
+#' only the variables the list keeps, and every other one is hidden for the
+#' call and put back after it. Each entry is a regular expression matched
+#' against the whole name, such as `"PATH"` or `"LC_.*"`, with regard to case
+#' except on Windows. A kept variable that a name ending above,
+#' `command_hide_env` or `command_hide_url_credentials` would hide is shown.
+#' A provider variable, or one that holds an `api_headers` value or the
+#' `harnessr.api_key` key, is shown only when an entry is its name itself.
+#' [hr_options()] gives a starting list.
+#'
+#' `hr_options(command_temp_home = TRUE)` also runs the
 #' program with `HOME` (and `USERPROFILE` on Windows) set to an empty folder
 #' made for the call and removed after it, so it does not read your
 #' configuration files and stored logins.
@@ -158,9 +170,10 @@
 #'
 #' With `hr_options(mask_secrets = TRUE)` the `stdout` and `stderr` kept in
 #' the result have key-shaped strings replaced with `<masked>`, and the step
-#' records how many in the trace as `masked`. The values of the hidden
-#' variables are masked as well. The hash of the output is taken before
-#' masking. The masked output is what the step passes on in `$check`, so a
+#' records how many in the trace as `masked`. The values of the variables
+#' hidden as credentials are masked as well; a variable hidden only because
+#' `command_env_keep` does not keep it, such as `HOME`, is not. The hash of
+#' the output is taken before masking. The masked output is what the step passes on in `$check`, so a
 #' later step that builds a prompt from it sends the masked text.
 #' [hr_options()] lists the shapes masked. Masking matches whole values and
 #' known shapes, so it misses a key the program encodes or splits. Neither
@@ -318,14 +331,19 @@ command_exec <- function(name, argv, parse, timeout, wd) {
   on.exit(unlink(c(out, err)), add = TRUE)
   started <- proc.time()[["elapsed"]]
   hidden <- command_hidden_env()
+  # Only the credentials among them are masked; a variable the keep list
+  # hides, such as HOME, is no secret, and masking its value would blank
+  # ordinary paths in the output.
+  secrets <- unname(hidden[attr(hidden, "secret")])
+  hidden <- c(hidden)
   mask <- isTRUE(hr_options("mask_secrets"))
   result <- function(status, exit, stdout = "", stderr = "", counts = NULL) {
     # The hash is of what the program printed, before any masking.
     hash <- hr_hash(stdout)
     masked <- NULL
     if (mask) {
-      m_out <- mask_secrets(stdout, values = hidden)
-      m_err <- mask_secrets(stderr, values = hidden)
+      m_out <- mask_secrets(stdout, values = secrets)
+      m_err <- mask_secrets(stderr, values = secrets)
       stdout <- m_out$text
       stderr <- m_err$text
       masked <- m_out$n + m_err$n
@@ -359,15 +377,18 @@ command_exec <- function(name, argv, parse, timeout, wd) {
   if (isTRUE(hr_options("command_temp_home"))) {
     home <- tempfile("hr-cmd-home-")
     dir.create(home)
-    vars <- c("HOME", if (.Platform$OS.type == "windows") "USERPROFILE")
+    vars <- command_home_vars()
     before <- Sys.getenv(vars, unset = NA, names = TRUE)
     do.call(Sys.setenv, as.list(stats::setNames(rep(home, length(vars)), vars)))
+    # Run before the hidden variables are put back (after = FALSE): when the
+    # keep list hid HOME, `before` has it unset, and putting HOME back first
+    # would have it unset again here.
     on.exit({
       set <- before[!is.na(before)]
       if (length(set)) do.call(Sys.setenv, as.list(set))
       if (any(is.na(before))) Sys.unsetenv(names(before)[is.na(before)])
       unlink(home, recursive = TRUE)
-    }, add = TRUE)
+    }, add = TRUE, after = FALSE)
   }
   timed_out <- FALSE
   # system2() quotes the program itself; the arguments are quoted here, as
@@ -398,22 +419,35 @@ command_exec <- function(name, argv, parse, timeout, wd) {
 }
 
 #' The environment variables a command is not shown, as a named character
-#' vector of their values: those whose name matches
+#' vector of their values. A variable is a credential when its name matches
 #' .hr_command_hidden_patterns or the patterns of
-#' hr_options("command_hide_env"), those named in .hr_command_hidden_names,
-#' those whose value is one of hr_options("api_headers"), or the key set
-#' with options(harnessr.api_key), and at least .hr_command_header_min bytes
-#' long, and, under hr_options(command_hide_url_credentials = TRUE), those
-#' whose value matches .hr_command_url_credentials.
+#' hr_options("command_hide_env"), when it is named in
+#' .hr_command_hidden_names, when its value is one of hr_options("api_headers")
+#' or the key set with options(harnessr.api_key) and at least
+#' .hr_command_header_min bytes long, or, under
+#' hr_options(command_hide_url_credentials = TRUE), when its value matches
+#' .hr_command_url_credentials. With hr_options("command_env_keep") NULL the
+#' credentials are hidden. With a keep list, every variable it does not keep
+#' is hidden, and a kept variable is still hidden when it is one of
+#' harnessr's own (a provider name or a key value) and the list does not
+#' name it exactly. The attribute "secret" says which of the hidden values
+#' are credentials: only those are masked in the program's output.
+#' `windows` sets the case rule of the keep list: names are matched with
+#' regard to case, except on Windows, where variable names ignore case.
 #' @noRd
-command_hidden_env <- function() {
+command_hidden_env <- function(windows = .Platform$OS.type == "windows") {
   env <- Sys.getenv()
   env <- stats::setNames(as.character(env), names(env))
-  if (!length(env)) return(character(0))
+  if (!length(env)) return(structure(character(0), secret = logical(0)))
   nm <- names(env)
   pats <- c(.hr_command_hidden_patterns, as.character(hr_options("command_hide_env")))
-  hit <- nm %in% .hr_command_hidden_names
-  for (p in pats) hit <- hit | grepl(p, nm, ignore.case = TRUE, perl = TRUE)
+  by_pattern <- rep(FALSE, length(nm))
+  for (p in pats) by_pattern <- by_pattern | grepl(p, nm, ignore.case = TRUE, perl = TRUE)
+  if (isTRUE(hr_options("command_hide_url_credentials"))) {
+    by_pattern <- by_pattern |
+      grepl(.hr_command_url_credentials, env, perl = TRUE, useBytes = TRUE)
+  }
+  own <- nm %in% .hr_command_hidden_names
   headers <- unlist(hr_options("api_headers") %||% list(), use.names = FALSE)
   # The key harnessr sends, set from a variable of any name; OPENAI_API_KEY
   # is hidden by its name above.
@@ -424,11 +458,37 @@ command_hidden_env <- function() {
   # and a variable that happens to hold it stays visible. Counted in bytes:
   # a value that is not valid UTF-8 has no count in characters.
   values <- values[!is.na(values) & nchar(values, type = "bytes") >= .hr_command_header_min]
-  if (length(values)) hit <- hit | (env %in% values & nzchar(env))
-  if (isTRUE(hr_options("command_hide_url_credentials"))) {
-    hit <- hit | grepl(.hr_command_url_credentials, env, perl = TRUE, useBytes = TRUE)
+  if (length(values)) own <- own | (env %in% values & nzchar(env))
+  secret <- own | by_pattern
+  keep <- hr_options("command_env_keep")
+  hit <- if (is.null(keep)) {
+    secret
+  } else {
+    kept <- command_env_kept(nm, keep, windows)
+    exact <- if (windows) toupper(nm) %in% toupper(keep) else nm %in% keep
+    !kept | (own & !exact)
   }
-  env[hit]
+  structure(env[hit], secret = secret[hit])
+}
+
+#' The variables command_temp_home points at the empty folder: HOME, and
+#' USERPROFILE as well on Windows, where programs look there for the user's
+#' folder.
+#' @noRd
+command_home_vars <- function(windows = .Platform$OS.type == "windows") {
+  c("HOME", if (windows) "USERPROFILE")
+}
+
+#' Which variable names a keep list keeps: each entry is a Perl regular
+#' expression matched against the whole name, as if it began with ^ and
+#' ended with $, with regard to case except on Windows.
+#' @noRd
+command_env_kept <- function(nm, keep, windows = .Platform$OS.type == "windows") {
+  kept <- rep(FALSE, length(nm))
+  for (k in keep) {
+    kept <- kept | grepl(paste0("^(?:", k, ")$"), nm, perl = TRUE, ignore.case = windows)
+  }
+  kept
 }
 
 #' A file's text, or "" when it is missing; a nul byte is dropped.

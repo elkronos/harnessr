@@ -286,7 +286,9 @@
   `_PASSWD` and `_CREDENTIAL` or `_CREDENTIALS`**, in any case, so
   `STRIPE_SECRET_KEY`, `DB_PASSWD` and `AWS_CREDENTIALS` no longer reach the
   program. This changes what a command sees: a program that read one of
-  them finds it empty.
+  them finds it empty. To let a program see one again, name it in
+  `hr_options(command_env_keep =)`, which also hides every variable the
+  list does not keep (see below).
 
 * **`hr_options()` gains `command_hide_env` and `command_temp_home`.**
   `command_hide_env` adds regular expressions matched against variable
@@ -295,6 +297,16 @@
   call, so it does not read your configuration files or stored logins. Both
   are off by default. See "Credentials and the program" in
   `vignette("core")`.
+
+* **`hr_options()` gains `command_env_keep`**, `NULL` by default. Given a
+  character vector, a command step shows the program only the variables it
+  keeps and hides every other one for the call, putting them back after
+  it. Each entry is a regular expression matched against the whole name,
+  with regard to case except on Windows. A kept variable that a name
+  pattern would hide is shown; a provider variable, or one holding an
+  `api_headers` value or the `harnessr.api_key` key, needs its exact name in
+  the list. `?hr_options` gives a starting list. Under `mask_secrets` only
+  the values of variables hidden as credentials are masked.
 
 * **`hr_options()` gains `command_hide_url_credentials`**, off by default.
   Turned on, a command step also hides a variable whose value is a URL with

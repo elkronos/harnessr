@@ -65,9 +65,11 @@ gr_defaults <- list(
   # (messages, info) returns a smaller prompt to send once more.
   on_overflow         = "error",
   # Credentials and command steps (see hr_step_command()): more variable-name
-  # patterns to hide from the program, a temporary HOME for it, and masking
-  # of key-shaped strings in stored and printed copies.
+  # patterns to hide from the program, the only variables it may see (NULL:
+  # all but the hidden ones), a temporary HOME for it, URLs with a password,
+  # and masking of key-shaped strings in stored and printed copies.
   command_hide_env    = character(0),
+  command_env_keep    = NULL,
   command_temp_home   = FALSE,
   command_hide_url_credentials = FALSE,
   mask_secrets        = FALSE,
@@ -100,8 +102,8 @@ gr_defaults <- list(
 .gr_late_options <- c("auto_max_tokens", "auto_room_share", "reasoning_floor",
                       "output_reserve_share", "near_verbatim_sim", "near_verbatim_sim_short",
                       "near_verbatim_short_chars", "price_max_age_days", "reserve_calls",
-                      "reserve_usd", "on_overflow", "command_hide_env", "command_temp_home",
-                      "command_hide_url_credentials", "mask_secrets")
+                      "reserve_usd", "on_overflow", "command_hide_env", "command_env_keep",
+                      "command_temp_home", "command_hide_url_credentials", "mask_secrets")
 
 #' The options among `names` that are not their default, as a named list.
 #' Empty at the defaults, so a key built with it is the key built without it.
@@ -224,6 +226,10 @@ nondefault_options <- function(names = .gr_late_options) {
                            evidence = list(status = "untested", source = paste0(
                              "None beyond the built-in list; the names your programs see are ",
                              "yours to add."))),
+  command_env_keep  = list(kind = "switch",
+                           evidence = list(status = "untested", source = paste0(
+                             "NULL, so a program sees what it saw before; the names it needs ",
+                             "are yours to list."))),
   command_temp_home = list(kind = "switch",
                            evidence = list(status = "untested", source = paste0(
                              "Off, so a program finds the files it found before; a choice, ",
@@ -272,6 +278,21 @@ check_option <- function(name, value) {
       gr_abort(paste0("hr_options(command_hide_env = ) must be a character vector of regular ",
                       "expressions matched against variable names, or NULL for none."),
                class = "gr_bad_option")
+    }
+    return(unname(value))
+  }
+  if (identical(name, "command_env_keep")) {
+    if (is.null(value)) return(NULL)
+    compiles <- function(p) {
+      !inherits(tryCatch(suppressWarnings(grepl(paste0("^(?:", p, ")$"), "", perl = TRUE)),
+                         error = function(e) e), "error")
+    }
+    ok <- is.character(value) && length(value) > 0L && !anyNA(value) && all(nzchar(value)) &&
+      all(vapply(value, compiles, logical(1)))
+    if (!ok) {
+      gr_abort(paste0("hr_options(command_env_keep = ) must be a character vector of variable ",
+                      "names or regular expressions, at least one, or NULL to keep every ",
+                      "variable that is not hidden."), class = "gr_bad_option")
     }
     return(unname(value))
   }
@@ -512,6 +533,25 @@ check_option <- function(name, value) {
 #'     Hiding and masking are not a security boundary, and a check that
 #'     loads model code in the process that reports its result is advisory
 #'     against a deliberate forger. Untested: a choice.}
+#'   \item{`command_env_keep` (NULL)}{The only variables the programs
+#'     [hr_step_command()] runs may see. `NULL` keeps every variable that is
+#'     not hidden. A character vector hides every variable it does not keep,
+#'     for the call, and puts them back after it. Each entry is a Perl
+#'     regular expression matched against the whole name, as if it began
+#'     with `^` and ended with `$`, so `"PATH"` keeps `PATH` alone and
+#'     `"LC_.*"` keeps every `LC_` variable. Names are matched with regard to
+#'     case, except on Windows, where variable names ignore case. A kept
+#'     variable that a name pattern, `command_hide_env` or
+#'     `command_hide_url_credentials` would hide is shown, so naming
+#'     `STRIPE_SECRET_KEY` here lets a program read it. A provider variable,
+#'     such as `OPENAI_API_KEY`, and a variable that holds one of the
+#'     `api_headers` values or the `harnessr.api_key` key stay hidden unless
+#'     an entry is the name itself: `".*"` does not show them, and
+#'     `"OPENAI_API_KEY"` does. A starting list is `c("PATH", "R_HOME",
+#'     "R_LIBS.*", "LANG", "LC_.*", "TMPDIR", "TEMP", "TMP", "SystemRoot")`;
+#'     R finds a user library through `HOME` or `R_LIBS_USER`, so keep one of
+#'     them for a program that loads packages from there. An empty vector is
+#'     refused. Untested: a choice.}
 #'   \item{`command_temp_home` (FALSE)}{Whether [hr_step_command()] runs its
 #'     program with `HOME` (and `USERPROFILE` on Windows) set to an empty
 #'     folder made for the call, so it does not read your configuration files
@@ -598,8 +638,8 @@ check_option <- function(name, value) {
 #' The settings listed last above were constants in the code until they were
 #' options; each keeps the constant's value. A trace records them, and
 #' `price_max_age_days`, `reserve_calls`, `reserve_usd`, `on_overflow`,
-#' `command_hide_env`, `command_temp_home`, `command_hide_url_credentials`
-#' and `mask_secrets`, (in its
+#' `command_hide_env`, `command_env_keep`, `command_temp_home`,
+#' `command_hide_url_credentials` and `mask_secrets`, (in its
 #' options snapshot) only when one is not its default, so a trace
 #' made at the defaults reads as it did before they existed. A function given
 #' as `on_overflow` is recorded as `"<function>"`. Each tuning setting's entry
@@ -607,7 +647,7 @@ check_option <- function(name, value) {
 #' `request_timeout`, `safety_margin`, `min_output_tokens`, `workers`,
 #' `price_max_age_days` and the settings listed last) says where its default
 #' came from, as do those of `allow_unpriced`, the reserves, `on_overflow`
-#' and the four credential settings;
+#' and the five credential settings;
 #' "untested" means no measurement backs the value. The other entries are
 #' switches, limits and names, which are choices rather than tuned values.
 #'

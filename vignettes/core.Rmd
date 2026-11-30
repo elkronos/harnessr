@@ -788,6 +788,29 @@ looks in `~` for configuration or logins finds nothing. It still runs with your
 permissions and can read the files under your real home, and any other file you
 can read, by their full path.
 
+`hr_options(command_env_keep =)` turns the rule around: the program sees only
+the variables you keep, and every other one is unset for the call and put
+back after it. Each entry is a regular expression matched against the whole
+name, with regard to case except on Windows, so `"PATH"` keeps `PATH` alone
+and `"LC_.*"` keeps every `LC_` variable. A good start is `PATH`, `R_HOME`,
+`R_LIBS.*`, `LANG`, `LC_.*`, `TMPDIR`, `TEMP`, `TMP` and `SystemRoot`. R finds
+a user library through `HOME` or `R_LIBS_USER`, so keep one of them when the
+program loads packages from there:
+
+```{r}
+prev <- hr_options(command_env_keep = c("PATH", "R_HOME", "R_LIBS.*", "LANG",
+                                        "LC_.*", "TMPDIR", "TEMP", "TMP",
+                                        "SystemRoot", "HOME", "DEMO_REGION"))
+show_env(list(), list())$check$stdout
+hr_options(prev)
+```
+
+A kept name that would be hidden as a credential is shown, so listing
+`DEMO_SERVICE_TOKEN` there lets the program read it. A provider variable such
+as `OPENAI_API_KEY`, or one holding your `api_headers` value or
+`harnessr.api_key` key, needs its exact name in the list: `".*"` does not
+show it.
+
 Output can still echo a key that a program read from a file, and an HTTP error
 body can echo the key that was sent. `hr_options(mask_secrets = TRUE)` replaces
 key-shaped strings with `<masked>` in the output a command step keeps, in the

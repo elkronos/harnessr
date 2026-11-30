@@ -163,6 +163,24 @@ pattern for it.
 Hiding and masking are not a security boundary, and a check that
 loads model code in the process that reports its result is advisory
 against a deliberate forger. Untested: a choice.}
+\item{\code{command_env_keep} (NULL)}{The only variables the programs
+\code{\link[=hr_step_command]{hr_step_command()}} runs may see. \code{NULL} keeps every variable that is
+not hidden. A character vector hides every variable it does not keep,
+for the call, and puts them back after it. Each entry is a Perl
+regular expression matched against the whole name, as if it began
+with \code{^} and ended with \code{$}, so \code{"PATH"} keeps \code{PATH} alone and
+\code{"LC_.*"} keeps every \code{LC_} variable. Names are matched with regard to
+case, except on Windows, where variable names ignore case. A kept
+variable that a name pattern, \code{command_hide_env} or
+\code{command_hide_url_credentials} would hide is shown, so naming
+\code{STRIPE_SECRET_KEY} here lets a program read it. A provider variable,
+such as \code{OPENAI_API_KEY}, and a variable that holds one of the
+\code{api_headers} values or the \code{harnessr.api_key} key stay hidden unless
+an entry is the name itself: \code{".*"} does not show them, and
+\code{"OPENAI_API_KEY"} does. A starting list is \code{c("PATH", "R_HOME", "R_LIBS.*", "LANG", "LC_.*", "TMPDIR", "TEMP", "TMP", "SystemRoot")};
+R finds a user library through \code{HOME} or \code{R_LIBS_USER}, so keep one of
+them for a program that loads packages from there. An empty vector is
+refused. Untested: a choice.}
 \item{\code{command_temp_home} (FALSE)}{Whether \code{\link[=hr_step_command]{hr_step_command()}} runs its
 program with \code{HOME} (and \code{USERPROFILE} on Windows) set to an empty
 folder made for the call, so it does not read your configuration files
@@ -251,8 +269,8 @@ than the default joins the store key of \code{\link[=gr_read_many]{gr_read_many(
 The settings listed last above were constants in the code until they were
 options; each keeps the constant's value. A trace records them, and
 \code{price_max_age_days}, \code{reserve_calls}, \code{reserve_usd}, \code{on_overflow},
-\code{command_hide_env}, \code{command_temp_home}, \code{command_hide_url_credentials}
-and \code{mask_secrets}, (in its
+\code{command_hide_env}, \code{command_env_keep}, \code{command_temp_home},
+\code{command_hide_url_credentials} and \code{mask_secrets}, (in its
 options snapshot) only when one is not its default, so a trace
 made at the defaults reads as it did before they existed. A function given
 as \code{on_overflow} is recorded as \code{"<function>"}. Each tuning setting's entry
@@ -260,7 +278,7 @@ above (\code{temperature}, \code{max_retries}, \code{retry_pause_base},
 \code{request_timeout}, \code{safety_margin}, \code{min_output_tokens}, \code{workers},
 \code{price_max_age_days} and the settings listed last) says where its default
 came from, as do those of \code{allow_unpriced}, the reserves, \code{on_overflow}
-and the four credential settings;
+and the five credential settings;
 "untested" means no measurement backs the value. The other entries are
 switches, limits and names, which are choices rather than tuned values.
 }

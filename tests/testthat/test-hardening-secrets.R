@@ -256,3 +256,167 @@ test_that("masking changes no cache or replay key", {
   rp <- hr_replay_client(f)
   expect_identical(hr_call(rp, sprintf("token %s", key))$text, "an answer")
 })
+
+# --- command_env_keep: the program sees only the variables kept ---------------
+
+# A step that prints the name of every variable the program sees, one a line.
+sec_names_step <- function() {
+  hr_step_command("names", c(sec_rscript, "-e", "cat(names(Sys.getenv()), sep = '\\n')"))
+}
+
+test_that("with command_env_keep only the kept variables reach the program", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  vars <- c(HRT_KEEP_A = "kept-a", HRT_DROP_B = "dropped-b", HRT_KEEP_X_TOKEN = "kept-token",
+            HRT_KEEPER = "not-whole-name")
+  withr::local_envvar(vars)
+  keep <- c("PATH", "R_HOME", "HRT_KEEP_.*")
+  hr_options(command_env_keep = keep)
+  seen <- sec_seen(sec_env_step(c(names(vars), "HOME"))(list(), list()))
+  expect_identical(unname(seen["HRT_KEEP_A"]), "kept-a")
+  # A kept name a pattern would hide is shown.
+  expect_identical(unname(seen["HRT_KEEP_X_TOKEN"]), "kept-token")
+  # The rest are hidden: an entry matches the whole name, and R does not
+  # set HOME itself.
+  expect_identical(unname(seen[c("HRT_DROP_B", "HRT_KEEPER", "HOME")]), c("", "", ""))
+  # From inside an R program: no variable of this session that the list does
+  # not keep, except the ones R's own start-up sets.
+  child <- strsplit(sec_names_step()(list(), list())$check$stdout, "\n", fixed = TRUE)[[1]]
+  parent <- names(Sys.getenv())
+  leaked <- setdiff(intersect(child, parent), parent[harnessr:::command_env_kept(parent, keep)])
+  expect_false(any(c(names(vars)[c(2, 4)], "HOME") %in% leaked))
+  expect_true(all(grepl("^(R_|_R_)", leaked) |
+                    leaked %in% c("EDITOR", "LD_LIBRARY_PATH", "LN_S", "MAKE", "PAGER", "PWD",
+                                  "SED", "SHLVL", "TAR", "DYLD_FALLBACK_LIBRARY_PATH",
+                                  "R_SESSION_TMPDIR")), info = paste(leaked, collapse = " "))
+  expect_identical(Sys.getenv("HRT_DROP_B"), "dropped-b")
+})
+
+test_that("with command_env_keep a program without R's start-up sees exactly the kept names", {
+  # env(1) prints the environment it was given; Windows has no such
+  # program, so this part runs on Unix-alikes only.
+  skip_on_os("windows")
+  env_prog <- Sys.which("env")
+  skip_if(!nzchar(env_prog), "no env program")
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  withr::local_envvar(c(HRT_KEEP_A = "kept-a", HRT_DROP_B = "dropped-b"))
+  hr_options(command_env_keep = c("PATH", "HRT_KEEP_.*"))
+  out <- hr_step_command("env", unname(env_prog))(list(), list())$check
+  got <- sub("=.*$", "", strsplit(out$stdout, "\n", fixed = TRUE)[[1]])
+  # The shell that starts the program adds PWD, SHLVL and `_`.
+  expect_setequal(setdiff(got, c("PWD", "SHLVL", "_", "OLDPWD")), c("PATH", "HRT_KEEP_A"))
+})
+
+test_that("a provider variable or a key value is shown only when kept by its exact name", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  withr::local_envvar(c(OPENAI_API_KEY = "sk-not-real-made-up", HRT_GATEWAY = "gateway-made-up-1",
+                        HRT_X_TOKEN = "made-up-token", HRT_PLAIN = "plain"))
+  hr_options(api_headers = c("api-key" = "gateway-made-up-1"))
+  step <- sec_env_step(c("OPENAI_API_KEY", "HRT_GATEWAY", "HRT_X_TOKEN", "HRT_PLAIN"))
+  hr_options(command_env_keep = ".*")
+  expect_identical(unname(sec_seen(step(list(), list()))),
+                   c("", "", "made-up-token", "plain"))
+  hr_options(command_env_keep = c(".*", "OPENAI_API_KEY", "HRT_GATEWAY"))
+  expect_identical(unname(sec_seen(step(list(), list()))),
+                   c("sk-not-real-made-up", "gateway-made-up-1", "made-up-token", "plain"))
+  # A pattern that happens to match the name is not its exact name.
+  hr_options(command_env_keep = c(".*", "OPENAI_API_KE[Y]", "HRT_GATEWA."))
+  expect_identical(unname(sec_seen(step(list(), list())))[1:2], c("", ""))
+})
+
+test_that("the keep list ignores case on Windows only", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  nm <- c("HRT_KEEP_A", "hrt_keep_b", "Path")
+  kept <- harnessr:::command_env_kept
+  expect_identical(kept(nm, c("HRT_KEEP_.*", "PATH"), windows = FALSE), c(TRUE, FALSE, FALSE))
+  expect_identical(kept(nm, c("HRT_KEEP_.*", "PATH"), windows = TRUE), c(TRUE, TRUE, TRUE))
+  # The exact-name rule for a provider variable follows the same case rule.
+  withr::local_envvar(c(OPENAI_API_KEY = "sk-not-real-made-up", HRT_PLAIN = "plain"))
+  hr_options(command_env_keep = c("openai_api_key", "hrt_plain"))
+  unix <- harnessr:::command_hidden_env(windows = FALSE)
+  win <- harnessr:::command_hidden_env(windows = TRUE)
+  expect_true(all(c("OPENAI_API_KEY", "HRT_PLAIN") %in% names(unix)))
+  expect_false(any(c("OPENAI_API_KEY", "HRT_PLAIN") %in% names(win)))
+  # Only the credentials among the hidden variables are marked secret.
+  expect_identical(unname(attr(unix, "secret")[names(unix) == "OPENAI_API_KEY"]), TRUE)
+  expect_identical(unname(attr(unix, "secret")[names(unix) == "HRT_PLAIN"]), FALSE)
+  # command_temp_home points USERPROFILE at the folder too on Windows.
+  expect_identical(harnessr:::command_home_vars(windows = TRUE), c("HOME", "USERPROFILE"))
+  expect_identical(harnessr:::command_home_vars(windows = FALSE), "HOME")
+})
+
+test_that("command_temp_home sets USERPROFILE on Windows and puts it back", {
+  # Runs only where USERPROFILE is a real setting; no CI runner of this
+  # package is Windows, so the Windows case rule is also tested above with
+  # windows = TRUE.
+  skip_on_os(c("mac", "linux", "solaris"))
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  before <- Sys.getenv("USERPROFILE")
+  hr_options(command_temp_home = TRUE)
+  out <- hr_step_command("up", c(sec_rscript, "-e", "cat(Sys.getenv('USERPROFILE'))"))(
+    list(), list())$check$stdout
+  expect_false(identical(out, before))
+  expect_identical(Sys.getenv("USERPROFILE"), before)
+})
+
+test_that("every hidden variable is put back after a run, a timeout and an error", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  withr::local_envvar(c(HRT_KEEP_A = "kept-a", HRT_DROP_B = "dropped-b",
+                        STRIPE_SECRET_KEY = "made-up-stripe-key"))
+  run <- function(code, timeout = 60) {
+    hr_step_command("r", c(sec_rscript, "-e", code), timeout = timeout)(list(), list())$check
+  }
+  for (keep in list(NULL, c("PATH", "R_HOME", "HRT_KEEP_.*"))) {
+    hr_options(command_env_keep = keep, command_temp_home = !is.null(keep))
+    info <- if (is.null(keep)) "default" else "keep list"
+    env0 <- Sys.getenv()
+    expect_identical(run("cat('ok')")$status, "passed", info = info)
+    expect_identical(Sys.getenv(), env0, info = info)
+    # A program that fails, or stops with an error.
+    expect_identical(run("quit(status = 3)")$status, "failed", info = info)
+    expect_identical(run("stop('made-up failure')")$status, "failed", info = info)
+    expect_identical(Sys.getenv(), env0, info = info)
+    # A program stopped at its time limit.
+    expect_identical(run("Sys.sleep(30)", timeout = 1)$status, "timeout", info = info)
+    expect_identical(Sys.getenv(), env0, info = info)
+    # An error in R while the variables are hidden.
+    during <- NULL
+    with_mocked_bindings(
+      expect_error(run("cat('ok')"), "made-up read failure", info = info),
+      command_read = function(path) {
+        during <<- Sys.getenv(c("STRIPE_SECRET_KEY", "HRT_DROP_B"))
+        stop("made-up read failure")
+      }, .package = "harnessr")
+    expect_identical(unname(during[1]), "", info = info)
+    expect_identical(unname(during[2]), if (is.null(keep)) "dropped-b" else "", info = info)
+    expect_identical(Sys.getenv(), env0, info = info)
+  }
+})
+
+test_that("under a keep list only credentials are masked in the output", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  withr::local_envvar(c(HRT_DIR = "/made/up/folder/path", HRT_SVC_TOKEN = "made-up-token-value"))
+  hr_options(command_env_keep = c("PATH", "R_HOME"), mask_secrets = TRUE)
+  out <- hr_step_command("p", c(sec_rscript, "-e",
+    "cat('/made/up/folder/path', 'made-up-token-value')"))(list(), list())$check
+  expect_identical(out$stdout, "/made/up/folder/path <masked>")
+})
+
+test_that("command_env_keep is checked when it is set", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  expect_null(hr_options("command_env_keep"))
+  hr_options(command_env_keep = c(a = "PATH", b = "LC_.*"))
+  expect_identical(hr_options("command_env_keep"), c("PATH", "LC_.*"))
+  hr_options(command_env_keep = NULL)
+  expect_null(hr_options("command_env_keep"))
+  for (bad in list(character(0), NA_character_, "", "(", 1, TRUE)) {
+    expect_error(hr_options(command_env_keep = bad), class = "gr_bad_option")
+  }
+})

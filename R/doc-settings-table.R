@@ -339,6 +339,7 @@
   options.reserve_calls = "runs#set-limits", options.reserve_usd = "runs#set-limits",
   options.on_overflow = "context#set-overflow",
   options.command_hide_env = "core#set-credentials",
+  options.command_env_keep = "core#set-credentials",
   options.command_temp_home = "core#set-credentials",
   options.command_hide_url_credentials = "core#set-credentials",
   options.mask_secrets = "core#set-credentials",

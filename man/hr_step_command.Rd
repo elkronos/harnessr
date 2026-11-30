@@ -126,7 +126,19 @@ variable whose value is a URL with a user and a password, such as
 off by default because a program that connects to a database through
 such a variable stops working when it is on.
 A program that needs one of these variables cannot read it; pass what it
-needs another way. \code{hr_options(command_temp_home = TRUE)} also runs the
+needs another way, or name it in \code{hr_options(command_env_keep =)}.
+
+\code{hr_options(command_env_keep =)} turns the rule around: the program sees
+only the variables the list keeps, and every other one is hidden for the
+call and put back after it. Each entry is a regular expression matched
+against the whole name, such as \code{"PATH"} or \code{"LC_.*"}, with regard to case
+except on Windows. A kept variable that a name ending above,
+\code{command_hide_env} or \code{command_hide_url_credentials} would hide is shown.
+A provider variable, or one that holds an \code{api_headers} value or the
+\code{harnessr.api_key} key, is shown only when an entry is its name itself.
+\code{\link[=hr_options]{hr_options()}} gives a starting list.
+
+\code{hr_options(command_temp_home = TRUE)} also runs the
 program with \code{HOME} (and \code{USERPROFILE} on Windows) set to an empty folder
 made for the call and removed after it, so it does not read your
 configuration files and stored logins.
@@ -141,9 +153,10 @@ by their full path.
 
 With \code{hr_options(mask_secrets = TRUE)} the \code{stdout} and \code{stderr} kept in
 the result have key-shaped strings replaced with \verb{<masked>}, and the step
-records how many in the trace as \code{masked}. The values of the hidden
-variables are masked as well. The hash of the output is taken before
-masking. The masked output is what the step passes on in \verb{$check}, so a
+records how many in the trace as \code{masked}. The values of the variables
+hidden as credentials are masked as well; a variable hidden only because
+\code{command_env_keep} does not keep it, such as \code{HOME}, is not. The hash of
+the output is taken before masking. The masked output is what the step passes on in \verb{$check}, so a
 later step that builds a prompt from it sends the masked text.
 \code{\link[=hr_options]{hr_options()}} lists the shapes masked. Masking matches whole values and
 known shapes, so it misses a key the program encodes or splits. Neither
