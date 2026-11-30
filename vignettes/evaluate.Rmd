@@ -29,12 +29,13 @@ does to one document, and its output is descriptive only.
 The sections follow the order of the work: a reference set and its splits, the
 arms to compare and the rule that scores them, a benchmark held to one spending
 limit, the report and how to read it, planning the size of a comparison before
-you run it, judges and their rubrics, baselines that use no model, drift, and
-the signals the package records about its own work. The statistics functions
-underneath come last. Measuring a screener against people, several reviewers and agreement
-between extraction tables belong to a review, so `vignette("review")` covers
-them. `vignette("compare")` puts these functions to work on worked comparisons
-of readers, segmenters, settings, screening and judges.
+you run it, judges and their rubrics, baselines that use no model, keeping a
+benchmark in a file, drift, and the signals the package records about its own
+work. The statistics functions underneath come last. Measuring a screener
+against people, several reviewers and agreement between extraction tables
+belong to a review, so `vignette("review")` covers them. `vignette("compare")`
+puts these functions to work on worked comparisons of readers, segmenters,
+settings, screening and judges.
 
 ## Setting up
 
@@ -1158,6 +1159,31 @@ ranked
 `gr_stop_test()` takes this result, or any screening order, and says when
 prioritised screening may stop; `vignette("review")` covers it.
 
+## Keeping a benchmark
+
+A benchmark holds more than its rows: the type of each column, the arms and
+their hashes, the reference hash, the seed, and every run's trace.
+`as_json()` writes the rows only. `hr_bench_save()` writes all of it to one
+JSON file, and `hr_bench_read()` reads the file back as an `hr_bench` that
+`hr_report()`, `hr_signals()`, `hr_effort_check()` and `hr_drift_check()`
+take as they take the original:
+
+```{r}
+kept <- tempfile(fileext = ".json")
+hr_bench_save(bench, kept)
+back <- hr_bench_read(kept)
+identical(attr(back, "arms"), attr(bench, "arms"))
+identical(back$usd, bench$usd)
+class(attr(back, "traces")[[1]])
+```
+
+Each column comes back with its type and its `NA`s, `param.` columns
+included. The traces come back as `hr_trace_read()` reads a saved trace, as
+records that take no new requests. The reader parses JSON and refuses an
+`.rds` file, so opening a benchmark file someone sent you runs none of its
+content. `?hr_bench_save` and "Files harnessr writes" in `vignette("runs")`
+give the format.
+
 ## Drift
 
 A provider can change a model behind the same name. `hr_drift_check()` reruns
@@ -1193,7 +1219,9 @@ losses and gains that cancel in accuracy.
 Here (a) finds the two lost items: a change of -0.333 with an interval that
 lies wholly beyond the alert of 0.1. Test (b) does not reject, since with three
 clusters its one-sided bound reaches 0. The live rerun is in `drift$live`, an
-`hr_bench` you can report or keep as the next frozen sample.
+`hr_bench` you can report, or save with `hr_bench_save()` as the next frozen
+sample. A frozen benchmark read back with `hr_bench_read()` gives the same
+check as the one in your session.
 
 `hr_drift_check()` refuses fewer than 5 frozen runs, a changed arm, another
 reference or scorer, and a live rerun answered from a cache or a recording.

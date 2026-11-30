@@ -101,6 +101,9 @@ mean over runs within each item and then over items, leaving out items
 with no label; the dev split's accuracy, when there is one, is shown apart
 in its own column. It adds failures and cost, with the month of the prices
 or the models that have none, and is descriptive only: no interval.
+To keep a benchmark, traces included, for a later report or as the frozen
+sample of a drift check, save it with \code{\link[=hr_bench_save]{hr_bench_save()}} and read it back
+with \code{\link[=hr_bench_read]{hr_bench_read()}}.
 }
 \description{
 Runs every arm on every item of the chosen split(s) of \code{reference}, \code{runs}
@@ -194,7 +197,8 @@ bench
 head(bench[, c("item", "run", "correct", "failure_kind", "draw_index")])
 }
 \seealso{
-\code{\link[=hr_arm]{hr_arm()}}, \code{\link[=hr_reference]{hr_reference()}}, \code{\link[=hr_scorer]{hr_scorer()}}, \code{\link[=hr_governor]{hr_governor()}}
+\code{\link[=hr_arm]{hr_arm()}}, \code{\link[=hr_reference]{hr_reference()}}, \code{\link[=hr_scorer]{hr_scorer()}}, \code{\link[=hr_governor]{hr_governor()}},
+\code{\link[=hr_bench_save]{hr_bench_save()}}
 
 Other harness: 
 \code{\link{gr_arm}()},

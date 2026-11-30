@@ -108,7 +108,8 @@
 #' both tests are left `NA`.
 #'
 #' @param frozen An `hr_bench` from [hr_benchmark()] holding at least 5 runs
-#'   of `arm`: the frozen sample.
+#'   of `arm`: the frozen sample. A benchmark saved with [hr_bench_save()]
+#'   and read back with [hr_bench_read()] serves as well.
 #' @param arm The [hr_arm()] to rerun, the same arm (by hash) that the
 #'   frozen benchmark ran.
 #' @param runs The number of live runs, a whole number, at least 2, so that
@@ -175,7 +176,7 @@
 #'
 #' Obuchowski, N. A. (1998). On the comparison of correlated proportions for
 #' clustered data. *Statistics in Medicine* 17(13), 1495-1507.
-#' @seealso [hr_benchmark()], [hr_report()], [hr_n_needed()]
+#' @seealso [hr_benchmark()], [hr_report()], [hr_n_needed()], [hr_bench_read()]
 #' @family harness
 #' @export
 #' @examples
