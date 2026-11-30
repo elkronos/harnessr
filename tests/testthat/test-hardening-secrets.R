@@ -280,7 +280,8 @@ test_that("with command_env_keep only the kept variables reach the program", {
   # set HOME itself.
   expect_identical(unname(seen[c("HRT_DROP_B", "HRT_KEEPER", "HOME")]), c("", "", ""))
   # From inside an R program: no variable of this session that the list does
-  # not keep, except the ones R's own start-up sets.
+  # not keep, except the ones R's own start-up sets and the one macOS sets in
+  # every process.
   child <- strsplit(sec_names_step()(list(), list())$check$stdout, "\n", fixed = TRUE)[[1]]
   parent <- names(Sys.getenv())
   leaked <- setdiff(intersect(child, parent), parent[harnessr:::command_env_kept(parent, keep)])
@@ -288,7 +289,7 @@ test_that("with command_env_keep only the kept variables reach the program", {
   expect_true(all(grepl("^(R_|_R_)", leaked) |
                     leaked %in% c("EDITOR", "LD_LIBRARY_PATH", "LN_S", "MAKE", "PAGER", "PWD",
                                   "SED", "SHLVL", "TAR", "DYLD_FALLBACK_LIBRARY_PATH",
-                                  "R_SESSION_TMPDIR")), info = paste(leaked, collapse = " "))
+                                  "R_SESSION_TMPDIR", "__CF_USER_TEXT_ENCODING")), info = paste(leaked, collapse = " "))
   expect_identical(Sys.getenv("HRT_DROP_B"), "dropped-b")
 })
 
