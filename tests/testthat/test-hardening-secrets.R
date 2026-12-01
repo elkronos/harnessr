@@ -550,3 +550,40 @@ test_that("the digest drops the first line of output a step cut to its last 64 K
   expect_false(grepl(substring(secret, nchar(secret) - 4L), d, fixed = TRUE))
   expect_true(endsWith(d, "END"))
 })
+
+test_that("each line of a hidden value that spans lines is masked in failures and the digest", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  lines <- c("AAAAfirstlinesecretAAAA", "BBBBsecondlinesecretBBBB", "CCCCthirdlinesecretCCCC")
+  withr::local_envvar(c(HRT_MULTI_SECRET = paste(lines, collapse = "\n")))
+  # The program reads the value from a file, since the step hides the variable.
+  v <- tempfile("hr-sec-multi-")
+  f <- tempfile("hr-sec-multi-", fileext = ".R")
+  on.exit(unlink(c(v, f)), add = TRUE)
+  writeLines(lines, v)
+  read <- sprintf("paste(readLines('%s'), collapse = '\\n')", gsub("\\\\", "/", v))
+  writeLines(sprintf("testthat::test_that('t', stop(%s))", read), f)
+  step <- hr_step_command("t", c(sec_rscript, "-e", sprintf(
+    "testthat::test_file('%s', reporter = 'check')", gsub("\\\\", "/", f))),
+    parse = "testthat")
+  for (mask in c(FALSE, TRUE)) {
+    hr_options(mask_secrets = mask)
+    info <- sprintf("mask_secrets = %s", mask)
+    r <- step(list(), list())$check
+    expect_identical(nrow(r$failures), 1L, info = info)
+    d <- hr_command_digest(r)
+    for (ln in lines) expect_false(grepl(ln, d, fixed = TRUE), info = info)
+    if (mask) {
+      expect_false(grepl(lines[1], r$failures$message, fixed = TRUE), info = info)
+      expect_match(r$failures$message, "<masked>", fixed = TRUE)
+    }
+  }
+  # The 64 KB cut falls inside the value, so the stored tail starts in it.
+  hr_options(mask_secrets = FALSE)
+  code <- sprintf("cat(%s, '\\n', strrep('f', 65536 - 30), '\\nEND\\n', sep = '')", read)
+  r <- hr_step_command("big", c(sec_rscript, "-e", code))(list(), list())$check
+  expect_true(grepl(lines[3], r$stdout, fixed = TRUE))
+  d <- hr_command_digest(r, max_chars = 70000)
+  for (ln in lines) expect_false(grepl(ln, d, fixed = TRUE))
+  expect_true(endsWith(d, "END"))
+})

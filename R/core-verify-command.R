@@ -247,7 +247,8 @@ command_expect_pass <- function(x, p, params) {
 #' `failures` kept in the result have key-shaped strings replaced with
 #' `<masked>`, and the step records how many it replaced in stdout and stderr
 #' in the trace as `masked`. The values of the variables hidden as
-#' credentials are masked as well; a variable hidden only because
+#' credentials are masked as well, and each line of 8 characters or more of
+#' a value that spans lines, such as a PEM key; a variable hidden only because
 #' `command_env_keep` does not keep it, such as `HOME`, is not. The hashes of
 #' the output, and the fingerprint, are taken before masking. Masking matches
 #' the exact text of a
@@ -422,6 +423,7 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
   # hides, such as HOME, is no secret, and masking its value would blank
   # ordinary paths in the output.
   secrets <- unname(hidden[attr(hidden, "secret")])
+  mask_values <- command_mask_values(secrets)
   hidden <- c(hidden)
   mask <- isTRUE(hr_options("mask_secrets"))
   testthat <- identical(parse, "testthat")
@@ -435,13 +437,13 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
                    else hr_hash(list(status, exit))
     masked <- NULL
     if (mask) {
-      m_out <- mask_secrets(stdout, values = secrets)
-      m_err <- mask_secrets(stderr, values = secrets)
+      m_out <- mask_secrets(stdout, values = mask_values)
+      m_err <- mask_secrets(stderr, values = mask_values)
       stdout <- m_out$text
       stderr <- m_err$text
       masked <- m_out$n + m_err$n
       for (col in names(failures)) {
-        failures[[col]] <- mask_secrets(failures[[col]], values = secrets)$text
+        failures[[col]] <- mask_secrets(failures[[col]], values = mask_values)$text
       }
     }
     structure(list(
@@ -521,6 +523,22 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
     return(result(status, exit, stdout, stderr, counts = counts))
   }
   result(if (exit == 0L) "passed" else "failed", exit, stdout, stderr)
+}
+
+#' The strings to mask for the hidden values: each value, and each line of a
+#' value that spans lines, as printed and without its outer spaces. A failure
+#' message holds only the first line of what a test printed, and a 64 KB cut
+#' can start inside a value, so the whole value would not match there.
+#' mask_secrets() skips any string under 8 characters.
+#' @noRd
+command_mask_values <- function(secrets) {
+  secrets <- as.character(secrets)
+  secrets <- secrets[!is.na(secrets) & nzchar(secrets)]
+  multi <- secrets[grepl("[\r\n]", secrets, useBytes = TRUE)]
+  if (!length(multi)) return(secrets)
+  lines <- unlist(strsplit(multi, "\r\n|\r|\n", perl = TRUE, useBytes = TRUE),
+                  use.names = FALSE)
+  unique(c(secrets, lines, trimws(lines)))
 }
 
 #' A command with each argument that equals the value of a variable hidden
@@ -695,9 +713,10 @@ command_no_failures <- function() {
 #'
 #' The digest masks secrets whatever `hr_options(mask_secrets =)` says: the
 #' values of the variables a command step hides as credentials, of 8
-#' characters or more, and the key shapes [hr_options()] lists are replaced
-#' with `<masked>` before anything is cut, so a cut never leaves part of a
-#' secret behind. When a step kept only the last 64 KB of a stream, the
+#' characters or more, each line of 8 characters or more of a value that
+#' spans lines, and the key shapes [hr_options()] lists are replaced with
+#' `<masked>` before anything is cut, so a cut never leaves part of a secret
+#' behind. When a step kept only the last 64 KB of a stream, the
 #' digest drops that stream's first line, which the cut may have split. The
 #' values are read from the session's environment variables when the digest
 #' is made, so make it in the session that ran the step.
@@ -738,7 +757,7 @@ hr_command_digest <- function(x, max_chars = 2000) {
     gr_abort("`max_chars` must be one whole number, 100 or more.", class = "gr_bad_setting")
   }
   hidden <- command_hidden_env()
-  secrets <- unname(hidden[attr(hidden, "secret")])
+  secrets <- command_mask_values(unname(hidden[attr(hidden, "secret")]))
   clean <- function(t) {
     t <- as.character(t)
     t[is.na(t)] <- ""

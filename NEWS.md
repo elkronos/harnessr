@@ -443,6 +443,12 @@
   `stderr_hash`. With `mask_secrets = TRUE`, `failures` is masked with the
   output.
 
+* **Each line of a hidden value that spans lines is masked on its own**, in
+  the output and `failures` under `mask_secrets = TRUE` and in
+  `hr_command_digest()` under either setting, when the line has 8 characters
+  or more. A credential such as a PEM key or a JSON file can span lines, and
+  a failure message or a 64 KB cut can hold part of it.
+
 * **An element of `argv` that equals the value of a variable hidden as a
   credential is masked** in `$check`, `attr(output, "hr_held")` and the
   trace's `argv_hash`, whatever `mask_secrets` says. The program still gets

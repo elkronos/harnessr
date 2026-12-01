@@ -214,7 +214,8 @@ With \code{hr_options(mask_secrets = TRUE)} the \code{stdout}, \code{stderr} and
 \code{failures} kept in the result have key-shaped strings replaced with
 \verb{<masked>}, and the step records how many it replaced in stdout and stderr
 in the trace as \code{masked}. The values of the variables hidden as
-credentials are masked as well; a variable hidden only because
+credentials are masked as well, and each line of 8 characters or more of
+a value that spans lines, such as a PEM key; a variable hidden only because
 \code{command_env_keep} does not keep it, such as \code{HOME}, is not. The hashes of
 the output, and the fingerprint, are taken before masking. Masking matches
 the exact text of a

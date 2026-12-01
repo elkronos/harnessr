@@ -27,9 +27,10 @@ output: the status, the testthat counts, one line per failure as
 \details{
 The digest masks secrets whatever \code{hr_options(mask_secrets =)} says: the
 values of the variables a command step hides as credentials, of 8
-characters or more, and the key shapes \code{\link[=hr_options]{hr_options()}} lists are replaced
-with \verb{<masked>} before anything is cut, so a cut never leaves part of a
-secret behind. When a step kept only the last 64 KB of a stream, the
+characters or more, each line of 8 characters or more of a value that
+spans lines, and the key shapes \code{\link[=hr_options]{hr_options()}} lists are replaced with
+\verb{<masked>} before anything is cut, so a cut never leaves part of a secret
+behind. When a step kept only the last 64 KB of a stream, the
 digest drops that stream's first line, which the cut may have split. The
 values are read from the session's environment variables when the digest
 is made, so make it in the session that ran the step.
