@@ -809,6 +809,10 @@ print.hr_judgement <- function(x, ...) {
 #' @param ceiling Optional. An [hr_scores()] table of people's scores that
 #'   holds the double-labelled items, on the scale of `labels`. See "Human
 #'   ceiling".
+#' @param registration Optional. The [hr_judge_registration()] made before
+#'   the labelling. Its `record_sha256` is stored in the record as
+#'   `registration_sha256`, so [hr_judge_admit()] can tell whether it is
+#'   given the registration the record was made under.
 #' @param validation An `hr_judge_validation`.
 #' @param x An `hr_judge_validation`.
 #' @param ... Ignored.
@@ -827,7 +831,10 @@ print.hr_judgement <- function(x, ...) {
 #'   data frames: `estimate`, `lower`, `upper` and `n`), with `ceiling`
 #'   `ceiling_design`, `n_ceiling`, `ceiling_raters` and `human_kappa` or
 #'   `human_alpha` (one-row data frames: `estimate`, `lower` and `upper`),
-#'   `origin` (`"session"`) and `hash`. `hash` covers the fields from `config_hash` to
+#'   `labels_imported_utc` when `labels` carries an `imported_utc` attribute
+#'   (as [hr_scores_judge_labels()] gives it, from the scores),
+#'   `registration_sha256` with `registration`, `origin` (`"session"`) and
+#'   `hash`. `hash` covers the fields from `config_hash` to
 #'   `validated_at`, as it did before the fields after `validated_at` were
 #'   added. `hr_judge_valid()` returns `TRUE` or `FALSE`.
 #' @references
@@ -858,13 +865,14 @@ print.hr_judgement <- function(x, ...) {
 #' hr_judge_valid(v, cfg2)
 hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 50,
                               positive = NULL, B = 2000, conf = 0.95, seed = 1, task = NULL,
-                              inclusion_prob = NULL, ceiling = NULL) {
+                              inclusion_prob = NULL, ceiling = NULL, registration = NULL) {
   check_judge_config(judge_config)
   if (!is.null(task) && (!is.character(task) || length(task) != 1L || is.na(task) ||
                          !nzchar(trimws(task)))) {
     gr_abort("`task` must be one non-blank string, or NULL.", class = "gr_bad_setting")
   }
   validation_check_pi(inclusion_prob, labels)
+  if (!is.null(registration)) registration_check_intact(registration)
   parts <- list(mode = judge_config$mode, orders = judge_config$orders,
                 positive = judge_config$positive,
                 pass_levels = judge_config[["pass_levels", exact = TRUE]],
@@ -882,6 +890,11 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   rec <- c(rec, validation_weighted(inclusion_prob, stats, B = B, conf = conf, seed = seed),
            validation_ceiling(ceiling, stats$positive, judge_config, B = B, conf = conf,
                               seed = seed))
+  imported <- attr(labels, "imported_utc", exact = TRUE)
+  if (is.character(imported) && length(imported) == 1L && !is.na(imported)) {
+    rec$labels_imported_utc <- imported
+  }
+  if (!is.null(registration)) rec$registration_sha256 <- registration$record_sha256
   rec$origin <- "session"
   rec$hash <- validation_hash(rec)
   structure(rec, class = "hr_judge_validation")
@@ -1266,6 +1279,12 @@ print.hr_judge_validation <- function(x, ...) {
   cat(sprintf("  task: %s, labels_sha256 %s\n",
               if (is.null(x$task)) "not given" else rubric_show(x$task, "    "),
               if (is.null(x$labels_sha256)) "not recorded" else substr(x$labels_sha256, 1, 12)))
+  if (!is.null(x$registration_sha256) || !is.null(x$labels_imported_utc)) {
+    cat(sprintf("  registration: %s; labels imported: %s\n",
+                if (is.null(x$registration_sha256)) "none" else
+                  paste("record_sha256", substr(x$registration_sha256, 1, 12)),
+                one_line(x$labels_imported_utc %||% "not recorded")))
+  }
   cat(sprintf("  items: %d labelled (%d positive, %d negative), %d unresolved, %d dropped\n",
               x$n, x$n_pos, x$n_neg, x$n_unresolved, x$n_dropped))
   cat(sprintf("  kappa:       %s\n", f(x$kappa)))

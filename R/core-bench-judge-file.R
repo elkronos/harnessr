@@ -28,7 +28,8 @@
                            "validated_at", "hash", "B", "seed", "n_pos_min", "n_neg_min",
                            "positive", "labels_sha256", "task", "sensitivity_weighted",
                            "specificity_weighted", "ceiling_design", "n_ceiling",
-                           "ceiling_raters", "human_kappa", "human_alpha")
+                           "ceiling_raters", "human_kappa", "human_alpha",
+                           "labels_imported_utc", "registration_sha256")
 
 #' Fields a file holds only when the record has them: a record made with
 #' hr_judge_validate()'s defaults has none of them, so its file is the one
@@ -36,7 +37,7 @@
 #' @noRd
 .hr_validation_optional <- c("task", "sensitivity_weighted", "specificity_weighted",
                              "ceiling_design", "n_ceiling", "ceiling_raters", "human_kappa",
-                             "human_alpha")
+                             "human_alpha", "labels_imported_utc", "registration_sha256")
 
 #' Fields a file may hold as `null`: a record made before they were stored.
 #' `task` may also be left out.
@@ -83,7 +84,7 @@
 #' those arguments add, each as an object or a value, and only then:
 #' `sensitivity_weighted` and `specificity_weighted`; `ceiling_design`,
 #' `n_ceiling`, `ceiling_raters` (an array) and `human_kappa` or
-#' `human_alpha`.
+#' `human_alpha`; `labels_imported_utc`; `registration_sha256`.
 #'
 #' `record_sha256` is the SHA-256 of the canonical JSON of the whole object
 #' without `record_sha256` and `harnessr`. The reader computes it again and
@@ -292,6 +293,8 @@ validation_body <- function(x) {
   if (!is.null(x$ceiling_design)) body$ceiling_design <- x$ceiling_design
   if (!is.null(x$n_ceiling)) body$n_ceiling <- int(x$n_ceiling)
   if (!is.null(x$ceiling_raters)) body$ceiling_raters <- I(as.character(x$ceiling_raters))
+  if (!is.null(x$labels_imported_utc)) body$labels_imported_utc <- x$labels_imported_utc
+  if (!is.null(x$registration_sha256)) body$registration_sha256 <- x$registration_sha256
   if (!is.null(x$extra)) body$extra <- x$extra
   body
 }
@@ -455,6 +458,8 @@ validation_from_file <- function(obj) {
     if (is.null(obj[[f]])) bad(sprintf("A %s ceiling needs `%s`.", rec$ceiling_design, f))
     rec[[f]] <- frame(f)
   }
+  if (!is.null(obj$labels_imported_utc)) rec$labels_imported_utc <- str1("labels_imported_utc")
+  if (!is.null(obj$registration_sha256)) rec$registration_sha256 <- sha("registration_sha256")
   odd <- intersect(c("n_ceiling", "ceiling_raters", "human_kappa", "human_alpha"), names(obj))
   if (is.null(obj$ceiling_design) && length(odd)) {
     bad(sprintf("%s need `ceiling_design`.", paste0("`", odd, "`", collapse = ", ")))

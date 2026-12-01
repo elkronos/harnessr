@@ -32,8 +32,9 @@ the columns \code{item_id}, \code{judge}, \code{human}, \code{consistent} (when 
 a list or has a \code{consistent} or \code{outcome} column) and \code{config_hash}.
 Attributes: \code{rule} (the consensus rule), \code{conflicts} (judged items whose
 raters were left in conflict), \code{unscored} (judged items no one scored),
-\code{not_judged} (scored items the judge did not judge) and \code{rubric_check}
-(\code{"matched"} or \code{"none"}).
+\code{not_judged} (scored items the judge did not judge), \code{rubric_check}
+(\code{"matched"} or \code{"none"}) and \code{imported_utc}, the time \code{scores} was made,
+which \code{\link[=hr_judge_validate]{hr_judge_validate()}} keeps in its record.
 }
 \description{
 \code{hr_scores_judge_labels()} pairs a judge's verdict on each item with the
@@ -93,6 +94,7 @@ Other judges:
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},
+\code{\link{hr_judge_registration}()},
 \code{\link{hr_judge_revalidate}()},
 \code{\link{hr_judge_validate}()},
 \code{\link{hr_judge_validation_check}()},

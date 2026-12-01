@@ -205,3 +205,83 @@ test_that("a ceiling must be scores on the scale and rubric of the labels", {
   v <- hr_judge_validate(rc, ja_text_labels(), B = 0, ceiling = ja_ceiling(scale = r))
   expect_identical(v$ceiling_design, "fixed pair")
 })
+
+test_that("a registration has created_utc, a hash and a file that round trips", {
+  ja_fixed_time("2026-01-01T00:00:00.000Z")
+  reg <- hr_judge_registration(0.8, 0.75, task = "sums")
+  expect_s3_class(reg, "hr_judge_registration")
+  expect_identical(reg$created_utc, "2026-01-01T00:00:00.000Z")
+  expect_identical(reg$claim, "scoring")
+  expect_null(reg$route)
+  expect_identical(c(reg$swap_max, reg$kappa_margin), c(0.10, 0.10))
+  expect_match(reg$record_sha256, "^[0-9a-f]{64}$")
+  txt <- unclass(as_json(reg, pretty = FALSE))
+  obj <- jsonlite::parse_json(txt)
+  expect_identical(obj$format, "harnessr-judge-registration")
+  body <- obj[setdiff(names(obj), c("record_sha256", "harnessr"))]
+  expect_identical(digest::digest(harnessr:::canonical_json(body), algo = "sha256",
+                                  serialize = FALSE), reg$record_sha256)
+  path <- withr::local_tempfile(fileext = ".json")
+  hr_judge_registration_save(reg, path)
+  back <- hr_judge_registration_read(path)
+  expect_identical(back$origin, "file")
+  expect_identical(back$record_sha256, reg$record_sha256)
+  for (f in c("sens_min", "spec_min", "swap_max", "kappa_margin", "claim", "task",
+              "created_utc")) {
+    expect_identical(back[[f]], reg[[f]], info = f)
+  }
+  expect_identical(rawToChar(readBin(path, "raw", 1e6)), paste0(txt, "\n"))
+  # A replacement claim keeps its route; the hash covers it.
+  rep_reg <- hr_judge_registration(0.8, 0.75, claim = "replacement", route = "alt_test")
+  expect_identical(rep_reg$route, "alt_test")
+  expect_identical(hr_judge_registration_read(unclass(as_json(rep_reg)))$route, "alt_test")
+  expect_true(any(grepl("alternative annotator test", capture.output(print(rep_reg)))))
+  expect_true(any(grepl("specificity lower bound >= 0.75", capture.output(print(reg)),
+                        fixed = TRUE)))
+})
+
+ja_validation_quick <- function() hr_judge_validate(ja_config(), ja_labels(), B = 0)
+
+test_that("a registration refuses bad thresholds, a scoring route and a changed file", {
+  expect_error(hr_judge_registration(1.2, 0.8), class = "gr_bad_setting")
+  expect_error(hr_judge_registration(0.8, NA), class = "gr_bad_setting")
+  expect_error(hr_judge_registration(0.8, 0.8, claim = "scoring", route = "ceiling"),
+               class = "gr_bad_setting")
+  expect_error(hr_judge_registration(0.8, 0.8, claim = "other"))
+  reg <- hr_judge_registration(0.8, 0.8)
+  txt <- unclass(as_json(reg, pretty = FALSE))
+  bent <- sub('"sens_min":0.8', '"sens_min":0.5', txt, fixed = TRUE)
+  expect_false(identical(bent, txt))
+  expect_error(hr_judge_registration_read(bent), class = "hr_judge_registration_hash_mismatch")
+  edited <- reg
+  edited$sens_min <- 0.5
+  path <- withr::local_tempfile(fileext = ".json")
+  expect_error(hr_judge_registration_save(edited, path),
+               class = "hr_judge_registration_hash_mismatch")
+  expect_error(hr_judge_validate(ja_config(), ja_labels(), B = 0, registration = edited),
+               class = "hr_judge_registration_hash_mismatch")
+  expect_error(hr_judge_registration_read(unclass(as_json(ja_validation_quick()))),
+               class = "hr_file_wrong_format")
+})
+
+test_that("a validation stores its registration's hash and the labels' import time", {
+  ja_fixed_time()
+  reg <- hr_judge_registration(0.8, 0.75)
+  lab <- ja_labels()
+  attr(lab, "imported_utc") <- "2026-01-01T12:00:00Z"
+  v0 <- hr_judge_validate(ja_config(), ja_labels(), B = 200, seed = 7)
+  v <- hr_judge_validate(ja_config(), lab, B = 200, seed = 7, registration = reg)
+  expect_identical(v$registration_sha256, reg$record_sha256)
+  expect_identical(v$labels_imported_utc, "2026-01-01T12:00:00Z")
+  expect_identical(v$hash, v0$hash)
+  back <- hr_judge_validation_read(unclass(as_json(v, pretty = FALSE)))
+  expect_identical(back$registration_sha256, reg$record_sha256)
+  expect_identical(back$labels_imported_utc, v$labels_imported_utc)
+  expect_true(any(grepl(paste("registration: record_sha256", substr(reg$record_sha256, 1, 12)),
+                        capture.output(print(v)), fixed = TRUE)))
+  # Labels made from scores carry the time the scores were imported.
+  s <- ja_ceiling()
+  judged <- data.frame(item_id = sprintf("d%02d", 1:60), judge = rep(c("pass", "fail"), 30))
+  pairs <- suppressMessages(hr_scores_judge_labels(s, judged, judge_config = ja_config()))
+  expect_identical(attr(pairs, "imported_utc"), attr(s, "imported_utc"))
+})

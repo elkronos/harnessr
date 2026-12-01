@@ -17,7 +17,8 @@ hr_judge_validate(
   seed = 1,
   task = NULL,
   inclusion_prob = NULL,
-  ceiling = NULL
+  ceiling = NULL,
+  registration = NULL
 )
 
 hr_judge_valid(validation, judge_config)
@@ -78,6 +79,11 @@ samples".}
 holds the double-labelled items, on the scale of \code{labels}. See "Human
 ceiling".}
 
+\item{registration}{Optional. The \code{\link[=hr_judge_registration]{hr_judge_registration()}} made before
+the labelling. Its \code{record_sha256} is stored in the record as
+\code{registration_sha256}, so \code{\link[=hr_judge_admit]{hr_judge_admit()}} can tell whether it is
+given the registration the record was made under.}
+
 \item{validation}{An \code{hr_judge_validation}.}
 
 \item{x}{An \code{hr_judge_validation}.}
@@ -100,7 +106,10 @@ and \code{specificity_weighted} when the inclusion probabilities vary (one-row
 data frames: \code{estimate}, \code{lower}, \code{upper} and \code{n}), with \code{ceiling}
 \code{ceiling_design}, \code{n_ceiling}, \code{ceiling_raters} and \code{human_kappa} or
 \code{human_alpha} (one-row data frames: \code{estimate}, \code{lower} and \code{upper}),
-\code{origin} (\code{"session"}) and \code{hash}. \code{hash} covers the fields from \code{config_hash} to
+\code{labels_imported_utc} when \code{labels} carries an \code{imported_utc} attribute
+(as \code{\link[=hr_scores_judge_labels]{hr_scores_judge_labels()}} gives it, from the scores),
+\code{registration_sha256} with \code{registration}, \code{origin} (\code{"session"}) and
+\code{hash}. \code{hash} covers the fields from \code{config_hash} to
 \code{validated_at}, as it did before the fields after \code{validated_at} were
 added. \code{hr_judge_valid()} returns \code{TRUE} or \code{FALSE}.
 }
@@ -256,6 +265,7 @@ Other judges:
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},
+\code{\link{hr_judge_registration}()},
 \code{\link{hr_judge_revalidate}()},
 \code{\link{hr_judge_validation_check}()},
 \code{\link{hr_judge_validation_save}()},

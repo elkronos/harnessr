@@ -57,7 +57,7 @@ array), \code{labels_sha256} and, when given, \code{task}. A missing value is
 those arguments add, each as an object or a value, and only then:
 \code{sensitivity_weighted} and \code{specificity_weighted}; \code{ceiling_design},
 \code{n_ceiling}, \code{ceiling_raters} (an array) and \code{human_kappa} or
-\code{human_alpha}.
+\code{human_alpha}; \code{labels_imported_utc}; \code{registration_sha256}.
 
 \code{record_sha256} is the SHA-256 of the canonical JSON of the whole object
 without \code{record_sha256} and \code{harnessr}. The reader computes it again and
@@ -131,6 +131,7 @@ Other judges:
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},
+\code{\link{hr_judge_registration}()},
 \code{\link{hr_judge_revalidate}()},
 \code{\link{hr_judge_validate}()},
 \code{\link{hr_judge_validation_check}()},

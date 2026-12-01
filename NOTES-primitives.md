@@ -115,8 +115,11 @@ they are core. Each has tests of its own.
 | `hr_judge()` | test-core-judge.R, test-judge-draws.R | Judges any candidates with a model, in more than one order. |
 | `hr_judge_config()` | test-core-judge.R, test-labels.R, test-judge-rubric.R | A judge configuration. |
 | `hr_judge_ppi()` | test-core-judge.R | Corrects judge scores with a few human labels. |
+| `hr_judge_registration()` | test-judge-admission.R | Writes down a judge's thresholds and claim before labelling, with a SHA-256. |
+| `hr_judge_registration_read()` | test-judge-admission.R | Reads a judge registration file as plain data and checks its SHA-256. |
+| `hr_judge_registration_save()` | test-judge-admission.R | Writes a judge registration as a canonical JSON file another language can check. |
 | `hr_judge_valid()` | test-core-judge.R, test-judge-rubric.R, test-judge-validation-file.R | Says whether a validation record still holds for a judge configuration. |
-| `hr_judge_validate()` | test-core-judge.R, test-labels.R, test-judge-rubric.R | Validates a judge against blind human labels. |
+| `hr_judge_validate()` | test-core-judge.R, test-labels.R, test-judge-rubric.R, test-judge-admission.R | Validates a judge against blind human labels. |
 | `hr_judge_revalidate()` | test-judge-validation-file.R | Runs a judge again on shared items to make a shared validation record a session record. |
 | `hr_judge_validation_check()` | test-judge-validation-file.R | Recomputes a shared validation record's figures from its label table, with no model calls. |
 | `hr_judge_validation_read()` | test-judge-validation-file.R | Reads a judge validation file as plain data, checks its SHA-256 and marks the record as from a file. |
