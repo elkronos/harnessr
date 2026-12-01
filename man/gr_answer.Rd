@@ -106,7 +106,10 @@ chunk statistics the reader saw.}
 \code{print()} shows the answer, this run's calls, tokens and cost, where the
 evidence came from, and, when the answer is partial, why. When the model
 reported that the document contradicts the question's premise, it says so
-above the answer, as the model's report. \code{\link[=as_json]{as_json()}}
+above the answer, as the model's report. \code{\link[=gr_answer_notes]{gr_answer_notes()}} returns the
+status, the reasons and the not-found wording \code{print()} shows, as a list
+for an app or a report. It leaves out the premise report, so read
+\code{premise} for that. \code{\link[=as_json]{as_json()}}
 serialises the answer (and \code{premise}, when it was checked) together with
 every prompt and response this run made
 (the steps of its \code{trace} that \code{trace_steps} names; for an answer from

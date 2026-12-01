@@ -276,6 +276,7 @@ reference:
   contents:
   - answer_document
   - gr_answer
+  - gr_answer_notes
   - is_not_found
   - gr_example
   - gr_recipes

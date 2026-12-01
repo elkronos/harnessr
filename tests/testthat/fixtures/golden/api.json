@@ -8,6 +8,10 @@
       "formals": ["x", "pretty = TRUE", "..."],
       "type": "function"
     },
+    "gr_answer_notes": {
+      "formals": ["answer"],
+      "type": "function"
+    },
     "gr_arm": {
       "formals": ["recipe", "settings = list()", "name = NULL"],
       "type": "function"

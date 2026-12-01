@@ -767,6 +767,21 @@
   shared errors. It takes a trace or anything `hr_trace_read()` reads.
   `vignette("core")` shows it under "Events of a run".
 
+## Answer notes
+
+* **`gr_answer_notes()` returns the status, partial reasons and not-found
+  wording that `print()` shows.** A list with `status` (`"full"`,
+  `"partial"` or `"not_found"`), `partial`, `not_found`, `reasons` (why the
+  answer is partial, one per element) and `not_found_wording` (the sentence
+  shown in place of the marker, or `NA`). `print()` takes its wording and
+  reasons from the same internal source, and its output is unchanged. For a
+  partial answer the wording does not show that the document lacks the
+  answer: when every request failed, no answer came back, and `reasons` says
+  why. `print()` also flags a premise the document contradicts, which the
+  notes leave out; check `answer$premise`. Anything but a `gr_answer` is an
+  error of class `gr_bad_answer`. `vignette("harnessr")` shows it under
+  "Checking the answer".
+
 ## Documentation
 
 * **Rules for new file formats.** "Files harnessr writes" in
