@@ -239,9 +239,11 @@ report_withhold <- function(x, rp) {
 #'   text #1a1a1a on #ffffff 17.40:1, on #f2f2f2 (header cells) 15.55:1,
 #'     on #fafafa (disclosures) 16.67:1, on #fdf2f2 (problems) 15.88:1;
 #'   secondary text #595959 on #ffffff 7.00:1, on #f2f2f2 6.26:1,
-#'     on #fafafa 6.71:1;
-#'   "failed" #9b1c1c on #ffffff 8.15:1, on #fdf2f2 7.44:1;
-#'   "ok" #166534 on #ffffff 7.13:1.
+#'     on #fafafa 6.71:1, on #fdf2f2 (an empty problems cell) 6.39:1;
+#'   "failed" #9b1c1c on #ffffff 8.15:1, on #fdf2f2 7.44:1,
+#'     on #fafafa (a request's summary line) 7.81:1;
+#'   "ok" #166534 on #ffffff 7.13:1, on #fafafa (a request's summary line)
+#'     6.83:1.
 #' Status is always written as a word; colour only adds to it. Each table
 #' sits in its own scrolling box, so the page itself reflows at 320 px.
 #' @noRd
