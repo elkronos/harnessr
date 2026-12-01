@@ -427,6 +427,47 @@
   since an error body or a program's output can echo a key. Off, every copy
   is byte for byte what it was.
 
+## Command results: failures, fingerprint and digest
+
+* **A command step's result gains `failures`, `fingerprint` and
+  `stderr_hash`.** `failures` is a data frame with the columns `test`,
+  `location` and `message`, one row per testthat failure or error header the
+  run printed on stdout, with the first line of the message. The parse is
+  pinned to the default, `"progress"` and `"check"` reporters; the
+  `"summary"` reporter, any other format and `parse = "exit"` give zero rows.
+  The headers come from stdout, so the program can print false ones.
+  `fingerprint` is a hash of the status, the counts and the failing tests'
+  names under `"testthat"`, or of the status and the exit code under
+  `"exit"`, so timings in the output leave it alone. `stderr_hash` is a hash
+  of stderr before masking. The `step.command` note gains `fingerprint` and
+  `stderr_hash`. With `mask_secrets = TRUE`, `failures` is masked with the
+  output.
+
+* **An element of `argv` that equals the value of a variable hidden as a
+  credential is masked** in `$check`, `attr(output, "hr_held")` and the
+  trace's `argv_hash`, whatever `mask_secrets` says. The program still gets
+  the value as written.
+
+* **`hr_step_command()` gains `expect_pass`**, `NULL` by default. With
+  `parse = "testthat"`, `"passed"` then also needs a `PASS` count equal to
+  `expect_pass` and no warning or skip. Under `parse = "exit"` the step
+  refuses a count with an error of class `hr_expect_pass_exit`. An exact
+  count stops only a forger who does not know it, and the count can be
+  guessed; "A check the code under test can forge" in `vignette("evaluate")`
+  shows both. `gr_settings_table()` gains the setting, so it lists 265.
+
+* **New `hr_command_digest(x, max_chars = 2000)`** turns a command result
+  into text for a prompt: the status, the counts, one line per failure as
+  `test (location): message`, and the end of the output, cut by whole lines
+  to fit. It masks the values of hidden credentials and key-shaped strings
+  under either `mask_secrets` setting, before any cut, and leaves out
+  `argv`, `fingerprint` and `stderr_hash`. The revise step in
+  `vignette("compose")` sends it in place of the raw output.
+
+* **Command step fingerprints and the hashes of chains that hold a command
+  step change once**, since the step's code changed. A command step sends no
+  request, so request bytes and cache keys stay as they were.
+
 ## Saved traces
 
 * **`hr_trace_save()` writes the file whole or not at all.** The JSON goes
