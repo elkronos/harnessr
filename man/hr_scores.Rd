@@ -147,9 +147,11 @@ text, such as a rater's comment, leaves only when you ask for it.
 Scores that break a rule above are refused with class \code{hr_bad_scores},
 which also carries \code{dropped}. A column named in the arguments that \code{data}
 lacks, or holds twice, is refused the same way, with \code{row} \code{NA}. An
-argument of the wrong form, a \code{keep} column that is also named in another
-argument or in the output, and \code{duplicates = "last"} without \code{completed}
-are refused with class \code{gr_bad_setting}.
+argument of the wrong form, two of \code{item}, \code{rater}, \code{value}, \code{status},
+\code{started}, \code{completed} and \code{seconds} that name the same column, a \code{keep}
+column that is also named in another argument or in the output, and
+\code{duplicates = "last"} without \code{completed} are refused with class
+\code{gr_bad_setting}.
 }
 
 \examples{

@@ -115,9 +115,11 @@
 #' Scores that break a rule above are refused with class `hr_bad_scores`,
 #' which also carries `dropped`. A column named in the arguments that `data`
 #' lacks, or holds twice, is refused the same way, with `row` `NA`. An
-#' argument of the wrong form, a `keep` column that is also named in another
-#' argument or in the output, and `duplicates = "last"` without `completed`
-#' are refused with class `gr_bad_setting`.
+#' argument of the wrong form, two of `item`, `rater`, `value`, `status`,
+#' `started`, `completed` and `seconds` that name the same column, a `keep`
+#' column that is also named in another argument or in the output, and
+#' `duplicates = "last"` without `completed` are refused with class
+#' `gr_bad_setting`.
 #' @seealso [hr_scores_read()], [hr_rubric()]
 #' @family judges
 #' @export
@@ -321,6 +323,16 @@ scores_make <- function(data, item = "item_id", rater = "rater_id", value = "val
   named <- list(item = item, rater = rater, value = value, status = status, started = started,
                 completed = completed, seconds = seconds)
   named <- named[!vapply(named, is.null, logical(1))]
+  cols <- unlist(named)
+  shared <- unique(cols[duplicated(cols)])
+  if (length(shared)) {
+    each <- vapply(shared, function(col) {
+      args <- paste0("`", names(cols)[cols == col], "`")
+      sprintf("%s and %s name the same column, `%s`.",
+              paste(utils::head(args, -1L), collapse = ", "), utils::tail(args, 1L), col)
+    }, character(1), USE.NAMES = FALSE)
+    scores_setting(paste(c(each, "Each argument needs a column of its own."), collapse = " "))
+  }
   clash <- intersect(keep, c(unlist(named), .hr_scores_columns))
   if (length(clash)) {
     scores_setting(sprintf(paste("`keep` names %s, which %s already read or written as a fixed",

@@ -419,3 +419,21 @@ test_that("a quote mark inside a cell is refused, not read as the start of a quo
   expect_identical(s$note, c("two\nlines", NA, NA))
   expect_identical(s$row, 2:4)
 })
+
+test_that("two column arguments may not name the same column", {
+  d <- data.frame(a = c("q", "r"), v = c("1", "2"))
+  expect_error(hr_scores(d, item = "a", rater = "a", value = "v"),
+               "`item` and `rater` name the same column, `a`.", fixed = TRUE,
+               class = "gr_bad_setting")
+  expect_error(hr_scores(d, item = "a", rater = "v", value = "v"),
+               "`rater` and `value` name the same column, `v`.", fixed = TRUE,
+               class = "gr_bad_setting")
+  d$t <- "2026-12-01"
+  expect_error(hr_scores(d, item = "a", rater = "v", value = "t", started = "t",
+                         completed = "t"),
+               "`value`, `started` and `completed` name the same column, `t`.",
+               fixed = TRUE, class = "gr_bad_setting")
+  # The defaults count too: a rater column named like the item column.
+  expect_error(hr_scores(data.frame(item_id = "q", value = "1"), rater = "item_id"),
+               class = "gr_bad_setting")
+})
