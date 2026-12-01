@@ -56,6 +56,7 @@ closes a cell (each such row is listed), and scores that break a rule of
 [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md)
 
 Other judges:
+[`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
@@ -63,11 +64,16 @@ Other judges:
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
 [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
 [`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
+[`hr_review_sample()`](https://elkronos.github.io/harnessr/reference/hr_review_sample.md),
 [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md),
 [`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md),
 [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md),
 [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md),
-[`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md)
+[`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md),
+[`hr_scores_agreement()`](https://elkronos.github.io/harnessr/reference/hr_scores_agreement.md),
+[`hr_scores_coders()`](https://elkronos.github.io/harnessr/reference/hr_scores_coders.md),
+[`hr_scores_consensus()`](https://elkronos.github.io/harnessr/reference/hr_scores_consensus.md),
+[`hr_scores_judge_labels()`](https://elkronos.github.io/harnessr/reference/hr_scores_judge_labels.md)
 
 ## Examples
 
@@ -84,7 +90,7 @@ s
 #> <hr_scores> 3 scores from 2 raters on 2 items
 #>   scale: numeric
 #>   status: column `status`, kept submitted, complete, completed, approved; dropped 1 (draft 1)
-#>   source: "file1b333799403f.csv", source_sha256 0d9832cf074d
+#>   source: "file1bf4558a1a34.csv", source_sha256 0d9832cf074d
 #>  item_id rater_id value    status started_utc       completed_utc seconds row
 #>       q1       r1     4 submitted        <NA> 2026-12-01 10:00:00      NA   2
 #>       q1       r2     5 submitted        <NA> 2026-12-01 10:02:00      NA   3

@@ -698,7 +698,7 @@
       </dl></div><div class="section level2">
 
       <h3 id="judges">Judges<a class="anchor" aria-label="anchor" href="#judges"></a></h3>
-      <div class="section-desc"><p>A model that chooses between candidates or grades one against a reference, asked in both orders, validated against blind human labels before it scores, with its accuracy corrected by those labels. A rubric file with a SHA-256 lets people share what the judge grades, and human scores are read into one checked table. See <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>.</p></div>
+      <div class="section-desc"><p>A model that chooses between candidates or grades one against a reference, asked in both orders, validated against blind human labels before it scores, with its accuracy corrected by those labels. A rubric file with a SHA-256 lets people share what the judge grades, human scores are read into one checked table, with a consensus, rater agreement and judge labels built from it, and a review sample chooses the outputs people label. See <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -763,6 +763,20 @@
 
         <dt>
 
+          <code><a href="hr_review_sample.html">hr_review_sample()</a></code> <code><a href="hr_review_sample.html">print(<i>&lt;hr_review_sample&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Choose benchmark outputs for people to review</dd>
+
+        <dt>
+
+          <code><a href="hr_bench_outputs.html">hr_bench_outputs()</a></code>
+
+        </dt>
+        <dd>Read the outputs of benchmark runs from their traces</dd>
+
+        <dt>
+
           <code><a href="hr_rubric.html">hr_rubric()</a></code> <code><a href="hr_rubric.html">print(<i>&lt;hr_rubric&gt;</i>)</a></code> <code><a href="hr_rubric.html">as_json(<i>&lt;hr_rubric&gt;</i>)</a></code>
 
         </dt>
@@ -795,6 +809,34 @@
 
         </dt>
         <dd>Read human scores from a CSV file</dd>
+
+        <dt>
+
+          <code><a href="hr_scores_coders.html">hr_scores_coders()</a></code>
+
+        </dt>
+        <dd>Human scores as an items by raters matrix</dd>
+
+        <dt>
+
+          <code><a href="hr_scores_consensus.html">hr_scores_consensus()</a></code> <code><a href="hr_scores_consensus.html">print(<i>&lt;hr_scores_consensus&gt;</i>)</a></code>
+
+        </dt>
+        <dd>One label per item from several raters' scores</dd>
+
+        <dt>
+
+          <code><a href="hr_scores_agreement.html">hr_scores_agreement()</a></code>
+
+        </dt>
+        <dd>Agreement between the raters of human scores</dd>
+
+        <dt>
+
+          <code><a href="hr_scores_judge_labels.html">hr_scores_judge_labels()</a></code>
+
+        </dt>
+        <dd>Human labels beside a judge's, for validating the judge</dd>
       </dl></div><div class="section level2">
 
       <h3 id="baselines">Baselines<a class="anchor" aria-label="anchor" href="#baselines"></a></h3>

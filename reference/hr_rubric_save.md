@@ -108,6 +108,7 @@ section "Rubrics", shows a file and a test vector.
 [`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md)
 
 Other judges:
+[`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
@@ -115,10 +116,15 @@ Other judges:
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
 [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
 [`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
+[`hr_review_sample()`](https://elkronos.github.io/harnessr/reference/hr_review_sample.md),
 [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md),
 [`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md),
 [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md),
 [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md),
+[`hr_scores_agreement()`](https://elkronos.github.io/harnessr/reference/hr_scores_agreement.md),
+[`hr_scores_coders()`](https://elkronos.github.io/harnessr/reference/hr_scores_coders.md),
+[`hr_scores_consensus()`](https://elkronos.github.io/harnessr/reference/hr_scores_consensus.md),
+[`hr_scores_judge_labels()`](https://elkronos.github.io/harnessr/reference/hr_scores_judge_labels.md),
 [`hr_scores_read()`](https://elkronos.github.io/harnessr/reference/hr_scores_read.md)
 
 ## Examples

@@ -131,17 +131,23 @@ is saved, and `record_sha256` then covers them as they are at save time.
 [`hr_judge_valid()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
 
 Other judges:
+[`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
 [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md),
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
 [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
+[`hr_review_sample()`](https://elkronos.github.io/harnessr/reference/hr_review_sample.md),
 [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md),
 [`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md),
 [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md),
 [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md),
 [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md),
+[`hr_scores_agreement()`](https://elkronos.github.io/harnessr/reference/hr_scores_agreement.md),
+[`hr_scores_coders()`](https://elkronos.github.io/harnessr/reference/hr_scores_coders.md),
+[`hr_scores_consensus()`](https://elkronos.github.io/harnessr/reference/hr_scores_consensus.md),
+[`hr_scores_judge_labels()`](https://elkronos.github.io/harnessr/reference/hr_scores_judge_labels.md),
 [`hr_scores_read()`](https://elkronos.github.io/harnessr/reference/hr_scores_read.md)
 
 ## Examples
@@ -159,7 +165,7 @@ hr_judge_validation_save(v, path)
 back <- hr_judge_validation_read(path)
 back
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: file, record_sha256 d1a1f8d71e8f
+#>   origin: file, record_sha256 4c493b05a040
 #>   task: revenue questions, labels_sha256 bab2912e0127
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.867 [0.766, 0.950]

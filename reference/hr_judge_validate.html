@@ -266,17 +266,23 @@ Arena. <em>Advances in Neural Information Processing Systems</em> 36.</p>
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="hr_judge.html">hr_judge()</a></code>, <code><a href="hr_scorer_judge.html">hr_scorer_judge()</a></code>, <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code></p>
 <p>Other judges:
+<code><a href="hr_bench_outputs.html">hr_bench_outputs()</a></code>,
 <code><a href="hr_judge.html">hr_judge()</a></code>,
 <code><a href="hr_judge_config.html">hr_judge_config()</a></code>,
 <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code>,
 <code><a href="hr_judge_revalidate.html">hr_judge_revalidate()</a></code>,
 <code><a href="hr_judge_validation_check.html">hr_judge_validation_check()</a></code>,
 <code><a href="hr_judge_validation_save.html">hr_judge_validation_save()</a></code>,
+<code><a href="hr_review_sample.html">hr_review_sample()</a></code>,
 <code><a href="hr_rubric.html">hr_rubric()</a></code>,
 <code><a href="hr_rubric_attach.html">hr_rubric_attach()</a></code>,
 <code><a href="hr_rubric_save.html">hr_rubric_save()</a></code>,
 <code><a href="hr_scorer_judge.html">hr_scorer_judge()</a></code>,
 <code><a href="hr_scores.html">hr_scores()</a></code>,
+<code><a href="hr_scores_agreement.html">hr_scores_agreement()</a></code>,
+<code><a href="hr_scores_coders.html">hr_scores_coders()</a></code>,
+<code><a href="hr_scores_consensus.html">hr_scores_consensus()</a></code>,
+<code><a href="hr_scores_judge_labels.html">hr_scores_judge_labels()</a></code>,
 <code><a href="hr_scores_read.html">hr_scores_read()</a></code></p></div>
     </div>
 
@@ -291,7 +297,7 @@ Arena. <em>Advances in Neural Information Processing Systems</em> 36.</p>
 <span class="r-in"><span><span class="va">v</span> <span class="op">&lt;-</span> <span class="fu">hr_judge_validate</span><span class="op">(</span><span class="va">cfg</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="va">judge</span>, human <span class="op">=</span> <span class="va">human</span><span class="op">)</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">v</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_validation&gt; config 76e45eaf9cc6 (grade, mock-model)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 54a37a9281fc</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 c2309ebb037a</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: not given, labels_sha256 882720647ca0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   kappa:       0.850 [0.750, 0.950]</span>

@@ -277,6 +277,9 @@
 </tr><tr><td><code><a href="reference/hr_baseline_ranker.html">hr_baseline_ranker()</a></code></td>
 <td>test-core-baseline.R, test-doc-stop.R</td>
 <td>An active-learning screening baseline for any items with text.</td>
+</tr><tr><td><code><a href="reference/hr_bench_outputs.html">hr_bench_outputs()</a></code></td>
+<td>test-core-bench-review.R</td>
+<td>Reads the reply text of any benchmark run from its trace, and refuses a trace that keeps none.</td>
 </tr><tr><td><code><a href="reference/hr_bench_save.html">hr_bench_read()</a></code></td>
 <td>test-core-bench-file.R</td>
 <td>Reads any benchmark file back as the benchmark it was saved from.</td>
@@ -370,6 +373,9 @@
 </tr><tr><td><code><a href="reference/hr_report.html">hr_report()</a></code></td>
 <td>test-core-bench-report.R and the other test-core-bench files</td>
 <td>Reports a benchmark with intervals.</td>
+</tr><tr><td><code><a href="reference/hr_review_sample.html">hr_review_sample()</a></code></td>
+<td>test-core-bench-review.R</td>
+<td>Draws any benchmark’s outputs for people to review: a stratified random sample with known probabilities for estimates, or an order by priority for triage.</td>
 </tr><tr><td><code><a href="reference/hr_rubric.html">hr_rubric()</a></code></td>
 <td>test-core-rubric.R</td>
 <td>A grading rubric with a portable SHA-256 over what decides the grades, for any judge that grades against a reference.</td>
@@ -391,6 +397,18 @@
 </tr><tr><td><code><a href="reference/hr_scores.html">hr_scores()</a></code></td>
 <td>test-core-scores.R</td>
 <td>Checks any human scores, one row per item and rater, against a scale, with rater ids replaced under a key when asked.</td>
+</tr><tr><td><code><a href="reference/hr_scores_agreement.html">hr_scores_agreement()</a></code></td>
+<td>test-core-scores-views.R</td>
+<td>Krippendorff’s alpha between the raters of any scores, through <code><a href="reference/hr_agreement.html">hr_agreement()</a></code>.</td>
+</tr><tr><td><code><a href="reference/hr_scores_coders.html">hr_scores_coders()</a></code></td>
+<td>test-core-scores-views.R</td>
+<td>Spreads any scores into the items by raters matrix the agreement, alternative annotator and reference functions take.</td>
+</tr><tr><td><code><a href="reference/hr_scores_consensus.html">hr_scores_consensus()</a></code></td>
+<td>test-core-scores-views.R</td>
+<td>One value per item from several raters on any scale; ties and unsettled disagreements stay <code>NA</code> and are counted.</td>
+</tr><tr><td><code><a href="reference/hr_scores_judge_labels.html">hr_scores_judge_labels()</a></code></td>
+<td>test-core-scores-views.R</td>
+<td>Pairs any judge’s verdicts with the consensus of people’s scores for <code><a href="reference/hr_judge_validate.html">hr_judge_validate()</a></code>, checking the rubric when the judge has one.</td>
 </tr><tr><td><code><a href="reference/hr_scores_read.html">hr_scores_read()</a></code></td>
 <td>test-core-scores.R</td>
 <td>Reads human scores from any UTF-8 CSV file into the long table.</td>

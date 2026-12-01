@@ -852,10 +852,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T09:58:02.709Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T14:21:20.686Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash 53a21abc7d7c
+#>   Margins and MDD in points; reference d453122a93af; hash 88d555196cc4
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -966,7 +966,7 @@ judged[c(5, 70)] <- NA       # unresolved by the judge
 v <- hr_judge_validate(cfg, data.frame(judge = judged, human = human), B = 200)
 v
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
-#>   origin: session, record_sha256 513de68df6c4
+#>   origin: session, record_sha256 1ad82468db3d
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
@@ -1040,6 +1040,97 @@ is 0.567, and its interval, 0.505 to 0.628, holds the true share of
 `inclusion_prob` and the correction is inverse probability weighted. The
 interval is a normal approximation and runs narrow with few labels at
 small inclusion probabilities.
+
+### Choosing items for people to review
+
+The labels behind
+[`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
+and
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+have to come from somewhere.
+[`hr_review_sample()`](https://elkronos.github.io/harnessr/reference/hr_review_sample.md)
+picks the benchmark outputs people label, for one of two purposes.
+
+An estimate sample (`purpose = "estimate"`, the default) is a stratified
+random draw. Each row carries its `inclusion_prob`, so
+[`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
+and
+[`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md)
+can weight it. Use only these samples for those two or any figure you
+report.
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+does not weight by `inclusion_prob` yet, so its sensitivity and
+specificity hold only for an equal-probability sample: one stratum, or
+proportional allocation. Proportional allocation rounds each stratum’s
+size to a whole number, so with a small `n` over many strata the
+probabilities can still differ; the print says so when they do.
+Oversampling a rare verdict with `allocation = "equal"` to reach 50 of
+each class biases them. A triage sample (`purpose = "triage"`) puts the
+outputs you most want a person to see first, by a `priority` you give,
+such as the runs where a judge and an exact match disagree. Its
+probabilities are `NA`, and both estimators refuse `NA`, so a triage
+sample cannot turn into an accuracy figure through them.
+
+``` r
+
+yes_no <- hr_reference(items = setNames(as.list(1:40), sprintf("q%02d", 1:40)),
+                       labels = rep(c("yes", "no"), 20),
+                       cluster = rep(letters[1:8], each = 5), split = "test")
+always_yes <- hr_arm("always_yes", function(item, ctx) "yes")
+thirds <- hr_arm("thirds", function(item, ctx) if (item %% 3 == 0) "no" else "yes")
+yn_bench <- hr_benchmark(list(always_yes, thirds), yes_no, runs = 5, client = NULL)
+
+to_label <- hr_review_sample(yn_bench, 120, strata = "arm", overlap = 0.25,
+                             unit = "run", seed = 2026)
+to_label
+#> <hr_review_sample> estimate: 120 run(s), 120 row(s); seed 2026; proportional allocation
+#>  stratum    N   n  inclusion_prob
+#>  always_yes 200 60 0.3000        
+#>  thirds     200 60 0.3000        
+#>   Double-labelled: 30 run(s) (overlap 0.25).
+#>   Expected rows per class in the sample, estimated from the scorer's verdicts (`correct`) on the population:
+#>     pass: 58.5 expected (195 in the population)
+#>     fail: 61.5 expected (205 in the population)
+#>   Admission route for a claim that a judge stands in for people (a scoring claim needs none):
+#>     (ceiling route: the judge's kappa with people against the kappa between one fixed pair of people on the double-labelled units)
+#>     ceiling route supported with one fixed pair of raters, but 30 double-labelled runs is under 50, where the kappa interval is about plus or minus 0.2.
+#>     alternative annotator test possible if 3 or more annotators each label 30 or more of these 120 runs.
+```
+
+The print says how many passing and failing outputs to expect, against
+the 50 of each that
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+needs, and which admission route the double-labelled share supports if
+you claim the judge can stand in for people. No function admits a judge
+yet; the route says which evidence the sample can hold. The ceiling
+route compares the judge’s kappa with people against the kappa between
+one fixed pair of people on the double-labelled runs, and needs 30 of
+them; under 50 the kappa interval is about plus or minus 0.2. For arms
+that call a model, `hr_bench_outputs(bench, to_label)` returns the reply
+each sampled run got, read from the run’s trace, for the sheet people
+fill in. These stand-in arms call none.
+
+The sample keeps the draw honest only if you pass its probabilities on.
+Give
+[`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
+one value per benchmark row, `NA` off the sample, next to the labels on
+the same rows:
+
+``` r
+
+labels <- rep(NA, nrow(yn_bench))
+labels[to_label$row] <- human_labels   # one per sampled row, from the sheet
+pi <- rep(NA, nrow(yn_bench))
+pi[to_label$row] <- to_label$inclusion_prob
+hr_judge_ppi(yn_bench$correct, labels, inclusion_prob = pi)
+```
+
+Nothing stops you from giving
+[`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
+or
+[`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md)
+a constant of your own, or no probabilities at all; the figure then
+rests on your claim about how the labelled items were chosen.
 
 ### Rubrics
 
@@ -1124,7 +1215,7 @@ identical(back$rubric_sha256, rubric$rubric_sha256)
 as_json(back)
 #> {
 #>   "author": "A. Person",
-#>   "created_utc": "2026-12-01T09:58:16Z",
+#>   "created_utc": "2026-12-01T14:21:41Z",
 #>   "format": "harnessr-rubric",
 #>   "harnessr": "0.7.0.9000",
 #>   "hr_schema_version": 1,
@@ -1327,7 +1418,7 @@ hr_judge_validation_save(v, record_path)
 shared <- hr_judge_validation_read(record_path)
 shared
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
-#>   origin: file, record_sha256 513de68df6c4
+#>   origin: file, record_sha256 1ad82468db3d
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
@@ -1567,10 +1658,160 @@ score from one rater for one item is an error, unless you pass
 `duplicates = "last"` with a `completed` column; then the score
 completed last is kept and the others are counted.
 
-This long table is the record of what people said. Views built from it,
-such as an items by raters matrix for
+This long table is the record of what people said. The functions below
+build views from it and leave it unchanged. Take three raters who scored
+120 answers on the rubric, each missing a few:
+
+``` r
+
+set.seed(8)
+panel_ids <- sprintf("a%03d", 1:120)
+panel_truth <- rep(c("pass", "fail"), 60)
+panel_flip <- function(p) ifelse(runif(120) < p, panel_truth, rev(panel_truth))
+panel_raw <- data.frame(item_id = rep(panel_ids, 3),
+                        rater_id = rep(c("r1", "r2", "r3"), each = 120),
+                        value = c(panel_flip(0.95), panel_flip(0.9), panel_flip(0.9)))
+# r3 skipped the first ten answers.
+panel_raw <- panel_raw[!(panel_raw$rater_id == "r3" & panel_raw$item_id %in% panel_ids[1:10]), ]
+panel <- hr_scores(panel_raw, scale = rubric)
+```
+
+[`hr_scores_coders()`](https://elkronos.github.io/harnessr/reference/hr_scores_coders.md)
+spreads the table into a matrix, one row per item and one column per
+rater, with `NA` where a rater skipped an item.
+`hr_agreement(coders =)`,
+[`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md)
+and `hr_reference(coders =)` take it as it is.
+[`hr_scores_agreement()`](https://elkronos.github.io/harnessr/reference/hr_scores_agreement.md)
+runs
 [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md)
-or one consensus label per item, come in a later version.
+on that matrix and reports Krippendorff’s alpha, at the rubric’s level
+of measurement unless you pass `level`:
+
+``` r
+
+head(hr_scores_coders(panel), 3)
+#>      r1     r2     r3
+#> a001 "pass" "pass" NA
+#> a002 "fail" "fail" NA
+#> a003 "pass" "pass" NA
+hr_scores_agreement(panel, B = 200)
+#> <hr_agreement> 3 coders, nominal, 120 pairable item(s)
+#> 
+#> Coincidence matrix:
+#>      fail pass
+#> fail  139   32
+#> pass   32  147
+#> 
+#>             statistic estimate se lower upper
+#>     percent agreement    0.817 NA    NA    NA
+#>  Krippendorff's alpha    0.635 NA 0.514 0.727
+#> 
+#> Intervals at 95%; bootstrap B = 200, seed 1.
+```
+
+[`hr_scores_consensus()`](https://elkronos.github.io/harnessr/reference/hr_scores_consensus.md)
+gives each item one value. An item one rater scored keeps that score,
+and so does an item its raters agree on. Where they disagree,
+`"majority"` takes the value more than half of them gave, `"unanimous"`
+takes none, and `"adjudicated"` takes the value an adjudicator gave. An
+item without a value gets `NA` and `conflict = TRUE`, and the print
+counts those items:
+
+``` r
+
+panel_cons <- hr_scores_consensus(panel)
+panel_cons
+#> <hr_scores_consensus> 120 items, rule "majority"
+#>   raters disagreed on 32; 1 left NA as a conflict
+#>  item_id value n_raters consensus_from conflict
+#>     a001  pass        2      unanimous    FALSE
+#>     a002  fail        2      unanimous    FALSE
+#>     a003  pass        2      unanimous    FALSE
+#>     a004  fail        2      unanimous    FALSE
+#>     a005  pass        2      unanimous    FALSE
+#>     a006  fail        2      unanimous    FALSE
+#> ... and 114 more row(s)
+```
+
+A tie stays `NA`: two raters who split on an item leave no majority, and
+neither grade is a safe guess on an arbitrary scale.
+[`gr_reference_consensus()`](https://elkronos.github.io/harnessr/reference/gr_reference_consensus.md)
+in the document layer settles a screening tie as `"include"` and stops
+on an unsettled disagreement. Scores here can be on any scale, so the
+conflicts are counted and left for you to settle.
+
+Under `"adjudicated"` every disagreement goes to an adjudicator,
+including one a majority would settle. Without an adjudication each of
+them is a conflict, which gives you the list to send. Pass the grades
+that come back in `adjudication`; an item the adjudicator left out stays
+`NA`:
+
+``` r
+
+to_settle <- hr_scores_consensus(panel, "adjudicated")
+open_items <- to_settle$item_id[to_settle$conflict]
+length(open_items)
+#> [1] 32
+settled <- hr_scores_consensus(panel, "adjudicated",
+                               adjudication = data.frame(
+                                 item_id = open_items,
+                                 value = panel_truth[match(open_items, panel_ids)]))
+attr(settled, "conflicts")
+#> [1] 0
+```
+
+[`hr_scores_judge_labels()`](https://elkronos.github.io/harnessr/reference/hr_scores_judge_labels.md)
+puts the judge’s verdict on each item beside the consensus, in the
+columns
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+takes. A configuration built from a rubric grades against that rubric,
+so the scores must carry the same `rubric_sha256`. Scores read against
+another rubric, or against no rubric, are refused with class
+`hr_scores_rubric_mismatch`:
+
+``` r
+
+panel_verdicts <- data.frame(item_id = panel_ids,
+                             judge = ifelse(runif(120) < 0.9, panel_truth, rev(panel_truth)))
+panel_labels <- hr_scores_judge_labels(panel, panel_verdicts, consensus = settled,
+                                       judge_config = graded)
+hr_judge_validate(graded, panel_labels, B = 200)
+#> <hr_judge_validation> config 6ee3f529e08f (grade, mock-judge)
+#>   origin: session, record_sha256 3e4bc316d5f2
+#>   task: not given, labels_sha256 58ed7f31721a
+#>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
+#>   kappa:       0.767 [0.649, 0.883]
+#>   sensitivity: 0.883 [0.778, 0.942], n = 60, half-width 0.082
+#>   specificity: 0.883 [0.778, 0.942], n = 60
+#>   swap inconsistency: 0.000 [0.000, 0.031], 0 of 120
+```
+
+A configuration with a string rubric has no `rubric_sha256` to compare.
+The scores are accepted, a message says no rubric check was possible,
+and the `rubric_check` attribute of the result is `"none"`.
+
+A reference set built from scores takes the consensus as its labels and
+the matrix as its coders. Both list the items in the order they first
+appear in the scores, so their rows line up:
+
+``` r
+
+panel_ref <- hr_reference(settled$item_id, labels = settled$value,
+                          cluster = settled$item_id, split = "test",
+                          coders = hr_scores_coders(panel))
+panel_ref
+#> <hr_reference> 120 item(s) in 120 cluster(s)
+#>   splits: test 120 
+#>   coders: r1, r2, r3
+#>   hash: d7b34a10cd7d
+```
+
+Once a benchmark has scored a reference,
+[`hr_reference_add()`](https://elkronos.github.io/harnessr/reference/hr_reference.md)
+refuses new items with class `hr_reference_locked`, scores or not. When
+more scores come in after that, read them with the earlier ones and
+build a new reference from the whole table.
 
 ## Checks that run a program
 

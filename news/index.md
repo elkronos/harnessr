@@ -557,8 +557,102 @@
   records the SHA-256 of the canonical JSON of the columns it read.
   “Human scores” in
   [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
-  shows both. The long table is the record; views such as an items by
-  raters matrix come later.
+  shows both. The long table is the record, and the views below are
+  built from it.
+- **[`hr_scores_coders()`](https://elkronos.github.io/harnessr/reference/hr_scores_coders.md)
+  spreads scores into an items by raters matrix.** It has `NA` where a
+  rater skipped an item, and `hr_agreement(coders =)`,
+  [`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md)
+  and `hr_reference(coders =)` take it as it is.
+  [`hr_scores_agreement()`](https://elkronos.github.io/harnessr/reference/hr_scores_agreement.md)
+  runs
+  [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md)
+  on it and reports Krippendorff’s alpha, at the level the scale implies
+  unless you pass `level`.
+- **[`hr_scores_consensus()`](https://elkronos.github.io/harnessr/reference/hr_scores_consensus.md)
+  gives one value per item.** An item with one rater, or with raters who
+  agree, keeps their value. A disagreement is settled by more than half
+  the raters under `"majority"`, by nobody under `"unanimous"`, and by
+  the value in `adjudication` under `"adjudicated"`. An item left
+  unsettled, such as a tie, gets `NA` and `conflict = TRUE`; the
+  `conflicts` attribute and
+  [`print()`](https://rdrr.io/r/base/print.html) count them, and nothing
+  is refused for being unsettled.
+  [`gr_reference_consensus()`](https://elkronos.github.io/harnessr/reference/gr_reference_consensus.md)
+  settles a screening tie as `"include"` and stops on an open
+  disagreement; scores can be on any scale, where no level is a safe
+  answer to a tie.
+- **[`hr_scores_judge_labels()`](https://elkronos.github.io/harnessr/reference/hr_scores_judge_labels.md)
+  builds the table
+  [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+  takes.** It pairs each judged item’s verdict with the consensus of the
+  people’s scores, from a data frame of verdicts or a list of
+  [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md)
+  results. It takes a required `judge_config`, the
+  [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md)
+  the verdicts were made under, beyond the planned
+  `hr_scores_judge_labels(scores, judged, consensus)`: a verdict carries
+  its configuration’s `config_hash` but not its `rubric_sha256`, so the
+  rubric check needs the configuration. With a rubric configuration the
+  scores must carry its `rubric_sha256`, else the call stops with
+  `hr_scores_rubric_mismatch`. With a string rubric the scores are
+  accepted and a message of class `hr_scores_no_rubric_check` says no
+  rubric check was possible.
+- **A reference can be built from scores.** The consensus and the coders
+  matrix list items in the same order, so
+  `hr_reference(cons$item_id, labels = cons$value, coders = hr_scores_coders(s), ...)`
+  lines up. A locked reference still refuses
+  [`hr_reference_add()`](https://elkronos.github.io/harnessr/reference/hr_reference.md)
+  with `hr_reference_locked`; build a new one from all the scores.
+
+### Review samples
+
+- **[`hr_review_sample()`](https://elkronos.github.io/harnessr/reference/hr_review_sample.md)
+  chooses the benchmark outputs people label.** With
+  `purpose = "estimate"` it draws a stratified simple random sample
+  without replacement, of runs or of items, and gives each row its
+  stratum, its `inclusion_prob` (`n_h / N_h`) and the `draw_seed`, in
+  the benchmark’s row order. Only these samples should feed
+  [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+  [`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md)
+  or a benchmark figure. Allocation is proportional, with floors and
+  then the largest remainders so the total stays at `n`, or equal, where
+  a stratum smaller than its share is taken whole. Rows on the dev split
+  stay out of the population. With `purpose = "triage"` the units with
+  the highest `priority` come first, every `inclusion_prob` is `NA` and
+  the sample carries `reportable = FALSE`, so
+  [`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md)
+  and
+  [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
+  refuse it; `priority` is refused for an estimate sample. `overlap`
+  marks a share of the sample, drawn at random within it, for a second
+  person to label. `seed` is required, a whole number in the range
+  [`set.seed()`](https://rdrr.io/r/base/Random.html) takes, and the draw
+  runs under its own stream with fixed generator kinds, so a seed gives
+  the same sample whatever your random state, which is left as it was.
+- **[`print()`](https://rdrr.io/r/base/print.html) on a review sample
+  says what it can support.** It shows the sample size per stratum, the
+  double-labelled count, and for an estimate sample the passing and
+  failing outputs to expect against the 50 of each that
+  [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+  needs, estimated from the scorer’s verdicts on the population. It
+  names the admission route the design allows for a claim that a judge
+  stands in for people: the ceiling route, which compares the judge’s
+  kappa with people against the kappa between one fixed pair of people
+  on the double-labelled units, or the alternative annotator test, which
+  needs 3 or more annotators with 30 or more items each. When the
+  strata’s probabilities differ it says that
+  [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+  does not weight by `inclusion_prob` yet, so its rates on that sample
+  are biased. A triage sample prints that it is not for estimates.
+- **[`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md)
+  reads what each run replied.** It returns the item, arm, run, ledger
+  id and the reply to the run’s last model request, read from the run’s
+  own trace, for the whole benchmark or the rows of a review sample. A
+  run whose last request failed has `output = NA`. A trace that keeps no
+  content stops it with `hr_trace_no_content`; it never falls back to
+  `outcome`, which is what the scorer saw.
+- Seeded errors, catch rates and a review log stay deferred.
 
 ### Benchmark files
 
