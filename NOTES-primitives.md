@@ -113,6 +113,7 @@ they are core. Each has tests of its own.
 | `hr_gate_threshold()` | test-core-signals.R | Chooses a gate threshold by Learn-then-Test. |
 | `hr_governor()` | test-core-bench.R, test-claims.R | Limits on what a run may send, which a benchmark shares across its arms. |
 | `hr_judge()` | test-core-judge.R, test-judge-draws.R | Judges any candidates with a model, in more than one order. |
+| `hr_judge_admit()` | test-judge-admission.R | Says whether a validated judge meets registered thresholds for a scoring or a replacement claim, with a reason per condition. |
 | `hr_judge_config()` | test-core-judge.R, test-labels.R, test-judge-rubric.R | A judge configuration. |
 | `hr_judge_ppi()` | test-core-judge.R | Corrects judge scores with a few human labels. |
 | `hr_judge_registration()` | test-judge-admission.R | Writes down a judge's thresholds and claim before labelling, with a SHA-256. |

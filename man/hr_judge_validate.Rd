@@ -263,6 +263,7 @@ Other judges:
 \code{\link{gr_read_label_studio}()},
 \code{\link{hr_bench_outputs}()},
 \code{\link{hr_judge}()},
+\code{\link{hr_judge_admit}()},
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},
 \code{\link{hr_judge_registration}()},

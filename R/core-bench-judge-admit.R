@@ -288,3 +288,464 @@ print.hr_judge_registration <- function(x, ...) {
   }
   invisible(x)
 }
+
+#' The admission format and the newest version this reader knows.
+#' @noRd
+.hr_admission_format <- "harnessr-judge-admission"
+#' @noRd
+.hr_admission_version <- 1L
+
+#' The body fields of an admission's portable form.
+#' @noRd
+.hr_admission_fields <- c("admitted", "claim", "route", "thresholds", "thresholds_from",
+                          "timing", "timing_reason", "conditions", "routes", "config_hash",
+                          "validation_hash", "validation_record_sha256",
+                          "registration_sha256", "task", "admitted_utc")
+
+#' Admit a validated judge for a claim
+#'
+#' `hr_judge_admit()` reads a validation record from [hr_judge_validate()]
+#' against registered thresholds and says whether the judge is admitted for
+#' the claim, with a reason for each condition. It reads the record and never
+#' changes it.
+#'
+#' Conditions, by claim:
+#'
+#' - `sensitivity` and `specificity`: the lower end of the interval must
+#'   reach `sens_min` and `spec_min`. When the record holds design-weighted
+#'   rates (`inclusion_prob` in [hr_judge_validate()]), their bootstrap
+#'   intervals are read in place of the Wilson intervals, since they estimate
+#'   the population the sample was drawn from.
+#' - `swap`: the swap-inconsistency rate must be at most `swap_max`. A
+#'   one-order judge has no swap check, and the condition fails as not
+#'   tested.
+#' - For `claim = "replacement"` only, the route:
+#'   - `ceiling`: the judge's kappa with people must be at least the human
+#'     kappa minus `kappa_margin`. A record without a ceiling, or with raters
+#'     that rotate (alpha, not kappa), leaves the condition not tested.
+#'   - `alt_test`: `alt_test` must be a passing [hr_alt_test()]. Without one
+#'     the condition is not tested, and the reason says how many raters the
+#'     record's ceiling holds when that is fewer than the 3 the test needs.
+#'
+#' A `"scoring"` claim checks the first three only and needs no ceiling. The
+#' judge is admitted when every condition passes; a condition not tested
+#' does not pass.
+#'
+#' Thresholds come from `registration`, or from `...` when there is none.
+#' Thresholds given in `...` are labelled post hoc, since they were chosen
+#' with the record at hand. So is a registration made after the scores were
+#' imported (the record's `labels_imported_utc`) or after the record was made
+#' (`validated_at`), and one other than the registration the record was made
+#' under (`registration_sha256`). The label shows order; it cannot stop a
+#' user who registers after looking.
+#'
+#' @param validation An `hr_judge_validation`, made in the session or read
+#'   from a file.
+#' @param registration An [hr_judge_registration()], or `NULL` to give the
+#'   thresholds in `...`.
+#' @param alt_test For the `alt_test` route, an [hr_alt_test()] result.
+#' @param ... Without `registration`, the thresholds, named as in
+#'   [hr_judge_registration()]: `sens_min` and `spec_min` (required),
+#'   `swap_max` and `kappa_margin` (0.10 each by default), `claim` and
+#'   `route`. With `registration`, nothing.
+#' @param x An `hr_judge_admission`.
+#' @param pretty For `as_json()`, `TRUE` to indent the text.
+#' @return An object of class `hr_judge_admission`: a list of `admitted`
+#'   (`TRUE` or `FALSE`), `claim`, `route` (`NULL` for a scoring claim),
+#'   `thresholds` (a list of the four), `thresholds_from` (`"registration"`
+#'   or `"arguments"`), `timing` (`"registered"` or `"post hoc"`),
+#'   `timing_reason`, `conditions` (a data frame with one row per condition:
+#'   `condition`, `result` (`"pass"`, `"fail"` or `"not tested"`), `value`,
+#'   `threshold` and `reason`), `routes` (what the record's design supports
+#'   for a replacement claim, one line per route), `config_hash`,
+#'   `validation_hash`,
+#'   `validation_record_sha256`, `registration_sha256` (`NULL` without a
+#'   registration), `task` (when the record or registration names one),
+#'   `admitted_utc`, `origin` (`"session"`) and `record_sha256`, the SHA-256
+#'   of its canonical JSON as `as_json()` writes it. `print()` returns `x`
+#'   invisibly.
+#' @section Errors:
+#' A record changed after it was made or read stops with
+#' `hr_judge_validation_hash_mismatch`, and a changed registration with
+#' `hr_judge_registration_hash_mismatch`. Thresholds in both `registration`
+#' and `...`, in neither, or an unknown name in `...` stop with class
+#' `gr_bad_setting`.
+#' @seealso [hr_judge_registration()], [hr_judge_validate()], [hr_alt_test()]
+#' @family judges
+#' @export
+#' @examples
+#' cfg <- hr_judge_config("mock-model", "Does the response give the reference's answer?",
+#'                        mode = "grade")
+#' reg <- hr_judge_registration(sens_min = 0.75, spec_min = 0.70)
+#' set.seed(3)
+#' human <- rep(c(TRUE, FALSE), c(60, 60))
+#' judge <- ifelse(runif(120) < 0.9, human, !human)
+#' v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200,
+#'                        registration = reg)
+#' hr_judge_admit(v, reg)
+#'
+#' # The same thresholds given here are post hoc.
+#' hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70)
+#'
+#' # A replacement claim needs the human ceiling, which this record lacks.
+#' hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70, claim = "replacement")
+hr_judge_admit <- function(validation, registration = NULL, alt_test = NULL, ...) {
+  validation_check_intact(validation)
+  dots <- list(...)
+  if (!is.null(registration)) {
+    if (length(dots)) {
+      gr_abort(paste("Give the thresholds in `registration` or in `...`, not both:",
+                     "thresholds beside a registration would replace what it says."),
+               class = "gr_bad_setting")
+    }
+    registration_check_intact(registration)
+    th <- list(sens_min = registration$sens_min, spec_min = registration$spec_min,
+               swap_max = registration$swap_max, kappa_margin = registration$kappa_margin,
+               claim = registration$claim, route = registration$route)
+    from <- "registration"
+  } else {
+    th <- admit_dots(dots)
+    from <- "arguments"
+  }
+  if (!is.null(alt_test) && !inherits(alt_test, "hr_alt_test")) {
+    gr_abort("`alt_test` must be an hr_alt_test() result, or NULL.", class = "gr_bad_setting")
+  }
+  timing <- admit_timing(validation, registration)
+  conds <- admit_conditions(validation, th, alt_test)
+  x <- list(admitted = all(conds$result == "pass"), claim = th$claim, route = th$route,
+            thresholds = th[c("sens_min", "spec_min", "swap_max", "kappa_margin")],
+            thresholds_from = from, timing = timing$timing, timing_reason = timing$reason,
+            conditions = conds, routes = admit_routes(validation),
+            config_hash = validation$config_hash,
+            validation_hash = validation$hash,
+            validation_record_sha256 = validation$record_sha256 %||%
+              validation_record_sha256(validation),
+            registration_sha256 = registration$record_sha256)
+  task <- validation$task %||% registration$task
+  if (!is.null(task)) x$task <- task
+  x$admitted_utc <- utc_stamp(Sys.time())
+  x$origin <- "session"
+  x <- structure(x, class = "hr_judge_admission")
+  x$record_sha256 <- admission_sha256(x)
+  x
+}
+
+#' The thresholds given in hr_judge_admit()'s `...`, checked.
+#' @noRd
+admit_dots <- function(dots) {
+  known <- c("sens_min", "spec_min", "swap_max", "kappa_margin", "claim", "route")
+  if (!length(dots)) {
+    gr_abort(paste("Give a `registration`, or the thresholds in `...` (at least `sens_min`",
+                   "and `spec_min`), which are then labelled post hoc."),
+             class = "gr_bad_setting")
+  }
+  nms <- names(dots)
+  if (is.null(nms) || any(!nzchar(nms)) || any(!nms %in% known) || anyDuplicated(nms)) {
+    gr_abort(sprintf("The thresholds in `...` must be named once each, from %s.",
+                     paste0("`", known, "`", collapse = ", ")), class = "gr_bad_setting")
+  }
+  if (is.null(dots$sens_min) || is.null(dots$spec_min)) {
+    gr_abort("The thresholds in `...` need `sens_min` and `spec_min`.", class = "gr_bad_setting")
+  }
+  one_of <- function(v, choices, what) {
+    if (!is.character(v) || length(v) != 1L || !v %in% choices) {
+      gr_abort(sprintf("`%s` must be one of %s.", what,
+                       paste0("\"", choices, "\"", collapse = " or ")), class = "gr_bad_setting")
+    }
+    v
+  }
+  claim <- one_of(dots$claim %||% "scoring", c("scoring", "replacement"), "claim")
+  if (claim == "scoring" && !is.null(dots$route)) {
+    gr_abort("A scoring claim has no route: leave `route` out.", class = "gr_bad_setting")
+  }
+  route <- if (claim == "replacement") {
+    one_of(dots$route %||% "ceiling", c("ceiling", "alt_test"), "route")
+  }
+  registration_values(dots$sens_min, dots$spec_min, dots$swap_max %||% 0.10,
+                      dots$kappa_margin %||% 0.10, claim, route)
+}
+
+#' Whether the thresholds were registered before the labels: the label and
+#' its reason.
+#' @noRd
+admit_timing <- function(validation, registration) {
+  post <- function(why) list(timing = "post hoc", reason = why)
+  if (is.null(registration)) {
+    return(post("the thresholds were given to hr_judge_admit(), with the record at hand"))
+  }
+  made <- registration$created_utc
+  at <- parse_utc_stamp(made)
+  stored <- validation$registration_sha256
+  if (!is.null(stored) && !identical(stored, registration$record_sha256)) {
+    return(post(sprintf(paste("the record was made under another registration",
+                              "(record_sha256 %s), not this one (%s)"),
+                        substr(stored, 1, 12), substr(registration$record_sha256, 1, 12))))
+  }
+  imported <- validation$labels_imported_utc
+  if (!is.null(imported) && !is.na(parse_utc_stamp(imported)) &&
+      at > parse_utc_stamp(imported)) {
+    return(post(sprintf("the registration was made at %s, after the scores were imported at %s",
+                        made, imported)))
+  }
+  validated <- validation$validated_at
+  if (!is.na(parse_utc_stamp(validated)) && at > parse_utc_stamp(validated)) {
+    return(post(sprintf("the registration was made at %s, after the record (%s)", made,
+                        validated)))
+  }
+  reason <- if (is.null(imported)) {
+    sprintf(paste("the registration was made at %s, before the record (%s); the record has",
+                  "no import time for its scores, so its order against labelling is not",
+                  "shown"), made, validated)
+  } else {
+    sprintf("the registration was made at %s, before the scores were imported at %s",
+            made, imported)
+  }
+  list(timing = "registered", reason = reason)
+}
+
+#' One row per condition the claim checks.
+#' @noRd
+admit_conditions <- function(v, th, alt_test) {
+  row <- function(condition, result, value, threshold, reason) {
+    data.frame(condition = condition, result = result, value = as.numeric(value),
+               threshold = as.numeric(threshold), reason = reason, stringsAsFactors = FALSE)
+  }
+  rate <- function(name, plain, weighted, min) {
+    use_w <- !is.null(weighted)
+    r <- if (use_w) weighted else plain
+    what <- if (use_w) "design-weighted interval" else "Wilson interval"
+    if (is.na(r$lower)) {
+      return(row(name, "not tested", NA, min,
+                 sprintf("the %s has no lower bound (B = 0)", what)))
+    }
+    ok <- r$lower >= min
+    row(name, if (ok) "pass" else "fail", r$lower, min,
+        sprintf("lower bound of the %s %.3f is %s %.2f", what, r$lower,
+                if (ok) "at or above" else "below", min))
+  }
+  out <- rbind(
+    rate("sensitivity", v$sensitivity, v$sensitivity_weighted, th$sens_min),
+    rate("specificity", v$specificity, v$specificity_weighted, th$spec_min))
+  sw <- v$swap_inconsistency
+  out <- rbind(out, if (is.na(sw$estimate)) {
+    row("swap", "not tested", NA, th$swap_max,
+        "the judge was asked in one order only, so swap inconsistency was not measured")
+  } else {
+    ok <- sw$estimate <= th$swap_max
+    row("swap", if (ok) "pass" else "fail", sw$estimate, th$swap_max,
+        sprintf("swap inconsistency %.3f is %s %.2f", sw$estimate,
+                if (ok) "at or below" else "above", th$swap_max))
+  })
+  if (th$claim == "replacement") {
+    out <- rbind(out, if (identical(th$route, "alt_test")) admit_alt(v, alt_test) else
+      admit_ceiling(v, th$kappa_margin))
+  }
+  rownames(out) <- NULL
+  out
+}
+
+#' The ceiling route's row.
+#' @noRd
+admit_ceiling <- function(v, margin) {
+  row <- function(result, value, reason) {
+    data.frame(condition = "ceiling", result = result, value = as.numeric(value),
+               threshold = -margin, reason = reason, stringsAsFactors = FALSE)
+  }
+  if (is.null(v$n_ceiling)) {
+    return(row("not tested", NA, paste("the record has no human ceiling: validate with",
+                                       "`ceiling`, people's scores on double-labelled items")))
+  }
+  if (!identical(v$ceiling_design, "fixed pair")) {
+    return(row("not tested", NA, sprintf(paste("raters rotate over the %d double-labelled",
+                                               "items, so there is no kappa between one pair",
+                                               "(Krippendorff's alpha %.3f is not compared)"),
+                                         v$n_ceiling, v$human_alpha$estimate)))
+  }
+  judge_k <- v$kappa$estimate
+  human_k <- v$human_kappa$estimate
+  diff <- judge_k - human_k
+  ok <- !is.na(diff) && diff >= -margin
+  small <- if (v$n_ceiling < .hr_ceiling_design_items) {
+    sprintf("; the ceiling rests on %d items, under the %d the design asks for", v$n_ceiling,
+            .hr_ceiling_design_items)
+  } else ""
+  row(if (ok) "pass" else "fail", diff,
+      sprintf("judge kappa %.3f is %s the human kappa %.3f by %.3f, %s the margin %.2f%s",
+              judge_k, if (diff >= 0) "above" else "below", human_k, abs(diff),
+              if (ok) "within" else "outside", margin, small))
+}
+
+#' The alternative annotator test route's row.
+#' @noRd
+admit_alt <- function(v, alt_test) {
+  row <- function(result, value, reason) {
+    data.frame(condition = "alt_test", result = result, value = as.numeric(value),
+               threshold = 0.5, reason = reason, stringsAsFactors = FALSE)
+  }
+  if (is.null(alt_test)) {
+    k <- length(v$ceiling_raters)
+    why <- if (is.null(v$ceiling_raters)) {
+      paste("no hr_alt_test() result was given; the test needs 3 or more annotators with",
+            "30 or more items each")
+    } else if (k < 3L) {
+      sprintf(paste("no hr_alt_test() result was given, and the record's ceiling has %d",
+                    "rater(s), fewer than the 3 the alternative annotator test needs"), k)
+    } else {
+      sprintf(paste("no hr_alt_test() result was given; the record's ceiling has %d raters,",
+                    "and the test needs 30 or more items from each"), k)
+    }
+    return(row("not tested", NA, why))
+  }
+  n_ann <- nrow(alt_test$per_annotator)
+  row(if (isTRUE(alt_test$passed)) "pass" else "fail", alt_test$omega,
+      sprintf("winning rate %.3f over %d annotator(s) at epsilon %.2f: %s", alt_test$omega,
+              n_ann, alt_test$epsilon, if (isTRUE(alt_test$passed)) "passed" else "failed"))
+}
+
+#' What a validation record's design supports for a replacement claim, one
+#' line per route.
+#' @noRd
+admit_routes <- function(v) {
+  n <- v$n_ceiling
+  ceiling <- if (is.null(n)) {
+    "ceiling: not measured (the record has no `ceiling`)"
+  } else if (!identical(v$ceiling_design, "fixed pair")) {
+    sprintf("ceiling: not supported (raters rotate over %d items; it needs one fixed pair)", n)
+  } else if (n < .hr_ceiling_design_items) {
+    sprintf("ceiling: supported, one fixed pair on %d items, under the %d the design asks for",
+            n, .hr_ceiling_design_items)
+  } else {
+    sprintf("ceiling: supported, one fixed pair on %d items", n)
+  }
+  k <- length(v$ceiling_raters)
+  alt <- if (is.null(v$ceiling_raters)) {
+    "alternative annotator test: needs 3 or more annotators with 30 or more items each"
+  } else if (k < 3L) {
+    sprintf("alternative annotator test: not supported (%d rater(s); it needs 3 or more)", k)
+  } else {
+    sprintf("alternative annotator test: possible if each of the %d raters scored 30 or more items",
+            k)
+  }
+  c(ceiling, alt)
+}
+
+#' The body of an admission's portable form.
+#' @noRd
+admission_body <- function(x) {
+  cond <- x$conditions
+  rows <- lapply(seq_len(nrow(cond)), function(i) {
+    num <- function(v) if (is.na(v)) NULL else v
+    list(condition = cond$condition[i], result = cond$result[i], value = num(cond$value[i]),
+         threshold = num(cond$threshold[i]), reason = cond$reason[i])
+  })
+  body <- list(admitted = x$admitted, claim = x$claim)
+  if (!is.null(x$route)) body$route <- x$route
+  body <- c(body, list(thresholds = x$thresholds, thresholds_from = x$thresholds_from,
+                       timing = x$timing, timing_reason = x$timing_reason,
+                       conditions = rows, routes = I(as.character(x$routes)),
+                       config_hash = x$config_hash,
+                       validation_hash = x$validation_hash,
+                       validation_record_sha256 = x$validation_record_sha256))
+  if (!is.null(x$registration_sha256)) body$registration_sha256 <- x$registration_sha256
+  if (!is.null(x$task)) body$task <- x$task
+  body$admitted_utc <- x$admitted_utc
+  body
+}
+
+#' The `record_sha256` of an admission.
+#' @noRd
+admission_sha256 <- function(x) {
+  envelope_make(.hr_admission_format, .hr_admission_version, admission_body(x),
+                sha256_field = "record_sha256")[["record_sha256"]]
+}
+
+#' Stop unless `x` is an admission unchanged since it was made or read.
+#' @noRd
+admission_check_intact <- function(x, arg = "admission") {
+  if (!inherits(x, "hr_judge_admission")) {
+    gr_abort(sprintf("`%s` must be an admission from hr_judge_admit().", arg),
+             class = "gr_bad_setting")
+  }
+  now <- tryCatch(admission_sha256(x), error = function(e) NA_character_)
+  if (!is.character(x$record_sha256) || !identical(now, x$record_sha256)) {
+    gr_abort(sprintf("`%s` was changed after it was made or read.", arg),
+             class = "hr_judge_admission_hash_mismatch")
+  }
+  invisible(x)
+}
+
+#' An admission from its JSON text, checked by its `record_sha256`: the
+#' reader the store uses (core-store-kinds.R).
+#' @noRd
+admission_read <- function(x) {
+  obj <- tryCatch(
+    envelope_read(x, .hr_admission_format, .hr_admission_version,
+                  known = .hr_admission_fields, sha256_field = "record_sha256",
+                  max_bytes = .hr_registration_max_bytes),
+    hr_file_corrupt = function(e) {
+      file_refuse("The admission's content does not match its `record_sha256`.",
+                  c("hr_judge_admission_hash_mismatch", "hr_file_corrupt"))
+    })
+  bad <- function(msg) file_refuse(msg, "hr_file_invalid")
+  need <- setdiff(.hr_admission_fields, c("route", "registration_sha256", "task"))
+  if (length(setdiff(need, names(obj)))) {
+    bad(sprintf("The admission lacks %s.",
+                paste0("`", setdiff(need, names(obj)), "`", collapse = ", ")))
+  }
+  if (!is.list(obj$conditions) || !length(obj$conditions)) bad("`conditions` must be an array.")
+  conds <- tryCatch(do.call(rbind, lapply(obj$conditions, function(r) {
+    data.frame(condition = r$condition, result = r$result,
+               value = if (is.null(r$value)) NA_real_ else as.numeric(r$value),
+               threshold = if (is.null(r$threshold)) NA_real_ else as.numeric(r$threshold),
+               reason = r$reason, stringsAsFactors = FALSE)
+  })), error = function(e) bad("`conditions` holds a row of the wrong form."))
+  th <- lapply(obj$thresholds, as.numeric)
+  x <- list(admitted = isTRUE(obj$admitted), claim = obj$claim, route = obj$route,
+            thresholds = th[c("sens_min", "spec_min", "swap_max", "kappa_margin")],
+            thresholds_from = obj$thresholds_from, timing = obj$timing,
+            timing_reason = obj$timing_reason, conditions = conds,
+            routes = vapply(obj$routes, as.character, character(1)), config_hash = obj$config_hash, validation_hash = obj$validation_hash,
+            validation_record_sha256 = obj$validation_record_sha256,
+            registration_sha256 = obj$registration_sha256)
+  if (!is.null(obj$task)) x$task <- obj$task
+  x$admitted_utc <- obj$admitted_utc
+  x$origin <- "file"
+  x <- structure(x, class = "hr_judge_admission")
+  x$record_sha256 <- obj$record_sha256
+  if (!identical(admission_sha256(x), x$record_sha256)) {
+    bad(paste("The admission holds a value in a form harnessr does not write, so its",
+              "`record_sha256` cannot be checked again once read."))
+  }
+  x
+}
+
+#' @rdname hr_judge_admit
+#' @export
+as_json.hr_judge_admission <- function(x, pretty = TRUE, ...) {
+  admission_check_intact(x, "x")
+  txt <- canonical_json(envelope_make(.hr_admission_format, .hr_admission_version,
+                                      admission_body(x), sha256_field = "record_sha256"))
+  if (isTRUE(pretty)) txt <- as.character(jsonlite::prettify(txt, indent = 2))
+  structure(txt, class = "json")
+}
+
+#' @rdname hr_judge_admit
+#' @export
+print.hr_judge_admission <- function(x, ...) {
+  cat(sprintf("<hr_judge_admission> %s for a %s claim%s\n",
+              if (isTRUE(x$admitted)) "admitted" else "not admitted", x$claim,
+              if (is.null(x$route)) "" else sprintf(" by the %s route", x$route)))
+  cat(sprintf("  thresholds: %s (from the %s); %s\n", x$timing,
+              if (x$thresholds_from == "registration") "registration" else "arguments",
+              x$timing_reason))
+  cat(sprintf("  record: config %s, record_sha256 %s%s\n", substr(x$config_hash, 1, 12),
+              substr(x$validation_record_sha256, 1, 12),
+              if (is.null(x$task)) "" else paste0(", task ", rubric_show(x$task, "    "))))
+  for (i in seq_len(nrow(x$conditions))) {
+    r <- x$conditions[i, ]
+    cat(sprintf("  %-11s %-10s %s\n", r$condition, r$result, r$reason))
+  }
+  cat("  Routes the record supports for a replacement claim:\n")
+  cat(paste0("    ", x$routes), sep = "\n")
+  invisible(x)
+}

@@ -508,6 +508,10 @@
       "formals": ["candidates", "client", "mode = c(\"select\", \"grade\", \"pairwise\")", "reference = NULL", "model = NULL", "orders = 2", "rubric", "schema = NULL", "trace = NULL", "governor = NULL", "draw_index = 0L"],
       "type": "function"
     },
+    "hr_judge_admit": {
+      "formals": ["validation", "registration = NULL", "alt_test = NULL", "..."],
+      "type": "function"
+    },
     "hr_judge_config": {
       "formals": ["model", "rubric", "mode = c(\"select\", \"grade\", \"pairwise\")", "orders = 2", "schema = NULL", "positive = NULL"],
       "type": "function"
@@ -899,6 +903,11 @@
       "formals": ["x", "pretty = TRUE", "..."],
       "generic": "as_json"
     },
+    "as_json.hr_judge_admission": {
+      "class": "hr_judge_admission",
+      "formals": ["x", "pretty = TRUE", "..."],
+      "generic": "as_json"
+    },
     "as_json.hr_judge_registration": {
       "class": "hr_judge_registration",
       "formals": ["x", "pretty = TRUE", "..."],
@@ -1211,6 +1220,11 @@
     },
     "print.hr_governor": {
       "class": "hr_governor",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_judge_admission": {
+      "class": "hr_judge_admission",
       "formals": ["x", "..."],
       "generic": "print"
     },

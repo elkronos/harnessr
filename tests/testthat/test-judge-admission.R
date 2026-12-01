@@ -285,3 +285,197 @@ test_that("a validation stores its registration's hash and the labels' import ti
   pairs <- suppressMessages(hr_scores_judge_labels(s, judged, judge_config = ja_config()))
   expect_identical(attr(pairs, "imported_utc"), attr(s, "imported_utc"))
 })
+
+# A validation made at 2026-01-02 on labels imported at 2026-01-01 noon,
+# under a registration made at midnight that morning.
+ja_registered <- function(..., env = parent.frame()) {
+  ja_fixed_time("2026-01-01T00:00:00.000Z", env = environment())
+  reg <- hr_judge_registration(...)
+  ja_fixed_time(env = environment())
+  lab <- ja_text_labels()
+  attr(lab, "imported_utc") <- "2026-01-01T12:00:00Z"
+  list(reg = reg, lab = lab)
+}
+
+test_that("a scoring admission checks only sensitivity, specificity and swap", {
+  r <- ja_registered(0.75, 0.65)
+  ja_fixed_time()
+  v <- hr_judge_validate(ja_config(), r$lab, B = 200, seed = 7, registration = r$reg)
+  before <- v
+  a <- hr_judge_admit(v, r$reg)
+  expect_s3_class(a, "hr_judge_admission")
+  expect_true(a$admitted)
+  expect_identical(a$claim, "scoring")
+  expect_null(a$route)
+  expect_identical(a$conditions$condition, c("sensitivity", "specificity", "swap"))
+  expect_identical(a$conditions$result, rep("pass", 3))
+  expect_equal(a$conditions$value, c(v$sensitivity$lower, v$specificity$lower,
+                                     v$swap_inconsistency$estimate))
+  expect_identical(a$timing, "registered")
+  expect_identical(a$thresholds_from, "registration")
+  expect_match(a$timing_reason, "before the scores were imported at 2026-01-01T12:00:00Z",
+               fixed = TRUE)
+  expect_identical(a$registration_sha256, r$reg$record_sha256)
+  expect_identical(a$validation_hash, v$hash)
+  # Admission never changes the record.
+  expect_identical(v, before)
+  expect_true(hr_judge_valid(v, ja_config()))
+  # A failing bound gives its reason.
+  strict <- hr_judge_admit(v, sens_min = 0.85, spec_min = 0.65, swap_max = 0.04)
+  expect_false(strict$admitted)
+  expect_identical(strict$conditions$result, c("fail", "pass", "fail"))
+  expect_match(strict$conditions$reason[1], "is below 0.85", fixed = TRUE)
+  expect_match(strict$conditions$reason[3], "swap inconsistency 0.050 is above 0.04",
+               fixed = TRUE)
+  out <- capture.output(print(a))
+  expect_match(out[1], "admitted for a scoring claim", fixed = TRUE)
+  expect_true(any(grepl("ceiling: not measured", out, fixed = TRUE)))
+})
+
+test_that("thresholds given directly, or registered late, are labelled post hoc", {
+  r <- ja_registered(0.75, 0.65)
+  ja_fixed_time()
+  v <- hr_judge_validate(ja_config(), r$lab, B = 200, seed = 7, registration = r$reg)
+  direct <- hr_judge_admit(v, sens_min = 0.75, spec_min = 0.65)
+  expect_identical(direct$timing, "post hoc")
+  expect_identical(direct$thresholds_from, "arguments")
+  expect_true(direct$admitted)
+  expect_null(direct$registration_sha256)
+  # A registration made after the scores were imported.
+  ja_fixed_time("2026-01-01T18:00:00.000Z")
+  late <- hr_judge_registration(0.75, 0.65)
+  ja_fixed_time()
+  v_late <- hr_judge_validate(ja_config(), r$lab, B = 200, seed = 7, registration = late)
+  a <- hr_judge_admit(v_late, late)
+  expect_identical(a$timing, "post hoc")
+  expect_match(a$timing_reason, "after the scores were imported", fixed = TRUE)
+  # A registration made after the record, with no import time recorded.
+  plain <- hr_judge_validate(ja_config(), ja_text_labels(), B = 200, seed = 7)
+  ja_fixed_time("2026-02-01T00:00:00.000Z")
+  after <- hr_judge_registration(0.75, 0.65)
+  expect_match(hr_judge_admit(plain, after)$timing_reason, "after the record", fixed = TRUE)
+  # Another registration than the one the record was made under.
+  other <- hr_judge_admit(v, after)
+  expect_identical(other$timing, "post hoc")
+  expect_match(other$timing_reason, "under another registration", fixed = TRUE)
+  # A registration before the record, without an import time, says so.
+  a2 <- hr_judge_admit(plain, r$reg)
+  expect_identical(a2$timing, "registered")
+  expect_match(a2$timing_reason, "no import time", fixed = TRUE)
+})
+
+test_that("a replacement admission needs the ceiling, within the margin", {
+  r <- ja_registered(0.75, 0.65, kappa_margin = 0.10, claim = "replacement")
+  v <- hr_judge_validate(ja_config(), r$lab, B = 200, seed = 7, registration = r$reg)
+  a <- hr_judge_admit(v, r$reg)
+  expect_false(a$admitted)
+  expect_identical(a$route, "ceiling")
+  expect_identical(a$conditions$condition, c("sensitivity", "specificity", "swap", "ceiling"))
+  expect_identical(a$conditions$result[4], "not tested")
+  expect_match(a$conditions$reason[4], "no human ceiling", fixed = TRUE)
+  # A fixed pair: the judge's kappa of 0.7 against the people's.
+  vc <- hr_judge_validate(ja_config(), r$lab, B = 200, seed = 7, ceiling = ja_ceiling(),
+                          registration = r$reg)
+  gap <- vc$kappa$estimate - vc$human_kappa$estimate
+  expect_true(gap < -0.10)
+  narrow <- hr_judge_admit(vc, r$reg)
+  expect_false(narrow$admitted)
+  expect_identical(narrow$conditions$result[4], "fail")
+  expect_equal(narrow$conditions$value[4], gap)
+  expect_equal(narrow$conditions$threshold[4], -0.10)
+  wide <- hr_judge_admit(vc, sens_min = 0.75, spec_min = 0.65, kappa_margin = 0.25,
+                         claim = "replacement")
+  expect_true(wide$admitted)
+  expect_identical(wide$conditions$result[4], "pass")
+  # Raters that rotate leave the ceiling untested.
+  vr <- hr_judge_validate(ja_config(), r$lab, B = 200, seed = 7,
+                          ceiling = ja_ceiling(third = 31:60))
+  rot <- hr_judge_admit(vr, sens_min = 0.75, spec_min = 0.65, kappa_margin = 0.5,
+                        claim = "replacement")
+  expect_false(rot$admitted)
+  expect_identical(rot$conditions$result[4], "not tested")
+  expect_match(rot$conditions$reason[4], "raters rotate", fixed = TRUE)
+  expect_true(any(grepl("ceiling: not supported (raters rotate",
+                        capture.output(print(rot)), fixed = TRUE)))
+  # A ceiling under 50 items says so in the reason.
+  small <- hr_judge_validate(ja_config(), r$lab, B = 200, seed = 7, ceiling = ja_ceiling(n = 40))
+  expect_match(hr_judge_admit(small, sens_min = 0.75, spec_min = 0.65,
+                              claim = "replacement")$conditions$reason[4],
+               "under the 50 the design asks for", fixed = TRUE)
+})
+
+test_that("the alternative annotator route says when there are fewer than 3 raters", {
+  cfg <- ja_config()
+  vc <- hr_judge_validate(cfg, ja_text_labels(), B = 200, seed = 7, ceiling = ja_ceiling())
+  a <- hr_judge_admit(vc, sens_min = 0.75, spec_min = 0.65, claim = "replacement",
+                      route = "alt_test")
+  expect_identical(a$route, "alt_test")
+  expect_identical(a$conditions$result[4], "not tested")
+  expect_match(a$conditions$reason[4], "2 rater(s), fewer than the 3", fixed = TRUE)
+  out <- capture.output(print(a))
+  expect_true(any(grepl("alternative annotator test: not supported (2 rater(s)", out,
+                        fixed = TRUE)))
+  # A passing test admits on this route.
+  set.seed(3)
+  gold <- sample(c("a", "b", "c"), 80, replace = TRUE)
+  noisy <- function(p) ifelse(runif(80) < p, gold, sample(c("a", "b", "c"), 80, TRUE))
+  people <- sapply(1:4, function(j) noisy(0.75))
+  alt <- hr_alt_test(noisy(0.95), people, expertise = "skilled")
+  expect_true(alt$passed)
+  ok <- hr_judge_admit(vc, alt_test = alt, sens_min = 0.75, spec_min = 0.65,
+                       claim = "replacement", route = "alt_test")
+  expect_true(ok$admitted)
+  expect_match(ok$conditions$reason[4], "over 4 annotator(s)", fixed = TRUE)
+  expect_error(hr_judge_admit(vc, alt_test = list(passed = TRUE), sens_min = 0.75,
+                              spec_min = 0.65), class = "gr_bad_setting")
+})
+
+test_that("admit refuses unclear thresholds and changed records", {
+  r <- ja_registered(0.75, 0.65)
+  v <- hr_judge_validate(ja_config(), r$lab, B = 0, registration = r$reg)
+  expect_error(hr_judge_admit(v), class = "gr_bad_setting")
+  expect_error(hr_judge_admit(v, r$reg, sens_min = 0.5), class = "gr_bad_setting")
+  expect_error(hr_judge_admit(v, sens_min = 0.5), class = "gr_bad_setting")
+  expect_error(hr_judge_admit(v, sens_min = 0.5, spec_min = 0.5, kappa = 0.1),
+               class = "gr_bad_setting")
+  expect_error(hr_judge_admit(v, sens_min = 0.5, spec_min = 0.5, route = "ceiling"),
+               class = "gr_bad_setting")
+  bent <- v
+  bent$n_pos <- 61L
+  expect_error(hr_judge_admit(bent, r$reg), class = "hr_judge_validation_hash_mismatch")
+  reg2 <- r$reg
+  reg2$sens_min <- 0.1
+  expect_error(hr_judge_admit(v, reg2), class = "hr_judge_registration_hash_mismatch")
+  # A one-order judge has no swap check, so the swap condition is not tested.
+  one <- hr_judge_config("mock-model", "Does the response give the reference's answer?",
+                         mode = "grade", orders = 1)
+  lab <- ja_text_labels()
+  lab$consistent <- NULL
+  a <- hr_judge_admit(hr_judge_validate(one, lab, B = 0), r$reg)
+  expect_identical(a$conditions$result, c("pass", "pass", "not tested"))
+  expect_false(a$admitted)
+})
+
+test_that("an admission has a record_sha256 over its canonical form", {
+  r <- ja_registered(0.75, 0.65, claim = "replacement")
+  v <- hr_judge_validate(ja_config(), r$lab, B = 200, seed = 7, ceiling = ja_ceiling(),
+                         registration = r$reg, task = "sums")
+  a <- hr_judge_admit(v, r$reg)
+  txt <- unclass(as_json(a, pretty = FALSE))
+  obj <- jsonlite::parse_json(txt)
+  expect_identical(obj$format, "harnessr-judge-admission")
+  expect_identical(obj$record_sha256, a$record_sha256)
+  body <- obj[setdiff(names(obj), c("record_sha256", "harnessr"))]
+  expect_identical(digest::digest(harnessr:::canonical_json(body), algo = "sha256",
+                                  serialize = FALSE), a$record_sha256)
+  expect_identical(a$task, "sums")
+  back <- harnessr:::admission_read(txt)
+  for (f in c("admitted", "claim", "route", "thresholds", "timing", "timing_reason",
+              "routes", "registration_sha256", "validation_record_sha256", "record_sha256")) {
+    expect_identical(back[[f]], a[[f]], info = f)
+  }
+  expect_equal(back$conditions, a$conditions)
+  changed <- a
+  changed$admitted <- TRUE
+  expect_error(as_json(changed), class = "hr_judge_admission_hash_mismatch")
+})
