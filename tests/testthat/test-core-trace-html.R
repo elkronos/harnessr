@@ -558,6 +558,40 @@ test_that("text = \"none\" holds no prompt, reply or detail in a report of sever
   }
 })
 
+# The rules of a page's style sheet that hold `decl`, as their selectors.
+th_selectors_with <- function(path, decl) {
+  css <- paste(xml2::xml_text(xml2::xml_find_all(th_xml(path), "//style")), collapse = "\n")
+  rules <- regmatches(css, gregexpr("[^{}]+\\{[^}]*\\}", css))[[1]]
+  rules <- rules[grepl(decl, rules, fixed = TRUE)]
+  trimws(unlist(strsplit(sub("\\{.*", "", rules), ","), use.names = FALSE))
+}
+
+test_that("a long arm name wraps in its headings, so the page still reflows", {
+  skip_if_not_installed("xml2")
+  long <- "retrieval_rerank_with_long_context_v2"
+  arm <- hr_arm(long, function(item, ctx) ctx$call(item, label = "answer")$text)
+  ref <- hr_reference(list(q1 = "What is 2 + 2?"), "4", "4", split = "test")
+  bench <- quiet(hr_benchmark(arm, ref, runs = 1, client = hr_mock_client(function(m, p) "4")))
+  f <- hr_trace_html(bench, path = withr::local_tempfile(fileext = ".html"))
+  th_expect_safe_page(f)
+  heads <- xml2::xml_find_all(th_xml(f), sprintf("//*[self::h2 or self::h3][contains(., '%s')]",
+                                                 long))
+  expect_setequal(xml2::xml_name(heads), c("h2", "h3"))
+  # The name has no space to break at, so each of those headings must wrap
+  # anywhere, as h1 does.
+  wrap <- th_selectors_with(f, "overflow-wrap:anywhere")
+  expect_true(all(c("h1", "h2", "h3", "h4") %in% wrap))
+})
+
+test_that("a caption is as wide as its text, so a narrow table does not wrap it", {
+  skip_if_not_installed("xml2")
+  bench <- th_two_arm_bench()
+  f <- hr_trace_html(bench, path = withr::local_tempfile(fileext = ".html"))
+  caps <- xml2::xml_text(xml2::xml_find_all(th_xml(f), "//caption"))
+  expect_true("Trace 2: Summary of the run" %in% caps)
+  expect_true("caption" %in% th_selectors_with(f, "min-width:max-content"))
+})
+
 # ---- the conversation section ------------------------------------------------
 
 th_echo <- function() hr_mock_client(function(m, p) sprintf("ok %d", length(m)))

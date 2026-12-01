@@ -351,7 +351,11 @@ report_withhold <- function(x, rp) {
 #'   "ok" #166534 on #ffffff 7.13:1, on #fafafa (a request's summary line)
 #'     6.83:1.
 #' Status is always written as a word; colour only adds to it. Each table
-#' sits in its own scrolling box, so the page itself reflows at 320 px.
+#' sits in its own scrolling box, so the page itself reflows at 320 px. A
+#' caption takes the width of its text, so "Trace k: Summary of the run"
+#' stays on one line over a narrow table; a longer caption widens the
+#' scrolling box, not the page. Headings wrap anywhere, as an arm name can
+#' be one long word.
 #' @noRd
 report_page <- function(title, sections, footer = NULL) {
   c("<!DOCTYPE html>", "<html lang=\"en\">", "<head>", "<meta charset=\"utf-8\">",
@@ -362,11 +366,12 @@ report_page <- function(title, sections, footer = NULL) {
     "  max-width:1100px;margin:1.5rem auto;padding:0 1rem;color:#1a1a1a;background:#ffffff}",
     "h1{font-size:1.5rem;margin-bottom:.4rem;overflow-wrap:anywhere}",
     "h2{font-size:1.15rem;margin-top:2rem;border-bottom:1px solid #d0d0d0;padding-bottom:.3rem}",
+    "h2,h3,h4{overflow-wrap:anywhere}",
     "dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.2rem .9rem;margin:.6rem 0}",
     "dt{color:#595959} dd{margin:0;overflow-wrap:anywhere}",
     ".scroll{overflow-x:auto;max-width:100%;margin:.6rem 0}",
     "table{border-collapse:collapse;font-size:13px}",
-    "caption{text-align:left;font-weight:600;padding:.2rem 0}",
+    "caption{text-align:left;font-weight:600;padding:.2rem 0;min-width:max-content}",
     "th,td{border:1px solid #d0d0d0;padding:.3rem .5rem;text-align:left;vertical-align:top}",
     "th{background:#f2f2f2;font-weight:600}",
     "td.num{text-align:right;font-variant-numeric:tabular-nums}",
