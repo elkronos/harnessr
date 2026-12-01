@@ -694,7 +694,9 @@ reader's calls), with room to spare.
 
 To validate a grade judge on your own answers, write the judge sheet from the
 rubric file the judge uses, so people grade by the text the judge reads, and
-keep their labels as scores that carry the rubric's hash:
+keep their labels as scores that carry the rubric's hash. Give
+`answers_to_grade` a `reference` column with the reference answer the judge
+grades against; the sheet shows it to each person:
 
 ```{r eval = FALSE}
 rubric <- hr_rubric_read("faithful-answer.json")

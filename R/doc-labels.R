@@ -123,7 +123,13 @@
 #' the levels that count as a pass and the worked examples, so the person
 #' grades by the text the judge reads. The sheet gains two columns, filled
 #' on every row: `rubric_id` (the rubric's `id`, empty when it has none) and
-#' `rubric_sha256`. Read it back with
+#' `rubric_sha256`.
+#'
+#' An [hr_rubric()] grades a response against a reference answer, so give
+#' `items` a `reference` column holding it. With `rubric`, that column goes
+#' on the sheet beside `candidate`, on a blind sheet too, and the
+#' instructions tell the person to grade against it. Without the column the
+#' sheet has no reference to grade against. Read it back with
 #' `gr_read_labels(files, "judge", rubric = r)`, where `files` are the
 #' sheets written, the CSV files in `attr(sheet, "paths")`. It checks each
 #' verdict against the levels and each row's hash against `r`.
@@ -259,6 +265,10 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 
   sheet <- data.frame(item_id = ids, stringsAsFactors = FALSE)
   ctx <- intersect(spec$context, names(items))
+  # A rubric grades against a reference answer, and the person needs it as
+  # much as the judge does. It is the reference, not model output, so a
+  # blind sheet keeps it.
+  if (!is.null(rubric) && "reference" %in% names(items)) ctx <- c(ctx, "reference")
   for (col in ctx) sheet[[col]] <- items[[col]]
   if (kind == "pairwise") {
     a <- as.character(items[["candidate_a"]])
@@ -326,7 +336,9 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
            else if (rv == 1) paste0(stem, ".csv") else sprintf("%s_r%d.csv", stem, seq_len(rv))
   for (k in seq_len(rv)) write_reference_csv(sheets[[k]], files[k])
   guide <- paste0(stem, "_instructions.txt")
-  writeLines(enc2utf8(label_instructions(kind, spec, blind, rv, files, rubric)), guide,
+  writeLines(enc2utf8(label_instructions(kind, spec, blind, rv, files, rubric,
+                                                  reference = "reference" %in% ctx)),
+             guide,
              useBytes = TRUE)
   gr_msg(sprintf("Wrote %d item(s) to %s, with instructions in '%s'. Read the filled %s back with gr_read_labels().",
                  nrow(sheet), paste(sprintf("'%s'", files), collapse = ", "), guide,
@@ -1033,7 +1045,8 @@ label_type_words <- function(field) {
 
 #' The instructions file for a sheet, as lines of text.
 #' @noRd
-label_instructions <- function(kind, spec, blind, reviewers, files, rubric = NULL) {
+label_instructions <- function(kind, spec, blind, reviewers, files, rubric = NULL,
+                               reference = FALSE) {
   what <- switch(kind,
     qa = c("Each row is a question about one document. Read the document and fill in:",
            "  answerable  yes or no: does the document answer the question?",
@@ -1055,7 +1068,7 @@ label_instructions <- function(kind, spec, blind, reviewers, files, rubric = NUL
       c("Each row is a candidate text to judge. Fill in:",
         "  verdict  pass or fail, judged against the question or criterion given")
     } else {
-      label_rubric_lines(rubric)
+      label_rubric_lines(rubric, reference)
     },
     pairwise = c("Each row shows two texts, text_1 and text_2, to compare against the question",
                  "or criterion given. Their order was drawn for each row; it says nothing about",
@@ -1082,9 +1095,10 @@ label_instructions <- function(kind, spec, blind, reviewers, files, rubric = NUL
 #' The judge instructions under a rubric: the verdicts allowed, the
 #' criterion, each level's anchor, the pass levels, the worked examples and
 #' the rubric's id and hash. Text from the rubric keeps its line breaks,
-#' indented under its heading.
+#' indented under its heading. `reference` says whether the sheet has a
+#' `reference` column; without one the instructions say the sheet lacks it.
 #' @noRd
-label_rubric_lines <- function(rubric) {
+label_rubric_lines <- function(rubric, reference = FALSE) {
   indent <- function(x, by = "    ") paste0(by, gsub("
 ", paste0("
 ", by), x, fixed = TRUE))
@@ -1102,7 +1116,14 @@ label_rubric_lines <- function(rubric) {
           part("output", ex$output[i]), part("why", ex$why[i]))
       })))
   }
-  c("Each row is a candidate text to judge against the rubric below. Fill in:",
+  c(if (reference) {
+      c("Each row is a candidate text to grade against the reference answer in its",
+        "`reference` column, by the rubric below. Fill in:")
+    } else {
+      c("Each row is a candidate text to judge against the rubric below. The rubric grades",
+        "against a reference answer, and this sheet has no `reference` column: ask for the",
+        "references before you start. Fill in:")
+    },
     sprintf("  verdict  one of: %s", paste(rubric$levels, collapse = ", ")),
     "",
     sprintf("Rubric%s, rubric_sha256 %s",

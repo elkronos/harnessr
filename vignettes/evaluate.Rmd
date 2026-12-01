@@ -1303,17 +1303,22 @@ Labels people write on `gr_label_sheet()` sheets become scores too. Give
 only ASCII letters (a to z, A to Z), digits, `.`, `_` and `-`. A judge
 sheet written with `rubric` takes its verdicts from the rubric's levels and
 puts the criterion, the anchors and the worked examples in the instructions
-file. Every row carries `rubric_id` and `rubric_sha256`, so a sheet says
-which rubric it was labelled under:
+file. The rubric grades against a reference answer, so give the items a
+`reference` column: it goes on the sheet beside the candidate, blind or not.
+Every row carries `rubric_id` and `rubric_sha256`, so a sheet says which
+rubric it was labelled under:
 
 ```{r}
 answers <- data.frame(item_id = c("q1", "q2", "q3"),
+                      question = "What was revenue?",
                       candidate = c("Revenue came to 45.2 million.", "Revenue rose.",
-                                    "Revenue was 52 million."))
+                                    "Revenue was 52 million."),
+                      reference = "45.2 million")
 judge_path <- file.path(tempdir(), "graded.csv")
 judge_sheet <- gr_label_sheet("judge", answers, path = judge_path, rubric = rubric,
                               reviewers = c("r01", "r02"))
 unique(judge_sheet[, c("reviewer", "rubric_id")])
+names(judge_sheet)
 judge_files <- attr(judge_sheet, "paths")[1:2]
 basename(judge_files)
 ```

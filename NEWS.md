@@ -532,7 +532,10 @@
   `hr_rubric()`.** The person writes one of the rubric's levels in
   `verdict`. The instructions file gives the levels, the criterion, each
   level's anchor, the pass levels and the worked examples, and every row
-  carries `rubric_id` and `rubric_sha256`.
+  carries `rubric_id` and `rubric_sha256`. The rubric grades against a
+  reference answer, so an item column `reference` goes on the sheet as
+  well, a blind sheet included, and the instructions point to it.
+  Read the sheets back with `gr_read_labels(files, "judge", rubric = r)`.
 * **`gr_read_labels(kind = "judge", rubric = )` checks verdicts against
   the rubric's levels**, or against `levels =` without a rubric. Case is
   ignored only when no two levels differ in case alone, and each verdict

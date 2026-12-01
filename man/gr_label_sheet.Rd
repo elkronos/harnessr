@@ -125,7 +125,13 @@ instructions file gives the levels, the criterion, each level's anchor,
 the levels that count as a pass and the worked examples, so the person
 grades by the text the judge reads. The sheet gains two columns, filled
 on every row: \code{rubric_id} (the rubric's \code{id}, empty when it has none) and
-\code{rubric_sha256}. Read it back with
+\code{rubric_sha256}.
+
+An \code{\link[=hr_rubric]{hr_rubric()}} grades a response against a reference answer, so give
+\code{items} a \code{reference} column holding it. With \code{rubric}, that column goes
+on the sheet beside \code{candidate}, on a blind sheet too, and the
+instructions tell the person to grade against it. Without the column the
+sheet has no reference to grade against. Read it back with
 \code{gr_read_labels(files, "judge", rubric = r)}, where \code{files} are the
 sheets written, the CSV files in \code{attr(sheet, "paths")}. It checks each
 verdict against the levels and each row's hash against \code{r}.

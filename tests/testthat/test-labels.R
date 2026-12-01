@@ -810,3 +810,42 @@ test_that("a reviewer id with a letter outside ASCII is refused, and the error s
     expect_match(conditionMessage(err), "ASCII letters (a to z, A to Z)", fixed = TRUE)
   }
 })
+
+test_that("a judge sheet with a rubric carries the items' reference, blind or not", {
+  r <- labels_rubric3()
+  items <- data.frame(item_id = c("q1", "q2"), question = "What was revenue?",
+                      candidate = c("45.2 million", "52 million"),
+                      reference = "Revenue was 45.2 million.", stringsAsFactors = FALSE)
+  path <- labels_tmp("ref.csv")
+  sheet <- suppressMessages(gr_label_sheet("judge", items, path = path, rubric = r))
+  expect_identical(names(sheet), c("item_id", "question", "candidate", "reference",
+                                   "rubric_id", "rubric_sha256", "verdict", "note"))
+  expect_identical(sheet$reference, rep("Revenue was 45.2 million.", 2))
+  on_disk <- utils::read.csv(path, fileEncoding = "UTF-8-BOM", colClasses = "character")
+  expect_identical(on_disk$reference, rep("Revenue was 45.2 million.", 2))
+  guide <- readLines(sub("[.]csv$", "_instructions.txt", path), encoding = "UTF-8")
+  expect_true(any(grepl("reference answer in its", guide, fixed = TRUE)))
+  expect_true(any(grepl("`reference` column, by the rubric below", guide, fixed = TRUE)))
+
+  # Not blind: the reference keeps its name, not model_reference.
+  open <- suppressMessages(gr_label_sheet("judge", items, rubric = r, blind = FALSE))
+  expect_true("reference" %in% names(open))
+  expect_false("model_reference" %in% names(open))
+
+  # Read back, the reference is on the labels.
+  labels_fill(path, verdict = c("kept", "lost"))
+  lab <- suppressMessages(gr_read_labels(path, "judge", rubric = r))
+  expect_identical(lab$reference, rep("Revenue was 45.2 million.", 2))
+
+  # Without a reference column the instructions say the sheet lacks one.
+  bare <- labels_tmp("bare.csv")
+  suppressMessages(gr_label_sheet("judge", items[c("item_id", "candidate")], path = bare,
+                                  rubric = r))
+  guide <- readLines(sub("[.]csv$", "_instructions.txt", bare), encoding = "UTF-8")
+  expect_true(any(grepl("this sheet has no `reference` column", guide, fixed = TRUE)))
+
+  # A judge sheet without a rubric is as before: the reference is model output,
+  # left off a blind sheet.
+  plain <- gr_label_sheet("judge", items)
+  expect_false("reference" %in% names(plain))
+})
