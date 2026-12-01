@@ -610,6 +610,26 @@ test_that("each run's heading names its item, so runs on different items differ"
   expect_false(anyDuplicated(sub("^Trace [0-9]+: ", "", heads)) > 0L)
 })
 
+test_that("the table of runs explains a dash for a cost that is unknown", {
+  skip_if_not_installed("xml2")
+  th_local_prices()
+  note <- "A dash under usd means at least one model of that run has no price registered"
+  # The fixture used th-reason, which has no price, so its cost is unknown.
+  f <- hr_trace_html(c(th_fixture(), th_fixture()),
+                     path = withr::local_tempfile(fileext = ".html"))
+  th_expect_safe_page(f)
+  runs <- th_run_tables(f)
+  expect_identical(unique(unlist(lapply(runs, `[[`, "usd"))), "\u2014")
+  expect_match(th_bytes(f), note, fixed = TRUE)
+  # Runs on priced models have a cost, and no note.
+  cl <- hr_mock_client(function(m, p) "x")
+  a <- hr_trace(); hr_call(cl, "a", trace = a)
+  b <- hr_trace(); hr_call(cl, "b", trace = b)
+  g <- hr_trace_html(list(a, b), path = withr::local_tempfile(fileext = ".html"))
+  expect_false(anyNA(suppressWarnings(as.numeric(th_run_tables(g)[[1]]$usd))))
+  expect_false(grepl(note, th_bytes(g), fixed = TRUE))
+})
+
 # ---- the conversation section ------------------------------------------------
 
 th_echo <- function() hr_mock_client(function(m, p) sprintf("ok %d", length(m)))

@@ -54,7 +54,10 @@
 #' benchmark. The page holds no score.
 #'
 #' Each heading names the trace's number and the arm, item and run it
-#' recorded (`meta$recipe`, `meta$item`, `meta$run`).
+#' recorded (`meta$recipe`, `meta$item`, `meta$run`). A run that used a
+#' model with no price registered shows a dash for its cost in the table of
+#' runs, with a note under the table; that run's own cost section names the
+#' model.
 #'
 #' An input that is not a trace, such as an empty vector or a list inside
 #' the list, raises an error of class `hr_report_unsupported`.
@@ -698,7 +701,8 @@ report_trace_name <- function(rp) {
 
 #' The table of runs, one table per arm (`meta$recipe`), arms in the order
 #' they first appear. A trace with no arm recorded goes under "No arm
-#' recorded".
+#' recorded". A run whose cost is unknown, because a model it used has no
+#' price, shows a dash under usd, and a note under the tables says so.
 #' @noRd
 report_runs <- function(rps) {
   rows <- lapply(rps, function(rp) {
@@ -741,7 +745,12 @@ report_runs <- function(rps) {
                      numeric_cols = c("trace", "run", "calls", "errors", "tokens_in",
                                       "tokens_out", "usd"),
                      flag = list(status = function(v) v != "ok")))
-    })))
+    })),
+    if (anyNA(df$usd)) {
+      paste0("<p>A dash under usd means at least one model of that run has no price ",
+             "registered, so the run's cost is unknown. The Cost section of that run ",
+             "names the models with no price.</p>")
+    })
 }
 
 #' A count as text, "unknown" when NA.

@@ -90,7 +90,10 @@ requests of every run, as a header, summary and cost of the whole
 benchmark. The page holds no score.
 
 Each heading names the trace's number and the arm, item and run it
-recorded (\code{meta$recipe}, \code{meta$item}, \code{meta$run}).
+recorded (\code{meta$recipe}, \code{meta$item}, \code{meta$run}). A run that used a
+model with no price registered shows a dash for its cost in the table of
+runs, with a note under the table; that run's own cost section names the
+model.
 
 An input that is not a trace, such as an empty vector or a list inside
 the list, raises an error of class \code{hr_report_unsupported}.
