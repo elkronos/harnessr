@@ -1546,7 +1546,11 @@ The correction works for a poor judge too. Admission asks something else:
 whether the judge meets the bounds you registered for a claim. Validate
 again with the registration, and pass the people's scores as the ceiling.
 The 40 runs both `r01` and `r02` graded give the kappa between them, on the
-same pass and fail collapse as the judge's.
+same pass and fail collapse as the judge's. The two kappas use different
+labels and runs. The judge's is against the settled label in
+`review_pairs`, the adjudicated consensus, over all 160 runs. The people's
+is `r01` against `r02` on the 40 shared runs. A settled label holds less
+noise than one reviewer's grade, which tends to favour the judge.
 
 ```{r}
 admit_validation <- hr_judge_validate(graded, review_pairs, B = 200, ceiling = review_scores,
@@ -1564,9 +1568,9 @@ hr_judge_admit(admit_validation, hr_judge_registration_read(registration_path))
 ```
 
 The judge meets the bounds on sensitivity, specificity and swap
-inconsistency and fails the ceiling. Its kappa with the people, 0.713, is
-0.186 below the kappa between `r01` and `r02`, outside the registered margin
-of 0.10, so it is not admitted to stand in for them. The last two lines say
+inconsistency and fails the ceiling. Its kappa with the settled labels,
+0.713, is 0.186 below the kappa between `r01` and `r02`, outside the
+registered margin of 0.10, so it is not admitted to stand in for them. The last two lines say
 which routes this design supports: the ceiling, on fewer runs than it asks
 for, and not the alternative annotator test, which needs three or more
 raters on the double-labelled runs.

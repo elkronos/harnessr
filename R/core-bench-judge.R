@@ -754,7 +754,11 @@ print.hr_judgement <- function(x, ...) {
 #' double-labelled subset, and items one rater scored are ignored. Each score
 #' is collapsed to positive or negative as `labels` is (one of `positive`, or
 #' of the rubric's pass levels), so the ceiling and the judge's kappa are on
-#' one binary scale.
+#' one binary scale. The two kappas still use different labels and items: the
+#' judge's `kappa` is against the `human` column over every labelled item,
+#' often a consensus or adjudicated label, and the human kappa is one rater
+#' against the other on the double-labelled items. Agreement with a cleaned
+#' consensus label tends to run higher than agreement between two people.
 #'
 #' - When one fixed pair of raters scored every double-labelled item, the
 #'   record gains `human_kappa`, Cohen's kappa between the two with a

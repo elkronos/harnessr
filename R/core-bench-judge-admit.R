@@ -321,8 +321,14 @@ print.hr_judge_registration <- function(x, ...) {
 #'   tested.
 #' - For `claim = "replacement"` only, the route:
 #'   - `ceiling`: the judge's kappa with people must be at least the human
-#'     kappa minus `kappa_margin`. A record without a ceiling, or with raters
-#'     that rotate (alpha, not kappa), leaves the condition not tested.
+#'     kappa minus `kappa_margin`. A record without a ceiling, with raters
+#'     that rotate (alpha, not kappa), or with a kappa that is `NA` leaves the
+#'     condition not tested. The two kappas differ in labels and items. The
+#'     judge's is against the `human` column over every labelled item, and
+#'     that column is often a consensus or adjudicated label. The human kappa
+#'     is one rater against the other on the double-labelled items only. A
+#'     cleaned consensus label holds less noise than one person's, so the
+#'     comparison can favour the judge.
 #'   - `alt_test`: `alt_test` must be a passing [hr_alt_test()]. Without one
 #'     the condition is not tested, and the reason says how many raters the
 #'     record's ceiling holds when that is fewer than the 3 the test needs.
