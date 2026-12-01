@@ -1,5 +1,6 @@
-# gr_review_sheet(): blind sheets for the outputs a review sample chose,
-# dealt out to reviewers.
+# gr_review_sheet() and gr_read_labels(assignment = ): blind sheets for the
+# outputs a review sample chose, dealt out to reviewers, and read back
+# against the assignment.
 
 # Two arms with names a sheet must never show, 12 items, 5 runs each. Arm
 # "arm_alpha" answers right on every item; "arm_beta" on the even ones.
@@ -35,6 +36,16 @@ rsheet_path <- function(name = "review.csv") {
 rsheet_read <- function(file) {
   utils::read.csv(file, fileEncoding = "UTF-8-BOM", colClasses = "character",
                   check.names = FALSE, na.strings = "")
+}
+
+# A reviewer grades every row of their sheet: pass when the candidate is the
+# reference.
+rsheet_fill <- function(file, drop = 0L) {
+  s <- rsheet_read(file)
+  s$verdict <- ifelse(s$candidate == s$reference, "pass", "fail")
+  if (drop) s <- s[-drop, , drop = FALSE]
+  utils::write.csv(s, file, row.names = FALSE, na = "", fileEncoding = "UTF-8")
+  invisible(s)
 }
 
 test_that("the sheet shows no arm, verdict, run or draw detail", {
@@ -152,6 +163,90 @@ test_that("double-labelled rows with one reviewer are refused", {
   expect_identical(unique(s0$reviewer), "1")
 })
 
+test_that("an overlap read with the assignment is complete, and a lost row still warns", {
+  b <- rsheet_bench()
+  q <- hr_review_sample(b$bench, 40, overlap = 0.25, unit = "run", seed = 21)
+  out <- rsheet_outputs(b, q)
+  r <- hr_rubric("Is the sum right?")
+  path <- rsheet_path()
+  sheet <- suppressMessages(gr_review_sheet(q, out, path, rubric = r,
+                                            reviewers = c("r01", "r02", "r03")))
+  files <- attr(sheet, "paths")[1:3]
+  assign_file <- grep("_assignment[.]csv$", attr(sheet, "paths"), value = TRUE)
+  expect_identical(basename(assign_file), "review_assignment.csv")
+  for (f in files) rsheet_fill(f)
+
+  expect_no_warning(lab <- suppressMessages(
+    gr_read_labels(files, "judge", rubric = r, assignment = assign_file)))
+  expect_identical(nrow(lab), 50L)
+  expect_identical(attr(lab, "unlabelled"), 0L)
+  # The run and draw behind each row come back from the assignment.
+  expect_identical(lab$ledger_id, attr(sheet, "assignment")$ledger_id[
+    match(paste(lab$reviewer, lab$item_id), paste(attr(sheet, "assignment")$reviewer,
+                                                  attr(sheet, "assignment")$item_id))])
+  expect_type(lab$row, "integer")
+  expect_type(lab$inclusion_prob, "double")
+  expect_type(lab$double_labelled, "logical")
+  expect_identical(lab$verdict, ifelse(b$bench$correct[lab$row], "pass", "fail"))
+  # The assignment given as the sheet's attribute reads the same.
+  expect_no_warning(lab2 <- suppressMessages(
+    gr_read_labels(files, "judge", rubric = r, assignment = attr(sheet, "assignment"))))
+  expect_identical(lab2$row, lab$row)
+  # Without the assignment, reviewers with different rows look incomplete.
+  expect_warning(suppressMessages(gr_read_labels(files, "judge", rubric = r)),
+                 class = "gr_labels_missing")
+
+  # A reviewer who deletes a row leaves an assigned item missing.
+  rsheet_fill(files[2], drop = 3L)
+  expect_warning(suppressMessages(
+    gr_read_labels(files, "judge", rubric = r, assignment = assign_file)),
+    "1 assigned item", class = "gr_labels_missing")
+})
+
+test_that("a row filled by a reviewer it was not assigned to is an error", {
+  b <- rsheet_bench()
+  q <- hr_review_sample(b$bench, 20, overlap = 0.2, unit = "run", seed = 4)
+  out <- rsheet_outputs(b, q)
+  sheet <- suppressMessages(gr_review_sheet(q, out, rsheet_path(), reviewers = c("r01", "r02",
+                                                                                 "r03")))
+  files <- attr(sheet, "paths")[1:3]
+  a <- attr(sheet, "assignment")
+  for (f in files) rsheet_fill(f)
+  # Copy one of r03's rows onto r01's sheet.
+  s1 <- rsheet_read(files[1])
+  s3 <- rsheet_read(files[3])
+  moved <- s3[1, ]
+  moved$reviewer <- "r01"
+  utils::write.csv(rbind(s1, moved), files[1], row.names = FALSE, na = "")
+  err <- tryCatch(suppressMessages(gr_read_labels(files, "judge", assignment = a)),
+                  gr_bad_labels = function(e) e)
+  expect_s3_class(err, "gr_bad_labels")
+  expect_match(conditionMessage(err), "not assigned to reviewer r01", fixed = TRUE)
+})
+
+test_that("review labels become scores on the rubric", {
+  b <- rsheet_bench()
+  q <- hr_review_sample(b$bench, 20, overlap = 0.2, unit = "run", seed = 8)
+  out <- rsheet_outputs(b, q)
+  r <- hr_rubric("Is the sum right?", levels = c("right", "wrong"), pass_levels = "right")
+  sheet <- suppressMessages(gr_review_sheet(q, out, rsheet_path(), rubric = r,
+                                            reviewers = c("r01", "r02")))
+  files <- attr(sheet, "paths")[1:2]
+  for (f in files) {
+    s <- rsheet_read(f)
+    s$verdict <- ifelse(s$candidate == s$reference, "Right", "wrong")
+    utils::write.csv(s, f, row.names = FALSE, na = "")
+  }
+  lab <- suppressMessages(gr_read_labels(files, "judge", rubric = r,
+                                         assignment = attr(sheet, "paths")[4]))
+  expect_true(all(lab$verdict %in% c("right", "wrong")))
+  sc <- gr_labels_scores(lab)
+  expect_s3_class(sc, "hr_scores")
+  expect_identical(attr(sc, "rubric_sha256"), r$rubric_sha256)
+  expect_identical(nrow(sc), 24L)
+  expect_setequal(sc$rater_id, c("r01", "r02"))
+})
+
 test_that("blind = FALSE shows the arm, and only on a triage sample", {
   b <- rsheet_bench()
   q <- hr_review_sample(b$bench, 10, unit = "run", seed = 2)
@@ -178,6 +273,9 @@ test_that("settings and outputs are checked", {
   expect_error(gr_review_sheet(q, out), class = "gr_bad_setting")
   expect_error(gr_review_sheet(q, out, rsheet_path(), seed = 1.5), class = "gr_bad_setting")
   expect_error(gr_review_sheet(q, out, rsheet_path(), reviewers = c("a", "A")),
+               class = "gr_bad_setting")
+  expect_error(gr_read_labels(data.frame(item_id = "x", verdict = "pass"), "judge",
+                              assignment = data.frame(item_id = "x")),
                class = "gr_bad_setting")
   # A run with no reply is shown as such, to be graded.
   out$output[1] <- NA

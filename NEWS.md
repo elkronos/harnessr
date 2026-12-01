@@ -585,6 +585,13 @@
 * **An assignment file maps each row back to its run.**
   `<name>_assignment.csv` holds the reviewer, the sheet and the run and
   draw behind each row. Keep it from the reviewers.
+* **`gr_read_labels(assignment = )` checks the sheets against it.** A row
+  filled by a reviewer it was not assigned to is an error of class
+  `gr_bad_labels`, and an assigned row missing from a sheet warns with
+  class `gr_labels_missing`. Reviewers with different rows read back with
+  no warning, where without `assignment` the read warns that a reviewer
+  lacks the items the others have. The assignment's columns, such as
+  `row`, `arm` and `inclusion_prob`, are joined to the labels.
 
 ## Benchmark files
 

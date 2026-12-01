@@ -368,6 +368,12 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #' * Every row has an `item_id`, and no id appears twice for one reviewer.
 #'   With `items`, every id is one of the items', and an item missing from
 #'   the sheets is reported with a warning of class `gr_labels_missing`.
+#' * With `assignment`, every row was assigned to the reviewer who filled it,
+#'   and an assigned item missing from that reviewer's sheet is reported
+#'   with a warning of class `gr_labels_missing`. Reviewers given different
+#'   items, as [gr_review_sheet()] deals them, then read back with no
+#'   warning, where without `assignment` each reviewer is expected to have
+#'   every item.
 #' * Yes-or-no columns (`answerable`, `correct`) hold yes, no, y, n, true,
 #'   false, 1 or 0, in any case. `human_decision` holds include or exclude,
 #'   `verdict` pass or fail, and `preferred` 1, 2 or tie.
@@ -412,6 +418,10 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #' @param levels For `kind = "judge"` without a rubric: `NULL`, or the
 #'   verdicts allowed, two or more distinct strings (whole numbers are taken
 #'   as strings). `NULL` for both keeps pass or fail.
+#' @param assignment `NULL`, or the assignment file [gr_review_sheet()]
+#'   wrote beside the sheets (its path, or the `assignment` attribute of the
+#'   sheet it returned): which reviewer grades which item. With it, the
+#'   check for missing items follows the assignment; see "What is checked".
 #' @return A data frame with one row per sheet row: `item_id`, `reviewer`
 #'   when there are several, the item columns, the decisions and the note,
 #'   then any columns joined from `items`. An item column named like one of
@@ -434,11 +444,15 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #'   such as `"2026-12-01T10:00:00Z"`). A sheet given as a data frame has one
 #'   row there, with `path` and `sha256` `NA`. `source_rows` gives each
 #'   row's file, as a row number of `sources`, named by the row's reviewer
-#'   and item id. With `rubric`, the `rubric`
+#'   and item id. With `assignment`, its columns other than `item_id`,
+#'   `reviewer` and `sheet` (the run and draw behind each row, such as
+#'   `row`, `arm` and `inclusion_prob`) are joined by `item_id`, after any
+#'   joined from `items`. With `rubric`, the `rubric`
 #'   attribute holds it, and with `rubric` or `levels`, the `levels`
 #'   attribute holds the verdicts allowed. [gr_labels_scores()] reads both.
-#' @seealso [gr_label_sheet()], [gr_labels_scores()], [gr_calibrate()],
-#'   [gr_extract_agreement()], [hr_calibrate_signal()], [hr_agreement()]
+#' @seealso [gr_label_sheet()], [gr_review_sheet()], [gr_labels_scores()],
+#'   [gr_calibrate()], [gr_extract_agreement()], [hr_calibrate_signal()],
+#'   [hr_agreement()]
 #' @family reference sets
 #' @export
 #' @examples
@@ -456,7 +470,7 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #'
 #' gr_read_labels(path, "qa", items = qa)
 gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NULL,
-                           levels = NULL) {
+                           levels = NULL, assignment = NULL) {
   kinds <- names(.gr_label_kinds)
   if (missing(kind) || !is.character(kind) || length(kind) != 1L || !kind %in% kinds) {
     gr_abort(sprintf("`kind` must be one of %s.", paste(sprintf("'%s'", kinds), collapse = ", ")),
@@ -468,6 +482,7 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
   }
   rubric <- label_rubric(rubric, kind)
   vocab <- label_levels(rubric, levels, kind)
+  assigned <- if (!is.null(assignment)) label_assignment(assignment)
   spec <- label_spec(kind, fields, blind = TRUE, need_fields = FALSE)
   d <- label_read_sheets(path)
   sources <- attr(d, "sources")
@@ -525,6 +540,17 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
   if (!is.null(item_ids)) {
     bad <- which(!is.na(d[["item_id"]]) & !d[["item_id"]] %in% item_ids)
     flag(bad, sprintf("item '%s' is not one of `items`.", d[["item_id"]][bad]))
+  }
+  if (!is.null(assigned)) {
+    # A row is checked against the reviewer the assignment gave it to; a
+    # sheet with no `reviewer` column only against the assignment's items.
+    ok <- if (is.null(d[["reviewer"]])) d[["item_id"]] %in% assigned$item_id
+          else paste(rv_key, d[["item_id"]], sep = "\u0001") %in%
+            paste(assigned$reviewer, assigned$item_id, sep = "\u0001")
+    bad <- which(!is.na(d[["item_id"]]) & !ok)
+    flag(bad, sprintf("item '%s' is not assigned to %s in the assignment.", d[["item_id"]][bad],
+                      ifelse(nzchar(rv_key[bad]), sprintf("reviewer %s", rv_key[bad]),
+                             "any reviewer")))
   }
 
   check_set <- function(col, allowed, what) {
@@ -625,7 +651,19 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
              class = "gr_bad_labels", problems = p)
   }
 
-  if (!is.null(item_ids)) {
+  if (!is.null(assigned)) {
+    # The assignment says who grades what, so a reviewer who was given only
+    # some of the items is complete with those.
+    have <- if (is.null(d[["reviewer"]])) assigned$item_id %in% d[["item_id"]]
+            else paste(assigned$reviewer, assigned$item_id, sep = "\u0001") %in% key
+    if (!all(have)) {
+      i <- which(!have)[1]
+      gr_warn(sprintf(paste("%d assigned item(s) are missing from the sheets, starting with",
+                            "'%s' for reviewer %s."),
+                      sum(!have), assigned$item_id[i], assigned$reviewer[i]),
+              class = "gr_labels_missing")
+    }
+  } else if (!is.null(item_ids)) {
     groups <- if (is.null(d[["reviewer"]])) list(d[["item_id"]])
               else split(d[["item_id"]], d[["reviewer"]])
     lost <- unique(unlist(lapply(groups, function(g) setdiff(item_ids, g))))
@@ -659,6 +697,14 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
     for (col in setdiff(names(items), c("item_id", "id"))) {
       nm <- if (col %in% own) paste0("model_", col) else col
       if (!nm %in% names(out)) out[[nm]] <- items[[col]][at]
+    }
+  }
+  if (!is.null(assigned)) {
+    # The run and draw behind each row, the same for every reviewer of it.
+    first <- assigned[!duplicated(assigned$item_id), , drop = FALSE]
+    at <- match(out[["item_id"]], first$item_id)
+    for (col in setdiff(names(first), c("item_id", "reviewer", "sheet"))) {
+      if (!col %in% names(out)) out[[col]] <- first[[col]][at]
     }
   }
   if (kind == "calibration" && is.null(out[["cluster"]])) out[["cluster"]] <- out[["document"]]

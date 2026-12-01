@@ -355,3 +355,45 @@ review_instructions <- function(blind, files, rubric, reference) {
     "",
     "Save the file as CSV UTF-8, keeping its name and columns.")
 }
+
+#' The assignment a review sheet wrote, read from its file or taken as a
+#' data frame, checked: `item_id` and `reviewer` on every row, no pair
+#' twice. Columns read from a file come back typed.
+#' @noRd
+label_assignment <- function(assignment) {
+  if (is.character(assignment) && length(assignment) == 1L && !is.na(assignment)) {
+    if (!file.exists(assignment)) {
+      gr_abort(sprintf("No assignment file at '%s'.", assignment), class = "gr_bad_setting")
+    }
+    a <- read_reference_csv(assignment, na.strings = "", colClasses = "character",
+                            check.names = FALSE)
+    for (col in intersect(c("row", "run"), names(a))) a[[col]] <- as.integer(a[[col]])
+    for (col in intersect(c("inclusion_prob", "draw_seed", "priority"), names(a))) {
+      a[[col]] <- as.numeric(a[[col]])
+    }
+    if (!is.null(a$double_labelled)) {
+      a$double_labelled <- toupper(trimws(a$double_labelled)) %in% "TRUE"
+    }
+  } else if (is.data.frame(assignment)) {
+    a <- assignment
+  } else {
+    gr_abort(paste("`assignment` must be the assignment file gr_review_sheet() wrote, or its",
+                   "`assignment` attribute."), class = "gr_bad_setting")
+  }
+  if (!all(c("item_id", "reviewer") %in% names(a)) || !nrow(a)) {
+    gr_abort("The assignment needs `item_id` and `reviewer` columns and at least one row.",
+             class = "gr_bad_setting")
+  }
+  a$item_id <- trimws(as.character(a$item_id))
+  a$reviewer <- trimws(as.character(a$reviewer))
+  if (anyNA(a$item_id) || anyNA(a$reviewer) || !all(nzchar(a$item_id)) ||
+      !all(nzchar(a$reviewer))) {
+    gr_abort("The assignment has a row with no `item_id` or no `reviewer`.",
+             class = "gr_bad_setting")
+  }
+  if (anyDuplicated(paste(a$reviewer, a$item_id, sep = "\u0001"))) {
+    gr_abort("The assignment names one item for one reviewer more than once.",
+             class = "gr_bad_setting")
+  }
+  a
+}
