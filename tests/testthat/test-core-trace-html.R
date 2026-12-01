@@ -917,3 +917,52 @@ test_that("a conversation that is not an hr_conversation is refused", {
   expect_error(hr_trace_html(tr, path = out, conversation = tr), class = "gr_bad_setting")
   expect_false(file.exists(out))
 })
+
+# ---- a chat saved as a report ------------------------------------------------
+
+test_that("a chat of hr_chat_turn() turns saves as a report with the defaults", {
+  skip_if_not_installed("xml2")
+  local_registries()
+  cl <- hr_script_client(list("REPLYMARK one: <b>bold</b> & 'quoted'",
+                              "REPLYMARK two: <script>alert(1)</script>"))
+  conv <- hr_conversation(cl, system = "SYSTEMMARK rules.")
+  hr_chat_turn(conv, "PROMPTMARK first?")
+  hr_chat_turn(conv, "PROMPTMARK second <i>?</i>")
+  f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  th_expect_safe_page(f)
+  page <- th_bytes(f)
+  # text = "none" by default: no prompt, reply or system prompt reaches the page.
+  for (m in c("SYSTEMMARK", "PROMPTMARK", "REPLYMARK")) {
+    expect_false(grepl(m, page, fixed = TRUE), label = m)
+  }
+  expect_false(grepl("Text of turn", page, fixed = TRUE))
+  # No ledger: no ledger table.
+  caps <- xml2::xml_text(xml2::xml_find_all(th_xml(f), "//caption"))
+  expect_false(any(grepl("ledger", caps)))
+  expect_match(page, "<dt>Decisions ledger</dt><dd>not kept</dd>", fixed = TRUE)
+  expect_match(page, "<dt>Condensing</dt><dd>none</dd>", fixed = TRUE)
+  turns <- th_table(f, "Turns of the conversation")
+  expect_identical(turns$id, c("0", "1", "2", "3", "4"))
+  expect_identical(turns[["in the last request"]], c("yes", "yes", "yes", "yes", "no"))
+})
+
+test_that("model text with HTML special characters is escaped in a chat's report", {
+  skip_if_not_installed("xml2")
+  local_registries()
+  cl <- hr_script_client(list("Use <b>bold</b> & 'quotes' \"here\" <script>alert(1)</script>"))
+  conv <- hr_conversation(cl)
+  hr_chat_turn(conv, "Format <i>this</i> & that?")
+  g <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv, text = "collapsed")
+  th_expect_safe_page(g)
+  page <- th_bytes(g)
+  expect_match(page, paste0("Use &lt;b&gt;bold&lt;/b&gt; &amp; &#39;quotes&#39; &quot;here&quot; ",
+                            "&lt;script&gt;alert(1)&lt;/script&gt;"), fixed = TRUE)
+  expect_match(page, "Format &lt;i&gt;this&lt;/i&gt; &amp; that?", fixed = TRUE)
+  expect_false(grepl("<b>bold</b>", page, fixed = TRUE))
+  expect_false(grepl("<i>this</i>", page, fixed = TRUE))
+  doc <- th_xml(g)
+  expect_length(xml2::xml_find_all(doc, "//b"), 0L)
+  expect_length(xml2::xml_find_all(doc, "//i"), 0L)
+})
