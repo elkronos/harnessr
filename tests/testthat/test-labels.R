@@ -573,3 +573,34 @@ test_that("rubric and levels settings are checked", {
   expect_error(gr_read_labels(sheet, "judge", rubric = edited),
                class = "hr_rubric_hash_mismatch")
 })
+
+# The sheets in fixtures/labels were written by the 0.7.0.9000 build at
+# bf0e1ff, before `reviewers` took ids, from the items below. A number of
+# reviewers must still give the same files, byte for byte.
+test_that("a number of reviewers writes the same files as before", {
+  qa <- data.frame(document = c("a.pdf", "a.pdf", "b.pdf"),
+                   question = c("What was revenue?", "Who audited it, \"exactly\"?",
+                                "Quand l'essai a-t-il commencé ?"),
+                   model_answer = c("45.2 million", "Not stated", "2019"),
+                   stringsAsFactors = FALSE)
+  judge <- data.frame(item_id = c("j1", "j2"), question = "Is it supported?",
+                      candidate = c("Yes, by table 2.", "No."), stringsAsFactors = FALSE)
+  dir <- dirname(labels_tmp("x"))
+  suppressMessages({
+    gr_label_sheet("qa", qa, path = file.path(dir, "qa.csv"))
+    gr_label_sheet("qa", qa, path = file.path(dir, "qa-open.csv"), blind = FALSE,
+                   reviewers = 2)
+    gr_label_sheet("judge", judge, path = file.path(dir, "judge.csv"), reviewers = 3)
+  })
+  want <- test_path("fixtures", "labels")
+  expect_setequal(list.files(dir), list.files(want))
+  bytes <- function(f) {
+    b <- readBin(f, "raw", n = file.size(f))
+    # writeLines() ends lines with CRLF on Windows.
+    if (.Platform$OS.type == "windows") b <- b[b != as.raw(0x0d)]
+    b
+  }
+  for (f in list.files(want)) {
+    expect_identical(bytes(file.path(dir, f)), bytes(file.path(want, f)), label = f)
+  }
+})

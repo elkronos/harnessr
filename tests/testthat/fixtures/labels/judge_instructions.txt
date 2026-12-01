@@ -1,0 +1,15 @@
+Labelling instructions: judge sheet
+
+Each row is a candidate text to judge. Fill in:
+  verdict  pass or fail, judged against the question or criterion given
+
+Use the `note` column for anything worth recording about a row.
+Leave a row's decisions empty only if you have not labelled it yet.
+Do not change, add or delete `item_id` values or rows.
+The sheet is blind: it does not show what the model said. Do not look it up.
+
+There is one sheet per reviewer (judge_r1.csv, judge_r2.csv, judge_r3.csv). Fill only your own and do not
+compare decisions until every sheet is done.
+
+Save the file as CSV UTF-8, keeping its name and columns.
+Read it back in R with gr_read_labels().

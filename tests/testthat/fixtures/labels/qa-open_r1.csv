@@ -1,0 +1,4 @@
+﻿"item_id","reviewer","document","question","model_answer","answerable","answer","quote","note"
+"qa-0001","1","a.pdf","What was revenue?","45.2 million",,,,
+"qa-0002","1","a.pdf","Who audited it, ""exactly""?","Not stated",,,,
+"qa-0003","1","b.pdf","Quand l'essai a-t-il commencé ?","2019",,,,
