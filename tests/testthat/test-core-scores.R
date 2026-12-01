@@ -321,6 +321,19 @@ test_that("hr_scores_read() refuses files it cannot read as UTF-8 CSV", {
   expect_error(hr_scores_read(scores_fixture("export.csv"), data = 1), class = "gr_bad_setting")
   expect_error(hr_scores_read(scores_fixture("export.csv"), status = "status", source = 2),
                class = "gr_bad_setting")
+  # A row with a cell too many or too few is listed, not wrapped or shifted.
+  writeLines(c("item_id,rater_id,value", "a,r,x", "b,r,x,extra", "c,r", "", "d,r,x"), f)
+  e <- tryCatch(hr_scores_read(f), hr_bad_scores = function(e) e)
+  expect_identical(e$problems$row, c(3L, 4L))
+  expect_identical(e$problems$reason, c("The row has 4 cells; the header has 3.",
+                                        "The row has 2 cells; the header has 3."))
+  writeLines(c("item_id,rater_id", "a,r,x", "b,r,y"), f)
+  expect_error(hr_scores_read(f, value = "rater_id"), class = "hr_bad_scores")
+  writeLines(c("item_id,rater_id,value", "a,r,\"x", "b,r,y"), f)
+  expect_error(hr_scores_read(f), "quote mark is left open", class = "hr_bad_scores")
+  # A last line without a line end reads.
+  writeBin(charToRaw("item_id,rater_id,value\na,r,x"), f)
+  expect_identical(hr_scores_read(f)$value, "x")
   own <- hr_scores_read(scores_fixture("export.csv"), status = "status", source = "my export")
   expect_identical(attr(own, "source"), "my export")
 })
@@ -347,5 +360,7 @@ test_that("print shows counts, scale, status, source and its hash", {
   expect_true("  rater ids: HMAC-SHA256 under a key not stored" %in% out)
   expect_true(any(grepl(sprintf("source: \"export.csv\", source_sha256 %s",
                                 substr(attr(s, "source_sha256"), 1, 12)), out, fixed = TRUE)))
-  expect_invisible(print(s))
+  capture.output(shown <- withVisible(print(s)))
+  expect_false(shown$visible)
+  expect_identical(shown$value, s)
 })

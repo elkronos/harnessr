@@ -32,9 +32,11 @@ with the header as row 1, and is what the \code{problems} of an error name.
 }
 \section{Errors}{
 
-A file that does not exist is refused with class \code{gr_bad_setting}. A file
-that is empty or not UTF-8 text is refused with class \code{hr_bad_scores}, as
-are scores that break a rule of \code{\link[=hr_scores]{hr_scores()}}.
+A file that does not exist is refused with class \code{gr_bad_setting}. These
+are refused with class \code{hr_bad_scores}: a file that is empty or not UTF-8
+text, a row with more or fewer cells than the header (each such row is
+listed), a quote left open, and scores that break a rule of
+\code{\link[=hr_scores]{hr_scores()}}.
 }
 
 \examples{

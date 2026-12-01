@@ -80,8 +80,9 @@ any \code{keep} columns. Attributes:
 \item \code{rubric_sha256}: the rubric's hash, when \code{scale} is a rubric;
 \item \code{source_sha256}: for \code{hr_scores()}, the SHA-256 of the canonical JSON
 of the columns it read (an object keyed by column name, each column an
-array of its values as given, factors as text and date-times as UTC
-text); for \code{\link[=hr_scores_read]{hr_scores_read()}}, the SHA-256 of the file's bytes;
+array of its values as given, factors as text, date-times as UTC
+text and an infinite number or \code{NaN} as the text R prints for it); for
+\code{\link[=hr_scores_read]{hr_scores_read()}}, the SHA-256 of the file's bytes;
 \item \code{source} and \code{imported_utc} (when the table was made, UTC, as text);
 \item \code{dropped}: rows left out, counted by status;
 \item \code{duplicates_dropped}: repeated scores dropped by \code{duplicates = "last"};

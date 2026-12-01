@@ -172,9 +172,11 @@ hr_scores <- function(data, item = "item_id", rater = "rater_id", value = "value
 #'   without its folder.
 #' @return An `hr_scores` table, as [hr_scores()] returns.
 #' @section Errors:
-#' A file that does not exist is refused with class `gr_bad_setting`. A file
-#' that is empty or not UTF-8 text is refused with class `hr_bad_scores`, as
-#' are scores that break a rule of [hr_scores()].
+#' A file that does not exist is refused with class `gr_bad_setting`. These
+#' are refused with class `hr_bad_scores`: a file that is empty or not UTF-8
+#' text, a row with more or fewer cells than the header (each such row is
+#' listed), a quote left open, and scores that break a rule of
+#' [hr_scores()].
 #' @seealso [hr_scores()]
 #' @family judges
 #' @export
@@ -220,9 +222,31 @@ hr_scores_read <- function(path, ...) {
   if (!length(body) || !nzchar(trimws(rawToChar(body)))) {
     scores_file_refuse("The file is empty.")
   }
-  d <- utils::read.csv(path, fileEncoding = "UTF-8-BOM", colClasses = "character",
-                       na.strings = "", check.names = FALSE, blank.lines.skip = FALSE,
-                       strip.white = FALSE)
+  # A quote left open makes read.csv() read to the end of the file as one
+  # cell. In CSV every quote mark is one of a pair, so their count is even.
+  if (sum(body == as.raw(0x22)) %% 2L) {
+    scores_file_refuse("A quote mark is left open, so the cells after it cannot be told apart.")
+  }
+  # read.csv() wraps a row with more cells than the first rows onto a new
+  # row, and takes the first column as row names when the header is one
+  # cell short. Both would shift scores silently, so every row must have as
+  # many cells as the header. count.fields() gives NA on the first line of a
+  # quoted cell that holds a line end, and the record's count on its last.
+  counts <- scores_reading(utils::count.fields(path, sep = ",", quote = "\"",
+                                               comment.char = "", blank.lines.skip = FALSE))
+  counts <- counts[!is.na(counts)]
+  wrong <- which(counts[-1L] != counts[1L] & counts[-1L] != 0L)
+  if (length(wrong)) {
+    p <- data.frame(row = wrong + 1L, item = NA_character_, rater = NA_character_,
+                    value = NA_character_,
+                    reason = sprintf("The row has %d cells; the header has %d.",
+                                     counts[wrong + 1L], counts[1L]),
+                    stringsAsFactors = FALSE)
+    scores_abort(p, dropped = scores_counts(character(0)))
+  }
+  d <- scores_reading(utils::read.csv(path, fileEncoding = "UTF-8-BOM", colClasses = "character",
+                                      na.strings = "", check.names = FALSE,
+                                      blank.lines.skip = FALSE, strip.white = FALSE))
   rows <- seq_len(nrow(d)) + 1L
   if (nrow(d) && ncol(d)) {
     cells <- as.matrix(d)
@@ -489,6 +513,18 @@ print.hr_scores <- function(x, n = 6L, ...) {
 scores_setting <- function(msg) {
   stop(structure(class = c("gr_bad_setting", "gr_error", "error", "condition"),
                  list(message = msg, call = NULL)))
+}
+
+#' Run a CSV reader with its warnings turned into a refusal, so a file it
+#' reads only in part is refused. A last line without a line end is not a
+#' problem.
+#' @noRd
+scores_reading <- function(expr) {
+  withCallingHandlers(expr, warning = function(w) {
+    msg <- conditionMessage(w)
+    if (grepl("incomplete final line", msg, fixed = TRUE)) invokeRestart("muffleWarning")
+    scores_file_refuse(sprintf("The file cannot be read as CSV: %s", msg))
+  })
 }
 
 #' A file hr_scores_read() cannot read as a table.

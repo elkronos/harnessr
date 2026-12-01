@@ -850,6 +850,7 @@
 "scores_list","core","function"
 "scores_make","core","function"
 "scores_numbers","core","function"
+"scores_reading","core","function"
 "scores_scale","core","function"
 "scores_setting","core","function"
 "scores_time","core","function"
