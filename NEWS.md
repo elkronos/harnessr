@@ -514,6 +514,19 @@
   events are under that run. A parsed trace is a named list and stays one
   trace. An input that is still not a trace raises
   `hr_report_unsupported`.
+* **`hr_trace_html(conversation = )` adds a conversation section.** Give it
+  a live `hr_conversation()`. The section lists the turns with role,
+  origin, tag and tokens, a column "in the last request" (the `sent`
+  column of `as.data.frame()`, which describes the last request only) and
+  how the next request would send each turn. Then it shows what each
+  request carried, from the turns its trace step records: a request sent
+  before a restart shows the turns it masked then. The `"conversation.*"`
+  steps follow, and a conversation that keeps a ledger adds a count of
+  items under each of the four statuses, the items and the log of
+  changes. Turn and ledger text appear only with `text = "collapsed"`,
+  masked first. A trace with `"conversation.*"` steps and no
+  `conversation` gets a section that lists those steps alone. The section
+  makes no request.
 
 ## Saved traces
 

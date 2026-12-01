@@ -37,7 +37,9 @@ event as a column, so the file then holds every prompt and reply of the
 run. Share a collapsed report as you
 would the prompts themselves.}
 
-\item{conversation}{Must be \code{NULL} in this version.}
+\item{conversation}{\code{NULL} (the default), or an \code{\link[=hr_conversation]{hr_conversation()}} to
+report as described in "Conversation" below. The report reads it and
+sends nothing.}
 
 \item{title}{The page's title and heading. The default is
 \code{"harnessr trace <run_id>"}.}
@@ -53,12 +55,13 @@ Use it to look over a run or a benchmark, or to hand one to someone who
 does not use R.
 }
 \details{
-The page lists, in order: a header with the run's id, start time (UTC),
-models, the version of harnessr that recorded it, the name of the file it
-was read from and two masking counts; a summary table; the cost by model;
-the refusals, budget stop and errors, when the run had any; each request in
-a disclosure you open with a click; and the events of
-\code{\link[=hr_trace_events]{hr_trace_events()}}. Costs are priced with the prices registered in your
+The page of one trace lists, in order: a header with the run's id, start
+time (UTC), models, the version of harnessr that recorded it, the name of
+the file it was read from and two masking counts; a summary table; the
+cost by model; the refusals, budget stop and errors, when the run had any;
+each request in a disclosure you open with a click; the events of
+\code{\link[=hr_trace_events]{hr_trace_events()}}; and a conversation section when there is one (see
+"Conversation" below). Costs are priced with the prices registered in your
 session when you write the report, as \code{\link[=hr_trace_cost]{hr_trace_cost()}} prices them. A
 signal is listed only as an event, with its advisory note: the page holds
 no accuracy figure and no judge column.
@@ -66,8 +69,9 @@ no accuracy figure and no judge column.
 Key-shaped strings are masked in every report, whatever
 \code{hr_options("mask_secrets")} says, and before the text is escaped for
 HTML, so a key next to a character such as \code{&} is still found. The header
-gives two counts: the strings masked when the file was saved, and the
-strings masked in this report.
+of each trace gives two counts: the strings masked when the file was
+saved, and the strings masked in this report. The conversation section
+gives its own count.
 
 The function returns the path and never opens a browser. Open the file
 with \code{utils::browseURL(path)} when you want to look at it.
@@ -89,6 +93,27 @@ An input that is not a trace, such as an empty vector or a list inside
 the list, raises an error of class \code{hr_report_unsupported}.
 }
 
+\section{Conversation}{
+
+With \code{conversation}, the page gets a conversation section after the
+events of the trace the conversation was recorded in, or last when that
+trace is not among \code{x}. It lists the turns as they stand now, with role,
+origin, tag, tokens, a column "in the last request" (the \code{sent} column of
+\code{as.data.frame(conversation)}, which describes the last request only)
+and whether the next request would send each turn whole, masked or inside
+a summary. Then comes what each request carried: \code{\link[=hr_say]{hr_say()}} records in
+each request's trace step the turns it sent and how, so a request sent
+before a restart or an unmask shows the turns it masked then. Then the
+\code{"conversation.*"} steps of the trace, and, when the conversation keeps
+a ledger, a count of items by status, the items and the log of changes.
+The text of each turn and of the ledger is shown only with
+\code{text = "collapsed"}. Building the section makes no request: token
+counts are local and the ledger is read as it is.
+
+Without \code{conversation}, a trace that holds \code{"conversation.*"} steps gets
+a conversation section that lists those steps alone.
+}
+
 \examples{
 cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
 tr <- hr_trace()
@@ -103,7 +128,21 @@ any(grepl("What was revenue", readLines(f, encoding = "UTF-8"), fixed = TRUE))
 # With text = "collapsed" each prompt and reply sits in a closed disclosure.
 g <- hr_trace_html(tr, path = tempfile(fileext = ".html"), text = "collapsed")
 any(grepl("What was revenue", readLines(g, encoding = "UTF-8"), fixed = TRUE))
-unlink(c(f, g))
+
+# Several traces: a table of runs, then a section per trace.
+tr2 <- hr_trace()
+invisible(hr_call(cl, "And costs?", trace = tr2, label = "ask"))
+h <- hr_trace_html(list(tr, tr2), path = tempfile(fileext = ".html"))
+
+# A conversation: its turns, and what each request carried.
+conv <- hr_conversation(cl, system = "Answer in one line.")
+invisible(hr_say(conv, "What was revenue?"))
+invisible(hr_say(conv, "In euros?"))
+k <- hr_trace_html(conv$trace, path = tempfile(fileext = ".html"),
+                   conversation = conv)
+any(grepl("Turns carried by request 2", readLines(k, encoding = "UTF-8"),
+          fixed = TRUE))
+unlink(c(f, g, h, k))
 }
 \seealso{
 \code{\link[=hr_trace_events]{hr_trace_events()}}, \code{\link[=hr_trace_summary]{hr_trace_summary()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}},

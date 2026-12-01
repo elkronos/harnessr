@@ -21,12 +21,13 @@
 #' Use it to look over a run or a benchmark, or to hand one to someone who
 #' does not use R.
 #'
-#' The page lists, in order: a header with the run's id, start time (UTC),
-#' models, the version of harnessr that recorded it, the name of the file it
-#' was read from and two masking counts; a summary table; the cost by model;
-#' the refusals, budget stop and errors, when the run had any; each request in
-#' a disclosure you open with a click; and the events of
-#' [hr_trace_events()]. Costs are priced with the prices registered in your
+#' The page of one trace lists, in order: a header with the run's id, start
+#' time (UTC), models, the version of harnessr that recorded it, the name of
+#' the file it was read from and two masking counts; a summary table; the
+#' cost by model; the refusals, budget stop and errors, when the run had any;
+#' each request in a disclosure you open with a click; the events of
+#' [hr_trace_events()]; and a conversation section when there is one (see
+#' "Conversation" below). Costs are priced with the prices registered in your
 #' session when you write the report, as [hr_trace_cost()] prices them. A
 #' signal is listed only as an event, with its advisory note: the page holds
 #' no accuracy figure and no judge column.
@@ -34,8 +35,9 @@
 #' Key-shaped strings are masked in every report, whatever
 #' `hr_options("mask_secrets")` says, and before the text is escaped for
 #' HTML, so a key next to a character such as `&` is still found. The header
-#' gives two counts: the strings masked when the file was saved, and the
-#' strings masked in this report.
+#' of each trace gives two counts: the strings masked when the file was
+#' saved, and the strings masked in this report. The conversation section
+#' gives its own count.
 #'
 #' The function returns the path and never opens a browser. Open the file
 #' with `utils::browseURL(path)` when you want to look at it.
@@ -54,6 +56,25 @@
 #'
 #' An input that is not a trace, such as an empty vector or a list inside
 #' the list, raises an error of class `hr_report_unsupported`.
+#'
+#' @section Conversation:
+#' With `conversation`, the page gets a conversation section after the
+#' events of the trace the conversation was recorded in, or last when that
+#' trace is not among `x`. It lists the turns as they stand now, with role,
+#' origin, tag, tokens, a column "in the last request" (the `sent` column of
+#' `as.data.frame(conversation)`, which describes the last request only)
+#' and whether the next request would send each turn whole, masked or inside
+#' a summary. Then comes what each request carried: [hr_say()] records in
+#' each request's trace step the turns it sent and how, so a request sent
+#' before a restart or an unmask shows the turns it masked then. Then the
+#' `"conversation.*"` steps of the trace, and, when the conversation keeps
+#' a ledger, a count of items by status, the items and the log of changes.
+#' The text of each turn and of the ledger is shown only with
+#' `text = "collapsed"`. Building the section makes no request: token
+#' counts are local and the ledger is read as it is.
+#'
+#' Without `conversation`, a trace that holds `"conversation.*"` steps gets
+#' a conversation section that lists those steps alone.
 #'
 #' @param x What to report. One trace: a `gr_trace`, from [hr_trace()] or
 #'   [hr_trace_read()], or anything [hr_trace_read()] accepts for one trace
@@ -76,7 +97,9 @@
 #'   event as a column, so the file then holds every prompt and reply of the
 #'   run. Share a collapsed report as you
 #'   would the prompts themselves.
-#' @param conversation Must be `NULL` in this version.
+#' @param conversation `NULL` (the default), or an [hr_conversation()] to
+#'   report as described in "Conversation" below. The report reads it and
+#'   sends nothing.
 #' @param title The page's title and heading. The default is
 #'   `"harnessr trace <run_id>"`.
 #' @return `path`, invisibly. The file is UTF-8 whatever the session's
@@ -98,7 +121,21 @@
 #' # With text = "collapsed" each prompt and reply sits in a closed disclosure.
 #' g <- hr_trace_html(tr, path = tempfile(fileext = ".html"), text = "collapsed")
 #' any(grepl("What was revenue", readLines(g, encoding = "UTF-8"), fixed = TRUE))
-#' unlink(c(f, g))
+#'
+#' # Several traces: a table of runs, then a section per trace.
+#' tr2 <- hr_trace()
+#' invisible(hr_call(cl, "And costs?", trace = tr2, label = "ask"))
+#' h <- hr_trace_html(list(tr, tr2), path = tempfile(fileext = ".html"))
+#'
+#' # A conversation: its turns, and what each request carried.
+#' conv <- hr_conversation(cl, system = "Answer in one line.")
+#' invisible(hr_say(conv, "What was revenue?"))
+#' invisible(hr_say(conv, "In euros?"))
+#' k <- hr_trace_html(conv$trace, path = tempfile(fileext = ".html"),
+#'                    conversation = conv)
+#' any(grepl("Turns carried by request 2", readLines(k, encoding = "UTF-8"),
+#'           fixed = TRUE))
+#' unlink(c(f, g, h, k))
 hr_trace_html <- function(x, path = NULL, text = c("none", "collapsed"), conversation = NULL,
                           title = NULL) {
   text <- match.arg(text)
@@ -115,9 +152,13 @@ hr_trace_html <- function(x, path = NULL, text = c("none", "collapsed"), convers
   single <- length(items) == 1L && identical(items[[1]]$role, "trace")
   page <- if (single) {
     rp <- report_prepare(items[[1]], text, title)
-    report_page(rp$title, report_trace_body(rp), report_footer())
+    apart <- !is.null(conversation) && !report_conversation_here(conversation, rp)
+    report_page(rp$title,
+                c(report_trace_body(rp, conversation),
+                  if (apart) report_conversation_apart(conversation, text)),
+                report_footer())
   } else {
-    report_multi_page(items, text, title)
+    report_multi_page(items, text, title, conversation)
   }
   dir <- dirname(path)
   if (!dir.exists(dir)) dir.create(dir, recursive = TRUE, showWarnings = FALSE)
@@ -347,11 +388,15 @@ report_table <- function(df, caption, numeric_cols = character(0), flag = list()
     "</div>")
 }
 
-#' The sections of one trace's report.
+#' The sections of one trace's report, then 7. the conversation section:
+#' the whole section when `conversation` was recorded in this trace, else
+#' the trace's conversation.* steps alone, when it has any.
 #' @noRd
-report_trace_body <- function(rp) {
+report_trace_body <- function(rp, conversation = NULL) {
   c(report_header(rp), report_summary(rp), report_cost(rp), report_problems(rp),
-    report_requests(rp), report_events(rp))
+    report_requests(rp), report_events(rp),
+    if (report_conversation_here(conversation, rp)) report_conversation(conversation, rp)
+    else report_conversation_events(rp))
 }
 
 #' 1. What the run was: id, start, models, version, source, masking counts.
@@ -579,13 +624,15 @@ report_footer <- function(n = 1L) {
 report_h <- function(rp, text) sprintf("<%s>%s</%s>", rp$h, esc(text), rp$h)
 
 #' The page of several traces: the benchmark's own trace when `x` was one,
-#' the table of runs grouped by arm, then one section per trace.
+#' the table of runs grouped by arm, then one section per trace, the
+#' conversation section inside the section of the trace it was recorded in,
+#' or last when that trace is not in the report.
 #'
 #' A benchmark's own trace holds every run's requests, so its section gives
 #' only the header, the summary and the cost; each run's section below gives
 #' the rest.
 #' @noRd
-report_multi_page <- function(items, text, title) {
+report_multi_page <- function(items, text, title, conversation = NULL) {
   rps <- lapply(seq_along(items), function(k) report_prepare(items[[k]], text, NULL, k = k))
   bench <- Filter(function(rp) identical(rp$role, "benchmark"), rps)
   runs <- Filter(function(rp) !identical(rp$role, "benchmark"), rps)
@@ -610,9 +657,12 @@ report_multi_page <- function(items, text, title) {
   sections <- unlist(lapply(runs, function(rp) {
     c("<section>",
       sprintf("<h2>Trace %d: %s</h2>", rp$k, esc(as_chr1(rp$trace$run_id, "no run id"))),
-      report_trace_body(rp), "</section>")
+      report_trace_body(rp, conversation), "</section>")
   }))
-  report_page(title, c(intro, own, report_runs(runs), sections), report_footer(length(runs)))
+  here <- any(vapply(runs, function(rp) report_conversation_here(conversation, rp), logical(1)))
+  apart <- if (!is.null(conversation) && !here) report_conversation_apart(conversation, text)
+  report_page(title, c(intro, own, report_runs(runs), sections, apart),
+              report_footer(length(runs)))
 }
 
 #' The table of runs, one table per arm (`meta$recipe`), arms in the order

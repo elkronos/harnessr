@@ -542,3 +542,233 @@ test_that("text = \"none\" holds no prompt, reply or detail in a report of sever
     expect_true(grepl(m, page, fixed = TRUE), label = m)
   }
 })
+
+# ---- the conversation section ------------------------------------------------
+
+th_echo <- function() hr_mock_client(function(m, p) sprintf("ok %d", length(m)))
+
+# A refetchable turn of about 100 tokens on the mock model.
+th_big <- function(label = "Log") paste0(label, ": ", strrep("all rows passed; ", 24))
+
+# A conversation that masks the first log at its second request, then
+# restarts and sends again.
+th_masked_conversation <- function(client = th_echo(), ...) {
+  conv <- hr_conversation(client, system = "Rules.", condense = "mask", budget = 250,
+                          mask_recent = 0, mask_keep = 0.7, ...)
+  hr_add_turn(conv, th_big(), origin = "tool", title = "the build log")
+  hr_say(conv, "Read the log.")
+  hr_add_turn(conv, th_big("Second log"), origin = "tool")
+  hr_say(conv, "And this one?")
+  hr_restart(conv)
+  hr_say(conv, "Go on.")
+  conv
+}
+
+# A table of the page by its caption, as a data frame of its cells.
+th_table <- function(path, caption) {
+  t <- xml2::xml_find_first(th_xml(path), sprintf("//table[caption = \"%s\"]", caption))
+  if (inherits(t, "xml_missing")) return(NULL)
+  heads <- xml2::xml_text(xml2::xml_find_all(t, ".//th"))
+  rows <- xml2::xml_find_all(t, ".//tr[td]")
+  cells <- lapply(rows, function(r) xml2::xml_text(xml2::xml_find_all(r, "./td")))
+  df <- as.data.frame(do.call(rbind, cells), stringsAsFactors = FALSE)
+  names(df) <- heads
+  df
+}
+
+test_that("an earlier request shows the turns it masked, after a restart cleared them", {
+  conv <- th_masked_conversation()
+  # The conversation now holds no mask: the restart cleared it.
+  expect_false(any(as.data.frame(conv)$masked))
+  f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  th_expect_safe_page(f)
+  first <- th_table(f, "Turns carried by request 1")
+  second <- th_table(f, "Turns carried by request 2")
+  third <- th_table(f, "Turns carried by request 3")
+  expect_identical(first$turn, c("0", "1", "2"))
+  expect_true(all(first$`sent as` == "whole"))
+  expect_identical(second$turn, c("0", "1", "2", "3", "4", "5"))
+  expect_identical(second$`sent as`[second$turn == "1"], "masked: sent as a stub")
+  expect_identical(sum(second$`sent as` == "whole"), 5L)
+  expect_false("masked: sent as a stub" %in% third$`sent as`)
+  expect_identical(third$turn, as.character(conv$last_sent))
+  # The pinned turns the restart covers are quoted in its message.
+  quoted <- conv$restart$carried
+  expect_gt(length(quoted), 0L)
+  expect_identical(third$`sent as`[third$turn %in% quoted],
+                   rep("quoted in the restart message", length(quoted)))
+  page <- th_bytes(f)
+  expect_match(page, "6 turn(s): 5 whole, 1 masked, 0 in a summary, 0 quoted; no restart",
+               fixed = TRUE)
+  expect_match(page, "after restart 1, whose message stood for the turns before it", fixed = TRUE)
+  # Now the restart's message stands for turn 1; no turn is masked.
+  now <- th_table(f, "Turns of the conversation")
+  expect_identical(now$now[now$id == "1"], "left out: restart 1 stands for it")
+  expect_false("masked" %in% now$now)
+  changes <- th_table(f, "Changes to the conversation's history")
+  expect_true(all(c("conversation.mask", "conversation.restart") %in% changes$label))
+  expect_identical(changes$turns[changes$label == "conversation.mask"], "1")
+})
+
+test_that("\"in the last request\" is the sent column of as.data.frame(conv)", {
+  conv <- th_masked_conversation()
+  hr_add_turn(conv, "A note not sent yet.")
+  f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  now <- th_table(f, "Turns of the conversation")
+  df <- as.data.frame(conv)
+  expect_identical(now$id, as.character(df$id))
+  expect_identical(now$`in the last request` == "yes", df$sent)
+  expect_true(any(!df$sent))
+  expect_identical(now$tokens, as.character(df$tokens))
+  expect_identical(now$tag, df$tag)
+  expect_identical(now$role, df$role)
+  expect_false(any(grepl("^sent$", xml2::xml_text(xml2::xml_find_all(th_xml(f), "//th")))))
+})
+
+test_that("the ledger shows all four statuses in words", {
+  conv <- hr_conversation(th_echo(), ledger = TRUE)
+  hr_say(conv, "Report every figure in euros.")
+  hr_say(conv, "Which baseline year?")
+  hr_ledger_add(conv, "Report every figure in euros.", turns = 1)
+  hr_ledger_add(conv, "Which baseline year?", turns = 3, status = "open_question")
+  hr_ledger_add(conv, "Use 2022 as the baseline.", turns = 3)
+  hr_ledger_supersede(conv, 3, "Use 2023 as the baseline.", turns = 3)
+  hr_ledger_add(conv, "Round to one decimal.", turns = 1)
+  hr_ledger_edit(conv, 5, status = "dropped")
+  expect_setequal(hr_ledger(conv)$status, c("active", "open_question", "superseded", "dropped"))
+  f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  th_expect_safe_page(f)
+  items <- th_table(f, "Items of the decisions ledger")
+  expect_setequal(items$status, c("active", "open question", "superseded", "dropped"))
+  expect_identical(items$superseded_by[items$id == "3"], "4")
+  expect_match(th_bytes(f),
+               "Items by status: active 2; open question 1; superseded 1; dropped 1.",
+               fixed = TRUE)
+  deltas <- th_table(f, "Changes to the decisions ledger")
+  expect_identical(nrow(deltas), nrow(hr_ledger(conv, "deltas")))
+  # The text of the items is left out by default.
+  expect_false(grepl("Round to one decimal", th_bytes(f), fixed = TRUE))
+  g <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv, text = "collapsed")
+  th_expect_safe_page(g)
+  expect_true("Round to one decimal." %in% th_table(g, "Items of the decisions ledger")$text)
+})
+
+test_that("a conversation with no ledger gives no ledger table and no error", {
+  conv <- th_masked_conversation()
+  expect_null(conv$ledger)
+  f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  page <- th_bytes(f)
+  expect_false(grepl("Decisions ledger</h", page, fixed = TRUE))
+  caps <- xml2::xml_text(xml2::xml_find_all(th_xml(f), "//caption"))
+  expect_false(any(grepl("ledger", caps)))
+  expect_match(page, "<dt>Decisions ledger</dt><dd>not kept</dd>", fixed = TRUE)
+})
+
+test_that("the report makes no model call", {
+  calls <- 0L
+  conv <- hr_conversation(th_echo(), system = "Rules.", condense = "mask", budget = 250,
+                          mask_recent = 0, mask_keep = 0.7, ledger = TRUE)
+  hr_add_turn(conv, th_big(), origin = "tool")
+  hr_say(conv, "Read the log.")
+  hr_ledger_add(conv, "Read every log.", turns = 2)
+  hr_say(conv, "Next.")
+  steps <- length(conv$trace$steps)
+  # From here any request fails, and is counted.
+  conv$client <- hr_mock_client(function(m, p) {
+    calls <<- calls + 1L
+    stop("the report made a model call")
+  })
+  for (text in c("none", "collapsed")) {
+    f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                       conversation = conv, text = text)
+    expect_true(file.exists(f))
+  }
+  expect_identical(calls, 0L)
+  expect_identical(length(conv$trace$steps), steps)
+})
+
+test_that("text = \"none\" leaves out every turn's text; the page checks pass with a conversation", {
+  local_registries()
+  key <- paste0("sk-", strrep("Kq7", 8))
+  cl <- hr_mock_client(function(m, p) "REPLYMARK noted.")
+  conv <- hr_conversation(cl, system = "SYSTEMMARK rules.", ledger = TRUE)
+  hr_add_turn(conv, sprintf("TOOLMARK output with %s & more", key), origin = "tool")
+  hr_say(conv, "PROMPTMARK: <script>alert(1)</script>")
+  hr_ledger_add(conv, "LEDGERMARK item", turns = 2, reason = "REASONMARK")
+  markers <- c("SYSTEMMARK", "TOOLMARK", "PROMPTMARK", "REPLYMARK", "LEDGERMARK", "REASONMARK")
+  f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  th_expect_safe_page(f)
+  page <- th_bytes(f)
+  for (m in markers) expect_false(grepl(m, page, fixed = TRUE), label = m)
+  expect_false(grepl("Text of turn", page, fixed = TRUE))
+  g <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv, text = "collapsed")
+  th_expect_safe_page(g)
+  page <- th_bytes(g)
+  for (m in markers) expect_true(grepl(m, page, fixed = TRUE), label = m)
+  expect_match(page, "<summary>Text of turn 1 (user)</summary>", fixed = TRUE)
+  # Masked before it was escaped, in the turn as in the request.
+  expect_false(grepl("Kq7Kq7", page, fixed = TRUE))
+  expect_match(page, "TOOLMARK output with &lt;masked&gt; &amp; more", fixed = TRUE)
+  expect_match(page, "masked in this section: 1", fixed = TRUE)
+  expect_match(page, "PROMPTMARK: &lt;script&gt;alert(1)&lt;/script&gt;", fixed = TRUE)
+})
+
+test_that("without conversation a trace's conversation steps are listed alone", {
+  conv <- th_masked_conversation()
+  f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"))
+  th_expect_safe_page(f)
+  page <- th_bytes(f)
+  expect_match(page, "<h2>Conversation</h2>", fixed = TRUE)
+  expect_false(is.null(th_table(f, "Changes to the conversation's history")))
+  expect_null(th_table(f, "Turns of the conversation"))
+  expect_null(th_table(f, "Turns carried by request 1"))
+  # A trace without them has no conversation section.
+  cl <- hr_mock_client(function(m, p) "x")
+  tr <- hr_trace()
+  hr_call(cl, "hi", trace = tr)
+  page <- th_bytes(hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html")))
+  expect_false(grepl("Conversation</h", page, fixed = TRUE))
+})
+
+test_that("in a report of several traces the conversation sits with its own trace", {
+  conv <- th_masked_conversation()
+  cl <- hr_mock_client(function(m, p) "x")
+  other <- hr_trace()
+  hr_call(cl, "hi", trace = other)
+  f <- hr_trace_html(list(other, conv$trace), path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  th_expect_safe_page(f)
+  doc <- th_xml(f)
+  second <- xml2::xml_find_all(doc, "//section")[[2]]
+  expect_identical(xml2::xml_text(xml2::xml_find_first(second, "./h3[. = 'Conversation']")),
+                   "Conversation")
+  expect_false(is.null(th_table(f, "Trace 2: Turns carried by request 2")))
+  expect_false(grepl("not among the traces above", th_bytes(f), fixed = TRUE))
+  # When its trace is not among them, the section comes last and says so.
+  g <- hr_trace_html(list(other, other), path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  th_expect_safe_page(g)
+  expect_match(th_bytes(g), "which is not among the traces above", fixed = TRUE)
+  expect_false(is.null(th_table(g, "Turns carried by request 2")))
+  # The same for a report of one trace.
+  h <- hr_trace_html(other, path = withr::local_tempfile(fileext = ".html"), conversation = conv)
+  th_expect_safe_page(h)
+  expect_match(th_bytes(h), "which is not among the traces above", fixed = TRUE)
+})
+
+test_that("a conversation that is not an hr_conversation is refused", {
+  cl <- hr_mock_client(function(m, p) "x")
+  tr <- hr_trace()
+  hr_call(cl, "hi", trace = tr)
+  out <- withr::local_tempfile(fileext = ".html")
+  expect_error(hr_trace_html(tr, path = out, conversation = list()), class = "gr_bad_setting")
+  expect_error(hr_trace_html(tr, path = out, conversation = tr), class = "gr_bad_setting")
+  expect_false(file.exists(out))
+})
