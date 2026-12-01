@@ -787,14 +787,13 @@ A chat window shows one exchange at a time. `hr_chat_turn()` sends your turn
 through `hr_say()` and returns the rows the exchange added to
 `as.data.frame(conv)`: your turn and the reply, with the same columns. The
 conversation is an environment, so the call updates `conv` in place and you
-keep using the same object. Here a script client plays the model, so the
-exchange runs offline:
+keep using the same object. Here a script client plays the model and gives
+its canned replies in order, so the exchange runs offline:
 
 ```{r}
 desk <- hr_script_client(list(
   "Noted: every figure in euros.",
-  list(reply = "Revenue was 4.2 million euros in 2024.",
-       expect = c("every figure in euros", "What was revenue?"))
+  "Revenue was 4.2 million euros in 2024."
 ))
 chat <- hr_conversation(desk)
 hr_chat_turn(chat, "Report every figure in euros.")[, c("id", "role", "sent", "text")]
