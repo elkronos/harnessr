@@ -592,6 +592,9 @@
   no warning, where without `assignment` the read warns that a reviewer
   lacks the items the others have. The assignment's columns, such as
   `row`, `arm` and `inclusion_prob`, are joined to the labels.
+  "From a review sample to a corrected estimate" in `vignette("evaluate")`
+  runs the steps offline, from the sample to `hr_judge_validate()` and
+  `hr_judge_ppi()`.
 
 ## Benchmark files
 
