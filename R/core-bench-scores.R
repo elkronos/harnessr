@@ -796,3 +796,470 @@ scores_list <- function(v) {
   if (length(v) > length(shown)) txt <- paste0(txt, sprintf(" and %d more", length(v) - 10L))
   txt
 }
+
+# Views of the long table ------------------------------------------------
+#
+# Each view is built from an hr_scores table and never changes it. Items
+# and raters come in the order they first appear in the table, so the rows
+# of hr_scores_coders() and of hr_scores_consensus() line up, and a
+# reference built from both gets each item's label and codes on one row.
+
+#' Human scores as an items by raters matrix
+#'
+#' `hr_scores_coders()` spreads an [hr_scores()] table into a matrix with one
+#' row per item and one column per rater, `NA` where a rater did not score an
+#' item. It is the form [hr_agreement()] takes in `coders`,
+#' [hr_alt_test()] in `human_labels` and [hr_reference()] in `coders`.
+#'
+#' Rows are the items and columns the raters, each in the order they first
+#' appear in `scores`. [hr_scores_consensus()] lists the items in the same
+#' order, so its `value` column and this matrix line up row for row.
+#'
+#' @param scores An [hr_scores()] table.
+#' @return A matrix with item ids as row names and rater ids as column
+#'   names: numbers for scores on the `"numeric"` scale, text otherwise.
+#' @seealso [hr_scores_consensus()], [hr_scores_agreement()],
+#'   [hr_alt_test()]
+#' @family judges
+#' @export
+#' @examples
+#' s <- hr_scores(data.frame(item_id = c("q1", "q1", "q2", "q2", "q3"),
+#'                           rater_id = c("ana", "ben", "ana", "ben", "ben"),
+#'                           value = c("pass", "fail", "pass", "pass", "fail")),
+#'                scale = c("pass", "fail"))
+#' hr_scores_coders(s)
+hr_scores_coders <- function(scores) {
+  scores_check_table(scores)
+  items <- unique(scores$item_id)
+  raters <- unique(scores$rater_id)
+  empty <- if (is.numeric(scores$value)) NA_real_ else NA_character_
+  m <- matrix(empty, nrow = length(items), ncol = length(raters),
+              dimnames = list(items, raters))
+  m[cbind(match(scores$item_id, items), match(scores$rater_id, raters))] <- scores$value
+  m
+}
+
+#' One label per item from several raters' scores
+#'
+#' `hr_scores_consensus()` turns an [hr_scores()] table into one value per
+#' item. An item one rater scored takes that score, and an item whose raters
+#' agree takes the value they gave, under every rule. Where raters disagree:
+#'
+#' - `"majority"`: the value more than half of the item's raters gave. With
+#'   no such value (a tie, or three raters with three values) the item gets
+#'   `NA`.
+#' - `"unanimous"`: `NA`.
+#' - `"adjudicated"`: the value in `adjudication`, or `NA` when it has none
+#'   for the item. A value in `adjudication` also replaces the raters' value
+#'   on an item they agreed on.
+#'
+#' An item left `NA` has `conflict = TRUE`, and the `conflicts` attribute
+#' counts such items. Nothing is refused for being unsettled: settle them in
+#' `adjudication`, or leave them out of what you build from the result.
+#'
+#' The document layer's [gr_reference_consensus()] settles screening
+#' decisions differently on purpose. It knows the two levels `"include"` and
+#' `"exclude"`, settles a tie as `"include"` so that a reference never drops
+#' a record half its reviewers kept, and stops on a disagreement no
+#' adjudicator settled. Scores here can be on any scale, and no level of an
+#' arbitrary scale is a safe answer to a tie, so a tie stays `NA` and is
+#' counted.
+#'
+#' @param scores An [hr_scores()] table.
+#' @param rule How a disagreement is settled: `"majority"`, `"unanimous"` or
+#'   `"adjudicated"`.
+#' @param adjudication For `rule = "adjudicated"`, the adjudicator's value
+#'   for each item settled: a data frame with columns `item_id` and `value`,
+#'   or a vector named by item id. Each item at most once; `NA` leaves an
+#'   item unsettled. A value must be on the scale of `scores`. `NULL` with
+#'   the other rules.
+#' @param x An `hr_scores_consensus` table.
+#' @param n The number of rows to show.
+#' @param ... Ignored.
+#' @return An object of class `hr_scores_consensus`, a data frame with one
+#'   row per item, in the order the items first appear in `scores`, and the
+#'   columns `item_id`, `value` (the consensus, of the type of
+#'   `scores$value`, `NA` when unsettled), `n_raters` (how many raters
+#'   scored the item), `consensus_from` (`"one rater"`, `"unanimous"`,
+#'   `"majority"`, `"adjudicated"` or `"none"`) and `conflict` (`TRUE` where
+#'   the raters disagreed and the rule left `value` `NA`). Attributes: `rule`,
+#'   `conflicts` (the number of rows with `conflict = TRUE`), `disagreements`
+#'   (the number of items whose raters gave more than one value), and the
+#'   `scale`, `rubric_sha256` and `source_sha256` of `scores`.
+#' @section Errors:
+#' `adjudication` with a rule other than `"adjudicated"`, of the wrong form,
+#' naming an item twice or an item `scores` does not hold, or holding a value
+#' off the scale is refused with class `gr_bad_setting`.
+#' @seealso [hr_scores_coders()], [hr_scores_judge_labels()],
+#'   [hr_reference()]
+#' @family judges
+#' @export
+#' @examples
+#' s <- hr_scores(data.frame(item_id = rep(c("q1", "q2", "q3"), each = 3),
+#'                           rater_id = rep(c("ana", "ben", "cy"), 3),
+#'                           value = c("pass", "pass", "fail",
+#'                                     "pass", "fail", "unsure",
+#'                                     "fail", "fail", "fail")),
+#'                scale = c("pass", "fail", "unsure"))
+#' hr_scores_consensus(s)
+#'
+#' # q2 has no majority. An adjudicator settles it.
+#' hr_scores_consensus(s, "adjudicated", adjudication = c(q2 = "fail"))
+hr_scores_consensus <- function(scores, rule = c("majority", "unanimous", "adjudicated"),
+                                adjudication = NULL) {
+  scores_check_table(scores)
+  rule <- match.arg(rule)
+  if (!is.null(adjudication) && rule != "adjudicated") {
+    scores_setting(sprintf(paste("`adjudication` is read with rule = \"adjudicated\" only;",
+                                 "this call uses rule = \"%s\"."), rule))
+  }
+  items <- unique(scores$item_id)
+  adj <- scores_adjudication(adjudication, scores, items)
+  numeric <- is.numeric(scores$value)
+  value <- if (numeric) rep(NA_real_, length(items)) else rep(NA_character_, length(items))
+  n_raters <- integer(length(items))
+  from <- rep("none", length(items))
+  differ <- logical(length(items))
+  by_item <- split(scores$value, factor(scores$item_id, levels = items))
+  for (i in seq_along(items)) {
+    v <- by_item[[i]]
+    n_raters[i] <- length(v)
+    u <- unique(v)
+    if (length(u) == 1L) {
+      value[i] <- u
+      from[i] <- if (length(v) == 1L) "one rater" else "unanimous"
+      next
+    }
+    differ[i] <- TRUE
+    if (rule == "majority") {
+      counts <- tabulate(match(v, u), length(u))
+      if (max(counts) * 2L > length(v)) {
+        value[i] <- u[which.max(counts)]
+        from[i] <- "majority"
+      }
+    }
+  }
+  if (!is.null(adj)) {
+    at <- match(names(adj), items)
+    settled <- !is.na(adj)
+    value[at[settled]] <- adj[settled]
+    from[at[settled]] <- "adjudicated"
+  }
+  conflict <- is.na(value)
+  out <- data.frame(item_id = items, value = value, n_raters = n_raters,
+                    consensus_from = from, conflict = conflict, stringsAsFactors = FALSE)
+  rownames(out) <- NULL
+  attr(out, "rule") <- rule
+  attr(out, "conflicts") <- sum(conflict)
+  attr(out, "disagreements") <- sum(differ)
+  attr(out, "scale") <- attr(scores, "scale", exact = TRUE)
+  attr(out, "rubric_sha256") <- attr(scores, "rubric_sha256", exact = TRUE)
+  attr(out, "source_sha256") <- attr(scores, "source_sha256", exact = TRUE)
+  class(out) <- c("hr_scores_consensus", "data.frame")
+  out
+}
+
+#' @rdname hr_scores_consensus
+#' @export
+print.hr_scores_consensus <- function(x, n = 6L, ...) {
+  k <- nrow(x)
+  conflicts <- attr(x, "conflicts", exact = TRUE) %||% sum(x$conflict)
+  cat(sprintf("<hr_scores_consensus> %d item%s, rule \"%s\"\n", k, if (k == 1L) "" else "s",
+              attr(x, "rule", exact = TRUE) %||% "?"))
+  cat(sprintf("  raters disagreed on %d; %d left NA as a conflict\n",
+              attr(x, "disagreements", exact = TRUE) %||% NA_integer_, conflicts))
+  if (k) {
+    plain <- x
+    class(plain) <- "data.frame"
+    shown <- utils::head(plain, n)
+    print(shown, row.names = FALSE)
+    if (k > nrow(shown)) cat(sprintf("... and %d more row(s)\n", k - nrow(shown)))
+  }
+  invisible(x)
+}
+
+#' Agreement between the raters of human scores
+#'
+#' `hr_scores_agreement()` computes Krippendorff's alpha between the raters
+#' of an [hr_scores()] table, with [hr_agreement()] on the matrix
+#' [hr_scores_coders()] builds. Every rule of [hr_agreement()] holds: below
+#' 30 pairable items alpha is `NA` and percent agreement is reported in its
+#' place, and an item one rater scored is left out.
+#'
+#' With `level = NULL` the level comes from the scale of `scores`: the
+#' rubric's scale (`"nominal"` or `"ordinal"`) for a rubric, `"interval"` for
+#' `"numeric"`, and `"nominal"` otherwise. At the ordinal level, scores on a
+#' rubric or a list of allowed values are ranked in the order of its levels
+#' or values.
+#'
+#' @param scores An [hr_scores()] table with at least two raters.
+#' @param level `NULL`, or the level of measurement: `"nominal"`,
+#'   `"ordinal"`, `"interval"` or `"ratio"`.
+#' @param ... Other arguments to [hr_agreement()], by name: `B`, `conf` and
+#'   `seed`.
+#' @return An `hr_agreement` object of type `"coders"`, as [hr_agreement()]
+#'   returns.
+#' @seealso [hr_agreement()], [hr_scores_coders()]
+#' @family judges
+#' @export
+#' @examples
+#' set.seed(2)
+#' truth <- sample(c("pass", "fail"), 40, replace = TRUE)
+#' other <- ifelse(truth == "pass", "fail", "pass")
+#' rater <- function(p) ifelse(runif(40) < p, truth, other)
+#' long <- data.frame(item_id = rep(sprintf("q%02d", 1:40), 3),
+#'                    rater_id = rep(c("ana", "ben", "cy"), each = 40),
+#'                    value = c(rater(0.95), rater(0.9), rater(0.85)))
+#' s <- hr_scores(long, scale = c("pass", "fail"))
+#' hr_scores_agreement(s, B = 200)
+hr_scores_agreement <- function(scores, level = NULL, ...) {
+  scores_check_table(scores)
+  sc <- attr(scores, "scale", exact = TRUE)
+  if (is.null(level)) {
+    level <- if (inherits(sc, "hr_rubric")) sc$scale
+             else if (identical(sc, "numeric")) "interval"
+             else "nominal"
+  }
+  m <- hr_scores_coders(scores)
+  coders <- m
+  order_by <- if (inherits(sc, "hr_rubric")) sc$levels
+              else if (is.character(sc) && !identical(sc, "numeric")) sc
+  if (identical(level, "ordinal") && !is.null(order_by)) {
+    coders <- as.data.frame(lapply(seq_len(ncol(m)), function(j) factor(m[, j], levels = order_by)))
+    names(coders) <- colnames(m)
+  }
+  hr_agreement(coders = coders, level = level, ...)
+}
+
+#' Human labels beside a judge's, for validating the judge
+#'
+#' `hr_scores_judge_labels()` pairs a judge's verdict on each item with the
+#' consensus of people's scores on the same item, in the table
+#' [hr_judge_validate()] takes: columns `judge`, `human`, `consistent` and
+#' `config_hash`, after `item_id`.
+#'
+#' The human label is the item's value in [hr_scores_consensus()] under
+#' `consensus`. An item left `NA` there, or not scored at all, has `human`
+#' `NA`, and [hr_judge_validate()] leaves it out and counts it in
+#' `n_dropped`.
+#'
+#' A judge configuration with a rubric object grades against that rubric, so
+#' people's scores must be on the same rubric: `scores` must carry the
+#' configuration's `rubric_sha256`. Scores on another rubric, or on a scale
+#' that is not a rubric, are refused. A configuration with a string rubric
+#' has no `rubric_sha256`, so the scores cannot be checked against it. Then
+#' the scores are accepted, the `rubric_check` attribute is `"none"` and a
+#' message of class `hr_scores_no_rubric_check` says no rubric check was
+#' possible.
+#'
+#' @param scores An [hr_scores()] table of the people's scores.
+#' @param judged The judge's verdicts: a list of [hr_judge()] results named
+#'   by item id, or a data frame with columns `item_id` and `judge` and, when
+#'   you have them, `consistent` (`FALSE` where the verdict changed with the
+#'   order), `outcome` (as [hr_judge()] reports it) and `config_hash`. From a
+#'   list, `judge` is each result's `value`, `consistent` is `TRUE` for
+#'   `"answered"`, `FALSE` for `"unresolved"` and `NA` for `"failed"`, and
+#'   `config_hash` is each result's. Each item at most once.
+#' @param consensus The rule for [hr_scores_consensus()] (`"majority"`,
+#'   `"unanimous"` or `"adjudicated"`), or an `hr_scores_consensus` table
+#'   built from `scores`, such as one with an adjudication.
+#' @param judge_config The [hr_judge_config()] the verdicts were made under.
+#'   Rows whose `config_hash` is missing get its hash.
+#' @return A data frame with one row per item of `judged`, in its order, and
+#'   the columns `item_id`, `judge`, `human`, `consistent` (when `judged` is
+#'   a list or has a `consistent` or `outcome` column) and `config_hash`.
+#'   Attributes: `rule` (the consensus rule), `conflicts` (judged items whose
+#'   raters were left in conflict), `unscored` (judged items no one scored),
+#'   `not_judged` (scored items the judge did not judge) and `rubric_check`
+#'   (`"matched"` or `"none"`).
+#' @section Errors:
+#' Scores whose `rubric_sha256` is missing or differs from a rubric
+#' configuration's are refused with class `hr_scores_rubric_mismatch`.
+#' `judged` of the wrong form, or naming an item twice, and a consensus table
+#' built from other scores are refused with class `gr_bad_setting`.
+#' @seealso [hr_judge_validate()], [hr_scores_consensus()]
+#' @family judges
+#' @export
+#' @examples
+#' r <- hr_rubric("Does the response give the reference's answer?")
+#' cfg <- hr_judge_config("mock-judge", r, mode = "grade")
+#' set.seed(5)
+#' ids <- sprintf("q%03d", 1:120)
+#' truth <- rep(c("pass", "fail"), 60)
+#' long <- data.frame(item_id = rep(ids, 2), rater_id = rep(c("ana", "ben"), each = 120),
+#'                    value = c(truth, ifelse(runif(120) < 0.95, truth, rev(truth))))
+#' s <- hr_scores(long, scale = r)
+#' verdicts <- data.frame(item_id = ids,
+#'                        judge = ifelse(runif(120) < 0.9, truth, rev(truth)))
+#' labels <- hr_scores_judge_labels(s, verdicts, judge_config = cfg)
+#' head(labels)
+#' hr_judge_validate(cfg, labels, B = 200)
+#'
+#' # A configuration with a string rubric cannot be checked against the scores.
+#' plain <- hr_judge_config("mock-judge", "Is the response right?", mode = "grade")
+#' labels <- hr_scores_judge_labels(s, verdicts, judge_config = plain)
+#' attr(labels, "rubric_check")
+hr_scores_judge_labels <- function(scores, judged, consensus = "majority", judge_config) {
+  scores_check_table(scores)
+  if (missing(judge_config)) {
+    scores_setting(paste("Give `judge_config`, the hr_judge_config() the verdicts were made",
+                         "under: its rubric decides which scores can be compared with them."))
+  }
+  check_judge_config(judge_config)
+  cfg_sha <- judge_config[["rubric_sha256", exact = TRUE]]
+  sc_sha <- attr(scores, "rubric_sha256", exact = TRUE)
+  if (!is.null(cfg_sha)) {
+    if (is.null(sc_sha) || !identical(sc_sha, cfg_sha)) {
+      msg <- if (is.null(sc_sha)) {
+        sprintf(paste("The judge grades against a rubric (rubric_sha256 %s), but the scores",
+                      "were not checked against one. Read them with hr_scores(scale = rubric)",
+                      "using the same rubric."), substr(cfg_sha, 1, 12))
+      } else {
+        sprintf(paste("The scores were given on another rubric (rubric_sha256 %s) than the",
+                      "one the judge grades against (%s). Compare a judge only with scores",
+                      "on its own rubric."), substr(sc_sha, 1, 12), substr(cfg_sha, 1, 12))
+      }
+      gr_abort(msg, class = c("hr_scores_rubric_mismatch", "gr_bad_setting"))
+    }
+    rubric_check <- "matched"
+  } else {
+    rubric_check <- "none"
+    message(structure(class = c("hr_scores_no_rubric_check", "message", "condition"),
+                      list(message = paste0(
+                        "The judge configuration has a string rubric, so no rubric check was ",
+                        "possible: nothing shows the people scored on the scale the judge ",
+                        "grades on.\n"), call = NULL)))
+  }
+
+  if (is.character(consensus) && length(consensus) == 1L && !is.na(consensus)) {
+    cons <- hr_scores_consensus(scores, rule = consensus)
+  } else if (inherits(consensus, "hr_scores_consensus")) {
+    if (!identical(attr(consensus, "source_sha256", exact = TRUE),
+                   attr(scores, "source_sha256", exact = TRUE))) {
+      scores_setting(paste("`consensus` was built from other scores than `scores` (their",
+                           "source_sha256 differs). Build it from `scores`."))
+    }
+    cons <- consensus
+  } else {
+    scores_setting(paste("`consensus` must be a rule (\"majority\", \"unanimous\" or",
+                         "\"adjudicated\") or a table from hr_scores_consensus()."))
+  }
+
+  jd <- scores_judged(judged)
+  at <- match(jd$item_id, cons$item_id)
+  human <- cons$value[at]
+  out <- data.frame(item_id = jd$item_id, judge = jd$judge, human = human,
+                    stringsAsFactors = FALSE)
+  if (!is.null(jd$consistent)) out$consistent <- jd$consistent
+  hash <- jd$config_hash %||% rep(NA_character_, nrow(out))
+  hash[is.na(hash)] <- judge_config$hash
+  out$config_hash <- hash
+  rownames(out) <- NULL
+  attr(out, "rule") <- attr(cons, "rule", exact = TRUE)
+  attr(out, "conflicts") <- sum(cons$conflict[at], na.rm = TRUE)
+  attr(out, "unscored") <- sum(is.na(at))
+  attr(out, "not_judged") <- sum(!cons$item_id %in% jd$item_id)
+  attr(out, "rubric_check") <- rubric_check
+  out
+}
+
+#' Stop unless `scores` is an hr_scores table with its fixed columns.
+#' @noRd
+scores_check_table <- function(scores) {
+  if (!inherits(scores, "hr_scores") || !is.data.frame(scores) ||
+      !all(c("item_id", "rater_id", "value") %in% names(scores))) {
+    scores_setting("`scores` must be a table from hr_scores() or hr_scores_read().")
+  }
+  invisible(scores)
+}
+
+#' The adjudication as values named by item, checked against the items and
+#' the scale of `scores`; NULL when none was given.
+#' @noRd
+scores_adjudication <- function(adjudication, scores, items) {
+  if (is.null(adjudication)) return(NULL)
+  if (is.data.frame(adjudication)) {
+    if (!all(c("item_id", "value") %in% names(adjudication))) {
+      scores_setting("An `adjudication` data frame needs the columns `item_id` and `value`.")
+    }
+    ids <- scores_cells(adjudication$item_id)
+    raw <- adjudication$value
+  } else if (is.atomic(adjudication) && !is.null(names(adjudication))) {
+    ids <- scores_cells(names(adjudication))
+    raw <- unname(adjudication)
+  } else {
+    scores_setting(paste("`adjudication` must be a data frame with columns `item_id` and",
+                         "`value`, or a vector named by item id."))
+  }
+  if (anyNA(ids)) scores_setting("Every `adjudication` entry needs an item id.")
+  if (anyDuplicated(ids)) {
+    scores_setting(sprintf("`adjudication` settles item '%s' twice.", ids[anyDuplicated(ids)]))
+  }
+  unknown <- setdiff(ids, items)
+  if (length(unknown)) {
+    scores_setting(sprintf("`adjudication` names item%s the scores do not hold: %s.",
+                           if (length(unknown) == 1L) "" else "s", scores_list(unknown)))
+  }
+  sc <- scores_scale(attr(scores, "scale", exact = TRUE))
+  txt <- scores_cells(raw)
+  if (sc$kind == "numeric") {
+    val <- scores_numbers(raw)
+    bad <- !is.na(txt) & is.na(val)
+  } else {
+    val <- txt
+    bad <- if (sc$kind %in% c("values", "rubric")) !is.na(txt) & !txt %in% sc$values
+           else rep(FALSE, length(txt))
+  }
+  if (any(bad)) {
+    scores_setting(sprintf("`adjudication` holds %s, off the scale of the scores%s.",
+                           scores_list(unique(txt[bad])),
+                           if (length(sc$values)) paste0(" (", scores_list(sc$values), ")")
+                           else ""))
+  }
+  stats::setNames(val, ids)
+}
+
+#' A judge's verdicts as columns: item_id, judge and, when known,
+#' consistent and config_hash.
+#' @noRd
+scores_judged <- function(judged) {
+  if (is.list(judged) && !is.data.frame(judged)) {
+    if (!length(judged) || is.null(names(judged)) ||
+        !all(vapply(judged, inherits, logical(1), "hr_judgement"))) {
+      scores_setting(paste("`judged` must be a list of hr_judge() results named by item id,",
+                           "or a data frame with columns `item_id` and `judge`."))
+    }
+    ids <- scores_cells(names(judged))
+    outcome <- vapply(judged, function(j) as.character(j$outcome)[1], character(1),
+                      USE.NAMES = FALSE)
+    out <- list(item_id = ids,
+                judge = vapply(judged, function(j) as.character(j$value)[1], character(1),
+                               USE.NAMES = FALSE),
+                consistent = ifelse(outcome == "answered", TRUE,
+                                    ifelse(outcome == "unresolved", FALSE, NA)),
+                config_hash = vapply(judged, function(j) as.character(j$config_hash)[1],
+                                     character(1), USE.NAMES = FALSE))
+  } else if (is.data.frame(judged)) {
+    if (!all(c("item_id", "judge") %in% names(judged))) {
+      scores_setting("A `judged` data frame needs the columns `item_id` and `judge`.")
+    }
+    ids <- scores_cells(judged$item_id)
+    out <- list(item_id = ids, judge = judged$judge)
+    if ("consistent" %in% names(judged)) {
+      out$consistent <- as.logical(judged$consistent)
+    } else if ("outcome" %in% names(judged)) {
+      oc <- as.character(judged$outcome)
+      out$consistent <- ifelse(oc %in% "answered", TRUE, ifelse(oc %in% "unresolved", FALSE, NA))
+    }
+    if ("config_hash" %in% names(judged)) out$config_hash <- as.character(judged$config_hash)
+  } else {
+    scores_setting(paste("`judged` must be a list of hr_judge() results named by item id,",
+                         "or a data frame with columns `item_id` and `judge`."))
+  }
+  if (anyNA(out$item_id)) scores_setting("Every verdict in `judged` needs an item id.")
+  if (anyDuplicated(out$item_id)) {
+    scores_setting(sprintf("`judged` holds item '%s' twice.",
+                           out$item_id[anyDuplicated(out$item_id)]))
+  }
+  out
+}

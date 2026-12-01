@@ -162,6 +162,10 @@ Other judges:
 \code{\link{hr_rubric_save}()},
 \code{\link{hr_scorer_judge}()},
 \code{\link{hr_scores}()},
+\code{\link{hr_scores_agreement}()},
+\code{\link{hr_scores_coders}()},
+\code{\link{hr_scores_consensus}()},
+\code{\link{hr_scores_judge_labels}()},
 \code{\link{hr_scores_read}()}
 }
 \concept{judges}

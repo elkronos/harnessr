@@ -660,6 +660,22 @@
       "formals": ["data", "item = \"item_id\"", "rater = \"rater_id\"", "value = \"value\"", "scale = NULL", "status = NULL", "keep_status = c(\"submitted\", \"complete\", \"completed\", \"approved\")", "started = NULL", "completed = NULL", "seconds = NULL", "source = NULL", "keep = NULL", "rater_key = NULL", "duplicates = c(\"error\", \"last\")"],
       "type": "function"
     },
+    "hr_scores_agreement": {
+      "formals": ["scores", "level = NULL", "..."],
+      "type": "function"
+    },
+    "hr_scores_coders": {
+      "formals": ["scores"],
+      "type": "function"
+    },
+    "hr_scores_consensus": {
+      "formals": ["scores", "rule = c(\"majority\", \"unanimous\", \"adjudicated\")", "adjudication = NULL"],
+      "type": "function"
+    },
+    "hr_scores_judge_labels": {
+      "formals": ["scores", "judged", "consensus = \"majority\"", "judge_config"],
+      "type": "function"
+    },
     "hr_scores_read": {
       "formals": ["path", "..."],
       "type": "function"
@@ -1209,6 +1225,11 @@
     },
     "print.hr_scores": {
       "class": "hr_scores",
+      "formals": ["x", "n = 6L", "..."],
+      "generic": "print"
+    },
+    "print.hr_scores_consensus": {
+      "class": "hr_scores_consensus",
       "formals": ["x", "n = 6L", "..."],
       "generic": "print"
     },
