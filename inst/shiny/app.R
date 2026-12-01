@@ -27,8 +27,18 @@
 library(shiny)
 library(harnessr)
 
+# The folders the app may read come from HARNESSR_DOC_ROOTS. The old name,
+# GPTREAD_DOC_ROOTS, is not read: when only it is set, ROOTS_NOTICE says so in
+# one line, at start-up and under the folder menu, and the default roots apply.
+ROOTS_NOTICE <- if (!nzchar(Sys.getenv("HARNESSR_DOC_ROOTS")) &&
+                    nzchar(Sys.getenv("GPTREAD_DOC_ROOTS"))) {
+  paste("GPTREAD_DOC_ROOTS is no longer read; set HARNESSR_DOC_ROOTS instead.",
+        "Using the default folder.")
+}
+if (!is.null(ROOTS_NOTICE)) message(ROOTS_NOTICE)
+
 ALLOWED_ROOTS <- local({
-  env <- Sys.getenv("GPTREAD_DOC_ROOTS")
+  env <- Sys.getenv("HARNESSR_DOC_ROOTS")
   if (nzchar(env)) {
     p <- strsplit(env, .Platform$path.sep, fixed = TRUE)[[1]]
     p <- p[dir.exists(p)]
@@ -104,21 +114,33 @@ seg_choices <- gr_segmenters()$name
 read_choices <- setdiff(gr_readers()$name, c("extract", "screen"))
 clean_choices <- gr_cleaners()$name
 
+# Text colours against their backgrounds (WCAG contrast ratio, 4.5:1 needed):
+#   #333 (Bootstrap body text) on .you #e3f2fd 11.06, on .bot #f1f8e9 11.64,
+#     on .chat #fafafa 12.10
+#   .meta #666 on .bot #f1f8e9 5.29, on .you #e3f2fd 5.03
+#   .knob-help and .help-block #595959 on the sidebar #f5f5f5 6.42, on .chat
+#     #fafafa 6.71 (Bootstrap's own #737373 on #f5f5f5 is 4.35, and the old
+#     .knob-help #777 4.11)
+#   .app-error #843534 on #f2dede 6.41
 ui <- fluidPage(
+  lang = "en",
   tags$head(tags$style(HTML("
     .bubble{padding:10px 14px;border-radius:12px;margin:6px 0;max-width:85%;white-space:pre-wrap}
     .you{background:#e3f2fd;margin-left:auto}
     .bot{background:#f1f8e9}
     .meta{font-size:11px;color:#666;margin-top:4px}
     .chat{border:1px solid #ddd;padding:12px;height:460px;overflow-y:auto;background:#fafafa}
-    .knob-help{font-size:11px;color:#777;margin:-8px 0 10px 0}
+    .knob-help{font-size:11px;color:#595959;margin:-8px 0 10px 0}
+    .help-block{color:#595959}
+    .app-error{color:#843534;background:#f2dede;border:1px solid #ebccd1;padding:8px 12px;margin:6px 0}
   "))),
-  titlePanel("harnessr - document Q&A with explicit control over ingest, chunking and reading"),
+  titlePanel("Ask questions of a document", windowTitle = "harnessr document questions"),
   sidebarLayout(
     sidebarPanel(
       width = 4,
       h4("Document"),
       selectInput("root", "Folder", choices = names(ALLOWED_ROOTS)),
+      if (!is.null(ROOTS_NOTICE)) helpText(ROOTS_NOTICE),
       uiOutput("file_ui"),
       hr(),
 
@@ -167,15 +189,27 @@ ui <- fluidPage(
     mainPanel(
       width = 8,
       tabsetPanel(
-        tabPanel("Answers", br(), div(class = "chat", uiOutput("chat"))),
+        # A log region named "Answers". renderUI() replaces the whole history
+        # on each answer, so a screen reader may read it all again rather
+        # than the new answer alone.
+        tabPanel("Answers", br(),
+                 div(class = "chat", role = "log", `aria-label` = "Answers",
+                     uiOutput("chat"))),
         tabPanel("Chunking", br(),
                  helpText(textOutput("chunk_help", inline = TRUE)),
                  tableOutput("chunk_stats"), hr(), verbatimTextOutput("chunk_preview")),
         tabPanel("Comparison", br(), tableOutput("cmp_table")),
         tabPanel("Trace", br(),
-                 helpText("The trace for the run that produced the answer above - same run, ",
-                          "not a second billed pass."),
-                 verbatimTextOutput("trace_json")),
+                 helpText("The trace of the run that produced the latest answers: the same",
+                          "run, not a second billed pass."),
+                 uiOutput("trace_error"),
+                 h4("Summary"), tableOutput("trace_summary"),
+                 h4("Cost by model"), tableOutput("trace_cost"),
+                 h4("Events"), tableOutput("trace_events"),
+                 helpText("The report is one HTML file with no prompts or replies.",
+                          "The trace JSON holds everything the run recorded."),
+                 downloadButton("dl_report", "Download report"),
+                 downloadButton("dl_trace", "Download trace JSON")),
         tabPanel("Reference", br(),
                  h4("Segmenters"), tableOutput("seg_tbl"),
                  h4("Readers"), tableOutput("read_tbl"),
@@ -213,7 +247,7 @@ server <- function(input, output, session) {
     root <- offered()$root
     files <- offered()$files
     if (!length(files)) {
-      return(helpText(sprintf("No supported documents under %s. Set GPTREAD_DOC_ROOTS to point elsewhere.", root)))
+      return(helpText(sprintf("No supported documents under %s. Set HARNESSR_DOC_ROOTS to point elsewhere.", root)))
     }
     selectInput("file", "Document",
                 choices = stats::setNames(files, substr(basename(files), 1, 60)))
@@ -390,10 +424,15 @@ server <- function(input, output, session) {
     # when a recipe threw; a reader that records its failures in its notes (every
     # call failing on a mistyped key, say) left it NA on a row reading
     # not_found = TRUE, which says the document does not contain the answer.
+    notes <- lapply(res$answers, answer_notes_or_error)
+    failed <- Filter(Negate(is.null), lapply(notes, `[[`, "error"))
+    if (length(failed)) {
+      showNotification(notes_failed(failed[[1]]), type = "error", duration = NULL)
+    }
     summary <- res$summary
     summary$partial_because <- vapply(summary$recipe, function(nm) {
       a <- res$answers[[nm]]
-      if (is.null(a) || !isTRUE(a$partial)) NA_character_ else why_partial(a)
+      if (is.null(a) || !isTRUE(a$partial)) NA_character_ else why_partial(a, notes[[nm]])
     }, character(1), USE.NAMES = FALSE)
     last_trace(res$trace)
     last_cmp(summary)
@@ -417,10 +456,13 @@ server <- function(input, output, session) {
         div(class = "bubble you", tags$strong("You: "), e$question),
         do.call(tagList, lapply(names(e$answers), function(nm) {
           a <- e$answers[[nm]]
-          why <- if (isTRUE(a$partial)) why_partial(a) else note_error(a)
+          n <- answer_notes_or_error(a)
+          why <- if (!is.null(n$error)) notes_failed(n$error)
+                 else if (isTRUE(a$partial)) why_partial(a, n)
+                 else note_error(a)
           div(class = "bubble bot",
               tags$strong(sprintf("%s [%s]", nm, a$signature %||% "")),
-              tags$br(), answer_text(a),
+              tags$br(), answer_text(a, n),
               div(class = "meta", sprintf(
                 "%d chunk(s) used%s%s", length(a$chunks_used),
                 if (isTRUE(a$partial)) " - PARTIAL" else "",
@@ -431,9 +473,65 @@ server <- function(input, output, session) {
   })
 
   output$cmp_table <- renderTable({ s <- last_cmp(); if (is.null(s)) NULL else s })
-  output$trace_json <- renderText({
-    h <- history(); if (!length(h)) "" else h[[length(h)]]$trace_json
+
+  # The latest run's trace, read back from the JSON the history keeps, so the
+  # tables, the report and the JSON download describe the same record. NULL
+  # before the first answer; list(trace, error) after it, where `error` is the
+  # message hr_trace_read() raised, shown above the tables.
+  trace_view <- reactive({
+    h <- history()
+    if (!length(h)) return(NULL)
+    tryCatch(list(trace = hr_trace_read(structure(h[[length(h)]]$trace_json, class = "json")),
+                  error = NULL),
+             error = function(e) list(trace = NULL, error = conditionMessage(e)))
   })
+  output$trace_error <- renderUI({
+    tv <- trace_view()
+    if (is.null(tv) || is.null(tv$error)) return(NULL)
+    div(class = "app-error", role = "alert",
+        sprintf("The trace could not be read: %s", tv$error))
+  })
+  # One table of the trace, or its error in a one-cell table.
+  trace_table <- function(f) {
+    tv <- trace_view()
+    if (is.null(tv) || is.null(tv$trace)) return(NULL)
+    tryCatch(table_text(f(tv$trace)), error = function(e) data.frame(error = conditionMessage(e)))
+  }
+  output$trace_summary <- renderTable(trace_table(function(tr) {
+    s <- hr_trace_summary(tr)
+    data.frame(field = names(s), value = vapply(s, function(v) format(v[[1]]), character(1)))
+  }))
+  output$trace_cost <- renderTable(trace_table(hr_trace_cost))
+  output$trace_events <- renderTable(trace_table(hr_trace_events))
+
+  # The trace a download needs, or an error the user is told about first.
+  trace_for_download <- function() {
+    tv <- trace_view()
+    msg <- if (is.null(tv)) "Ask a question first: there is no trace yet."
+           else if (!is.null(tv$error)) sprintf("The trace could not be read: %s", tv$error)
+    if (!is.null(msg)) {
+      showNotification(msg, type = "error", duration = NULL)
+      stop(msg, call. = FALSE)
+    }
+    tv$trace
+  }
+  output$dl_report <- downloadHandler(
+    filename = function() sprintf("harnessr_trace_%s.html", Sys.Date()),
+    content = function(file) {
+      tr <- trace_for_download()
+      tryCatch(hr_trace_html(tr, path = file), error = function(e) {
+        showNotification(sprintf("The report could not be written: %s", conditionMessage(e)),
+                         type = "error", duration = NULL)
+        stop(e)
+      })
+    })
+  output$dl_trace <- downloadHandler(
+    filename = function() sprintf("harnessr_trace_%s.json", Sys.Date()),
+    content = function(file) {
+      h <- history()
+      if (!length(h)) trace_for_download()
+      write_utf8(h[[length(h)]]$trace_json, file)
+    })
 
   output$dl <- downloadHandler(
     filename = function() sprintf("harnessr_history_%s.json", Sys.Date()),
@@ -442,12 +540,7 @@ server <- function(input, output, session) {
         question = e$question, asked_at = e$asked_at, document = e$document,
         answers = e$plain, summary = e$summary,
         trace = jsonlite::fromJSON(e$trace_json, simplifyVector = FALSE)))
-      # The bytes as they are. writeLines() to a path re-encodes to the
-      # session's encoding, so in a C or single-byte locale a question or an
-      # answer with a character that has no place there (a "greater than or
-      # equal" sign, an accented name) was saved as "<U+2265>". The helper is
-      # internal, but this app ships inside the package, as why_partial() says.
-      harnessr:::write_utf8_lines(as.character(jsonlite::toJSON(
+      write_utf8(as.character(jsonlite::toJSON(
         h, pretty = TRUE, auto_unbox = TRUE, null = "null", na = "null", force = TRUE)),
         file)
     })
@@ -461,15 +554,59 @@ note_error <- function(a) {
   if (length(x) && !is.na(x[[1]])) as.character(x[[1]]) else NA_character_
 }
 
+# A table with its date-time columns as text, which renderTable() shows as
+# they read in R rather than as seconds since 1970.
+table_text <- function(d) {
+  d[] <- lapply(d, function(v) if (inherits(v, "POSIXt")) format(v, "%Y-%m-%d %H:%M:%S %Z") else v)
+  d
+}
+
+# Lines written as UTF-8 bytes, whatever the session's locale. writeLines() to
+# a path re-encodes to the session's encoding, so in a C or single-byte locale
+# a question or an answer with a character that has no place there (a "greater
+# than or equal" sign, an accented name) was saved as "<U+2265>". This does
+# what the package's own writer does: valid UTF-8 is labelled as UTF-8 (not
+# converted, as enc2utf8() would try), then written byte for byte through a
+# binary connection.
+write_utf8 <- function(lines, path) {
+  lines <- as.character(lines)
+  need <- !is.na(lines) & Encoding(lines) != "UTF-8" & validUTF8(lines)
+  if (any(need)) {
+    tmp <- lines[need]
+    Encoding(tmp) <- "UTF-8"
+    lines[need] <- tmp
+  }
+  con <- file(path, open = "wb")
+  on.exit(close(con), add = TRUE)
+  writeLines(lines, con, useBytes = TRUE)
+  invisible(path)
+}
+
+# The notes print() shows beside an answer, from gr_answer_notes(), as
+# list(notes, error). When the helper fails, `error` holds its message: the
+# bubble and a notification show it, and so does the comparison table's
+# partial_because column when the answer is partial. The app used to
+# fall back without a word: no reasons, and the raw marker for the answer.
+answer_notes_or_error <- function(a) {
+  tryCatch(list(notes = gr_answer_notes(a), error = NULL),
+           error = function(e) list(notes = NULL, error = conditionMessage(e)))
+}
+
+# What the app shows when an answer's notes could not be read.
+notes_failed <- function(msg) {
+  sprintf("the answer's notes could not be read: %s", msg)
+}
+
 # Why an answer is partial, in the words print() uses, or NA when it cannot
 # say. The bubble showed notes$error alone, which only a recipe that threw
 # sets: a run whose every request failed (a mistyped key: HTTP 401 on each)
-# read "NOT_IN_DOCUMENT - PARTIAL" with no reason. The helper is internal, but
-# this app ships inside the package, so the two cannot drift apart.
-why_partial <- function(a) {
-  why <- tryCatch(harnessr:::partial_reasons(a), error = function(e) character(0))
-  # A recipe's own error in full, as the bubble showed it before: the helper
-  # cuts its "first error" to 120 characters, which can lose what to change.
+# read "NOT_IN_DOCUMENT - PARTIAL" with no reason. `n` is what
+# answer_notes_or_error() returned for `a`.
+why_partial <- function(a, n = answer_notes_or_error(a)) {
+  if (!is.null(n$error)) return(notes_failed(n$error))
+  why <- n$notes$reasons
+  # A recipe's own error in full, as the bubble showed it before: the notes
+  # cut the "first error" to 120 characters, which can lose what to change.
   err <- note_error(a)
   if (!is.na(err)) why <- c(why[!startsWith(why, "first error: ")], err)
   if (length(why)) paste(why, collapse = "; ") else NA_character_
@@ -477,9 +614,10 @@ why_partial <- function(a) {
 
 # The answer as a person reads it. The sentinel is a value for code; shown
 # raw it read as "the document does not say" even of a run that read nothing.
-answer_text <- function(a) {
-  if (!is_not_found(a$answer)) return(a$answer)
-  tryCatch(harnessr:::not_found_wording(a), error = function(e) a$answer)
+# When the notes could not be read the text is shown as it came back, and the
+# line under it says why.
+answer_text <- function(a, n = answer_notes_or_error(a)) {
+  if (is.null(n$error) && isTRUE(n$notes$not_found)) n$notes$not_found_wording else a$answer
 }
 
 shinyApp(ui, server)

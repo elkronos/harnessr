@@ -864,6 +864,36 @@
   error of class `gr_bad_answer`. `vignette("harnessr")` shows it under
   "Checking the answer".
 
+## App
+
+* **The app reads its folders from `HARNESSR_DOC_ROOTS`.** The old name,
+  `GPTREAD_DOC_ROOTS`, is no longer read. If only the old name is set, the
+  app prints a one-line notice that names the new one, shows it under the
+  folder menu and uses the default folder (`~/Documents`, or your home
+  directory). Rename the variable where you set it.
+* **The app takes the notes beside each answer from `gr_answer_notes()`.**
+  The partial reasons and the not-found wording are the words `print()`
+  uses, read through the exported function. When the helper fails, the
+  answer's line and a notification show its error, and for a partial
+  answer so does the comparison table's `partial_because` column.
+  The app used to fall back without a word, showing no reason and the raw
+  marker for the answer.
+* **The app calls no internal function.** It writes the history download
+  with its own copy of the package's UTF-8 writer, so the file keeps
+  non-ASCII text in a C locale as before. A test fails if any file under
+  `inst/` calls `harnessr:::`, and it runs on the tests workflow.
+* **The app's Trace tab shows tables and downloads a report.** The tab
+  shows the latest run's trace as `hr_trace_summary()`, `hr_trace_cost()`
+  and `hr_trace_events()` tables. "Download report" saves the page
+  `hr_trace_html()` writes, with no prompts or replies. The raw JSON, which
+  the tab used to print, is now the "Download trace JSON" button. A trace
+  that cannot be read shows its error above the tables.
+* **The app's page is easier to use with a screen reader.** The page
+  declares English (`lang="en"`), its title is "harnessr document
+  questions", and the answers sit in a log region named "Answers". The
+  help text under the controls is darker grey, at 6.42:1 contrast on the
+  sidebar where it was 4.11:1; every colour the app sets now reaches 4.5:1.
+
 ## Documentation
 
 * **Rules for new file formats.** "Files harnessr writes" in

@@ -739,16 +739,24 @@ reading. For a segmenter that calls a model, the button says so.
 shiny::runApp(system.file("shiny", package = "harnessr"))
 ```
 
-`GPTREAD_DOC_ROOTS` sets which folders the app can read. Separate folders
+`HARNESSR_DOC_ROOTS` sets which folders the app can read. Separate folders
 with the platform's path separator: a colon, or a semicolon on Windows. Unset,
 it defaults to `~/Documents`, falling back to your entire home directory, so
-set it before you expose the app to anyone else.
+set it before you expose the app to anyone else. The app no longer reads the
+old name, `GPTREAD_DOC_ROOTS`. If only the old name is set, the app prints a
+one-line notice naming the new one and uses the default folder.
 
 The app opens only the PDF, Word, text, Markdown, HTML and image files under
 those folders, never hidden files or hidden folders. It does not offer
 `extract` or `screen`, since they read against a protocol. Use `gr_extract()`
 and `gr_screen()` instead (`vignette("review")`). A blank cost cap leaves
 `hr_options("max_cost_usd")` in force; it does not lift the limit.
+
+The Trace tab shows the trace of the latest run in three tables, from
+`hr_trace_summary()`, `hr_trace_cost()` and `hr_trace_events()`. "Download
+report" saves the page `hr_trace_html()` writes, which leaves out prompts and
+replies; "Download trace JSON" saves the whole trace. When the trace cannot be
+read, or a helper fails, the app shows the error where the result would be.
 
 ## Your own segmenter
 

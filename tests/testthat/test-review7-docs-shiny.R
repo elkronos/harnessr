@@ -117,7 +117,7 @@ test_that("the app's history download keeps non-ASCII text in a C locale", {
   if (!"package:shiny" %in% search()) {
     withr::defer(try(detach("package:shiny", character.only = TRUE), silent = TRUE))
   }
-  withr::local_envvar(GPTREAD_DOC_ROOTS = normalizePath(dir))
+  withr::local_envvar(HARNESSR_DOC_ROOTS = normalizePath(dir))
   quiet(sys.source(app, envir = e, keep.source = FALSE))
   f <- normalizePath(file.path(dir, "report.txt"))
   # A session with no UTF-8: cron, a container, Rscript under LANG=C.
