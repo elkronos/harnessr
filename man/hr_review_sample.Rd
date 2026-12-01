@@ -127,7 +127,10 @@ labels set on the same rows.
 
 \code{\link[=hr_judge_validate]{hr_judge_validate()}} does not weight by \code{inclusion_prob} yet. Its
 sensitivity and specificity hold for an equal-probability sample: one
-stratum, or proportional allocation. If you oversample a rare verdict
+stratum, or proportional allocation. Proportional allocation rounds each
+stratum's size to a whole number, so its probabilities are equal only up
+to that rounding, and a small \code{n} over many strata can leave them
+unequal. If you oversample a rare verdict
 with \code{allocation = "equal"} to reach 50 of each class, its rates are
 biased toward the oversampled stratum.
 
@@ -136,7 +139,8 @@ of double-labelled units. For an estimate sample it also shows how many
 passing and failing outputs to expect in the sample, against the 50 of
 each that \code{\link[=hr_judge_validate]{hr_judge_validate()}} needs, estimated from the scorer's
 verdicts (\code{correct}) on every row of the population, and says so when
-the strata's probabilities differ enough to bias \code{\link[=hr_judge_validate]{hr_judge_validate()}}.
+the strata's probabilities differ enough to bias \code{\link[=hr_judge_validate]{hr_judge_validate()}},
+naming rounding as the cause under proportional allocation.
 It ends with the admission route the design supports for a claim that a
 judge stands in for people. Admission is that claim checked against
 people, and no function makes it yet; the print says which evidence the

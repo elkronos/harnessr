@@ -228,6 +228,17 @@ test_that("print warns that hr_judge_validate() does not weight unequal probabil
   expect_no_match(one, "does not weight by inclusion_prob", fixed = TRUE)
 })
 
+test_that("print blames rounding for unequal probabilities under proportional allocation", {
+  s <- hr_review_sample(review_bench(), 7, strata = "cluster", unit = "run", seed = 2)
+  p <- attr(s, "strata")$inclusion_prob
+  expect_gt(max(p), 1.1 * min(p))
+  out <- paste(capture.output(print(s)), collapse = "\n")
+  expect_match(out, "Rounding the stratum sizes left the strata's probabilities unequal",
+               fixed = TRUE)
+  expect_match(out, "hr_judge_validate() does not weight by inclusion_prob", fixed = TRUE)
+  expect_no_match(out, "hold for one stratum or proportional allocation", fixed = TRUE)
+})
+
 test_that("rows on the dev split are left out of an estimate sample", {
   b <- review_bench(n_items = 12, split = rep(c("dev", "test"), c(4, 8)))
   s <- hr_review_sample(b, 30, unit = "run", seed = 1)

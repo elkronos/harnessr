@@ -765,7 +765,9 @@ random draw. Each row carries its `inclusion_prob`, so `hr_judge_ppi()` and
 any figure you report. `hr_judge_validate()` does not weight by
 `inclusion_prob` yet, so its sensitivity and specificity hold only for an
 equal-probability sample: one stratum, or proportional allocation.
-Oversampling a rare verdict with `allocation = "equal"` to reach 50 of each
+Proportional allocation rounds each stratum's size to a whole number, so
+with a small `n` over many strata the probabilities can still differ; the
+print says so when they do. Oversampling a rare verdict with `allocation = "equal"` to reach 50 of each
 class biases them. A triage sample (`purpose = "triage"`) puts the outputs
 you most want a person to see first, by a `priority` you give, such as the
 runs where a judge and an exact match disagree. Its probabilities are `NA`,

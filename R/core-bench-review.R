@@ -70,7 +70,10 @@
 #'
 #' [hr_judge_validate()] does not weight by `inclusion_prob` yet. Its
 #' sensitivity and specificity hold for an equal-probability sample: one
-#' stratum, or proportional allocation. If you oversample a rare verdict
+#' stratum, or proportional allocation. Proportional allocation rounds each
+#' stratum's size to a whole number, so its probabilities are equal only up
+#' to that rounding, and a small `n` over many strata can leave them
+#' unequal. If you oversample a rare verdict
 #' with `allocation = "equal"` to reach 50 of each class, its rates are
 #' biased toward the oversampled stratum.
 #'
@@ -79,7 +82,8 @@
 #' passing and failing outputs to expect in the sample, against the 50 of
 #' each that [hr_judge_validate()] needs, estimated from the scorer's
 #' verdicts (`correct`) on every row of the population, and says so when
-#' the strata's probabilities differ enough to bias [hr_judge_validate()].
+#' the strata's probabilities differ enough to bias [hr_judge_validate()],
+#' naming rounding as the cause under proportional allocation.
 #' It ends with the admission route the design supports for a claim that a
 #' judge stands in for people. Admission is that claim checked against
 #' people, and no function makes it yet; the print says which evidence the
@@ -335,9 +339,16 @@ print.hr_review_sample <- function(x, ...) {
   }
   p <- st$inclusion_prob[st$n > 0]
   if (length(p) > 1L && max(p) > 1.1 * min(p)) {
-    cat(paste0("  The strata's probabilities differ, and hr_judge_validate() does not weight by ",
-               "inclusion_prob: its sensitivity and specificity on this sample are biased. ",
-               "They hold for one stratum or proportional allocation.\n"))
+    cat(if (identical(a$allocation, "proportional")) {
+      paste0("  Rounding the stratum sizes left the strata's probabilities unequal, and ",
+             "hr_judge_validate() does not weight by inclusion_prob: its sensitivity and ",
+             "specificity on this sample are biased. A larger `n` brings the probabilities ",
+             "closer; one stratum makes them equal.\n")
+    } else {
+      paste0("  The strata's probabilities differ, and hr_judge_validate() does not weight by ",
+             "inclusion_prob: its sensitivity and specificity on this sample are biased. ",
+             "They hold for one stratum or proportional allocation.\n")
+    })
   }
   cat(review_route_text(a$n_double, a$n, unit), sep = "\n")
   invisible(x)
