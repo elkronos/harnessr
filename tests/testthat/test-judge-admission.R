@@ -580,3 +580,15 @@ test_that("labels from scores give the default record main made, with no import 
   vr <- hr_judge_validate(ja_config(), pairs, B = 50, seed = 1, registration = reg)
   expect_identical(vr$labels_imported_utc, attr(pairs, "imported_utc"))
 })
+
+test_that("a registration in the second of the import does not claim an order", {
+  ja_fixed_time("2026-01-01T12:00:00.600Z")
+  reg <- hr_judge_registration(0.75, 0.65)
+  ja_fixed_time()
+  lab <- ja_text_labels()
+  attr(lab, "imported_utc") <- "2026-01-01T12:00:00Z"
+  v <- hr_judge_validate(ja_config(), lab, B = 200, seed = 7, registration = reg)
+  why <- hr_judge_admit(v, reg)$timing_reason
+  expect_match(why, "their order within that second is not shown", fixed = TRUE)
+  expect_false(grepl("not after them", why, fixed = TRUE))
+})

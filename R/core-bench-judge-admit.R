@@ -506,7 +506,8 @@ admit_timing <- function(validation, registration) {
                   "shown"), made, validated)
   } else if (floor(at) == floor(parse_utc_stamp(imported))) {
     sprintf(paste("the registration was made at %s, in the second the scores were imported",
-                  "(%s, kept to the second), so not after them"), made, imported)
+                  "(%s, kept to the second); their order within that second is not shown"),
+            made, imported)
   } else {
     sprintf("the registration was made at %s, before the scores were imported at %s",
             made, imported)
