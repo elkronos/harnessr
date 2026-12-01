@@ -505,3 +505,71 @@ test_that("the labels keep each sheet's path, SHA-256 and read time", {
   expect_identical(attr(one, "sources")$path, NA_character_)
   expect_identical(attr(one, "sources")$sha256, NA_character_)
 })
+
+test_that("judge verdicts are checked against a rubric's levels, in its spelling", {
+  r <- hr_rubric("Does the answer match the reference?", levels = c("Good", "Partial", "Bad"),
+                 pass_levels = "Good")
+  items <- data.frame(item_id = sprintf("j%d", 1:4), candidate = c("w", "x", "y", "z"),
+                      stringsAsFactors = FALSE)
+  sheet <- gr_label_sheet("judge", items)
+  sheet$verdict <- c("good", " PARTIAL", "Bad", "")
+  old <- hr_options(verbose = TRUE)
+  on.exit(hr_options(old), add = TRUE)
+  expect_message(lab <- gr_read_labels(sheet, "judge", rubric = r),
+                 "'Good' 1, 'Partial' 1, 'Bad' 1\\..*1 in a pass level, 2 not")
+  expect_identical(lab$verdict, c("Good", "Partial", "Bad", NA))
+  expect_identical(attr(lab, "rubric"), r)
+  expect_identical(attr(lab, "levels"), c("Good", "Partial", "Bad"))
+
+  # Without a rubric the sheet is read as before: pass or fail only.
+  expect_error(suppressMessages(gr_read_labels(sheet, "judge")), "pass or fail",
+               class = "gr_bad_labels")
+
+  # A value outside the levels is reported with its row and item.
+  sheet$verdict[4] <- "fine"
+  err <- tryCatch(gr_read_labels(sheet, "judge", rubric = r), gr_bad_labels = function(e) e)
+  expect_s3_class(err, "gr_bad_labels")
+  expect_match(conditionMessage(err),
+               "row 5 \\(item 'j4'\\): `verdict` must be one of 'Good', 'Partial', 'Bad'; found 'fine'")
+  expect_identical(err$problems$row, 5L)
+})
+
+test_that("levels that differ only in case are matched exactly", {
+  sheet <- gr_label_sheet("judge", data.frame(candidate = c("x", "y", "z")))
+  sheet$verdict <- c("A", "a", "B")
+  lab <- suppressMessages(gr_read_labels(sheet, "judge", levels = c("A", "a", "B")))
+  expect_identical(lab$verdict, c("A", "a", "B"))
+  expect_null(attr(lab, "rubric"))
+  sheet$verdict[3] <- "b"
+  err <- tryCatch(gr_read_labels(sheet, "judge", levels = c("A", "a", "B")),
+                  gr_bad_labels = function(e) e)
+  expect_identical(err$problems$row, 4L)
+  expect_match(err$problems$problem, "found 'b'")
+  # Whole numbers are taken as strings, as hr_rubric() takes them.
+  sheet$verdict <- c("5", "3", " 1")
+  lab <- suppressMessages(gr_read_labels(sheet, "judge", levels = 5:1))
+  expect_identical(lab$verdict, c("5", "3", "1"))
+})
+
+test_that("rubric and levels settings are checked", {
+  r <- hr_rubric("Is it right?")
+  sheet <- gr_label_sheet("judge", data.frame(candidate = "x"))
+  expect_error(gr_read_labels(sheet, "judge", rubric = r, levels = c("pass", "fail")),
+               "not both", class = "gr_bad_setting")
+  expect_error(gr_read_labels(sheet, "judge", rubric = list(levels = "a")),
+               "hr_rubric", class = "gr_bad_setting")
+  expect_error(gr_read_labels(sheet, "judge", levels = "only"), "two verdicts",
+               class = "gr_bad_setting")
+  expect_error(gr_read_labels(sheet, "judge", levels = c("a", "a")), "each once",
+               class = "gr_bad_setting")
+  expect_error(gr_read_labels(sheet, "judge", levels = c("a", NA)), "none blank",
+               class = "gr_bad_setting")
+  qa <- gr_label_sheet("qa", labels_qa_items())
+  expect_error(gr_read_labels(qa, "qa", rubric = r), "judge sheet", class = "gr_bad_setting")
+  expect_error(gr_read_labels(qa, "qa", levels = c("a", "b")), "judge sheet",
+               class = "gr_bad_setting")
+  edited <- r
+  edited$levels <- c("pass", "fail", "unsure")
+  expect_error(gr_read_labels(sheet, "judge", rubric = edited),
+               class = "hr_rubric_hash_mismatch")
+})

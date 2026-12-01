@@ -315,6 +315,13 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #' * Yes-or-no columns (`answerable`, `correct`) hold yes, no, y, n, true,
 #'   false, 1 or 0, in any case. `human_decision` holds include or exclude,
 #'   `verdict` pass or fail, and `preferred` 1, 2 or tie.
+#' * With `rubric` or `levels`, `verdict` holds one of those levels instead
+#'   of pass or fail. Case is ignored when no two levels differ in case
+#'   alone (then `"Good"` reads as `"good"`); otherwise a verdict must match
+#'   a level exactly. Each verdict comes back spelled as the level is. With
+#'   `rubric`, a sheet that has a `rubric_sha256` column, as
+#'   `gr_label_sheet(rubric = )` writes, must hold the rubric's hash on
+#'   every row, so labels made under one rubric are not read as another's.
 #' * A pairwise row's `order_key` is a key [gr_label_sheet()] wrote for that
 #'   row's `item_id`; a key edited, lost or moved to another row is an
 #'   error.
@@ -343,6 +350,12 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #' @param fields For `kind = "extraction"`: names, a [gr_fields()] schema or
 #'   a [gr_protocol()]. A schema also checks each value's type. `NULL` takes
 #'   every column of the sheet that is not an id, item, model or note column.
+#' @param rubric For `kind = "judge"`: `NULL`, or the [hr_rubric()] the sheet
+#'   was written with. Its levels are the verdicts allowed; see "What is
+#'   checked".
+#' @param levels For `kind = "judge"` without a rubric: `NULL`, or the
+#'   verdicts allowed, two or more distinct strings (whole numbers are taken
+#'   as strings). `NULL` for both keeps pass or fail.
 #' @return A data frame with one row per sheet row: `item_id`, `reviewer`
 #'   when there are several, the item columns, the decisions and the note,
 #'   then any columns joined from `items`. An item column named like one of
@@ -363,7 +376,9 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #'   `path` as given, `sha256` (the SHA-256 of the file's bytes, as
 #'   `sha256sum` prints it) and `read_utc` (when it was read, UTC, as text
 #'   such as `"2026-12-01T10:00:00Z"`). A sheet given as a data frame has one
-#'   row there, with `path` and `sha256` `NA`.
+#'   row there, with `path` and `sha256` `NA`. With `rubric`, the `rubric`
+#'   attribute holds it, and with `rubric` or `levels`, the `levels`
+#'   attribute holds the verdicts allowed.
 #' @seealso [gr_label_sheet()], [gr_calibrate()], [gr_extract_agreement()],
 #'   [hr_calibrate_signal()], [hr_agreement()]
 #' @family reference sets
@@ -382,7 +397,8 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #' write.csv(sheet, path, row.names = FALSE, na = "")
 #'
 #' gr_read_labels(path, "qa", items = qa)
-gr_read_labels <- function(path, kind, items = NULL, fields = NULL) {
+gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NULL,
+                           levels = NULL) {
   kinds <- names(.gr_label_kinds)
   if (missing(kind) || !is.character(kind) || length(kind) != 1L || !kind %in% kinds) {
     gr_abort(sprintf("`kind` must be one of %s.", paste(sprintf("'%s'", kinds), collapse = ", ")),
@@ -392,6 +408,8 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL) {
     gr_abort("`items` must be the data frame the sheet was written from, or NULL.",
              class = "gr_bad_setting")
   }
+  rubric <- label_rubric(rubric, kind)
+  vocab <- label_levels(rubric, levels, kind)
   spec <- label_spec(kind, fields, blind = TRUE, need_fields = FALSE)
   d <- label_read_sheets(path)
   sources <- attr(d, "sources")
@@ -488,7 +506,21 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL) {
       !is.na(d[["human_decision"]])
     },
     judge = {
-      d[["verdict"]] <- check_set("verdict", c("pass", "fail"), "pass or fail")
+      if (is.null(vocab)) {
+        d[["verdict"]] <- check_set("verdict", c("pass", "fail"), "pass or fail")
+      } else {
+        d[["verdict"]] <- label_match_levels(d[["verdict"]], vocab, function(rows, found) {
+          flag(rows, sprintf("`verdict` must be one of %s; found '%s'.",
+                             paste(sprintf("'%s'", vocab), collapse = ", "), found))
+        })
+      }
+      if (!is.null(rubric) && "rubric_sha256" %in% names(d)) {
+        h <- trimws(d[["rubric_sha256"]])
+        flag(which(!is.na(d[["item_id"]]) & (is.na(h) | h != rubric$rubric_sha256)),
+             sprintf(paste("`rubric_sha256` is not the rubric's (%s): the sheet was written",
+                           "for another rubric, or the cell was edited."),
+                     substr(rubric$rubric_sha256, 1L, 12L)))
+      }
       !is.na(d[["verdict"]])
     },
     pairwise = {
@@ -584,6 +616,8 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL) {
   attr(out, "label_kind") <- kind
   attr(out, "unlabelled") <- n_empty
   attr(out, "sources") <- sources
+  if (!is.null(rubric)) attr(out, "rubric") <- rubric
+  if (!is.null(vocab)) attr(out, "levels") <- vocab
   msg <- sprintf("Read %d row(s): %d labelled, %d not yet labelled.", nrow(out),
                  nrow(out) - n_empty, n_empty)
   if (kind == "pairwise") {
@@ -596,16 +630,95 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL) {
                     "50 B or tie.")
     }
   }
-  if (kind == "judge") {
+  if (kind == "judge" && is.null(vocab)) {
     n_pass <- sum(out[["verdict"]] %in% "pass")
     n_fail <- sum(out[["verdict"]] %in% "fail")
     msg <- paste0(msg, sprintf(" %d pass, %d fail.", n_pass, n_fail))
     if (min(n_pass, n_fail) < 50L) {
       msg <- paste0(msg, " Validating a judge needs at least 50 of each.")
     }
+  } else if (kind == "judge") {
+    n_each <- vapply(vocab, function(l) sum(out[["verdict"]] %in% l), integer(1))
+    msg <- paste0(msg, " ", paste(sprintf("'%s' %d", vocab, n_each), collapse = ", "), ".")
+    if (!is.null(rubric)) {
+      n_pass <- sum(out[["verdict"]] %in% rubric$pass_levels)
+      n_fail <- sum(!is.na(out[["verdict"]])) - n_pass
+      msg <- paste0(msg, sprintf(" %d in a pass level, %d not.", n_pass, n_fail))
+      if (min(n_pass, n_fail) < 50L) {
+        msg <- paste0(msg, " Validating a judge needs at least 50 of each.")
+      }
+    }
   }
   gr_msg(msg)
   out
+}
+
+#' A rubric given to a judge sheet, checked: an hr_rubric whose
+#' `rubric_sha256` still describes it. NULL stays NULL. The check rebuilds the
+#' rubric with hr_rubric() from the parts its hash covers.
+#' @noRd
+label_rubric <- function(rubric, kind) {
+  if (is.null(rubric)) return(NULL)
+  if (kind != "judge") {
+    gr_abort(sprintf("`rubric` is for a judge sheet, not a %s sheet.", kind),
+             class = "gr_bad_setting")
+  }
+  if (!inherits(rubric, "hr_rubric") || !is.character(rubric$rubric_sha256) ||
+      length(rubric$rubric_sha256) != 1L) {
+    gr_abort("`rubric` must come from hr_rubric() or hr_rubric_read().", class = "gr_bad_setting")
+  }
+  again <- tryCatch(suppressWarnings(hr_rubric(
+    rubric$criterion, levels = rubric$levels, anchors = rubric$anchors, scale = rubric$scale,
+    pass_levels = rubric$pass_levels, examples = rubric$examples)$rubric_sha256),
+    error = function(e) NA_character_)
+  if (!identical(again, rubric$rubric_sha256)) {
+    gr_abort(paste("`rubric` was changed after it was built, so its `rubric_sha256` no longer",
+                   "describes it. Build it again with hr_rubric()."),
+             class = "hr_rubric_hash_mismatch")
+  }
+  rubric
+}
+
+#' The verdicts a judge sheet allows: the rubric's levels, else `levels`
+#' checked as hr_rubric() checks them (whole numbers become strings), else
+#' NULL for the default pass or fail.
+#' @noRd
+label_levels <- function(rubric, levels, kind) {
+  if (is.null(levels)) return(if (!is.null(rubric)) rubric$levels)
+  if (!is.null(rubric)) {
+    gr_abort("Give `rubric` or `levels`, not both: a rubric holds its levels.",
+             class = "gr_bad_setting")
+  }
+  if (kind != "judge") {
+    gr_abort(sprintf("`levels` is for a judge sheet, not a %s sheet.", kind),
+             class = "gr_bad_setting")
+  }
+  if (is.numeric(levels) && !anyNA(levels) && all(is.finite(levels)) &&
+      all(levels == round(levels))) {
+    levels <- format(levels, scientific = FALSE, trim = TRUE)
+  }
+  if (!is.character(levels) || anyNA(levels) || !all(nzchar(trimws(levels)))) {
+    gr_abort("`levels` must be the verdicts allowed: strings or whole numbers, none blank.",
+             class = "gr_bad_setting")
+  }
+  levels <- trimws(unname(levels))
+  if (length(levels) < 2L || anyDuplicated(levels)) {
+    gr_abort("`levels` must hold two verdicts or more, each once.", class = "gr_bad_setting")
+  }
+  levels
+}
+
+#' Verdicts matched to the allowed levels and returned in the levels'
+#' spelling. Case is ignored only when no two levels differ in case alone;
+#' otherwise a verdict must match exactly. `bad(rows, found)` is called with
+#' the rows that match no level.
+#' @noRd
+label_match_levels <- function(v, levels, bad) {
+  low <- lower_text(levels)
+  at <- if (anyDuplicated(low)) match(v, levels) else match(lower_text(v), low)
+  rows <- which(!is.na(v) & is.na(at))
+  bad(rows, v[rows])
+  levels[at]
 }
 
 #' The columns of one kind of sheet, with the extraction fields resolved.

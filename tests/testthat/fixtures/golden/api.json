@@ -157,7 +157,7 @@
       "type": "function"
     },
     "gr_read_labels": {
-      "formals": ["path", "kind", "items = NULL", "fields = NULL"],
+      "formals": ["path", "kind", "items = NULL", "fields = NULL", "rubric = NULL", "levels = NULL"],
       "type": "function"
     },
     "gr_read_many": {
