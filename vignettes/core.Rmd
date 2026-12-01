@@ -605,6 +605,31 @@ uncalibrated", and a signal whose name contains `agreement` adds that agreement
 cannot detect shared errors. The function also takes a saved file, or anything
 else `hr_trace_read()` reads.
 
+### A report of a run {#report}
+
+`hr_trace_html()` writes a trace as one HTML file that any browser opens,
+with no R, server or key needed to read it:
+
+```{r}
+report <- hr_trace_html(small, path = tempfile(fileext = ".html"))
+file.exists(report)
+```
+
+The page starts with the run's id, start time, models and the version that
+recorded it, then the summary, the cost by model, any refusals, budget stop
+and errors, one closed disclosure per request and the events table above.
+The file holds no JavaScript, images or remote resources. Key-shaped strings
+are masked in every report, whatever `hr_options("mask_secrets")` says.
+
+By default the report leaves out every prompt, reply and event detail, the
+actor names, and the paths and addresses the run was configured with. Errors
+and refusal reasons are kept as recorded, with those names, paths and
+addresses replaced, and a provider's error body can quote the request: read
+the errors before you hand the file on. With `text = "collapsed"` each prompt and reply sits
+in a closed disclosure, and the file then holds all of them; share it as you
+would the prompts. The function returns the path and opens nothing; open the
+file with `utils::browseURL(report)`.
+
 ## Structured replies {#structured}
 
 To get data back rather than prose, pass `schema`, a JSON Schema written as an

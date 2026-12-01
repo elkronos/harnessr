@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>harnessr trace trace-html-fixture</title>
+<style>
+body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  max-width:1100px;margin:1.5rem auto;padding:0 1rem;color:#1a1a1a;background:#ffffff}
+h1{font-size:1.5rem;margin-bottom:.4rem;overflow-wrap:anywhere}
+h2{font-size:1.15rem;margin-top:2rem;border-bottom:1px solid #d0d0d0;padding-bottom:.3rem}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.2rem .9rem;margin:.6rem 0}
+dt{color:#595959} dd{margin:0;overflow-wrap:anywhere}
+.scroll{overflow-x:auto;max-width:100%;margin:.6rem 0}
+table{border-collapse:collapse;font-size:13px}
+caption{text-align:left;font-weight:600;padding:.2rem 0}
+th,td{border:1px solid #d0d0d0;padding:.3rem .5rem;text-align:left;vertical-align:top}
+th{background:#f2f2f2;font-weight:600}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.sub{color:#595959} .flag{color:#9b1c1c;font-weight:600}
+.status{font-weight:600} .ok{color:#166534} .failed{color:#9b1c1c}
+.problems{background:#fdf2f2;border:1px solid #e8c4c4;padding:.4rem .8rem}
+details{border:1px solid #d0d0d0;background:#fafafa;margin:.4rem 0;padding:.3rem .6rem}
+summary{cursor:pointer;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:.3rem 0;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>harnessr trace trace-html-fixture</h1>
+<dl>
+<dt>Run</dt><dd>trace-html-fixture</dd>
+<dt>Started</dt><dd>2026-11-20 15:00:00 UTC</dd>
+<dt>Models requested</dt><dd>th-priced, th-reason</dd>
+<dt>Models served</dt><dd>th-priced-2026-01</dd>
+<dt>harnessr version</dt><dd>0.7.0.9000</dd>
+<dt>Source</dt><dd>run.json</dd>
+<dt>Masking</dt><dd>masked when saved: not recorded; masked in this report: 0</dd>
+<dt>Text</dt><dd>left out: prompts, replies, event detail, actor names and paths; errors are shown as recorded</dd>
+</dl>
+<h2>Summary</h2>
+<div class="scroll">
+<table>
+<caption>Summary of the run</caption>
+<tr><th scope="col">measure</th><th scope="col">value</th></tr>
+<tr><td>calls</td><td class="num">4</td></tr>
+<tr><td>cached</td><td class="num">1</td></tr>
+<tr><td>steps</td><td class="num">5</td></tr>
+<tr><td>tokens_in</td><td class="num">42</td></tr>
+<tr><td>tokens_out</td><td class="num">48</td></tr>
+<tr><td>errors</td><td class="num">1</td></tr>
+<tr><td>elapsed_s</td><td class="num">5.5</td></tr>
+<tr><td>embed_calls</td><td class="num">0</td></tr>
+<tr><td>embed_tokens</td><td class="num">0</td></tr>
+<tr><td>tokens_reasoning</td><td class="num">0</td></tr>
+<tr><td>tokens_cached_in</td><td class="num">0</td></tr>
+<tr><td>usage_estimated</td><td class="num">1</td></tr>
+<tr><td>request_s</td><td class="num">2</td></tr>
+<tr><td>local_s</td><td class="num">0</td></tr>
+<tr><td>overhead_s</td><td class="num">3.5</td></tr>
+</table>
+</div>
+<h2>Cost</h2>
+<p>$0.0003 covers the priced models only (th-priced, prices as of 2026-11); no price set for th-reason (set one with hr_register_model() or hr_load_models()). Priced with the prices registered when this report was written.</p>
+<div class="scroll">
+<table>
+<caption>Cost by model</caption>
+<tr><th scope="col">model</th><th scope="col">calls</th><th scope="col">paid_calls</th><th scope="col">paid_in</th><th scope="col">paid_out</th><th scope="col">usd</th><th scope="col">priced</th><th scope="col">as_of</th><th scope="col">note</th></tr>
+<tr><td>th-priced</td><td class="num">2</td><td class="num">2</td><td class="num">30</td><td class="num">32</td><td class="num">0.000316</td><td>yes</td><td>2026-11</td><td><span class='sub'>&mdash;</span></td></tr>
+<tr><td>th-reason</td><td class="num">2</td><td class="num">1</td><td class="num">6</td><td class="num">0</td><td class="num"><span class='sub'>&mdash;</span></td><td><span class='flag'>no</span></td><td><span class='sub'>&mdash;</span></td><td>no price set: cost unknown</td></tr>
+</table>
+</div>
+<h2>Refusals, budget stop and errors</h2>
+<div class="problems">
+<p>4 event(s) where a request failed, was refused or a limit stopped the run.</p>
+<div class="scroll">
+<table>
+<caption>Refusals, budget stop and errors</caption>
+<tr><th scope="col">status</th><th scope="col">step</th><th scope="col">label</th><th scope="col">reason</th><th scope="col">note</th></tr>
+<tr><td><span class='flag'>failed</span></td><td class="num">4</td><td>ask.costs</td><td>upstream returned 502 for https://gw.example.com/v1?[query hidden 460fd7]</td><td>not recovered</td></tr>
+<tr><td><span class='flag'>refused, not sent</span></td><td class="num"><span class='sub'>&mdash;</span></td><td>ask.more</td><td>call cap reached: the run has made 4 of the 4 calls it may make, so the &#39;ask.more&#39; request was not sent; raise hr_options(max_calls =)</td><td>not sent</td></tr>
+<tr><td><span class='flag'>refused, not sent</span></td><td class="num"><span class='sub'>&mdash;</span></td><td>ask.over</td><td>call cap reached: the run has made 4 of the 4 calls it may make, so the &#39;ask.over&#39; request was not sent; raise hr_options(max_calls =)</td><td>not sent</td></tr>
+<tr><td><span class='flag'>stopped by a limit</span></td><td class="num"><span class='sub'>&mdash;</span></td><td>calls</td><td>stop_reason=calls</td><td><span class='sub'>&mdash;</span></td></tr>
+</table>
+</div>
+</div>
+<h2>Requests</h2>
+<p>4 request(s), 2.00 seconds in all. Open one to see what was sent.</p>
+<details>
+<summary>Request 1: ask, th-priced, <span class="status ok">ok</span>, 21 in / 16 out tokens, $0.000170, 0.50 s</summary>
+<div class="scroll">
+<table>
+<caption>What request 1 sent</caption>
+<tr><th scope="col">parameter</th><th scope="col">value</th><th scope="col">source</th></tr>
+<tr><td>model</td><td>th-priced</td><td>as sent</td></tr>
+<tr><td>api</td><td>backend</td><td>as sent</td></tr>
+<tr><td>max_output</td><td>500</td><td>as sent</td></tr>
+<tr><td>temperature</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>effort</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>schema_name</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>schema_hash</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>extra_body_hash</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>attempts</td><td>1</td><td>recorded</td></tr>
+<tr><td>served_model</td><td>th-priced-2026-01</td><td>recorded</td></tr>
+<tr><td>finish_reason</td><td><span class='sub'>&mdash;</span></td><td>recorded</td></tr>
+</table>
+</div>
+</details>
+<details>
+<summary>Request 3: ask.followup, th-priced, <span class="status ok">ok</span>, 9 in / 16 out tokens, $0.000146, 0.50 s</summary>
+<div class="scroll">
+<table>
+<caption>What request 3 sent</caption>
+<tr><th scope="col">parameter</th><th scope="col">value</th><th scope="col">source</th></tr>
+<tr><td>model</td><td>th-priced</td><td>as sent</td></tr>
+<tr><td>api</td><td>backend</td><td>as sent</td></tr>
+<tr><td>max_output</td><td>500</td><td>as sent</td></tr>
+<tr><td>temperature</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>effort</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>schema_name</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>schema_hash</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>extra_body_hash</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>attempts</td><td>1</td><td>recorded</td></tr>
+<tr><td>served_model</td><td><span class='sub'>&mdash;</span></td><td>recorded</td></tr>
+<tr><td>finish_reason</td><td><span class='sub'>&mdash;</span></td><td>recorded</td></tr>
+</table>
+</div>
+</details>
+<details>
+<summary>Request 4: ask.costs, th-reason, <span class="status failed">failed</span>, 6 in / 0 out tokens, cost unknown, 0.50 s</summary>
+<p>Error: upstream returned 502 for https://gw.example.com/v1?[query hidden 460fd7]</p>
+<div class="scroll">
+<table>
+<caption>What request 4 sent</caption>
+<tr><th scope="col">parameter</th><th scope="col">value</th><th scope="col">source</th></tr>
+<tr><td>model</td><td>th-reason</td><td>as sent</td></tr>
+<tr><td>api</td><td>backend</td><td>as sent</td></tr>
+<tr><td>max_output</td><td>500</td><td>as sent</td></tr>
+<tr><td>temperature</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>effort</td><td>low</td><td>as sent</td></tr>
+<tr><td>schema_name</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>schema_hash</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>extra_body_hash</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>attempts</td><td>1</td><td>recorded</td></tr>
+<tr><td>served_model</td><td><span class='sub'>&mdash;</span></td><td>recorded</td></tr>
+<tr><td>finish_reason</td><td><span class='sub'>&mdash;</span></td><td>recorded</td></tr>
+</table>
+</div>
+</details>
+<details>
+<summary>Request 5: ask.profit, th-reason, <span class="status ok">ok</span>, cached, 6 in / 16 out tokens, cost unknown, 0.50 s</summary>
+<div class="scroll">
+<table>
+<caption>What request 5 sent</caption>
+<tr><th scope="col">parameter</th><th scope="col">value</th><th scope="col">source</th></tr>
+<tr><td>model</td><td>th-reason</td><td>as sent</td></tr>
+<tr><td>api</td><td>backend</td><td>as sent</td></tr>
+<tr><td>max_output</td><td>500</td><td>as sent</td></tr>
+<tr><td>temperature</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>effort</td><td>low</td><td>as sent</td></tr>
+<tr><td>schema_name</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>schema_hash</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>extra_body_hash</td><td><span class='sub'>&mdash;</span></td><td>as sent</td></tr>
+<tr><td>attempts</td><td>1</td><td>recorded</td></tr>
+<tr><td>served_model</td><td><span class='sub'>&mdash;</span></td><td>recorded</td></tr>
+<tr><td>finish_reason</td><td><span class='sub'>&mdash;</span></td><td>recorded</td></tr>
+</table>
+</div>
+</details>
+<h2>Events</h2>
+<p>Local steps, errors, refusals and the budget stop, in the order they happened.</p>
+<div class="scroll">
+<table>
+<caption>Events of the run</caption>
+<tr><th scope="col">step</th><th scope="col">at</th><th scope="col">at_utc</th><th scope="col">kind</th><th scope="col">label</th><th scope="col">note</th></tr>
+<tr><td class="num">2</td><td>2026-11-20T09:00:02.000</td><td>2026-11-20 15:00:02 UTC</td><td>local</td><td>signal</td><td>advisory, uncalibrated; agreement cannot detect shared errors</td></tr>
+<tr><td class="num">4</td><td>2026-11-20T09:00:04.500</td><td>2026-11-20 15:00:04 UTC</td><td>error</td><td>ask.costs</td><td><span class='sub'>&mdash;</span></td></tr>
+<tr><td class="num"><span class='sub'>&mdash;</span></td><td><span class='sub'>&mdash;</span></td><td><span class='sub'>&mdash;</span></td><td>refusal</td><td>ask.more</td><td>not sent</td></tr>
+<tr><td class="num"><span class='sub'>&mdash;</span></td><td><span class='sub'>&mdash;</span></td><td><span class='sub'>&mdash;</span></td><td>refusal</td><td>ask.over</td><td>not sent</td></tr>
+<tr><td class="num"><span class='sub'>&mdash;</span></td><td><span class='sub'>&mdash;</span></td><td><span class='sub'>&mdash;</span></td><td>budget_stop</td><td>calls</td><td><span class='sub'>&mdash;</span></td></tr>
+</table>
+</div>
+</main>
+<footer><p class="sub">A debugging view of one run. Not a benchmark result.</p></footer>
+</body>
+</html>

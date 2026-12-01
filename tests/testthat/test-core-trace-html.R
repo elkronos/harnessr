@@ -1,0 +1,411 @@
+# test-core-trace-html.R: hr_trace_html(), one trace as one HTML page.
+#
+# fixtures/trace-html/run.json is a trace saved by hr_trace_save() from a
+# backend client, with its run id, start and step times then fixed by hand so
+# the page is the same on every machine: two priced requests (one answered by
+# a dated model), a failed request, a cached one, an agreement signal, two
+# refusals and the budget stop. th-priced is priced below, th-reason is not.
+
+th_fixture <- function() test_path("fixtures", "trace-html", "run.json")
+
+# Prices for the fixture's priced model, dated, and no stale-price warning,
+# so the page does not change with the month it is written in.
+th_local_prices <- function(env = parent.frame()) {
+  local_registries(env)
+  hr_options(price_max_age_days = NULL)
+  csv <- withr::local_tempfile(fileext = ".csv", .local_envir = env)
+  writeLines(c("id,input_usd,output_usd,context_window,max_output,as_of",
+               "th-priced,2,8,8000,500,2026-11"), csv)
+  hr_load_models(csv)
+  invisible(csv)
+}
+
+# Where `marker` sits in `page`, for a failure message: up to 60 characters
+# either side of each place it appears.
+th_context <- function(page, marker) {
+  at <- gregexpr(marker, page, fixed = TRUE)[[1]]
+  if (at[[1]] < 0) return("")
+  paste(vapply(at, function(i) substr(page, max(1L, i - 60L), i + nchar(marker) + 60L),
+               character(1)), collapse = " | ")
+}
+
+th_bytes <- function(path) {
+  txt <- rawToChar(readBin(path, "raw", file.size(path)))
+  Encoding(txt) <- "UTF-8"
+  txt
+}
+
+th_xml <- function(path) xml2::read_html(path, encoding = "UTF-8")
+
+# The checks every report must pass: one language, one h1, a main region, a
+# caption and column scopes on every table, no script, image, frame, event
+# handler or remote resource, and text in every status cell.
+th_expect_safe_page <- function(path) {
+  doc <- th_xml(path)
+  expect_identical(xml2::xml_attr(xml2::xml_find_first(doc, "/html"), "lang"), "en")
+  expect_length(xml2::xml_find_all(doc, "//h1"), 1L)
+  expect_length(xml2::xml_find_all(doc, "//main"), 1L)
+  tables <- xml2::xml_find_all(doc, "//table")
+  expect_gt(length(tables), 0L)
+  for (t in tables) {
+    cap <- xml2::xml_find_first(t, "./caption")
+    expect_false(inherits(cap, "xml_missing"))
+    expect_true(nzchar(trimws(xml2::xml_text(cap))))
+    th <- xml2::xml_find_all(t, ".//th")
+    expect_gt(length(th), 0L)
+    expect_true(all(xml2::xml_attr(th, "scope") %in% "col"))
+  }
+  for (tag in c("script", "img", "iframe", "object", "embed", "link", "a", "svg", "form",
+                "base", "meta[@http-equiv]")) {
+    expect_length(xml2::xml_find_all(doc, sprintf("//%s", tag)), 0L)
+  }
+  attrs <- xml2::xml_find_all(doc, "//@*")
+  expect_false(any(grepl("^on", xml2::xml_name(attrs), ignore.case = TRUE)))
+  expect_false(any(grepl("(https?:|javascript:|//)", xml2::xml_text(attrs), ignore.case = TRUE)))
+  css <- paste(xml2::xml_text(xml2::xml_find_all(doc, "//style")), collapse = "\n")
+  expect_false(grepl("url\\(|@import|https?:", css, ignore.case = TRUE))
+  # A status is a word, whatever its colour: the status spans of the
+  # requests, and the cells under a status column.
+  spans <- xml2::xml_find_all(doc, "//*[contains(concat(' ', @class, ' '), ' status ')]")
+  expect_true(all(nzchar(trimws(xml2::xml_text(spans)))))
+  for (t in tables) {
+    heads <- trimws(xml2::xml_text(xml2::xml_find_all(t, ".//th")))
+    rows <- xml2::xml_find_all(t, ".//tr[td]")
+    for (col in which(heads %in% c("status", "kind", "priced", "ok"))) {
+      cells <- xml2::xml_find_all(rows, sprintf("./td[%d]", col))
+      expect_true(all(nzchar(trimws(xml2::xml_text(cells)))))
+    }
+    # Every cell shows text: a missing value as a dash.
+    expect_true(all(nzchar(trimws(xml2::xml_text(xml2::xml_find_all(t, ".//td"))))))
+  }
+  invisible(doc)
+}
+
+test_that("a report of the fixed fixture matches its snapshot, in both text modes", {
+  th_local_prices()
+  tr <- hr_trace_read(th_fixture())
+  none <- hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html"))
+  expect_snapshot_file(none, "trace-none.html", compare = compare_file_text)
+  collapsed <- hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html"),
+                             text = "collapsed")
+  expect_snapshot_file(collapsed, "trace-collapsed.html", compare = compare_file_text)
+})
+
+test_that("the fixture's report shows the run, its cost, problems, requests and events", {
+  th_local_prices()
+  f <- hr_trace_html(th_fixture(), path = withr::local_tempfile(fileext = ".html"))
+  page <- th_bytes(f)
+  expect_match(page, "<h1>harnessr trace trace-html-fixture</h1>", fixed = TRUE)
+  expect_match(page, "<dd>2026-11-20 15:00:00 UTC</dd>", fixed = TRUE)
+  expect_match(page, "<dd>th-priced, th-reason</dd>", fixed = TRUE)
+  expect_match(page, "<dd>th-priced-2026-01</dd>", fixed = TRUE)
+  expect_match(page, "<dd>run.json</dd>", fixed = TRUE)
+  # th-reason has no price: its cost is unknown and says so.
+  expect_match(page, "no price set: cost unknown", fixed = TRUE)
+  expect_match(page, "prices as of 2026-11", fixed = TRUE)
+  # The failed request, both refusals and the budget stop, with reasons.
+  expect_match(page, "Refusals, budget stop and errors", fixed = TRUE)
+  expect_match(page, "upstream returned 502", fixed = TRUE)
+  expect_match(page, "refused, not sent", fixed = TRUE)
+  expect_match(page, "stopped by a limit", fixed = TRUE)
+  # The link's user name, password and query are not shown.
+  expect_false(grepl("user:pw", page, fixed = TRUE))
+  expect_false(grepl("sig=abc", page, fixed = TRUE))
+  # One closed disclosure per request; the cached one says so.
+  expect_identical(lengths(regmatches(page, gregexpr("<details>", page, fixed = TRUE))), 4L)
+  expect_false(grepl("<details open", page, fixed = TRUE))
+  expect_match(page, "Request 5: ask.profit, th-reason, <span class=\"status ok\">ok</span>, cached",
+               fixed = TRUE)
+  expect_match(page, "<span class=\"status failed\">failed</span>", fixed = TRUE)
+  # The signal is an event with its advisory note, and nothing is accuracy.
+  expect_match(page, "advisory, uncalibrated; agreement cannot detect shared errors",
+               fixed = TRUE)
+  expect_false(grepl("accuracy", page, ignore.case = TRUE))
+  expect_false(grepl("judge", page, ignore.case = TRUE))
+  expect_match(page, "A debugging view of one run. Not a benchmark result.", fixed = TRUE)
+})
+
+test_that("every report passes the page checks: language, captions, scopes, no active content", {
+  skip_if_not_installed("xml2")
+  th_local_prices()
+  for (text in c("none", "collapsed")) {
+    f <- hr_trace_html(th_fixture(), path = withr::local_tempfile(fileext = ".html"),
+                       text = text)
+    th_expect_safe_page(f)
+  }
+  legacy <- hr_trace_html(test_path("fixtures", "legacy-0.6.0", "recording.json"),
+                          path = withr::local_tempfile(fileext = ".html"), text = "collapsed")
+  th_expect_safe_page(legacy)
+})
+
+test_that("hostile replies are inert text with text = \"collapsed\"", {
+  skip_if_not_installed("xml2")
+  hostile <- c("<script>alert('x')</script>", "<img src=x onerror=alert(1)>",
+               "<a href=\"javascript:alert(1)\">click</a>",
+               "<iframe src=\"https://evil.example/\"></iframe>")
+  i <- 0L
+  cl <- hr_mock_client(function(m, p) { i <<- i + 1L; hostile[i] })
+  tr <- hr_trace()
+  for (k in seq_along(hostile)) hr_call(cl, hostile[k], trace = tr, label = "<b>label</b>")
+  hr_signal("x<script>", "<img src=y onerror=z>", tr)
+  f <- hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html"), text = "collapsed",
+                     title = "<script>t</script>")
+  doc <- th_expect_safe_page(f)
+  page <- th_bytes(f)
+  # Each reply is in the page as text.
+  pre <- xml2::xml_text(xml2::xml_find_all(doc, "//pre"))
+  for (h in hostile) expect_true(h %in% pre)
+  expect_false(grepl("<script", page, fixed = TRUE))
+  expect_false(grepl("<img", page, fixed = TRUE))
+  expect_false(grepl("<iframe", page, fixed = TRUE))
+  expect_false(grepl("<a ", page, fixed = TRUE))
+  expect_match(page, "&lt;img src=x onerror=alert(1)&gt;", fixed = TRUE)
+  expect_identical(xml2::xml_text(xml2::xml_find_first(doc, "//h1")), "<script>t</script>")
+})
+
+test_that("keys are masked before escaping, whatever mask_secrets says", {
+  local_registries()
+  hr_options(mask_secrets = FALSE)
+  key <- paste0("sk-", strrep("Ab1", 8))
+  cl <- hr_mock_client(function(m, p) sprintf("<k>%s&amp=1 '%s'", key, key))
+  tr <- hr_trace()
+  hr_call(cl, sprintf("use \"%s\" & go", key), trace = tr)
+  for (text in c("none", "collapsed")) {
+    f <- hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html"), text = text)
+    page <- th_bytes(f)
+    expect_false(grepl("Ab1Ab1Ab1", page, fixed = TRUE))
+    # The marker went through esc() after masking: shown, not read as a tag.
+    expect_false(grepl("<masked>", page, fixed = TRUE))
+    expect_match(page, "masked in this report: 3", fixed = TRUE)
+  }
+  expect_match(page, "&lt;k&gt;&lt;masked&gt;&amp;amp=1 &#39;&lt;masked&gt;&#39;", fixed = TRUE)
+  expect_match(page, "use &quot;&lt;masked&gt;&quot; &amp; go", fixed = TRUE)
+  # The trace itself is left as it was.
+  expect_identical(tr$steps[[1]]$response, sprintf("<k>%s&amp=1 '%s'", key, key))
+})
+
+test_that("both masking counts are shown", {
+  local_registries()
+  key <- paste0("sk-", strrep("Zq9", 8))
+  cl <- hr_mock_client(function(m, p) "fine")
+  tr <- hr_trace()
+  hr_call(cl, paste("key", key), trace = tr)
+  dir <- withr::local_tempdir()
+
+  hr_options(mask_secrets = TRUE)
+  masked_file <- file.path(dir, "masked.json")
+  hr_trace_save(tr, masked_file)
+  f <- hr_trace_html(masked_file, path = withr::local_tempfile(fileext = ".html"))
+  expect_match(th_bytes(f), "masked when saved: 1; masked in this report: 0", fixed = TRUE)
+
+  hr_options(mask_secrets = FALSE)
+  plain_file <- file.path(dir, "plain.json")
+  hr_trace_save(tr, plain_file)
+  g <- hr_trace_html(plain_file, path = withr::local_tempfile(fileext = ".html"))
+  expect_match(th_bytes(g), "masked when saved: not recorded; masked in this report: 1",
+               fixed = TRUE)
+
+  h <- hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html"))
+  expect_match(th_bytes(h), "masked when saved: not saved; masked in this report: 1",
+               fixed = TRUE)
+})
+
+test_that("text = \"none\" holds no prompt, reply, detail, actor, cache_dir, api_base or folder", {
+  local_registries()
+  hr_options(cache_dir = file.path(tempdir(), "CACHEDIRMARK"),
+             api_base = "https://APIBASEMARK.example/v1")
+  cl <- hr_mock_client(function(m, p) "REPLYMARK says revenue was 4.")
+  tr <- hr_trace(owner = "ACTORMARK Owner", run_by = "RUNBYMARK")
+  hr_call(cl, "PROMPTMARK: what was revenue?", trace = tr, label = "ask")
+  hr_signal("demo.sure", "DETAILMARK", tr, item_id = "q1")
+  dir <- file.path(withr::local_tempdir(), "SRCDIRMARK")
+  dir.create(dir)
+  src <- file.path(dir, "run.json")
+  hr_trace_save(tr, src)
+  markers <- c("PROMPTMARK", "REPLYMARK", "DETAILMARK", "ACTORMARK", "RUNBYMARK",
+               "CACHEDIRMARK", "APIBASEMARK", "SRCDIRMARK")
+  for (x in list(src, tr)) {
+    f <- hr_trace_html(x, path = withr::local_tempfile(fileext = ".html"))
+    page <- th_bytes(f)
+    for (m in markers) {
+      expect_false(grepl(m, page, fixed = TRUE), label = m, info = th_context(page, m))
+    }
+  }
+  # The same run with text = "collapsed" holds the text, so the markers are
+  # where the test looks.
+  f <- hr_trace_html(src, path = withr::local_tempfile(fileext = ".html"), text = "collapsed")
+  page <- th_bytes(f)
+  for (m in c("PROMPTMARK", "REPLYMARK", "DETAILMARK")) {
+    expect_true(grepl(m, page, fixed = TRUE), label = m)
+  }
+  expect_match(page, "<dd>run.json</dd>", fixed = TRUE)
+})
+
+test_that("under text = \"none\" an error quoting a withheld value shows it withheld", {
+  local_registries()
+  hr_options(cache_dir = file.path(tempdir(), "CACHEDIRMARK"))
+  cl <- hr_mock_client(function(m, p) stop("cannot write ", hr_options("cache_dir")))
+  tr <- hr_trace()
+  hr_call(cl, "hi", trace = tr)
+  f <- hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html"))
+  page <- th_bytes(f)
+  expect_false(grepl("CACHEDIRMARK", page, fixed = TRUE))
+  expect_match(page, "cannot write [withheld]", fixed = TRUE)
+})
+
+test_that("under text = \"none\" each withheld value that reaches the page is withheld", {
+  local_registries()
+  hr_options(api_base = "https://APIBASEMARK.example:8443/v1")
+  dir <- file.path(withr::local_tempdir(), "SRCDIRMARK")
+  dir.create(dir)
+  dir <- normalizePath(dir, winslash = "/")
+  # Each marker is quoted in an error, where the page prints errors as
+  # recorded, so the page would show it if the value were not withheld.
+  cl <- hr_mock_client(function(m, p) {
+    stop(sprintf(paste0("cannot read %s for ACTORMARK Owner, RUNBYMARK and APPROVEDMARK; ",
+                        "Could not resolve host: APIBASEMARK.example or basehostmark.invalid"),
+                 dir))
+  })
+  # A client sent to an address of its own, as a gateway client is.
+  cl$base_url <- "http://basehostmark.invalid:9/BASEURLMARK"
+  tr <- hr_trace(owner = "ACTORMARK Owner", run_by = "RUNBYMARK", approved_by = "APPROVEDMARK")
+  hr_call(cl, "hi", trace = tr, label = "ask")
+  src <- file.path(dir, "run.json")
+  hr_trace_save(tr, src)
+  markers <- c("ACTORMARK", "RUNBYMARK", "APPROVEDMARK", "APIBASEMARK", "basehostmark",
+               "BASEURLMARK", "SRCDIRMARK")
+  page <- th_bytes(hr_trace_html(src, path = withr::local_tempfile(fileext = ".html")))
+  for (m in markers) {
+    expect_false(grepl(m, page, fixed = TRUE), label = m, info = th_context(page, m))
+  }
+  expect_match(page, "cannot read [withheld] for [withheld], [withheld] and [withheld]",
+               fixed = TRUE)
+  expect_match(page, "Could not resolve host: [withheld] or [withheld]", fixed = TRUE)
+  expect_false(grepl("<td>base_url</td>", page, fixed = TRUE))
+  # With text = "collapsed" the same page shows them, so the markers are where
+  # the test looks.
+  page <- th_bytes(hr_trace_html(src, path = withr::local_tempfile(fileext = ".html"),
+                                 text = "collapsed"))
+  for (m in markers) expect_true(grepl(m, page, fixed = TRUE), label = m)
+})
+
+test_that("under text = \"none\" recorded values equal to system or purpose stay", {
+  local_registries()
+  # The actor's system and purpose name no one, and a name is withheld only
+  # as a whole word.
+  cl <- hr_mock_client(function(m, p) {
+    if (!is.null(p$schema)) "{}" else stop("Market data for Mark is late")
+  })
+  tr <- hr_trace(system = "mock", purpose = "result", owner = "Mark")
+  hr_call(cl, "hi", trace = tr, schema = list(type = "object"), schema_name = "result")
+  hr_call(cl, "hi", trace = tr)
+  page <- th_bytes(hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html")))
+  expect_match(page, "<tr><td>model</td><td>mock-model</td>", fixed = TRUE)
+  expect_match(page, "<tr><td>api</td><td>mock</td>", fixed = TRUE)
+  expect_match(page, "<tr><td>schema_name</td><td>result</td>", fixed = TRUE)
+  expect_match(page, "Market data for [withheld] is late", fixed = TRUE)
+  expect_false(grepl("[withheld]-model", page, fixed = TRUE))
+})
+
+test_that("the legacy 0.6.0 fixture shows the version that recorded it", {
+  f <- hr_trace_html(test_path("fixtures", "legacy-0.6.0", "recording.json"),
+                     path = withr::local_tempfile(fileext = ".html"))
+  page <- th_bytes(f)
+  expect_match(page, "<dt>harnessr version</dt><dd>0.6.0.9000</dd>", fixed = TRUE)
+  expect_match(page, "<dd>legacy-keys-fixture</dd>", fixed = TRUE)
+})
+
+test_that("an hr_bench is reported through its own trace", {
+  arm <- hr_arm("look", function(item, ctx) ctx$call(item, label = "answer")$text)
+  ref <- hr_reference(list(q1 = "What is 2 + 2?"), "4", "4", split = "test")
+  bench <- quiet(hr_benchmark(arm, ref, runs = 1, client = hr_mock_client(function(m, p) "4")))
+  expect_s3_class(bench, "hr_bench")
+  tr <- attr(bench, "trace")
+  f <- hr_trace_html(bench, path = withr::local_tempfile(fileext = ".html"))
+  page <- th_bytes(f)
+  expect_match(page, sprintf("<h1>harnessr trace %s</h1>", tr$run_id), fixed = TRUE)
+  expect_match(page, "Request 1: answer, ", fixed = TRUE)
+  expect_false(grepl("bench.error", page, fixed = TRUE))
+  no_trace <- bench
+  attr(no_trace, "trace") <- NULL
+  expect_error(hr_trace_html(no_trace, path = withr::local_tempfile(fileext = ".html")),
+               class = "gr_bad_setting")
+})
+
+test_that("the file is UTF-8 when written under a C locale", {
+  cl <- hr_mock_client(function(m, p) "café µg/L ≤ 5 中文")
+  tr <- hr_trace()
+  hr_call(cl, "naïve?", trace = tr, label = "café")
+  cats <- c("LC_CTYPE", "LC_COLLATE", "LC_TIME", "LC_MONETARY")
+  old <- vapply(cats, Sys.getlocale, character(1))
+  skip_if(!all(nzchar(old)), "no locale to restore")
+  withr::defer(for (k in cats) suppressWarnings(Sys.setlocale(k, old[[k]])))
+  ok <- suppressWarnings(Sys.setlocale("LC_ALL", "C"))
+  skip_if(!nzchar(ok), "cannot switch to the C locale here")
+  expect_identical(Sys.getlocale("LC_CTYPE"), "C")
+  f <- hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html"), text = "collapsed")
+  raw <- readBin(f, "raw", file.size(f))
+  has <- function(s) {
+    needle <- charToRaw(enc2utf8(s))
+    grepl(paste(as.character(needle), collapse = ""), paste(as.character(raw), collapse = ""),
+          fixed = TRUE)
+  }
+  expect_true(has("café µg/L ≤ 5 中文"))
+  expect_true(has("naïve?"))
+  expect_true(has("<meta charset=\"utf-8\">"))
+  expect_true(validUTF8(rawToChar(raw)))
+})
+
+test_that("it returns the path invisibly, to a temporary file by default", {
+  cl <- hr_mock_client(function(m, p) "x")
+  tr <- hr_trace()
+  hr_call(cl, "hi", trace = tr)
+  out <- withVisible(hr_trace_html(tr))
+  expect_false(out$visible)
+  expect_true(file.exists(out$value))
+  expect_match(out$value, "\\.html$")
+  expect_identical(normalizePath(dirname(out$value)), normalizePath(tempdir()))
+  unlink(out$value)
+  nested <- file.path(withr::local_tempdir(), "a", "b", "report.html")
+  expect_identical(hr_trace_html(tr, path = nested), nested)
+  expect_true(file.exists(nested))
+})
+
+test_that("several traces and a conversation are refused until a later version", {
+  cl <- hr_mock_client(function(m, p) "x")
+  a <- hr_trace(); hr_call(cl, "a", trace = a)
+  b <- hr_trace(); hr_call(cl, "b", trace = b)
+  dir <- withr::local_tempdir()
+  fa <- file.path(dir, "a.json"); hr_trace_save(a, fa)
+  fb <- file.path(dir, "b.json"); hr_trace_save(b, fb)
+  out <- withr::local_tempfile(fileext = ".html")
+  expect_error(hr_trace_html(c(fa, fb), path = out), class = "hr_report_unsupported")
+  expect_error(hr_trace_html(list(a, b), path = out), class = "hr_report_unsupported")
+  expect_error(hr_trace_html(a, path = out, conversation = list()),
+               class = "hr_report_unsupported")
+  expect_error(hr_trace_html(a, path = out, conversation = list()), "later version")
+  expect_false(file.exists(out))
+  # One of each is one trace.
+  expect_identical(hr_trace_html(list(a), path = out), out)
+  expect_identical(hr_trace_html(fa, path = out), out)
+  expect_identical(hr_trace_html(jsonlite::read_json(fa), path = out), out)
+  expect_error(hr_trace_html(a, path = out, text = "full"))
+  expect_error(hr_trace_html(a, path = out, title = c("a", "b")), class = "gr_bad_setting")
+})
+
+test_that("under text = \"none\" a withheld value cut by the 200-character event detail leaves no part", {
+  local_registries()
+  hr_options(api_base = "https://APIBASEMARK.example:8443/v1")
+  # Pad the error so the host starts at each position around the cut, which a
+  # long temp folder (as on macOS) moves in a real error.
+  for (pad in seq(150L, 210L, by = 3L)) {
+    msg <- paste0(strrep("x", pad), " Could not resolve host: APIBASEMARK.example")
+    cl <- hr_mock_client(function(m, p) stop(msg))
+    tr <- hr_trace()
+    hr_call(cl, "hi", trace = tr)
+    page <- th_bytes(hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html")))
+    expect_false(grepl("APIBASEMARK", page, fixed = TRUE), label = paste("pad", pad),
+                 info = th_context(page, "APIBASEMARK"))
+    expect_false(grepl("APIBASEMA", page, fixed = TRUE), label = paste("part, pad", pad))
+  }
+})

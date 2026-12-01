@@ -475,6 +475,28 @@
   step change once**, since the step's code changed. A command step sends no
   request, so request bytes and cache keys stay as they were.
 
+## An HTML report of one trace
+
+* **`hr_trace_html()` writes a trace as one HTML page.** The page gives the
+  run's id, start time, models, the version that recorded it, the source
+  file's name and two masking counts, then a summary table, the cost by
+  model with a note for each unpriced model, any refusals, budget stop and
+  errors with their reasons, each request in a closed disclosure with the
+  parameters it was sent with, and the table of `hr_trace_events()`. It
+  takes a trace, anything `hr_trace_read()` reads for one trace, or an
+  `hr_bench`, whose own trace it reports. The file has no JavaScript,
+  images or remote resources, and each table scrolls in its own box so the
+  page reflows on a narrow screen. Key-shaped strings are masked in every
+  report, whatever `hr_options("mask_secrets")` says, before the text is
+  escaped. `text = "none"`, the default, leaves out prompts, replies, event
+  detail, actor names and the configured paths and addresses. It keeps
+  errors and refusal reasons as recorded, with those names, paths and
+  addresses replaced; a provider's error body can quote the request.
+  `text = "collapsed"` adds each prompt and reply in a closed disclosure. It
+  returns the path and never opens a browser. Several traces and the
+  `conversation` argument raise `hr_report_unsupported` for now. See "A
+  report of a run" in `vignette("core")`.
+
 ## Saved traces
 
 * **`hr_trace_save()` writes the file whole or not at all.** The JSON goes

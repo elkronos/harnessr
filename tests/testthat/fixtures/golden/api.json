@@ -704,6 +704,10 @@
       "formals": ["trace"],
       "type": "function"
     },
+    "hr_trace_html": {
+      "formals": ["x", "path = NULL", "text = c(\"none\", \"collapsed\")", "conversation = NULL", "title = NULL"],
+      "type": "function"
+    },
     "hr_trace_read": {
       "formals": ["source"],
       "type": "function"
