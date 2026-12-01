@@ -958,6 +958,7 @@
 "validation_agreement_out","core","function"
 "validation_body","core","function"
 "validation_check_intact","core","function"
+"validation_check_settings","core","function"
 "validation_config_out","core","function"
 "validation_envelope","core","function"
 "validation_from_file","core","function"

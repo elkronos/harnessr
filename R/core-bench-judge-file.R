@@ -113,7 +113,11 @@
 #'   `hr_judge_validation_hash_mismatch` (and `hr_file_corrupt`).
 #'
 #' `hr_judge_validation_save()` and `as_json()` refuse a record changed after
-#' it was made or read, with `hr_judge_validation_hash_mismatch`.
+#' it was made or read, with `hr_judge_validation_hash_mismatch`. For a
+#' record made in your session, that check covers the fields `hash` covers:
+#' the configuration, the statistics, `conf` and `validated_at`. `B`, `seed`, the minimums,
+#' `positive`, `labels_sha256` and `task` are not checked until the record
+#' is saved, and `record_sha256` then covers them as they are at save time.
 #' @seealso [hr_judge_validate()], [hr_judge_valid()]
 #' @family judges
 #' @export
@@ -461,7 +465,9 @@ validation_from_file <- function(obj) {
 #' @param x An `hr_judge_validation_check`.
 #' @param ... Ignored.
 #' @return An object of class `hr_judge_validation_check`: a list of `ok`
-#'   (`TRUE` when every compared value matches), `labels_sha256` (a list of
+#'   (`TRUE` when every compared value matches, `labels_sha256` included, so
+#'   a table that gives every figure but hashes differently has `ok =
+#'   FALSE`), `labels_sha256` (a list of
 #'   `record`, `labels` and `ok`), `checks` (a data frame with one row per
 #'   figure: `field`, `record`, `labels`, `tolerance` and `ok`, `NA` when not
 #'   compared) and `note`, a reason when the table could not be scored, else
@@ -559,8 +565,11 @@ hr_judge_validation_check <- function(record, labels, tolerance = 0.01) {
 #' @rdname hr_judge_validation_check
 #' @export
 print.hr_judge_validation_check <- function(x, ...) {
+  figures <- all(x$checks$ok, na.rm = TRUE) && is.na(x$note)
   cat(sprintf("<hr_judge_validation_check> %s\n",
               if (x$ok) "the labels give the record's figures"
+              else if (figures) paste("the labels give the record's figures, but the table",
+                                      "differs from the one the record hashed")
               else "the labels do not give the record's figures"))
   sha <- x$labels_sha256
   cat(sprintf("  labels_sha256: %s\n",
@@ -593,7 +602,10 @@ print.hr_judge_validation_check <- function(x, ...) {
 #' The judge must be the same: `judge_config` must have the hash the record
 #' names in `config_hash`, so the same model, rubric, schema, orders and
 #' positive grade. Another configuration is refused with an error of class
-#' `hr_judge_config_mismatch` before any request is sent.
+#' `hr_judge_config_mismatch` before any request is sent. So are settings
+#' [hr_judge_validate()] would refuse (`B`, `seed`, `conf`, the minimums),
+#' with `gr_bad_setting`, and a `human` with fewer labels of a class than the
+#' record's minimum, with `hr_judge_too_few_labels`.
 #'
 #' Each item is graded in every presentation order of the configuration, so
 #' this sends `nrow(items)` times `judge_config$orders` requests, through
@@ -688,6 +700,31 @@ hr_judge_revalidate <- function(record, judge_config, items, human, client, gove
              class = "gr_bad_setting")
   }
   cfg <- judge_config
+  # Settle what the validation after the judge run would refuse, before any
+  # request is sent: the record's settings, and enough human labels per class.
+  # Rows the judge leaves unresolved still count in their class, so `human`
+  # alone decides the class sizes.
+  n_pos_min <- record$n_pos_min %||% 50
+  n_neg_min <- record$n_neg_min %||% 50
+  B <- record$B %||% 2000
+  seed <- record$seed %||% 1
+  validation_check_settings(n_pos_min, n_neg_min, B, record$conf, seed)
+  positive <- if (is.logical(human)) TRUE else cfg[["pass_levels", exact = TRUE]] %||% cfg$positive
+  labelled <- as.character(human[!is.na(human)])
+  n_pos <- sum(labelled %in% as.character(positive))
+  n_neg <- length(labelled) - n_pos
+  if (n_pos == 0L && length(labelled)) {
+    gr_abort(sprintf(paste0("No `human` label equals the positive value (%s). Give `human` as ",
+                            "logical, or as the configuration's grades."),
+                     paste(encodeString(as.character(positive), quote = "\""), collapse = ", ")),
+             class = "gr_bad_setting")
+  }
+  if (n_pos < n_pos_min || n_neg < n_neg_min) {
+    gr_abort(sprintf(paste0("A judge is validated on at least %d human-positive and %d ",
+                            "human-negative items; `human` has %d and %d. Label more items ",
+                            "of the smaller class."), n_pos_min, n_neg_min, n_pos, n_neg),
+             class = "hr_judge_too_few_labels")
+  }
   jt <- hr_trace(governor = governor,
                  meta = list(judge = cfg$hash, revalidates = record$record_sha256 %||% record$hash))
   logical_human <- is.logical(human)
@@ -702,9 +739,8 @@ hr_judge_revalidate <- function(record, judge_config, items, human, client, gove
   }
   labels <- data.frame(judge = judge, human = human, outcome = outcome,
                        stringsAsFactors = FALSE)
-  rec <- hr_judge_validate(cfg, labels, n_pos_min = record$n_pos_min %||% 50,
-                           n_neg_min = record$n_neg_min %||% 50, B = record$B %||% 2000,
-                           conf = record$conf, seed = record$seed %||% 1, task = record$task)
+  rec <- hr_judge_validate(cfg, labels, n_pos_min = n_pos_min, n_neg_min = n_neg_min, B = B,
+                           conf = record$conf, seed = seed, task = record$task)
   attr(rec, "trace") <- jt
   rec
 }

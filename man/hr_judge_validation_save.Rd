@@ -91,7 +91,11 @@ field outside \code{extra} that the format does not define, with the classes
 }
 
 \code{hr_judge_validation_save()} and \code{as_json()} refuse a record changed after
-it was made or read, with \code{hr_judge_validation_hash_mismatch}.
+it was made or read, with \code{hr_judge_validation_hash_mismatch}. For a
+record made in your session, that check covers the fields \code{hash} covers:
+the configuration, the statistics, \code{conf} and \code{validated_at}. \code{B}, \code{seed}, the minimums,
+\code{positive}, \code{labels_sha256} and \code{task} are not checked until the record
+is saved, and \code{record_sha256} then covers them as they are at save time.
 }
 
 \examples{

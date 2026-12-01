@@ -256,6 +256,25 @@ test_that("the reader refuses unknown fields, newer versions, RDS, URLs and bad 
   expect_error(hr_judge_validation_save(list(), tempfile()), class = "gr_bad_setting")
 })
 
+test_that("print shows control and bidi characters in a file's model and mode escaped", {
+  v <- hr_judge_validate(vf_config(), vf_labels(), B = 0)
+  obj <- jsonlite::parse_json(vf_round_trip(v)$text)
+  obj$config$model <- paste0("gpt\u001b[2J\u001b[31m\u202e\nFAKE LINE: kappa 0.99")
+  obj$config$mode <- "grade\nFORGED"
+  obj$record_sha256 <- NULL
+  obj$record_sha256 <- digest::digest(
+    harnessr:::canonical_json(obj[setdiff(names(obj), "harnessr")]),
+    algo = "sha256", serialize = FALSE)
+  back <- hr_judge_validation_read(harnessr:::canonical_json(obj))
+  out <- capture.output(print(back))
+  expect_false(any(grepl("\u001b", out, fixed = TRUE)))
+  expect_false(any(grepl("\u202e", out, fixed = TRUE)))
+  expect_false(any(startsWith(out, "FAKE LINE")))
+  expect_false(any(startsWith(out, "FORGED")))
+  expect_match(out[1], "gpt\\u001b[2J\\u001b[31m\\u202e\\nFAKE LINE: kappa 0.99)", fixed = TRUE)
+  expect_match(out[1], "(grade\\nFORGED, ", fixed = TRUE)
+})
+
 test_that("the check recomputes counts and estimates, ignores validated_at, flags a change", {
   cfg <- vf_config()
   lab <- vf_labels()
@@ -292,6 +311,21 @@ test_that("the check recomputes counts and estimates, ignores validated_at, flag
   flipped <- lab
   flipped$judge[60] <- TRUE
   expect_false(hr_judge_validation_check(back, flipped)$ok)
+  # A table that gives every figure but differs from the hashed one fails on
+  # labels_sha256 alone, and the print says the figures match.
+  with_outcome <- cbind(lab, outcome = "answered")
+  vo <- vf_round_trip(hr_judge_validate(cfg, with_outcome, B = 200, seed = 7))$back
+  relabelled <- with_outcome
+  relabelled$outcome[7] <- "failed"
+  ch <- hr_judge_validation_check(vo, relabelled)
+  expect_true(all(ch$checks$ok))
+  expect_true(is.na(ch$note))
+  expect_false(ch$labels_sha256$ok)
+  expect_false(ch$ok)
+  out <- capture.output(print(ch))
+  expect_match(out[1], "the labels give the record's figures, but the table differs",
+               fixed = TRUE)
+  expect_true(hr_judge_validation_check(vo, with_outcome)$ok)
   # Without B and seed the kappa interval is not compared.
   bare <- v
   bare$B <- NULL
@@ -362,6 +396,41 @@ test_that("hr_judge_revalidate reruns the judge and returns a session record", {
   mine2 <- hr_judge_revalidate(back, cfg, items, grades, vf_paris_judge()$client)
   expect_identical(mine2$positive, "pass")
   expect_equal(mine2$sensitivity$estimate, 1)
+})
+
+test_that("hr_judge_revalidate refuses bad settings and too few labels before any request", {
+  cfg <- vf_config()
+  items <- vf_items()
+  human <- items$response == "Paris"
+  back <- vf_round_trip(hr_judge_validate(cfg, data.frame(judge = human, human = human),
+                                          B = 0))$back
+  # Settings a resealed file can hold, which hr_judge_validate() refuses.
+  reseal <- function(rec, field, value) {
+    rec[[field]] <- value
+    rec$record_sha256 <- harnessr:::validation_record_sha256(rec)
+    rec
+  }
+  j <- vf_paris_judge()
+  expect_error(hr_judge_revalidate(reseal(back, "B", -3L), cfg, items, human, j$client),
+               class = "gr_bad_setting")
+  expect_error(hr_judge_revalidate(reseal(back, "conf", 7), cfg, items, human, j$client),
+               class = "gr_bad_setting")
+  expect_error(hr_judge_revalidate(reseal(back, "n_neg_min", 10L), cfg, items, human,
+                                   j$client), class = "gr_bad_setting")
+  expect_error(hr_judge_revalidate(reseal(back, "n_pos_min", 9999L), cfg, items, human,
+                                   j$client), class = "hr_judge_too_few_labels")
+  # An unchanged record with too few human positives, or none.
+  short <- human
+  short[1:55] <- NA
+  expect_error(hr_judge_revalidate(back, cfg, items, short, j$client), "has 5 and 60",
+               class = "hr_judge_too_few_labels")
+  expect_error(hr_judge_revalidate(back, cfg, items, rep(FALSE, 120), j$client),
+               class = "gr_bad_setting")
+  grades <- ifelse(human, "pass", "fail")
+  grades[1:20] <- "fail"
+  expect_error(hr_judge_revalidate(back, cfg, items, grades, j$client),
+               class = "hr_judge_too_few_labels")
+  expect_identical(j$calls$n, 0L)
 })
 
 test_that("hr_judge_revalidate refuses a configuration whose hash differs", {

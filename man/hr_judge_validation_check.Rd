@@ -26,7 +26,8 @@ bootstrap can differ between R versions. 0.01 by default.}
 }
 \value{
 An object of class \code{hr_judge_validation_check}: a list of \code{ok}
-(\code{TRUE} when every compared value matches), \code{labels_sha256} (a list of
+(\code{TRUE} when every compared value matches, \code{labels_sha256} included, so
+a table that gives every figure but hashes differently has \code{ok = FALSE}), \code{labels_sha256} (a list of
 \code{record}, \code{labels} and \code{ok}), \code{checks} (a data frame with one row per
 figure: \code{field}, \code{record}, \code{labels}, \code{tolerance} and \code{ok}, \code{NA} when not
 compared) and \code{note}, a reason when the table could not be scored, else

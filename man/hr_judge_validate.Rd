@@ -130,7 +130,10 @@ The record is keyed by the configuration's hash. \code{hr_judge_valid()} is
 \code{FALSE}, with the reason in \code{attr(, "reason")}, when the configuration
 differs in any keyed part (model, mode, rubric, the package's prompt,
 schema, orders, aggregation, positive grade), or when the record was
-changed after it was made. A record read from a file with
+changed after it was made. For a record made in your session, that check
+covers the fields \code{hash} covers: the configuration, the statistics,
+\code{conf} and \code{validated_at}, not \code{B}, \code{seed}, the minimums, \code{positive},
+\code{labels_sha256} or \code{task}. A record read from a file with
 \code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}} has \code{origin = "file"}. \code{hr_judge_valid()}
 checks it by its \code{record_sha256} in place of \code{hash}, since JSON does not
 keep the R types \code{hash} covers, and then compares its \code{config_hash} with

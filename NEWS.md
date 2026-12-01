@@ -368,15 +368,19 @@
   `meta$validation`.
 * **`hr_judge_revalidate()` runs your judge again on the shared items.** It
   refuses a configuration whose hash differs from the record's
-  `config_hash` (`hr_judge_config_mismatch`), grades each item in every
-  order through your client and validates the verdicts against the shared
-  human labels with the record's `B` and `seed`. The result is a record
+  `config_hash` (`hr_judge_config_mismatch`), and settings or a `human`
+  column that `hr_judge_validate()` would refuse, before it sends any
+  request. It grades each item in every order through your client and
+  validates the verdicts against the shared human labels with the record's
+  `B` and `seed`. The result is a record
   made in your session, which the scorer accepts.
 * **`hr_judge_validation_check()` recomputes a record's figures from its
   label table** with no model calls: `labels_sha256` and the counts
   exactly, point estimates within 1e-9 and the kappa interval within
   `tolerance` when `B` and `seed` are stored. It ignores `validated_at` and
-  `hash`, and the scorer still refuses the record after it.
+  `hash`, and the scorer still refuses the record after it. When every
+  figure matches and only `labels_sha256` differs, `ok` is `FALSE` and
+  `print()` says the table differs from the one the record hashed.
 * **`hr_rubric_attach()` adds a validation record to a rubric.** The record
   must be for a configuration built from that rubric (`hr_rubric_mismatch`
   otherwise). The rubric file writes each carried record as the object its

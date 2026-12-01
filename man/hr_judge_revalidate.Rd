@@ -55,7 +55,10 @@ accepts like any record of your own.
 The judge must be the same: \code{judge_config} must have the hash the record
 names in \code{config_hash}, so the same model, rubric, schema, orders and
 positive grade. Another configuration is refused with an error of class
-\code{hr_judge_config_mismatch} before any request is sent.
+\code{hr_judge_config_mismatch} before any request is sent. So are settings
+\code{\link[=hr_judge_validate]{hr_judge_validate()}} would refuse (\code{B}, \code{seed}, \code{conf}, the minimums),
+with \code{gr_bad_setting}, and a \code{human} with fewer labels of a class than the
+record's minimum, with \code{hr_judge_too_few_labels}.
 
 Each item is graded in every presentation order of the configuration, so
 this sends \code{nrow(items)} times \code{judge_config$orders} requests, through

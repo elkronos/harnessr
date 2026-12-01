@@ -694,7 +694,10 @@ print.hr_judgement <- function(x, ...) {
 #' `FALSE`, with the reason in `attr(, "reason")`, when the configuration
 #' differs in any keyed part (model, mode, rubric, the package's prompt,
 #' schema, orders, aggregation, positive grade), or when the record was
-#' changed after it was made. A record read from a file with
+#' changed after it was made. For a record made in your session, that check
+#' covers the fields `hash` covers: the configuration, the statistics,
+#' `conf` and `validated_at`, not `B`, `seed`, the minimums, `positive`,
+#' `labels_sha256` or `task`. A record read from a file with
 #' [hr_judge_validation_read()] has `origin = "file"`. `hr_judge_valid()`
 #' checks it by its `record_sha256` in place of `hash`, since JSON does not
 #' keep the R types `hash` covers, and then compares its `config_hash` with
@@ -848,6 +851,25 @@ validation_label_table <- function(labels) {
   stats::setNames(out, cols)
 }
 
+#' Stop unless the settings of a validation are usable: `conf` strictly
+#' between 0 and 1, `B` a whole number of resamples, `seed` one number and
+#' each minimum a whole number of at least 50.
+#' @noRd
+validation_check_settings <- function(n_pos_min, n_neg_min, B, conf, seed) {
+  check_conf(conf)
+  check_boot(B, seed)
+  mins <- list(n_pos_min = n_pos_min, n_neg_min = n_neg_min)
+  for (nm in names(mins)) {
+    v <- mins[[nm]]
+    if (!is.numeric(v) || length(v) != 1L || is.na(v) || v != round(v) || v < 50) {
+      gr_abort(sprintf(paste0("`%s` must be a whole number of at least 50: fewer items per ",
+                              "class leave the sensitivity and specificity intervals too ",
+                              "wide to validate a judge."), nm), class = "gr_bad_setting")
+    }
+  }
+  invisible(TRUE)
+}
+
 #' The statistics of a validation record from a label table: what
 #' hr_judge_validate() records and hr_judge_validation_check() recomputes.
 #'
@@ -862,16 +884,7 @@ validation_label_table <- function(labels) {
 #' @noRd
 validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, positive = NULL,
                              B = 2000, conf = 0.95, seed = 1, resolved = NULL) {
-  check_conf(conf)
-  check_boot(B, seed)
-  for (nm in c("n_pos_min", "n_neg_min")) {
-    v <- get(nm)
-    if (!is.numeric(v) || length(v) != 1L || is.na(v) || v != round(v) || v < 50) {
-      gr_abort(sprintf(paste0("`%s` must be a whole number of at least 50: fewer items per ",
-                              "class leave the sensitivity and specificity intervals too ",
-                              "wide to validate a judge."), nm), class = "gr_bad_setting")
-    }
-  }
+  validation_check_settings(n_pos_min, n_neg_min, B, conf, seed)
   if (!is.data.frame(labels) || !all(c("judge", "human") %in% names(labels))) {
     gr_abort("`labels` must be a data frame with columns `judge` and `human`.",
              class = "gr_bad_setting")
@@ -1050,8 +1063,17 @@ hr_judge_valid <- function(validation, judge_config) {
 #' @export
 print.hr_judge_validation <- function(x, ...) {
   f <- function(r) sprintf("%.3f [%.3f, %.3f]", r$estimate, r$lower, r$upper)
-  cat(sprintf("<hr_judge_validation> config %s (%s, %s)\n", substr(x$config_hash, 1, 12),
-              x$config$mode, x$config$model))
+  # A record read from a file can hold any text in these fields: show control
+  # and bidi characters and line ends as escapes, so the header stays one line.
+  one_line <- function(s) {
+    if (!is.character(s) || length(s) != 1L || is.na(s)) {
+      return(encodeString(paste(format(s), collapse = " ")))
+    }
+    gsub("\n", "\\n", rubric_show(s), fixed = TRUE)
+  }
+  cat(sprintf("<hr_judge_validation> config %s (%s, %s)\n",
+              one_line(substr(x$config_hash, 1, 12)), one_line(x$config$mode),
+              one_line(x$config$model)))
   origin <- x$origin %||% "session"
   sha <- x$record_sha256 %||% tryCatch(validation_record_sha256(x), error = function(e) NULL)
   cat(sprintf("  origin: %s, record_sha256 %s\n", origin,
