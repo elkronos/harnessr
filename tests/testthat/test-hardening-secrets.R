@@ -433,3 +433,157 @@ test_that("command_env_keep is checked when it is set", {
     expect_error(hr_options(command_env_keep = bad), class = "gr_bad_option")
   }
 })
+
+test_that("failure messages are masked with the output, and stderr is hashed before masking", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  key <- sec_keys()[["github"]]
+  f <- tempfile("hr-sec-test-", fileext = ".R")
+  on.exit(unlink(f), add = TRUE)
+  writeLines(sprintf("testthat::test_that('leaks', stop('bad key %s'))", key), f)
+  step <- hr_step_command("leak", c(sec_rscript, "-e", sprintf(
+    "message('err %s'); testthat::test_file('%s', reporter = 'check')", key,
+    gsub("\\\\", "/", f))), parse = "testthat")
+  tr <- hr_trace()
+  plain <- step(list(), list(trace = tr))$check
+  expect_match(plain$failures$message, key, fixed = TRUE)
+  hash <- tr$steps[[1]]$detail$stderr_hash
+  expect_identical(hash, plain$stderr_hash)
+  hr_options(mask_secrets = TRUE)
+  tr <- hr_trace()
+  masked <- step(list(), list(trace = tr))$check
+  expect_identical(masked$failures$test, "leaks")
+  expect_false(grepl(key, masked$failures$message, fixed = TRUE))
+  expect_match(masked$failures$message, "<masked>", fixed = TRUE)
+  expect_false(grepl(key, masked$stderr, fixed = TRUE))
+  expect_identical(masked$stderr_hash, hash)
+  expect_identical(masked$fingerprint, plain$fingerprint)
+})
+
+test_that("an argument equal to a hidden value never reaches the result or the trace", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  secret <- "made-up-argv-token-value"
+  withr::local_envvar(c(HRT_ARGV_TOKEN = secret, HRT_ARGV_PLAIN = "plain-argv-value"))
+  argv <- c(sec_rscript, "-e", "cat(commandArgs(TRUE), sep = '|')", secret,
+            "plain-argv-value")
+  visible <- hr_step_command("look", argv)
+  held <- hr_step_command("held", argv, held = TRUE)
+  for (mask in c(FALSE, TRUE)) {
+    hr_options(mask_secrets = mask)
+    info <- sprintf("mask_secrets = %s", mask)
+    tr <- hr_trace()
+    out <- visible(list(), list(trace = tr))
+    out <- held(out, list(trace = tr))
+    seen <- list(out$check$argv, attr(out, "hr_held")$held$argv)
+    for (a in seen) {
+      expect_identical(a[4:5], c("<masked>", "plain-argv-value"), info = info)
+      expect_false(any(grepl(secret, a, fixed = TRUE)), info = info)
+    }
+    # The program got the value as written.
+    expected <- if (mask) "<masked>|plain-argv-value" else paste0(secret, "|plain-argv-value")
+    expect_identical(out$check$stdout, expected, info = info)
+    notes <- Filter(function(s) identical(s$label, "step.command"), tr$steps)
+    expect_length(notes, 2L)
+    for (n in notes) {
+      expect_identical(n$detail$argv_hash, harnessr:::hr_hash(out$check$argv), info = info)
+    }
+    expect_false(grepl(secret, as.character(as_json(tr)), fixed = TRUE), info = info)
+    # With masking on, no stdout or stderr field holds it either.
+    if (mask) {
+      for (r in list(out$check, attr(out, "hr_held")$held)) {
+        expect_false(grepl(secret, r$stdout, fixed = TRUE), info = info)
+        expect_false(grepl(secret, r$stderr, fixed = TRUE), info = info)
+      }
+    }
+  }
+  # An argument with no hidden value, as before.
+  plain <- hr_step_command("p", c(sec_rscript, "-e", "1"))(list(), list())$check
+  expect_identical(plain$argv, c(sec_rscript, "-e", "1"))
+})
+
+test_that("the digest holds no secret, or part of one, under either setting and any limit", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  hidden <- "QXJ7mZ0pW4vK8rT2yU6eQXJ7"
+  withr::local_envvar(c(HRT_DIGEST_TOKEN = hidden))
+  keys <- sec_keys()[c("openai", "github", "hf")]
+  f <- tempfile("hr-sec-digest-", fileext = ".R")
+  on.exit(unlink(f), add = TRUE)
+  writeLines(c(sprintf("testthat::test_that('leak %s', stop('bad %s'))", keys[["hf"]],
+                       hidden),
+               "testthat::test_that('plain', testthat::expect_true(TRUE))"), f)
+  # The hidden value reaches the program as an argument, which it prints on
+  # stdout and stderr between the key-shaped strings.
+  code <- sprintf(paste0(
+    "a <- commandArgs(TRUE)[1]; for (i in 1:40) cat('line', i, a, '%s\\n'); ",
+    "message('err ', a, ' %s'); testthat::test_file('%s', reporter = 'check')"),
+    keys[["openai"]], keys[["github"]], gsub("\\\\", "/", f))
+  step <- hr_step_command("leak", c(sec_rscript, "-e", code, hidden), parse = "testthat")
+  pieces <- function(x, n = 6L) substring(x, seq_len(nchar(x) - n + 1L),
+                                          seq_len(nchar(x) - n + 1L) + n - 1L)
+  frag <- unique(c(pieces(hidden), unlist(lapply(sub("^[a-z]+[-_]", "", keys), pieces))))
+  for (mask in c(FALSE, TRUE)) {
+    hr_options(mask_secrets = mask)
+    r <- step(list(), list())$check
+    expect_identical(nrow(r$failures), 1L)
+    for (m in c(100:140, seq(150, 3000, by = 37))) {
+      d <- hr_command_digest(r, max_chars = m)
+      expect_lte(nchar(d), m)
+      hit <- frag[vapply(frag, grepl, logical(1), x = d, fixed = TRUE)]
+      expect(length(hit) == 0L, sprintf("mask_secrets = %s, max_chars = %d: %s", mask, m,
+                                        paste(hit, collapse = ", ")))
+    }
+    expect_match(hr_command_digest(r), "<masked>", fixed = TRUE)
+  }
+})
+
+test_that("the digest drops the first line of output a step cut to its last 64 KB", {
+  secret <- paste0("sk-proj-", strrep("Zt9k", 10))
+  # The secret ends 5 characters before the cut, so the stored tail starts
+  # with its last 5 characters, which no mask can recognise.
+  code <- sprintf("cat('%s', '\\n', strrep('c', 65536 - 11), '\\nEND\\n', sep = '')", secret)
+  r <- hr_step_command("big", c(sec_rscript, "-e", code))(list(), list())$check
+  expect_identical(nchar(r$stdout, type = "bytes"), 65536L)
+  expect_true(startsWith(r$stdout, substring(secret, nchar(secret) - 4L)))
+  d <- hr_command_digest(r, max_chars = 70000)
+  expect_false(grepl(substring(secret, nchar(secret) - 4L), d, fixed = TRUE))
+  expect_true(endsWith(d, "END"))
+})
+
+test_that("each line of a hidden value that spans lines is masked in failures and the digest", {
+  old <- hr_options()
+  on.exit(hr_options(old), add = TRUE)
+  lines <- c("AAAAfirstlinesecretAAAA", "BBBBsecondlinesecretBBBB", "CCCCthirdlinesecretCCCC")
+  withr::local_envvar(c(HRT_MULTI_SECRET = paste(lines, collapse = "\n")))
+  # The program reads the value from a file, since the step hides the variable.
+  v <- tempfile("hr-sec-multi-")
+  f <- tempfile("hr-sec-multi-", fileext = ".R")
+  on.exit(unlink(c(v, f)), add = TRUE)
+  writeLines(lines, v)
+  read <- sprintf("paste(readLines('%s'), collapse = '\\n')", gsub("\\\\", "/", v))
+  writeLines(sprintf("testthat::test_that('t', stop(%s))", read), f)
+  step <- hr_step_command("t", c(sec_rscript, "-e", sprintf(
+    "testthat::test_file('%s', reporter = 'check')", gsub("\\\\", "/", f))),
+    parse = "testthat")
+  for (mask in c(FALSE, TRUE)) {
+    hr_options(mask_secrets = mask)
+    info <- sprintf("mask_secrets = %s", mask)
+    r <- step(list(), list())$check
+    expect_identical(nrow(r$failures), 1L, info = info)
+    d <- hr_command_digest(r)
+    for (ln in lines) expect_false(grepl(ln, d, fixed = TRUE), info = info)
+    if (mask) {
+      expect_false(grepl(lines[1], r$failures$message, fixed = TRUE), info = info)
+      expect_match(r$failures$message, "<masked>", fixed = TRUE)
+    }
+  }
+  # The 64 KB cut falls inside the value, so the stored tail starts in it.
+  hr_options(mask_secrets = FALSE)
+  code <- sprintf("cat(%s, '\\n', strrep('f', 65536 - 30), '\\nEND\\n', sep = '')", read)
+  r <- hr_step_command("big", c(sec_rscript, "-e", code))(list(), list())$check
+  expect_true(grepl(lines[3], r$stdout, fixed = TRUE))
+  d <- hr_command_digest(r, max_chars = 70000)
+  for (ln in lines) expect_false(grepl(ln, d, fixed = TRUE))
+  expect_true(endsWith(d, "END"))
+})

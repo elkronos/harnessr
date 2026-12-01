@@ -400,6 +400,10 @@
       "formals": ["model = NULL", "api = NULL", "api_key = NULL", "base_url = NULL", "embedding_model = NULL", "max_retries = NULL", "retry_pause_base = NULL", "timeout = NULL", "extra_body = list()", "headers = NULL"],
       "type": "function"
     },
+    "hr_command_digest": {
+      "formals": ["x", "max_chars = 2000"],
+      "type": "function"
+    },
     "hr_context_fit": {
       "formals": ["pieces", "budget", "policy = hr_context_policy()", "scores = NULL", "trace = NULL", "where = \"context\"", "titles = NULL"],
       "type": "function"
@@ -669,7 +673,7 @@
       "type": "function"
     },
     "hr_step_command": {
-      "formals": ["name", "argv", "parse = c(\"exit\", \"testthat\")", "timeout = 60", "held = FALSE", "wd = NULL"],
+      "formals": ["name", "argv", "parse = c(\"exit\", \"testthat\")", "timeout = 60", "held = FALSE", "wd = NULL", "expect_pass = NULL"],
       "type": "function"
     },
     "hr_sweep": {

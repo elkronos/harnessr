@@ -1,0 +1,33 @@
+✔ | F W  S  OK | Context
+
+⠏ |          0 | sum                                                            
+⠋ | 1        0 | sum                                                            
+✖ | 2    1   1 | sum
+────────────────────────────────────────────────────────────────────────────────
+Failure ('test-sum.R:2:3'): adds up
+1 + 1 (`actual`) not equal to 3 (`expected`).
+
+  `actual`: 2
+`expected`: 3
+
+Error ('test-sum.R:5:3'): stops
+Error in `eval(code, test_env)`: no sum here
+second line
+────────────────────────────────────────────────────────────────────────────────
+
+══ Results ═════════════════════════════════════════════════════════════════════
+── Skipped tests (1) ───────────────────────────────────────────────────────────
+• not today (1): 'test-sum.R:11:3'
+
+── Failed tests ────────────────────────────────────────────────────────────────
+Failure ('test-sum.R:2:3'): adds up
+1 + 1 (`actual`) not equal to 3 (`expected`).
+
+  `actual`: 2
+`expected`: 3
+
+Error ('test-sum.R:5:3'): stops
+Error in `eval(code, test_env)`: no sum here
+second line
+
+[ FAIL 2 | WARN 0 | SKIP 1 | PASS 1 ]

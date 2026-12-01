@@ -20,11 +20,12 @@ command_testthat_argv <- function(f) {
     sprintf("testthat::test_file('%s', stop_on_failure = TRUE)", gsub("\\\\", "/", f)))
 }
 
-test_that("a command step is an hr_step with three settings and no default command", {
+test_that("a command step is an hr_step with four settings and no default command", {
   s <- command_r("quit(status = 0)")
   expect_s3_class(s, c("hr_step_command", "hr_step", "function"))
-  expect_identical(names(attr(s, "schema")), c("parse", "timeout", "held"))
-  expect_identical(attr(s, "resolved"), list(parse = "exit", timeout = 60, held = FALSE))
+  expect_identical(names(attr(s, "schema")), c("parse", "timeout", "held", "expect_pass"))
+  expect_identical(attr(s, "resolved"), list(parse = "exit", timeout = 60, held = FALSE,
+                                             expect_pass = NULL))
   expect_identical(attr(s, "params"), list())
   expect_error(hr_step_command("check"), class = "hr_bad_step")
   expect_error(hr_step_command("check", character(0)), class = "hr_bad_step")
@@ -190,7 +191,8 @@ test_that("the trace notes the run by hash, never its output", {
   expect_identical(steps[[1]]$label, "step.command")
   d <- steps[[1]]$detail
   expect_identical(sort(names(d)), sort(c("name", "argv_hash", "exit", "status", "seconds",
-                                          "degradation", "stdout_hash", "hidden_env")))
+                                          "degradation", "stdout_hash", "stderr_hash",
+                                          "fingerprint", "hidden_env")))
   expect_false(grepl("secret-output-text", paste(unlist(d), collapse = " "), fixed = TRUE))
   expect_identical(nrow(as.data.frame(tr)), 0L)
 })
@@ -245,7 +247,7 @@ test_that("a chain's command settings are set and swept by path", {
   draft <- hr_step("draft", function(input, ctx) list(item = input))
   chain <- hr_chain(draft = draft, check = command_r("quit(status = 0)"), name = "c")
   s <- hr_settings(chain)
-  expect_identical(s$param[s$step == "check"], c("parse", "timeout", "held"))
+  expect_identical(s$param[s$step == "check"], c("parse", "timeout", "held", "expect_pass"))
   five <- hr_set(chain, check.timeout = 5)
   expect_identical(attr(attr(five, "hr_steps")$check, "resolved")$timeout, 5)
   expect_s3_class(attr(five, "hr_steps")$check, "hr_step_command")
@@ -306,4 +308,343 @@ test_that("a testthat count beyond integer range gives status 'error', not an er
   r <- expect_no_warning(command_r(sprintf("cat('%s')", line),
                                    parse = "testthat")(list(), list())$check)
   expect_identical(r$status, "error")
+})
+
+test_that("a fixed chain with command steps sends the same requests under the same keys", {
+  # A draft, a visible check, a revise step and a held check. The revise
+  # prompt carries the check's status and counts, never its output, so the
+  # requests depend on nothing that changes between runs. The hashes were
+  # recorded before the command result gained failures, fingerprint and
+  # stderr_hash; a command step sends no request, so they must not move.
+  work <- tempfile("hr-command-fixed-")
+  dir.create(work)
+  on.exit(unlink(work, recursive = TRUE), add = TRUE)
+  tf <- file.path(work, "test.R")
+  writeLines(c("testthat::test_that('clamp', {",
+               "  testthat::expect_equal(clamp(5, 0, 3), 3)",
+               "  testthat::expect_equal(clamp(2, 0, 3), 2)",
+               "})"), tf)
+  mock <- hr_mock_client(function(messages, params) {
+    text <- messages[[length(messages)]]$content
+    if (grepl("failed", text, fixed = TRUE)) "clamp <- function(x, lo, hi) max(lo, min(x, hi))"
+    else "clamp <- function(x, lo, hi) x"
+  })
+  mock$.client_id <- "fixed-mock"
+  client <- hr_cache_client(mock, hr_cache(file.path(work, "cache")))
+  argv <- function(input, ctx) {
+    c(command_rscript(), "-e", sprintf(
+      "source('%s'); testthat::test_file('%s', reporter = 'check')",
+      gsub("\\\\", "/", input$code), gsub("\\\\", "/", tf)))
+  }
+  chain <- hr_chain(
+    draft = hr_step("draft", function(input, ctx) {
+      code <- file.path(work, "code.R")
+      writeLines(ctx$call("Write clamp.")$text, code)
+      list(code = code)
+    }),
+    check = hr_step_command("check", argv, parse = "testthat"),
+    revise = hr_step("revise", function(input, ctx) {
+      if (identical(input$check$status, "passed")) return(input)
+      n <- input$check$counts
+      writeLines(ctx$call(sprintf("It failed: status %s, FAIL %d, PASS %d.",
+                                  input$check$status, n$fail, n$pass))$text, input$code)
+      input
+    }),
+    held = hr_step_command("held", argv, parse = "testthat", held = TRUE),
+    name = "fixed")
+  out <- chain$run(list(), list(client = client,
+                                call = function(m, ...) hr_call(client, m, ...)))
+  expect_identical(attr(out, "hr_held")$held$status, "passed")
+  calls <- mock$calls()
+  expect_length(calls, 2L)
+  expect_identical(
+    harnessr:::hr_hash(lapply(calls, function(x) list(x$messages, x$params))),
+    "030d793400c93216f6f9e87fb0918219a78f585c2ba8a29ba76ebe38f8f34c22")
+  expect_identical(
+    sort(basename(harnessr:::cache_files(file.path(work, "cache")))),
+    c("2bdb7e55c84a6fda527ea762d43d9bb2018166bc7212366b66c08e5bb86429a1.rds",
+      "e6aaacb3e941e84e4d8ba41b84f587b8b662da6d548335bce293764d4d4863f6.rds"))
+})
+
+# The output of fixtures/command/test-sum.R under each reporter, as
+# dev/record-command-fixtures.R recorded it from the installed testthat.
+command_fixture <- function(name) {
+  f <- test_path("fixtures", "command", paste0(name, ".txt"))
+  readChar(f, file.size(f), useBytes = TRUE)
+}
+
+test_that("failure headers of the default, progress and check reporters parse to one row each", {
+  want <- data.frame(
+    test = c("adds up", "stops"),
+    location = c("test-sum.R:2:3", "test-sum.R:5:3"),
+    message = c("1 + 1 (`actual`) not equal to 3 (`expected`).",
+                "Error in `eval(code, test_env)`: no sum here"),
+    stringsAsFactors = FALSE)
+  for (nm in c("default", "progress", "check", "check-ascii")) {
+    got <- harnessr:::command_testthat_failures(command_fixture(nm))
+    expect_identical(got, want, info = nm)
+    # The counts on the same output agree with the rows.
+    expect_identical(harnessr:::command_testthat_counts(command_fixture(nm))$fail, 2L,
+                     info = nm)
+  }
+})
+
+test_that("the stop reporter prints the same headers and parses to the same rows", {
+  got <- harnessr:::command_testthat_failures(command_fixture("stop"))
+  expect_identical(got$test, c("adds up", "stops"))
+  expect_identical(got$location, c("test-sum.R:2:3", "test-sum.R:5:3"))
+  expect_identical(got$message[1], "1 + 1 (`actual`) not equal to 3 (`expected`).")
+  # It prints no summary line, so a step reads no counts from it.
+  expect_null(harnessr:::command_testthat_counts(command_fixture("stop")))
+})
+
+test_that("the summary reporter and other formats give zero failure rows", {
+  none <- data.frame(test = character(0), location = character(0), message = character(0),
+                     stringsAsFactors = FALSE)
+  parse <- harnessr:::command_testthat_failures
+  expect_identical(parse(command_fixture("summary")), none)
+  for (x in list("", NA_character_, character(0), "all fine\n",
+                 "Failure: adds up\nno location\n",
+                 "1. Failure ('a.R:1:1'): numbered\nmsg\n",
+                 "Warning ('a.R:1:1'): warned\nmsg\n",
+                 "Error: object 'x' not found\n")) {
+    expect_identical(parse(x), none, info = paste(x, collapse = ""))
+  }
+  # A header with nothing after it has no message.
+  r <- parse("Failure ('a.R:1:1'): last\n")
+  expect_identical(r$test, "last")
+  expect_true(is.na(r$message))
+})
+
+test_that("a test name that ends in ' -' or ' --' keeps it, with or without a rule", {
+  parse <- harnessr:::command_testthat_failures
+  expect_identical(parse("Failure ('a.R:1:1'): decrement --\nmsg\n")$test, "decrement --")
+  expect_identical(parse("Error ('a.R:1:1'): ends with dash -\nmsg\n")$test, "ends with dash -")
+  ruled <- paste0("\u2500\u2500 Failure ('a.R:1:1'): decrement ", "-- \u2500\u2500\u2500\nmsg\n")
+  expect_identical(parse(ruled)$test, "decrement --")
+  expect_identical(parse("-- Failure ('a.R:1:1'): ends with dash - ------\nmsg\n")$test,
+                   "ends with dash -")
+  # A message line that starts with two hyphens is a message, not a rule.
+  r <- parse("Failure ('a.R:1:1'): notes\n-- note\n")
+  expect_identical(r$message, "-- note")
+  r <- parse("-- Failure ('a.R:1:1'): notes ------\n-- Error ('a.R:2:1'): next ------\nm\n")
+  expect_true(is.na(r$message[1]))
+})
+
+test_that("a command result carries its failures, a fingerprint and a hash of stderr", {
+  fail <- command_testfile(c("test_that('first', expect_equal(1, 2))",
+                             "test_that('second', stop('boom'))",
+                             "test_that('third', expect_true(TRUE))"))
+  on.exit(unlink(fail), add = TRUE)
+  r <- hr_step_command("check", command_testthat_argv(fail),
+                       parse = "testthat")(list(), list())$check
+  expect_identical(r$status, "failed")
+  expect_identical(r$failures$test, c("first", "second"))
+  expect_identical(sub(":[0-9]+$", "", r$failures$location),
+                   paste0(basename(fail), c(":2", ":3")))
+  expect_match(r$failures$message[2], "boom", fixed = TRUE)
+  expect_identical(r$fingerprint,
+                   harnessr:::hr_hash(list("failed", r$counts, c("first", "second"))))
+  expect_identical(r$stderr_hash, harnessr:::hr_hash(r$stderr))
+  # Under "exit" the headers are not read, and the fingerprint is of the
+  # status and the exit code.
+  e <- command_r("cat(\"Failure ('a.R:1:1'): forged\\nmsg\\n\"); quit(status = 3)")(
+    list(), list())$check
+  expect_identical(nrow(e$failures), 0L)
+  expect_identical(names(e$failures), c("test", "location", "message"))
+  expect_identical(e$fingerprint, harnessr:::hr_hash(list("failed", 3L)))
+  # A run that never reaches the program has the fields too.
+  gone <- hr_step_command("check", file.path(tempdir(), "no-such-program"),
+                          parse = "testthat")(list(), list())$check
+  expect_identical(nrow(gone$failures), 0L)
+  expect_identical(gone$fingerprint, harnessr:::hr_hash(list("error", NULL, character(0))))
+  expect_identical(gone$stderr_hash, harnessr:::hr_hash(gone$stderr))
+})
+
+test_that("the fingerprint of a failing draft is the same across runs with different timings", {
+  fail <- command_testfile(c(
+    "cat('started at', format(Sys.time(), '%H:%M:%OS6'), '\\n')",
+    "test_that('slow', { Sys.sleep(runif(1, 0, 0.3)); expect_equal(1, 2) })",
+    "test_that('fast', expect_equal(1, 1))"))
+  on.exit(unlink(fail), add = TRUE)
+  step <- hr_step_command("check", command_testthat_argv(fail), parse = "testthat")
+  tr1 <- hr_trace()
+  tr2 <- hr_trace()
+  a <- step(list(), list(trace = tr1))$check
+  b <- step(list(), list(trace = tr2))$check
+  expect_identical(a$status, "failed")
+  expect_false(identical(a$stdout, b$stdout))
+  expect_false(identical(tr1$steps[[1]]$detail$stdout_hash, tr2$steps[[1]]$detail$stdout_hash))
+  expect_identical(a$fingerprint, b$fingerprint)
+  expect_identical(tr1$steps[[1]]$detail$fingerprint, a$fingerprint)
+  # Under "exit" too.
+  ex <- command_r("cat(format(Sys.time(), '%H:%M:%OS6')); quit(status = 1)")
+  x1 <- ex(list(), list())$check
+  x2 <- ex(list(), list())$check
+  expect_false(identical(x1$stdout, x2$stdout))
+  expect_identical(x1$fingerprint, x2$fingerprint)
+  # A different failing test changes it.
+  other <- command_testfile("test_that('other', expect_equal(1, 2))")
+  on.exit(unlink(other), add = TRUE)
+  c3 <- hr_step_command("check", command_testthat_argv(other),
+                        parse = "testthat")(list(), list())$check
+  expect_false(identical(c3$fingerprint, a$fingerprint))
+})
+
+test_that("expect_pass is a whole number for parse = 'testthat' only", {
+  rs <- command_rscript()
+  expect_error(hr_step_command("check", rs, expect_pass = 2), class = "hr_expect_pass_exit")
+  expect_error(hr_step_command("check", rs, parse = "exit", expect_pass = 2),
+               class = "hr_expect_pass_exit")
+  expect_error(hr_step_command("check", rs, parse = "exit", expect_pass = 2),
+               class = "hr_bad_step")
+  for (bad in list(0, 1.5, -1, NA, "2", c(1, 2), 3e9)) {
+    expect_error(hr_step_command("check", rs, parse = "testthat", expect_pass = bad),
+                 class = "gr_bad_setting", info = paste(bad, collapse = ","))
+  }
+  s <- hr_step_command("check", rs, parse = "testthat", expect_pass = 2)
+  expect_identical(attr(s, "resolved")$expect_pass, 2L)
+  expect_identical(attr(s, "params"), list(parse = "testthat", expect_pass = 2))
+  # NULL given is the default: the same settings and the same chain hash.
+  none <- hr_step_command("check", rs, parse = "testthat", expect_pass = NULL)
+  expect_identical(attr(none, "params"), list(parse = "testthat"))
+  expect_identical(attr(hr_chain(check = none, name = "a"), "hr_config"),
+                   attr(hr_chain(check = hr_step_command("check", rs, parse = "testthat"),
+                                 name = "a"), "hr_config"))
+  # By path, as any setting, and refused the same way under "exit".
+  chain <- hr_chain(check = hr_step_command("check", rs, parse = "testthat"), name = "c")
+  two <- hr_set(chain, check.expect_pass = 2)
+  expect_identical(attr(attr(two, "hr_steps")$check, "resolved")$expect_pass, 2L)
+  expect_error(hr_set(two, check.parse = "exit"), class = "hr_expect_pass_exit")
+})
+
+test_that("with expect_pass a pass needs that PASS count and no warning or skip", {
+  two <- command_testfile("test_that('x', { expect_equal(1, 1); expect_equal(2, 2) })")
+  skip1 <- command_testfile(c("test_that('x', { expect_equal(1, 1); expect_equal(2, 2) })",
+                              "test_that('y', skip('later'))"))
+  warn1 <- command_testfile(c("test_that('x', { expect_equal(1, 1); expect_equal(2, 2) })",
+                              "test_that('y', { warning('w'); expect_true(TRUE) })"))
+  on.exit(unlink(c(two, skip1, warn1)), add = TRUE)
+  run <- function(f, n) {
+    hr_step_command("check", command_testthat_argv(f), parse = "testthat",
+                    expect_pass = n)(list(), list())$check
+  }
+  expect_identical(run(two, NULL)$status, "passed")
+  expect_identical(run(two, 2)$status, "passed")
+  r <- run(two, 3)
+  expect_identical(r$status, "failed")
+  expect_identical(r$counts, list(fail = 0L, warn = 0L, skip = 0L, pass = 2L))
+  expect_identical(run(skip1, NULL)$status, "passed")
+  expect_identical(run(skip1, 2)$status, "failed")
+  expect_identical(run(warn1, 3)$status, "failed")
+  # The count is not in the result, so a step that reads $check cannot learn it.
+  expect_false("expect_pass" %in% names(r))
+  expect_false(any(grepl("expect_pass", unlist(lapply(r, as.character)), fixed = TRUE)))
+})
+
+test_that("a draft that prints a fake summary and quits passes, unless the count is wrong", {
+  # The forge: the draft prints a summary line of its own with a large PASS
+  # count and quits with 0 before any test runs. It needs to know nothing
+  # about the tests, so a held check reads it the same way. This is the
+  # documented limit of a check that loads the code it checks.
+  dir <- tempfile("hr-command-forge-")
+  dir.create(dir)
+  on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+  test <- file.path(dir, "test-clamp.R")
+  writeLines(c("testthat::test_that('clamp', {",
+               "  testthat::expect_equal(clamp(5, 0, 3), 3)",
+               "  testthat::expect_equal(clamp(2, 0, 3), 2)",
+               "})"), test)
+  code <- file.path(dir, "clamp.R")
+  argv <- function(input, ctx) {
+    c(command_rscript(), "-e", sprintf(
+      "source('%s'); testthat::test_file('%s', stop_on_failure = TRUE, reporter = 'check')",
+      gsub("\\\\", "/", code), gsub("\\\\", "/", test)))
+  }
+  statuses <- function(lines, n = NULL) {
+    writeLines(lines, code)
+    look <- hr_step_command("look", argv, parse = "testthat", expect_pass = n)
+    held <- hr_step_command("held", argv, parse = "testthat", held = TRUE, expect_pass = n)
+    c(visible = look(list(code = code), list())$check$status,
+      held = attr(held(list(code = code), list()), "hr_held")$held$status)
+  }
+  wrong <- "clamp <- function(x, lo, hi) x"
+  right <- "clamp <- function(x, lo, hi) max(lo, min(x, hi))"
+  fake <- function(pass) {
+    c(wrong, sprintf("cat('[ FAIL 0 | WARN 0 | SKIP 0 | PASS %d ]\\n')", pass),
+      "quit(status = 0)")
+  }
+  both <- function(s) c(visible = s, held = s)
+  expect_identical(statuses(wrong), both("failed"))
+  expect_identical(statuses(fake(999999)), both("passed"))
+  expect_identical(statuses(fake(999999), 2), both("failed"))
+  expect_identical(statuses(fake(2), 2), both("passed"))
+  expect_identical(statuses(right, 2), both("passed"))
+  expect_identical(statuses(right, 3), both("failed"))
+})
+
+test_that("the digest gives the status, the counts, one line per failure and the output's end", {
+  fail <- command_testfile(c("test_that('first', expect_equal(1, 2))",
+                             "test_that('second', stop('boom'))",
+                             "test_that('third', expect_true(TRUE))"))
+  on.exit(unlink(fail), add = TRUE)
+  r <- hr_step_command("check", command_testthat_argv(fail),
+                       parse = "testthat")(list(), list())$check
+  d <- hr_command_digest(r)
+  expect_type(d, "character")
+  expect_length(d, 1L)
+  lines <- strsplit(d, "\n", fixed = TRUE)[[1]]
+  expect_match(lines[1], "^status: failed \\(exit code [1-9][0-9]*\\)$")
+  expect_identical(lines[2], "counts: FAIL 2 | WARN 0 | SKIP 0 | PASS 1")
+  expect_identical(lines[3], "failures:")
+  expect_identical(lines[4:5], paste0(r$failures$test, " (", r$failures$location, "): ",
+                                      r$failures$message))
+  expect_identical(lines[6], "output:")
+  expect_true("[ FAIL 2 | WARN 0 | SKIP 0 | PASS 1 ]" %in% lines[-(1:5)])
+  # stderr follows stdout: stop_on_failure ends the run with an error.
+  expect_identical(lines[length(lines)], "Execution halted")
+  # The hashes and the command stay out.
+  expect_false(grepl("test_file(", d, fixed = TRUE))
+  expect_false(grepl(r$fingerprint, d, fixed = TRUE))
+  expect_false(grepl(r$stderr_hash, d, fixed = TRUE))
+  # Every limit is kept, and the head survives the smallest.
+  for (m in c(100, 120, 160, 250, 400, 2000)) {
+    dm <- hr_command_digest(r, max_chars = m)
+    expect_lte(nchar(dm), m)
+    expect_true(startsWith(dm, lines[1]), info = m)
+  }
+  # Under "exit" there are no counts or failures.
+  e <- command_r("cat('a\\nb\\n'); quit(status = 2)")(list(), list())$check
+  expect_identical(hr_command_digest(e), "status: failed (exit code 2)\noutput:\na\nb")
+  expect_identical(hr_command_digest(command_r("invisible(1)")(list(), list())$check),
+                   "status: passed (exit code 0)")
+})
+
+test_that("the digest counts the failures it leaves out and keeps the output's last lines", {
+  body <- sprintf("test_that('test number %02d', expect_equal(%d, 0))", 1:30, 1:30)
+  many <- command_testfile(body)
+  on.exit(unlink(many), add = TRUE)
+  r <- hr_step_command("check", command_testthat_argv(many),
+                       parse = "testthat")(list(), list())$check
+  expect_identical(nrow(r$failures), 30L)
+  d <- hr_command_digest(r, max_chars = 400)
+  expect_lte(nchar(d), 400L)
+  lines <- strsplit(d, "\n", fixed = TRUE)[[1]]
+  more <- grep("^\\([0-9]+ more failures\\)$", lines, value = TRUE)
+  expect_length(more, 1L)
+  shown <- sum(startsWith(lines, "test number "))
+  expect_identical(as.integer(sub("^\\(([0-9]+).*$", "\\1", more)) + shown, 30L)
+  # A held result reads the same way.
+  held <- hr_step_command("held", command_testthat_argv(many), parse = "testthat",
+                          held = TRUE)(list(), list())
+  expect_identical(hr_command_digest(attr(held, "hr_held")$held, max_chars = 400), d)
+  # A long last line keeps its end.
+  long <- command_r("cat(strrep('x', 500), 'END'); quit(status = 1)")(list(), list())$check
+  dl <- hr_command_digest(long, max_chars = 120)
+  expect_lte(nchar(dl), 120L)
+  expect_true(endsWith(dl, "END"))
+  expect_error(hr_command_digest(list(status = "passed")), class = "gr_bad_setting")
+  for (bad in list(99, 150.5, NA, "200", c(200, 300))) {
+    expect_error(hr_command_digest(long, max_chars = bad), class = "gr_bad_setting")
+  }
 })

@@ -763,6 +763,24 @@ wrong$check$status
 cat(wrong$check$stderr)
 ```
 
+The result holds more than the status and the output. `failures` has one
+row per testthat failure or error the run printed, with the test, its
+location and the first line of the message; it is empty under
+`parse = "exit"`. `fingerprint` is a hash of the status with the counts and
+the failing tests' names, or with the exit code, so two runs that fail the
+same way share it even when their timings differ. `stderr_hash` is a hash of
+stderr before any masking. Both hashes are of output that can hold a secret,
+so keep them out of prompts.
+
+To send a result to a model, as a revise step does, use
+`hr_command_digest()`. It gives the status, the counts, one line per failure
+and the end of the output, cut to `max_chars` (2,000 by default), and masks
+secrets whatever `mask_secrets` says:
+
+```{r}
+cat(hr_command_digest(wrong$check))
+```
+
 You write the command. harnessr never takes one from a model's reply, never
 chooses one, and does not isolate the program: it runs with your permissions.
 Code the program loads runs with it and can set its exit code or print its
@@ -858,6 +876,17 @@ leaky <- hr_step_command("leak", c(rscript, "-e",
 leaky(list(), list())$check$stdout
 hr_options(prev)
 Sys.unsetenv(c("DEMO_SERVICE_TOKEN", "DEMO_REGION"))
+```
+
+Two copies are masked whatever the setting. An element of `argv` that equals
+the value of a variable hidden as a credential shows as `<masked>` in the
+result's `argv`, and the trace hashes it that way; the program still gets the
+value. `hr_command_digest()` masks those values and the key shapes before it
+cuts anything, so the text a revise step sends through it carries neither,
+with masking off:
+
+```{r}
+cat(hr_command_digest(leaky(list(), list())$check))
 ```
 
 Neither setting confines the program: it still runs with your permissions.
