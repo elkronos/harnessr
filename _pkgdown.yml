@@ -156,14 +156,15 @@ reference:
   desc: >
     Build a run from steps, run them in order as one arm, derive a chain by
     dropping or replacing a step, list, change and sweep its settings by path,
-    give a step a skill, and check a step's output by running a program. See
-    `vignette("compose")`.
+    give a step a skill, check a step's output by running a program, and turn
+    that program's result into text for a prompt. See `vignette("compose")`.
   contents:
   - hr_step
   - hr_chain
   - hr_settings
   - hr_set
   - hr_step_command
+  - hr_command_digest
   - hr_skill
 
 - subtitle: Modules and the registry

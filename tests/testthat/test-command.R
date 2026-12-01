@@ -558,3 +558,69 @@ test_that("a draft that prints a fake summary and quits passes, unless the count
   expect_identical(statuses(right, 2), both("passed"))
   expect_identical(statuses(right, 3), both("failed"))
 })
+
+test_that("the digest gives the status, the counts, one line per failure and the output's end", {
+  fail <- command_testfile(c("test_that('first', expect_equal(1, 2))",
+                             "test_that('second', stop('boom'))",
+                             "test_that('third', expect_true(TRUE))"))
+  on.exit(unlink(fail), add = TRUE)
+  r <- hr_step_command("check", command_testthat_argv(fail),
+                       parse = "testthat")(list(), list())$check
+  d <- hr_command_digest(r)
+  expect_type(d, "character")
+  expect_length(d, 1L)
+  lines <- strsplit(d, "\n", fixed = TRUE)[[1]]
+  expect_match(lines[1], "^status: failed \\(exit code [1-9][0-9]*\\)$")
+  expect_identical(lines[2], "counts: FAIL 2 | WARN 0 | SKIP 0 | PASS 1")
+  expect_identical(lines[3], "failures:")
+  expect_identical(lines[4:5], paste0(r$failures$test, " (", r$failures$location, "): ",
+                                      r$failures$message))
+  expect_identical(lines[6], "output:")
+  expect_true("[ FAIL 2 | WARN 0 | SKIP 0 | PASS 1 ]" %in% lines[-(1:5)])
+  # stderr follows stdout: stop_on_failure ends the run with an error.
+  expect_identical(lines[length(lines)], "Execution halted")
+  # The hashes and the command stay out.
+  expect_false(grepl("test_file(", d, fixed = TRUE))
+  expect_false(grepl(r$fingerprint, d, fixed = TRUE))
+  expect_false(grepl(r$stderr_hash, d, fixed = TRUE))
+  # Every limit is kept, and the head survives the smallest.
+  for (m in c(100, 120, 160, 250, 400, 2000)) {
+    dm <- hr_command_digest(r, max_chars = m)
+    expect_lte(nchar(dm), m)
+    expect_true(startsWith(dm, lines[1]), info = m)
+  }
+  # Under "exit" there are no counts or failures.
+  e <- command_r("cat('a\\nb\\n'); quit(status = 2)")(list(), list())$check
+  expect_identical(hr_command_digest(e), "status: failed (exit code 2)\noutput:\na\nb")
+  expect_identical(hr_command_digest(command_r("invisible(1)")(list(), list())$check),
+                   "status: passed (exit code 0)")
+})
+
+test_that("the digest counts the failures it leaves out and keeps the output's last lines", {
+  body <- sprintf("test_that('test number %02d', expect_equal(%d, 0))", 1:30, 1:30)
+  many <- command_testfile(body)
+  on.exit(unlink(many), add = TRUE)
+  r <- hr_step_command("check", command_testthat_argv(many),
+                       parse = "testthat")(list(), list())$check
+  expect_identical(nrow(r$failures), 30L)
+  d <- hr_command_digest(r, max_chars = 400)
+  expect_lte(nchar(d), 400L)
+  lines <- strsplit(d, "\n", fixed = TRUE)[[1]]
+  more <- grep("^\\([0-9]+ more failures\\)$", lines, value = TRUE)
+  expect_length(more, 1L)
+  shown <- sum(startsWith(lines, "test number "))
+  expect_identical(as.integer(sub("^\\(([0-9]+).*$", "\\1", more)) + shown, 30L)
+  # A held result reads the same way.
+  held <- hr_step_command("held", command_testthat_argv(many), parse = "testthat",
+                          held = TRUE)(list(), list())
+  expect_identical(hr_command_digest(attr(held, "hr_held")$held, max_chars = 400), d)
+  # A long last line keeps its end.
+  long <- command_r("cat(strrep('x', 500), 'END'); quit(status = 1)")(list(), list())$check
+  dl <- hr_command_digest(long, max_chars = 120)
+  expect_lte(nchar(dl), 120L)
+  expect_true(endsWith(dl, "END"))
+  expect_error(hr_command_digest(list(status = "passed")), class = "gr_bad_setting")
+  for (bad in list(99, 150.5, NA, "200", c(200, 300))) {
+    expect_error(hr_command_digest(long, max_chars = bad), class = "gr_bad_setting")
+  }
+})

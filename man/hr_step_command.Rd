@@ -126,7 +126,9 @@ change it, so two runs that fail the same tests share it.}
 any masking.}
 }
 \code{fingerprint} and \code{stderr_hash} are hashes of output that can hold a
-secret, so keep them out of prompts.
+secret, so keep them out of prompts. To send a result to a model, such as
+in a revise step, use \code{\link[=hr_command_digest]{hr_command_digest()}}: it leaves both out, masks
+secrets whatever \code{mask_secrets} says, and fits a limit you set.
 }
 
 \section{Forging}{
@@ -253,7 +255,8 @@ table(bench$outcome)
 unlink(f)
 }
 \seealso{
-\code{\link[=hr_step]{hr_step()}}, \code{\link[=hr_chain]{hr_chain()}}, \code{\link[=hr_scorer]{hr_scorer()}}
+\code{\link[=hr_command_digest]{hr_command_digest()}} to send a result to a model, \code{\link[=hr_step]{hr_step()}},
+\code{\link[=hr_chain]{hr_chain()}}, \code{\link[=hr_scorer]{hr_scorer()}}
 
 Other harness: 
 \code{\link{gr_arm}()},
@@ -265,6 +268,7 @@ Other harness:
 \code{\link{hr_bench_save}()},
 \code{\link{hr_benchmark}()},
 \code{\link{hr_chain}()},
+\code{\link{hr_command_digest}()},
 \code{\link{hr_contrast}()},
 \code{\link{hr_dialogue_check}()},
 \code{\link{hr_drift_check}()},

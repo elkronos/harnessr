@@ -163,7 +163,9 @@ command_expect_pass <- function(x, p, params) {
 #'     any masking.}
 #' }
 #' `fingerprint` and `stderr_hash` are hashes of output that can hold a
-#' secret, so keep them out of prompts.
+#' secret, so keep them out of prompts. To send a result to a model, such as
+#' in a revise step, use [hr_command_digest()]: it leaves both out, masks
+#' secrets whatever `mask_secrets` says, and fits a limit you set.
 #'
 #' @section Forging:
 #' Both rules read what the program reports, so code the program loads, such
@@ -283,7 +285,8 @@ command_expect_pass <- function(x, p, params) {
 #'   `"testthat"`: `fail`, `warn`, `skip` and `pass`, else `NULL`),
 #'   `failures`, `stdout` and `stderr`, each cut to its last 64 KB,
 #'   `fingerprint` and `stderr_hash` (see "Result").
-#' @seealso [hr_step()], [hr_chain()], [hr_scorer()]
+#' @seealso [hr_command_digest()] to send a result to a model, [hr_step()],
+#'   [hr_chain()], [hr_scorer()]
 #' @family harness
 #' @export
 #' @examples
@@ -680,6 +683,143 @@ command_testthat_failures <- function(text) {
 command_no_failures <- function() {
   data.frame(test = character(0), location = character(0), message = character(0),
              stringsAsFactors = FALSE)
+}
+
+#' A command result as text for a prompt
+#'
+#' `hr_command_digest()` turns the result of a step from [hr_step_command()]
+#' into a short text a revise step can send to a model in place of the raw
+#' output: the status, the testthat counts, one line per failure as
+#' `test (location): message`, then the end of the output cut to fit
+#' `max_chars`.
+#'
+#' The digest masks secrets whatever `hr_options(mask_secrets =)` says: the
+#' values of the variables a command step hides as credentials, of 8
+#' characters or more, and the key shapes [hr_options()] lists are replaced
+#' with `<masked>` before anything is cut, so a cut never leaves part of a
+#' secret behind. When a step kept only the last 64 KB of a stream, the
+#' digest drops that stream's first line, which the cut may have split. The
+#' values are read from the session's environment variables when the digest
+#' is made, so make it in the session that ran the step.
+#'
+#' The digest leaves out the result's `argv`, `fingerprint` and
+#' `stderr_hash`, since a hash of output that held a secret is no
+#' safer in a prompt than the output, and it never holds the step's
+#' `expect_pass`. Lines that do not fit are dropped whole: failures past the
+#' limit are counted in one line, and the output keeps its last lines. Its
+#' content is what the program printed, so a draft under test can write the
+#' failures and output it shows (see "Forging" in [hr_step_command()]).
+#'
+#' @param x A command result: `$check` of a visible step's output, or an
+#'   element of `attr(output, "hr_held")`.
+#' @param max_chars The most characters the digest may hold, a whole number
+#'   of 100 or more.
+#' @return One string of at most `max_chars` characters, its lines joined
+#'   with `"\n"`.
+#' @seealso [hr_step_command()]
+#' @family harness
+#' @export
+#' @examples
+#' rscript <- file.path(R.home("bin"), "Rscript")
+#' check <- hr_step_command("check", c(rscript, "-e",
+#'   "cat(sprintf('quarter %d checked\\n', 1:4), sep = ''); stop('total is 44, not 45')"))
+#' res <- check(list(draft = "x"), list())$check
+#' cat(hr_command_digest(res))
+#'
+#' # A small limit keeps the status and the last lines of the output.
+#' cat(hr_command_digest(res, max_chars = 100))
+hr_command_digest <- function(x, max_chars = 2000) {
+  if (!inherits(x, "hr_command_result")) {
+    gr_abort(paste0("`x` must be a command result, such as `$check` of a step from ",
+                    "hr_step_command()."), class = "gr_bad_setting")
+  }
+  if (!is.numeric(max_chars) || length(max_chars) != 1L || is.na(max_chars) ||
+      max_chars < 100 || max_chars != round(max_chars)) {
+    gr_abort("`max_chars` must be one whole number, 100 or more.", class = "gr_bad_setting")
+  }
+  hidden <- command_hidden_env()
+  secrets <- unname(hidden[attr(hidden, "secret")])
+  clean <- function(t) {
+    t <- as.character(t)
+    t[is.na(t)] <- ""
+    t <- iconv(t, "UTF-8", "UTF-8", sub = "")
+    t[is.na(t)] <- ""
+    mask_secrets(t, values = secrets)$text
+  }
+  status <- sprintf("status: %s", clean(as_chr1(x$status, "unknown")))
+  if (!is.null(x$exit) && length(x$exit) == 1L && !is.na(x$exit)) {
+    status <- sprintf("%s (exit code %d)", status, as.integer(x$exit))
+  }
+  head <- status
+  n <- x$counts
+  if (is.list(n) && all(c("fail", "warn", "skip", "pass") %in% names(n))) {
+    head <- c(head, sprintf("counts: FAIL %s | WARN %s | SKIP %s | PASS %s",
+                            n$fail, n$warn, n$skip, n$pass))
+  }
+  f <- x$failures
+  fail_lines <- character(0)
+  if (is.data.frame(f) && nrow(f) && all(c("test", "location", "message") %in% names(f))) {
+    test <- clean(f$test)
+    loc <- clean(f$location)
+    msg <- clean(f$message)
+    fail_lines <- paste0(test, ifelse(nzchar(loc), paste0(" (", loc, ")"), ""),
+                         ifelse(nzchar(msg), paste0(": ", msg), ""))
+  }
+  used <- function(lines) sum(nchar(lines)) + max(length(lines) - 1L, 0L)
+  out <- head
+  if (used(out) > max_chars) return(substr(out[1], 1L, max_chars))
+  if (length(fail_lines)) {
+    out <- c(out, "failures:")
+    kept <- 0L
+    for (i in seq_along(fail_lines)) {
+      rest <- length(fail_lines) - i
+      more <- if (rest) sprintf("(%d more failures)", rest) else character(0)
+      if (used(c(out, fail_lines[i], more)) > max_chars) break
+      out <- c(out, fail_lines[i])
+      kept <- i
+    }
+    if (kept < length(fail_lines)) {
+      out <- c(out, sprintf("(%d more failures)", length(fail_lines) - kept))
+      if (used(out) > max_chars) out <- out[seq_len(length(out) - 1L)]
+    }
+  }
+  streams <- vapply(list(x$stdout, x$stderr), command_digest_stream, "")
+  output <- paste(streams[nzchar(streams)], collapse = "
+")
+  output <- clean(output)
+  room <- max_chars - used(c(out, "output:")) - 1L
+  if (nzchar(output) && room > 0L) {
+    lines <- strsplit(output, "
+", fixed = TRUE)[[1]]
+    keep <- character(0)
+    for (ln in rev(lines)) {
+      if (used(c(ln, keep)) > room) break
+      keep <- c(ln, keep)
+    }
+    # A last line longer than the room left keeps its end. The output was
+    # masked whole before this cut, so no part of a secret is left to show.
+    if (!length(keep) && room > 3L) {
+      last <- lines[length(lines)]
+      keep <- paste0("...", substring(last, nchar(last) - (room - 3L) + 1L))
+    }
+    if (length(keep) && any(nzchar(keep))) out <- c(out, "output:", keep)
+  }
+  paste(out, collapse = "
+")
+}
+
+#' One stream of a command result for the digest: "" when there is none,
+#' without its first line when the step kept only its last 64 KB (the cut
+#' may have split a secret there, which no mask can then recognise), and
+#' without trailing blank lines.
+#' @noRd
+command_digest_stream <- function(x) {
+  if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(x)) return("")
+  if (nchar(x, type = "bytes") >= .hr_command_output_cap - 3L) {
+    nl <- regexpr("\n", x, fixed = TRUE)
+    x <- if (nl > 0L) substring(x, nl + 1L) else ""
+  }
+  sub("\n+$", "", x)
 }
 
 #' Whether a step is a held command step.
