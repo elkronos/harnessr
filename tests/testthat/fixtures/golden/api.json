@@ -344,6 +344,10 @@
       "formals": ["texts", "labels", "seed_n = c(1, 1)", "batch = 1", "model = c(\"logistic\", \"naive_bayes\")", "seed = 1", "lambda = 1", "min_df = 2", "max_features = 5000"],
       "type": "function"
     },
+    "hr_bench_outputs": {
+      "formals": ["x", "rows = NULL"],
+      "type": "function"
+    },
     "hr_bench_read": {
       "formals": ["x"],
       "type": "function"
@@ -618,6 +622,10 @@
     },
     "hr_restart": {
       "formals": ["conv", "chars = NULL"],
+      "type": "function"
+    },
+    "hr_review_sample": {
+      "formals": ["x", "n", "strata = NULL", "allocation = c(\"proportional\", \"equal\")", "purpose = c(\"estimate\", \"triage\")", "priority = NULL", "overlap = 0", "unit = c(\"item\", \"run\")", "seed"],
       "type": "function"
     },
     "hr_rubric": {
@@ -1205,6 +1213,11 @@
     },
     "print.hr_reference": {
       "class": "hr_reference",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_review_sample": {
+      "class": "hr_review_sample",
       "formals": ["x", "..."],
       "generic": "print"
     },

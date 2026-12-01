@@ -187,6 +187,7 @@ table: \code{\link[=hr_scores_coders]{hr_scores_coders()}}, \code{\link[=hr_scor
 \code{\link[=hr_scores_agreement]{hr_scores_agreement()}}, \code{\link[=hr_scores_judge_labels]{hr_scores_judge_labels()}}
 
 Other judges: 
+\code{\link{hr_bench_outputs}()},
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},
@@ -194,6 +195,7 @@ Other judges:
 \code{\link{hr_judge_validate}()},
 \code{\link{hr_judge_validation_check}()},
 \code{\link{hr_judge_validation_save}()},
+\code{\link{hr_review_sample}()},
 \code{\link{hr_rubric}()},
 \code{\link{hr_rubric_attach}()},
 \code{\link{hr_rubric_save}()},

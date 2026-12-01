@@ -136,12 +136,14 @@ try(hr_judge_config("mock-model", r, mode = "select"))
 \code{\link[=hr_judge]{hr_judge()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_scorer_judge]{hr_scorer_judge()}}
 
 Other judges: 
+\code{\link{hr_bench_outputs}()},
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_ppi}()},
 \code{\link{hr_judge_revalidate}()},
 \code{\link{hr_judge_validate}()},
 \code{\link{hr_judge_validation_check}()},
 \code{\link{hr_judge_validation_save}()},
+\code{\link{hr_review_sample}()},
 \code{\link{hr_rubric}()},
 \code{\link{hr_rubric_attach}()},
 \code{\link{hr_rubric_save}()},
