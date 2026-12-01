@@ -240,6 +240,10 @@
       "formals": ["text", "unit = c(\"paragraph\", \"sentence\")"],
       "type": "function"
     },
+    "gr_review_sheet": {
+      "formals": ["queue", "outputs", "path", "rubric = NULL", "reviewers = 1", "blind = TRUE", "seed = NULL"],
+      "type": "function"
+    },
     "gr_scorer_answer": {
       "formals": [],
       "type": "function"

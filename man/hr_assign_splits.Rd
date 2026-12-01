@@ -116,6 +116,7 @@ items, \code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}.
 Other reference sets: 
 \code{\link{gr_label_sheet}()},
 \code{\link{gr_labels_scores}()},
-\code{\link{gr_read_labels}()}
+\code{\link{gr_read_labels}()},
+\code{\link{gr_review_sheet}()}
 }
 \concept{reference sets}

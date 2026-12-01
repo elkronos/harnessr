@@ -137,6 +137,7 @@ gr_read_labels(path, "qa", items = qa)
 Other reference sets: 
 \code{\link{gr_label_sheet}()},
 \code{\link{gr_labels_scores}()},
+\code{\link{gr_review_sheet}()},
 \code{\link{hr_assign_splits}()}
 }
 \concept{reference sets}
