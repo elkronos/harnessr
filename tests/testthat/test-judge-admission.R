@@ -592,3 +592,18 @@ test_that("a registration in the second of the import does not claim an order", 
   expect_match(why, "their order within that second is not shown", fixed = TRUE)
   expect_false(grepl("not after them", why, fixed = TRUE))
 })
+
+test_that("a ceiling whose kappa is NA leaves the condition not tested", {
+  ids <- sprintf("d%02d", 1:60)
+  allpos <- hr_scores(data.frame(item_id = c(ids, ids), rater_id = rep(c("a", "b"), each = 60),
+                                 value = "pass"))
+  v <- hr_judge_validate(ja_config(), ja_text_labels(), B = 50, seed = 1, ceiling = allpos)
+  expect_true(is.na(v$human_kappa$estimate))
+  a <- hr_judge_admit(v, sens_min = 0.7, spec_min = 0.6, kappa_margin = 0.1,
+                      claim = "replacement")
+  expect_false(a$admitted)
+  expect_identical(a$conditions$result[4], "not tested")
+  expect_match(a$conditions$reason[4], "the human kappa is NA", fixed = TRUE)
+  expect_true(any(grepl("ceiling: not supported (the kappa between the pair",
+                        capture.output(print(a)), fixed = TRUE)))
+})

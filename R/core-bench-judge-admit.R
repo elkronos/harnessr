@@ -575,8 +575,13 @@ admit_ceiling <- function(v, margin) {
   }
   judge_k <- v$kappa$estimate
   human_k <- v$human_kappa$estimate
+  if (is.na(judge_k) || is.na(human_k)) {
+    return(row("not tested", NA, sprintf(paste("the %s kappa is NA (one class only, say),",
+                                               "so the two cannot be compared"),
+                                         if (is.na(human_k)) "human" else "judge")))
+  }
   diff <- judge_k - human_k
-  ok <- !is.na(diff) && diff >= -margin
+  ok <- diff >= -margin
   small <- if (v$n_ceiling < .hr_ceiling_design_items) {
     sprintf("; the ceiling rests on %d items, under the %d the design asks for", v$n_ceiling,
             .hr_ceiling_design_items)
@@ -623,6 +628,8 @@ admit_routes <- function(v) {
     "ceiling: not measured (the record has no `ceiling`)"
   } else if (!identical(v$ceiling_design, "fixed pair")) {
     sprintf("ceiling: not supported (raters rotate over %d items; it needs one fixed pair)", n)
+  } else if (is.null(v$human_kappa) || is.na(v$human_kappa$estimate)) {
+    sprintf("ceiling: not supported (the kappa between the pair on %d items is NA)", n)
   } else if (n < .hr_ceiling_design_items) {
     sprintf("ceiling: supported, one fixed pair on %d items, under the %d the design asks for",
             n, .hr_ceiling_design_items)
