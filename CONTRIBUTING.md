@@ -183,6 +183,8 @@ asked to live in a separate package instead.
 - No vector database and no set of provider SDKs: the built-in HTTP
   client, a backend function and the ellmer adapter are the transports.
 - No unvalidated model judge as the measure of accuracy or faithfulness.
+- No UI framework. A fixed, read-only HTML report, such as
+  gr_audit_report() or hr_trace_html(), is not a UI framework.
 
 ### Labels on pull requests
 

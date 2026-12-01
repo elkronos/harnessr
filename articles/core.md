@@ -577,13 +577,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261201042343.784_c4d19a>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261201051317.959_0c3844>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-12
-#>   time: 0.00 s (requests 48%, local 0%, overhead 52%)
+#>   time: 0.01 s (requests 34%, local 0%, overhead 66%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-12-01T04:23:43.784Z
+#>   started: 2026-12-01T05:13:17.960Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -664,7 +664,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1         0         0       0          0        0.4824         0.5176
+#> 1      0.01         0       0          0         0.344          0.656
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,
@@ -860,6 +860,36 @@ reads “advisory, uncalibrated”, and a signal whose name contains
 function also takes a saved file, or anything else
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
 reads.
+
+### A report of a run
+
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+writes a trace as one HTML file that any browser opens, with no R,
+server or key needed to read it:
+
+``` r
+
+report <- hr_trace_html(small, path = tempfile(fileext = ".html"))
+file.exists(report)
+#> [1] TRUE
+```
+
+The page starts with the run’s id, start time, models and the version
+that recorded it, then the summary, the cost by model, any refusals,
+budget stop and errors, one closed disclosure per request and the events
+table above. The file holds no JavaScript, images or remote resources.
+Key-shaped strings are masked in every report, whatever
+`hr_options("mask_secrets")` says.
+
+By default the report leaves out every prompt, reply and event detail,
+the actor names, and the paths and addresses the run was configured
+with. Errors and refusal reasons are kept as recorded, with those names,
+paths and addresses replaced, and a provider’s error body can quote the
+request: read the errors before you hand the file on. With
+`text = "collapsed"` each prompt and reply sits in a closed disclosure,
+and the file then holds all of them; share it as you would the prompts.
+The function returns the path and opens nothing; open the file with
+`utils::browseURL(report)`.
 
 ## Structured replies
 
