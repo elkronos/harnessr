@@ -56,12 +56,15 @@
 #' before seeing any verdict a model gave.
 #'
 #' With `blind = FALSE` the sheet also shows `arm`, `item` and `run`, and
-#' every other column of `outputs` as `model_<name>`; the draw's columns are
-#' never written. Use it to read through a triage queue, where knowing the
-#' arm helps you find a fault. Labels from such a sheet are not blind, so
-#' `blind = FALSE` is refused for an estimate sample (`purpose =
-#' "estimate"`): those labels exist to validate a judge or correct an
-#' estimate.
+#' the other columns of `outputs` as `model_<name>`. Some columns stay off
+#' the sheet even then: the judge's `verdict`, `judge`, `score`, `correct`
+#' and `outcome`, the `row` and `ledger_id`, the draw's columns, and the
+#' design columns `cluster`, `split`, `strata`, `weight`, `frame_n`,
+#' `screened_n` and `sampled_from`. Use it to read through a triage queue,
+#' where knowing the arm helps you find a fault. Labels from such a sheet
+#' are not blind, so `blind = FALSE` is refused for an estimate sample
+#' (`purpose = "estimate"`): those labels exist to validate a judge or
+#' correct an estimate.
 #'
 #' @section Reviewers and the shared rows:
 #' `reviewers` is a number or the reviewers' ids, as in [gr_label_sheet()].

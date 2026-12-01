@@ -80,11 +80,15 @@ look up. The rows are in an order drawn from \code{seed}. The reviewer grades
 before seeing any verdict a model gave.
 
 With \code{blind = FALSE} the sheet also shows \code{arm}, \code{item} and \code{run}, and
-every other column of \code{outputs} as \verb{model_<name>}; the draw's columns are
-never written. Use it to read through a triage queue, where knowing the
-arm helps you find a fault. Labels from such a sheet are not blind, so
-\code{blind = FALSE} is refused for an estimate sample (\code{purpose = "estimate"}): those labels exist to validate a judge or correct an
-estimate.
+the other columns of \code{outputs} as \verb{model_<name>}. Some columns stay off
+the sheet even then: the judge's \code{verdict}, \code{judge}, \code{score}, \code{correct}
+and \code{outcome}, the \code{row} and \code{ledger_id}, the draw's columns, and the
+design columns \code{cluster}, \code{split}, \code{strata}, \code{weight}, \code{frame_n},
+\code{screened_n} and \code{sampled_from}. Use it to read through a triage queue,
+where knowing the arm helps you find a fault. Labels from such a sheet
+are not blind, so \code{blind = FALSE} is refused for an estimate sample
+(\code{purpose = "estimate"}): those labels exist to validate a judge or
+correct an estimate.
 }
 
 \section{Reviewers and the shared rows}{

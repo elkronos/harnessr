@@ -573,7 +573,10 @@
   column about the draw. The rows are in an order drawn from `seed`,
   which defaults to the queue's `draw_seed` passed through a SHA-256
   digest. `blind = FALSE` adds `arm`, `item`, `run` and the outputs'
-  other columns, and is refused for an estimate sample.
+  other columns as `model_<name>`, but still leaves out the judge's
+  `verdict`, `judge`, `score`, `correct` and `outcome`, the draw's
+  columns and design columns such as `cluster` and `weight`. It is
+  refused for an estimate sample.
 * **Shared rows go to one fixed pair of reviewers.** Rows the queue marks
   `double_labelled` go to the first two reviewers; the others are dealt
   out so each is graded once and the work is about even. Nothing on a
