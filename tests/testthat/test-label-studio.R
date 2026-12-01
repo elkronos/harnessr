@@ -205,6 +205,15 @@ test_that("a rater named by email needs rater_key, and the email is kept nowhere
   }
 })
 
+test_that("the email error names the annotation and the task id as written", {
+  path <- ls_write(list(ls_task("TaskA", ls_ann(by = 1L),
+                                ls_ann(by = list(email = "z.person@example.org")))))
+  on.exit(unlink(path))
+  e <- ls_catch(gr_read_label_studio(path, "grade"), "gr_rater_email")
+  expect_match(conditionMessage(e), "the first is annotation 2 (task TaskA)", fixed = TRUE)
+  expect_false(ls_bytes_hold(e, "z.person"))
+})
+
 test_that("with rater_key, an error about an email rater shows only the HMAC", {
   txt <- readLines(ls_fixture("emails.json"))
   txt <- sub("\"choices\": [\"fail\"]", "\"choices\": [\"fail\", \"pass\"]", txt, fixed = TRUE)

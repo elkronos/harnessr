@@ -187,7 +187,9 @@ gr_read_label_studio <- function(path, from_name, rubric = NULL, rater_key = NUL
       where <- sprintf("Annotation %d (task %s)", n, task_id)
       if (!ls_object(a)) ls_shape(sprintf("%s is not a JSON object.", where))
       rater <- ls_rater(a[["completed_by"]], where)
-      if (identical(rater$kind, "email")) emails <- c(emails, where)
+      if (identical(rater$kind, "email")) {
+        emails <- c(emails, sprintf("annotation %d (task %s)", n, task_id))
+      }
       cancelled <- a[["was_cancelled"]]
       if (is.null(cancelled)) cancelled <- FALSE
       if (!is.logical(cancelled) || length(cancelled) != 1L || is.na(cancelled)) {
@@ -211,7 +213,7 @@ gr_read_label_studio <- function(path, from_name, rubric = NULL, rater_key = NUL
       result <- a[["result"]]
       if (is.null(result)) result <- list()
       if (!is.list(result) || !is.null(names(result))) {
-        ls_shape(sprintf("The `result` of %s is not a list.", tolower(where)))
+        ls_shape(sprintf("%s has a `result` that is not a list.", where))
       }
       mine <- list()
       for (r in result) {
@@ -235,7 +237,7 @@ gr_read_label_studio <- function(path, from_name, rubric = NULL, rater_key = NUL
                            "the first is %s. An email is personal data, so pass",
                            "`rater_key` and the email is replaced by its HMAC-SHA256."),
                      length(emails), if (length(emails) == 1L) "" else "s",
-                     if (length(emails) == 1L) "s" else "", tolower(emails[1])),
+                     if (length(emails) == 1L) "s" else "", emails[1]),
              "gr_rater_email")
   }
   names_seen <- unique(names_seen)
