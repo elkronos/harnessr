@@ -512,3 +512,27 @@ test_that("a rubric refuses a record for another rubric or a changed record", {
   obj$validations <- list(jsonlite::parse_json(as_json(plain, pretty = FALSE)))
   expect_error(hr_rubric_read(harnessr:::canonical_json(obj)), class = "hr_rubric_mismatch")
 })
+
+test_that("the label table test vector in vignette('runs') holds", {
+  # Computed apart from harnessr with sha256sum and with Python's json.dumps
+  # (sort_keys, compact separators) and hashlib.
+  text <- paste0('{"human":[true,false,false,false],"judge":[true,null,false,true],',
+                 '"outcome":["answered","unresolved","answered","answered"]}')
+  sha <- "fe8b3b7640b16bbdda6961daabb16844f1f9eb290a7d818c68334e7b07cf7fff"
+  table <- data.frame(judge = c(TRUE, NA, FALSE, TRUE), human = c(TRUE, FALSE, FALSE, FALSE),
+                      outcome = c("answered", "unresolved", "answered", "answered"),
+                      note = "left out")
+  expect_identical(harnessr:::canonical_json(harnessr:::validation_label_table(table)), text)
+  expect_identical(harnessr:::canonical_sha256(harnessr:::validation_label_table(table)), sha)
+  # A factor column is written as its text.
+  table$outcome <- factor(table$outcome)
+  expect_identical(harnessr:::canonical_sha256(harnessr:::validation_label_table(table)), sha)
+  # The guide states the same vector, read from the source tree or from the
+  # copy a built package installs in doc/.
+  path <- test_path("..", "..", "vignettes", "runs.Rmd")
+  if (!file.exists(path)) path <- system.file("doc", "runs.Rmd", package = "harnessr")
+  skip_if_not(nzchar(path) && file.exists(path), "runs.Rmd is not installed")
+  txt <- paste(readLines(path, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  expect_true(grepl(text, txt, fixed = TRUE))
+  expect_true(grepl(sha, txt, fixed = TRUE))
+})
