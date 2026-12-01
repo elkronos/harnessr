@@ -38,7 +38,8 @@ reference answer. Required for \code{"grade"}.}
 
 \item{orders}{Presentation orders. See \code{\link[=hr_judge_config]{hr_judge_config()}}.}
 
-\item{rubric}{What the judge decides, in words.}
+\item{rubric}{What the judge decides, in words, or an \code{\link[=hr_rubric]{hr_rubric()}} for
+mode \code{"grade"} (see \code{\link[=hr_judge_config]{hr_judge_config()}}).}
 
 \item{schema}{\code{NULL}, or a reply schema with a string \code{verdict} property.}
 

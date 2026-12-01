@@ -844,8 +844,53 @@ never makes the rubric itself "validated".
 A rubric someone sends you is prompt text a stranger wrote. Print it and read
 the criterion, the anchors and the examples before your judge reads them.
 Printing shows all three in full and writes control characters as visible
-escape codes, so a terminal cannot hide part of the text. For now,
-`hr_judge_config()` still takes its rubric as a string.
+escape codes, so a terminal cannot hide part of the text.
+
+A grade-mode judge takes the rubric object in place of a string.
+`hr_judge_config()` renders it as text in a fixed layout, the criterion, then
+the anchors in level order, then the examples, and the judge reads that text
+after `Rubric:`:
+
+```{r}
+graded <- hr_judge_config("mock-judge", rubric, mode = "grade")
+graded
+cat(graded$rubric)
+```
+
+The rubric's levels become the only grades the judge may give, and the reply
+schema asks for one of them. The hash covers the rendered text, the
+`rubric_sha256` and the pass levels. An edited anchor gives a new
+configuration, and so would a harnessr version that renders rubrics another
+way, so `hr_judge_valid()` drops the records made for the old one. A string
+rubric keeps the hash it had before. Select and pairwise verdicts are not
+grades, so those modes refuse a rubric object with `hr_rubric_mode`:
+
+```{r}
+tryCatch(hr_judge_config("mock-judge", rubric, mode = "select"),
+         hr_rubric_mode = conditionMessage)
+```
+
+`hr_scorer_judge()` counts a run as right when the judge's grade is one of
+the pass levels. On the five-point scale, where 5 and 4 pass, a 4 is right
+and a 3 is not:
+
+```{r}
+five <- hr_rubric("How well does the summary keep the source's findings?",
+                  levels = 5:1, scale = "ordinal", pass_levels = c(5, 4))
+five_cfg <- hr_judge_config("mock-judge", five, mode = "grade")
+set.seed(3)
+human5 <- rep(c(TRUE, FALSE), c(60, 60))
+v5 <- hr_judge_validate(five_cfg, data.frame(judge = ifelse(runif(120) < 0.9, human5, !human5),
+                                             human = human5), B = 200)
+grade_with <- function(g) {
+  hr_mock_client(function(messages, params) sprintf('{"verdict": "%s", "reason": "."}', g))
+}
+hr_scorer_judge(five_cfg, v5, grade_with("4"))$fn("q", "A summary.", "The source.")$correct
+hr_scorer_judge(five_cfg, v5, grade_with("3"))$fn("q", "A summary.", "The source.")$correct
+```
+
+With grade labels as text, `hr_judge_validate()` counts every pass level as
+positive in the same way.
 
 ### The rubric test vector
 

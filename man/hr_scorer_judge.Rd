@@ -48,7 +48,9 @@ decisions are not evidence of accuracy.
 \details{
 Each output is graded in the configuration's orders with the label as the
 reference (several accepted answers are listed). A run is right when the
-judgement is answered with the configuration's positive grade. A run the
+judgement is answered with the configuration's positive grade, or with
+one of its rubric's \code{pass_levels} when it was built from an
+\code{\link[=hr_rubric]{hr_rubric()}}. A run the
 judge left unresolved is wrong with outcome \code{"judge_unresolved"}, and one
 it failed on is an \code{"error"} with outcome \code{"judge_failed"}: counting them
 wrong keeps the arm's accuracy from rising on the items the judge could

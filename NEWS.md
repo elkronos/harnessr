@@ -308,8 +308,24 @@
   the criterion, anchors and examples in full, with control characters
   written as visible escape codes, and `as_json()` gives the file's
   text. "Rubrics" in `vignette("evaluate")` shows them, with a test vector
-  computed apart from harnessr. `hr_judge_config()` still takes its rubric
-  as a string.
+  computed apart from harnessr.
+* **`hr_judge_config(rubric =)` takes an `hr_rubric()` in grade mode.**
+  The package renders the rubric as prompt text in a fixed layout (the
+  criterion, the anchors in level order, then the examples), shown in
+  `?hr_judge_config`. The rubric's levels are the allowed grades and the
+  default `verdict` enum; a `schema` of your own is still sent, and a
+  verdict outside the levels makes the judgement `"failed"`.
+  `hr_scorer_judge()` counts a grade in `pass_levels` as right, and
+  `hr_judge_validate()` counts every pass level as positive for text
+  labels and for numeric ones, such as integer grades from `read.csv()`.
+  The configuration hash covers the rendered text, `rubric_sha256` and the
+  pass levels, so an anchor edit or a change to
+  the renderer voids validation records. Select and pairwise judges refuse
+  a rubric object with `hr_rubric_mode`, and `positive` is refused beside
+  one. A string rubric keeps the hash it had, so existing records stay
+  valid. `print()` names the rubric by its id or the first words of its
+  criterion, with its `rubric_sha256`. A rubric read from a file is prompt
+  text someone else wrote: print it and read it before your judge does.
 
 ## Credentials in command steps and stored copies
 
