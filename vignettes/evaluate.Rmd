@@ -764,16 +764,21 @@ one of two purposes.
 An estimate sample (`purpose = "estimate"`, the default) is a stratified
 random draw. Each row carries its `inclusion_prob`, so `hr_judge_ppi()` and
 `hr_ht_estimate()` can weight it. Use only these samples for those two or
-any figure you report. `hr_judge_validate()` does not weight by
-`inclusion_prob` yet, so its sensitivity and specificity hold only for an
-equal-probability sample: one stratum, or proportional allocation.
-Proportional allocation rounds each stratum's size to a whole number, so
-with a small `n` over many strata the probabilities can still differ; the
-print says so when they do. Oversampling a rare verdict with `allocation = "equal"` to reach 50 of each
-class biases them. A triage sample (`purpose = "triage"`) puts the outputs
-you most want a person to see first, by a `priority` you give, such as the
-runs where a judge and an exact match disagree. Its probabilities are `NA`,
-and both estimators refuse `NA`, so a triage sample cannot turn into an
+any figure you report. The plain sensitivity and specificity of
+`hr_judge_validate()` count every labelled item once, so they hold for the
+population only with an equal-probability sample: one stratum, or
+proportional allocation. Proportional allocation rounds each stratum's size
+to a whole number, so with a small `n` over many strata the probabilities
+can still differ; the print says so when they do. Oversampling a rare
+verdict with `allocation = "equal"` to reach 50 of each class biases the
+plain rates. Pass the sample's probabilities as
+`hr_judge_validate(inclusion_prob =)` and the record adds design-weighted
+rates beside them, which admission reads in their place. A triage sample
+(`purpose = "triage"`) puts the outputs you most want a person to see
+first, by a `priority` you give, such as the runs where a judge and an
+exact match disagree. Its probabilities are `NA`. `hr_judge_ppi()` and
+`hr_ht_estimate()` refuse `NA`, and `hr_judge_validate()` refuses it with
+class `hr_judge_triage_sample`, so a triage sample cannot turn into an
 accuracy figure through them.
 
 ```{r}
