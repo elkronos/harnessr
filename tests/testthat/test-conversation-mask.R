@@ -416,3 +416,35 @@ test_that("a refused request does not use up the hold hr_unmask() set", {
   expect_true(isTRUE(hr_say(conv, "Again.")$refused))
   expect_true(isTRUE(conv$turns[[1]]$hold))
 })
+
+test_that("each request step records the turns it carried and those it masked", {
+  cl <- mask_echo()
+  conv <- hr_conversation(cl, system = "Rules.", condense = "mask", budget = 250,
+                          mask_recent = 0, mask_keep = 0.7)
+  hr_add_turn(conv, big_text(), origin = "tool", title = "the build log")
+  hr_say(conv, "Read the log.")
+  hr_add_turn(conv, big_text("Second log"), origin = "tool")
+  hr_say(conv, "And this one?")
+  req <- Filter(function(s) !identical(s$kind, "local"), conv$trace$steps)
+  expect_length(req, 2L)
+  expect_identical(req[[1]]$detail$turns, 0:2)
+  expect_identical(req[[1]]$detail$masked, integer(0))
+  expect_identical(req[[2]]$detail$turns, 0:5)
+  expect_identical(req[[2]]$detail$masked, 1L)
+  expect_identical(req[[2]]$detail$summarised, integer(0))
+  expect_identical(req[[2]]$detail$restart, 0L)
+  # The ids are what the last request sent.
+  expect_identical(req[[2]]$detail$turns, conv$last_sent)
+  # A restart is named by its number, and the turns it carried count as sent.
+  hr_restart(conv)
+  hr_say(conv, "Go on.")
+  last <- Filter(function(s) !identical(s$kind, "local"), conv$trace$steps)[[3]]
+  expect_identical(last$detail$restart, 1L)
+  expect_identical(last$detail$turns, conv$last_sent)
+  # The detail is saved and read back with the trace.
+  f <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(conv$trace, f)
+  back <- Filter(function(s) !identical(s$kind, "local"), hr_trace_read(f)$steps)
+  expect_identical(as.integer(unlist(back[[2]]$detail$masked)), 1L)
+  expect_identical(as.integer(unlist(back[[2]]$detail$turns)), 0:5)
+})

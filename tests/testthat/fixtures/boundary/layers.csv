@@ -288,6 +288,7 @@
 "conv_ledger_turn_ids","core","function"
 "conversation_add","core","function"
 "conversation_drop","core","function"
+"conversation_mark_request","core","function"
 "conversation_model","core","function"
 "conversation_pack","core","function"
 "conversation_turn_index","core","function"

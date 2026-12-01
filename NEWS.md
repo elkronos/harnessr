@@ -127,6 +127,16 @@
   the repository runs it against a real model with your key and writes the
   report to a folder you choose. `vignette("context")` walks through it and
   what each mode costs.
+* **Each request of a conversation records the turns it carried.** The
+  `"conversation.mask"`, `"conversation.unmask"`, `"conversation.summary"`
+  and `"conversation.restart"` steps name the turns each change touched,
+  and a change that comes with a request is recorded after it, so the
+  trace could not say which turns a given request sent. The request step
+  `hr_say()` adds now has a `detail` with `turns`, the ids of the turns it
+  carried; `masked` and `summarised`, those it sent as a stub or inside a
+  summary; and `restart`, the number of the restart in force, 0 for none.
+  `hr_trace_html()` reads it for the conversation section. The messages
+  sent, the request and its cache and replay keys are unchanged.
 * `gr_settings_table()` gains a `"conversation"` stage with the arguments of
   the three functions, the masking settings, the ledger settings, the
   restart settings and the summary settings, each default listed as
