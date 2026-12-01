@@ -559,6 +559,46 @@
   for this. "Human scores" in `vignette("evaluate")` runs the steps
   offline.
 
+## Review sheets
+
+* **`gr_review_sheet()` writes blind sheets for the outputs a review
+  sample chose.** Give it the `hr_review_sample()`, the
+  `hr_bench_outputs()` of its runs and a path. Each reviewer gets a judge
+  sheet with an opaque `item_id`, the question, criterion and reference
+  when the outputs have them, the output as `candidate`, and `verdict`
+  and `note` to fill. `verdict` takes the levels of `rubric`, or pass or
+  fail without one, and the instructions file gives the rubric's text and
+  `rubric_sha256`. A blind sheet carries no arm name, no benchmark item
+  id, run or ledger id, no judge verdict, score or `correct`, and no
+  column about the draw. The rows are in an order drawn from `seed`,
+  which defaults to the queue's `draw_seed` passed through a SHA-256
+  digest. `blind = FALSE` adds `arm`, `item`, `run` and the outputs'
+  other columns as `model_<name>`, but still leaves out the judge's
+  `verdict`, `judge`, `score`, `correct` and `outcome`, the draw's
+  columns and design columns such as `cluster` and `weight`. It is
+  refused for an estimate sample.
+* **Shared rows go to one fixed pair of reviewers.** Rows the queue marks
+  `double_labelled` go to the first two reviewers; the others are dealt
+  out so each is graded once and the work is about even. Nothing on a
+  sheet marks a shared row. A queue with double-labelled rows and one
+  reviewer stops with class `gr_review_overlap`. `reviewers` takes a
+  number or ids, as `gr_label_sheet()` does; unlike there, every review
+  sheet has a `reviewer` column, one reviewer's included. The signature
+  in the development plan gains `seed`.
+* **An assignment file maps each row back to its run.**
+  `<name>_assignment.csv` holds the reviewer, the sheet and the run and
+  draw behind each row. Keep it from the reviewers.
+* **`gr_read_labels(assignment = )` checks the sheets against it.** A row
+  filled by a reviewer it was not assigned to is an error of class
+  `gr_bad_labels`, and an assigned row missing from a sheet warns with
+  class `gr_labels_missing`. Reviewers with different rows read back with
+  no warning, where without `assignment` the read warns that a reviewer
+  lacks the items the others have. The assignment's columns, such as
+  `row`, `arm` and `inclusion_prob`, are joined to the labels.
+  "From a review sample to a corrected estimate" in `vignette("evaluate")`
+  runs the steps offline, from the sample to `hr_judge_validate()` and
+  `hr_judge_ppi()`.
+
 ## Benchmark files
 
 * **`hr_bench_save()` and `hr_bench_read()` keep a benchmark in one file.**

@@ -113,6 +113,7 @@ unlink(c(files, file.path(tempdir(), "graded_instructions.txt")))
 Other reference sets: 
 \code{\link{gr_label_sheet}()},
 \code{\link{gr_read_labels}()},
+\code{\link{gr_review_sheet}()},
 \code{\link{hr_assign_splits}()}
 }
 \concept{reference sets}

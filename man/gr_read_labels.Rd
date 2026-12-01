@@ -10,7 +10,8 @@ gr_read_labels(
   items = NULL,
   fields = NULL,
   rubric = NULL,
-  levels = NULL
+  levels = NULL,
+  assignment = NULL
 )
 }
 \arguments{
@@ -35,6 +36,11 @@ checked".}
 \item{levels}{For \code{kind = "judge"} without a rubric: \code{NULL}, or the
 verdicts allowed, two or more distinct strings (whole numbers are taken
 as strings). \code{NULL} for both keeps pass or fail.}
+
+\item{assignment}{\code{NULL}, or the assignment file \code{\link[=gr_review_sheet]{gr_review_sheet()}}
+wrote beside the sheets (its path, or the \code{assignment} attribute of the
+sheet it returned): which reviewer grades which item. With it, the
+check for missing items follows the assignment; see "What is checked".}
 }
 \value{
 A data frame with one row per sheet row: \code{item_id}, \code{reviewer}
@@ -59,7 +65,10 @@ labelled; and \code{sources}, a data frame with one row per file read:
 such as \code{"2026-12-01T10:00:00Z"}). A sheet given as a data frame has one
 row there, with \code{path} and \code{sha256} \code{NA}. \code{source_rows} gives each
 row's file, as a row number of \code{sources}, named by the row's reviewer
-and item id. With \code{rubric}, the \code{rubric}
+and item id. With \code{assignment}, its columns other than \code{item_id},
+\code{reviewer} and \code{sheet} (the run and draw behind each row, such as
+\code{row}, \code{arm} and \code{inclusion_prob}) are joined by \code{item_id}, after any
+joined from \code{items}. With \code{rubric}, the \code{rubric}
 attribute holds it, and with \code{rubric} or \code{levels}, the \code{levels}
 attribute holds the verdicts allowed. \code{\link[=gr_labels_scores]{gr_labels_scores()}} reads both.
 }
@@ -85,6 +94,12 @@ column it needs.
 \item Every row has an \code{item_id}, and no id appears twice for one reviewer.
 With \code{items}, every id is one of the items', and an item missing from
 the sheets is reported with a warning of class \code{gr_labels_missing}.
+\item With \code{assignment}, every row was assigned to the reviewer who filled it,
+and an assigned item missing from that reviewer's sheet is reported
+with a warning of class \code{gr_labels_missing}. Reviewers given different
+items, as \code{\link[=gr_review_sheet]{gr_review_sheet()}} deals them, then read back with no
+warning, where without \code{assignment} each reviewer is expected to have
+every item.
 \item Yes-or-no columns (\code{answerable}, \code{correct}) hold yes, no, y, n, true,
 false, 1 or 0, in any case. \code{human_decision} holds include or exclude,
 \code{verdict} pass or fail, and \code{preferred} 1, 2 or tie.
@@ -131,12 +146,14 @@ write.csv(sheet, path, row.names = FALSE, na = "")
 gr_read_labels(path, "qa", items = qa)
 }
 \seealso{
-\code{\link[=gr_label_sheet]{gr_label_sheet()}}, \code{\link[=gr_labels_scores]{gr_labels_scores()}}, \code{\link[=gr_calibrate]{gr_calibrate()}},
-\code{\link[=gr_extract_agreement]{gr_extract_agreement()}}, \code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}, \code{\link[=hr_agreement]{hr_agreement()}}
+\code{\link[=gr_label_sheet]{gr_label_sheet()}}, \code{\link[=gr_review_sheet]{gr_review_sheet()}}, \code{\link[=gr_labels_scores]{gr_labels_scores()}},
+\code{\link[=gr_calibrate]{gr_calibrate()}}, \code{\link[=gr_extract_agreement]{gr_extract_agreement()}}, \code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}},
+\code{\link[=hr_agreement]{hr_agreement()}}
 
 Other reference sets: 
 \code{\link{gr_label_sheet}()},
 \code{\link{gr_labels_scores}()},
+\code{\link{gr_review_sheet}()},
 \code{\link{hr_assign_splits}()}
 }
 \concept{reference sets}

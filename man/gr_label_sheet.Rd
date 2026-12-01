@@ -209,6 +209,7 @@ readLines(sub("[.]csv$", "_instructions.txt", path))
 Other reference sets: 
 \code{\link{gr_labels_scores}()},
 \code{\link{gr_read_labels}()},
+\code{\link{gr_review_sheet}()},
 \code{\link{hr_assign_splits}()}
 }
 \concept{reference sets}
