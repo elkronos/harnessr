@@ -83,6 +83,7 @@ reference:
   - hr_trace_save
   - hr_trace_read
   - hr_trace_events
+  - hr_trace_html
   - as_json
   - hr_signal
   - hr_param
