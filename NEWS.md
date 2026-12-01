@@ -837,6 +837,10 @@
   answer's line, the comparison table and a notification show its error.
   The app used to fall back without a word, showing no reason and the raw
   marker for the answer.
+* **The app calls no internal function.** It writes the history download
+  with its own copy of the package's UTF-8 writer, so the file keeps
+  non-ASCII text in a C locale as before. A test fails if any file under
+  `inst/` calls `harnessr:::`, and it runs on the tests workflow.
 
 ## Documentation
 

@@ -120,3 +120,21 @@ test_that("the app takes its wording from gr_answer_notes()", {
   })
   expect_gt(seen, 0L)
 })
+
+test_that("nothing under inst/ calls an internal function with harnessr:::", {
+  # The source tree's inst/ when the tests run from it, as on the tests
+  # workflow; else the installed copies of its folders.
+  src <- testthat::test_path("..", "..", "inst")
+  dirs <- if (dir.exists(src)) src else {
+    d <- system.file(c("shiny", "examples", "extdata"), package = "harnessr")
+    d[nzchar(d)]
+  }
+  files <- list.files(dirs, recursive = TRUE, full.names = TRUE, all.files = TRUE)
+  expect_true(any(basename(files) == "app.R"))
+  hits <- unlist(lapply(files, function(f) {
+    lines <- readLines(f, warn = FALSE)
+    at <- grep("harnessr:::", lines, fixed = TRUE, useBytes = TRUE)
+    if (length(at)) sprintf("%s:%d", basename(f), at)
+  }))
+  expect_identical(hits, NULL, label = paste(hits, collapse = ", "))
+})

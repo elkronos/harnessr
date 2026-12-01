@@ -461,12 +461,7 @@ server <- function(input, output, session) {
         question = e$question, asked_at = e$asked_at, document = e$document,
         answers = e$plain, summary = e$summary,
         trace = jsonlite::fromJSON(e$trace_json, simplifyVector = FALSE)))
-      # The bytes as they are. writeLines() to a path re-encodes to the
-      # session's encoding, so in a C or single-byte locale a question or an
-      # answer with a character that has no place there (a "greater than or
-      # equal" sign, an accented name) was saved as "<U+2265>". The helper is
-      # internal, but this app ships inside the package, as why_partial() says.
-      harnessr:::write_utf8_lines(as.character(jsonlite::toJSON(
+      write_utf8(as.character(jsonlite::toJSON(
         h, pretty = TRUE, auto_unbox = TRUE, null = "null", na = "null", force = TRUE)),
         file)
     })
@@ -478,6 +473,27 @@ server <- function(input, output, session) {
 note_error <- function(a) {
   x <- as.list(a$notes)[["error", exact = TRUE]]
   if (length(x) && !is.na(x[[1]])) as.character(x[[1]]) else NA_character_
+}
+
+# Lines written as UTF-8 bytes, whatever the session's locale. writeLines() to
+# a path re-encodes to the session's encoding, so in a C or single-byte locale
+# a question or an answer with a character that has no place there (a "greater
+# than or equal" sign, an accented name) was saved as "<U+2265>". This does
+# what the package's own writer does: valid UTF-8 is labelled as UTF-8 (not
+# converted, as enc2utf8() would try), then written byte for byte through a
+# binary connection.
+write_utf8 <- function(lines, path) {
+  lines <- as.character(lines)
+  need <- !is.na(lines) & Encoding(lines) != "UTF-8" & validUTF8(lines)
+  if (any(need)) {
+    tmp <- lines[need]
+    Encoding(tmp) <- "UTF-8"
+    lines[need] <- tmp
+  }
+  con <- file(path, open = "wb")
+  on.exit(close(con), add = TRUE)
+  writeLines(lines, con, useBytes = TRUE)
+  invisible(path)
 }
 
 # The notes print() shows beside an answer, from gr_answer_notes(), as
