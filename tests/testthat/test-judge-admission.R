@@ -106,3 +106,102 @@ test_that("NA inclusion probabilities, as a triage sample has, are refused", {
   expect_error(hr_judge_validate(cfg, ja_labels(), B = 0, inclusion_prob = rep("a", 120)),
                class = "gr_bad_setting")
 })
+
+# The labels as grade text, and people's scores on `n` double-labelled items:
+# `a` and `b` score every item (a fixed pair) unless `third` takes the second
+# score on the items it names. `b` differs from `a` on the items in `off`.
+ja_text_labels <- function() {
+  lab <- ja_labels()
+  lab$judge <- ifelse(lab$judge, "pass", "fail")
+  lab$human <- ifelse(lab$human, "pass", "fail")
+  lab
+}
+
+ja_ceiling <- function(n = 60, off = c(2, 9, 33), third = integer(0), scale = c("pass", "fail")) {
+  ids <- sprintf("d%02d", seq_len(n))
+  truth <- rep(c("pass", "fail"), length.out = n)
+  other <- truth
+  off <- off[off <= n]
+  other[off] <- ifelse(truth[off] == "pass", "fail", "pass")
+  second <- ifelse(seq_len(n) %in% third, "c", "b")
+  hr_scores(data.frame(item_id = c(ids, ids, "single"), rater_id = c(rep("a", n), second, "a"),
+                       value = c(truth, other, "pass")), scale = scale)
+}
+
+test_that("a fixed pair gives the human kappa on the same binary collapse", {
+  ja_fixed_time()
+  cfg <- ja_config()
+  lab <- ja_text_labels()
+  v0 <- hr_judge_validate(cfg, lab, B = 200, seed = 7)
+  v <- hr_judge_validate(cfg, lab, B = 200, seed = 7, ceiling = ja_ceiling())
+  expect_identical(v$ceiling_design, "fixed pair")
+  expect_identical(v$n_ceiling, 60L)
+  expect_identical(v$ceiling_raters, c("a", "b"))
+  expect_null(v$human_alpha)
+  # Cohen's kappa by hand: 57 of 60 agree; each rater has 30 or so passes.
+  s <- ja_ceiling()
+  a <- s$value[s$rater_id == "a" & s$item_id != "single"] == "pass"
+  b <- s$value[s$rater_id == "b"] == "pass"
+  po <- mean(a == b)
+  pe <- mean(a) * mean(b) + mean(!a) * mean(!b)
+  expect_equal(v$human_kappa$estimate, (po - pe) / (1 - pe))
+  expect_true(v$human_kappa$lower < v$human_kappa$estimate)
+  # The judge's own figures do not move, nor does the session hash.
+  expect_identical(v$kappa, v0$kappa)
+  expect_identical(v$hash, v0$hash)
+  out <- capture.output(print(v))
+  expect_true(any(grepl("human ceiling: kappa", out, fixed = TRUE)))
+  expect_false(any(grepl("flag:", out, fixed = TRUE)))
+  # The file keeps the ceiling.
+  back <- hr_judge_validation_read(unclass(as_json(v, pretty = FALSE)))
+  for (f in c("ceiling_design", "n_ceiling", "ceiling_raters")) {
+    expect_identical(back[[f]], v[[f]], info = f)
+  }
+  expect_equal(back$human_kappa, v$human_kappa)
+  expect_true(hr_judge_valid(back, cfg))
+})
+
+test_that("rotating raters give a labelled alpha and leave the ceiling untested", {
+  cfg <- ja_config()
+  v <- hr_judge_validate(cfg, ja_text_labels(), B = 200, seed = 7,
+                         ceiling = ja_ceiling(third = 31:60))
+  expect_identical(v$ceiling_design, "rotating")
+  expect_identical(v$ceiling_raters, c("a", "b", "c"))
+  expect_null(v$human_kappa)
+  expect_true(is.finite(v$human_alpha$estimate))
+  out <- capture.output(print(v))
+  expect_true(any(grepl("human ceiling: not tested", out, fixed = TRUE)))
+  expect_true(any(grepl("Krippendorff's alpha (not kappa)", out, fixed = TRUE)))
+  back <- hr_judge_validation_read(unclass(as_json(v, pretty = FALSE)))
+  expect_equal(back$human_alpha, v$human_alpha)
+  expect_null(back$human_kappa)
+})
+
+test_that("a ceiling under 50 items is flagged with its width and under 30 refused", {
+  cfg <- ja_config()
+  v <- hr_judge_validate(cfg, ja_text_labels(), B = 200, seed = 7,
+                         ceiling = ja_ceiling(n = 40))
+  out <- capture.output(print(v))
+  width <- v$human_kappa$upper - v$human_kappa$lower
+  flag <- sprintf(paste("flag: 40 items is under the 50 the ceiling design asks for;",
+                        "the interval is %.3f wide"), width)
+  expect_true(any(grepl(flag, out, fixed = TRUE)))
+  expect_error(hr_judge_validate(cfg, ja_text_labels(), B = 0, ceiling = ja_ceiling(n = 29)),
+               class = "hr_judge_ceiling_too_small")
+  expect_silent(hr_judge_validate(cfg, ja_text_labels(), B = 0, ceiling = ja_ceiling(n = 30)))
+})
+
+test_that("a ceiling must be scores on the scale and rubric of the labels", {
+  cfg <- ja_config()
+  expect_error(hr_judge_validate(cfg, ja_text_labels(), B = 0, ceiling = data.frame(x = 1)),
+               class = "gr_bad_setting")
+  # Logical labels count TRUE as positive, and no pass/fail score is TRUE.
+  expect_error(hr_judge_validate(cfg, ja_labels(), B = 0, ceiling = ja_ceiling()),
+               class = "gr_bad_setting")
+  r <- hr_rubric("Does the response give the reference's answer?")
+  rc <- hr_judge_config("mock-model", r, mode = "grade")
+  expect_error(hr_judge_validate(rc, ja_text_labels(), B = 0, ceiling = ja_ceiling()),
+               class = "hr_scores_rubric_mismatch")
+  v <- hr_judge_validate(rc, ja_text_labels(), B = 0, ceiling = ja_ceiling(scale = r))
+  expect_identical(v$ceiling_design, "fixed pair")
+})

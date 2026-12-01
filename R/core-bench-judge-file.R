@@ -27,13 +27,16 @@
                            "sens_halfwidth", "swap_inconsistency", "agreement", "conf",
                            "validated_at", "hash", "B", "seed", "n_pos_min", "n_neg_min",
                            "positive", "labels_sha256", "task", "sensitivity_weighted",
-                           "specificity_weighted")
+                           "specificity_weighted", "ceiling_design", "n_ceiling",
+                           "ceiling_raters", "human_kappa", "human_alpha")
 
 #' Fields a file holds only when the record has them: a record made with
 #' hr_judge_validate()'s defaults has none of them, so its file is the one
 #' harnessr wrote before they existed.
 #' @noRd
-.hr_validation_optional <- c("task", "sensitivity_weighted", "specificity_weighted")
+.hr_validation_optional <- c("task", "sensitivity_weighted", "specificity_weighted",
+                             "ceiling_design", "n_ceiling", "ceiling_raters", "human_kappa",
+                             "human_alpha")
 
 #' Fields a file may hold as `null`: a record made before they were stored.
 #' `task` may also be left out.
@@ -50,7 +53,9 @@
   swap_inconsistency = c("x", "n", "estimate", "lower", "upper"),
   agreement = c("kappa", "lower", "upper", "n", "paradox_flag"),
   sensitivity_weighted = c("estimate", "lower", "upper", "n"),
-  specificity_weighted = c("estimate", "lower", "upper", "n"))
+  specificity_weighted = c("estimate", "lower", "upper", "n"),
+  human_kappa = c("estimate", "lower", "upper"),
+  human_alpha = c("estimate", "lower", "upper"))
 
 #' Save a judge validation record as a file, and read one back
 #'
@@ -76,7 +81,9 @@
 #' array), `labels_sha256` and, when given, `task`. A missing value is
 #' `null`. A record made with more than the defaults also holds the fields
 #' those arguments add, each as an object or a value, and only then:
-#' `sensitivity_weighted` and `specificity_weighted`.
+#' `sensitivity_weighted` and `specificity_weighted`; `ceiling_design`,
+#' `n_ceiling`, `ceiling_raters` (an array) and `human_kappa` or
+#' `human_alpha`.
 #'
 #' `record_sha256` is the SHA-256 of the canonical JSON of the whole object
 #' without `record_sha256` and `harnessr`. The reader computes it again and
@@ -279,9 +286,12 @@ validation_body <- function(x) {
     positive = if (is.null(x$positive)) NULL else I(unname(as.vector(x$positive))),
     labels_sha256 = x$labels_sha256)
   if (!is.null(x$task)) body$task <- x$task
-  for (f in c("sensitivity_weighted", "specificity_weighted")) {
+  for (f in c("sensitivity_weighted", "specificity_weighted", "human_kappa", "human_alpha")) {
     if (!is.null(x[[f]])) body[[f]] <- validation_interval_out(x[[f]], .hr_validation_intervals[[f]])
   }
+  if (!is.null(x$ceiling_design)) body$ceiling_design <- x$ceiling_design
+  if (!is.null(x$n_ceiling)) body$n_ceiling <- int(x$n_ceiling)
+  if (!is.null(x$ceiling_raters)) body$ceiling_raters <- I(as.character(x$ceiling_raters))
   if (!is.null(x$extra)) body$extra <- x$extra
   body
 }
@@ -428,6 +438,26 @@ validation_from_file <- function(obj) {
   if (!is.null(task)) rec$task <- task
   for (f in c("sensitivity_weighted", "specificity_weighted")) {
     if (!is.null(obj[[f]])) rec[[f]] <- frame(f)
+  }
+  if (!is.null(obj$ceiling_design)) {
+    rec$ceiling_design <- str1("ceiling_design")
+    if (!rec$ceiling_design %in% c("fixed pair", "rotating")) {
+      bad("`ceiling_design` must be \"fixed pair\" or \"rotating\".")
+    }
+    rec$n_ceiling <- num1("n_ceiling", whole = TRUE)
+    cr <- obj$ceiling_raters
+    if (!is.list(cr) || !is.null(names(cr)) || !length(cr) ||
+        !all(vapply(cr, function(el) is.character(el) && length(el) == 1L, logical(1)))) {
+      bad("`ceiling_raters` must be an array of strings.")
+    }
+    rec$ceiling_raters <- vapply(cr, identity, character(1))
+    f <- if (rec$ceiling_design == "fixed pair") "human_kappa" else "human_alpha"
+    if (is.null(obj[[f]])) bad(sprintf("A %s ceiling needs `%s`.", rec$ceiling_design, f))
+    rec[[f]] <- frame(f)
+  }
+  odd <- intersect(c("n_ceiling", "ceiling_raters", "human_kappa", "human_alpha"), names(obj))
+  if (is.null(obj$ceiling_design) && length(odd)) {
+    bad(sprintf("%s need `ceiling_design`.", paste0("`", odd, "`", collapse = ", ")))
   }
   rec$origin <- "file"
   rec$hash <- str1("hash")

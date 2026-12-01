@@ -55,7 +55,9 @@ configuration; the counts \code{n}, \code{n_pos}, \code{n_neg}, \code{n_unresolv
 array), \code{labels_sha256} and, when given, \code{task}. A missing value is
 \code{null}. A record made with more than the defaults also holds the fields
 those arguments add, each as an object or a value, and only then:
-\code{sensitivity_weighted} and \code{specificity_weighted}.
+\code{sensitivity_weighted} and \code{specificity_weighted}; \code{ceiling_design},
+\code{n_ceiling}, \code{ceiling_raters} (an array) and \code{human_kappa} or
+\code{human_alpha}.
 
 \code{record_sha256} is the SHA-256 of the canonical JSON of the whole object
 without \code{record_sha256} and \code{harnessr}. The reader computes it again and

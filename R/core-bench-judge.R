@@ -739,6 +739,33 @@ print.hr_judgement <- function(x, ...) {
 #' show how a judge does on hard items, but they cannot be weighted to the
 #' population.
 #'
+#' @section Human ceiling:
+#' A claim that a judge can stand in for people needs to know how well people
+#' agree with each other, the ceiling a judge is compared with. `ceiling`
+#' holds people's scores; the items two or more raters scored are the
+#' double-labelled subset, and items one rater scored are ignored. Each score
+#' is collapsed to positive or negative as `labels` is (one of `positive`, or
+#' of the rubric's pass levels), so the ceiling and the judge's kappa are on
+#' one binary scale.
+#'
+#' - When one fixed pair of raters scored every double-labelled item, the
+#'   record gains `human_kappa`, Cohen's kappa between the two with a
+#'   bootstrap interval under `B`, `conf` and `seed`, from [hr_agreement()].
+#' - When the raters rotate (a different pair on some items, or three or more
+#'   on one), no kappa between one pair exists. The record gains
+#'   `human_alpha`, Krippendorff's alpha among all of them, and the print
+#'   labels it as alpha and says the ceiling is not tested.
+#'
+#' Either way the record gains `ceiling_design` (`"fixed pair"` or
+#' `"rotating"`), `n_ceiling` (double-labelled items) and `ceiling_raters`
+#' (the pair, or every rater of the subset, in the order they first appear).
+#' Fewer than 30 double-labelled items are refused with an error of class
+#' `hr_judge_ceiling_too_small`. Under 50, the size the ceiling design asks
+#' for, the print flags the ceiling and shows the width of its interval:
+#' about plus or minus 0.2 even at 50. With a rubric configuration the scores
+#' must carry the same `rubric_sha256`, or the call stops with
+#' `hr_scores_rubric_mismatch`.
+#'
 #' @param judge_config An [hr_judge_config()].
 #' @param labels A data frame with one row per item and the columns
 #' \describe{
@@ -779,6 +806,9 @@ print.hr_judgement <- function(x, ...) {
 #' @param inclusion_prob Optional. The inclusion probability of each row of
 #'   `labels`, in (0, 1], as [hr_review_sample()] draws them. See "Weighted
 #'   samples".
+#' @param ceiling Optional. An [hr_scores()] table of people's scores that
+#'   holds the double-labelled items, on the scale of `labels`. See "Human
+#'   ceiling".
 #' @param validation An `hr_judge_validation`.
 #' @param x An `hr_judge_validation`.
 #' @param ... Ignored.
@@ -794,8 +824,10 @@ print.hr_judgement <- function(x, ...) {
 #'   the default is resolved), `labels_sha256` (the SHA-256 of the label
 #'   table, see "Label table"), `task` when given, `sensitivity_weighted`
 #'   and `specificity_weighted` when the inclusion probabilities vary (one-row
-#'   data frames: `estimate`, `lower`, `upper` and `n`), `origin`
-#'   (`"session"`) and `hash`. `hash` covers the fields from `config_hash` to
+#'   data frames: `estimate`, `lower`, `upper` and `n`), with `ceiling`
+#'   `ceiling_design`, `n_ceiling`, `ceiling_raters` and `human_kappa` or
+#'   `human_alpha` (one-row data frames: `estimate`, `lower` and `upper`),
+#'   `origin` (`"session"`) and `hash`. `hash` covers the fields from `config_hash` to
 #'   `validated_at`, as it did before the fields after `validated_at` were
 #'   added. `hr_judge_valid()` returns `TRUE` or `FALSE`.
 #' @references
@@ -826,7 +858,7 @@ print.hr_judgement <- function(x, ...) {
 #' hr_judge_valid(v, cfg2)
 hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 50,
                               positive = NULL, B = 2000, conf = 0.95, seed = 1, task = NULL,
-                              inclusion_prob = NULL) {
+                              inclusion_prob = NULL, ceiling = NULL) {
   check_judge_config(judge_config)
   if (!is.null(task) && (!is.character(task) || length(task) != 1L || is.na(task) ||
                          !nzchar(trimws(task)))) {
@@ -847,7 +879,9 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
                 n_neg_min = as.integer(n_neg_min), positive = stats$positive,
                 labels_sha256 = stats$labels_sha256))
   if (!is.null(task)) rec$task <- task
-  rec <- c(rec, validation_weighted(inclusion_prob, stats, B = B, conf = conf, seed = seed))
+  rec <- c(rec, validation_weighted(inclusion_prob, stats, B = B, conf = conf, seed = seed),
+           validation_ceiling(ceiling, stats$positive, judge_config, B = B, conf = conf,
+                              seed = seed))
   rec$origin <- "session"
   rec$hash <- validation_hash(rec)
   structure(rec, class = "hr_judge_validation")
@@ -1070,6 +1104,83 @@ validation_check_pi <- function(inclusion_prob, labels) {
   invisible(NULL)
 }
 
+#' The fewest double-labelled items a human ceiling is measured on, and the
+#' number the ceiling design asks for. Below 30 an agreement coefficient is
+#' too unstable to compare with (as for alpha, core-stats-alpha.R); at 50
+#' the kappa interval is still about plus or minus 0.2.
+#' @noRd
+.hr_ceiling_min_items <- 30L
+#' @noRd
+.hr_ceiling_design_items <- 50L
+
+#' The human ceiling of a validation: agreement between people on the
+#' double-labelled items of `ceiling`, on the binary collapse the validation
+#' uses (a score is positive when it is one of `positive`). One fixed pair of
+#' raters gives Cohen's kappa; raters that rotate over the items give
+#' Krippendorff's alpha, and no kappa.
+#' @noRd
+validation_ceiling <- function(ceiling, positive, judge_config, B, conf, seed) {
+  if (is.null(ceiling)) return(list())
+  if (!inherits(ceiling, "hr_scores")) {
+    gr_abort(paste("`ceiling` must be an hr_scores() table holding the double-labelled",
+                   "items, or NULL."), class = "gr_bad_setting")
+  }
+  scores_check_table(ceiling)
+  cfg_sha <- judge_config[["rubric_sha256", exact = TRUE]]
+  sc_sha <- attr(ceiling, "rubric_sha256", exact = TRUE)
+  if (!is.null(cfg_sha) && !identical(sc_sha, cfg_sha)) {
+    gr_abort(sprintf(paste("The judge grades against a rubric (rubric_sha256 %s), but the",
+                           "`ceiling` scores were %s. Read them with hr_scores(scale = rubric)",
+                           "using the same rubric."), substr(cfg_sha, 1, 12),
+                     if (is.null(sc_sha)) "not checked against one" else
+                       sprintf("given on another (%s)", substr(sc_sha, 1, 12))),
+             class = c("hr_scores_rubric_mismatch", "gr_bad_setting"))
+  }
+  items <- unique(ceiling$item_id)
+  raters_of <- split(ceiling$rater_id, factor(ceiling$item_id, levels = items))
+  double <- items[lengths(raters_of) >= 2L]
+  n_c <- length(double)
+  if (n_c < .hr_ceiling_min_items) {
+    gr_abort(sprintf(paste0("`ceiling` holds %d item(s) scored by two or more raters. The human ",
+                            "ceiling needs at least %d, and the design asks for %d: fewer ",
+                            "leave the agreement between people too uncertain to compare a ",
+                            "judge with."), n_c, .hr_ceiling_min_items,
+                     .hr_ceiling_design_items),
+             class = c("hr_judge_ceiling_too_small", "gr_bad_setting"))
+  }
+  in_double <- ceiling$item_id %in% double
+  pos <- as.character(ceiling$value[in_double]) %in% as.character(positive)
+  if (!any(pos)) {
+    gr_abort(sprintf(paste("No double-labelled score in `ceiling` is one of the positive values",
+                           "the validation uses (%s). Give the ceiling on the scale of",
+                           "`labels`."),
+                     paste(encodeString(as.character(positive), quote = "\""), collapse = ", ")),
+             class = "gr_bad_setting")
+  }
+  sets <- vapply(raters_of[double], function(r) paste(sort(r), collapse = "\r"), character(1))
+  pairs <- all(lengths(raters_of[double]) == 2L) && length(unique(sets)) == 1L
+  cls <- factor(ifelse(pos, "positive", "negative"), levels = c("positive", "negative"))
+  ids <- ceiling$item_id[in_double]
+  who <- ceiling$rater_id[in_double]
+  raters <- unique(who)
+  pick <- function(ag, stat) {
+    r <- ag$stats[ag$stats$statistic == stat, ]
+    data.frame(estimate = r$estimate, lower = r$lower, upper = r$upper)
+  }
+  if (pairs) {
+    x <- cls[who == raters[1]][match(double, ids[who == raters[1]])]
+    y <- cls[who == raters[2]][match(double, ids[who == raters[2]])]
+    ag <- hr_agreement(x, y, B = B, conf = conf, seed = seed)
+    return(list(ceiling_design = "fixed pair", n_ceiling = as.integer(n_c),
+                ceiling_raters = raters, human_kappa = pick(ag, "kappa")))
+  }
+  m <- matrix(NA_character_, nrow = n_c, ncol = length(raters))
+  m[cbind(match(ids, double), match(who, raters))] <- as.character(cls)
+  ag <- hr_agreement(coders = m, B = B, conf = conf, seed = seed)
+  list(ceiling_design = "rotating", n_ceiling = as.integer(n_c), ceiling_raters = raters,
+       human_alpha = pick(ag, "Krippendorff's alpha"))
+}
+
 #' The design-weighted sensitivity and specificity, as ratios of
 #' Horvitz-Thompson totals, when the inclusion probabilities vary over the
 #' labelled rows. With `NULL` or constant probabilities every item has the
@@ -1169,6 +1280,7 @@ print.hr_judge_validation <- function(x, ...) {
     cat(sprintf("    sensitivity, weighted ratio: %s\n", fw(x$sensitivity_weighted)))
     cat(sprintf("    specificity, weighted ratio: %s\n", fw(x$specificity_weighted)))
   }
+  if (!is.null(x$n_ceiling)) cat(validation_ceiling_text(x), sep = "\n")
   if (is.na(x$swap_inconsistency$n)) {
     cat("  swap inconsistency: not measured (one order)\n")
   } else {
@@ -1179,6 +1291,30 @@ print.hr_judge_validation <- function(x, ...) {
     cat("  note: prevalence or bias is extreme; read kappa with the table (see $agreement)\n")
   }
   invisible(x)
+}
+
+#' The print lines of a validation's human ceiling.
+#' @noRd
+validation_ceiling_text <- function(x) {
+  f <- function(r) sprintf("%.3f [%.3f, %.3f]", r$estimate, r$lower, r$upper)
+  raters <- paste(rubric_show(as.character(x$ceiling_raters)), collapse = ", ")
+  r <- x$human_kappa %||% x$human_alpha
+  out <- if (identical(x$ceiling_design, "fixed pair")) {
+    sprintf("  human ceiling: kappa %s between %s, %d double-labelled items", f(r), raters,
+            x$n_ceiling)
+  } else {
+    c(sprintf(paste("  human ceiling: not tested. Raters rotate over the %d double-labelled",
+                    "items, so no kappa between one pair is computed."), x$n_ceiling),
+      sprintf("    Krippendorff's alpha (not kappa) among %s: %s", raters, f(r)))
+  }
+  if (x$n_ceiling < .hr_ceiling_design_items) {
+    width <- if (is.na(r$lower)) "not computed (B = 0)" else
+      sprintf("%.3f wide (plus or minus %.3f)", r$upper - r$lower, (r$upper - r$lower) / 2)
+    out <- c(out, sprintf(paste("    flag: %d items is under the %d the ceiling design asks",
+                                "for; the interval is %s."), x$n_ceiling,
+                          .hr_ceiling_design_items, width))
+  }
+  out
 }
 
 #' Score benchmark runs with a validated judge

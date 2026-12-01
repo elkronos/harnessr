@@ -16,7 +16,8 @@ hr_judge_validate(
   conf = 0.95,
   seed = 1,
   task = NULL,
-  inclusion_prob = NULL
+  inclusion_prob = NULL,
+  ceiling = NULL
 )
 
 hr_judge_valid(validation, judge_config)
@@ -73,6 +74,10 @@ it with anything: a record made on one task is accepted on another.}
 \code{labels}, in (0, 1], as \code{\link[=hr_review_sample]{hr_review_sample()}} draws them. See "Weighted
 samples".}
 
+\item{ceiling}{Optional. An \code{\link[=hr_scores]{hr_scores()}} table of people's scores that
+holds the double-labelled items, on the scale of \code{labels}. See "Human
+ceiling".}
+
 \item{validation}{An \code{hr_judge_validation}.}
 
 \item{x}{An \code{hr_judge_validation}.}
@@ -92,8 +97,10 @@ object), \code{conf}, \code{validated_at} (UTC), \code{B}, \code{seed}, \code{n_
 the default is resolved), \code{labels_sha256} (the SHA-256 of the label
 table, see "Label table"), \code{task} when given, \code{sensitivity_weighted}
 and \code{specificity_weighted} when the inclusion probabilities vary (one-row
-data frames: \code{estimate}, \code{lower}, \code{upper} and \code{n}), \code{origin}
-(\code{"session"}) and \code{hash}. \code{hash} covers the fields from \code{config_hash} to
+data frames: \code{estimate}, \code{lower}, \code{upper} and \code{n}), with \code{ceiling}
+\code{ceiling_design}, \code{n_ceiling}, \code{ceiling_raters} and \code{human_kappa} or
+\code{human_alpha} (one-row data frames: \code{estimate}, \code{lower} and \code{upper}),
+\code{origin} (\code{"session"}) and \code{hash}. \code{hash} covers the fields from \code{config_hash} to
 \code{validated_at}, as it did before the fields after \code{validated_at} were
 added. \code{hr_judge_valid()} returns \code{TRUE} or \code{FALSE}.
 }
@@ -183,6 +190,36 @@ probability sample, such as an item a signal routed to a person, and is
 refused with an error of class \code{hr_judge_triage_sample}: such labels can
 show how a judge does on hard items, but they cannot be weighted to the
 population.
+}
+
+\section{Human ceiling}{
+
+A claim that a judge can stand in for people needs to know how well people
+agree with each other, the ceiling a judge is compared with. \code{ceiling}
+holds people's scores; the items two or more raters scored are the
+double-labelled subset, and items one rater scored are ignored. Each score
+is collapsed to positive or negative as \code{labels} is (one of \code{positive}, or
+of the rubric's pass levels), so the ceiling and the judge's kappa are on
+one binary scale.
+\itemize{
+\item When one fixed pair of raters scored every double-labelled item, the
+record gains \code{human_kappa}, Cohen's kappa between the two with a
+bootstrap interval under \code{B}, \code{conf} and \code{seed}, from \code{\link[=hr_agreement]{hr_agreement()}}.
+\item When the raters rotate (a different pair on some items, or three or more
+on one), no kappa between one pair exists. The record gains
+\code{human_alpha}, Krippendorff's alpha among all of them, and the print
+labels it as alpha and says the ceiling is not tested.
+}
+
+Either way the record gains \code{ceiling_design} (\code{"fixed pair"} or
+\code{"rotating"}), \code{n_ceiling} (double-labelled items) and \code{ceiling_raters}
+(the pair, or every rater of the subset, in the order they first appear).
+Fewer than 30 double-labelled items are refused with an error of class
+\code{hr_judge_ceiling_too_small}. Under 50, the size the ceiling design asks
+for, the print flags the ceiling and shows the width of its interval:
+about plus or minus 0.2 even at 50. With a rubric configuration the scores
+must carry the same \code{rubric_sha256}, or the call stops with
+\code{hr_scores_rubric_mismatch}.
 }
 
 \examples{
