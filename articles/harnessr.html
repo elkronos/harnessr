@@ -546,6 +546,34 @@ answer:</p>
 <span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
 <p>For <code>bad</code>, the marker means “no answer came back”, and
 <code>partial</code> says that was a failure rather than a finding.</p>
+<p><code><a href="../reference/gr_answer_notes.html">gr_answer_notes()</a></code> gives you, as a list, the status
+(<code>"full"</code>, <code>"partial"</code> or
+<code>"not_found"</code>), the reasons the answer is partial and the
+sentence printing shows in place of the marker. Use it to show the same
+words in an app or a report:</p>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_answer_notes.html">gr_answer_notes</a></span><span class="op">(</span><span class="va">bad</span><span class="op">)</span></span>
+<span><span class="co">#&gt; $status</span></span>
+<span><span class="co">#&gt; [1] "partial"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $partial</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $not_found</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $reasons</span></span>
+<span><span class="co">#&gt; [1] "first error: no connection"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $not_found_wording</span></span>
+<span><span class="co">#&gt; [1] "Not found in the part of the document that was read."</span></span></code></pre></div>
+<p>Take care with that sentence when the answer is partial. For
+<code>bad</code> it reads “Not found in the part of the document that
+was read”, yet every request failed and nothing was read. Show the
+reasons beside it, or in its place, so nobody takes a failed read as a
+finding about the document. Printing also says when the model reports
+that the document contradicts the question’s premise; the notes leave
+that out, so check <code>answer$premise</code>, shown below.</p>
 <p>A question can also assume something the document contradicts, such
 as “Why did revenue fall?” of a report in which revenue rose. The model
 then either answers as if the assumption were true or replies with the
@@ -563,7 +591,7 @@ on.</strong> Each row is a chunk the answer drew on, with where it came
 from: the page, for a PDF, and the heading it sits under. This short
 report fitted in a single chunk spanning several headings, so there is
 one row and both are empty:</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ans</span><span class="op">$</span><span class="va">evidence</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"chunk_id"</span>, <span class="st">"page"</span>, <span class="st">"section"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   chunk_id page section</span></span>
 <span><span class="co">#&gt; 1        1   NA      NA</span></span></code></pre></div>
@@ -579,7 +607,7 @@ harnessr checks every quotation against the text and marks the answer
 the cost, and each passage with its page and section, with the quotation
 or the answer’s numbers highlighted. In an interactive session it opens
 the page for you:</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_audit_report.html">gr_audit_report</a></span><span class="op">(</span><span class="st">"answer.html"</span>, answer <span class="op">=</span> <span class="va">ans</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
@@ -587,7 +615,7 @@ the page for you:</p>
 </h2>
 <p>Every result carries a <em>trace</em>: each request sent, each reply,
 and the tokens both used.</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_trace_summary.html">hr_trace_summary</a></span><span class="op">(</span><span class="va">ans</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"calls"</span>, <span class="st">"tokens_in"</span>, <span class="st">"tokens_out"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   calls tokens_in tokens_out</span></span>
 <span><span class="co">#&gt; 1     1       611         13</span></span>
@@ -597,7 +625,7 @@ and the tokens both used.</p>
 <p><code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> gives one row per request, with its cost
 and how long it took. The <code>prompt</code> and <code>reply</code>
 columns hold exactly what was sent and what came back:</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">ans</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"stage"</span>, <span class="st">"tokens_in"</span>, <span class="st">"tokens_out"</span>, <span class="st">"usd"</span>, <span class="st">"seconds"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;          stage tokens_in tokens_out usd seconds</span></span>
 <span><span class="co">#&gt; 1 stuff.answer       611         13   0   0.001</span></span></code></pre></div>
@@ -632,11 +660,11 @@ up to 50,000 tokens (less on a model with a small context window), and
 <code>"thorough"</code>, one request per chunk plus the requests that
 merge the replies, for anything longer. <code>ans$recipe</code> says
 which it picked:</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ans</span><span class="op">$</span><span class="va">recipe</span></span>
 <span><span class="co">#&gt; [1] "fast"</span></span></code></pre></div>
 <p>The built-in recipes:</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_recipes.html">gr_recipes</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">n</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_recipes.html">gr_recipes</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>recipe <span class="op">=</span> <span class="va">n</span>, chunks <span class="op">=</span> <span class="va">r</span><span class="op">$</span><span class="va">segment</span><span class="op">$</span><span class="va">method</span>, reading <span class="op">=</span> <span class="va">r</span><span class="op">$</span><span class="va">read</span><span class="op">$</span><span class="va">reader</span><span class="op">)</span></span>
@@ -694,7 +722,7 @@ which it picked:</p>
 </tbody>
 </table>
 <p>Pass the name as the third argument:</p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fast</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/answer_document.html">answer_document</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"What was revenue in 2024?"</span>, <span class="st">"fast"</span>,</span>
 <span>                        client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span>
 <span><span class="va">fast</span><span class="op">$</span><span class="va">reader</span></span>
@@ -718,7 +746,7 @@ See <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>.</
 </h2>
 <p>A recipe is a set of settings, and you can change every one of them.
 The table groups them by the stage of a run they belong to:</p>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">settings</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_settings_table.html">gr_settings_table</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">settings</span><span class="op">$</span><span class="va">stage</span>, <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">settings</span><span class="op">$</span><span class="va">stage</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>

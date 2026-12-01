@@ -195,7 +195,10 @@ chunk statistics the reader saw.</p></dd>
 <p><code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows the answer, this run's calls, tokens and cost, where the
 evidence came from, and, when the answer is partial, why. When the model
 reported that the document contradicts the question's premise, it says so
-above the answer, as the model's report. <code><a href="as_json.html">as_json()</a></code>
+above the answer, as the model's report. <code><a href="gr_answer_notes.html">gr_answer_notes()</a></code> returns the
+status, the reasons and the not-found wording <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows, as a list
+for an app or a report. It leaves out the premise report, so read
+<code>premise</code> for that. <code><a href="as_json.html">as_json()</a></code>
 serialises the answer (and <code>premise</code>, when it was checked) together with
 every prompt and response this run made
 (the steps of its <code>trace</code> that <code>trace_steps</code> names; for an answer from

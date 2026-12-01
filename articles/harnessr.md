@@ -535,6 +535,39 @@ is_not_found(bad$answer)
 For `bad`, the marker means “no answer came back”, and `partial` says
 that was a failure rather than a finding.
 
+[`gr_answer_notes()`](https://elkronos.github.io/harnessr/reference/gr_answer_notes.md)
+gives you, as a list, the status (`"full"`, `"partial"` or
+`"not_found"`), the reasons the answer is partial and the sentence
+printing shows in place of the marker. Use it to show the same words in
+an app or a report:
+
+``` r
+
+gr_answer_notes(bad)
+#> $status
+#> [1] "partial"
+#> 
+#> $partial
+#> [1] TRUE
+#> 
+#> $not_found
+#> [1] TRUE
+#> 
+#> $reasons
+#> [1] "first error: no connection"
+#> 
+#> $not_found_wording
+#> [1] "Not found in the part of the document that was read."
+```
+
+Take care with that sentence when the answer is partial. For `bad` it
+reads “Not found in the part of the document that was read”, yet every
+request failed and nothing was read. Show the reasons beside it, or in
+its place, so nobody takes a failed read as a finding about the
+document. Printing also says when the model reports that the document
+contradicts the question’s premise; the notes leave that out, so check
+`answer$premise`, shown below.
+
 A question can also assume something the document contradicts, such as
 “Why did revenue fall?” of a report in which revenue rose. The model
 then either answers as if the assumption were true or replies with the

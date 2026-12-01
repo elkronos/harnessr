@@ -18,7 +18,7 @@ articles:
   runs: runs.html
   segment: segment.html
   settings: settings.html
-last_built: 2026-12-01T16:27Z
+last_built: 2026-12-01T17:41Z
 urls:
   reference: https://elkronos.github.io/harnessr/reference
   article: https://elkronos.github.io/harnessr/articles

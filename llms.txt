@@ -698,6 +698,8 @@ what it rests on and whether anything went wrong. See
   : Answer a question about a document
 - [`gr_answer`](https://elkronos.github.io/harnessr/reference/gr_answer.md)
   : The result of one reading run
+- [`gr_answer_notes()`](https://elkronos.github.io/harnessr/reference/gr_answer_notes.md)
+  : The notes to show beside an answer
 - [`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
   : Did the model report that the document does not contain the answer?
 - [`gr_example()`](https://elkronos.github.io/harnessr/reference/gr_example.md)

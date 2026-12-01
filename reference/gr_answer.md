@@ -163,6 +163,11 @@ run's calls, tokens and cost, where the evidence came from, and, when
 the answer is partial, why. When the model reported that the document
 contradicts the question's premise, it says so above the answer, as the
 model's report.
+[`gr_answer_notes()`](https://elkronos.github.io/harnessr/reference/gr_answer_notes.md)
+returns the status, the reasons and the not-found wording
+[`print()`](https://rdrr.io/r/base/print.html) shows, as a list for an
+app or a report. It leaves out the premise report, so read `premise` for
+that.
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
 serialises the answer (and `premise`, when it was checked) together with
 every prompt and response this run made (the steps of its `trace` that
