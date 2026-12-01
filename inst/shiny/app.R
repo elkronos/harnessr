@@ -114,17 +114,27 @@ seg_choices <- gr_segmenters()$name
 read_choices <- setdiff(gr_readers()$name, c("extract", "screen"))
 clean_choices <- gr_cleaners()$name
 
+# Text colours against their backgrounds (WCAG contrast ratio, 4.5:1 needed):
+#   #333 (Bootstrap body text) on .you #e3f2fd 11.06, on .bot #f1f8e9 11.64,
+#     on .chat #fafafa 12.10
+#   .meta #666 on .bot #f1f8e9 5.29, on .you #e3f2fd 5.03
+#   .knob-help and .help-block #595959 on the sidebar #f5f5f5 6.42, on .chat
+#     #fafafa 6.71 (Bootstrap's own #737373 on #f5f5f5 is 4.35, and the old
+#     .knob-help #777 4.11)
+#   .app-error #843534 on #f2dede 6.41
 ui <- fluidPage(
+  lang = "en",
   tags$head(tags$style(HTML("
     .bubble{padding:10px 14px;border-radius:12px;margin:6px 0;max-width:85%;white-space:pre-wrap}
     .you{background:#e3f2fd;margin-left:auto}
     .bot{background:#f1f8e9}
     .meta{font-size:11px;color:#666;margin-top:4px}
     .chat{border:1px solid #ddd;padding:12px;height:460px;overflow-y:auto;background:#fafafa}
-    .knob-help{font-size:11px;color:#777;margin:-8px 0 10px 0}
-    .app-error{color:#a94442;background:#f2dede;border:1px solid #ebccd1;padding:8px 12px;margin:6px 0}
+    .knob-help{font-size:11px;color:#595959;margin:-8px 0 10px 0}
+    .help-block{color:#595959}
+    .app-error{color:#843534;background:#f2dede;border:1px solid #ebccd1;padding:8px 12px;margin:6px 0}
   "))),
-  titlePanel("harnessr - document Q&A with explicit control over ingest, chunking and reading"),
+  titlePanel("Ask questions of a document", windowTitle = "harnessr document questions"),
   sidebarLayout(
     sidebarPanel(
       width = 4,
@@ -179,7 +189,11 @@ ui <- fluidPage(
     mainPanel(
       width = 8,
       tabsetPanel(
-        tabPanel("Answers", br(), div(class = "chat", uiOutput("chat"))),
+        # A named log region: a screen reader announces the answers as they
+        # arrive, and names the region "Answers".
+        tabPanel("Answers", br(),
+                 div(class = "chat", role = "log", `aria-label` = "Answers",
+                     uiOutput("chat"))),
         tabPanel("Chunking", br(),
                  helpText(textOutput("chunk_help", inline = TRUE)),
                  tableOutput("chunk_stats"), hr(), verbatimTextOutput("chunk_preview")),

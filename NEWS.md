@@ -847,6 +847,12 @@
   `hr_trace_html()` writes, with no prompts or replies. The raw JSON, which
   the tab used to print, is now the "Download trace JSON" button. A trace
   that cannot be read shows its error above the tables.
+* **The app's page is easier to use with a screen reader.** The page
+  declares English (`lang="en"`), its title is "harnessr document
+  questions", and the answers sit in a log region named "Answers", so a
+  screen reader announces each new answer. The help text under the
+  controls is darker grey, at 6.42:1 contrast on the sidebar where it was
+  4.11:1; every colour the app sets now reaches 4.5:1.
 
 ## Documentation
 

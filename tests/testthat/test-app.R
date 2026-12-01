@@ -188,3 +188,20 @@ test_that("a trace that cannot be read is shown as an error, not left blank", {
     expect_error(output$dl_report, "trace read broke")
   })
 })
+
+test_that("the page declares its language, a plain title and a named log for answers", {
+  dir <- withr::local_tempdir()
+  withr::local_envvar(HARNESSR_DOC_ROOTS = dir, GPTREAD_DOC_ROOTS = NA)
+  e <- load_app()
+  # fluidPage(lang = ) keeps the language as an attribute, which shiny writes
+  # into <html lang> when it serves the page.
+  expect_identical(attr(e$ui, "lang", exact = TRUE), "en")
+  html <- as.character(e$ui)
+  head <- as.character(htmltools::renderTags(e$ui)$head)
+  expect_match(head, "<title>harnessr document questions</title>", fixed = TRUE)
+  log <- regmatches(html, regexpr("<div[^>]*role=\"log\"[^>]*>", html))
+  expect_length(log, 1L)
+  expect_match(log, "aria-label=\"Answers\"", fixed = TRUE)
+  # The answers are rendered inside the log region.
+  expect_match(html, "role=\"log\" aria-label=\"Answers\">\\s*<div id=\"chat\"")
+})
