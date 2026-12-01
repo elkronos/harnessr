@@ -216,16 +216,18 @@ test_that("an estimate sample's probabilities line up with hr_judge_ppi()", {
   expect_false(is.unsorted(si$row))
 })
 
-test_that("print warns that hr_judge_validate() does not weight unequal probabilities", {
+test_that("print sends unequal probabilities to hr_judge_validate(inclusion_prob =)", {
   b <- review_bench()
   strat <- ifelse(b$correct, "pass", "fail")
   uneq <- paste(capture.output(print(hr_review_sample(b, 40, strata = strat,
                                                       allocation = "equal", unit = "run",
                                                       seed = 1))), collapse = "\n")
-  expect_match(uneq, "hr_judge_validate() does not weight by inclusion_prob", fixed = TRUE)
+  expect_match(uneq, paste("plain sensitivity and specificity of hr_judge_validate() on this",
+                           "sample are biased"), fixed = TRUE)
+  expect_match(uneq, "Pass the probabilities to hr_judge_validate(inclusion_prob =)", fixed = TRUE)
   one <- paste(capture.output(print(hr_review_sample(b, 40, unit = "run", seed = 1))),
                collapse = "\n")
-  expect_no_match(one, "does not weight by inclusion_prob", fixed = TRUE)
+  expect_no_match(one, "Pass the probabilities to hr_judge_validate", fixed = TRUE)
 })
 
 test_that("print blames rounding for unequal probabilities under proportional allocation", {
@@ -235,7 +237,7 @@ test_that("print blames rounding for unequal probabilities under proportional al
   out <- paste(capture.output(print(s)), collapse = "\n")
   expect_match(out, "Rounding the stratum sizes left the strata's probabilities unequal",
                fixed = TRUE)
-  expect_match(out, "hr_judge_validate() does not weight by inclusion_prob", fixed = TRUE)
+  expect_match(out, "Pass the probabilities to hr_judge_validate(inclusion_prob =)", fixed = TRUE)
   expect_no_match(out, "hold for one stratum or proportional allocation", fixed = TRUE)
 })
 
