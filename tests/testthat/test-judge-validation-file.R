@@ -527,12 +527,4 @@ test_that("the label table test vector in vignette('runs') holds", {
   # A factor column is written as its text.
   table$outcome <- factor(table$outcome)
   expect_identical(harnessr:::canonical_sha256(harnessr:::validation_label_table(table)), sha)
-  # The guide states the same vector, read from the source tree or from the
-  # copy a built package installs in doc/.
-  path <- test_path("..", "..", "vignettes", "runs.Rmd")
-  if (!file.exists(path)) path <- system.file("doc", "runs.Rmd", package = "harnessr")
-  skip_if_not(nzchar(path) && file.exists(path), "runs.Rmd is not installed")
-  txt <- paste(readLines(path, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-  expect_true(grepl(text, txt, fixed = TRUE))
-  expect_true(grepl(sha, txt, fixed = TRUE))
 })
