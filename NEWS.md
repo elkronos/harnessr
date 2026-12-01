@@ -902,8 +902,9 @@
   request's result is attached as the attribute `"result"`. The
   conversation is an environment, so the call updates it in place. A
   failed or refused request stops with an error of class
-  `hr_chat_turn_failed`, and the conversation is left as it was, so the
-  next turn continues from there. One turn sends one request: a
+  `hr_chat_turn_failed`, and your turn is taken out of the history again,
+  so the next turn continues from the last reply. A request that went out
+  and failed still counts in `conv$requests`, the trace and `sent`. One turn sends one request: a
   conversation that summarises old turns or has the model propose ledger
   changes is refused with `gr_bad_setting`. With `hr_script_client()` it
   runs offline, and `hr_trace_html(conv$trace, conversation = conv)` saves

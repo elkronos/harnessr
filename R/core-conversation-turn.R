@@ -31,12 +31,17 @@
 #' history.
 #'
 #' When the request fails or the governor refuses it, `hr_chat_turn()`
-#' stops with an error of class `hr_chat_turn_failed` whose message is the
-#' request's error. [hr_say()] has already taken your turn out of the
-#' history again, so the conversation is as it was before the call and the
-#' next `hr_chat_turn()` continues from there. An error [hr_call()] throws,
-#' such as an `hr_script_mismatch` from [hr_script_client()], reaches you
-#' as it is, with the same clean-up.
+#' stops with an error of class `hr_chat_turn_failed` whose message starts
+#' with "The turn was not answered:" followed by the request's error.
+#' [hr_say()] has already taken your turn out of the history again, so the
+#' turns and their text are as they were before the call and the next
+#' `hr_chat_turn()` continues from the last reply. A request that went out
+#' and failed still counts: it adds one to `conv$requests`, its step stays
+#' in the trace, and `sent` in `as.data.frame(conv)` marks the turns it
+#' carried. A refused request did not go out, so `conv$requests` and `sent`
+#' stay as they were. An error [hr_call()] throws, such as an
+#' `hr_script_mismatch` from [hr_script_client()], reaches you as it is,
+#' with the same clean-up.
 #'
 #' @param conv An [hr_conversation()]. It is updated in place.
 #' @param text Your turn, one non-empty string.
@@ -66,7 +71,7 @@
 #' # The conversation was updated in place: it holds both exchanges.
 #' nrow(as.data.frame(conv))
 #'
-#' # A failed request is an error; the conversation is as it was.
+#' # A failed request is an error, and your turn is taken out of the history.
 #' down <- hr_script_client(list(list(status = 400)))
 #' quiet <- hr_conversation(down)
 #' err <- tryCatch(hr_chat_turn(quiet, "Hello?"), hr_chat_turn_failed = function(e) e)
