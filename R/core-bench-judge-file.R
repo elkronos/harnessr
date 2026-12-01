@@ -421,3 +421,161 @@ validation_from_file <- function(obj) {
   }
   rec
 }
+
+#' Check a shared validation record against its label table
+#'
+#' Recomputes a validation record's figures from the label table it says it
+#' was made from, and compares them with the record. It makes no model
+#' calls. Use it on a record someone sent you with their labels: it shows
+#' whether those labels give those figures.
+#'
+#' The check compares:
+#'
+#' - `labels_sha256` with the SHA-256 of `labels` (see "Label table" in
+#'   [hr_judge_validate()]), exactly;
+#' - the counts `n`, `n_pos`, `n_neg`, `n_unresolved` and `n_dropped`, and
+#'   the swap-inconsistency count and its denominator, exactly;
+#' - the point estimates of kappa, sensitivity, specificity and swap
+#'   inconsistency, and the Wilson intervals of the three rates, within
+#'   1e-9, since they involve no random draw;
+#' - the kappa interval within `tolerance`, when the record stores `B` and
+#'   `seed`: the bootstrap is run again with them. Without them the interval
+#'   is not checked and its rows say `NA`.
+#'
+#' `validated_at` and `hash` are not compared: they say when and in which
+#' session the record was made, which a label table cannot show.
+#'
+#' A match shows that the labels give the figures. It does not show that a
+#' judge gave the `judge` column or that people gave the `human` column:
+#' anyone can write a table and a record that agree. It does not stand in
+#' for [hr_judge_revalidate()], and [hr_scorer_judge()] still refuses a
+#' record read from a file after a passing check.
+#'
+#' @param record An `hr_judge_validation`, made in this session or read with
+#'   [hr_judge_validation_read()].
+#' @param labels The label table, a data frame with the columns
+#'   [hr_judge_validate()] reads (`judge`, `human` and optionally
+#'   `consistent`, `outcome` and `config_hash`), in the record's row order.
+#' @param tolerance How far each end of the kappa interval may move, since a
+#'   bootstrap can differ between R versions. 0.01 by default.
+#' @param x An `hr_judge_validation_check`.
+#' @param ... Ignored.
+#' @return An object of class `hr_judge_validation_check`: a list of `ok`
+#'   (`TRUE` when every compared value matches), `labels_sha256` (a list of
+#'   `record`, `labels` and `ok`), `checks` (a data frame with one row per
+#'   figure: `field`, `record`, `labels`, `tolerance` and `ok`, `NA` when not
+#'   compared) and `note`, a reason when the table could not be scored, else
+#'   `NA`. `print()` returns `x` invisibly.
+#' @section Errors:
+#' A record changed after it was made or read is refused with
+#' `hr_judge_validation_hash_mismatch`. A label table with too few labels per
+#' class is not an error: the result has `ok = FALSE` and says why in
+#' `note`.
+#' @seealso [hr_judge_validation_read()], [hr_judge_revalidate()]
+#' @family judges
+#' @export
+#' @examples
+#' cfg <- hr_judge_config("mock-model", "Does the response give the reference's answer?",
+#'                        mode = "grade")
+#' set.seed(3)
+#' human <- rep(c(TRUE, FALSE), c(60, 60))
+#' labels <- data.frame(judge = ifelse(runif(120) < 0.9, human, !human), human = human)
+#' v <- hr_judge_validate(cfg, labels, B = 200)
+#' path <- tempfile(fileext = ".json")
+#' hr_judge_validation_save(v, path)
+#' shared <- hr_judge_validation_read(path)
+#' hr_judge_validation_check(shared, labels)
+#'
+#' # One label changed.
+#' labels$human[1] <- !labels$human[1]
+#' hr_judge_validation_check(shared, labels)$ok
+#' unlink(path)
+hr_judge_validation_check <- function(record, labels, tolerance = 0.01) {
+  validation_check_intact(record, "record")
+  if (!is.numeric(tolerance) || length(tolerance) != 1L || is.na(tolerance) ||
+      !is.finite(tolerance) || tolerance < 0) {
+    gr_abort("`tolerance` must be one number, 0 or more.", class = "gr_bad_setting")
+  }
+  if (!is.data.frame(labels)) {
+    gr_abort("`labels` must be a data frame with columns `judge` and `human`.",
+             class = "gr_bad_setting")
+  }
+  cfg <- record$config
+  parts <- list(mode = cfg$mode, orders = as.integer(cfg$orders), positive = cfg$positive,
+                pass_levels = cfg[["pass_levels", exact = TRUE]], levels = NULL,
+                hash = record$config_hash)
+  boot <- !is.null(record$B) && !is.null(record$seed)
+  computed <- tryCatch(
+    validation_stats(parts, labels, positive = NULL, B = if (boot) record$B else 0L,
+                     conf = record$conf, seed = record$seed %||% 1,
+                     resolved = record$positive),
+    hr_judge_too_few_labels = function(e) e)
+  label_sha <- canonical_sha256(validation_label_table(labels))
+  sha <- list(record = record$labels_sha256 %||% NA_character_, labels = label_sha,
+              ok = if (is.null(record$labels_sha256)) NA else
+                identical(record$labels_sha256, label_sha))
+  exact <- 1e-9
+  rows <- list(
+    list("n", record$n, 0), list("n_pos", record$n_pos, 0), list("n_neg", record$n_neg, 0),
+    list("n_unresolved", record$n_unresolved, 0), list("n_dropped", record$n_dropped, 0),
+    list("kappa", record$kappa$estimate, exact),
+    list("kappa_lower", record$kappa$lower, if (boot) tolerance else NA),
+    list("kappa_upper", record$kappa$upper, if (boot) tolerance else NA),
+    list("sensitivity", record$sensitivity$estimate, exact),
+    list("sensitivity_lower", record$sensitivity$lower, exact),
+    list("sensitivity_upper", record$sensitivity$upper, exact),
+    list("specificity", record$specificity$estimate, exact),
+    list("specificity_lower", record$specificity$lower, exact),
+    list("specificity_upper", record$specificity$upper, exact),
+    list("swap_x", record$swap_inconsistency$x, 0),
+    list("swap_n", record$swap_inconsistency$n, 0),
+    list("swap_inconsistency", record$swap_inconsistency$estimate, exact))
+  note <- NA_character_
+  if (inherits(computed, "condition")) {
+    note <- conditionMessage(computed)
+    got <- rep(NA_real_, length(rows))
+  } else {
+    f <- computed$fields
+    got <- c(f$n, f$n_pos, f$n_neg, f$n_unresolved, f$n_dropped,
+             f$kappa$estimate, f$kappa$lower, f$kappa$upper,
+             f$sensitivity$estimate, f$sensitivity$lower, f$sensitivity$upper,
+             f$specificity$estimate, f$specificity$lower, f$specificity$upper,
+             f$swap_inconsistency$x, f$swap_inconsistency$n, f$swap_inconsistency$estimate)
+  }
+  want <- vapply(rows, function(r) as.numeric(r[[2]] %||% NA_real_)[1], numeric(1))
+  tol <- vapply(rows, function(r) as.numeric(r[[3]]), numeric(1))
+  same <- ifelse(is.na(tol), NA,
+                 ifelse(is.na(want) & is.na(got), TRUE,
+                        !is.na(want) & !is.na(got) & abs(want - got) <= tol))
+  if (!is.na(note)) same[!is.na(tol)] <- FALSE
+  checks <- data.frame(field = vapply(rows, `[[`, character(1), 1L), record = want,
+                       labels = as.numeric(got), tolerance = tol, ok = same,
+                       stringsAsFactors = FALSE)
+  ok <- all(checks$ok, na.rm = TRUE) && !isFALSE(sha$ok) && is.na(note)
+  structure(list(ok = ok, labels_sha256 = sha, checks = checks, note = note),
+            class = "hr_judge_validation_check")
+}
+
+#' @rdname hr_judge_validation_check
+#' @export
+print.hr_judge_validation_check <- function(x, ...) {
+  cat(sprintf("<hr_judge_validation_check> %s\n",
+              if (x$ok) "the labels give the record's figures"
+              else "the labels do not give the record's figures"))
+  sha <- x$labels_sha256
+  cat(sprintf("  labels_sha256: %s\n",
+              if (is.na(sha$ok)) "not in the record"
+              else if (sha$ok) sprintf("matches (%s)", substr(sha$labels, 1, 12))
+              else sprintf("differs: record %s, labels %s", substr(sha$record, 1, 12),
+                           substr(sha$labels, 1, 12))))
+  if (!is.na(x$note)) cat(sprintf("  not scored: %s\n", x$note))
+  bad <- x$checks[!is.na(x$checks$ok) & !x$checks$ok, ]
+  for (i in seq_len(nrow(bad))) {
+    cat(sprintf("  %s: record %s, labels %s\n", bad$field[i], format(bad$record[i], digits = 7),
+                format(bad$labels[i], digits = 7)))
+  }
+  n_skip <- sum(is.na(x$checks$ok))
+  if (n_skip) cat(sprintf("  not compared: %d (no B and seed in the record)\n", n_skip))
+  cat("  A match shows the labels give these figures, not who made the labels.\n")
+  invisible(x)
+}

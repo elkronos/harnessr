@@ -504,6 +504,10 @@
       "formals": ["judge_config", "labels", "n_pos_min = 50", "n_neg_min = 50", "positive = NULL", "B = 2000", "conf = 0.95", "seed = 1", "task = NULL"],
       "type": "function"
     },
+    "hr_judge_validation_check": {
+      "formals": ["record", "labels", "tolerance = 0.01"],
+      "type": "function"
+    },
     "hr_judge_validation_read": {
       "formals": ["x"],
       "type": "function"
@@ -1144,6 +1148,11 @@
     },
     "print.hr_judge_validation": {
       "class": "hr_judge_validation",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_judge_validation_check": {
+      "class": "hr_judge_validation_check",
       "formals": ["x", "..."],
       "generic": "print"
     },

@@ -255,3 +255,68 @@ test_that("the reader refuses unknown fields, newer versions, RDS, URLs and bad 
   expect_error(hr_judge_validation_save(v, NA_character_), class = "gr_bad_setting")
   expect_error(hr_judge_validation_save(list(), tempfile()), class = "gr_bad_setting")
 })
+
+test_that("the check recomputes counts and estimates, ignores validated_at, flags a change", {
+  cfg <- vf_config()
+  lab <- vf_labels()
+  v <- hr_judge_validate(cfg, lab, B = 200, seed = 7)
+  back <- vf_round_trip(v)$back
+  for (rec in list(v, back)) {
+    ch <- hr_judge_validation_check(rec, lab)
+    expect_s3_class(ch, "hr_judge_validation_check")
+    expect_true(ch$ok)
+    expect_true(ch$labels_sha256$ok)
+    expect_true(all(ch$checks$ok))
+    expect_identical(ch$checks$record[ch$checks$field == "n_pos"], 60)
+    expect_equal(ch$checks$labels[ch$checks$field == "kappa"], 0.7)
+    expect_identical(ch$checks$tolerance[ch$checks$field == "kappa_lower"], 0.01)
+  }
+  expect_output(print(hr_judge_validation_check(back, lab)), "give the record's figures")
+  # A record made at another time, in another session, checks the same.
+  later <- back
+  later$validated_at <- "2030-01-01T00:00:00Z"
+  later$hash <- strrep("0", 64)
+  later$record_sha256 <- harnessr:::validation_record_sha256(later)
+  expect_true(hr_judge_validation_check(later, lab)$ok)
+  # One changed human label moves the counts and the estimates.
+  changed <- lab
+  changed$human[1] <- FALSE
+  ch <- hr_judge_validation_check(back, changed)
+  expect_false(ch$ok)
+  expect_false(ch$labels_sha256$ok)
+  bad <- ch$checks$field[!is.na(ch$checks$ok) & !ch$checks$ok]
+  expect_true(all(c("n_pos", "n_neg", "sensitivity", "kappa") %in% bad))
+  out <- capture.output(print(ch))
+  expect_true(any(grepl("n_pos: record 60, labels 59", out, fixed = TRUE)))
+  # A changed judge verdict on its own is caught too.
+  flipped <- lab
+  flipped$judge[60] <- TRUE
+  expect_false(hr_judge_validation_check(back, flipped)$ok)
+  # Without B and seed the kappa interval is not compared.
+  bare <- v
+  bare$B <- NULL
+  bare$seed <- NULL
+  ch0 <- hr_judge_validation_check(structure(bare, class = class(v)), lab)
+  expect_true(all(is.na(ch0$checks$ok[ch0$checks$field %in% c("kappa_lower", "kappa_upper")])))
+  # Too few labels is a failed check, not an error.
+  few <- hr_judge_validation_check(back, lab[-(1:20), ])
+  expect_false(few$ok)
+  expect_match(few$note, "at least 50")
+  # A record changed after it was read is refused.
+  edited <- back
+  edited$n_pos <- 61L
+  expect_error(hr_judge_validation_check(edited, lab), class = "hr_judge_validation_hash_mismatch")
+  expect_error(hr_judge_validation_check(back, lab, tolerance = -1), class = "gr_bad_setting")
+})
+
+test_that("the check uses a rubric record's pass levels", {
+  r <- hr_rubric("How well?", levels = 5:1, scale = "ordinal", pass_levels = c(5, 4))
+  c5 <- hr_judge_config("mock-model", r, mode = "grade")
+  h <- rep(c("5", "4", "3", "2", "1"), each = 25)
+  j <- h
+  j[c(1, 30, 60, 100)] <- "3"
+  lab <- data.frame(judge = j, human = h)
+  back <- vf_round_trip(hr_judge_validate(c5, lab, B = 50))$back
+  expect_identical(back$positive, c("5", "4"))
+  expect_true(hr_judge_validation_check(back, lab)$ok)
+})

@@ -715,6 +715,7 @@ print.hr_judgement <- function(x, ...) {
 #' without a human label included. Other columns are left out. A factor is
 #' written as its text, so `TRUE` and `"TRUE"` are different values but a
 #' factor and a character column with the same text are not.
+#' [hr_judge_validation_check()] compares it with a table you are given.
 #'
 #' @param judge_config An [hr_judge_config()].
 #' @param labels A data frame with one row per item and the columns

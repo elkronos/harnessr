@@ -152,6 +152,7 @@ that \code{labels} has, each as an array of its values in row order, rows
 without a human label included. Other columns are left out. A factor is
 written as its text, so \code{TRUE} and \code{"TRUE"} are different values but a
 factor and a character column with the same text are not.
+\code{\link[=hr_judge_validation_check]{hr_judge_validation_check()}} compares it with a table you are given.
 }
 
 \examples{
@@ -186,6 +187,7 @@ Other judges:
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},
+\code{\link{hr_judge_validation_check}()},
 \code{\link{hr_judge_validation_save}()},
 \code{\link{hr_rubric}()},
 \code{\link{hr_rubric_save}()},

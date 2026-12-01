@@ -154,6 +154,7 @@ Other judges:
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},
 \code{\link{hr_judge_validate}()},
+\code{\link{hr_judge_validation_check}()},
 \code{\link{hr_judge_validation_save}()},
 \code{\link{hr_rubric}()},
 \code{\link{hr_rubric_save}()},
