@@ -6,8 +6,7 @@
 # in the environment as `ui`.
 load_app <- function(fns = list(), env = parent.frame()) {
   skip_if_not_installed("shiny")
-  app <- system.file("shiny", "app.R", package = "harnessr")
-  skip_if(!nzchar(app), "the Shiny app is not available")
+  app <- system.file("shiny", "app.R", package = "harnessr", mustWork = TRUE)
   e <- new.env(parent = globalenv())
   e$shinyApp <- function(ui, server, ...) server
   for (nm in names(fns)) assign(nm, fns[[nm]], envir = e)
