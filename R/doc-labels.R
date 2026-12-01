@@ -76,7 +76,9 @@
 #'     answer, shown beside it, right).}
 #'   \item{`"judge"`}{Candidates a judge scores, to validate the judge
 #'     against. Items need `candidate`, the text being judged, and may give
-#'     `question` or `criterion`. The person fills `verdict` (pass or fail).}
+#'     `question` or `criterion`. The person fills `verdict` (pass or fail).
+#'     With `rubric`, `verdict` takes one of the rubric's levels instead; see
+#'     "Judge sheets with a rubric".}
 #'   \item{`"pairwise"`}{Two texts to compare, to validate a pairwise judge
 #'     against. Items need `candidate_a` and `candidate_b`, and may give
 #'     `question` or `criterion`. The sheet shows them as `text_1` and
@@ -114,11 +116,39 @@
 #' has no `correct` column: the person records the reference answer, and the
 #' model's answers are scored against it afterwards.
 #'
+#' @section Judge sheets with a rubric:
+#' `gr_label_sheet("judge", items, rubric = r)` takes the verdicts from the
+#' [hr_rubric()] `r`: the person writes one of its levels in `verdict`. The
+#' instructions file gives the levels, the criterion, each level's anchor,
+#' the levels that count as a pass and the worked examples, so the person
+#' grades by the text the judge reads. The sheet gains two columns, filled
+#' on every row: `rubric_id` (the rubric's `id`, empty when it has none) and
+#' `rubric_sha256`.
+#'
+#' An [hr_rubric()] grades a response against a reference answer, so give
+#' `items` a `reference` column holding it. With `rubric`, that column goes
+#' on the sheet beside `candidate`, on a blind sheet too, and the
+#' instructions tell the person to grade against it. Without the column the
+#' sheet has no reference to grade against. Read it back with
+#' `gr_read_labels(files, "judge", rubric = r)`, where `files` are the
+#' sheets written, the CSV files in `attr(sheet, "paths")`. It checks each
+#' verdict against the levels and each row's hash against `r`.
+#'
 #' @section Several reviewers:
 #' With `reviewers = k` above 1, each reviewer gets a sheet of their own,
 #' `<name>_r1.csv` to `<name>_r<k>.csv`, with a `reviewer` column already
 #' filled, so that no reviewer sees another's decisions. [gr_read_labels()]
 #' reads them together.
+#'
+#' `reviewers` can instead be the reviewers' ids, such as
+#' `c("r01", "r02")`. Each gets `<name>_<id>.csv`, and the `reviewer` column
+#' holds the id, so the labels read back say who gave them; this holds for
+#' a single id too. An id becomes part of a file name, so it may hold only
+#' ASCII letters (a to z, A to Z), digits, `.`, `_` and `-`, must start with
+#' a letter or digit, and must differ from the others in more than case. An
+#' accented letter is refused. An id is personal data
+#' when it names a person: use a code, and keep the list of who is who
+#' elsewhere.
 #'
 #' @section How many items each set needs:
 #' These are the sizes harnessr's development plan budgets for its own
@@ -165,10 +195,13 @@
 #'   writing. The instructions go to `<name>_instructions.txt` beside it.
 #' @param blind Leave model output out of the sheet; see "Blind sheets".
 #' @param reviewers How many people label each item, a whole number of at
-#'   least 1; see "Several reviewers".
+#'   least 1, or their ids as a character vector; see "Several reviewers".
 #' @param fields For `kind = "extraction"`, the fields: names, a [gr_fields()]
 #'   schema or a [gr_protocol()]. A schema's descriptions and allowed values
 #'   go into the instructions.
+#' @param rubric For `kind = "judge"`: `NULL` for pass or fail, or an
+#'   [hr_rubric()] whose levels and text the sheet uses; see "Judge sheets
+#'   with a rubric".
 #' @return The sheet as a data frame (several reviewers' sheets stacked, with
 #'   their `reviewer` column), invisibly when written; then its `paths`
 #'   attribute holds the files written.
@@ -187,15 +220,22 @@
 #' readLines(sub("[.]csv$", "_instructions.txt", path))
 gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibration", "judge",
                                     "pairwise"),
-                           items, path = NULL, blind = TRUE, reviewers = 1, fields = NULL) {
+                           items, path = NULL, blind = TRUE, reviewers = 1, fields = NULL,
+                           rubric = NULL) {
   kind <- match.arg(kind)
+  rubric <- label_rubric(rubric, kind)
   if (!isTRUE(blind) && !isFALSE(blind)) {
     gr_abort("`blind` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
-  rv <- suppressWarnings(as.numeric(reviewers))
+  rater_ids <- if (is.character(reviewers)) label_reviewer_ids(reviewers)
+  rv <- if (!is.null(rater_ids)) length(rater_ids) else suppressWarnings(as.numeric(reviewers))
   if (length(rv) != 1L || is.na(rv) || !is.finite(rv) || rv < 1 || rv != floor(rv)) {
-    gr_abort("`reviewers` must be a single whole number of at least 1.", class = "gr_bad_setting")
+    gr_abort(paste("`reviewers` must be a single whole number of at least 1, or the",
+                   "reviewers' ids as a character vector."), class = "gr_bad_setting")
   }
+  # One sheet with no `reviewer` column, as before ids were taken, only for
+  # a number: an id always names its own file and fills the column.
+  single <- rv == 1 && is.null(rater_ids)
   if (!is.data.frame(items) || !nrow(items)) {
     gr_abort("`items` must be a data frame with one row per item.", class = "gr_bad_setting")
   }
@@ -225,6 +265,10 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 
   sheet <- data.frame(item_id = ids, stringsAsFactors = FALSE)
   ctx <- intersect(spec$context, names(items))
+  # A rubric grades against a reference answer, and the person needs it as
+  # much as the judge does. It is the reference, not model output, so a
+  # blind sheet keeps it.
+  if (!is.null(rubric) && "reference" %in% names(items)) ctx <- c(ctx, "reference")
   for (col in ctx) sheet[[col]] <- items[[col]]
   if (kind == "pairwise") {
     a <- as.character(items[["candidate_a"]])
@@ -266,27 +310,39 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
       if (!nm %in% names(sheet)) sheet[[nm]] <- items[[col]]
     }
   }
+  if (!is.null(rubric)) {
+    # Written on every row, so a row copied into another sheet still says
+    # which rubric it was labelled under, and gr_read_labels(rubric = )
+    # checks it.
+    sheet$rubric_id <- rep(rubric$id %||% NA_character_, nrow(sheet))
+    sheet$rubric_sha256 <- rep(rubric$rubric_sha256, nrow(sheet))
+  }
   for (col in c(spec$decisions, spec$note)) sheet[[col]] <- NA_character_
   rownames(sheet) <- NULL
 
   sheets <- lapply(seq_len(rv), function(k) {
-    if (rv == 1) return(sheet)
-    cbind(sheet[, "item_id", drop = FALSE], reviewer = as.character(k),
+    if (single) return(sheet)
+    who <- if (is.null(rater_ids)) as.character(k) else rater_ids[k]
+    cbind(sheet[, "item_id", drop = FALSE], reviewer = rep(who, nrow(sheet)),
           sheet[, -1L, drop = FALSE], stringsAsFactors = FALSE)
   })
-  out <- if (rv == 1) sheet else do.call(rbind, sheets)
+  out <- if (single) sheet else do.call(rbind, sheets)
   rownames(out) <- NULL
   attr(out, "label_kind") <- kind
   if (is.null(path)) return(out)
 
   stem <- sub("[.]csv$", "", path, ignore.case = TRUE)
-  files <- if (rv == 1) paste0(stem, ".csv") else sprintf("%s_r%d.csv", stem, seq_len(rv))
+  files <- if (!is.null(rater_ids)) sprintf("%s_%s.csv", stem, rater_ids)
+           else if (rv == 1) paste0(stem, ".csv") else sprintf("%s_r%d.csv", stem, seq_len(rv))
   for (k in seq_len(rv)) write_reference_csv(sheets[[k]], files[k])
   guide <- paste0(stem, "_instructions.txt")
-  writeLines(enc2utf8(label_instructions(kind, spec, blind, rv, files)), guide, useBytes = TRUE)
+  writeLines(enc2utf8(label_instructions(kind, spec, blind, rv, files, rubric,
+                                                  reference = "reference" %in% ctx)),
+             guide,
+             useBytes = TRUE)
   gr_msg(sprintf("Wrote %d item(s) to %s, with instructions in '%s'. Read the filled %s back with gr_read_labels().",
                  nrow(sheet), paste(sprintf("'%s'", files), collapse = ", "), guide,
-                 if (rv == 1) "sheet" else "sheets"))
+                 if (length(files) == 1L) "sheet" else "sheets"))
   attr(out, "paths") <- c(files, guide)
   invisible(out)
 }
@@ -315,6 +371,13 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #' * Yes-or-no columns (`answerable`, `correct`) hold yes, no, y, n, true,
 #'   false, 1 or 0, in any case. `human_decision` holds include or exclude,
 #'   `verdict` pass or fail, and `preferred` 1, 2 or tie.
+#' * With `rubric` or `levels`, `verdict` holds one of those levels instead
+#'   of pass or fail. Case is ignored when no two levels differ in case
+#'   alone (then `"Good"` reads as `"good"`); otherwise a verdict must match
+#'   a level exactly. Each verdict comes back spelled as the level is. With
+#'   `rubric`, a sheet that has a `rubric_sha256` column, as
+#'   `gr_label_sheet(rubric = )` writes, must hold the rubric's hash on
+#'   every row, so labels made under one rubric are not read as another's.
 #' * A pairwise row's `order_key` is a key [gr_label_sheet()] wrote for that
 #'   row's `item_id`; a key edited, lost or moved to another row is an
 #'   error.
@@ -343,6 +406,12 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #' @param fields For `kind = "extraction"`: names, a [gr_fields()] schema or
 #'   a [gr_protocol()]. A schema also checks each value's type. `NULL` takes
 #'   every column of the sheet that is not an id, item, model or note column.
+#' @param rubric For `kind = "judge"`: `NULL`, or the [hr_rubric()] the sheet
+#'   was written with. Its levels are the verdicts allowed; see "What is
+#'   checked".
+#' @param levels For `kind = "judge"` without a rubric: `NULL`, or the
+#'   verdicts allowed, two or more distinct strings (whole numbers are taken
+#'   as strings). `NULL` for both keeps pass or fail.
 #' @return A data frame with one row per sheet row: `item_id`, `reviewer`
 #'   when there are several, the item columns, the decisions and the note,
 #'   then any columns joined from `items`. An item column named like one of
@@ -357,10 +426,19 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #'   was written with `blind = FALSE`; only then is it ready for
 #'   [hr_calibrate_signal()]. Its `score` comes from `items` when they are
 #'   given, else from the sheet's `model_score` (yes and no, or `TRUE` and
-#'   `FALSE`, read as 1 and 0; left out when a value is not a number). Attributes `label_kind` and `unlabelled` (the
-#'   number of rows not yet labelled) are set.
-#' @seealso [gr_label_sheet()], [gr_calibrate()], [gr_extract_agreement()],
-#'   [hr_calibrate_signal()], [hr_agreement()]
+#'   `FALSE`, read as 1 and 0; left out when a value is not a number).
+#'   Attributes: `label_kind`; `unlabelled`, the number of rows not yet
+#'   labelled; and `sources`, a data frame with one row per file read:
+#'   `path` as given, `sha256` (the SHA-256 of the file's bytes, as
+#'   `sha256sum` prints it) and `read_utc` (when it was read, UTC, as text
+#'   such as `"2026-12-01T10:00:00Z"`). A sheet given as a data frame has one
+#'   row there, with `path` and `sha256` `NA`. `source_rows` gives each
+#'   row's file, as a row number of `sources`, named by the row's reviewer
+#'   and item id. With `rubric`, the `rubric`
+#'   attribute holds it, and with `rubric` or `levels`, the `levels`
+#'   attribute holds the verdicts allowed. [gr_labels_scores()] reads both.
+#' @seealso [gr_label_sheet()], [gr_labels_scores()], [gr_calibrate()],
+#'   [gr_extract_agreement()], [hr_calibrate_signal()], [hr_agreement()]
 #' @family reference sets
 #' @export
 #' @examples
@@ -377,7 +455,8 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #' write.csv(sheet, path, row.names = FALSE, na = "")
 #'
 #' gr_read_labels(path, "qa", items = qa)
-gr_read_labels <- function(path, kind, items = NULL, fields = NULL) {
+gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NULL,
+                           levels = NULL) {
   kinds <- names(.gr_label_kinds)
   if (missing(kind) || !is.character(kind) || length(kind) != 1L || !kind %in% kinds) {
     gr_abort(sprintf("`kind` must be one of %s.", paste(sprintf("'%s'", kinds), collapse = ", ")),
@@ -387,8 +466,11 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL) {
     gr_abort("`items` must be the data frame the sheet was written from, or NULL.",
              class = "gr_bad_setting")
   }
+  rubric <- label_rubric(rubric, kind)
+  vocab <- label_levels(rubric, levels, kind)
   spec <- label_spec(kind, fields, blind = TRUE, need_fields = FALSE)
   d <- label_read_sheets(path)
+  sources <- attr(d, "sources")
   if (!"item_id" %in% names(d)) {
     gr_abort("The sheet has no `item_id` column; read it from a sheet gr_label_sheet() wrote.",
              class = "gr_bad_labels")
@@ -482,7 +564,21 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL) {
       !is.na(d[["human_decision"]])
     },
     judge = {
-      d[["verdict"]] <- check_set("verdict", c("pass", "fail"), "pass or fail")
+      if (is.null(vocab)) {
+        d[["verdict"]] <- check_set("verdict", c("pass", "fail"), "pass or fail")
+      } else {
+        d[["verdict"]] <- label_match_levels(d[["verdict"]], vocab, function(rows, found) {
+          flag(rows, sprintf("`verdict` must be one of %s; found '%s'.",
+                             paste(sprintf("'%s'", vocab), collapse = ", "), found))
+        })
+      }
+      if (!is.null(rubric) && "rubric_sha256" %in% names(d)) {
+        h <- trimws(d[["rubric_sha256"]])
+        flag(which(!is.na(d[["item_id"]]) & (is.na(h) | h != rubric$rubric_sha256)),
+             sprintf(paste("`rubric_sha256` is not the rubric's (%s): the sheet was written",
+                           "for another rubric, or the cell was edited."),
+                     substr(rubric$rubric_sha256, 1L, 12L)))
+      }
       !is.na(d[["verdict"]])
     },
     pairwise = {
@@ -577,6 +673,15 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL) {
   n_empty <- sum(!labelled)
   attr(out, "label_kind") <- kind
   attr(out, "unlabelled") <- n_empty
+  attr(out, "sources") <- sources
+  # Each row's file, keyed by reviewer and item, which are unique by now. A
+  # subset of the rows keeps the whole `sources`; gr_labels_scores() matches
+  # the rows it is given against these keys and hashes only their files.
+  source_rows <- attr(d, "source_index")
+  names(source_rows) <- label_row_keys(out)
+  attr(out, "source_rows") <- source_rows
+  if (!is.null(rubric)) attr(out, "rubric") <- rubric
+  if (!is.null(vocab)) attr(out, "levels") <- vocab
   msg <- sprintf("Read %d row(s): %d labelled, %d not yet labelled.", nrow(out),
                  nrow(out) - n_empty, n_empty)
   if (kind == "pairwise") {
@@ -589,16 +694,95 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL) {
                     "50 B or tie.")
     }
   }
-  if (kind == "judge") {
+  if (kind == "judge" && is.null(vocab)) {
     n_pass <- sum(out[["verdict"]] %in% "pass")
     n_fail <- sum(out[["verdict"]] %in% "fail")
     msg <- paste0(msg, sprintf(" %d pass, %d fail.", n_pass, n_fail))
     if (min(n_pass, n_fail) < 50L) {
       msg <- paste0(msg, " Validating a judge needs at least 50 of each.")
     }
+  } else if (kind == "judge") {
+    n_each <- vapply(vocab, function(l) sum(out[["verdict"]] %in% l), integer(1))
+    msg <- paste0(msg, " ", paste(sprintf("'%s' %d", vocab, n_each), collapse = ", "), ".")
+    if (!is.null(rubric)) {
+      n_pass <- sum(out[["verdict"]] %in% rubric$pass_levels)
+      n_fail <- sum(!is.na(out[["verdict"]])) - n_pass
+      msg <- paste0(msg, sprintf(" %d in a pass level, %d not.", n_pass, n_fail))
+      if (min(n_pass, n_fail) < 50L) {
+        msg <- paste0(msg, " Validating a judge needs at least 50 of each.")
+      }
+    }
   }
   gr_msg(msg)
   out
+}
+
+#' A rubric given to a judge sheet, checked: an hr_rubric whose
+#' `rubric_sha256` still describes it. NULL stays NULL. The check rebuilds the
+#' rubric with hr_rubric() from the parts its hash covers.
+#' @noRd
+label_rubric <- function(rubric, kind) {
+  if (is.null(rubric)) return(NULL)
+  if (kind != "judge") {
+    gr_abort(sprintf("`rubric` is for a judge sheet, not a %s sheet.", kind),
+             class = "gr_bad_setting")
+  }
+  if (!inherits(rubric, "hr_rubric") || !is.character(rubric$rubric_sha256) ||
+      length(rubric$rubric_sha256) != 1L) {
+    gr_abort("`rubric` must come from hr_rubric() or hr_rubric_read().", class = "gr_bad_setting")
+  }
+  again <- tryCatch(suppressWarnings(hr_rubric(
+    rubric$criterion, levels = rubric$levels, anchors = rubric$anchors, scale = rubric$scale,
+    pass_levels = rubric$pass_levels, examples = rubric$examples)$rubric_sha256),
+    error = function(e) NA_character_)
+  if (!identical(again, rubric$rubric_sha256)) {
+    gr_abort(paste("`rubric` was changed after it was built, so its `rubric_sha256` no longer",
+                   "describes it. Build it again with hr_rubric()."),
+             class = "hr_rubric_hash_mismatch")
+  }
+  rubric
+}
+
+#' The verdicts a judge sheet allows: the rubric's levels, else `levels`
+#' checked as hr_rubric() checks them (whole numbers become strings), else
+#' NULL for the default pass or fail.
+#' @noRd
+label_levels <- function(rubric, levels, kind) {
+  if (is.null(levels)) return(if (!is.null(rubric)) rubric$levels)
+  if (!is.null(rubric)) {
+    gr_abort("Give `rubric` or `levels`, not both: a rubric holds its levels.",
+             class = "gr_bad_setting")
+  }
+  if (kind != "judge") {
+    gr_abort(sprintf("`levels` is for a judge sheet, not a %s sheet.", kind),
+             class = "gr_bad_setting")
+  }
+  if (is.numeric(levels) && !anyNA(levels) && all(is.finite(levels)) &&
+      all(levels == round(levels))) {
+    levels <- format(levels, scientific = FALSE, trim = TRUE)
+  }
+  if (!is.character(levels) || anyNA(levels) || !all(nzchar(trimws(levels)))) {
+    gr_abort("`levels` must be the verdicts allowed: strings or whole numbers, none blank.",
+             class = "gr_bad_setting")
+  }
+  levels <- trimws(unname(levels))
+  if (length(levels) < 2L || anyDuplicated(levels)) {
+    gr_abort("`levels` must hold two verdicts or more, each once.", class = "gr_bad_setting")
+  }
+  levels
+}
+
+#' Verdicts matched to the allowed levels and returned in the levels'
+#' spelling. Case is ignored only when no two levels differ in case alone;
+#' otherwise a verdict must match exactly. `bad(rows, found)` is called with
+#' the rows that match no level.
+#' @noRd
+label_match_levels <- function(v, levels, bad) {
+  low <- lower_text(levels)
+  at <- if (anyDuplicated(low)) match(v, levels) else match(lower_text(v), low)
+  rows <- which(!is.na(v) & is.na(at))
+  bad(rows, v[rows])
+  levels[at]
 }
 
 #' The columns of one kind of sheet, with the extraction fields resolved.
@@ -640,6 +824,32 @@ label_spec <- function(kind, fields, blind, need_fields = TRUE) {
   spec$schema <- schema
   spec$decisions <- nms
   spec
+}
+
+#' Reviewer ids checked for use in a file name: each one ASCII letters, digits,
+#' `.`, `_` or `-`, starting with a letter or digit, and no two the same,
+#' ignoring case (as Windows and macOS file names do). So no id can hold a
+#' path separator, be empty or name another reviewer's file.
+#' @noRd
+label_reviewer_ids <- function(ids) {
+  if (!length(ids) || anyNA(ids)) {
+    gr_abort("`reviewers` must hold at least one id, with none missing.",
+             class = "gr_bad_setting")
+  }
+  ids <- unname(ids)
+  bad <- ids[!grepl("^[A-Za-z0-9][A-Za-z0-9._-]*$", ids)]
+  if (length(bad)) {
+    gr_abort(sprintf(paste("Reviewer id '%s' cannot be part of a file name. Use ASCII letters",
+                           "(a to z, A to Z), digits, '.', '_' or '-', starting with a letter or",
+                           "digit, and no spaces or path separators."), bad[1]),
+             class = "gr_bad_setting")
+  }
+  twice <- anyDuplicated(tolower(ids))
+  if (twice) {
+    gr_abort(sprintf("Reviewer id '%s' appears more than once (ignoring case).", ids[twice]),
+             class = "gr_bad_setting")
+  }
+  ids
 }
 
 #' The frame of each screening item as the key a blind gr_reference() sheet
@@ -770,6 +980,8 @@ label_ids <- function(items, kind) {
 #' Read the sheets as text, every column, and stack them, with the file and
 #' spreadsheet row of each row in `.sheet` and `.row`. Sheets without a
 #' `reviewer` column are numbered in the order given when there are several.
+#' The `sources` attribute holds each file's path, the SHA-256 of its bytes
+#' and the time it was read; a data frame has one row with `NA` path and hash.
 #' @noRd
 label_read_sheets <- function(path) {
   if (is.data.frame(path)) {
@@ -779,6 +991,8 @@ label_read_sheets <- function(path) {
     }), stringsAsFactors = FALSE, optional = TRUE)
     sheets <- list(d)
     names_of <- "the sheet"
+    sources <- data.frame(path = NA_character_, sha256 = NA_character_,
+                          stringsAsFactors = FALSE)
   } else {
     if (!is.character(path) || !length(path) || anyNA(path)) {
       gr_abort("`path` must be the sheet file(s) gr_label_sheet() wrote, or a data frame.",
@@ -795,7 +1009,15 @@ label_read_sheets <- function(path) {
                          blank.lines.skip = FALSE)
     })
     names_of <- basename(path)
+    # The bytes as they are on disk, before any reading, so the hash matches
+    # what sha256sum or digest::digest(file = ) gives for the file.
+    sources <- data.frame(path = path,
+                          sha256 = vapply(path, function(p) {
+                            digest::digest(p, algo = "sha256", file = TRUE)
+                          }, character(1), USE.NAMES = FALSE),
+                          stringsAsFactors = FALSE)
   }
+  sources$read_utc <- rep(format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"), nrow(sources))
   for (i in seq_along(sheets)) {
     s <- sheets[[i]]
     if (!ncol(s)) gr_abort(sprintf("'%s' is empty.", names_of[i]), class = "gr_bad_labels")
@@ -804,6 +1026,7 @@ label_read_sheets <- function(path) {
     s <- s[rowSums(!is.na(cells) & nzchar(trimws(cells))) > 0L, , drop = FALSE]
     if (length(sheets) > 1L && is.null(s[["reviewer"]])) s$reviewer <- rep(as.character(i), nrow(s))
     s$.sheet <- rep(names_of[i], nrow(s))
+    s$.source <- rep(i, nrow(s))
     sheets[[i]] <- s
   }
   all_cols <- unique(unlist(lapply(sheets, names)))
@@ -813,7 +1036,20 @@ label_read_sheets <- function(path) {
   })
   d <- do.call(rbind, sheets)
   rownames(d) <- NULL
+  # Which file each row came from, by its row of `sources`. Kept as an
+  # attribute, so the columns stay as they were.
+  attr(d, "source_index") <- d$.source
+  d$.source <- NULL
+  attr(d, "sources") <- sources
   d
+}
+
+#' One key per row of read labels: reviewer and item id, which no two rows
+#' share once gr_read_labels() has checked them.
+#' @noRd
+label_row_keys <- function(d) {
+  rv <- if (is.null(d[["reviewer"]])) rep("", nrow(d)) else as.character(d[["reviewer"]])
+  paste(rv, as.character(d[["item_id"]]), sep = "\u0001")
 }
 
 #' What a field's value must be, in words, for an error message.
@@ -830,7 +1066,8 @@ label_type_words <- function(field) {
 
 #' The instructions file for a sheet, as lines of text.
 #' @noRd
-label_instructions <- function(kind, spec, blind, reviewers, files) {
+label_instructions <- function(kind, spec, blind, reviewers, files, rubric = NULL,
+                               reference = FALSE) {
   what <- switch(kind,
     qa = c("Each row is a question about one document. Read the document and fill in:",
            "  answerable  yes or no: does the document answer the question?",
@@ -848,8 +1085,12 @@ label_instructions <- function(kind, spec, blind, reviewers, files) {
                     "  answer      the answer (required when answerable is yes)",
                     if ("correct" %in% spec$decisions)
                       "  correct     yes or no: is the model's answer, shown in the model_ columns, right?"),
-    judge = c("Each row is a candidate text to judge. Fill in:",
-              "  verdict  pass or fail, judged against the question or criterion given"),
+    judge = if (is.null(rubric)) {
+      c("Each row is a candidate text to judge. Fill in:",
+        "  verdict  pass or fail, judged against the question or criterion given")
+    } else {
+      label_rubric_lines(rubric, reference)
+    },
     pairwise = c("Each row shows two texts, text_1 and text_2, to compare against the question",
                  "or criterion given. Their order was drawn for each row; it says nothing about",
                  "where either text came from. Fill in:",
@@ -870,6 +1111,54 @@ label_instructions <- function(kind, spec, blind, reviewers, files) {
     "",
     "Save the file as CSV UTF-8, keeping its name and columns.",
     "Read it back in R with gr_read_labels().")
+}
+
+#' The judge instructions under a rubric: the verdicts allowed, the
+#' criterion, each level's anchor, the pass levels, the worked examples and
+#' the rubric's id and hash. Text from the rubric keeps its line breaks,
+#' indented under its heading. `reference` says whether the sheet has a
+#' `reference` column; without one the instructions say the sheet lacks it.
+#' @noRd
+label_rubric_lines <- function(rubric, reference = FALSE) {
+  indent <- function(x, by = "    ") paste0(by, gsub("
+", paste0("
+", by), x, fixed = TRUE))
+  anchors <- rubric$anchors
+  grades <- vapply(rubric$levels, function(l) {
+    a <- if (length(anchors) && !is.na(anchors[l]) && nzchar(anchors[l])) anchors[[l]] else ""
+    if (nzchar(a)) sprintf("  %s\n%s", l, indent(a)) else sprintf("  %s", l)
+  }, character(1), USE.NAMES = FALSE)
+  ex <- rubric$examples
+  examples <- if (nrow(ex)) {
+    c("", "Worked examples:",
+      unlist(lapply(seq_len(nrow(ex)), function(i) {
+        part <- function(name, v) if (nzchar(v)) c(sprintf("  %s:", name), indent(v))
+        c(sprintf("Example %d, verdict %s", i, ex$grade[i]), part("input", ex$input[i]),
+          part("output", ex$output[i]), part("why", ex$why[i]))
+      })))
+  }
+  c(if (reference) {
+      c("Each row is a candidate text to grade against the reference answer in its",
+        "`reference` column, by the rubric below. Fill in:")
+    } else {
+      c("Each row is a candidate text to judge against the rubric below. The rubric grades",
+        "against a reference answer, and this sheet has no `reference` column: ask for the",
+        "references before you start. Fill in:")
+    },
+    sprintf("  verdict  one of: %s", paste(rubric$levels, collapse = ", ")),
+    "",
+    sprintf("Rubric%s, rubric_sha256 %s",
+            if (is.null(rubric$id)) "" else sprintf(" '%s'%s", rubric$id,
+              if (is.null(rubric$version)) "" else sprintf(" version %s", rubric$version)),
+            rubric$rubric_sha256),
+    "The rubric_id and rubric_sha256 columns say which rubric the sheet uses. Do not edit them.",
+    "",
+    "Criterion:", indent(rubric$criterion),
+    "",
+    "Verdicts:", grades,
+    "",
+    sprintf("Verdicts that count as a pass: %s", paste(rubric$pass_levels, collapse = ", ")),
+    examples)
 }
 
 #' One line per extraction field: its name, type and description.

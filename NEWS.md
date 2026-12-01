@@ -517,6 +517,48 @@
   the scorer saw.
 * Seeded errors, catch rates and a review log stay deferred.
 
+## Label sheets: reviewer ids, rubrics and scores
+
+* **`gr_label_sheet(reviewers = )` takes the raters' ids.** With
+  `reviewers = c("r01", "r02")` each rater gets `<name>_<id>.csv`, and the
+  `reviewer` column holds the id, so labels read back say who gave them.
+  An id may hold ASCII letters (a to z, A to Z), digits, `.`, `_` and `-`
+  and must start with a letter or digit; an accented letter, an empty id, a path separator or two ids that differ
+  only in case are refused with class `gr_bad_setting`. A number of
+  reviewers writes the same files as before, byte for byte. A character
+  vector is now always read as ids, so `reviewers = "2"` gives one sheet
+  for the rater `2`, not two sheets.
+* **`gr_label_sheet("judge", rubric = )` writes a sheet from an
+  `hr_rubric()`.** The person writes one of the rubric's levels in
+  `verdict`. The instructions file gives the levels, the criterion, each
+  level's anchor, the pass levels and the worked examples, and every row
+  carries `rubric_id` and `rubric_sha256`. The rubric grades against a
+  reference answer, so an item column `reference` goes on the sheet as
+  well, a blind sheet included, and the instructions point to it.
+  Read the sheets back with `gr_read_labels(files, "judge", rubric = r)`.
+* **`gr_read_labels(kind = "judge", rubric = )` checks verdicts against
+  the rubric's levels**, or against `levels =` without a rubric. Case is
+  ignored only when no two levels differ in case alone, and each verdict
+  comes back spelled as the level is. With `rubric`, a row whose
+  `rubric_sha256` is not the rubric's is an error of class
+  `gr_bad_labels`. Without either argument a judge sheet is read as
+  before, pass or fail.
+* **`gr_read_labels()` keeps where the labels came from.** The `sources`
+  attribute holds each file's path, the SHA-256 of its bytes and the time
+  it was read, in UTC. The columns are as before.
+* **`gr_labels_scores()` turns read labels into an `hr_scores` table**
+  through `hr_scores()`: `rater_id` from `reviewer`, `value` from the
+  kind's decision column or the one named in `decision`, and the rubric as
+  the scale for a judge sheet read with one, so the scores carry its
+  `rubric_sha256`. Rows not yet labelled are counted under `dropped`.
+  `source_sha256` is the file's SHA-256 for one sheet, and for several the
+  SHA-256 of their sorted SHA-256 values, one per line. Only the files
+  that rows of `labels` came from count, so the labels of one reviewer
+  taken out of several sheets name and hash that reviewer's file alone.
+  `gr_read_labels()` records each row's file in a `source_rows` attribute
+  for this. "Human scores" in `vignette("evaluate")` runs the steps
+  offline.
+
 ## Benchmark files
 
 * **`hr_bench_save()` and `hr_bench_read()` keep a benchmark in one file.**

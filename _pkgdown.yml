@@ -378,6 +378,7 @@ reference:
   - gr_label_sheet
   - gr_read_labels
   - gr_read_label_studio
+  - gr_labels_scores
 
 - subtitle: Settings of the document stages
   desc: >

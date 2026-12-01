@@ -4,7 +4,14 @@
 \alias{gr_read_labels}
 \title{Read a filled label sheet}
 \usage{
-gr_read_labels(path, kind, items = NULL, fields = NULL)
+gr_read_labels(
+  path,
+  kind,
+  items = NULL,
+  fields = NULL,
+  rubric = NULL,
+  levels = NULL
+)
 }
 \arguments{
 \item{path}{One or more CSV files written by \code{\link[=gr_label_sheet]{gr_label_sheet()}} (one per
@@ -20,6 +27,14 @@ joined to the labels by \code{item_id}.}
 \item{fields}{For \code{kind = "extraction"}: names, a \code{\link[=gr_fields]{gr_fields()}} schema or
 a \code{\link[=gr_protocol]{gr_protocol()}}. A schema also checks each value's type. \code{NULL} takes
 every column of the sheet that is not an id, item, model or note column.}
+
+\item{rubric}{For \code{kind = "judge"}: \code{NULL}, or the \code{\link[=hr_rubric]{hr_rubric()}} the sheet
+was written with. Its levels are the verdicts allowed; see "What is
+checked".}
+
+\item{levels}{For \code{kind = "judge"} without a rubric: \code{NULL}, or the
+verdicts allowed, two or more distinct strings (whole numbers are taken
+as strings). \code{NULL} for both keeps pass or fail.}
 }
 \value{
 A data frame with one row per sheet row: \code{item_id}, \code{reviewer}
@@ -36,8 +51,17 @@ or \code{"tie"} in candidate order and \code{shown_first}, the candidate shown a
 was written with \code{blind = FALSE}; only then is it ready for
 \code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}. Its \code{score} comes from \code{items} when they are
 given, else from the sheet's \code{model_score} (yes and no, or \code{TRUE} and
-\code{FALSE}, read as 1 and 0; left out when a value is not a number). Attributes \code{label_kind} and \code{unlabelled} (the
-number of rows not yet labelled) are set.
+\code{FALSE}, read as 1 and 0; left out when a value is not a number).
+Attributes: \code{label_kind}; \code{unlabelled}, the number of rows not yet
+labelled; and \code{sources}, a data frame with one row per file read:
+\code{path} as given, \code{sha256} (the SHA-256 of the file's bytes, as
+\code{sha256sum} prints it) and \code{read_utc} (when it was read, UTC, as text
+such as \code{"2026-12-01T10:00:00Z"}). A sheet given as a data frame has one
+row there, with \code{path} and \code{sha256} \code{NA}. \code{source_rows} gives each
+row's file, as a row number of \code{sources}, named by the row's reviewer
+and item id. With \code{rubric}, the \code{rubric}
+attribute holds it, and with \code{rubric} or \code{levels}, the \code{levels}
+attribute holds the verdicts allowed. \code{\link[=gr_labels_scores]{gr_labels_scores()}} reads both.
 }
 \description{
 Reads one or more sheets written by \code{\link[=gr_label_sheet]{gr_label_sheet()}}, checks every
@@ -64,6 +88,13 @@ the sheets is reported with a warning of class \code{gr_labels_missing}.
 \item Yes-or-no columns (\code{answerable}, \code{correct}) hold yes, no, y, n, true,
 false, 1 or 0, in any case. \code{human_decision} holds include or exclude,
 \code{verdict} pass or fail, and \code{preferred} 1, 2 or tie.
+\item With \code{rubric} or \code{levels}, \code{verdict} holds one of those levels instead
+of pass or fail. Case is ignored when no two levels differ in case
+alone (then \code{"Good"} reads as \code{"good"}); otherwise a verdict must match
+a level exactly. Each verdict comes back spelled as the level is. With
+\code{rubric}, a sheet that has a \code{rubric_sha256} column, as
+\code{gr_label_sheet(rubric = )} writes, must hold the rubric's hash on
+every row, so labels made under one rubric are not read as another's.
 \item A pairwise row's \code{order_key} is a key \code{\link[=gr_label_sheet]{gr_label_sheet()}} wrote for that
 row's \code{item_id}; a key edited, lost or moved to another row is an
 error.
@@ -100,11 +131,12 @@ write.csv(sheet, path, row.names = FALSE, na = "")
 gr_read_labels(path, "qa", items = qa)
 }
 \seealso{
-\code{\link[=gr_label_sheet]{gr_label_sheet()}}, \code{\link[=gr_calibrate]{gr_calibrate()}}, \code{\link[=gr_extract_agreement]{gr_extract_agreement()}},
-\code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}, \code{\link[=hr_agreement]{hr_agreement()}}
+\code{\link[=gr_label_sheet]{gr_label_sheet()}}, \code{\link[=gr_labels_scores]{gr_labels_scores()}}, \code{\link[=gr_calibrate]{gr_calibrate()}},
+\code{\link[=gr_extract_agreement]{gr_extract_agreement()}}, \code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}, \code{\link[=hr_agreement]{hr_agreement()}}
 
 Other reference sets: 
 \code{\link{gr_label_sheet}()},
+\code{\link{gr_labels_scores}()},
 \code{\link{hr_assign_splits}()}
 }
 \concept{reference sets}

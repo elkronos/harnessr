@@ -1,0 +1,17 @@
+Labelling instructions: qa sheet
+
+Each row is a question about one document. Read the document and fill in:
+  answerable  yes or no: does the document answer the question?
+  answer      the answer, in your own words (required when answerable is yes)
+  quote       the passage of the document that gives the answer
+
+Use the `note` column for anything worth recording about a row.
+Leave a row's decisions empty only if you have not labelled it yet.
+Do not change, add or delete `item_id` values or rows.
+The sheet shows the model's output in the model_ columns. Judge the item on its own merits.
+
+There is one sheet per reviewer (qa-open_r1.csv, qa-open_r2.csv). Fill only your own and do not
+compare decisions until every sheet is done.
+
+Save the file as CSV UTF-8, keeping its name and columns.
+Read it back in R with gr_read_labels().

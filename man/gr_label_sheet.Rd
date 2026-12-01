@@ -10,7 +10,8 @@ gr_label_sheet(
   path = NULL,
   blind = TRUE,
   reviewers = 1,
-  fields = NULL
+  fields = NULL,
+  rubric = NULL
 )
 }
 \arguments{
@@ -30,11 +31,15 @@ writing. The instructions go to \verb{<name>_instructions.txt} beside it.}
 \item{blind}{Leave model output out of the sheet; see "Blind sheets".}
 
 \item{reviewers}{How many people label each item, a whole number of at
-least 1; see "Several reviewers".}
+least 1, or their ids as a character vector; see "Several reviewers".}
 
 \item{fields}{For \code{kind = "extraction"}, the fields: names, a \code{\link[=gr_fields]{gr_fields()}}
 schema or a \code{\link[=gr_protocol]{gr_protocol()}}. A schema's descriptions and allowed values
 go into the instructions.}
+
+\item{rubric}{For \code{kind = "judge"}: \code{NULL} for pass or fail, or an
+\code{\link[=hr_rubric]{hr_rubric()}} whose levels and text the sheet uses; see "Judge sheets
+with a rubric".}
 }
 \value{
 The sheet as a data frame (several reviewers' sheets stacked, with
@@ -69,7 +74,9 @@ on a sheet with \code{blind = FALSE}, \code{correct} (yes or no: is the model's
 answer, shown beside it, right).}
 \item{\code{"judge"}}{Candidates a judge scores, to validate the judge
 against. Items need \code{candidate}, the text being judged, and may give
-\code{question} or \code{criterion}. The person fills \code{verdict} (pass or fail).}
+\code{question} or \code{criterion}. The person fills \code{verdict} (pass or fail).
+With \code{rubric}, \code{verdict} takes one of the rubric's levels instead; see
+"Judge sheets with a rubric".}
 \item{\code{"pairwise"}}{Two texts to compare, to validate a pairwise judge
 against. Items need \code{candidate_a} and \code{candidate_b}, and may give
 \code{question} or \code{criterion}. The sheet shows them as \code{text_1} and
@@ -110,12 +117,42 @@ has no \code{correct} column: the person records the reference answer, and the
 model's answers are scored against it afterwards.
 }
 
+\section{Judge sheets with a rubric}{
+
+\code{gr_label_sheet("judge", items, rubric = r)} takes the verdicts from the
+\code{\link[=hr_rubric]{hr_rubric()}} \code{r}: the person writes one of its levels in \code{verdict}. The
+instructions file gives the levels, the criterion, each level's anchor,
+the levels that count as a pass and the worked examples, so the person
+grades by the text the judge reads. The sheet gains two columns, filled
+on every row: \code{rubric_id} (the rubric's \code{id}, empty when it has none) and
+\code{rubric_sha256}.
+
+An \code{\link[=hr_rubric]{hr_rubric()}} grades a response against a reference answer, so give
+\code{items} a \code{reference} column holding it. With \code{rubric}, that column goes
+on the sheet beside \code{candidate}, on a blind sheet too, and the
+instructions tell the person to grade against it. Without the column the
+sheet has no reference to grade against. Read it back with
+\code{gr_read_labels(files, "judge", rubric = r)}, where \code{files} are the
+sheets written, the CSV files in \code{attr(sheet, "paths")}. It checks each
+verdict against the levels and each row's hash against \code{r}.
+}
+
 \section{Several reviewers}{
 
 With \code{reviewers = k} above 1, each reviewer gets a sheet of their own,
 \verb{<name>_r1.csv} to \verb{<name>_r<k>.csv}, with a \code{reviewer} column already
 filled, so that no reviewer sees another's decisions. \code{\link[=gr_read_labels]{gr_read_labels()}}
 reads them together.
+
+\code{reviewers} can instead be the reviewers' ids, such as
+\code{c("r01", "r02")}. Each gets \verb{<name>_<id>.csv}, and the \code{reviewer} column
+holds the id, so the labels read back say who gave them; this holds for
+a single id too. An id becomes part of a file name, so it may hold only
+ASCII letters (a to z, A to Z), digits, \code{.}, \verb{_} and \code{-}, must start with
+a letter or digit, and must differ from the others in more than case. An
+accented letter is refused. An id is personal data
+when it names a person: use a code, and keep the list of who is who
+elsewhere.
 }
 
 \section{How many items each set needs}{
@@ -170,6 +207,7 @@ readLines(sub("[.]csv$", "_instructions.txt", path))
 \code{\link[=gr_read_labels]{gr_read_labels()}}, \code{\link[=hr_assign_splits]{hr_assign_splits()}}, \code{\link[=gr_reference]{gr_reference()}}
 
 Other reference sets: 
+\code{\link{gr_labels_scores}()},
 \code{\link{gr_read_labels}()},
 \code{\link{hr_assign_splits}()}
 }

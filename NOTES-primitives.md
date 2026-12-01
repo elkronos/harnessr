@@ -41,9 +41,10 @@ removed or gains or loses its last caller.
 | `hr_param()` | the read, segment and ingest schemas (`.gr_read_schema` and the others) | test-core-schema.R, test-settings.R |
 | `hr_prop_ci()` | `reviewer_summary()`, `screening_recall()` | test-core-stats.R |
 | `hr_reference()` | `gr_qa_reference()` | test-core-bench.R, test-core-bench-report.R |
+| `hr_rubric()` | `label_rubric()`, which checks the rubric `gr_label_sheet()` and `gr_read_labels()` take | test-core-rubric.R, test-labels.R |
 | `hr_schema()` | the read, segment and ingest schemas | test-core-schema.R, test-settings.R |
 | `hr_scorer()` | `gr_scorer_answer()` | test-core-bench.R |
-| `hr_scores()` | `gr_read_label_studio()` | test-core-scores.R, test-label-studio.R |
+| `hr_scores()` | `gr_labels_scores()`, `gr_read_label_studio()` | test-core-scores.R, test-label-studio.R, test-labels.R |
 | `hr_signal()` | `read_ensemble()`, `read_iterative()`, `read_preview()` | test-core-signals.R |
 | `hr_step()` | `gr_step()`, `gr_step_retrieve()` | test-compose.R, test-reading-options.R |
 | `hr_tokenizer()` | `gr_segment()` | test-core.R, test-parallel.R and 1 more |
@@ -129,7 +130,6 @@ they are core. Each has tests of its own.
 | `hr_register_contrasts()` | test-core-bench-ni.R, test-core-bench-sim.R | Registers contrasts with a reference before scoring. |
 | `hr_report()` | test-core-bench-report.R and the other test-core-bench files | Reports a benchmark with intervals. |
 | `hr_review_sample()` | test-core-bench-review.R | Draws any benchmark's outputs for people to review: a stratified random sample with known probabilities for estimates, or an order by priority for triage. |
-| `hr_rubric()` | test-core-rubric.R | A grading rubric with a portable SHA-256 over what decides the grades, for any judge that grades against a reference. |
 | `hr_rubric_attach()` | test-judge-validation-file.R | Adds a judge validation record to a rubric for sharing, leaving `rubric_sha256` as it was. |
 | `hr_rubric_read()` | test-core-rubric.R, test-judge-validation-file.R | Reads a rubric file as plain data and checks its SHA-256. |
 | `hr_rubric_save()` | test-core-rubric.R | Writes a rubric as a canonical JSON file another language can check. |

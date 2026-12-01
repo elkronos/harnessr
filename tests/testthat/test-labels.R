@@ -477,3 +477,410 @@ test_that("a pairwise row with a bad value or a key from another row is refused"
   sheet$order_key <- NULL
   expect_error(gr_read_labels(sheet, "pairwise"), "order_key", class = "gr_bad_labels")
 })
+
+test_that("the labels keep each sheet's path, SHA-256 and read time", {
+  items <- labels_qa_items()
+  path <- labels_tmp("src.csv")
+  gr_label_sheet("qa", items, path = path, reviewers = 2)
+  files <- paste0(sub("[.]csv$", "", path), c("_r1.csv", "_r2.csv"))
+  labels_fill(files[1], answerable = c("yes", "no", "", ""), answer = c("45", "", "", ""))
+  before <- Sys.time()
+  lab <- suppressMessages(gr_read_labels(files, "qa", items = items))
+  src <- attr(lab, "sources")
+  expect_s3_class(src, "data.frame")
+  expect_identical(names(src), c("path", "sha256", "read_utc"))
+  expect_identical(src$path, files)
+  bytes <- lapply(files, function(f) readBin(f, "raw", n = file.size(f)))
+  expect_identical(src$sha256, vapply(bytes, digest::digest, character(1), algo = "sha256",
+                                      serialize = FALSE))
+  expect_false(identical(src$sha256[1], src$sha256[2]))
+  expect_match(src$read_utc, "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$")
+  read_at <- as.POSIXct(src$read_utc[1], format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+  expect_lt(abs(as.numeric(difftime(read_at, before, units = "secs"))), 60)
+  # The columns are what they were before the attribute was added.
+  expect_identical(names(lab)[1:3], c("item_id", "reviewer", "document"))
+
+  sheet <- gr_label_sheet("qa", items)
+  one <- suppressMessages(gr_read_labels(sheet, "qa"))
+  expect_identical(attr(one, "sources")$path, NA_character_)
+  expect_identical(attr(one, "sources")$sha256, NA_character_)
+})
+
+test_that("judge verdicts are checked against a rubric's levels, in its spelling", {
+  r <- hr_rubric("Does the answer match the reference?", levels = c("Good", "Partial", "Bad"),
+                 pass_levels = "Good")
+  items <- data.frame(item_id = sprintf("j%d", 1:4), candidate = c("w", "x", "y", "z"),
+                      stringsAsFactors = FALSE)
+  sheet <- gr_label_sheet("judge", items)
+  sheet$verdict <- c("good", " PARTIAL", "Bad", "")
+  old <- hr_options(verbose = TRUE)
+  on.exit(hr_options(old), add = TRUE)
+  expect_message(lab <- gr_read_labels(sheet, "judge", rubric = r),
+                 "'Good' 1, 'Partial' 1, 'Bad' 1\\..*1 in a pass level, 2 not")
+  expect_identical(lab$verdict, c("Good", "Partial", "Bad", NA))
+  expect_identical(attr(lab, "rubric"), r)
+  expect_identical(attr(lab, "levels"), c("Good", "Partial", "Bad"))
+
+  # Without a rubric the sheet is read as before: pass or fail only.
+  expect_error(suppressMessages(gr_read_labels(sheet, "judge")), "pass or fail",
+               class = "gr_bad_labels")
+
+  # A value outside the levels is reported with its row and item.
+  sheet$verdict[4] <- "fine"
+  err <- tryCatch(gr_read_labels(sheet, "judge", rubric = r), gr_bad_labels = function(e) e)
+  expect_s3_class(err, "gr_bad_labels")
+  expect_match(conditionMessage(err),
+               "row 5 \\(item 'j4'\\): `verdict` must be one of 'Good', 'Partial', 'Bad'; found 'fine'")
+  expect_identical(err$problems$row, 5L)
+})
+
+test_that("levels that differ only in case are matched exactly", {
+  sheet <- gr_label_sheet("judge", data.frame(candidate = c("x", "y", "z")))
+  sheet$verdict <- c("A", "a", "B")
+  lab <- suppressMessages(gr_read_labels(sheet, "judge", levels = c("A", "a", "B")))
+  expect_identical(lab$verdict, c("A", "a", "B"))
+  expect_null(attr(lab, "rubric"))
+  sheet$verdict[3] <- "b"
+  err <- tryCatch(gr_read_labels(sheet, "judge", levels = c("A", "a", "B")),
+                  gr_bad_labels = function(e) e)
+  expect_identical(err$problems$row, 4L)
+  expect_match(err$problems$problem, "found 'b'")
+  # Whole numbers are taken as strings, as hr_rubric() takes them.
+  sheet$verdict <- c("5", "3", " 1")
+  lab <- suppressMessages(gr_read_labels(sheet, "judge", levels = 5:1))
+  expect_identical(lab$verdict, c("5", "3", "1"))
+})
+
+test_that("rubric and levels settings are checked", {
+  r <- hr_rubric("Is it right?")
+  sheet <- gr_label_sheet("judge", data.frame(candidate = "x"))
+  expect_error(gr_read_labels(sheet, "judge", rubric = r, levels = c("pass", "fail")),
+               "not both", class = "gr_bad_setting")
+  expect_error(gr_read_labels(sheet, "judge", rubric = list(levels = "a")),
+               "hr_rubric", class = "gr_bad_setting")
+  expect_error(gr_read_labels(sheet, "judge", levels = "only"), "two verdicts",
+               class = "gr_bad_setting")
+  expect_error(gr_read_labels(sheet, "judge", levels = c("a", "a")), "each once",
+               class = "gr_bad_setting")
+  expect_error(gr_read_labels(sheet, "judge", levels = c("a", NA)), "none blank",
+               class = "gr_bad_setting")
+  qa <- gr_label_sheet("qa", labels_qa_items())
+  expect_error(gr_read_labels(qa, "qa", rubric = r), "judge sheet", class = "gr_bad_setting")
+  expect_error(gr_read_labels(qa, "qa", levels = c("a", "b")), "judge sheet",
+               class = "gr_bad_setting")
+  edited <- r
+  edited$levels <- c("pass", "fail", "unsure")
+  expect_error(gr_read_labels(sheet, "judge", rubric = edited),
+               class = "hr_rubric_hash_mismatch")
+})
+
+# The sheets in fixtures/labels were written by the 0.7.0.9000 build at
+# bf0e1ff, before `reviewers` took ids, from the items below. A number of
+# reviewers must still give the same files, byte for byte.
+test_that("a number of reviewers writes the same files as before", {
+  qa <- data.frame(document = c("a.pdf", "a.pdf", "b.pdf"),
+                   question = c("What was revenue?", "Who audited it, \"exactly\"?",
+                                "Quand l'essai a-t-il commencé ?"),
+                   model_answer = c("45.2 million", "Not stated", "2019"),
+                   stringsAsFactors = FALSE)
+  judge <- data.frame(item_id = c("j1", "j2"), question = "Is it supported?",
+                      candidate = c("Yes, by table 2.", "No."), stringsAsFactors = FALSE)
+  dir <- dirname(labels_tmp("x"))
+  suppressMessages({
+    gr_label_sheet("qa", qa, path = file.path(dir, "qa.csv"))
+    gr_label_sheet("qa", qa, path = file.path(dir, "qa-open.csv"), blind = FALSE,
+                   reviewers = 2)
+    gr_label_sheet("judge", judge, path = file.path(dir, "judge.csv"), reviewers = 3)
+  })
+  want <- test_path("fixtures", "labels")
+  expect_setequal(list.files(dir), list.files(want))
+  bytes <- function(f) {
+    b <- readBin(f, "raw", n = file.size(f))
+    # writeLines() ends lines with CRLF on Windows.
+    if (.Platform$OS.type == "windows") b <- b[b != as.raw(0x0d)]
+    b
+  }
+  for (f in list.files(want)) {
+    expect_identical(bytes(file.path(dir, f)), bytes(file.path(want, f)), label = f)
+  }
+})
+
+test_that("reviewer ids name the files and fill the reviewer column", {
+  items <- labels_qa_items()
+  path <- labels_tmp("ids.csv")
+  sheet <- suppressMessages(gr_label_sheet("qa", items, path = path,
+                                           reviewers = c("r01", "ana-2")))
+  files <- paste0(sub("[.]csv$", "", path), c("_r01.csv", "_ana-2.csv"))
+  expect_true(all(file.exists(files)))
+  expect_false(file.exists(sub("[.]csv$", "_r1.csv", path)))
+  expect_identical(attr(sheet, "paths"),
+                   c(files, sub("[.]csv$", "_instructions.txt", path)))
+  expect_identical(sheet$reviewer, rep(c("r01", "ana-2"), each = 4))
+  expect_identical(names(sheet)[1:2], c("item_id", "reviewer"))
+  one <- utils::read.csv(files[2], fileEncoding = "UTF-8-BOM", colClasses = "character")
+  expect_identical(unique(one$reviewer), "ana-2")
+  guide <- readLines(sub("[.]csv$", "_instructions.txt", path))
+  expect_true(any(grepl("ids_r01.csv, ids_ana-2.csv", guide, fixed = TRUE)))
+
+  labels_fill(files[1], answerable = c("yes", "no", "", ""), answer = c("45", "", "", ""))
+  lab <- suppressMessages(gr_read_labels(files, "qa", items = items))
+  expect_identical(lab$reviewer, rep(c("r01", "ana-2"), each = 4))
+
+  # One id still gets its own file and the column.
+  solo <- labels_tmp("solo.csv")
+  s1 <- suppressMessages(gr_label_sheet("qa", items, path = solo, reviewers = "r07"))
+  expect_true(file.exists(sub("[.]csv$", "_r07.csv", solo)))
+  expect_false(file.exists(solo))
+  expect_identical(unique(s1$reviewer), "r07")
+})
+
+test_that("reviewer ids that are unsafe in a file name are refused", {
+  items <- labels_qa_items()
+  for (bad in list(c("r1", "../r2"), "a/b", "a\\b", "", " r1", "r 1", c("r1", NA), ".hidden",
+                   character(0), "a:b")) {
+    expect_error(gr_label_sheet("qa", items, reviewers = bad), class = "gr_bad_setting",
+                 label = paste(deparse(bad), collapse = ""))
+  }
+  expect_error(gr_label_sheet("qa", items, reviewers = c("ana", "Ana")),
+               "more than once", class = "gr_bad_setting")
+  expect_error(gr_label_sheet("qa", items, reviewers = c("r1", "r1")),
+               "more than once", class = "gr_bad_setting")
+})
+
+labels_rubric3 <- function() {
+  hr_rubric("Does the summary keep the source's main finding?",
+            levels = c("kept", "blurred", "lost"), pass_levels = "kept",
+            anchors = c(kept = "States the finding as the source does.",
+                        blurred = "Mentions the finding, but vaguely\nor with a wrong number.",
+                        lost = "Leaves the finding out."),
+            examples = data.frame(output = "Revenue rose.", grade = "blurred",
+                                  why = "No figure."),
+            id = "finding-kept", version = 2)
+}
+
+test_that("a judge sheet with a rubric shows its levels, text and hash", {
+  r <- labels_rubric3()
+  items <- data.frame(item_id = c("s1", "s2"), candidate = c("Up 4%.", "Up."),
+                      stringsAsFactors = FALSE)
+  path <- labels_tmp("graded.csv")
+  sheet <- suppressMessages(gr_label_sheet("judge", items, path = path, rubric = r))
+  expect_identical(names(sheet), c("item_id", "candidate", "rubric_id", "rubric_sha256",
+                                   "verdict", "note"))
+  expect_identical(sheet$rubric_sha256, rep(r$rubric_sha256, 2))
+  expect_identical(sheet$rubric_id, rep("finding-kept", 2))
+  on_disk <- utils::read.csv(path, fileEncoding = "UTF-8-BOM", colClasses = "character")
+  expect_identical(on_disk$rubric_sha256, rep(r$rubric_sha256, 2))
+
+  guide <- readLines(sub("[.]csv$", "_instructions.txt", path), encoding = "UTF-8")
+  expect_true("  verdict  one of: kept, blurred, lost" %in% guide)
+  expect_true(any(grepl(r$rubric_sha256, guide, fixed = TRUE)))
+  expect_true(any(grepl("'finding-kept' version 2", guide, fixed = TRUE)))
+  expect_true("    Does the summary keep the source's main finding?" %in% guide)
+  expect_true(all(c("  blurred", "    Mentions the finding, but vaguely",
+                    "    or with a wrong number.") %in% guide))
+  expect_true("Verdicts that count as a pass: kept" %in% guide)
+  expect_true(all(c("Example 1, verdict blurred", "    Revenue rose.", "    No figure.") %in%
+                    guide))
+  expect_false(any(grepl("pass or fail", guide)))
+
+  # A rubric without an id leaves rubric_id empty.
+  plain <- suppressMessages(gr_label_sheet("judge", items, rubric = hr_rubric("Is it right?")))
+  expect_identical(plain$rubric_id, c(NA_character_, NA_character_))
+  expect_error(gr_label_sheet("qa", labels_qa_items(), rubric = r), "judge sheet",
+               class = "gr_bad_setting")
+})
+
+test_that("a three-level sheet is written, filled and read back with its rubric", {
+  r <- labels_rubric3()
+  items <- data.frame(item_id = sprintf("s%d", 1:4), candidate = c("a", "b", "c", "d"),
+                      stringsAsFactors = FALSE)
+  path <- labels_tmp("three.csv")
+  suppressMessages(gr_label_sheet("judge", items, path = path, rubric = r,
+                                  reviewers = c("r01", "r02")))
+  files <- paste0(sub("[.]csv$", "", path), c("_r01.csv", "_r02.csv"))
+  labels_fill(files[1], verdict = c("kept", "Blurred", "LOST", ""))
+  labels_fill(files[2], verdict = c("kept", "kept", "lost", "blurred"))
+  lab <- suppressMessages(gr_read_labels(files, "judge", rubric = r, items = items))
+  expect_identical(lab$verdict, c("kept", "blurred", "lost", NA,
+                                  "kept", "kept", "lost", "blurred"))
+  expect_identical(lab$reviewer, rep(c("r01", "r02"), each = 4))
+  expect_identical(attr(lab, "unlabelled"), 1L)
+
+  # A value outside the levels is reported.
+  labels_fill(files[2], verdict = c("kept", "kept", "pass", "blurred"))
+  err <- tryCatch(gr_read_labels(files, "judge", rubric = r), gr_bad_labels = function(e) e)
+  expect_s3_class(err, "gr_bad_labels")
+  expect_identical(err$problems$sheet, "three_r02.csv")
+  expect_identical(err$problems$row, 4L)
+  expect_match(err$problems$problem, "one of 'kept', 'blurred', 'lost'; found 'pass'")
+
+  # Read under another rubric, the hash on the sheet does not match.
+  labels_fill(files[2], verdict = c("kept", "kept", "lost", "blurred"))
+  other <- hr_rubric("Is the finding there?", levels = c("kept", "blurred", "lost"))
+  err <- tryCatch(gr_read_labels(files, "judge", rubric = other), gr_bad_labels = function(e) e)
+  expect_identical(nrow(err$problems), 8L)
+  expect_match(err$problems$problem[1], "`rubric_sha256` is not the rubric's")
+})
+
+test_that("gr_labels_scores() turns judge labels into checked hr_scores", {
+  r <- labels_rubric3()
+  items <- data.frame(item_id = sprintf("s%d", 1:3), candidate = c("a", "b", "c"),
+                      stringsAsFactors = FALSE)
+  path <- labels_tmp("scored.csv")
+  suppressMessages(gr_label_sheet("judge", items, path = path, rubric = r,
+                                  reviewers = c("r01", "r02")))
+  files <- paste0(sub("[.]csv$", "", path), c("_r01.csv", "_r02.csv"))
+  labels_fill(files[1], verdict = c("kept", "blurred", "lost"))
+  labels_fill(files[2], verdict = c("Kept", "", "lost"))
+  lab <- suppressMessages(gr_read_labels(files, "judge", rubric = r))
+  s <- gr_labels_scores(lab)
+
+  expect_s3_class(s, "hr_scores")
+  expect_identical(names(s), c("item_id", "rater_id", "value", "status", "started_utc",
+                               "completed_utc", "seconds", "row"))
+  expect_identical(s$item_id, c("s1", "s2", "s3", "s1", "s3"))
+  expect_identical(s$rater_id, c("r01", "r01", "r01", "r02", "r02"))
+  expect_identical(s$value, c("kept", "blurred", "lost", "kept", "lost"))
+  expect_identical(attr(s, "rubric_sha256"), r$rubric_sha256)
+  expect_s3_class(attr(s, "scale"), "hr_rubric")
+  expect_identical(attr(s, "dropped"), c(`not labelled` = 1L))
+  expect_match(attr(s, "source"), "judge label sheets: scored_r01.csv, scored_r02.csv")
+  # Several files: the SHA-256 of their sorted SHA-256 values, one per line.
+  sha <- vapply(files, function(f) digest::digest(f, algo = "sha256", file = TRUE),
+                character(1), USE.NAMES = FALSE)
+  want <- digest::digest(paste0(sort(sha), "\n", collapse = ""), algo = "sha256",
+                         serialize = FALSE)
+  expect_identical(attr(s, "source_sha256"), want)
+  rev_lab <- suppressMessages(gr_read_labels(rev(files), "judge", rubric = r))
+  expect_identical(attr(gr_labels_scores(rev_lab), "source_sha256"), want)
+
+  # One file: its own SHA-256, as hr_scores_read() gives for a file.
+  one <- suppressMessages(gr_read_labels(files[1], "judge", rubric = r))
+  expect_identical(attr(gr_labels_scores(one), "source_sha256"), sha[1])
+})
+
+test_that("gr_labels_scores() picks a scale and a column for each kind", {
+  items <- labels_qa_items()
+  path <- labels_tmp("qa-sc.csv")
+  gr_label_sheet("qa", items, path = path)
+  labels_fill(path, answerable = c("yes", "no", "yes", ""),
+              answer = c("45", "", "2019", ""))
+  lab <- suppressMessages(gr_read_labels(path, "qa"))
+  s <- gr_labels_scores(lab)
+  expect_identical(s$value, c("yes", "no", "yes"))
+  expect_identical(s$rater_id, rep("1", 3))
+  expect_identical(attr(s, "scale"), c("yes", "no"))
+  expect_identical(attr(s, "source_sha256"),
+                   digest::digest(path, algo = "sha256", file = TRUE))
+  ans <- gr_labels_scores(lab, decision = "answer")
+  expect_identical(ans$value, c("45", "2019"))
+  expect_null(attr(ans, "scale"))
+
+  judge <- gr_label_sheet("judge", data.frame(candidate = c("x", "y")))
+  judge$verdict <- c("pass", "FAIL")
+  j <- gr_labels_scores(suppressMessages(gr_read_labels(judge, "judge")))
+  expect_identical(j$value, c("pass", "fail"))
+  expect_identical(attr(j, "scale"), c("pass", "fail"))
+  expect_match(attr(j, "source"), "a data frame")
+  expect_match(attr(j, "source_sha256"), "^[0-9a-f]{64}$")
+  lv <- gr_labels_scores(suppressMessages(gr_read_labels(judge, "judge",
+                                                         levels = c("pass", "fail", "unsure"))))
+  expect_identical(attr(lv, "scale"), c("pass", "fail", "unsure"))
+
+  ext <- gr_label_sheet("extraction", data.frame(document = c("x.pdf", "y.pdf")),
+                        fields = c("n", "arm"))
+  ext$n <- c("12", "40")
+  ext$arm <- c("a", "b")
+  elab <- suppressMessages(gr_read_labels(ext, "extraction", fields = c("n", "arm")))
+  expect_error(gr_labels_scores(elab), "decision = \"n\"", class = "gr_bad_setting")
+  expect_identical(gr_labels_scores(elab, decision = "arm")$value, c("a", "b"))
+
+  expect_error(gr_labels_scores(data.frame(item_id = "a", verdict = "pass")),
+               "gr_read_labels", class = "gr_bad_setting")
+  expect_error(gr_labels_scores(lab, decision = "nope"), class = "gr_bad_setting")
+  expect_error(gr_labels_scores(lab, decision = "item_id"), class = "gr_bad_setting")
+})
+
+test_that("a reviewer id with a letter outside ASCII is refused, and the error says ASCII", {
+  items <- labels_qa_items()
+  for (bad in list("é", c("Ä", "ä"), "José", "rø01")) {
+    err <- tryCatch(gr_label_sheet("qa", items, reviewers = bad),
+                    gr_bad_setting = function(e) e)
+    expect_s3_class(err, "gr_bad_setting")
+    expect_match(conditionMessage(err), "ASCII letters (a to z, A to Z)", fixed = TRUE)
+  }
+})
+
+test_that("a judge sheet with a rubric carries the items' reference, blind or not", {
+  r <- labels_rubric3()
+  items <- data.frame(item_id = c("q1", "q2"), question = "What was revenue?",
+                      candidate = c("45.2 million", "52 million"),
+                      reference = "Revenue was 45.2 million.", stringsAsFactors = FALSE)
+  path <- labels_tmp("ref.csv")
+  sheet <- suppressMessages(gr_label_sheet("judge", items, path = path, rubric = r))
+  expect_identical(names(sheet), c("item_id", "question", "candidate", "reference",
+                                   "rubric_id", "rubric_sha256", "verdict", "note"))
+  expect_identical(sheet$reference, rep("Revenue was 45.2 million.", 2))
+  on_disk <- utils::read.csv(path, fileEncoding = "UTF-8-BOM", colClasses = "character")
+  expect_identical(on_disk$reference, rep("Revenue was 45.2 million.", 2))
+  guide <- readLines(sub("[.]csv$", "_instructions.txt", path), encoding = "UTF-8")
+  expect_true(any(grepl("reference answer in its", guide, fixed = TRUE)))
+  expect_true(any(grepl("`reference` column, by the rubric below", guide, fixed = TRUE)))
+
+  # Not blind: the reference keeps its name, not model_reference.
+  open <- suppressMessages(gr_label_sheet("judge", items, rubric = r, blind = FALSE))
+  expect_true("reference" %in% names(open))
+  expect_false("model_reference" %in% names(open))
+
+  # Read back, the reference is on the labels.
+  labels_fill(path, verdict = c("kept", "lost"))
+  lab <- suppressMessages(gr_read_labels(path, "judge", rubric = r))
+  expect_identical(lab$reference, rep("Revenue was 45.2 million.", 2))
+
+  # Without a reference column the instructions say the sheet lacks one.
+  bare <- labels_tmp("bare.csv")
+  suppressMessages(gr_label_sheet("judge", items[c("item_id", "candidate")], path = bare,
+                                  rubric = r))
+  guide <- readLines(sub("[.]csv$", "_instructions.txt", bare), encoding = "UTF-8")
+  expect_true(any(grepl("this sheet has no `reference` column", guide, fixed = TRUE)))
+
+  # A judge sheet without a rubric is as before: the reference is model output,
+  # left off a blind sheet.
+  plain <- gr_label_sheet("judge", items)
+  expect_false("reference" %in% names(plain))
+})
+
+test_that("scores from a subset of the labels name and hash only the files its rows came from", {
+  items <- labels_qa_items()
+  path <- labels_tmp("qa-sub.csv")
+  suppressMessages(gr_label_sheet("qa", items, path = path, reviewers = c("r01", "r02")))
+  files <- paste0(sub("[.]csv$", "", path), c("_r01.csv", "_r02.csv"))
+  labels_fill(files[1], answerable = c("yes", "no", "yes", "no"),
+              answer = c("45", "", "2019", ""))
+  labels_fill(files[2], answerable = c("yes", "yes", "no", "no"),
+              answer = c("45", "KPMG", "", ""))
+  both <- suppressMessages(gr_read_labels(files, "qa"))
+  one <- suppressMessages(gr_read_labels(files[1], "qa"))
+
+  r01 <- both[both$reviewer == "r01", ]
+  expect_identical(nrow(attr(r01, "sources")), 2L)
+  s <- gr_labels_scores(r01)
+  s_one <- gr_labels_scores(one)
+  expect_identical(attr(s, "source_sha256"), attr(s_one, "source_sha256"))
+  expect_identical(attr(s, "source_sha256"),
+                   digest::digest(files[1], algo = "sha256", file = TRUE))
+  expect_identical(attr(s, "source"), "qa label sheet: qa-sub_r01.csv")
+
+  # A split by item keeps rows of both files, so both are named.
+  q1 <- both[both$item_id %in% both$item_id[1:2], ]
+  expect_identical(attr(gr_labels_scores(q1), "source_sha256"),
+                   attr(gr_labels_scores(both), "source_sha256"))
+  expect_match(attr(gr_labels_scores(q1), "source"), "qa-sub_r01.csv, qa-sub_r02.csv",
+               fixed = TRUE)
+
+  # Rows that match no file leave every file in.
+  odd <- r01
+  odd$item_id[1] <- "added"
+  expect_identical(attr(gr_labels_scores(odd), "source_sha256"),
+                   attr(gr_labels_scores(both), "source_sha256"))
+})
