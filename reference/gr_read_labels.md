@@ -31,7 +31,8 @@ gr_read_labels(
   items = NULL,
   fields = NULL,
   rubric = NULL,
-  levels = NULL
+  levels = NULL,
+  assignment = NULL
 )
 ```
 
@@ -76,6 +77,14 @@ gr_read_labels(
   allowed, two or more distinct strings (whole numbers are taken as
   strings). `NULL` for both keeps pass or fail.
 
+- assignment:
+
+  `NULL`, or the assignment file
+  [`gr_review_sheet()`](https://elkronos.github.io/harnessr/reference/gr_review_sheet.md)
+  wrote beside the sheets (its path, or the `assignment` attribute of
+  the sheet it returned): which reviewer grades which item. With it, the
+  check for missing items follows the assignment; see "What is checked".
+
 ## Value
 
 A data frame with one row per sheet row: `item_id`, `reviewer` when
@@ -100,7 +109,10 @@ of the file's bytes, as `sha256sum` prints it) and `read_utc` (when it
 was read, UTC, as text such as `"2026-12-01T10:00:00Z"`). A sheet given
 as a data frame has one row there, with `path` and `sha256` `NA`.
 `source_rows` gives each row's file, as a row number of `sources`, named
-by the row's reviewer and item id. With `rubric`, the `rubric` attribute
+by the row's reviewer and item id. With `assignment`, its columns other
+than `item_id`, `reviewer` and `sheet` (the run and draw behind each
+row, such as `row`, `arm` and `inclusion_prob`) are joined by `item_id`,
+after any joined from `items`. With `rubric`, the `rubric` attribute
 holds it, and with `rubric` or `levels`, the `levels` attribute holds
 the verdicts allowed.
 [`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md)
@@ -111,6 +123,14 @@ reads both.
 - Every row has an `item_id`, and no id appears twice for one reviewer.
   With `items`, every id is one of the items', and an item missing from
   the sheets is reported with a warning of class `gr_labels_missing`.
+
+- With `assignment`, every row was assigned to the reviewer who filled
+  it, and an assigned item missing from that reviewer's sheet is
+  reported with a warning of class `gr_labels_missing`. Reviewers given
+  different items, as
+  [`gr_review_sheet()`](https://elkronos.github.io/harnessr/reference/gr_review_sheet.md)
+  deals them, then read back with no warning, where without `assignment`
+  each reviewer is expected to have every item.
 
 - Yes-or-no columns (`answerable`, `correct`) hold yes, no, y, n, true,
   false, 1 or 0, in any case. `human_decision` holds include or exclude,
@@ -148,6 +168,7 @@ labelled: it is returned with its decisions `NA`, and counted.
 ## See also
 
 [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md),
+[`gr_review_sheet()`](https://elkronos.github.io/harnessr/reference/gr_review_sheet.md),
 [`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md),
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),
 [`gr_extract_agreement()`](https://elkronos.github.io/harnessr/reference/gr_extract_agreement.md),
@@ -157,6 +178,7 @@ labelled: it is returned with its decisions `NA`, and counted.
 Other reference sets:
 [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md),
 [`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md),
+[`gr_review_sheet()`](https://elkronos.github.io/harnessr/reference/gr_review_sheet.md),
 [`hr_assign_splits()`](https://elkronos.github.io/harnessr/reference/hr_assign_splits.md)
 
 ## Examples
@@ -167,7 +189,7 @@ qa <- data.frame(document = c("a.pdf", "a.pdf", "b.pdf"),
                               "When did the trial start?"))
 path <- file.path(tempdir(), "qa-read.csv")
 gr_label_sheet("qa", qa, path = path)
-#> Wrote 3 item(s) to '/tmp/RtmpTnrxck/qa-read.csv', with instructions in '/tmp/RtmpTnrxck/qa-read_instructions.txt'. Read the filled sheet back with gr_read_labels().
+#> Wrote 3 item(s) to '/tmp/RtmpSNc1aI/qa-read.csv', with instructions in '/tmp/RtmpSNc1aI/qa-read_instructions.txt'. Read the filled sheet back with gr_read_labels().
 
 # A person fills it in; here the filling is simulated.
 sheet <- read.csv(path, fileEncoding = "UTF-8-BOM")

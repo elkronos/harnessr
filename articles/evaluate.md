@@ -854,10 +854,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T18:38:30.487Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T22:09:10.590Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash a0e111937241
+#>   Margins and MDD in points; reference d453122a93af; hash 09f9f6e5e725
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -968,7 +968,7 @@ judged[c(5, 70)] <- NA       # unresolved by the judge
 v <- hr_judge_validate(cfg, data.frame(judge = judged, human = human), B = 200)
 v
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
-#>   origin: session, record_sha256 c34436ed0be3
+#>   origin: session, record_sha256 1583b3bdcfa4
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
@@ -1109,8 +1109,11 @@ route compares the judge’s kappa with people against the kappa between
 one fixed pair of people on the double-labelled runs, and needs 30 of
 them; under 50 the kappa interval is about plus or minus 0.2. For arms
 that call a model, `hr_bench_outputs(bench, to_label)` returns the reply
-each sampled run got, read from the run’s trace, for the sheet people
-fill in. These stand-in arms call none.
+each sampled run got, read from the run’s trace, and
+[`gr_review_sheet()`](https://elkronos.github.io/harnessr/reference/gr_review_sheet.md)
+writes those replies as blind sheets for people to grade. These stand-in
+arms call none; “From a review sample to a corrected estimate” below
+runs the whole loop with arms that do.
 
 The sample keeps the draw honest only if you pass its probabilities on.
 Give
@@ -1217,7 +1220,7 @@ identical(back$rubric_sha256, rubric$rubric_sha256)
 as_json(back)
 #> {
 #>   "author": "A. Person",
-#>   "created_utc": "2026-12-01T18:38:48Z",
+#>   "created_utc": "2026-12-01T22:09:29Z",
 #>   "format": "harnessr-rubric",
 #>   "harnessr": "0.7.0.9000",
 #>   "hr_schema_version": 1,
@@ -1420,7 +1423,7 @@ hr_judge_validation_save(v, record_path)
 shared <- hr_judge_validation_read(record_path)
 shared
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
-#>   origin: file, record_sha256 c34436ed0be3
+#>   origin: file, record_sha256 1583b3bdcfa4
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
@@ -1696,7 +1699,7 @@ ls_scores
 #>   scale: rubric faithful-answer, rubric_sha256 db80a095c2be
 #>   status: column `was_cancelled`, kept submitted; dropped none
 #>   rater ids: HMAC-SHA256 under a key not stored
-#>   source: "/tmp/RtmpKF2qJZ/file2c9b41aba4a4.json", source_sha256 af5165d53d5e
+#>   source: "/tmp/RtmpAcYatM/file2caa7d740701.json", source_sha256 af5165d53d5e
 #>  item_id                                                         rater_id value
 #>        1 0345b64b4f441fc964e49d80250f1930027a633a606b8c970c4f6b6f204d3a78  pass
 #>        1 4ae4d09c3afe10f3984fef1d8f909c8d84ed2b6a35943065f312cb8e139ebc66  fail
@@ -1835,7 +1838,7 @@ panel_labels <- hr_scores_judge_labels(panel, panel_verdicts, consensus = settle
                                        judge_config = graded)
 hr_judge_validate(graded, panel_labels, B = 200)
 #> <hr_judge_validation> config 6ee3f529e08f (grade, mock-judge)
-#>   origin: session, record_sha256 9a455b7f9061
+#>   origin: session, record_sha256 40732dfe10f9
 #>   task: not given, labels_sha256 58ed7f31721a
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.767 [0.649, 0.883]
@@ -1960,6 +1963,213 @@ This long table is the record of what people said. Views built from it,
 such as an items by raters matrix for
 [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md)
 or one consensus label per item, come in a later version.
+
+### From a review sample to a corrected estimate
+
+The steps above meet in one loop: draw the runs people grade, write them
+blind sheets, read the sheets back, and use the grades to validate a
+judge and correct its accuracy figure. Here two arms add numbers through
+a stand-in model. `careful` gets 9 sums in 10 right and `hasty` 1 in 5:
+
+``` r
+
+sums <- hr_reference(items = setNames(as.list(sprintf("What is %d plus %d?", 1:40, 1:40)),
+                                      sprintf("s%02d", 1:40)),
+                     labels = as.character(2 * (1:40)),
+                     cluster = rep(sprintf("c%d", 1:10), each = 4), split = "test")
+adder <- hr_mock_client(function(messages, params) {
+  ask <- messages[[1]]$content
+  k <- as.integer(sub(".*What is ([0-9]+) plus.*", "\\1", ask))
+  right <- if (startsWith(ask, "Careful")) k %% 10 != 0 else k %% 5 == 0
+  as.character(if (right) 2 * k else 2 * k + 1)
+})
+careful <- hr_arm("careful", function(item, ctx) ctx$call(paste("Careful:", item))$text)
+hasty <- hr_arm("hasty", function(item, ctx) ctx$call(paste("Quick:", item))$text)
+sum_bench <- hr_benchmark(list(careful, hasty), sums, runs = 5, client = adder)
+queue <- hr_review_sample(sum_bench, 160, overlap = 0.25, unit = "run", seed = 31)
+queue
+#> <hr_review_sample> estimate: 160 run(s), 160 row(s); seed 31; proportional allocation
+#>  stratum N   n   inclusion_prob
+#>  all     400 160 0.4000        
+#>   Double-labelled: 40 run(s) (overlap 0.25).
+#>   Expected rows per class in the sample, estimated from the scorer's verdicts (`correct`) on the population:
+#>     pass: 88.0 expected (220 in the population)
+#>     fail: 72.0 expected (180 in the population)
+#>   Admission route for a claim that a judge stands in for people (a scoring claim needs none):
+#>     (ceiling route: the judge's kappa with people against the kappa between one fixed pair of people on the double-labelled units)
+#>     ceiling route supported with one fixed pair of raters, but 40 double-labelled runs is under 50, where the kappa interval is about plus or minus 0.2.
+#>     alternative annotator test possible if 3 or more annotators each label 30 or more of these 160 runs.
+```
+
+[`gr_review_sheet()`](https://elkronos.github.io/harnessr/reference/gr_review_sheet.md)
+writes the sample as judge sheets, one per reviewer. Give it the outputs
+[`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md)
+reads from the traces, with the question and the reference answer added,
+since the rubric grades against a reference. The sheet has no arm, no
+run, no judge verdict and nothing about the draw. Each row has an opaque
+`item_id`, and the rows are in an order drawn from the seed, by default
+the queue’s own:
+
+``` r
+
+queue_out <- hr_bench_outputs(sum_bench, queue)
+queue_out$question <- unlist(sums$items)[queue_out$item]
+queue_out$reference <- unlist(sums$labels)[queue_out$item]
+review_path <- file.path(tempdir(), "sums.csv")
+review <- gr_review_sheet(queue, queue_out, review_path, rubric = rubric,
+                          reviewers = c("r01", "r02", "r03"))
+names(review)
+#> [1] "item_id"       "reviewer"      "question"      "candidate"    
+#> [5] "reference"     "rubric_id"     "rubric_sha256" "verdict"      
+#> [9] "note"
+basename(attr(review, "paths"))
+#> [1] "sums_r01.csv"          "sums_r02.csv"          "sums_r03.csv"         
+#> [4] "sums_instructions.txt" "sums_assignment.csv"
+```
+
+The 40 double-labelled runs go to one fixed pair, the first two
+reviewers, and the other 120 are dealt out so that each is graded once
+and the work is about even. Nothing on a sheet marks a shared run. The
+assignment file says who grades what and which run each row is; it
+unblinds the sheets, so keep it from the reviewers. Send each reviewer
+their own sheet, `sums_<id>.csv`, and the shared
+`sums_instructions.txt`, which gives the levels, the anchors and the
+rubric’s `rubric_sha256`. A queue with double-labelled runs and one
+reviewer stops with class `gr_review_overlap`.
+
+``` r
+
+review_assignment <- attr(review, "paths")[5]
+assigned <- read.csv(review_assignment, fileEncoding = "UTF-8-BOM")
+table(assigned$reviewer, shared = assigned$double_labelled)
+#>      shared
+#>       FALSE TRUE
+#>   r01    27   40
+#>   r02    27   40
+#>   r03    66    0
+```
+
+Each reviewer writes `pass` or `fail` in `verdict`. Here the grading is
+simulated: a reviewer passes a sum that matches the reference, and `r02`
+slips on every twelfth row:
+
+``` r
+
+grade_sheet <- function(file, slip = 0) {
+  s <- read.csv(file, fileEncoding = "UTF-8-BOM", colClasses = "character")
+  s$verdict <- ifelse(s$candidate == s$reference, "pass", "fail")
+  if (slip) {
+    off <- seq(slip, nrow(s), by = slip)
+    s$verdict[off] <- ifelse(s$verdict[off] == "pass", "fail", "pass")
+  }
+  write.csv(s, file, row.names = FALSE, na = "")
+}
+review_files <- attr(review, "paths")[1:3]
+grade_sheet(review_files[1])
+grade_sheet(review_files[2], slip = 12)
+grade_sheet(review_files[3])
+```
+
+Read the sheets back with the rubric and the assignment. Without the
+assignment, three reviewers with different rows would look incomplete
+and warn with class `gr_labels_missing`. With it, the read checks each
+row against the reviewer it was given to, warns only when an assigned
+row is missing, and joins the run and draw back to each label:
+
+``` r
+
+review_labels <- gr_read_labels(review_files, "judge", rubric = rubric,
+                                assignment = review_assignment)
+head(review_labels[, c("reviewer", "verdict", "arm", "row", "inclusion_prob")], 3)
+#>   reviewer verdict     arm row inclusion_prob
+#> 1      r01    pass careful 303            0.4
+#> 2      r01    pass careful 383            0.4
+#> 3      r01    pass careful 173            0.4
+```
+
+[`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md)
+turns the labels into scores on the rubric. Where the pair disagree on a
+shared run, an adjudicator settles it, simulated here as before:
+
+``` r
+
+review_scores <- gr_labels_scores(review_labels)
+to_settle <- hr_scores_consensus(review_scores, "adjudicated")
+open_rows <- to_settle$item_id[to_settle$conflict]
+open_label <- review_labels[match(open_rows, review_labels$item_id), ]
+review_settled <- hr_scores_consensus(review_scores, "adjudicated",
+  adjudication = data.frame(item_id = open_rows,
+                            value = ifelse(open_label$candidate == open_label$reference,
+                                           "pass", "fail")))
+attr(review_settled, "conflicts")
+#> [1] 0
+```
+
+The judge grades every run of the benchmark. This one is lenient: it
+also passes a sum one off the reference when the reference is a multiple
+of 8. Each verdict is named by the run’s ledger id, and the assignment
+turns the sampled runs’ ids into the sheet’s:
+
+``` r
+
+lenient <- hr_mock_client(function(messages, params) {
+  shown <- messages[[2]]$content
+  response <- as.integer(sub("(?s).*Response to grade:\\s*([0-9]+).*", "\\1", shown,
+                             perl = TRUE))
+  reference <- as.integer(sub("(?s).*Reference answer:\\s*([0-9]+).*", "\\1", shown,
+                              perl = TRUE))
+  ok <- response == reference || (abs(response - reference) == 1 && reference %% 8 == 0)
+  sprintf('{"verdict": "%s", "reason": "Compared."}', if (ok) "pass" else "fail")
+})
+all_out <- hr_bench_outputs(sum_bench)
+all_ref <- unlist(sums$labels)[all_out$item]
+judged <- lapply(seq_len(nrow(all_out)), function(i) {
+  hr_judge(all_out$output[i], lenient, mode = "grade", reference = all_ref[i],
+           model = "mock-judge", rubric = rubric)
+})
+names(judged) <- all_out$ledger_id
+sheet_id <- assigned$item_id[match(names(judged), assigned$ledger_id)]
+on_sheet <- judged[!is.na(sheet_id)]
+names(on_sheet) <- sheet_id[!is.na(sheet_id)]
+review_pairs <- hr_scores_judge_labels(review_scores, on_sheet, consensus = review_settled,
+                                       judge_config = graded)
+hr_judge_validate(graded, review_pairs, B = 200)
+#> <hr_judge_validation> config 6ee3f529e08f (grade, mock-judge)
+#>   origin: session, record_sha256 d61e9467ffed
+#>   task: not given, labels_sha256 e2450ec010f3
+#>   items: 160 labelled (89 positive, 71 negative), 0 unresolved, 0 dropped
+#>   kappa:       0.713 [0.598, 0.807]
+#>   sensitivity: 0.989 [0.939, 0.998], n = 89, half-width 0.029
+#>   specificity: 0.704 [0.590, 0.798], n = 71
+#>   swap inconsistency: 0.000 [0.000, 0.023], 0 of 160
+```
+
+The judge passes about 3 in 10 failing sums.
+[`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
+corrects its accuracy figure with the people’s grades: one value per
+benchmark row, `NA` off the sample, with the sample’s inclusion
+probabilities from the labels:
+
+``` r
+
+judge_pass <- vapply(judged, function(j) j$value %in% rubric$pass_levels, logical(1))
+at <- match(review_settled$item_id, review_labels$item_id)
+human_pass <- rep(NA, nrow(sum_bench))
+human_pass[review_labels$row[at]] <- review_settled$value == "pass"
+review_pi <- rep(NA, nrow(sum_bench))
+review_pi[review_labels$row[at]] <- review_labels$inclusion_prob[at]
+corrected <- hr_judge_ppi(judge_pass, human_pass, inclusion_prob = review_pi)
+corrected[, c("estimate", "lower", "upper", "judge_mean")]
+#>    estimate     lower     upper judge_mean
+#> 1 0.5513267 0.4879087 0.6147447      0.675
+mean(sum_bench$correct)
+#> [1] 0.55
+```
+
+The judge alone puts accuracy at 0.675. Corrected with 160 graded runs,
+the estimate is 0.551, with an interval of 0.488 to 0.615, and the true
+share is 0.55. Registering a judge and admitting it for a claim come in
+a later version.
 
 ## Checks that run a program
 

@@ -571,8 +571,8 @@ stopping test for prioritised screening. See
 ### Document arms, steps and references
 
 Document arms and steps for the core benchmarks and chains, question-
-answer references, label sheets, Label Studio exports, and the checks on
-what a reader keeps. See
+answer references, label sheets, blind review sheets for a review
+sample, Label Studio exports, and the checks on what a reader keeps. See
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
 and
 [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md).
@@ -595,6 +595,8 @@ and
   : Reverse the order of a text's paragraphs or sentences
 - [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md)
   : Write a sheet for people to label
+- [`gr_review_sheet()`](https://elkronos.github.io/harnessr/reference/gr_review_sheet.md)
+  : Write blind sheets for people to grade a review sample
 - [`gr_read_labels()`](https://elkronos.github.io/harnessr/reference/gr_read_labels.md)
   : Read a filled label sheet
 - [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md)
