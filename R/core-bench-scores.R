@@ -54,6 +54,10 @@
 #' The key and the original ids are kept nowhere in the result, and the
 #' `problems` of an error show the replaced ids too. A plain hash of a name
 #' would still identify the person, so there is no option without a key.
+#' For the same reason, `source_sha256` of a data frame covers the rater
+#' column as the replaced ids. For [hr_scores_read()] it is the hash of the
+#' file's bytes, which hold the original ids: someone who can rebuild the
+#' whole file, every row and column, can test a guessed id against it.
 #'
 #' Every column not named in `item`, `rater`, `value`, `status`, `started`,
 #' `completed` or `seconds` is dropped unless it is listed in `keep`. Free
@@ -97,7 +101,8 @@
 #'   - `source_sha256`: for `hr_scores()`, the SHA-256 of the canonical JSON
 #'     of the columns it read (an object keyed by column name, each column an
 #'     array of its values as given, factors as text, date-times as UTC
-#'     text and an infinite number or `NaN` as the text R prints for it); for
+#'     text and an infinite number or `NaN` as the text R prints for it;
+#'     with `rater_key`, the rater column as the replaced ids); for
 #'     [hr_scores_read()], the SHA-256 of the file's bytes;
 #'   - `source` (`NA` when not given) and `imported_utc` (when the table was
 #'     made, UTC, as text);
@@ -322,10 +327,18 @@ scores_make <- function(data, item = "item_id", rater = "rater_id", value = "val
     scores_abort(p, dropped = scores_counts(character(0)))
   }
 
-  if (is.null(source_sha256)) source_sha256 <- canonical_sha256(scores_hashed_columns(data, used))
-
   item_v <- scores_cells(data[[item]])
   rater_v <- scores_cells(data[[rater]])
+  if (!is.null(rater_key)) rater_v <- scores_hmac(rater_v, rater_key)
+
+  if (is.null(source_sha256)) {
+    hashed <- scores_hashed_columns(data, used)
+    # An unkeyed hash over the original ids would let anyone holding the
+    # table confirm a guessed id, so with a key the rater column is hashed
+    # as the ids that replace it.
+    if (!is.null(rater_key)) hashed[[rater]] <- I(rater_v)
+    source_sha256 <- canonical_sha256(hashed)
+  }
   value_raw <- data[[value]]
   value_v <- scores_cells(value_raw)
 
@@ -338,8 +351,6 @@ scores_make <- function(data, item = "item_id", rater = "rater_id", value = "val
     kept <- rep(TRUE, n)
     dropped <- scores_counts(character(0))
   }
-  if (!is.null(rater_key)) rater_v <- scores_hmac(rater_v, rater_key)
-
   p_row <- integer(0)
   p_item <- character(0)
   p_rater <- character(0)

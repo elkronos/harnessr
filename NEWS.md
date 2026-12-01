@@ -413,9 +413,11 @@
   kept and the others are counted; row order is not a time, so this needs
   a `completed` column.
 * **`rater_key` replaces rater ids with an HMAC-SHA256.** The key and the
-  original ids are kept nowhere in the table or in its errors. Columns the
-  arguments do not name, such as a rater's free-text comment, are dropped
-  unless listed in `keep`.
+  original ids are kept nowhere in the table or in its errors, and for a
+  data frame `source_sha256` covers the replaced ids. For a CSV file it is
+  the hash of the file's bytes, so someone who can rebuild the whole file
+  can test a guessed id against it. Columns the arguments do not name, such
+  as a rater's free-text comment, are dropped unless listed in `keep`.
 * **`hr_scores_read()` reads the same from a CSV file.** It takes UTF-8
   with or without a byte order mark and LF or CRLF line ends, reads every
   column as text, and records the SHA-256 of the file's bytes as

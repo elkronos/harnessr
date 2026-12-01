@@ -81,7 +81,8 @@ any \code{keep} columns. Attributes:
 \item \code{source_sha256}: for \code{hr_scores()}, the SHA-256 of the canonical JSON
 of the columns it read (an object keyed by column name, each column an
 array of its values as given, factors as text, date-times as UTC
-text and an infinite number or \code{NaN} as the text R prints for it); for
+text and an infinite number or \code{NaN} as the text R prints for it;
+with \code{rater_key}, the rater column as the replaced ids); for
 \code{\link[=hr_scores_read]{hr_scores_read()}}, the SHA-256 of the file's bytes;
 \item \code{source} (\code{NA} when not given) and \code{imported_utc} (when the table was
 made, UTC, as text);
@@ -132,6 +133,10 @@ so the same rater keeps the same id across files scored with the same key.
 The key and the original ids are kept nowhere in the result, and the
 \code{problems} of an error show the replaced ids too. A plain hash of a name
 would still identify the person, so there is no option without a key.
+For the same reason, \code{source_sha256} of a data frame covers the rater
+column as the replaced ids. For \code{\link[=hr_scores_read]{hr_scores_read()}} it is the hash of the
+file's bytes, which hold the original ids: someone who can rebuild the
+whole file, every row and column, can test a guessed id against it.
 
 Every column not named in \code{item}, \code{rater}, \code{value}, \code{status}, \code{started},
 \code{completed} or \code{seconds} is dropped unless it is listed in \code{keep}. Free

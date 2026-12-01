@@ -378,3 +378,23 @@ test_that("without source, the source attribute is NA and print says not given",
   attr(s, "source") <- NULL
   expect_true(any(grepl("  source: not given, ", capture.output(print(s)), fixed = TRUE)))
 })
+
+test_that("with rater_key, source_sha256 of a data frame cannot confirm a guessed id", {
+  d <- data.frame(item_id = c("q1", "q2"), rater_id = "ana.secret@example.org",
+                  value = c("pass", "fail"))
+  s <- hr_scores(d, rater_key = "k", scale = c("pass", "fail"))
+  h <- attr(s, "source_sha256")
+  guess <- function(id) {
+    harnessr:::canonical_sha256(list(item_id = I(s$item_id), rater_id = I(rep(id, 2)),
+                                     value = I(s$value)))
+  }
+  for (id in c("bob@example.org", "ana.secret@example.org")) {
+    expect_false(identical(guess(id), h), label = id)
+  }
+  # The hash covers the ids that replace the originals, so the key holder
+  # can recompute it, and another key gives another hash.
+  expect_identical(h, guess(s$rater_id[1]))
+  expect_false(identical(attr(hr_scores(d, rater_key = "k2"), "source_sha256"), h))
+  # Without a key the hash is over the columns as given.
+  expect_identical(attr(hr_scores(d), "source_sha256"), guess("ana.secret@example.org"))
+})
