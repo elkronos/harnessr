@@ -939,8 +939,9 @@ The file is canonical JSON in the envelope `vignette("runs")` describes under
 "Files harnessr writes". Beside the figures it stores how they were made: `B`
 and `seed` of the bootstrap, the minimums per class, the value counted as
 positive, an optional `task` and `labels_sha256`, the SHA-256 of the label
-table. `record_sha256` is the SHA-256 of the whole file. The reader computes
-it again and refuses a file that has changed since it was written, with
+table. `record_sha256` is the SHA-256 of the file's canonical JSON without
+`record_sha256` and `harnessr`. The reader computes it again and refuses a
+file that has changed since it was written, with
 `hr_judge_validation_hash_mismatch`:
 
 ```{r}
