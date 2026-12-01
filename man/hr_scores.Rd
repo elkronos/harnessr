@@ -182,7 +182,9 @@ keyed <- hr_scores(raw, item = "task", rater = "annotator", value = "grade",
 unique(keyed$rater_id)
 }
 \seealso{
-\code{\link[=hr_scores_read]{hr_scores_read()}}, \code{\link[=hr_rubric]{hr_rubric()}}
+\code{\link[=hr_scores_read]{hr_scores_read()}}, \code{\link[=hr_rubric]{hr_rubric()}}, and the views built from the
+table: \code{\link[=hr_scores_coders]{hr_scores_coders()}}, \code{\link[=hr_scores_consensus]{hr_scores_consensus()}},
+\code{\link[=hr_scores_agreement]{hr_scores_agreement()}}, \code{\link[=hr_scores_judge_labels]{hr_scores_judge_labels()}}
 
 Other judges: 
 \code{\link{hr_judge}()},
@@ -196,6 +198,10 @@ Other judges:
 \code{\link{hr_rubric_attach}()},
 \code{\link{hr_rubric_save}()},
 \code{\link{hr_scorer_judge}()},
+\code{\link{hr_scores_agreement}()},
+\code{\link{hr_scores_coders}()},
+\code{\link{hr_scores_consensus}()},
+\code{\link{hr_scores_judge_labels}()},
 \code{\link{hr_scores_read}()}
 }
 \concept{judges}

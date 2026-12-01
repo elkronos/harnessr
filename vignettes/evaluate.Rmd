@@ -1096,9 +1096,102 @@ A second score from one rater for one item is an error, unless you pass
 `duplicates = "last"` with a `completed` column; then the score completed
 last is kept and the others are counted.
 
-This long table is the record of what people said. Views built from it, such
-as an items by raters matrix for `hr_agreement()` or one consensus label per
-item, come in a later version.
+This long table is the record of what people said. The functions below build
+views from it and leave it unchanged. Take three raters who scored 120
+answers on the rubric, each missing a few:
+
+```{r}
+set.seed(8)
+panel_ids <- sprintf("a%03d", 1:120)
+panel_truth <- rep(c("pass", "fail"), 60)
+panel_flip <- function(p) ifelse(runif(120) < p, panel_truth, rev(panel_truth))
+panel_raw <- data.frame(item_id = rep(panel_ids, 3),
+                        rater_id = rep(c("r1", "r2", "r3"), each = 120),
+                        value = c(panel_flip(0.95), panel_flip(0.9), panel_flip(0.9)))
+# r3 skipped the first ten answers.
+panel_raw <- panel_raw[!(panel_raw$rater_id == "r3" & panel_raw$item_id %in% panel_ids[1:10]), ]
+panel <- hr_scores(panel_raw, scale = rubric)
+```
+
+`hr_scores_coders()` spreads the table into a matrix, one row per item and
+one column per rater, with `NA` where a rater skipped an item.
+`hr_agreement(coders =)`, `hr_alt_test()` and `hr_reference(coders =)` take
+it as it is. `hr_scores_agreement()` runs `hr_agreement()` on that matrix and
+reports Krippendorff's alpha, at the rubric's level of measurement unless you
+pass `level`:
+
+```{r}
+head(hr_scores_coders(panel), 3)
+hr_scores_agreement(panel, B = 200)
+```
+
+`hr_scores_consensus()` gives each item one value. An item one rater scored
+keeps that score, and so does an item its raters agree on. Where they
+disagree, `"majority"` takes the value more than half of them gave,
+`"unanimous"` takes none, and `"adjudicated"` takes the value an adjudicator
+gave. An item without a value gets `NA` and `conflict = TRUE`, and the print
+counts those items:
+
+```{r}
+panel_cons <- hr_scores_consensus(panel)
+panel_cons
+```
+
+A tie stays `NA`: two raters who split on an item leave no majority, and
+neither grade is a safe guess on an arbitrary scale. `gr_reference_consensus()`
+in the document layer settles a screening tie as `"include"` and stops on an
+unsettled disagreement. Scores here can be on any scale, so the conflicts are
+counted and left for you to settle.
+
+Under `"adjudicated"` every disagreement goes to an adjudicator, including
+one a majority would settle. Without an adjudication each of them is a
+conflict, which gives you the list to send. Pass the grades that come back
+in `adjudication`; an item the adjudicator left out stays `NA`:
+
+```{r}
+to_settle <- hr_scores_consensus(panel, "adjudicated")
+open_items <- to_settle$item_id[to_settle$conflict]
+length(open_items)
+settled <- hr_scores_consensus(panel, "adjudicated",
+                               adjudication = data.frame(
+                                 item_id = open_items,
+                                 value = panel_truth[match(open_items, panel_ids)]))
+attr(settled, "conflicts")
+```
+
+`hr_scores_judge_labels()` puts the judge's verdict on each item beside the
+consensus, in the columns `hr_judge_validate()` takes. A configuration built
+from a rubric grades against that rubric, so the scores must carry the same
+`rubric_sha256`. Scores read against another rubric, or against no rubric,
+are refused with class `hr_scores_rubric_mismatch`:
+
+```{r}
+panel_verdicts <- data.frame(item_id = panel_ids,
+                             judge = ifelse(runif(120) < 0.9, panel_truth, rev(panel_truth)))
+panel_labels <- hr_scores_judge_labels(panel, panel_verdicts, consensus = settled,
+                                       judge_config = graded)
+hr_judge_validate(graded, panel_labels, B = 200)
+```
+
+A configuration with a string rubric has no `rubric_sha256` to compare. The
+scores are accepted, a message says no rubric check was possible, and the
+`rubric_check` attribute of the result is `"none"`.
+
+A reference set built from scores takes the consensus as its labels and the
+matrix as its coders. Both list the items in the order they first appear in
+the scores, so their rows line up:
+
+```{r}
+panel_ref <- hr_reference(settled$item_id, labels = settled$value,
+                          cluster = settled$item_id, split = "test",
+                          coders = hr_scores_coders(panel))
+panel_ref
+```
+
+Once a benchmark has scored a reference, `hr_reference_add()` refuses new
+items with class `hr_reference_locked`, scores or not. When more scores come
+in after that, read them with the earlier ones and build a new reference
+from the whole table.
 
 ## Checks that run a program
 
