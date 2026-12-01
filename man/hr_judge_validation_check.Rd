@@ -101,6 +101,8 @@ Other judges:
 \code{\link{hr_rubric}()},
 \code{\link{hr_rubric_attach}()},
 \code{\link{hr_rubric_save}()},
-\code{\link{hr_scorer_judge}()}
+\code{\link{hr_scorer_judge}()},
+\code{\link{hr_scores}()},
+\code{\link{hr_scores_read}()}
 }
 \concept{judges}

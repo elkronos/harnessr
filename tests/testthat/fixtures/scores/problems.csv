@@ -1,0 +1,8 @@
+﻿item_id,rater_id,value,status,comment
+q1,r1,pass,submitted,
+q1,r2,fail,submitted,
+q2,r1,maybe,draft,Not finished
+q2,r2,pass,submitted,
+q1,r1,fail,submitted,Changed my mind
+q3,r1,unsure,submitted,
+q3,r2,fail,submitted,
