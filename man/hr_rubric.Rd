@@ -136,6 +136,7 @@ hr_rubric("How well does the summary keep the source's findings?",
 \code{\link[=hr_rubric_save]{hr_rubric_save()}}, \code{\link[=hr_judge_config]{hr_judge_config()}}
 
 Other judges: 
+\code{\link{gr_read_label_studio}()},
 \code{\link{hr_bench_outputs}()},
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},

@@ -92,6 +92,7 @@ unlink(path)
 \code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}}, \code{\link[=hr_judge_revalidate]{hr_judge_revalidate()}}
 
 Other judges: 
+\code{\link{gr_read_label_studio}()},
 \code{\link{hr_bench_outputs}()},
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},

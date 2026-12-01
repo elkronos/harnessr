@@ -177,6 +177,7 @@ t
 \code{\link[=hr_ht_estimate]{hr_ht_estimate()}} and \code{\link[=hr_judge_ppi]{hr_judge_ppi()}} for the estimates.
 
 Other judges: 
+\code{\link{gr_read_label_studio}()},
 \code{\link{hr_bench_outputs}()},
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},

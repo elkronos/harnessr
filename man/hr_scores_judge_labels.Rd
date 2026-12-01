@@ -88,6 +88,7 @@ attr(labels, "rubric_check")
 \code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_scores_consensus]{hr_scores_consensus()}}
 
 Other judges: 
+\code{\link{gr_read_label_studio}()},
 \code{\link{hr_bench_outputs}()},
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},

@@ -57,6 +57,7 @@ unlink(path)
 \code{\link[=hr_scores]{hr_scores()}}
 
 Other judges: 
+\code{\link{gr_read_label_studio}()},
 \code{\link{hr_bench_outputs}()},
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},
