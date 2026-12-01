@@ -607,3 +607,21 @@ test_that("a ceiling whose kappa is NA leaves the condition not tested", {
   expect_true(any(grepl("ceiling: not supported (the kappa between the pair",
                         capture.output(print(a)), fixed = TRUE)))
 })
+
+test_that("a missing interval names B = 0 only when no resamples were asked for", {
+  ids <- sprintf("d%02d", 1:40)
+  same <- rep(c("pass", "fail"), 20)
+  agree <- hr_scores(data.frame(item_id = c(ids, ids), rater_id = rep(c("a", "b"), each = 40),
+                                value = c(same, same)))
+  v <- hr_judge_validate(ja_config(), ja_text_labels(), B = 50, seed = 1, ceiling = agree)
+  expect_true(is.na(v$human_kappa$lower))
+  out <- capture.output(print(v))
+  expect_true(any(grepl("the interval is not computed (the bootstrap gave no interval)", out,
+                        fixed = TRUE)))
+  expect_false(any(grepl("B = 0", out, fixed = TRUE)))
+  v0 <- hr_judge_validate(ja_config(), ja_text_labels(), B = 0, ceiling = agree)
+  expect_true(any(grepl("the interval is not computed (B = 0)", capture.output(print(v0)),
+                        fixed = TRUE)))
+  expect_identical(no_interval_why(50L), "(the bootstrap gave no interval)")
+  expect_identical(no_interval_why(0L), "(B = 0)")
+})

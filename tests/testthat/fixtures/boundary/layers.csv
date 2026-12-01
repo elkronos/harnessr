@@ -672,6 +672,7 @@
 "new_hr_ctx","core","function"
 "new_reference","core","function"
 "no_credentials_error","core","function"
+"no_interval_why","core","function"
 "nondefault_options","core","function"
 "norm_inter","core","function"
 "normalise_answer","core","function"

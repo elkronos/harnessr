@@ -1317,7 +1317,8 @@ print.hr_judge_validation <- function(x, ...) {
   cat(sprintf("  specificity: %s, n = %d\n", f(x$specificity), x$specificity$n))
   if (!is.null(x$sensitivity_weighted)) {
     fw <- function(r) {
-      if (is.na(r$lower)) sprintf("%.3f, no interval (B = 0)", r$estimate) else f(r)
+      if (is.na(r$lower)) sprintf("%.3f, no interval %s", r$estimate, no_interval_why(x$B))
+      else f(r)
     }
     cat("  design-weighted (inclusion probabilities vary; the rates above are unweighted):\n")
     cat(sprintf("    sensitivity, weighted ratio: %s\n", fw(x$sensitivity_weighted)))
@@ -1336,6 +1337,13 @@ print.hr_judge_validation <- function(x, ...) {
   invisible(x)
 }
 
+#' Why an interval of a validation is `NA`: no resamples were asked for, or
+#' the bootstrap gave none (every resample alike, say).
+#' @noRd
+no_interval_why <- function(B) {
+  if (isTRUE(B == 0)) "(B = 0)" else "(the bootstrap gave no interval)"
+}
+
 #' The print lines of a validation's human ceiling.
 #' @noRd
 validation_ceiling_text <- function(x) {
@@ -1351,7 +1359,7 @@ validation_ceiling_text <- function(x) {
       sprintf("    Krippendorff's alpha (not kappa) among %s: %s", raters, f(r)))
   }
   if (x$n_ceiling < .hr_ceiling_design_items) {
-    width <- if (is.na(r$lower)) "not computed (B = 0)" else
+    width <- if (is.na(r$lower)) paste("not computed", no_interval_why(x$B)) else
       sprintf("%.3f wide (plus or minus %.3f)", r$upper - r$lower, (r$upper - r$lower) / 2)
     out <- c(out, sprintf(paste("    flag: %d items is under the %d the ceiling design asks",
                                 "for; the interval is %s."), x$n_ceiling,

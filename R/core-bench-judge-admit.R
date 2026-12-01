@@ -528,7 +528,7 @@ admit_conditions <- function(v, th, alt_test) {
     what <- if (use_w) "design-weighted interval" else "Wilson interval"
     if (is.na(r$lower)) {
       return(row(name, "not tested", NA, min,
-                 sprintf("the %s has no lower bound (B = 0)", what)))
+                 sprintf("the %s has no lower bound %s", what, no_interval_why(v$B))))
     }
     ok <- r$lower >= min
     row(name, if (ok) "pass" else "fail", r$lower, min,
