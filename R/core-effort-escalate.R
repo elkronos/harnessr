@@ -170,6 +170,70 @@ effort_state <- function(trace) {
   st
 }
 
+#' The escalation state of a trace as plain fields, for hr_trace_save(), or
+#' NULL when no escalation policy sent a request on the trace. Lists stay
+#' arrays at every length, so effort_state_from_json() reads one shape.
+#' @noRd
+effort_state_list <- function(trace) {
+  st <- get0("effort_state", envir = trace, inherits = FALSE)
+  if (!is.environment(st)) return(NULL)
+  list(stage = st$stage, from = st$from, cut_from = st$cut_from, raised = isTRUE(st$raised),
+       raised_for = I(as.character(st$raised_for)), escalations = st$escalations,
+       calls = st$calls, replies = if (length(st$replies)) as.list(st$replies),
+       log = lapply(st$log, function(r) {
+         list(after = r$after, stage = r$stage, triggers = r$triggers, to = r$to,
+              resolved = r$resolved, calls = r$calls)
+       }))
+}
+
+#' The fields of a saved escalation state and the JSON type each must have,
+#' as .hr_trace_types.
+#' @noRd
+.hr_effort_state_types <- c(stage = "string", from = "count", cut_from = "count",
+                            raised = "flag", raised_for = "array", escalations = "count",
+                            calls = "count", replies = "object", log = "array")
+
+#' An escalation state read from a saved trace, as the environment the
+#' policy kept, or NULL. A field that is missing reads as the policy's
+#' starting value.
+#' @noRd
+effort_state_from_json <- function(x) {
+  if (is.null(x)) return(NULL)
+  check_json_types(x, .hr_effort_state_types, "effort_state$")
+  strings <- function(v, where) {
+    if (!all(vapply(v, function(s) is.character(s) && length(s) == 1L, logical(1)))) {
+      gr_abort(sprintf("The trace's `effort_state$%s` must hold strings.", where),
+               class = "gr_replay_unreadable")
+    }
+    vapply(v, identity, character(1), USE.NAMES = FALSE)
+  }
+  st <- new.env(parent = emptyenv())
+  st$stage <- x[["stage"]]
+  st$from <- as_int1(x[["from"]], 1L)
+  st$cut_from <- as_int1(x[["cut_from"]], 1L)
+  st$raised <- isTRUE(x[["raised"]])
+  st$raised_for <- strings(x[["raised_for"]] %||% list(), "raised_for")
+  st$escalations <- as_int1(x[["escalations"]], 0L)
+  st$calls <- as_int1(x[["calls"]], 0L)
+  rep <- x[["replies"]]
+  st$replies <- if (length(rep)) stats::setNames(strings(rep, "replies"), names(rep))
+  st$log <- lapply(seq_along(x[["log"]]), function(i) {
+    r <- x[["log"]][[i]]
+    if (!json_type_ok(r, "object") || is.null(r)) {
+      gr_abort(sprintf("The trace's `effort_state$log[[%d]]` must be a set of named fields.", i),
+               class = "gr_replay_unreadable")
+    }
+    check_json_types(r, c(after = "string", stage = "string", triggers = "string", to = "string",
+                          resolved = "flag", calls = "count"),
+                     sprintf("effort_state$log[[%d]]$", i))
+    list(after = as_chr1(r[["after"]], NA_character_), stage = as_chr1(r[["stage"]], NA_character_),
+         triggers = as_chr1(r[["triggers"]], ""), to = as_chr1(r[["to"]], NA_character_),
+         resolved = if (is.null(r[["resolved"]])) NA else r[["resolved"]],
+         calls = as_int1(r[["calls"]], NA_integer_))
+  })
+  st
+}
+
 #' The triggers that fired in a stage. Requests and reported events count
 #' from step `from` on. A cut belongs to the stage whose request it was made
 #' for: it counts from `cut_from` up to the stage's last request, and a cut

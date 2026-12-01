@@ -411,6 +411,28 @@ test_that("the reader holds to its size limit", {
   expect_identical(formals(harnessr:::read_plain_json)$max_bytes, quote(5 * 1024^2))
 })
 
+test_that("the writer refuses a file over its limit and leaves the path as it was", {
+  f <- withr::local_tempfile(fileext = ".json")
+  body <- list(name = strrep("a", 2000))
+  err <- expect_error(harnessr:::envelope_write(f, "harnessr-test", 1L, body, max_bytes = 1000),
+                      class = "hr_file_too_large")
+  expect_s3_class(err, "hr_file_error")
+  expect_identical(err$max_bytes, 1000)
+  expect_false(file.exists(f))
+  harnessr:::envelope_write(f, "harnessr-test", 1L, list(name = "old"))
+  expect_error(harnessr:::envelope_write(f, "harnessr-test", 1L, body, max_bytes = 1000),
+               class = "hr_file_too_large")
+  expect_identical(harnessr:::envelope_read(f, "harnessr-test", 1L, known = "name")$name, "old")
+  expect_identical(length(list.files(dirname(f), pattern = "^\\.tmp-")), 0L)
+  # At the limit, and with no limit, it is written.
+  size <- file.size(f)
+  harnessr:::envelope_write(f, "harnessr-test", 1L, list(name = "new"), max_bytes = size)
+  expect_identical(harnessr:::envelope_read(f, "harnessr-test", 1L, known = "name")$name, "new")
+  harnessr:::envelope_write(f, "harnessr-test", 1L, body)
+  expect_identical(nchar(harnessr:::envelope_read(f, "harnessr-test", 1L, known = "name")$name),
+                   2000L)
+})
+
 test_that("the reader fetches no URL and runs nothing it reads", {
   expect_error(harnessr:::read_plain_json("https://example.org/rubric.json"),
                class = "hr_file_url")

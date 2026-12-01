@@ -451,3 +451,43 @@ test_that("reading functions still work on a trace read back", {
   expect_true(harnessr:::trace_can_call(hr_trace_read(tr_saved(hr_trace()))))
   expect_output(print(y), "gr_trace")
 })
+
+test_that("an escalation policy's state is saved and read back, so the effort log is kept", {
+  cl <- hr_mock_client(function(m, p) {
+    if (grepl("draft", m[[1]]$content)) return(gr_result(TRUE, "cut", finish_reason = "length"))
+    if (identical(p$effort, "low")) "no" else "yes"
+  })
+  pol <- hr_effort_escalate(replies = c(unclear = "Not sure"))
+  tr <- hr_trace()
+  hr_call(cl, "draft one", model = "gpt-5.6-luna", trace = tr, label = "task.draft", effort = pol)
+  hr_call(cl, "final one", model = "gpt-5.6-luna", trace = tr, label = "task.final", effort = pol)
+  log <- hr_effort_log(tr)
+  expect_identical(nrow(log), 1L)
+  f <- tr_saved(tr)
+  saved <- jsonlite::read_json(f)
+  expect_identical(saved$effort_state$raised_for, list("truncated"))
+  expect_identical(saved$effort_state$replies, list(unclear = "Not sure"))
+  y <- hr_trace_read(f)
+  expect_identical(hr_effort_log(y), log)
+  st <- get("effort_state", envir = tr)
+  back <- get("effort_state", envir = y)
+  expect_identical(mget(sort(ls(back)), envir = back), mget(sort(ls(st)), envir = st))
+  # Saved again from the trace read back, the field is the same.
+  expect_identical(jsonlite::read_json(tr_saved(y))$effort_state, saved$effort_state)
+
+  # A trace no policy ran on writes no field, as before.
+  plain <- hr_trace()
+  hr_call(cl, "final two", trace = plain)
+  expect_null(jsonlite::read_json(tr_saved(plain))$effort_state)
+  expect_identical(nrow(hr_effort_log(hr_trace_read(tr_saved(plain)))), 0L)
+
+  # A field of the wrong type is refused, naming it.
+  j <- saved
+  j$effort_state$raised_for <- "truncated"
+  expect_error(hr_trace_read(as.character(jsonlite::toJSON(j, auto_unbox = TRUE, null = "null"))),
+               "effort_state\\$raised_for", class = "gr_replay_unreadable")
+  j <- saved
+  j$effort_state$log[[1]]$calls <- "two"
+  expect_error(hr_trace_read(as.character(jsonlite::toJSON(j, auto_unbox = TRUE, null = "null"))),
+               "effort_state\\$log\\[\\[1\\]\\]\\$calls", class = "gr_replay_unreadable")
+})

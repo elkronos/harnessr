@@ -252,13 +252,22 @@ envelope_make <- function(format, version, body, sha256_field = NULL,
 #' Write a file envelope as canonical JSON and a final newline.
 #'
 #' The file is written to a temporary name beside `path` and renamed over it,
-#' so a reader never sees half a file. Arguments as envelope_make().
+#' so a reader never sees half a file. Arguments as envelope_make(), and
+#' `max_bytes`: a file larger than this is refused with class
+#' `hr_file_too_large` before anything is written, so a writer never leaves a
+#' file its reader refuses.
 #' @return `path`, invisibly.
 #' @noRd
 envelope_write <- function(path, format, version, body, sha256_field = NULL,
-                           sha256_of = function(obj) envelope_hashed(obj, sha256_field)) {
+                           sha256_of = function(obj) envelope_hashed(obj, sha256_field),
+                           max_bytes = Inf) {
   env <- envelope_make(format, version, body, sha256_field, sha256_of)
   bytes <- charToRaw(enc2utf8(paste0(canonical_json(env), "\n")))
+  if (length(bytes) > max_bytes) {
+    file_refuse(sprintf("The file would be %.0f bytes, over the limit of %.0f. Nothing was written.",
+                        length(bytes), max_bytes),
+                "hr_file_too_large", size = length(bytes), max_bytes = max_bytes)
+  }
   tmp <- file.path(dirname(path), paste0(".tmp-", basename(path), "-", Sys.getpid()))
   on.exit(if (file.exists(tmp)) unlink(tmp), add = TRUE)
   writeBin(bytes, tmp)

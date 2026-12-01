@@ -23,7 +23,8 @@ hr_drift_check(
 }
 \arguments{
 \item{frozen}{An \code{hr_bench} from \code{\link[=hr_benchmark]{hr_benchmark()}} holding at least 5 runs
-of \code{arm}: the frozen sample.}
+of \code{arm}: the frozen sample. A benchmark saved with \code{\link[=hr_bench_save]{hr_bench_save()}}
+and read back with \code{\link[=hr_bench_read]{hr_bench_read()}} serves as well.}
 
 \item{arm}{The \code{\link[=hr_arm]{hr_arm()}} to rerun, the same arm (by hash) that the
 frozen benchmark ran.}
@@ -229,7 +230,7 @@ Obuchowski, N. A. (1998). On the comparison of correlated proportions for
 clustered data. \emph{Statistics in Medicine} 17(13), 1495-1507.
 }
 \seealso{
-\code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_n_needed]{hr_n_needed()}}
+\code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_n_needed]{hr_n_needed()}}, \code{\link[=hr_bench_read]{hr_bench_read()}}
 
 Other harness: 
 \code{\link{gr_arm}()},
@@ -238,6 +239,7 @@ Other harness:
 \code{\link{gr_reverse_text}()},
 \code{\link{gr_scorer_answer}()},
 \code{\link{hr_arm}()},
+\code{\link{hr_bench_save}()},
 \code{\link{hr_benchmark}()},
 \code{\link{hr_chain}()},
 \code{\link{hr_contrast}()},

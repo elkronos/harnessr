@@ -156,7 +156,11 @@
 #' with no label; the dev split's accuracy, when there is one, is shown apart
 #' in its own column. It adds failures and cost, with the month of the prices
 #' or the models that have none, and is descriptive only: no interval.
-#' @seealso [hr_arm()], [hr_reference()], [hr_scorer()], [hr_governor()]
+#' To keep a benchmark, traces included, for a later report or as the frozen
+#' sample of a drift check, save it with [hr_bench_save()] and read it back
+#' with [hr_bench_read()].
+#' @seealso [hr_arm()], [hr_reference()], [hr_scorer()], [hr_governor()],
+#'   [hr_bench_save()]
 #' @family harness
 #' @export
 #' @examples

@@ -94,6 +94,8 @@ they are core. Each has tests of its own.
 | `hr_assign_splits()` | test-core-splits.R | Assigns any reference items to splits by cluster. |
 | `hr_baseline_classifier()` | test-core-baseline.R | A cross-fitted text classifier baseline for any labelled items. |
 | `hr_baseline_ranker()` | test-core-baseline.R, test-doc-stop.R | An active-learning screening baseline for any items with text. |
+| `hr_bench_read()` | test-core-bench-file.R | Reads any benchmark file back as the benchmark it was saved from. |
+| `hr_bench_save()` | test-core-bench-file.R | Writes any benchmark, its column types, attributes and traces to one JSON file. |
 | `hr_benchmark()` | test-core-bench.R and the other test-core-bench files | Runs any arms against a reference set. |
 | `hr_calibrate_signal()` | test-core-signals.R, test-labels.R | Calibrates a self-signal against graded items, for any module. |
 | `hr_calibration_valid()` | test-core-signals.R | Says whether a calibration record is valid for a run. |

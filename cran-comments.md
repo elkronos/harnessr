@@ -19,11 +19,11 @@ NOTE and skipped the CRAN incoming check. That check gives the second NOTE.
 * checking installed package size ... NOTE
 
   ```
-  installed size is  7.8Mb
+  installed size is  7.9Mb
   sub-directories of 1Mb or more:
     doc    2.8Mb
     help   1.2Mb
-    R      3.3Mb
+    R      3.4Mb
   ```
 
   The R code and the guides in `doc` make up most of it.

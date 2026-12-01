@@ -344,6 +344,14 @@
       "formals": ["texts", "labels", "seed_n = c(1, 1)", "batch = 1", "model = c(\"logistic\", \"naive_bayes\")", "seed = 1", "lambda = 1", "min_df = 2", "max_features = 5000"],
       "type": "function"
     },
+    "hr_bench_read": {
+      "formals": ["x"],
+      "type": "function"
+    },
+    "hr_bench_save": {
+      "formals": ["bench", "path"],
+      "type": "function"
+    },
     "hr_benchmark": {
       "formals": ["arms", "reference", "runs = 5", "client", "scorer = hr_scorer_exact()", "split = \"test\"", "governor = NULL", "seed = 1"],
       "type": "function"

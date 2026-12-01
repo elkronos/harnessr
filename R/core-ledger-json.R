@@ -14,7 +14,10 @@
 #'   falls back to a plain `jsonlite` conversion, in which a trace, answer,
 #'   chunk set or document found at any depth is written as its own method
 #'   writes it, and any other environment, a function, or a client (which
-#'   holds the API key), none of which is data, is written as `null`.
+#'   holds the API key), none of which is data, is written as `null`. A
+#'   benchmark from [hr_benchmark()] is written as its rows only, without
+#'   its column types, attributes or traces; [hr_bench_save()] writes all of
+#'   them, and [hr_bench_read()] reads them back.
 #' @param pretty Whether to indent.
 #' @param ... Passed to `jsonlite::toJSON()`.
 #' @return A `json`-classed character string. `NULL` fields are written as
@@ -26,7 +29,7 @@
 #'   written as a scalar, except in the fields of a trace that list things (a
 #'   comparison's `recipes`, the scores a ranking kept, the cleaning steps an
 #'   ingest ran), which are arrays at every length.
-#' @seealso [hr_trace_summary()], [gr_answer]
+#' @seealso [hr_trace_summary()], [gr_answer], [hr_bench_save()]
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "45.2 million dollars")

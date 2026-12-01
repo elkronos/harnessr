@@ -64,6 +64,12 @@ The run's governor, when the file has one, is read back as an
 \code{\link[=hr_trace_save]{hr_trace_save()}} writes it again. It limits nothing, since the trace takes
 no new requests. A limit the file holds as \code{null} (no limit, or \code{Inf}) is
 \code{NULL}.
+
+The state of an \code{\link[=hr_effort_escalate]{hr_effort_escalate()}} policy, which \code{\link[=hr_trace_save]{hr_trace_save()}}
+writes as \code{effort_state} when a policy sent a request on the trace, is
+read back too, so \code{\link[=hr_effort_log]{hr_effort_log()}} lists the raises of the run. A file
+without it, from a run with no policy or from an older harnessr, gives an
+empty log.
 }
 
 \section{Fields only a trace read back has}{

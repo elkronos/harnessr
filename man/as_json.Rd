@@ -13,7 +13,10 @@ screening or an extraction, a corpus, a comparison, a list of answers)
 falls back to a plain \code{jsonlite} conversion, in which a trace, answer,
 chunk set or document found at any depth is written as its own method
 writes it, and any other environment, a function, or a client (which
-holds the API key), none of which is data, is written as \code{null}.}
+holds the API key), none of which is data, is written as \code{null}. A
+benchmark from \code{\link[=hr_benchmark]{hr_benchmark()}} is written as its rows only, without
+its column types, attributes or traces; \code{\link[=hr_bench_save]{hr_bench_save()}} writes all of
+them, and \code{\link[=hr_bench_read]{hr_bench_read()}} reads them back.}
 
 \item{pretty}{Whether to indent.}
 
@@ -46,5 +49,5 @@ txt <- as_json(ans)
 names(jsonlite::fromJSON(txt))
 }
 \seealso{
-\code{\link[=hr_trace_summary]{hr_trace_summary()}}, \link{gr_answer}
+\code{\link[=hr_trace_summary]{hr_trace_summary()}}, \link{gr_answer}, \code{\link[=hr_bench_save]{hr_bench_save()}}
 }

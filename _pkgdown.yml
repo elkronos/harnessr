@@ -181,10 +181,12 @@ reference:
 - subtitle: Benchmarks
   desc: >
     Compare configurations on a labelled reference: arms, sweeps of a setting,
-    the reference and its splits, scorers, and repeated runs held to one
-    spending limit. See `vignette("evaluate")` and `vignette("compare")`.
+    the reference and its splits, scorers, repeated runs held to one
+    spending limit, and a file that keeps a benchmark with its traces. See
+    `vignette("evaluate")` and `vignette("compare")`.
   contents:
   - hr_benchmark
+  - hr_bench_save
   - hr_report
   - hr_error_correlation
   - hr_mdd
