@@ -280,6 +280,60 @@ answer_notes <- function(x) {
        not_found_wording = if (not_found) not_found_wording(x) else NA_character_)
 }
 
+#' The notes to show beside an answer
+#'
+#' Returns what `print()` says about an answer besides the answer itself:
+#' whether it is full, partial or not found, why it is partial, and what "not
+#' found" means for it. `print()` takes these words from the same internal
+#' source, so the two agree. Use it where you show an answer outside the
+#' console, in an app or a report.
+#'
+#' @param answer A [gr_answer], from [answer_document()], [gr_read()] or
+#'   [new_answer()]. Anything else is an error of class `gr_bad_answer`.
+#' @return A list with these five elements, in this order:
+#' \describe{
+#'   \item{`status`}{Character(1). `"partial"` when the answer is partial,
+#'     else `"not_found"` when its text is the not-found marker, else
+#'     `"full"`. A partial answer can be not found too: `not_found` says so.}
+#'   \item{`partial`}{Logical(1). `TRUE` when `answer$partial` is.}
+#'   \item{`not_found`}{Logical(1). [is_not_found()] of the answer's text,
+#'     the test `print()` uses.}
+#'   \item{`reasons`}{Character. Why the answer is partial, one reason per
+#'     element, as `print()` lists them after "Partial because:". Empty for
+#'     an answer that is not partial, and for a partial answer whose notes
+#'     give no reason, where `print()` says "see $notes".}
+#'   \item{`not_found_wording`}{Character(1). The sentence `print()` shows in
+#'     place of the marker: "Not found in the document." after a complete
+#'     read of every chunk, and "Not found in the part of the document that
+#'     was read." otherwise. `NA` when the answer was found.}
+#' }
+#' @seealso [gr_answer] for the fields the notes come from, [is_not_found()],
+#'   [answer_document()]
+#' @export
+#' @examples
+#' tr <- hr_trace()
+#' full <- new_answer("Revenue was 45.2 million.", "my_reader", "What was revenue?",
+#'                    chunks_used = 1L, trace = tr)
+#' gr_answer_notes(full)$status
+#'
+#' # A read whose every request failed: partial, with the marker for an answer.
+#' ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 400))
+#' broken <- hr_mock_client(function(m, p) stop("no connection"))
+#' bad <- gr_read(ch, "What was revenue?", broken, "stuff")
+#' notes <- gr_answer_notes(bad)
+#' notes$status
+#' notes$reasons
+#' notes$not_found_wording
+gr_answer_notes <- function(answer) {
+  if (!inherits(answer, "gr_answer")) {
+    gr_abort(sprintf(paste("`answer` must be a gr_answer, from answer_document(), gr_read()",
+                           "or new_answer(), not an object of class %s."),
+                     paste(class(answer), collapse = "/")),
+             class = "gr_bad_answer")
+  }
+  answer_notes(answer)
+}
+
 #' What "not found" means for this answer, in a sentence.
 #'
 #' The sentinel is a value for code to test, not a sentence for a person. And
