@@ -740,6 +740,43 @@ test_that("text = \"none\" leaves out every turn's text; the page checks pass wi
   expect_match(page, "PROMPTMARK: &lt;script&gt;alert(1)&lt;/script&gt;", fixed = TRUE)
 })
 
+test_that("the conversation's label and ledger are masked before they are escaped", {
+  skip_if_not_installed("xml2")
+  local_registries()
+  key <- paste0("sk-", strrep("Kq7", 8))
+  conv <- hr_conversation(hr_mock_client(function(m, p) "noted."), ledger = TRUE,
+                          label = paste0("<script>c&", key))
+  hr_say(conv, "Hello.")
+  hr_ledger_add(conv, paste0("item <", key), turns = 1, reason = paste0("reason &", key),
+                rejected = paste0("option <", key))
+  # A change the ledger turned down, as one a model proposes can be, with
+  # the key in its reason and its text.
+  conv_ledger_record(conv, list(op = "add", text = paste0("delta &", key)), by = "model",
+                     applied = FALSE, why = paste0("why <", key))
+  pages <- list()
+  for (text in c("none", "collapsed")) {
+    f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                       conversation = conv, text = text)
+    th_expect_safe_page(f)
+    page <- th_bytes(f)
+    expect_false(grepl("Kq7Kq7", page, fixed = TRUE), label = text)
+    expect_match(page, "<dt>Label</dt><dd>&lt;script&gt;c&amp;&lt;masked&gt;</dd>",
+                 fixed = TRUE)
+    # The label, the item's text, reason and rejected option, and the two
+    # changes' text and reason: masked whatever the page shows of them.
+    expect_match(page, "masked in this section: 7", fixed = TRUE)
+    pages[[text]] <- page
+  }
+  items <- th_table(f, "Items of the decisions ledger")
+  expect_identical(items$text, "item <<masked>")
+  expect_identical(items$reason, "reason &<masked>")
+  expect_identical(items$rejected, "option <<masked>")
+  deltas <- th_table(f, "Changes to the decisions ledger")
+  expect_identical(deltas$text, c("item <<masked>", "delta &<masked>"))
+  expect_identical(deltas$why[2], "why <<masked>")
+  expect_match(pages$collapsed, "item &lt;&lt;masked&gt;", fixed = TRUE)
+})
+
 test_that("without conversation a trace's conversation steps are listed alone", {
   skip_if_not_installed("xml2")
   conv <- th_masked_conversation()
