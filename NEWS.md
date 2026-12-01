@@ -485,7 +485,7 @@
   step change once**, since the step's code changed. A command step sends no
   request, so request bytes and cache keys stay as they were.
 
-## An HTML report of one trace
+## HTML reports of runs
 
 * **`hr_trace_html()` writes a trace as one HTML page.** The page gives the
   run's id, start time, models, the version that recorded it, the source
@@ -493,19 +493,27 @@
   model with a note for each unpriced model, any refusals, budget stop and
   errors with their reasons, each request in a closed disclosure with the
   parameters it was sent with, and the table of `hr_trace_events()`. It
-  takes a trace, anything `hr_trace_read()` reads for one trace, or an
-  `hr_bench`, whose own trace it reports. The file has no JavaScript,
-  images or remote resources, and each table scrolls in its own box so the
-  page reflows on a narrow screen. Key-shaped strings are masked in every
+  takes a trace or anything `hr_trace_read()` reads for one trace. The
+  file has no JavaScript, images or remote resources, and each table
+  scrolls in its own box so the page reflows on a narrow screen. Key-shaped strings are masked in every
   report, whatever `hr_options("mask_secrets")` says, before the text is
   escaped. `text = "none"`, the default, leaves out prompts, replies, event
   detail, actor names and the configured paths and addresses. It keeps
   errors and refusal reasons as recorded, with those names, paths and
   addresses replaced; a provider's error body can quote the request.
   `text = "collapsed"` adds each prompt and reply in a closed disclosure. It
-  returns the path and never opens a browser. Several traces and the
-  `conversation` argument raise `hr_report_unsupported` for now. See "A
-  report of a run" in `vignette("core")`.
+  returns the path and never opens a browser. See "A report of a run" in
+  `vignette("core")`.
+* **`hr_trace_html()` reports several traces and benchmarks.** Give it a
+  vector of paths, an unnamed list of traces or paths, or an `hr_bench`
+  from `hr_benchmark()` or `hr_bench_read()`. The page starts with a table
+  of runs grouped by the arm each trace recorded in `meta$recipe`, with
+  each run's status in words, calls, errors, tokens and cost, then gives
+  each trace a section of its own. A benchmark adds its own trace as a
+  header, summary and cost of the whole benchmark; each run's requests and
+  events are under that run. A parsed trace is a named list and stays one
+  trace. An input that is still not a trace raises
+  `hr_report_unsupported`.
 
 ## Saved traces
 

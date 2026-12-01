@@ -2,7 +2,7 @@
 % Please edit documentation in R/core-ui-report.R
 \name{hr_trace_html}
 \alias{hr_trace_html}
-\title{Write one trace as an HTML report}
+\title{Write traces as an HTML report}
 \usage{
 hr_trace_html(
   x,
@@ -13,11 +13,13 @@ hr_trace_html(
 )
 }
 \arguments{
-\item{x}{One trace: a \code{gr_trace}, from \code{\link[=hr_trace]{hr_trace()}} or \code{\link[=hr_trace_read]{hr_trace_read()}};
-anything \code{\link[=hr_trace_read]{hr_trace_read()}} accepts for one trace (the path of a file
-written by \code{\link[=hr_trace_save]{hr_trace_save()}}, the JSON text of a trace, a parsed trace
-or an answer holding a trace); or an \code{hr_bench} from \code{\link[=hr_benchmark]{hr_benchmark()}},
-whose own trace, \code{attr(x, "trace")}, is reported.}
+\item{x}{What to report. One trace: a \code{gr_trace}, from \code{\link[=hr_trace]{hr_trace()}} or
+\code{\link[=hr_trace_read]{hr_trace_read()}}, or anything \code{\link[=hr_trace_read]{hr_trace_read()}} accepts for one trace
+(the path of a file written by \code{\link[=hr_trace_save]{hr_trace_save()}}, the JSON text of a
+trace, a parsed trace or an answer holding a trace). A parsed trace is a
+named list, so it is one trace. Several traces: a character vector of
+paths, or an unnamed list whose entries are each one trace. A
+benchmark: an \code{hr_bench} from \code{\link[=hr_benchmark]{hr_benchmark()}} or \code{\link[=hr_bench_read]{hr_bench_read()}}.}
 
 \item{path}{The file to write. The default is a new file in \code{\link[=tempdir]{tempdir()}}.}
 
@@ -45,9 +47,10 @@ would the prompts themselves.}
 locale.
 }
 \description{
-Writes a trace as one HTML file that opens in any browser, with no
-JavaScript, no remote fonts, styles or images, and nothing to install. Use
-it to look over a run, or to hand a run to someone who does not use R.
+Writes one or more traces as one HTML file that opens in any browser, with
+no JavaScript, no remote fonts, styles or images, and nothing to install.
+Use it to look over a run or a benchmark, or to hand one to someone who
+does not use R.
 }
 \details{
 The page lists, in order: a header with the run's id, start time (UTC),
@@ -68,11 +71,24 @@ strings masked in this report.
 
 The function returns the path and never opens a browser. Open the file
 with \code{utils::browseURL(path)} when you want to look at it.
-
-This version reports one trace. A character vector of several paths, a
-list of several traces and \code{conversation} raise an error of class
-\code{hr_report_unsupported}; a later version of harnessr will add them.
 }
+\section{Several traces}{
+
+A report of several traces starts with a table of runs, one row per
+trace, grouped by the arm each trace recorded in \code{meta$recipe}, with the
+status of each run in words, its calls, errors, tokens and cost. One
+section per trace follows, with the sections above under its own
+heading. A benchmark from \code{\link[=hr_benchmark]{hr_benchmark()}} or \code{\link[=hr_bench_read]{hr_bench_read()}} gives
+the trace of each run, \code{attr(x, "traces")}, in that table and those
+sections, and its own trace, \code{attr(x, "trace")}, which holds the
+requests of every run, as a header, summary and cost of the whole
+benchmark. The arm and the run number come from each trace; the page
+holds no score.
+
+An input that is not a trace, such as an empty vector or a list inside
+the list, raises an error of class \code{hr_report_unsupported}.
+}
+
 \examples{
 cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
 tr <- hr_trace()
