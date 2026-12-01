@@ -217,7 +217,8 @@
 #' reported that the document contradicts the question's premise, it says so
 #' above the answer, as the model's report. [gr_answer_notes()] returns the
 #' status, the reasons and the not-found wording `print()` shows, as a list
-#' for an app or a report. [as_json()]
+#' for an app or a report. It leaves out the premise report, so read
+#' `premise` for that. [as_json()]
 #' serialises the answer (and `premise`, when it was checked) together with
 #' every prompt and response this run made
 #' (the steps of its `trace` that `trace_steps` names; for an answer from

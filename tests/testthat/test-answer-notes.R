@@ -52,6 +52,20 @@ test_that("a not-found answer's notes hold print()'s wording", {
   expect_identical(some$reasons, character(0))
 })
 
+test_that("the stronger not-found wording needs an all| signature and a full read", {
+  # As the help says: new_answer() sets no signature, so even a reader that
+  # read every chunk gets the weaker sentence; a partial read gets it too.
+  bare <- new_answer("NOT_IN_DOCUMENT", "my_reader", "q?", chunks_used = 1:3,
+                     trace = hr_trace())
+  expect_null(bare$signature)
+  n <- expect_notes_match_print(bare)
+  expect_identical(n$not_found_wording,
+                   "Not found in the part of the document that was read.")
+  cut <- expect_notes_match_print(notes_answer("NOT_IN_DOCUMENT", partial = TRUE))
+  expect_identical(cut$not_found_wording,
+                   "Not found in the part of the document that was read.")
+})
+
 test_that("a partial answer's notes hold print()'s reasons, one per element", {
   a <- notes_answer("Revenue was 45.2 million.", partial = TRUE,
                     notes = list(failed_calls = 2, dropped_chunks = 3, merge_ok = FALSE,
