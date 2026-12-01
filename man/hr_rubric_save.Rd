@@ -40,9 +40,11 @@ with the stored one.
 The file holds \code{format}, \code{hr_schema_version} (1), \code{harnessr} (the version
 that wrote it), the optional \code{id}, \code{version}, \code{author}, \code{created_utc} and
 \code{notes}, the \code{rubric} block, \code{rubric_sha256} and \code{validations}, an array of
-validation records carried for sharing. A record says which judge
-configuration it was made for; this version keeps the records as read and
-does not check them. Fields of your own go under a top-level \code{extra}
+judge validation records carried for sharing (see \code{\link[=hr_rubric_attach]{hr_rubric_attach()}}).
+Each record is the object a \code{"harnessr-judge-validation"} file holds, and
+the reader reads it with \code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}}: its
+\code{record_sha256} is checked and it comes back with \code{origin = "file"}.
+\code{rubric_sha256} does not cover them. Fields of your own go under a top-level \code{extra}
 object, which is kept as read. \code{vignette("evaluate")}, section "Rubrics",
 shows a file and a test vector.
 }
@@ -64,7 +66,11 @@ digits, with \code{hr_file_invalid};
 such as an infinite number or a blank key, with \code{hr_file_invalid};
 \item a stored \code{rubric_sha256} that differs from the one computed again, with
 \code{hr_rubric_hash_mismatch} (and \code{hr_file_corrupt}). To change a rubric,
-read it, build it again with \code{\link[=hr_rubric]{hr_rubric()}} and save that.
+read it, build it again with \code{\link[=hr_rubric]{hr_rubric()}} and save that;
+\item a validation record that \code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}} refuses, with its
+class, such as \code{hr_judge_validation_hash_mismatch}, and a record made
+for a judge configuration built from another rubric, with
+\code{hr_rubric_mismatch} (and \code{hr_bad_rubric}).
 }
 
 \code{hr_rubric_save()} refuses a rubric changed after it was built, with
@@ -87,14 +93,18 @@ identical(hr_rubric_read(txt)$rubric_sha256, r$rubric_sha256)
 unlink(path)
 }
 \seealso{
-\code{\link[=hr_rubric]{hr_rubric()}}
+\code{\link[=hr_rubric]{hr_rubric()}}, \code{\link[=hr_rubric_attach]{hr_rubric_attach()}}
 
 Other judges: 
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},
+\code{\link{hr_judge_revalidate}()},
 \code{\link{hr_judge_validate}()},
+\code{\link{hr_judge_validation_check}()},
+\code{\link{hr_judge_validation_save}()},
 \code{\link{hr_rubric}()},
+\code{\link{hr_rubric_attach}()},
 \code{\link{hr_scorer_judge}()}
 }
 \concept{judges}

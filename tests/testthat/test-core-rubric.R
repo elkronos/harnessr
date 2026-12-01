@@ -184,16 +184,23 @@ test_that("save, read and save again gives identical bytes", {
   bytes <- readBin(first$path, "raw", 1e6)
   expect_identical(bytes[1], charToRaw("{"))
   expect_identical(bytes[length(bytes)], charToRaw("\n"))
-  # Non-ASCII text, extra and carried validations round trip too.
-  odd <- edited_file(hr_rubric("Café 日本: is the answer \"right\" / \\ ok?"),
+  # Non-ASCII text, extra and carried validations round trip too. A carried
+  # validation is a judge validation record for a configuration built from
+  # the rubric, as its own file holds it.
+  cafe <- hr_rubric("Café 日本: is the answer \"right\" / \\ ok?")
+  human <- rep(c("pass", "fail"), c(50, 50))
+  record <- hr_judge_validate(hr_judge_config("mock-model", cafe, mode = "grade"),
+                              data.frame(judge = human, human = human), B = 0)
+  odd <- edited_file(cafe,
                      function(o) {
                        o$extra <- list(team = "metrics", n = 3L)
-                       o$validations <- list(list(config_hash = "abc", kappa = 0.81))
+                       o$validations <- list(jsonlite::parse_json(as_json(record, pretty = FALSE)))
                        o
                      })
   r2 <- hr_rubric_read(odd)
   expect_identical(r2$extra, list(n = 3L, team = "metrics"))
   expect_length(r2$validations, 1L)
+  expect_identical(r2$validations[[1]]$origin, "file")
   again <- saved(r2)
   expect_identical(saved(hr_rubric_read(again$path))$text, again$text)
   expect_identical(enc2utf8(again$text), paste0(odd, "\n"))

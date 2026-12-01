@@ -6,8 +6,10 @@
 # (core-util-canonical.R). The id, version, author, creation time and notes
 # describe the rubric and stay out of the hash, so relabelling a rubric does
 # not make it a new one, while any change to what the judge reads does.
-# Validation records ride along in `validations` for sharing; they are kept
-# as read and never make the rubric itself "validated".
+# Validation records ride along in `validations` for sharing, each read with
+# hr_judge_validation_read() and each for a judge configuration built from
+# this rubric. They never make the rubric itself "validated", and they stay
+# out of `rubric_sha256`.
 
 #' The rubric file's format name and the newest version this reader knows.
 #' @noRd
@@ -91,8 +93,9 @@
 #'   (a named character vector in level order, empty when none), `examples`
 #'   (a data frame with columns `input`, `output`, `grade` and `why`, with no
 #'   rows when none), `id`, `version`, `author`, `notes`, `created_utc` (when
-#'   it was made, UTC), `rubric_sha256`, `validations` (validation records
-#'   carried for sharing, a list, empty here) and `extra` (fields of your own
+#'   it was made, UTC), `rubric_sha256`, `validations` (judge validation
+#'   records carried for sharing, a list, empty here; see
+#'   [hr_rubric_attach()]) and `extra` (fields of your own
 #'   from a file, or `NULL`). `as_json()` returns the file's JSON as a
 #'   `json`-classed string. `print()` returns `x` invisibly.
 #' @section Errors:
@@ -185,6 +188,7 @@ rubric_build <- function(criterion, levels, anchors, scale, pass_levels, example
             created_utc = rubric_note(created_utc, "created_utc"),
             rubric_sha256 = NA_character_, validations = validations, extra = extra)
   x$rubric_sha256 <- canonical_sha256(rubric_block(x))
+  rubric_validations_match(x$validations, x$rubric_sha256)
   structure(x, class = "hr_rubric")
 }
 
@@ -209,7 +213,7 @@ rubric_block <- function(x) {
 rubric_body <- function(x) {
   body <- list(id = x$id, version = x$version, author = x$author,
                created_utc = x$created_utc, notes = x$notes, rubric = rubric_block(x),
-               validations = unname(x$validations))
+               validations = unname(lapply(x$validations, validation_envelope)))
   body <- body[!vapply(body, is.null, logical(1))]
   if (!is.null(x$extra)) body$extra <- x$extra
   body
@@ -368,8 +372,11 @@ rubric_examples <- function(examples, levels) {
   out
 }
 
-#' Validation records carried for sharing: a list of JSON objects, kept as
-#' read. They are not part of `rubric_sha256`.
+#' Validation records carried for sharing, as `hr_judge_validation` objects.
+#' A JSON object from a file is read with hr_judge_validation_read(), so its
+#' `record_sha256` is checked and it gets `origin = "file"`; a record already
+#' in R must be unchanged since it was made or read. They are not part of
+#' `rubric_sha256`.
 #' @noRd
 rubric_validations <- function(v) {
   if (is.null(v)) return(list())
@@ -378,7 +385,112 @@ rubric_validations <- function(v) {
   }
   ok <- vapply(v, function(el) is.list(el) && !is.null(names(el)), logical(1))
   if (!all(ok)) rubric_refuse("Each entry of `validations` must be a JSON object.")
-  v
+  lapply(seq_along(v), function(i) {
+    el <- v[[i]]
+    if (inherits(el, "hr_judge_validation")) {
+      validation_check_intact(el, sprintf("validations[[%d]]", i))
+      return(el)
+    }
+    tryCatch(hr_judge_validation_read(el), hr_file_error = function(e) {
+      e$message <- sprintf("Validation record %d of the rubric: %s", i, conditionMessage(e))
+      e$call <- NULL
+      stop(e)
+    })
+  })
+}
+
+#' Refuse a carried record made for a judge configuration built from another
+#' rubric, or from a string rubric.
+#' @noRd
+rubric_validations_match <- function(v, rubric_sha256) {
+  for (i in seq_along(v)) {
+    rs <- v[[i]]$config[["rubric_sha256", exact = TRUE]]
+    if (!is.character(rs) || !identical(rs, rubric_sha256)) {
+      rubric_refuse(sprintf(paste("Validation record %d is for a judge configuration built",
+                                  "from %s, not from this rubric (rubric_sha256 %s). A rubric",
+                                  "carries only records made with it."), i,
+                            if (is.character(rs)) paste("rubric_sha256", substr(rs, 1, 12))
+                            else "a string rubric",
+                            substr(rubric_sha256, 1, 12)),
+                    class = "hr_rubric_mismatch")
+    }
+  }
+  invisible(v)
+}
+
+#' A validation record as the envelope its own file holds, for the rubric
+#' file's `validations` array.
+#' @noRd
+validation_envelope <- function(rec) {
+  envelope_make(.hr_validation_format, .hr_validation_version, validation_body(rec),
+                sha256_field = "record_sha256")
+}
+
+#' Attach a judge validation record to a rubric
+#'
+#' Returns the rubric with a validation record added to `validations`, so
+#' that [hr_rubric_save()] writes the record into the rubric file beside the
+#' rubric it was made with. A rubric can carry several records, one per
+#' judge configuration (a model, say). A record never makes the rubric
+#' itself "validated": [hr_judge_valid()] decides, for one configuration, at
+#' the time you use it.
+#'
+#' The record must be for a configuration built from this rubric with
+#' [hr_judge_config()]: one whose `rubric_sha256` is the rubric's. Another is
+#' refused with an error of class `hr_rubric_mismatch`. A record already
+#' attached, with the same `record_sha256`, is not added twice.
+#' `rubric_sha256` covers the rubric block only, so attaching a record leaves
+#' it, and the hash of a judge configuration built from the rubric,
+#' unchanged.
+#'
+#' In the file, `validations` is an array of records, each the object a
+#' `"harnessr-judge-validation"` file holds (see
+#' [hr_judge_validation_save()]). [hr_rubric_read()] reads each one with
+#' [hr_judge_validation_read()], so each comes back with `origin = "file"`
+#' and its `record_sha256` checked, and [hr_scorer_judge()] treats it as a
+#' record read from a file.
+#'
+#' @param rubric An [hr_rubric()].
+#' @param validation An `hr_judge_validation`, from [hr_judge_validate()],
+#'   [hr_judge_revalidate()] or [hr_judge_validation_read()].
+#' @return The `hr_rubric`, with `validation` appended to `validations`.
+#' @section Errors:
+#' A rubric changed after it was built is refused with
+#' `hr_rubric_hash_mismatch`, a record changed after it was made or read
+#' with `hr_judge_validation_hash_mismatch`, and a record for another rubric
+#' with `hr_rubric_mismatch` (and `hr_bad_rubric`).
+#' @seealso [hr_rubric_save()], [hr_judge_validation_save()]
+#' @family judges
+#' @export
+#' @examples
+#' r <- hr_rubric("Does the response give the reference's answer?",
+#'                anchors = c(pass = "States the same figure as the reference.",
+#'                            fail = "States another figure, or none."))
+#' cfg <- hr_judge_config("mock-model", r, mode = "grade")
+#' set.seed(3)
+#' human <- rep(c("pass", "fail"), c(60, 60))
+#' judge <- ifelse(runif(120) < 0.9, human, ifelse(human == "pass", "fail", "pass"))
+#' v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200)
+#' shared <- hr_rubric_attach(r, v)
+#' identical(shared$rubric_sha256, r$rubric_sha256)
+#' path <- tempfile(fileext = ".json")
+#' hr_rubric_save(shared, path)
+#' back <- hr_rubric_read(path)
+#' back$validations[[1]]
+#' hr_judge_valid(back$validations[[1]], cfg)
+#' unlink(path)
+hr_rubric_attach <- function(rubric, validation) {
+  rubric <- check_rubric(rubric)
+  if (!inherits(validation, "hr_judge_validation")) {
+    gr_abort("`validation` must be a record from hr_judge_validate() or hr_judge_validation_read().",
+             class = "gr_bad_setting")
+  }
+  validation_check_intact(validation)
+  rubric_validations_match(list(validation), rubric$rubric_sha256)
+  sha <- validation_record_sha256(validation)
+  have <- vapply(rubric$validations, validation_record_sha256, character(1))
+  if (!sha %in% have) rubric$validations <- c(rubric$validations, list(validation))
+  rubric
 }
 
 #' One optional descriptive string, trimmed; `NULL` when absent.
@@ -422,7 +534,7 @@ print.hr_rubric <- function(x, ...) {
   if (!is.null(x$author)) cat(sprintf("  author: %s\n", show(x$author, "    ")))
   if (!is.null(x$notes)) cat(sprintf("  notes: %s\n", show(x$notes, "    ")))
   n_val <- length(x$validations)
-  cat(sprintf("  validations: %d carried, not checked here\n", n_val))
+  cat(sprintf("  validations: %d carried, each for one judge configuration\n", n_val))
   invisible(x)
 }
 
@@ -503,9 +615,11 @@ as_json.hr_rubric <- function(x, pretty = TRUE, ...) {
 #' The file holds `format`, `hr_schema_version` (1), `harnessr` (the version
 #' that wrote it), the optional `id`, `version`, `author`, `created_utc` and
 #' `notes`, the `rubric` block, `rubric_sha256` and `validations`, an array of
-#' validation records carried for sharing. A record says which judge
-#' configuration it was made for; this version keeps the records as read and
-#' does not check them. Fields of your own go under a top-level `extra`
+#' judge validation records carried for sharing (see [hr_rubric_attach()]).
+#' Each record is the object a `"harnessr-judge-validation"` file holds, and
+#' the reader reads it with [hr_judge_validation_read()]: its
+#' `record_sha256` is checked and it comes back with `origin = "file"`.
+#' `rubric_sha256` does not cover them. Fields of your own go under a top-level `extra`
 #' object, which is kept as read. `vignette("evaluate")`, section "Rubrics",
 #' shows a file and a test vector.
 #'
@@ -531,11 +645,15 @@ as_json.hr_rubric <- function(x, pretty = TRUE, ...) {
 #'   such as an infinite number or a blank key, with `hr_file_invalid`;
 #' - a stored `rubric_sha256` that differs from the one computed again, with
 #'   `hr_rubric_hash_mismatch` (and `hr_file_corrupt`). To change a rubric,
-#'   read it, build it again with [hr_rubric()] and save that.
+#'   read it, build it again with [hr_rubric()] and save that;
+#' - a validation record that [hr_judge_validation_read()] refuses, with its
+#'   class, such as `hr_judge_validation_hash_mismatch`, and a record made
+#'   for a judge configuration built from another rubric, with
+#'   `hr_rubric_mismatch` (and `hr_bad_rubric`).
 #'
 #' `hr_rubric_save()` refuses a rubric changed after it was built, with
 #' `hr_rubric_hash_mismatch`.
-#' @seealso [hr_rubric()]
+#' @seealso [hr_rubric()], [hr_rubric_attach()]
 #' @family judges
 #' @export
 #' @examples
@@ -585,6 +703,13 @@ hr_rubric_read <- function(x) {
   if (length(need)) {
     rubric_refuse(sprintf("The rubric block lacks %s.", paste0("`", need, "`", collapse = ", ")))
   }
+  # `validations` is checked for a canonical form before its records are
+  # read, so a value such as 1e400 is refused as the rest of the file is.
+  tryCatch(canonical_json(obj$validations), hr_canonical_unsupported = function(e) {
+    file_refuse(sprintf("The file's `validations` cannot be written again. %s",
+                        conditionMessage(e)),
+                "hr_file_invalid")
+  })
   r <- rubric_build(criterion = rubric_scalar(block$criterion, "criterion"),
                     levels = rubric_array(block$levels, "levels"),
                     anchors = rubric_anchor_object(block$anchors),
@@ -599,9 +724,9 @@ hr_rubric_read <- function(x) {
                     validations = obj$validations %||% list(),
                     extra = obj$extra,
                     reference = rubric_scalar(block$reference, "reference"))
-  # `extra` and `validations` are written back as read, so each must have a
-  # canonical form: no infinite number and no blank key.
-  for (f in c("extra", "validations")) {
+  # `extra` is written back as read, so it must have a canonical form: no
+  # infinite number and no blank key.
+  for (f in "extra") {
     tryCatch(canonical_json(r[[f]]), hr_canonical_unsupported = function(e) {
       file_refuse(sprintf("The file's `%s` cannot be written again. %s", f, conditionMessage(e)),
                   "hr_file_invalid")

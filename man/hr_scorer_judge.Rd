@@ -10,7 +10,8 @@ hr_scorer_judge(
   client,
   governor = NULL,
   draw_index = 0L,
-  judge_model = judge_config$model
+  judge_model = judge_config$model,
+  trust = FALSE
 )
 }
 \arguments{
@@ -33,6 +34,10 @@ compares it with the model and served model of each run's requests and
 records the result as \code{self_judged}. Give the served model id when the
 provider names it differently from the configuration, so the comparison
 can match it. \code{NA} records no comparison.}
+
+\item{trust}{\code{FALSE} (the default) refuses a validation record read from
+a file; \code{TRUE} accepts one and writes it to the scorer's trace. See
+"Records from files". Ignored for a record made in this session.}
 }
 \value{
 An \code{hr_scorer} with three more elements: \code{trace}, the judge's
@@ -62,6 +67,26 @@ held to \code{governor}, and never in the runs' traces, so a benchmark's cost
 columns leave judging out. Accuracy estimated by a judge should be
 reported corrected against human labels, with \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}.
 }
+\section{Records from files}{
+
+A record read with \code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}} (\code{origin = "file"}) is
+refused by default with an error of class \code{hr_judge_unverified}, even when
+\code{\link[=hr_judge_valid]{hr_judge_valid()}} accepts it. Its \code{record_sha256} shows the file was not
+changed. It does not show who made the record, that a judge gave those
+verdicts or that people made the labels. Two routes take such a record:
+\itemize{
+\item \code{trust = TRUE} uses the record as it is. The scorer's trace then holds
+\code{meta$validation}, with \code{origin} \code{"file"}, \code{trusted} \code{TRUE} and the
+record's \code{record_sha256} and \code{labels_sha256}.
+\item \code{\link[=hr_judge_revalidate]{hr_judge_revalidate()}} runs your judge again on the shared items
+against the shared human labels and returns a record made in your
+session, which this function accepts with no flag.
+}
+
+\code{\link[=hr_judge_validation_check]{hr_judge_validation_check()}} recomputes the figures from a shared label
+table and makes no model calls; it does not stand in for either route.
+}
+
 \section{Self-judging}{
 
 A model grading its own output can favour it. \code{hr_scorer_judge()} never
@@ -89,6 +114,15 @@ grader <- hr_mock_client(function(messages, params) {
 sc <- hr_scorer_judge(cfg, v, grader)
 sc$fn("Capital of France?", "Paris", "Paris")$correct
 sc$fn("Capital of France?", "Lyon", "Paris")$correct
+
+# A record read from a file is refused unless you trust it.
+path <- tempfile(fileext = ".json")
+hr_judge_validation_save(v, path)
+shared <- hr_judge_validation_read(path)
+try(hr_scorer_judge(cfg, shared, grader))
+trusted <- hr_scorer_judge(cfg, shared, grader, trust = TRUE)
+trusted$trace$meta$validation$trusted
+unlink(path)
 }
 \seealso{
 \code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}
@@ -97,8 +131,12 @@ Other judges:
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},
+\code{\link{hr_judge_revalidate}()},
 \code{\link{hr_judge_validate}()},
+\code{\link{hr_judge_validation_check}()},
+\code{\link{hr_judge_validation_save}()},
 \code{\link{hr_rubric}()},
+\code{\link{hr_rubric_attach}()},
 \code{\link{hr_rubric_save}()}
 }
 \concept{judges}

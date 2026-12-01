@@ -69,8 +69,9 @@ the canonical text the file holds, without its final newline.}
 (a named character vector in level order, empty when none), \code{examples}
 (a data frame with columns \code{input}, \code{output}, \code{grade} and \code{why}, with no
 rows when none), \code{id}, \code{version}, \code{author}, \code{notes}, \code{created_utc} (when
-it was made, UTC), \code{rubric_sha256}, \code{validations} (validation records
-carried for sharing, a list, empty here) and \code{extra} (fields of your own
+it was made, UTC), \code{rubric_sha256}, \code{validations} (judge validation
+records carried for sharing, a list, empty here; see
+\code{\link[=hr_rubric_attach]{hr_rubric_attach()}}) and \code{extra} (fields of your own
 from a file, or \code{NULL}). \code{as_json()} returns the file's JSON as a
 \code{json}-classed string. \code{print()} returns \code{x} invisibly.
 }
@@ -138,7 +139,11 @@ Other judges:
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},
+\code{\link{hr_judge_revalidate}()},
 \code{\link{hr_judge_validate}()},
+\code{\link{hr_judge_validation_check}()},
+\code{\link{hr_judge_validation_save}()},
+\code{\link{hr_rubric_attach}()},
 \code{\link{hr_rubric_save}()},
 \code{\link{hr_scorer_judge}()}
 }

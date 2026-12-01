@@ -496,12 +496,28 @@
       "formals": ["judge_scores", "human_labels", "inclusion_prob = NULL", "conf = 0.95", "tune = TRUE"],
       "type": "function"
     },
+    "hr_judge_revalidate": {
+      "formals": ["record", "judge_config", "items", "human", "client", "governor = NULL", "draw_index = 0L"],
+      "type": "function"
+    },
     "hr_judge_valid": {
       "formals": ["validation", "judge_config"],
       "type": "function"
     },
     "hr_judge_validate": {
-      "formals": ["judge_config", "labels", "n_pos_min = 50", "n_neg_min = 50", "positive = NULL", "B = 2000", "conf = 0.95", "seed = 1"],
+      "formals": ["judge_config", "labels", "n_pos_min = 50", "n_neg_min = 50", "positive = NULL", "B = 2000", "conf = 0.95", "seed = 1", "task = NULL"],
+      "type": "function"
+    },
+    "hr_judge_validation_check": {
+      "formals": ["record", "labels", "tolerance = 0.01"],
+      "type": "function"
+    },
+    "hr_judge_validation_read": {
+      "formals": ["x"],
+      "type": "function"
+    },
+    "hr_judge_validation_save": {
+      "formals": ["x", "path"],
       "type": "function"
     },
     "hr_ledger": {
@@ -608,6 +624,10 @@
       "formals": ["criterion", "levels = c(\"pass\", \"fail\")", "anchors = NULL", "scale = c(\"nominal\", \"ordinal\")", "pass_levels = levels[1]", "examples = NULL", "id = NULL", "version = NULL", "author = NULL", "notes = NULL", "..."],
       "type": "function"
     },
+    "hr_rubric_attach": {
+      "formals": ["rubric", "validation"],
+      "type": "function"
+    },
     "hr_rubric_read": {
       "formals": ["x"],
       "type": "function"
@@ -633,7 +653,7 @@
       "type": "function"
     },
     "hr_scorer_judge": {
-      "formals": ["judge_config", "validation", "client", "governor = NULL", "draw_index = 0L", "judge_model = judge_config$model"],
+      "formals": ["judge_config", "validation", "client", "governor = NULL", "draw_index = 0L", "judge_model = judge_config$model", "trust = FALSE"],
       "type": "function"
     },
     "hr_script_client": {
@@ -816,6 +836,11 @@
     },
     "as_json.hr_calibration": {
       "class": "hr_calibration",
+      "formals": ["x", "pretty = TRUE", "..."],
+      "generic": "as_json"
+    },
+    "as_json.hr_judge_validation": {
+      "class": "hr_judge_validation",
       "formals": ["x", "pretty = TRUE", "..."],
       "generic": "as_json"
     },
@@ -1131,6 +1156,11 @@
     },
     "print.hr_judge_validation": {
       "class": "hr_judge_validation",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_judge_validation_check": {
+      "class": "hr_judge_validation_check",
       "formals": ["x", "..."],
       "generic": "print"
     },

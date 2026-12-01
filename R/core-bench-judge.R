@@ -694,12 +694,31 @@ print.hr_judgement <- function(x, ...) {
 #' `FALSE`, with the reason in `attr(, "reason")`, when the configuration
 #' differs in any keyed part (model, mode, rubric, the package's prompt,
 #' schema, orders, aggregation, positive grade), or when the record was
-#' changed after it was made.
+#' changed after it was made. For a record made in your session, that check
+#' covers the fields `hash` covers: the configuration, the statistics,
+#' `conf` and `validated_at`, not `B`, `seed`, the minimums, `positive`,
+#' `labels_sha256` or `task`. A record read from a file with
+#' [hr_judge_validation_read()] has `origin = "file"`. `hr_judge_valid()`
+#' checks it by its `record_sha256` in place of `hash`, since JSON does not
+#' keep the R types `hash` covers, and then compares its `config_hash` with
+#' the configuration's hash in the same way. Printing a record shows its
+#' origin, its task, the start of its `labels_sha256` and the start of the
+#' `record_sha256` its file has, or would have once saved.
 #'
 #' Whether the agreement is good enough for a given use is a decision to
 #' register before labelling, for example lower bounds on kappa, sensitivity
 #' and specificity and a swap-inconsistency rate of at most 10%. This
 #' function measures; it does not admit.
+#'
+#' @section Label table:
+#' `labels_sha256` is the SHA-256 of the label table as canonical JSON (see
+#' "Files harnessr writes" in `vignette("runs")`): one object holding each of
+#' the columns `judge`, `human`, `consistent`, `outcome` and `config_hash`
+#' that `labels` has, each as an array of its values in row order, rows
+#' without a human label included. Other columns are left out. A factor is
+#' written as its text, so `TRUE` and `"TRUE"` are different values but a
+#' factor and a character column with the same text are not.
+#' [hr_judge_validation_check()] compares it with a table you are given.
 #'
 #' @param judge_config An [hr_judge_config()].
 #' @param labels A data frame with one row per item and the columns
@@ -735,6 +754,9 @@ print.hr_judgement <- function(x, ...) {
 #' @param B Bootstrap resamples for the kappa interval.
 #' @param conf Confidence level of every interval.
 #' @param seed Seed for the bootstrap.
+#' @param task Optional. One string naming the task the labels come from,
+#'   stored in the record and printed. [hr_judge_valid()] does not compare
+#'   it with anything: a record made on one task is accepted on another.
 #' @param validation An `hr_judge_validation`.
 #' @param x An `hr_judge_validation`.
 #' @param ... Ignored.
@@ -745,8 +767,13 @@ print.hr_judgement <- function(x, ...) {
 #'   `specificity` (one-row data frames: `estimate`, `lower`, `upper`, and
 #'   `n` for the rates), `sens_halfwidth`, `swap_inconsistency` (`x`, `n`,
 #'   `estimate`, `lower`, `upper`), `agreement` (the [hr_agreement()]
-#'   object), `conf`, `validated_at` (UTC) and `hash`. `hr_judge_valid()`
-#'   returns `TRUE` or `FALSE`.
+#'   object), `conf`, `validated_at` (UTC), `B`, `seed`, `n_pos_min`,
+#'   `n_neg_min`, `positive` (the value or values counted as positive, after
+#'   the default is resolved), `labels_sha256` (the SHA-256 of the label
+#'   table, see "Label table"), `task` when given, `origin` (`"session"`)
+#'   and `hash`. `hash` covers the fields from `config_hash` to
+#'   `validated_at`, as it did before the fields after `validated_at` were
+#'   added. `hr_judge_valid()` returns `TRUE` or `FALSE`.
 #' @references
 #' Cohen, J. (1960). A coefficient of agreement for nominal scales.
 #' *Educational and Psychological Measurement* 20(1), 37-46.
@@ -774,18 +801,90 @@ print.hr_judgement <- function(x, ...) {
 #' cfg2 <- hr_judge_config("mock-model", "Is the response right?", mode = "grade")
 #' hr_judge_valid(v, cfg2)
 hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 50,
-                              positive = NULL, B = 2000, conf = 0.95, seed = 1) {
+                              positive = NULL, B = 2000, conf = 0.95, seed = 1, task = NULL) {
   check_judge_config(judge_config)
+  if (!is.null(task) && (!is.character(task) || length(task) != 1L || is.na(task) ||
+                         !nzchar(trimws(task)))) {
+    gr_abort("`task` must be one non-blank string, or NULL.", class = "gr_bad_setting")
+  }
+  parts <- list(mode = judge_config$mode, orders = judge_config$orders,
+                positive = judge_config$positive,
+                pass_levels = judge_config[["pass_levels", exact = TRUE]],
+                levels = judge_config$rubric_object$levels, hash = judge_config$hash)
+  stats <- validation_stats(parts, labels, n_pos_min = n_pos_min, n_neg_min = n_neg_min,
+                            positive = positive, B = B, conf = conf, seed = seed)
+  rec <- c(list(config_hash = judge_config$hash,
+                config = unclass(judge_config)[judge_key_parts(judge_config)]),
+           stats$fields,
+           list(validated_at = utc_stamp(Sys.time()),
+                B = as.integer(B), seed = seed, n_pos_min = as.integer(n_pos_min),
+                n_neg_min = as.integer(n_neg_min), positive = stats$positive,
+                labels_sha256 = stats$labels_sha256))
+  if (!is.null(task)) rec$task <- task
+  rec$origin <- "session"
+  rec$hash <- validation_hash(rec)
+  structure(rec, class = "hr_judge_validation")
+}
+
+#' The label columns a validation reads, by exact name, in this order.
+#' @noRd
+.hr_validation_label_cols <- c("judge", "human", "consistent", "outcome", "config_hash")
+
+#' The label table a validation used, as canonical JSON writes it: an object
+#' holding each column of `.hr_validation_label_cols` that `labels` has, as an
+#' array of its values in row order. A factor or a classed column is written
+#' as its text, and a number that is not finite as its text too, since
+#' canonical JSON has no form for one. `labels_sha256` is its SHA-256.
+#' @noRd
+validation_label_table <- function(labels) {
+  cols <- intersect(.hr_validation_label_cols, names(labels))
+  out <- lapply(cols, function(nm) {
+    v <- labels[[nm]]
+    if (is.factor(v) || !is.null(attr(v, "class", exact = TRUE)) ||
+        !(is.logical(v) || is.numeric(v) || is.character(v)) ||
+        (is.double(v) && any(is.nan(v) | is.infinite(v)))) {
+      v <- as.character(v)
+    }
+    I(as.vector(unname(v)))
+  })
+  if (!length(out)) return(stats::setNames(list(), character(0)))
+  stats::setNames(out, cols)
+}
+
+#' Stop unless the settings of a validation are usable: `conf` strictly
+#' between 0 and 1, `B` a whole number of resamples, `seed` one number and
+#' each minimum a whole number of at least 50.
+#' @noRd
+validation_check_settings <- function(n_pos_min, n_neg_min, B, conf, seed) {
   check_conf(conf)
   check_boot(B, seed)
-  for (nm in c("n_pos_min", "n_neg_min")) {
-    v <- get(nm)
+  mins <- list(n_pos_min = n_pos_min, n_neg_min = n_neg_min)
+  for (nm in names(mins)) {
+    v <- mins[[nm]]
     if (!is.numeric(v) || length(v) != 1L || is.na(v) || v != round(v) || v < 50) {
       gr_abort(sprintf(paste0("`%s` must be a whole number of at least 50: fewer items per ",
                               "class leave the sensitivity and specificity intervals too ",
                               "wide to validate a judge."), nm), class = "gr_bad_setting")
     }
   }
+  invisible(TRUE)
+}
+
+#' The statistics of a validation record from a label table: what
+#' hr_judge_validate() records and hr_judge_validation_check() recomputes.
+#'
+#' `parts` names the configuration: `mode`, `orders`, `positive` (the
+#' positive grade), `pass_levels` and `levels` (of a rubric object, or
+#' `NULL`) and `hash`. `positive` is the caller's choice, `NULL` to resolve
+#' it as hr_judge_validate() documents. `resolved`, when given, is the
+#' positive value or values to use as they are, as a stored record holds
+#' them.
+#' @return A list of `fields` (the record's statistics, from `n` to `conf`),
+#'   `positive` (the resolved value or values) and `labels_sha256`.
+#' @noRd
+validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, positive = NULL,
+                             B = 2000, conf = 0.95, seed = 1, resolved = NULL) {
+  validation_check_settings(n_pos_min, n_neg_min, B, conf, seed)
   if (!is.data.frame(labels) || !all(c("judge", "human") %in% names(labels))) {
     gr_abort("`labels` must be a data frame with columns `judge` and `human`.",
              class = "gr_bad_setting")
@@ -793,9 +892,13 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   # Columns by exact name: `$` on a data frame would take `consistently_long`
   # for a missing `consistent`.
   column <- function(nm) if (nm %in% names(labels)) labels[[nm]] else NULL
-  pass_levels <- judge_config[["pass_levels", exact = TRUE]]
+  pass_levels <- parts$pass_levels
   by_pass_levels <- FALSE
-  if (is.null(positive)) {
+  if (!is.null(resolved)) {
+    positive <- resolved
+    by_pass_levels <- !is.null(pass_levels) && identical(as.character(positive),
+                                                         as.character(pass_levels))
+  } else if (is.null(positive)) {
     # Labels copied from grade-mode judgements carry the grade text, so the
     # configuration's positive grade is the natural default there.
     # With a rubric object, every pass level counts as positive, and
@@ -803,9 +906,9 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
     texty <- function(v) {
       is.character(v) || is.factor(v) || (!is.null(pass_levels) && is.numeric(v))
     }
-    grade_text <- identical(judge_config$mode, "grade") &&
+    grade_text <- identical(parts$mode, "grade") &&
       (texty(column("judge")) || texty(column("human")))
-    pass <- pass_levels %||% judge_config$positive
+    pass <- pass_levels %||% parts$positive
     positive <- if (grade_text && !is.null(pass)) pass else TRUE
     by_pass_levels <- grade_text && !is.null(pass_levels)
   } else if (length(positive) != 1L || is.na(positive)) {
@@ -813,7 +916,7 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   }
   if (!is.null(column("config_hash"))) {
     h <- as.character(column("config_hash"))
-    if (anyNA(h) || any(h != judge_config$hash)) {
+    if (anyNA(h) || any(h != parts$hash)) {
       gr_abort(paste0("Some rows of `labels` were judged under another configuration (their ",
                       "`config_hash` differs). A validation holds for one configuration only."),
                class = "hr_judge_config_mismatch")
@@ -824,9 +927,9 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   n_dropped <- sum(!keep)
   pos_h <- as.character(human[keep]) %in% as.character(positive)
   judge <- column("judge")[keep]
-  resolved <- !is.na(judge)
+  resolved_j <- !is.na(judge)
   # An unresolved or failed verdict is not a positive call, as in the scorer.
-  pos_j <- resolved & as.character(judge) %in% as.character(positive)
+  pos_j <- resolved_j & as.character(judge) %in% as.character(positive)
   n_pos <- sum(pos_h); n_neg <- sum(!pos_h)
   if (n_pos == 0L && length(pos_h)) {
     seen <- unique(as.character(human[keep]))
@@ -840,7 +943,7 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
                      "rubric object, give `judge` and `human` as the rubric's levels (%s) ",
                      "and leave `positive` `NULL`, so every pass level counts as positive."),
               quoted(positive), quoted(utils::head(seen, 5)),
-              quoted(judge_config$rubric_object$levels %||% pass_levels))
+              quoted(parts$levels %||% pass_levels))
     } else {
       sprintf(paste0("No `human` label equals `positive` (%s); the labels hold %s. ",
                      "Set `positive` to the value that marks a positive item."),
@@ -850,7 +953,7 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   }
   # A judge column on another scale than `human` (TRUE/FALSE beside
   # "pass"/"fail") would never equal `positive` and count as all negative.
-  seen_j <- unique(as.character(judge[resolved]))
+  seen_j <- unique(as.character(judge[resolved_j]))
   seen_h <- unique(as.character(human[keep]))
   if (length(seen_j) && length(seen_h) && !any(seen_j %in% seen_h)) {
     gr_abort(sprintf(paste0("No resolved `judge` value occurs in `human`: the judge column ",
@@ -866,7 +969,7 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
                             "of the smaller class."), n_pos_min, n_neg_min, n_pos, n_neg),
              class = "hr_judge_too_few_labels")
   }
-  if (sum(resolved) < 2L) {
+  if (sum(resolved_j) < 2L) {
     gr_abort("The judge resolved fewer than two of the labelled items.",
              class = "hr_judge_too_few_labels")
   }
@@ -874,7 +977,7 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   # unresolved verdict. A one-order judge has no swap check at all.
   swap <- data.frame(x = NA_integer_, n = NA_integer_, estimate = NA_real_, lower = NA_real_,
                      upper = NA_real_)
-  if (judge_config$orders >= 2L) {
+  if (parts$orders >= 2L) {
     if (!is.null(column("consistent"))) {
       cons <- as.logical(column("consistent")[keep])
       checked <- !is.na(cons)
@@ -884,7 +987,7 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
       checked <- oc %in% c("answered", "unresolved")
       bad <- oc[checked] == "unresolved"
     } else {
-      bad <- !resolved
+      bad <- !resolved_j
     }
     if (length(bad)) {
       w <- hr_prop_ci(sum(bad), length(bad), conf = conf)
@@ -903,18 +1006,15 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
     out
   }
   sens <- pick("sensitivity", n_pos)
-  rec <- list(
-    config_hash = judge_config$hash,
-    config = unclass(judge_config)[judge_key_parts(judge_config)],
+  fields <- list(
     n = as.integer(sum(keep)), n_pos = as.integer(n_pos), n_neg = as.integer(n_neg),
-    n_unresolved = as.integer(sum(!resolved)), n_dropped = as.integer(n_dropped),
+    n_unresolved = as.integer(sum(!resolved_j)), n_dropped = as.integer(n_dropped),
     kappa = pick("kappa"), sensitivity = sens,
     specificity = pick("specificity", n_neg),
     sens_halfwidth = (sens$upper - sens$lower) / 2,
-    swap_inconsistency = swap, agreement = ag, conf = conf,
-    validated_at = utc_stamp(Sys.time()))
-  rec$hash <- validation_hash(rec)
-  structure(rec, class = "hr_judge_validation")
+    swap_inconsistency = swap, agreement = ag, conf = conf)
+  list(fields = fields, positive = positive,
+       labels_sha256 = canonical_sha256(validation_label_table(labels)))
 }
 
 #' The content hash of a validation record: everything but the hash and the
@@ -932,12 +1032,10 @@ validation_hash <- function(rec) {
 #' @export
 hr_judge_valid <- function(validation, judge_config) {
   no <- function(why) structure(FALSE, reason = why)
-  if (!inherits(validation, "hr_judge_validation") || is.null(validation$hash)) {
-    return(no("no validation record from hr_judge_validate()"))
-  }
-  if (!identical(validation_hash(validation), validation$hash)) {
-    return(no("the validation record was changed after it was made"))
-  }
+  # A session record is checked by its hash, a record read from a file by its
+  # record_sha256: JSON does not keep the R types the hash covers.
+  intact <- validation_intact(validation)
+  if (!isTRUE(intact)) return(no(intact))
   if (!inherits(judge_config, "hr_judge_config") ||
       !identical(judge_config_hash(judge_config), judge_config$hash)) {
     return(no("`judge_config` is not an unchanged hr_judge_config()"))
@@ -946,9 +1044,15 @@ hr_judge_valid <- function(validation, judge_config) {
     now <- unclass(judge_config)[judge_key_parts(judge_config)]
     then <- validation$config
     parts <- union(names(now), names(then))
-    diff <- parts[!vapply(parts, function(p) {
-      identical(hr_hash(now[[p]]), hr_hash(then[[p]]))
-    }, logical(1))]
+    from_file <- identical(validation$origin, "file")
+    same <- function(a, b) {
+      if (!from_file) return(identical(hr_hash(a), hr_hash(b)))
+      as_text <- function(v) {
+        tryCatch(canonical_json(validation_plain(v)), error = function(e) NA_character_)
+      }
+      identical(as_text(a), as_text(b))
+    }
+    diff <- parts[!vapply(parts, function(p) same(now[[p]], then[[p]]), logical(1))]
     return(no(sprintf("the judge configuration changed since validation (%s)",
                       if (length(diff)) paste(diff, collapse = ", ") else "hash")))
   }
@@ -959,8 +1063,24 @@ hr_judge_valid <- function(validation, judge_config) {
 #' @export
 print.hr_judge_validation <- function(x, ...) {
   f <- function(r) sprintf("%.3f [%.3f, %.3f]", r$estimate, r$lower, r$upper)
-  cat(sprintf("<hr_judge_validation> config %s (%s, %s)\n", substr(x$config_hash, 1, 12),
-              x$config$mode, x$config$model))
+  # A record read from a file can hold any text in these fields: show control
+  # and bidi characters and line ends as escapes, so the header stays one line.
+  one_line <- function(s) {
+    if (!is.character(s) || length(s) != 1L || is.na(s)) {
+      return(encodeString(paste(format(s), collapse = " ")))
+    }
+    gsub("\n", "\\n", rubric_show(s), fixed = TRUE)
+  }
+  cat(sprintf("<hr_judge_validation> config %s (%s, %s)\n",
+              one_line(substr(x$config_hash, 1, 12)), one_line(x$config$mode),
+              one_line(x$config$model)))
+  origin <- x$origin %||% "session"
+  sha <- x$record_sha256 %||% tryCatch(validation_record_sha256(x), error = function(e) NULL)
+  cat(sprintf("  origin: %s, record_sha256 %s\n", origin,
+              if (is.null(sha)) "none" else substr(sha, 1, 12)))
+  cat(sprintf("  task: %s, labels_sha256 %s\n",
+              if (is.null(x$task)) "not given" else rubric_show(x$task, "    "),
+              if (is.null(x$labels_sha256)) "not recorded" else substr(x$labels_sha256, 1, 12)))
   cat(sprintf("  items: %d labelled (%d positive, %d negative), %d unresolved, %d dropped\n",
               x$n, x$n_pos, x$n_neg, x$n_unresolved, x$n_dropped))
   cat(sprintf("  kappa:       %s\n", f(x$kappa)))
@@ -1017,6 +1137,25 @@ print.hr_judge_validation <- function(x, ...) {
 #'   records the result as `self_judged`. Give the served model id when the
 #'   provider names it differently from the configuration, so the comparison
 #'   can match it. `NA` records no comparison.
+#' @param trust `FALSE` (the default) refuses a validation record read from
+#'   a file; `TRUE` accepts one and writes it to the scorer's trace. See
+#'   "Records from files". Ignored for a record made in this session.
+#' @section Records from files:
+#' A record read with [hr_judge_validation_read()] (`origin = "file"`) is
+#' refused by default with an error of class `hr_judge_unverified`, even when
+#' [hr_judge_valid()] accepts it. Its `record_sha256` shows the file was not
+#' changed. It does not show who made the record, that a judge gave those
+#' verdicts or that people made the labels. Two routes take such a record:
+#'
+#' - `trust = TRUE` uses the record as it is. The scorer's trace then holds
+#'   `meta$validation`, with `origin` `"file"`, `trusted` `TRUE` and the
+#'   record's `record_sha256` and `labels_sha256`.
+#' - [hr_judge_revalidate()] runs your judge again on the shared items
+#'   against the shared human labels and returns a record made in your
+#'   session, which this function accepts with no flag.
+#'
+#' [hr_judge_validation_check()] recomputes the figures from a shared label
+#' table and makes no model calls; it does not stand in for either route.
 #' @section Self-judging:
 #' A model grading its own output can favour it. `hr_scorer_judge()` never
 #' refuses such a pairing, since a provider may offer only one capable
@@ -1046,8 +1185,18 @@ print.hr_judge_validation <- function(x, ...) {
 #' sc <- hr_scorer_judge(cfg, v, grader)
 #' sc$fn("Capital of France?", "Paris", "Paris")$correct
 #' sc$fn("Capital of France?", "Lyon", "Paris")$correct
+#'
+#' # A record read from a file is refused unless you trust it.
+#' path <- tempfile(fileext = ".json")
+#' hr_judge_validation_save(v, path)
+#' shared <- hr_judge_validation_read(path)
+#' try(hr_scorer_judge(cfg, shared, grader))
+#' trusted <- hr_scorer_judge(cfg, shared, grader, trust = TRUE)
+#' trusted$trace$meta$validation$trusted
+#' unlink(path)
 hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
-                            draw_index = 0L, judge_model = judge_config$model) {
+                            draw_index = 0L, judge_model = judge_config$model,
+                            trust = FALSE) {
   check_judge_config(judge_config)
   if (length(judge_model) != 1L || !(is.character(judge_model) || is.na(judge_model)) ||
       (!is.na(judge_model) && !nzchar(trimws(judge_model)))) {
@@ -1062,6 +1211,19 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
                             "hr_judge_validate() first."), attr(ok, "reason")),
              class = "hr_judge_unvalidated")
   }
+  if (!is.logical(trust) || length(trust) != 1L || is.na(trust)) {
+    gr_abort("`trust` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
+  from_file <- identical(validation$origin, "file")
+  if (from_file && !trust) {
+    gr_abort(paste0("This validation record was read from a file (record_sha256 ",
+                    substr(validation$record_sha256, 1, 12), "). Its SHA-256 shows the ",
+                    "file was not changed, not who made it or that a judge gave those ",
+                    "verdicts. Run the judge again on the shared items with ",
+                    "hr_judge_revalidate(), which gives a record of your own, or pass ",
+                    "`trust = TRUE` to use the record as it is; the trace then says so."),
+             class = "hr_judge_unverified")
+  }
   if (!identical(judge_config$mode, "grade")) {
     gr_abort("hr_scorer_judge() needs a judge in mode \"grade\".", class = "gr_bad_setting")
   }
@@ -1072,7 +1234,15 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }
   cfg <- judge_config
-  jt <- hr_trace(governor = governor, meta = list(judge = cfg$hash, scorer = TRUE))
+  meta <- list(judge = cfg$hash, scorer = TRUE)
+  # A file record used on trust is named in the trace, so a reader of the
+  # trace sees the scores rest on a record nobody here reproduced.
+  if (from_file) {
+    meta$validation <- list(origin = "file", trusted = TRUE,
+                            record_sha256 = validation$record_sha256,
+                            labels_sha256 = validation$labels_sha256 %||% NA_character_)
+  }
+  jt <- hr_trace(governor = governor, meta = meta)
   fn <- function(item, output, label) {
     given <- output_failure(output)
     if (!is.na(given)) return(list(correct = FALSE, outcome = NA_character_,

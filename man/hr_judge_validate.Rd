@@ -14,7 +14,8 @@ hr_judge_validate(
   positive = NULL,
   B = 2000,
   conf = 0.95,
-  seed = 1
+  seed = 1,
+  task = NULL
 )
 
 hr_judge_valid(validation, judge_config)
@@ -63,6 +64,10 @@ column holds grades too, so integer grades read back with
 
 \item{seed}{Seed for the bootstrap.}
 
+\item{task}{Optional. One string naming the task the labels come from,
+stored in the record and printed. \code{\link[=hr_judge_valid]{hr_judge_valid()}} does not compare
+it with anything: a record made on one task is accepted on another.}
+
 \item{validation}{An \code{hr_judge_validation}.}
 
 \item{x}{An \code{hr_judge_validation}.}
@@ -77,8 +82,13 @@ parts), \code{n} (items with a human label), \code{n_pos}, \code{n_neg}, \code{n
 \code{specificity} (one-row data frames: \code{estimate}, \code{lower}, \code{upper}, and
 \code{n} for the rates), \code{sens_halfwidth}, \code{swap_inconsistency} (\code{x}, \code{n},
 \code{estimate}, \code{lower}, \code{upper}), \code{agreement} (the \code{\link[=hr_agreement]{hr_agreement()}}
-object), \code{conf}, \code{validated_at} (UTC) and \code{hash}. \code{hr_judge_valid()}
-returns \code{TRUE} or \code{FALSE}.
+object), \code{conf}, \code{validated_at} (UTC), \code{B}, \code{seed}, \code{n_pos_min},
+\code{n_neg_min}, \code{positive} (the value or values counted as positive, after
+the default is resolved), \code{labels_sha256} (the SHA-256 of the label
+table, see "Label table"), \code{task} when given, \code{origin} (\code{"session"})
+and \code{hash}. \code{hash} covers the fields from \code{config_hash} to
+\code{validated_at}, as it did before the fields after \code{validated_at} were
+added. \code{hr_judge_valid()} returns \code{TRUE} or \code{FALSE}.
 }
 \description{
 Compares a judge's binary decisions with blind human labels on the same
@@ -120,13 +130,34 @@ The record is keyed by the configuration's hash. \code{hr_judge_valid()} is
 \code{FALSE}, with the reason in \code{attr(, "reason")}, when the configuration
 differs in any keyed part (model, mode, rubric, the package's prompt,
 schema, orders, aggregation, positive grade), or when the record was
-changed after it was made.
+changed after it was made. For a record made in your session, that check
+covers the fields \code{hash} covers: the configuration, the statistics,
+\code{conf} and \code{validated_at}, not \code{B}, \code{seed}, the minimums, \code{positive},
+\code{labels_sha256} or \code{task}. A record read from a file with
+\code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}} has \code{origin = "file"}. \code{hr_judge_valid()}
+checks it by its \code{record_sha256} in place of \code{hash}, since JSON does not
+keep the R types \code{hash} covers, and then compares its \code{config_hash} with
+the configuration's hash in the same way. Printing a record shows its
+origin, its task, the start of its \code{labels_sha256} and the start of the
+\code{record_sha256} its file has, or would have once saved.
 
 Whether the agreement is good enough for a given use is a decision to
 register before labelling, for example lower bounds on kappa, sensitivity
 and specificity and a swap-inconsistency rate of at most 10\%. This
 function measures; it does not admit.
 }
+\section{Label table}{
+
+\code{labels_sha256} is the SHA-256 of the label table as canonical JSON (see
+"Files harnessr writes" in \code{vignette("runs")}): one object holding each of
+the columns \code{judge}, \code{human}, \code{consistent}, \code{outcome} and \code{config_hash}
+that \code{labels} has, each as an array of its values in row order, rows
+without a human label included. Other columns are left out. A factor is
+written as its text, so \code{TRUE} and \code{"TRUE"} are different values but a
+factor and a character column with the same text are not.
+\code{\link[=hr_judge_validation_check]{hr_judge_validation_check()}} compares it with a table you are given.
+}
+
 \examples{
 cfg <- hr_judge_config("mock-model", "Does the response give the reference's answer?",
                        mode = "grade")
@@ -159,7 +190,11 @@ Other judges:
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},
+\code{\link{hr_judge_revalidate}()},
+\code{\link{hr_judge_validation_check}()},
+\code{\link{hr_judge_validation_save}()},
 \code{\link{hr_rubric}()},
+\code{\link{hr_rubric_attach}()},
 \code{\link{hr_rubric_save}()},
 \code{\link{hr_scorer_judge}()}
 }
