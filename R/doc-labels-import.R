@@ -280,6 +280,13 @@ gr_read_label_studio <- function(path, from_name, rubric = NULL, rater_key = NUL
   if (inherits(res, "hr_bad_scores")) {
     p <- res$problems
     p$row <- idx[p$row]
+    # hr_scores() counts rows of the table it was given; the export counts
+    # annotations, so the row a duplicate points back to is renumbered.
+    for (j in grep("the first is at row [0-9]+", p$reason)) {
+      first <- as.integer(sub(".*the first is at row ([0-9]+).*", "\\1", p$reason[j]))
+      p$reason[j] <- sub("the first is at row [0-9]+",
+                         sprintf("the first is annotation %d", idx[first]), p$reason[j])
+    }
     # hr_scores() suggests `duplicates = "last"`, which this reader does not take.
     p$reason <- sub(" Keep one, or set duplicates = \"last\" with a `completed` column.",
                     " Keep one annotation per rater for each task.", p$reason, fixed = TRUE)

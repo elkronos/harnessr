@@ -301,6 +301,20 @@ test_that("a rater scoring one task twice is an error that names both rows", {
   expect_false(grepl("duplicates", e$problems$reason, fixed = TRUE))
 })
 
+test_that("a duplicate names the first score by its annotation in the export", {
+  # Annotation 1 is a problem and is not handed to hr_scores(), so its rows
+  # and the export's annotations are counted differently.
+  path <- ls_write(list(ls_task(1, ls_ann("pass", by = NULL), ls_ann("pass", by = 5L)),
+                        ls_task(2, ls_ann("pass", by = 7L), ls_ann("fail", by = 7L))))
+  on.exit(unlink(path))
+  e <- ls_catch(gr_read_label_studio(path, "grade"), "hr_bad_scores")
+  expect_identical(e$problems$row, c(1L, 4L))
+  expect_match(e$problems$reason[2], "the first is annotation 3.", fixed = TRUE)
+  expect_false(grepl("at row", e$problems$reason[2], fixed = TRUE))
+  expect_match(conditionMessage(e), "annotation 4 (task '2', rater '7'): item '2'",
+               fixed = TRUE)
+})
+
 test_that("unknown shapes stop the read with a class", {
   shape <- function(txt) {
     path <- ls_write(txt)
