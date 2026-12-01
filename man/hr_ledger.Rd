@@ -45,6 +45,7 @@ hr_ledger(conv, "deltas")[, c("seq", "op", "applied")]
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},
+\code{\link{hr_chat_turn}()},
 \code{\link{hr_conversation}()},
 \code{\link{hr_ledger_add}()},
 \code{\link{hr_ledger_propose}()},

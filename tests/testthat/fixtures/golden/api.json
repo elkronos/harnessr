@@ -412,6 +412,10 @@
       "formals": ["...", "name", "version = \"0.0.1\""],
       "type": "function"
     },
+    "hr_chat_turn": {
+      "formals": ["conv", "text"],
+      "type": "function"
+    },
     "hr_check_module": {
       "formals": ["fn", "run", "rules = list()", "kind = \"module\"", "name = NA_character_"],
       "type": "function"
