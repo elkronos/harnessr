@@ -673,3 +673,17 @@ test_that("the human ceiling of an ordinal rubric is on the collapse to its pass
                                 agr$stats$estimate[agr$stats$statistic ==
                                                      "Krippendorff's alpha"])))
 })
+
+test_that("admission reads the design-weighted intervals in place of the Wilson ones", {
+  pi <- rep(rep(c(0.2, 0.8), each = 30), 2)
+  v <- hr_judge_validate(ja_config(), ja_labels(), B = 200, seed = 7, inclusion_prob = pi)
+  # The Wilson lower bound of specificity passes 0.65; the weighted one does not.
+  expect_true(v$specificity$lower >= 0.65)
+  expect_true(v$specificity_weighted$lower < 0.65)
+  a <- hr_judge_admit(v, sens_min = 0.75, spec_min = 0.65)
+  expect_false(a$admitted)
+  expect_identical(a$conditions$result[2], "fail")
+  expect_equal(a$conditions$value[2], v$specificity_weighted$lower)
+  expect_match(a$conditions$reason[2], "design-weighted interval", fixed = TRUE)
+  expect_match(a$conditions$reason[1], "design-weighted interval", fixed = TRUE)
+})
