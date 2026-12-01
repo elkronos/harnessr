@@ -20,6 +20,15 @@ th_local_prices <- function(env = parent.frame()) {
   invisible(csv)
 }
 
+# Where `marker` sits in `page`, for a failure message: up to 60 characters
+# either side of each place it appears.
+th_context <- function(page, marker) {
+  at <- gregexpr(marker, page, fixed = TRUE)[[1]]
+  if (at[[1]] < 0) return("")
+  paste(vapply(at, function(i) substr(page, max(1L, i - 60L), i + nchar(marker) + 60L),
+               character(1)), collapse = " | ")
+}
+
 th_bytes <- function(path) {
   txt <- rawToChar(readBin(path, "raw", file.size(path)))
   Encoding(txt) <- "UTF-8"
@@ -218,7 +227,9 @@ test_that("text = \"none\" holds no prompt, reply, detail, actor, cache_dir, api
   for (x in list(src, tr)) {
     f <- hr_trace_html(x, path = withr::local_tempfile(fileext = ".html"))
     page <- th_bytes(f)
-    for (m in markers) expect_false(grepl(m, page, fixed = TRUE), label = m)
+    for (m in markers) {
+      expect_false(grepl(m, page, fixed = TRUE), label = m, info = th_context(page, m))
+    }
   }
   # The same run with text = "collapsed" holds the text, so the markers are
   # where the test looks.
@@ -264,7 +275,9 @@ test_that("under text = \"none\" each withheld value that reaches the page is wi
   markers <- c("ACTORMARK", "RUNBYMARK", "APPROVEDMARK", "APIBASEMARK", "basehostmark",
                "BASEURLMARK", "SRCDIRMARK")
   page <- th_bytes(hr_trace_html(src, path = withr::local_tempfile(fileext = ".html")))
-  for (m in markers) expect_false(grepl(m, page, fixed = TRUE), label = m)
+  for (m in markers) {
+    expect_false(grepl(m, page, fixed = TRUE), label = m, info = th_context(page, m))
+  }
   expect_match(page, "cannot read [withheld] for [withheld], [withheld] and [withheld]",
                fixed = TRUE)
   expect_match(page, "Could not resolve host: [withheld] or [withheld]", fixed = TRUE)
