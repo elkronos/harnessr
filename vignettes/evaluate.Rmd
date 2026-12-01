@@ -885,7 +885,8 @@ element of `argv` is one argument, never split on spaces. There is no default
 command, and the step never takes a command from a model's reply. The program
 inherits your environment variables except the ones that look like
 credentials: names ending in `_API_KEY`, `_TOKEN`, `_SECRET`, `_PASSWORD`,
-`_PAT` or `_SECRET_ACCESS_KEY`, the common provider variables, and any
+`_PAT`, `_SECRET_ACCESS_KEY`, `_SECRET_KEY`, `_PASSWD`, `_CREDENTIAL` or
+`_CREDENTIALS`, the common provider variables, and any
 variable whose value is one of your `api_headers` values or the key you set
 with `options(harnessr.api_key =)`. They are unset for the call and put back
 after it. "Credentials and the program" in `vignette("core")` gives the rules

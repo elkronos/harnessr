@@ -110,7 +110,8 @@ itself, and \code{hidden_env}, the number of variables hidden from the program
 The child process inherits the session's environment variables except the
 ones that look like credentials, which are unset for the call and put back
 after it. A variable is hidden when its name ends in \verb{_API_KEY}, \verb{_TOKEN},
-\verb{_SECRET}, \verb{_PASSWORD}, \verb{_PAT} or \verb{_SECRET_ACCESS_KEY} (in any case), when
+\verb{_SECRET}, \verb{_PASSWORD}, \verb{_PAT}, \verb{_SECRET_ACCESS_KEY}, \verb{_SECRET_KEY},
+\verb{_PASSWD}, \verb{_CREDENTIAL} or \verb{_CREDENTIALS} (in any case), when
 it is one of the provider variables \code{OPENAI_API_KEY}, \code{ANTHROPIC_API_KEY},
 \code{GOOGLE_API_KEY}, \code{GEMINI_API_KEY}, \code{AZURE_OPENAI_API_KEY}, \code{GITHUB_PAT},
 \code{GITHUB_TOKEN}, \code{AWS_SECRET_ACCESS_KEY}, \code{AWS_SESSION_TOKEN} and
@@ -119,34 +120,56 @@ it is one of the provider variables \code{OPENAI_API_KEY}, \code{ANTHROPIC_API_K
 longer and is one of the values of \code{hr_options(api_headers =)} or the key
 set with \code{options(harnessr.api_key =)}, such as a gateway key read with
 \code{\link[=Sys.getenv]{Sys.getenv()}}; a shorter value, such as \code{"true"}, is no credential and
-hides nothing.
+hides nothing. With \code{hr_options(command_hide_url_credentials = TRUE)} a
+variable whose value is a URL with a user and a password, such as
+\verb{DATABASE_URL=postgres://user:pass@host/db}, is hidden too. That switch is
+off by default because a program that connects to a database through
+such a variable stops working when it is on. The ending \verb{_CREDENTIALS}
+also hides \code{GOOGLE_APPLICATION_CREDENTIALS}, the path to the key file that
+gcloud and the Google client libraries need.
 A program that needs one of these variables cannot read it; pass what it
-needs another way. \code{hr_options(command_temp_home = TRUE)} also runs the
+needs another way, or name it in \code{hr_options(command_env_keep =)}.
+
+\code{hr_options(command_env_keep =)} turns the rule around: the program sees
+only the variables the list keeps, and every other one is hidden for the
+call and put back after it. Each entry is a regular expression matched
+against the whole name, such as \code{"PATH"} or \code{"LC_.*"}, with regard to case
+except on Windows. A kept variable that a name ending above,
+\code{command_hide_env} or \code{command_hide_url_credentials} would hide is shown.
+A provider variable, or one that holds an \code{api_headers} value or the
+\code{harnessr.api_key} key, is shown only when an entry is its name itself.
+With \code{command_temp_home = TRUE} the program also gets \code{HOME} (and
+\code{USERPROFILE} on Windows) set to the empty folder, whether or not the list
+keeps them. \code{\link[=hr_options]{hr_options()}} gives a starting list.
+
+\code{hr_options(command_temp_home = TRUE)} also runs the
 program with \code{HOME} (and \code{USERPROFILE} on Windows) set to an empty folder
 made for the call and removed after it, so it does not read your
 configuration files and stored logins.
 
 Hiding goes by name and by value, so it misses a credential named another
-way, such as \code{STRIPE_SECRET_KEY} or a \code{DATABASE_URL} that holds a
-password; add a pattern to \code{command_hide_env} for it. A variable that
-names a file, such as \code{DB_PASSWORD_FILE}, stays visible, and the program
-can read the file. \code{command_temp_home = TRUE} points \code{HOME} at an empty
-folder, so a program that looks in \code{~} for configuration or logins finds
-nothing, but it can still read the files under your real home by their
-full path.
+way, such as \code{DB_PASS}; add a pattern to \code{command_hide_env} for it. A
+variable that names a file holding a secret, such as
+\verb{DB_PASSWORD_FILE=/home/me/.db-pass}, holds a path, so no rule hides it,
+and the program can read the file. \code{command_temp_home = TRUE} points \code{HOME}
+at an empty folder, so a program that looks in \code{~} for configuration or
+logins, such as \verb{~/.pgpass}, finds nothing, but it can still read the files
+under your real home by their full path.
 
 With \code{hr_options(mask_secrets = TRUE)} the \code{stdout} and \code{stderr} kept in
 the result have key-shaped strings replaced with \verb{<masked>}, and the step
-records how many in the trace as \code{masked}. The values of the hidden
-variables are masked as well. The hash of the output is taken before
-masking. The masked output is what the step passes on in \verb{$check}, so a
-later step that builds a prompt from it sends the masked text.
-\code{\link[=hr_options]{hr_options()}} lists the shapes masked. Masking matches whole values and
-known shapes, so it misses a key the program encodes or splits. Neither
-setting confines the program: it still runs with your permissions and can
-read your files. Hiding and masking are not a security boundary, and a
-check that loads model code in the process that reports its result is
-advisory against a deliberate forger.
+records how many in the trace as \code{masked}. The values of the variables
+hidden as credentials are masked as well; a variable hidden only because
+\code{command_env_keep} does not keep it, such as \code{HOME}, is not. The hash of
+the output is taken before masking. Masking matches the exact text of a
+value or a key shape: a key the program prints changed, such as base64
+encoded, URL encoded or split across lines, is not masked. The masked
+output is what the step passes on in \verb{$check}, so a later step that builds
+a prompt from it sends the masked text. \code{\link[=hr_options]{hr_options()}} lists the shapes
+masked. Neither setting confines the program: it still runs with your
+permissions and can read your files. Hiding and masking are not a security
+boundary, and a check that loads model code in the process that reports
+its result is advisory against a deliberate forger.
 }
 
 \examples{

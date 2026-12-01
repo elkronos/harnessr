@@ -151,21 +151,50 @@ Untested: a choice, not a tuned value.}
 programs \code{\link[=hr_step_command]{hr_step_command()}} runs: a character vector of regular
 expressions matched against variable names, without regard to case,
 such as \code{"^MY_GATEWAY$"}. Added to the built-in list, which hides names
-ending in \verb{_API_KEY}, \verb{_TOKEN}, \verb{_SECRET}, \verb{_PASSWORD}, \verb{_PAT} or
-\verb{_SECRET_ACCESS_KEY}, the common provider variables, and variables
+ending in \verb{_API_KEY}, \verb{_TOKEN}, \verb{_SECRET}, \verb{_PASSWORD}, \verb{_PAT},
+\verb{_SECRET_ACCESS_KEY}, \verb{_SECRET_KEY}, \verb{_PASSWD}, \verb{_CREDENTIAL} or
+\verb{_CREDENTIALS}, the common provider variables, and variables
 whose value is one of the \code{api_headers} values, or the key set with
 \code{options(harnessr.api_key =)}, of 8 characters or more (see
 "Credentials" in
 \code{\link[=hr_step_command]{hr_step_command()}}). Hiding goes by name and value, so it misses a
-credential named another way, such as \code{STRIPE_SECRET_KEY} or a
-\code{DATABASE_URL} that holds a password, until you add a pattern for it.
+credential named another way, such as \code{DB_PASS}, until you add a
+pattern for it.
 Hiding and masking are not a security boundary, and a check that
 loads model code in the process that reports its result is advisory
 against a deliberate forger. Untested: a choice.}
+\item{\code{command_env_keep} (NULL)}{The only variables the programs
+\code{\link[=hr_step_command]{hr_step_command()}} runs may see. \code{NULL} keeps every variable that is
+not hidden. A character vector hides every variable it does not keep,
+for the call, and puts them back after it. Each entry is a Perl
+regular expression matched against the whole name, as if it began
+with \code{^} and ended with \code{$}, so \code{"PATH"} keeps \code{PATH} alone and
+\code{"LC_.*"} keeps every \code{LC_} variable. Names are matched with regard to
+case, except on Windows, where variable names ignore case. A kept
+variable that a name pattern, \code{command_hide_env} or
+\code{command_hide_url_credentials} would hide is shown, so naming
+\code{STRIPE_SECRET_KEY} here lets a program read it. A provider variable,
+such as \code{OPENAI_API_KEY}, and a variable that holds one of the
+\code{api_headers} values or the \code{harnessr.api_key} key stay hidden unless
+an entry is the name itself: \code{".*"} does not show them, and
+\code{"OPENAI_API_KEY"} does. A starting list is \code{c("PATH", "R_HOME", "R_LIBS.*", "LANG", "LC_.*", "TMPDIR", "TEMP", "TMP", "SystemRoot")};
+R finds a user library through \code{HOME} or \code{R_LIBS_USER}, so keep one of
+them for a program that loads packages from there. With
+\code{command_temp_home = TRUE} the program also gets \code{HOME} (and
+\code{USERPROFILE} on Windows) set to the empty folder, whether or not the
+list keeps them. An empty vector is refused. Untested: a choice.}
 \item{\code{command_temp_home} (FALSE)}{Whether \code{\link[=hr_step_command]{hr_step_command()}} runs its
 program with \code{HOME} (and \code{USERPROFILE} on Windows) set to an empty
 folder made for the call, so it does not read your configuration files
-and stored logins. Untested: a choice.}
+and stored logins. A secret file under \code{HOME} that the program is given
+by its full path, as a variable such as \code{DB_PASSWORD_FILE} gives it,
+stays readable. Untested: a choice.}
+\item{\code{command_hide_url_credentials} (FALSE)}{Whether
+\code{\link[=hr_step_command]{hr_step_command()}} also hides a variable whose value is a URL with a
+user and a password, one that matches \verb{://[^/:@]+:[^@]+@}, such as
+\verb{DATABASE_URL=postgres://user:pass@host/db}. Off by default, since a
+program that connects to a database through such a variable stops
+working when it is on. Untested: a choice.}
 \item{\code{mask_secrets} (FALSE)}{Whether key-shaped strings are replaced
 with \verb{<masked>} in the copies harnessr stores or shows: the output a
 command step keeps, the file \code{\link[=hr_trace_save]{hr_trace_save()}} writes, and a printed
@@ -175,17 +204,20 @@ masked are OpenAI and Anthropic keys (\code{sk-...}), GitHub tokens
 (\code{ghp_...}, \code{github_pat_...}), AWS access key ids (\code{AKIA...}), Google
 API keys (\code{AIza...}), Slack tokens (\code{xox...}), Hugging Face tokens
 (\code{hf_...}), JSON web tokens and the token after \code{Bearer }. In a
-command step's output the values of the variables the step hides are
-masked too; in a saved or printed trace only the shapes are. The trace
+command step's output the values of the variables hidden as
+credentials are masked too; a variable hidden only because
+\code{command_env_keep} does not keep it, such as \code{HOME}, is not. In a
+saved or printed trace only the shapes are masked. The trace
 records how many were masked: \code{masked} in a command step's note and at
 the top of a saved trace, and a \verb{masked:} line in the print. The trace
 in your session, the cache and every cache and replay key keep the
 text as it was. A command step passes its masked output on in
 \verb{$check}, so a later step that builds a prompt from it sends the
 masked text, under another cache key. Off, nothing is masked and
-every copy is byte for byte what it was. Masking matches whole values
-and known shapes, so it misses a key that was encoded or split; it is
-not a security boundary. Untested: a choice.}
+every copy is byte for byte what it was. Masking matches exact text,
+so a key printed changed, such as base64 encoded, URL encoded or split
+across lines, is not masked; it is not a security boundary. Untested:
+a choice.}
 \item{\code{price_max_age_days} (120)}{How old a price may be, in days, before
 a cost computed from it warns with class \code{hr_stale_price}. A price's age
 is counted from the first day of its \code{as_of} month (see \code{\link[=hr_models]{hr_models()}}),
@@ -244,7 +276,8 @@ than the default joins the store key of \code{\link[=gr_read_many]{gr_read_many(
 The settings listed last above were constants in the code until they were
 options; each keeps the constant's value. A trace records them, and
 \code{price_max_age_days}, \code{reserve_calls}, \code{reserve_usd}, \code{on_overflow},
-\code{command_hide_env}, \code{command_temp_home} and \code{mask_secrets}, (in its
+\code{command_hide_env}, \code{command_env_keep}, \code{command_temp_home},
+\code{command_hide_url_credentials} and \code{mask_secrets}, (in its
 options snapshot) only when one is not its default, so a trace
 made at the defaults reads as it did before they existed. A function given
 as \code{on_overflow} is recorded as \code{"<function>"}. Each tuning setting's entry
@@ -252,7 +285,7 @@ above (\code{temperature}, \code{max_retries}, \code{retry_pause_base},
 \code{request_timeout}, \code{safety_margin}, \code{min_output_tokens}, \code{workers},
 \code{price_max_age_days} and the settings listed last) says where its default
 came from, as do those of \code{allow_unpriced}, the reserves, \code{on_overflow}
-and the three credential settings;
+and the five credential settings;
 "untested" means no measurement backs the value. The other entries are
 switches, limits and names, which are choices rather than tuned values.
 }

@@ -779,8 +779,9 @@ results, and `vignette("compose")` puts the step in a chain.
 ### Credentials and the program {#set-credentials}
 
 The program inherits your environment variables, less the ones that look like
-credentials: names ending in `_API_KEY`, `_TOKEN`, `_SECRET`, `_PASSWORD`, `_PAT`
-or `_SECRET_ACCESS_KEY`, the common provider variables, and any variable whose
+credentials: names ending in `_API_KEY`, `_TOKEN`, `_SECRET`, `_PASSWORD`, `_PAT`,
+`_SECRET_ACCESS_KEY`, `_SECRET_KEY`, `_PASSWD`, `_CREDENTIAL` or `_CREDENTIALS`
+(in any case), the common provider variables, and any variable whose
 value is one of your `api_headers` values, or the key you set with
 `options(harnessr.api_key =)`, of 8 characters or more. They are unset for the
 call and put back after it, and a program that prints one finds nothing:
@@ -793,27 +794,60 @@ show_env(list(), list())$check$stdout
 ```
 
 `hr_options(command_hide_env =)` adds patterns of your own, such as
-`"^DEMO_REGION$"`, and `command_temp_home = TRUE` gives the program an empty
+`"^DEMO_REGION$"`. `command_hide_url_credentials = TRUE` also hides a
+variable whose value is a URL with a user and a password, such as
+`DATABASE_URL=postgres://user:pass@host/db`. It is off by default because a
+program that connects to a database through such a variable stops working
+when it is on. `command_temp_home = TRUE` gives the program an empty
 `HOME` for the call, so it does not read your configuration files or stored
 logins. A command step's note in the trace counts the variables hidden as
 `hidden_env`, and never names them.
 
 Hiding goes by name and by value, so a credential under another name reaches
-the program. `STRIPE_SECRET_KEY` ends in `_KEY`, not `_API_KEY`, and a
-`DATABASE_URL` that holds a password matches no rule; add patterns such as
-`"_SECRET_KEY$"` or `"^DATABASE_URL$"` to `command_hide_env` for those. A
-variable that names a file, such as `DB_PASSWORD_FILE`, stays visible, and the
-program can read the file. `command_temp_home = TRUE` points `HOME` at an
-empty folder, so a program that looks in `~` for configuration or logins finds
-nothing. It still runs with your permissions and can read the files under your
-real home, and any other file you can read, by their full path.
+the program. `DB_PASS` ends in none of the endings above; add a pattern such
+as `"^DB_PASS$"` to `command_hide_env` for it. A variable that names a file
+holding a secret, such as `DB_PASSWORD_FILE=/home/me/.db-pass`, holds a path,
+so no rule hides it, and the program can open the file.
+`command_temp_home = TRUE` points `HOME` at an empty folder, so a program that
+looks in `~` for configuration or logins, such as `~/.pgpass`, finds nothing.
+It still runs with your permissions and can read the files under your real
+home, and any other file you can read, by their full path.
+
+`hr_options(command_env_keep =)` turns the rule around: the program sees only
+the variables you keep, and every other one is unset for the call and put
+back after it. Each entry is a regular expression matched against the whole
+name, with regard to case except on Windows, so `"PATH"` keeps `PATH` alone
+and `"LC_.*"` keeps every `LC_` variable. A good start is `PATH`, `R_HOME`,
+`R_LIBS.*`, `LANG`, `LC_.*`, `TMPDIR`, `TEMP`, `TMP` and `SystemRoot`. R finds
+a user library through `HOME` or `R_LIBS_USER`, so keep one of them when the
+program loads packages from there. With `command_temp_home = TRUE` the program
+also gets `HOME` (and `USERPROFILE` on Windows) set to the empty folder,
+whether or not the list keeps them:
+
+```{r}
+prev <- hr_options(command_env_keep = c("PATH", "R_HOME", "R_LIBS.*", "LANG",
+                                        "LC_.*", "TMPDIR", "TEMP", "TMP",
+                                        "SystemRoot", "HOME", "DEMO_REGION"))
+show_env(list(), list())$check$stdout
+hr_options(prev)
+```
+
+A kept name that would be hidden as a credential is shown, so listing
+`DEMO_SERVICE_TOKEN` there lets the program read it. The same goes for
+`GOOGLE_APPLICATION_CREDENTIALS`, which the ending `_CREDENTIALS` hides: it
+holds the path to the key file that gcloud and the Google client libraries
+need, so a program that calls Google needs it in the list. A provider variable
+such as `OPENAI_API_KEY`, or one holding your `api_headers` value or
+`harnessr.api_key` key, needs its exact name in the list: `".*"` does not show
+it.
 
 Output can still echo a key that a program read from a file, and an HTTP error
 body can echo the key that was sent. `hr_options(mask_secrets = TRUE)` replaces
 key-shaped strings with `<masked>` in the output a command step keeps, in the
 file `hr_trace_save()` writes and in a printed trace, and counts what it
 replaced. In a command step's output it also masks the values of the variables
-the step hid. The trace in your session, the cache and every key keep the text
+hidden as credentials; a variable hidden only because `command_env_keep` does
+not keep it, such as `HOME`, is not masked. The trace in your session, the cache and every key keep the text
 as it was. A later step that reads the command's `$check` gets the masked
 output, so a prompt built from it changes with the setting:
 
@@ -827,10 +861,11 @@ Sys.unsetenv(c("DEMO_SERVICE_TOKEN", "DEMO_REGION"))
 ```
 
 Neither setting confines the program: it still runs with your permissions.
-Masking matches whole values and known shapes, so it misses a key the program
-encodes, splits or prints in pieces. Hiding and masking are not a security
-boundary, and a check that loads model code in the process that reports its
-result is advisory against a deliberate forger. "A check the code under test
+Masking matches the exact text of a value or a key shape, so a key the program
+prints changed, such as base64 encoded, URL encoded or split across lines,
+stays in the output. Hiding and masking are not a security boundary, and a
+check that loads model code in the process that reports its result is advisory
+against a deliberate forger. "A check the code under test
 can forge" in `vignette("evaluate")` shows the second part. Masking is off by
 default so that traces and output stay byte for byte what they were; turn it
 on before you share a trace file or a step's output.
