@@ -114,6 +114,7 @@ they are core. Each has tests of its own.
 | `hr_judge_ppi()` | test-core-judge.R | Corrects judge scores with a few human labels. |
 | `hr_judge_valid()` | test-core-judge.R, test-judge-rubric.R, test-judge-validation-file.R | Says whether a validation record still holds for a judge configuration. |
 | `hr_judge_validate()` | test-core-judge.R, test-labels.R, test-judge-rubric.R | Validates a judge against blind human labels. |
+| `hr_judge_revalidate()` | test-judge-validation-file.R | Runs a judge again on shared items to make a shared validation record a session record. |
 | `hr_judge_validation_check()` | test-judge-validation-file.R | Recomputes a shared validation record's figures from its label table, with no model calls. |
 | `hr_judge_validation_read()` | test-judge-validation-file.R | Reads a judge validation file as plain data, checks its SHA-256 and marks the record as from a file. |
 | `hr_judge_validation_save()` | test-judge-validation-file.R | Writes a judge validation record as a canonical JSON file another language can check. |

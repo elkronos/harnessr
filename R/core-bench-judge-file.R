@@ -579,3 +579,132 @@ print.hr_judge_validation_check <- function(x, ...) {
   cat("  A match shows the labels give these figures, not who made the labels.\n")
   invisible(x)
 }
+
+#' Run a judge again to make a shared validation record your own
+#'
+#' Takes a validation record someone shared, usually read with
+#' [hr_judge_validation_read()], and runs your judge on the shared items
+#' through your client. Then it validates the verdicts against the shared
+#' human labels with [hr_judge_validate()], using the record's `B`, `seed`,
+#' `n_pos_min`, `n_neg_min`, `conf` and `task`. The result is a new record
+#' made in your session (`origin = "session"`), which [hr_scorer_judge()]
+#' accepts like any record of your own.
+#'
+#' The judge must be the same: `judge_config` must have the hash the record
+#' names in `config_hash`, so the same model, rubric, schema, orders and
+#' positive grade. Another configuration is refused with an error of class
+#' `hr_judge_config_mismatch` before any request is sent.
+#'
+#' Each item is graded in every presentation order of the configuration, so
+#' this sends `nrow(items)` times `judge_config$orders` requests, through
+#' [hr_call()]'s path, with the governor, cache and trace that come with it.
+#' A verdict that changes with the order counts as unresolved, as in
+#' [hr_scorer_judge()].
+#'
+#' A new record shows what your judge says on those items. It cannot show
+#' that people made the human labels. Compare its figures with the shared
+#' record's: a large gap means the judge, the items or the labels are not
+#' what the record says.
+#'
+#' A record made before `B`, `seed` and the minimums were stored gets the
+#' defaults of [hr_judge_validate()]: `B = 2000`, `seed = 1` and 50 per
+#' class.
+#'
+#' @param record The shared `hr_judge_validation`.
+#' @param judge_config Your [hr_judge_config()], in mode `"grade"`, with the
+#'   hash the record names.
+#' @param items A data frame with one row per item and the character columns
+#'   `response` (what the judge grades) and `reference` (the reference
+#'   answer).
+#' @param human The human label for each row of `items`: logical (`TRUE`
+#'   where the person judged the response right), or the grades as text or
+#'   numbers on the configuration's scale. `NA` where no person labelled the
+#'   item.
+#' @param client The `gr_client` the judge calls.
+#' @param governor Optional [hr_governor()] for the judge's requests.
+#' @param draw_index Draw index passed to every judge request (see
+#'   [hr_call()]).
+#' @return A new `hr_judge_validation` with `origin = "session"`, as
+#'   [hr_judge_validate()] returns, with the judge's `gr_trace` in
+#'   `attr(, "trace")`. Its label table holds the new verdicts in `judge`,
+#'   the outcomes in `outcome` and `human`.
+#' @seealso [hr_judge_validation_read()], [hr_judge_validation_check()],
+#'   [hr_scorer_judge()]
+#' @family judges
+#' @export
+#' @examples
+#' cfg <- hr_judge_config("mock-model", "Does the response give the reference's answer?",
+#'                        mode = "grade")
+#' items <- data.frame(response = rep(c("Paris", "Lyon"), each = 60),
+#'                     reference = "Paris")
+#' human <- items$response == "Paris"
+#' human[c(1, 61)] <- !human[c(1, 61)]   # two items where people disagree
+#' # A stand-in judge that passes a response naming Paris.
+#' grader <- hr_mock_client(function(messages, params) {
+#'   ok <- grepl("Response to grade:\nParis", messages[[2]]$content, fixed = TRUE)
+#'   sprintf('{"verdict": "%s", "reason": "."}', if (ok) "pass" else "fail")
+#' })
+#' judged <- items$response == "Paris"
+#' shared <- hr_judge_validate(cfg, data.frame(judge = judged, human = human), B = 200)
+#' path <- tempfile(fileext = ".json")
+#' hr_judge_validation_save(shared, path)
+#' mine <- hr_judge_revalidate(hr_judge_validation_read(path), cfg, items, human, grader)
+#' mine
+#' attr(mine, "trace")$calls
+#' unlink(path)
+hr_judge_revalidate <- function(record, judge_config, items, human, client, governor = NULL,
+                                draw_index = 0L) {
+  validation_check_intact(record, "record")
+  check_judge_config(judge_config)
+  if (!identical(record$config_hash, judge_config$hash)) {
+    why <- attr(hr_judge_valid(record, judge_config), "reason")
+    gr_abort(sprintf(paste0("`judge_config` is not the configuration the record was made for: ",
+                            "%s. A record holds for one configuration, so rerun it with the ",
+                            "same model, rubric and settings."), why),
+             class = "hr_judge_config_mismatch")
+  }
+  if (!identical(judge_config$mode, "grade")) {
+    gr_abort("hr_judge_revalidate() needs a judge in mode \"grade\".", class = "gr_bad_setting")
+  }
+  if (!is.data.frame(items) || !all(c("response", "reference") %in% names(items)) ||
+      !nrow(items)) {
+    gr_abort("`items` must be a data frame with columns `response` and `reference`.",
+             class = "gr_bad_setting")
+  }
+  if (!is.atomic(human) || length(human) != nrow(items)) {
+    gr_abort("`human` must hold one label per row of `items`.", class = "gr_bad_setting")
+  }
+  if (!inherits(client, "gr_client")) {
+    gr_abort("`client` must come from hr_client() or hr_mock_client().", class = "gr_bad_setting")
+  }
+  if (!is.null(governor) && !inherits(governor, "hr_governor")) {
+    gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
+  }
+  draw_index <- check_draw_index(draw_index)
+  response <- as.character(items[["response"]])
+  reference <- as.character(items[["reference"]])
+  if (anyNA(response) || anyNA(reference)) {
+    gr_abort("`items` must have a `response` and a `reference` on every row.",
+             class = "gr_bad_setting")
+  }
+  cfg <- judge_config
+  jt <- hr_trace(governor = governor,
+                 meta = list(judge = cfg$hash, revalidates = record$record_sha256 %||% record$hash))
+  logical_human <- is.logical(human)
+  judge <- if (logical_human) rep(NA, nrow(items)) else rep(NA_character_, nrow(items))
+  outcome <- character(nrow(items))
+  for (i in seq_len(nrow(items))) {
+    j <- judge_run(cfg, response[i], reference[i], client, jt, draw_index = draw_index)
+    outcome[i] <- j$outcome
+    if (identical(j$outcome, "answered")) {
+      judge[i] <- if (logical_human) judge_passes(cfg, j$value) else j$value
+    }
+  }
+  labels <- data.frame(judge = judge, human = human, outcome = outcome,
+                       stringsAsFactors = FALSE)
+  rec <- hr_judge_validate(cfg, labels, n_pos_min = record$n_pos_min %||% 50,
+                           n_neg_min = record$n_neg_min %||% 50, B = record$B %||% 2000,
+                           conf = record$conf, seed = record$seed %||% 1, task = record$task)
+  attr(rec, "trace") <- jt
+  rec
+}

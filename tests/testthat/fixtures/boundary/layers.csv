@@ -471,6 +471,7 @@
 "hr_judge","core","function"
 "hr_judge_config","core","function"
 "hr_judge_ppi","core","function"
+"hr_judge_revalidate","core","function"
 "hr_judge_valid","core","function"
 "hr_judge_validate","core","function"
 "hr_judge_validation_check","core","function"

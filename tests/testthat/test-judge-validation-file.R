@@ -320,3 +320,65 @@ test_that("the check uses a rubric record's pass levels", {
   expect_identical(back$positive, c("5", "4"))
   expect_true(hr_judge_validation_check(back, lab)$ok)
 })
+
+# A mock judge that passes a response naming Paris, counting its requests.
+vf_paris_judge <- function() {
+  calls <- new.env()
+  calls$n <- 0L
+  cl <- hr_mock_client(function(messages, params) {
+    calls$n <- calls$n + 1L
+    ok <- grepl("Response to grade:\nParis", messages[[2]]$content, fixed = TRUE)
+    sprintf('{"verdict": "%s", "reason": "."}', if (ok) "pass" else "fail")
+  })
+  list(client = cl, calls = calls)
+}
+
+vf_items <- function() {
+  data.frame(response = rep(c("Paris", "Lyon"), each = 60), reference = "Paris")
+}
+
+test_that("hr_judge_revalidate reruns the judge and returns a session record", {
+  cfg <- vf_config()
+  items <- vf_items()
+  human <- items$response == "Paris"
+  shared <- hr_judge_validate(cfg, data.frame(judge = human, human = human), B = 100,
+                              seed = 4, task = "capitals")
+  back <- vf_round_trip(shared)$back
+  j <- vf_paris_judge()
+  mine <- hr_judge_revalidate(back, cfg, items, human, j$client)
+  expect_s3_class(mine, "hr_judge_validation")
+  expect_identical(mine$origin, "session")
+  expect_null(mine$record_sha256)
+  # Every item in both orders.
+  expect_identical(j$calls$n, 240L)
+  expect_identical(attr(mine, "trace")$calls, 240L)
+  expect_identical(c(mine$B, mine$seed), c(100L, 4))
+  expect_identical(mine$task, "capitals")
+  expect_identical(mine$config_hash, cfg$hash)
+  expect_equal(mine$kappa$estimate, 1)
+  expect_true(hr_judge_valid(mine, cfg))
+  # Grades as text work too.
+  grades <- ifelse(human, "pass", "fail")
+  mine2 <- hr_judge_revalidate(back, cfg, items, grades, vf_paris_judge()$client)
+  expect_identical(mine2$positive, "pass")
+  expect_equal(mine2$sensitivity$estimate, 1)
+})
+
+test_that("hr_judge_revalidate refuses a configuration whose hash differs", {
+  cfg <- vf_config()
+  items <- vf_items()
+  human <- items$response == "Paris"
+  back <- vf_round_trip(hr_judge_validate(cfg, data.frame(judge = human, human = human),
+                                          B = 0))$back
+  j <- vf_paris_judge()
+  expect_error(hr_judge_revalidate(back, vf_config("other-model"), items, human, j$client),
+               "model", class = "hr_judge_config_mismatch")
+  expect_error(hr_judge_revalidate(back, vf_config(orders = 1), items, human, j$client),
+               class = "hr_judge_config_mismatch")
+  expect_identical(j$calls$n, 0L)
+  expect_error(hr_judge_revalidate(back, cfg, items, human[-1], j$client),
+               class = "gr_bad_setting")
+  expect_error(hr_judge_revalidate(back, cfg, items["response"], human, j$client),
+               class = "gr_bad_setting")
+  expect_identical(j$calls$n, 0L)
+})
