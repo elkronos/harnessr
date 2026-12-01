@@ -55,3 +55,68 @@ test_that("with both names set the app uses HARNESSR_DOC_ROOTS and says nothing"
   expect_identical(unname(e$ALLOWED_ROOTS), normalizePath(dir, winslash = "/"))
   expect_false(grepl("no longer read", as.character(e$ui), fixed = TRUE))
 })
+
+# The inputs a fresh page sends, for one document.
+set_app_inputs <- function(session, file, ...) {
+  args <- utils::modifyList(list(
+    api_key = "not-a-real-key", model = "gpt-4o-mini", file = file,
+    clean_preset = "standard", clean_steps = NULL, ocr = "auto",
+    segmenter = "paragraph", max_tokens = 1200, overlap = 0, min_tokens = 0,
+    parallel = FALSE, max_cost = 2, readers = "stuff", top_k = 6,
+    cite = FALSE, temperature = NA), list(...))
+  do.call(session$setInputs, args)
+}
+
+# A folder with one short report, set as the app's only root, and the app
+# loaded over it with `cl` for the client a typed key builds.
+app_over_report <- function(cl, fns = list(), env = parent.frame()) {
+  dir <- withr::local_tempdir(.local_envir = env)
+  writeLines(c("Revenue was 45.2 million dollars in fiscal 2024.", "",
+               "Gross margin improved to 41 percent."), file.path(dir, "report.txt"))
+  withr::local_envvar(HARNESSR_DOC_ROOTS = normalizePath(dir), GPTREAD_DOC_ROOTS = NA,
+                      .local_envir = env)
+  fns$hr_client <- function(model = NULL, api_key = NULL, ...) cl
+  e <- load_app(fns, env = env)
+  list(app = e, file = normalizePath(file.path(dir, "report.txt")))
+}
+
+test_that("a failing answer-notes helper is shown, not swallowed", {
+  local_registries()
+  local_clean_cache()
+  hr_options(verbose = FALSE)
+  # The marker for an answer, so the bubble would show the not-found wording.
+  cl <- hr_mock_client(function(m, p) "NOT_IN_DOCUMENT")
+  a <- app_over_report(cl, fns = list(gr_answer_notes = function(answer) {
+    stop("notes helper broke")
+  }))
+  shiny::testServer(a$app$server, {
+    set_app_inputs(session, a$file, readers = "stuff")
+    session$setInputs(question = "What was revenue?", go = 1)
+    expect_length(history(), 1L)
+    chat <- paste(unlist(output$chat), collapse = " ")
+    # It fell back without a word: the bubble showed no reason at all.
+    expect_match(chat, "the answer's notes could not be read: notes helper broke",
+                 fixed = TRUE)
+  })
+})
+
+test_that("the app takes its wording from gr_answer_notes()", {
+  local_registries()
+  local_clean_cache()
+  hr_options(verbose = FALSE)
+  cl <- hr_mock_client(function(m, p) "NOT_IN_DOCUMENT")
+  seen <- 0L
+  a <- app_over_report(cl, fns = list(gr_answer_notes = function(answer) {
+    seen <<- seen + 1L
+    harnessr::gr_answer_notes(answer)
+  }))
+  shiny::testServer(a$app$server, {
+    set_app_inputs(session, a$file, readers = "stuff")
+    session$setInputs(question = "What was revenue?", go = 1)
+    chat <- paste(unlist(output$chat), collapse = " ")
+    expect_match(chat, "Not found in the document.", fixed = TRUE)
+    expect_false(grepl("NOT_IN_DOCUMENT", chat, fixed = TRUE))
+    expect_false(grepl("could not be read", chat, fixed = TRUE))
+  })
+  expect_gt(seen, 0L)
+})

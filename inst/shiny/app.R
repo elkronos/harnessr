@@ -401,10 +401,15 @@ server <- function(input, output, session) {
     # when a recipe threw; a reader that records its failures in its notes (every
     # call failing on a mistyped key, say) left it NA on a row reading
     # not_found = TRUE, which says the document does not contain the answer.
+    notes <- lapply(res$answers, answer_notes_or_error)
+    failed <- Filter(Negate(is.null), lapply(notes, `[[`, "error"))
+    if (length(failed)) {
+      showNotification(notes_failed(failed[[1]]), type = "error", duration = NULL)
+    }
     summary <- res$summary
     summary$partial_because <- vapply(summary$recipe, function(nm) {
       a <- res$answers[[nm]]
-      if (is.null(a) || !isTRUE(a$partial)) NA_character_ else why_partial(a)
+      if (is.null(a) || !isTRUE(a$partial)) NA_character_ else why_partial(a, notes[[nm]])
     }, character(1), USE.NAMES = FALSE)
     last_trace(res$trace)
     last_cmp(summary)
@@ -428,10 +433,13 @@ server <- function(input, output, session) {
         div(class = "bubble you", tags$strong("You: "), e$question),
         do.call(tagList, lapply(names(e$answers), function(nm) {
           a <- e$answers[[nm]]
-          why <- if (isTRUE(a$partial)) why_partial(a) else note_error(a)
+          n <- answer_notes_or_error(a)
+          why <- if (!is.null(n$error)) notes_failed(n$error)
+                 else if (isTRUE(a$partial)) why_partial(a, n)
+                 else note_error(a)
           div(class = "bubble bot",
               tags$strong(sprintf("%s [%s]", nm, a$signature %||% "")),
-              tags$br(), answer_text(a),
+              tags$br(), answer_text(a, n),
               div(class = "meta", sprintf(
                 "%d chunk(s) used%s%s", length(a$chunks_used),
                 if (isTRUE(a$partial)) " - PARTIAL" else "",
@@ -472,15 +480,30 @@ note_error <- function(a) {
   if (length(x) && !is.na(x[[1]])) as.character(x[[1]]) else NA_character_
 }
 
+# The notes print() shows beside an answer, from gr_answer_notes(), as
+# list(notes, error). When the helper fails, `error` holds its message and the
+# bubble, the comparison table and a notification show it. The app used to
+# fall back without a word: no reasons, and the raw marker for the answer.
+answer_notes_or_error <- function(a) {
+  tryCatch(list(notes = gr_answer_notes(a), error = NULL),
+           error = function(e) list(notes = NULL, error = conditionMessage(e)))
+}
+
+# What the app shows when an answer's notes could not be read.
+notes_failed <- function(msg) {
+  sprintf("the answer's notes could not be read: %s", msg)
+}
+
 # Why an answer is partial, in the words print() uses, or NA when it cannot
 # say. The bubble showed notes$error alone, which only a recipe that threw
 # sets: a run whose every request failed (a mistyped key: HTTP 401 on each)
-# read "NOT_IN_DOCUMENT - PARTIAL" with no reason. The helper is internal, but
-# this app ships inside the package, so the two cannot drift apart.
-why_partial <- function(a) {
-  why <- tryCatch(harnessr:::partial_reasons(a), error = function(e) character(0))
-  # A recipe's own error in full, as the bubble showed it before: the helper
-  # cuts its "first error" to 120 characters, which can lose what to change.
+# read "NOT_IN_DOCUMENT - PARTIAL" with no reason. `n` is what
+# answer_notes_or_error() returned for `a`.
+why_partial <- function(a, n = answer_notes_or_error(a)) {
+  if (!is.null(n$error)) return(notes_failed(n$error))
+  why <- n$notes$reasons
+  # A recipe's own error in full, as the bubble showed it before: the notes
+  # cut the "first error" to 120 characters, which can lose what to change.
   err <- note_error(a)
   if (!is.na(err)) why <- c(why[!startsWith(why, "first error: ")], err)
   if (length(why)) paste(why, collapse = "; ") else NA_character_
@@ -488,9 +511,10 @@ why_partial <- function(a) {
 
 # The answer as a person reads it. The sentinel is a value for code; shown
 # raw it read as "the document does not say" even of a run that read nothing.
-answer_text <- function(a) {
-  if (!is_not_found(a$answer)) return(a$answer)
-  tryCatch(harnessr:::not_found_wording(a), error = function(e) a$answer)
+# When the notes could not be read the text is shown as it came back, and the
+# line under it says why.
+answer_text <- function(a, n = answer_notes_or_error(a)) {
+  if (is.null(n$error) && isTRUE(n$notes$not_found)) n$notes$not_found_wording else a$answer
 }
 
 shinyApp(ui, server)

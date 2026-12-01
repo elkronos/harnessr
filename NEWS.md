@@ -831,6 +831,12 @@
   app prints a one-line notice that names the new one, shows it under the
   folder menu and uses the default folder (`~/Documents`, or your home
   directory). Rename the variable where you set it.
+* **The app takes the notes beside each answer from `gr_answer_notes()`.**
+  The partial reasons and the not-found wording are the words `print()`
+  uses, read through the exported function. When the helper fails, the
+  answer's line, the comparison table and a notification show its error.
+  The app used to fall back without a word, showing no reason and the raw
+  marker for the answer.
 
 ## Documentation
 
