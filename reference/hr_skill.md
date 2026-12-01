@@ -92,6 +92,7 @@ Other harness:
 [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
+[`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
 [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md),
 [`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md),

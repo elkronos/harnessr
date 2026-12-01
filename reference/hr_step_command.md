@@ -14,7 +14,8 @@ hr_step_command(
   parse = c("exit", "testthat"),
   timeout = 60,
   held = FALSE,
-  wd = NULL
+  wd = NULL,
+  expect_pass = NULL
 )
 ```
 
@@ -48,12 +49,18 @@ hr_step_command(
   The folder the program runs in, or `NULL` for the current one. The
   working directory is set back afterwards.
 
+- expect_pass:
+
+  The exact `PASS` count a testthat run must report to pass, or `NULL`
+  for none. Only with `parse = "testthat"`: under `"exit"` a count is
+  refused with an error of class `hr_expect_pass_exit`.
+
 ## Value
 
 A step (see
 [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md))
 of class `c("hr_step_command", "hr_step", "function")` with the settings
-`parse`, `timeout` and `held`, which
+`parse`, `timeout`, `held` and `expect_pass`, which
 [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md)
 and
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md)
@@ -61,7 +68,8 @@ change by path, as `"check.timeout"`. The result it records is a list of
 class `hr_command_result`: `name`, `argv`, `status`, `exit` (the exit
 code, or `NA`), `seconds`, `degradation` (`NA` unless timed out),
 `counts` (for `"testthat"`: `fail`, `warn`, `skip` and `pass`, else
-`NULL`), and `stdout` and `stderr`, each cut to its last 64 KB.
+`NULL`), `failures`, `stdout` and `stderr`, each cut to its last 64 KB,
+`fingerprint` and `stderr_hash` (see "Result").
 
 ## Details
 
@@ -97,6 +105,9 @@ The result is read by `parse`:
   such as the default, `"progress"` or `"check"`: under `"summary"` no
   such line is printed and the status is `"error"`.
   `stop_on_failure = TRUE` makes the exit code agree with the result.
+  With `expect_pass`, `"passed"` also needs `PASS` equal to
+  `expect_pass` and `WARN` and `SKIP` both 0; any other count is
+  `"failed"`.
 
 A program stopped at `timeout` seconds is `"timeout"`, with the
 degradation `"command_timeout"`, and a program that cannot be found is
@@ -116,23 +127,68 @@ reads. A held step must come last:
 refuses a step that is not held after one that is, with class
 `hr_held_not_last`.
 
+In a benchmark the step notes the run in the trace as a local step,
+`"step.command"`, with hashes of `argv`, of stdout and of stderr, the
+result's `fingerprint`, never the output itself, and `hidden_env`, the
+number of variables hidden from the program (never their names or
+values). It sends no request, so it costs nothing.
+
+## Result
+
+The result is a list of class `hr_command_result` (see Value). Besides
+the status and the output it holds:
+
+- `failures`:
+
+  A data frame with the columns `test`, `location` and `message`, one
+  row per failure or error header testthat printed on stdout, such as
+  `Failure ('test-sum.R:2:3'): adds up`, with the first line after the
+  header as the message. The parse reads the headers the default,
+  `"progress"` and `"check"` reporters print. Another format gives zero
+  rows unless it prints the same headers, as the `"stop"` reporter does;
+  the `"summary"` reporter's numbered headers and `parse = "exit"` give
+  zero rows.
+
+- `fingerprint`:
+
+  A hash of the status, the counts and the failing tests' names under
+  `"testthat"`, or of the status and the exit code under `"exit"`.
+  Timings and temporary paths in the output do not change it, so two
+  runs that fail the same tests share it.
+
+- `stderr_hash`:
+
+  A hash of stderr as the program printed it, before any masking.
+
+`fingerprint` and `stderr_hash` are hashes of output that can hold a
+secret, so keep them out of prompts. To send a result to a model, such
+as in a revise step, use
+[`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md):
+it leaves both out, masks secrets whatever `mask_secrets` says, and fits
+a limit you set.
+
+## Forging
+
 Both rules read what the program reports, so code the program loads,
 such as a draft it runs with
 [`source()`](https://rdrr.io/r/base/source.html), can set the result.
 Under `"exit"` a draft that calls `quit(status = 0)` reads as
 `"passed"`. Under `"testthat"` so does a draft that prints a summary
 line with no failures and quits before any test runs, even with
-`stop_on_failure = TRUE`. A held check keeps its result from later steps
-and its tests out of their prompts, and the same forgery passes it.
-Treat a `"passed"` from a program that loaded model code as advisory:
-see "A check the code under test can forge" in
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md).
+`stop_on_failure = TRUE`. The failure headers come from stdout as well,
+so a draft can print false ones or none. A held check keeps its result
+from later steps and its tests out of their prompts, and the same
+forgery passes it.
 
-In a benchmark the step notes the run in the trace as a local step,
-`"step.command"`, with hashes of `argv` and of the output, never the
-output itself, and `hidden_env`, the number of variables hidden from the
-program (never their names or values). It sends no request, so it costs
-nothing.
+`expect_pass` narrows the gap and does not close it. A draft that prints
+a summary line with a large `PASS` count fails it, but the count of a
+test file can be guessed or read from the file, and a draft that prints
+the right count passes. A floor in place of an exact count would add
+nothing, since a forger prints a count above any floor. The step keeps
+`expect_pass` out of its result, so a revise step that reads `$check`
+does not learn it. Treat a `"passed"` from a program that loaded model
+code as advisory: see "A check the code under test can forge" in
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md).
 
 ## Credentials
 
@@ -189,16 +245,25 @@ and the program can read the file. `command_temp_home = TRUE` points
 configuration or logins, such as `~/.pgpass`, finds nothing, but it can
 still read the files under your real home by their full path.
 
-With `hr_options(mask_secrets = TRUE)` the `stdout` and `stderr` kept in
-the result have key-shaped strings replaced with `<masked>`, and the
-step records how many in the trace as `masked`. The values of the
-variables hidden as credentials are masked as well; a variable hidden
-only because `command_env_keep` does not keep it, such as `HOME`, is
-not. The hash of the output is taken before masking. Masking matches the
-exact text of a value or a key shape: a key the program prints changed,
-such as base64 encoded, URL encoded or split across lines, is not
-masked. The masked output is what the step passes on in `$check`, so a
-later step that builds a prompt from it sends the masked text.
+An element of `argv` that equals the value of a variable hidden as a
+credential is replaced with `<masked>` in the result's `argv`, and the
+trace hashes it that way, whatever `mask_secrets` says. The program gets
+the value as written. A credential inside a longer argument, such as
+`--token=<value>`, is not replaced.
+
+With `hr_options(mask_secrets = TRUE)` the `stdout`, `stderr` and
+`failures` kept in the result have key-shaped strings replaced with
+`<masked>`, and the step records how many it replaced in stdout and
+stderr in the trace as `masked`. The values of the variables hidden as
+credentials are masked as well, and each line of 8 characters or more of
+a value that spans lines, such as a PEM key; a variable hidden only
+because `command_env_keep` does not keep it, such as `HOME`, is not. The
+hashes of the output, and the fingerprint, are taken before masking.
+Masking matches the exact text of a value or a key shape: a key the
+program prints changed, such as base64 encoded, URL encoded or split
+across lines, is not masked. The masked output is what the step passes
+on in `$check`, so a later step that builds a prompt from it sends the
+masked text.
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 lists the shapes masked. Neither setting confines the program: it still
 runs with your permissions and can read your files. Hiding and masking
@@ -207,6 +272,8 @@ process that reports its result is advisory against a deliberate forger.
 
 ## See also
 
+[`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md)
+to send a result to a model,
 [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
 [`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md)
@@ -221,6 +288,7 @@ Other harness:
 [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
+[`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
 [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md),
 [`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md),

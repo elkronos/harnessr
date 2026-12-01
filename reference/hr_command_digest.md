@@ -1,0 +1,117 @@
+# A command result as text for a prompt
+
+`hr_command_digest()` turns the result of a step from
+[`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)
+into a short text a revise step can send to a model in place of the raw
+output: the status, the testthat counts, one line per failure as
+`test (location): message`, then the end of the output cut to fit
+`max_chars`.
+
+## Usage
+
+``` r
+hr_command_digest(x, max_chars = 2000)
+```
+
+## Arguments
+
+- x:
+
+  A command result: `$check` of a visible step's output, or an element
+  of `attr(output, "hr_held")`.
+
+- max_chars:
+
+  The most characters the digest may hold, a whole number of 100 or
+  more.
+
+## Value
+
+One string of at most `max_chars` characters, its lines joined with
+`"\n"`.
+
+## Details
+
+The digest masks secrets whatever `hr_options(mask_secrets =)` says: the
+values of the variables a command step hides as credentials, of 8
+characters or more, each line of 8 characters or more of a value that
+spans lines, and the key shapes
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+lists are replaced with `<masked>` before anything is cut, so a cut
+never leaves part of a secret behind. When a step kept only the last 64
+KB of a stream, the digest drops that stream's first line, which the cut
+may have split. The values are read from the session's environment
+variables when the digest is made, so make it in the session that ran
+the step.
+
+The digest leaves out the result's `argv`, `fingerprint` and
+`stderr_hash`, since a hash of output that held a secret is no safer in
+a prompt than the output, and it never holds the step's `expect_pass`.
+The output is stdout then stderr, joined with no label between them, so
+R's error messages, which go to stderr, come last. Lines that do not fit
+are dropped whole: failures past the limit are counted in one line, and
+the output keeps its last lines, so stdout goes first. Its content is
+what the program printed, so a draft under test can write the failures
+and output it shows (see "Forging" in
+[`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)).
+
+## See also
+
+[`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)
+
+Other harness:
+[`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
+[`gr_condensation_check()`](https://elkronos.github.io/harnessr/reference/gr_condensation_check.md),
+[`gr_qa_reference()`](https://elkronos.github.io/harnessr/reference/gr_qa_reference.md),
+[`gr_reverse_text()`](https://elkronos.github.io/harnessr/reference/gr_reverse_text.md),
+[`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md),
+[`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
+[`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
+[`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
+[`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md),
+[`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md),
+[`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md),
+[`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md),
+[`hr_effort_event()`](https://elkronos.github.io/harnessr/reference/hr_effort_event.md),
+[`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md),
+[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+[`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
+[`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md),
+[`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md),
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
+[`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
+[`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
+[`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md),
+[`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md),
+[`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md),
+[`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md),
+[`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md),
+[`hr_sweep_check()`](https://elkronos.github.io/harnessr/reference/hr_sweep_check.md)
+
+## Examples
+
+``` r
+rscript <- file.path(R.home("bin"), "Rscript")
+check <- hr_step_command("check", c(rscript, "-e",
+  "cat(sprintf('quarter %d checked\\n', 1:4), sep = ''); stop('total is 44, not 45')"))
+res <- check(list(draft = "x"), list())$check
+cat(hr_command_digest(res))
+#> status: failed (exit code 1)
+#> output:
+#> quarter 1 checked
+#> quarter 2 checked
+#> quarter 3 checked
+#> quarter 4 checked
+#> Error: total is 44, not 45
+#> Execution halted
+
+# A small limit keeps the status and the last lines of the output.
+cat(hr_command_digest(res, max_chars = 100))
+#> status: failed (exit code 1)
+#> output:
+#> quarter 4 checked
+#> Error: total is 44, not 45
+#> Execution halted
+```

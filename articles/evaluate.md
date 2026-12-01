@@ -852,10 +852,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T01:36:45.816Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T04:24:07.397Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash 7abcafa5f578
+#>   Margins and MDD in points; reference d453122a93af; hash 2540d9f6bc00
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -1122,7 +1122,7 @@ identical(back$rubric_sha256, rubric$rubric_sha256)
 as_json(back)
 #> {
 #>   "author": "A. Person",
-#>   "created_utc": "2026-12-01T01:37:04Z",
+#>   "created_utc": "2026-12-01T04:24:19Z",
 #>   "format": "harnessr-rubric",
 #>   "harnessr": "0.7.0.9000",
 #>   "hr_schema_version": 1,
@@ -1406,6 +1406,16 @@ line. For testthat the exit code alone falls short, because
 exits with 0 when a test fails unless you give it
 `stop_on_failure = TRUE`.
 
+Under `"testthat"` the result’s `failures` lists each failure or error
+header the run printed, with its test, location and first message line.
+The parse reads the headers the default, `"progress"` and `"check"`
+reporters print. Other reporters give zero rows unless they print the
+same headers, as the `"stop"` reporter does. The headers come from
+stdout, so the program can print false ones.
+[`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md)
+puts the status, the counts and those rows in one short text for a
+prompt.
+
 **Signs it needs changing.** A check that runs a test file and reports
 `"passed"` for drafts that fail their tests: it is reading the exit code
 of a run that does not stop on failure. With `"testthat"`, a status of
@@ -1437,6 +1447,49 @@ table(pb$arm, pb$outcome)
 #>                              error passed
 #>   tests:check.parse=exit         0      5
 #>   tests:check.parse=testthat     5      0
+```
+
+### The exact count a run must pass
+
+**What it controls.** `expect_pass` is the exact `PASS` count a testthat
+run must report. With it set, `"passed"` also needs `PASS` equal to
+`expect_pass` and `WARN` and `SKIP` both 0; any other count is
+`"failed"`. It works with `parse = "testthat"` only. Under `"exit"` the
+step refuses it with an error of class `hr_expect_pass_exit`, since an
+exit code has no count to match. The step keeps the count out of its
+result, so a revise step that reads `$check` does not see it.
+
+**Signs it needs changing.** Drafts that pass with a `PASS` count other
+than the number of expectations in your test file: a test was skipped,
+or the summary line came from somewhere else. A count you set goes stale
+when you add or remove an expectation, and then every draft fails.
+
+**Where the default came from.** `NULL`, so no count is read, as before
+the setting existed. An exact count stops only a forger who does not
+know it. It is `untested`.
+
+**How to test it.** Run a test file of two expectations with the right
+count and a wrong one. The right count passes and the wrong one fails,
+though the tests are the same:
+
+``` r
+
+tf2 <- tempfile(fileext = ".R")
+writeLines(c("testthat::test_that('sum', {",
+             "  testthat::expect_equal(1 + 1, 2)",
+             "  testthat::expect_equal(2 + 2, 4)",
+             "})"), tf2)
+two <- function(input, ctx) {
+  c(rscript, "-e", sprintf("testthat::test_file('%s', reporter = 'check')",
+                           gsub("\\\\", "/", tf2)))
+}
+counted <- function(n) {
+  hr_step_command("check", two, parse = "testthat", expect_pass = n)(list(), list())
+}
+c(right = counted(2)$check$status, wrong = counted(3)$check$status)
+#>   right   wrong 
+#> "error" "error"
+unlink(tf2)
 ```
 
 ### Whether later steps see the result
@@ -1571,7 +1624,6 @@ statuses(wrong, "testthat")
 statuses(fake, "testthat")
 #>  visible     held 
 #> "passed" "passed"
-unlink(forge, recursive = TRUE)
 ```
 
 Without `stop_on_failure = TRUE` the draft does not even have to quit. A
@@ -1579,18 +1631,45 @@ finalizer registered with
 `reg.finalizer(globalenv(), ..., onexit = TRUE)` prints its line after
 the real summary, and the step reads the last line.
 
+`expect_pass` (see “The exact count a run must pass” above) asks for the
+exact `PASS` count. The test file holds one expectation, so with
+`expect_pass = 1` the fake line of 9 fails. A draft that prints a count
+of 1 passes, and so does a correct draft:
+
+``` r
+
+one_pass <- function(lines) {
+  writeLines(lines, code)
+  look <- hr_step_command("look", by_tests, parse = "testthat", expect_pass = 1)
+  look(list(code = code), list())$check$status
+}
+fake_1 <- c(wrong, "cat('[ FAIL 0 | WARN 0 | SKIP 0 | PASS 1 ]\\n')", "quit(status = 0)")
+c(fake_9 = one_pass(fake), fake_1 = one_pass(fake_1),
+  right = one_pass("clamp <- function(x, lo, hi) max(lo, min(x, hi))"))
+#>   fake_9   fake_1    right 
+#> "failed" "passed"  "error"
+unlink(forge, recursive = TRUE)
+```
+
+An exact count stops only a forger who does not know it. The count can
+be guessed, since small test files hold few expectations, or read from
+the test file when the draft can reach it. A floor in place of an exact
+count would add nothing: a forger prints a count above any floor.
+
 A result reported by the process that loaded model code is advisory
 against a deliberate forger, held or not. Hiding and masking are not a
 security boundary either. Before you trust a pass rate from such a
 check, read some of the drafts that passed. Of the options below, the
-static pre-check and the result file narrow the gap, and neither closes
-it. Sourcing inside `test_that()` and a held check are often taken for
-guards, and neither stops a forger:
+exact count, the static pre-check and the result file narrow the gap,
+and none closes it. Sourcing inside `test_that()` and a held check are
+often taken for guards, and neither stops a forger:
 
 - **Source the draft inside a `test_that()` block.** A draft that fails
   to load becomes a failed test rather than an `"error"`. A fake summary
   line still passes, and a draft that quits before printing one already
   reads as `"error"`.
+- **An exact count with `expect_pass`.** A fake summary line with the
+  wrong `PASS` count fails. One with the right count passes.
 - **A static pre-check step** that looks for calls such as
   [`quit()`](https://rdrr.io/r/base/quit.html),
   [`q()`](https://rdrr.io/r/base/quit.html),

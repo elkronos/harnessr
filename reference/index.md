@@ -193,8 +193,8 @@ recorded run without a model. See
 
 Build a run from steps, run them in order as one arm, derive a chain by
 dropping or replacing a step, list, change and sweep its settings by
-path, give a step a skill, and check a step’s output by running a
-program. See
+path, give a step a skill, check a step’s output by running a program,
+and turn that program’s result into text for a prompt. See
 [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md).
 
 - [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md)
@@ -207,6 +207,8 @@ program. See
   : Change some settings of a step or a chain
 - [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)
   : A step that runs a program
+- [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md)
+  : A command result as text for a prompt
 - [`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md)
   : Read a skill folder
 

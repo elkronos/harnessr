@@ -23,7 +23,7 @@ table(settings$stage, settings$tier)[stages, ]
 #>               
 #>                advanced basic
 #>   options            38     5
-#>   evaluate           20    10
+#>   evaluate           21    10
 #>   conversation       24     1
 #>   ingest             18     3
 #>   segment            17     3
@@ -224,6 +224,7 @@ comparisons.
 | [`parse`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-command-parse) | [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md) | `exit` | basic | untested | How the result is read: “exit” or “testthat”. |
 | [`timeout`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-command-timeout) | [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md) | `60` | advanced | untested | Seconds the program may run before it is stopped, from 1 to 86400. |
 | [`held`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-command-held) | [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md) | `FALSE` | advanced | untested | Whether the result is kept from the steps after this one and left for the scorer. |
+| [`expect_pass`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-command-expect-pass) | [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md) | `NULL` | advanced | untested | The exact PASS count a testthat run must report to pass, or NULL for none. |
 
 ### Conversations
 

@@ -565,6 +565,63 @@
   trace or a step’s output, since an error body or a program’s output
   can echo a key. Off, every copy is byte for byte what it was.
 
+### Command results: failures, fingerprint and digest
+
+- **A command step’s result gains `failures`, `fingerprint` and
+  `stderr_hash`.** `failures` is a data frame with the columns `test`,
+  `location` and `message`, one row per testthat failure or error header
+  the run printed on stdout, with the first line of the message. The
+  parse reads the headers the default, `"progress"` and `"check"`
+  reporters print. Other formats give zero rows unless they print the
+  same headers, as the `"stop"` reporter does; the `"summary"` reporter
+  and `parse = "exit"` give zero rows. The headers come from stdout, so
+  the program can print false ones. `fingerprint` is a hash of the
+  status, the counts and the failing tests’ names under `"testthat"`, or
+  of the status and the exit code under `"exit"`, so timings in the
+  output leave it alone. `stderr_hash` is a hash of stderr before
+  masking. The `step.command` note gains `fingerprint` and
+  `stderr_hash`. With `mask_secrets = TRUE`, `failures` is masked with
+  the output.
+
+- **Each line of a hidden value that spans lines is masked on its own**,
+  in the output and `failures` under `mask_secrets = TRUE` and in
+  [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md)
+  under either setting, when the line has 8 characters or more. A
+  credential such as a PEM key or a JSON file can span lines, and a
+  failure message or a 64 KB cut can hold part of it.
+
+- **An element of `argv` that equals the value of a variable hidden as a
+  credential is masked** in `$check`, `attr(output, "hr_held")` and the
+  trace’s `argv_hash`, whatever `mask_secrets` says. The program still
+  gets the value as written.
+
+- **[`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)
+  gains `expect_pass`**, `NULL` by default. With `parse = "testthat"`,
+  `"passed"` then also needs a `PASS` count equal to `expect_pass` and
+  no warning or skip. Under `parse = "exit"` the step refuses a count
+  with an error of class `hr_expect_pass_exit`. An exact count stops
+  only a forger who does not know it, and the count can be guessed; “A
+  check the code under test can forge” in
+  [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+  shows both.
+  [`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+  gains the setting, so it lists 265.
+
+- **New `hr_command_digest(x, max_chars = 2000)`** turns a command
+  result into text for a prompt: the status, the counts, one line per
+  failure as `test (location): message`, and the end of the output, cut
+  by whole lines to fit. It masks the values of hidden credentials and
+  key-shaped strings under either `mask_secrets` setting, before any
+  cut, and leaves out `argv`, `fingerprint` and `stderr_hash`. The
+  revise step in
+  [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
+  sends it in place of the raw output.
+
+- **Command step fingerprints and the hashes of chains that hold a
+  command step change once**, since the step’s code changed. A command
+  step sends no request, so request bytes and cache keys stay as they
+  were.
+
 ### Saved traces
 
 - **[`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)

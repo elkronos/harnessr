@@ -577,13 +577,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261201013610.364_6171db>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261201042343.784_c4d19a>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-12
-#>   time: 0.01 s (requests 27%, local 0%, overhead 73%)
+#>   time: 0.00 s (requests 48%, local 0%, overhead 52%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-12-01T01:36:10.364Z
+#>   started: 2026-12-01T04:23:43.784Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -664,7 +664,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1      0.01         0       0       0.01        0.2705         0.7295
+#> 1         0         0       0          0        0.4824         0.5176
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,
@@ -1082,6 +1082,30 @@ cat(wrong$check$stderr)
 #> Execution halted
 ```
 
+The result holds more than the status and the output. `failures` has one
+row per testthat failure or error the run printed, with the test, its
+location and the first line of the message; it is empty under
+`parse = "exit"`. `fingerprint` is a hash of the status with the counts
+and the failing tests’ names, or with the exit code, so two runs that
+fail the same way share it even when their timings differ. `stderr_hash`
+is a hash of stderr before any masking. Both hashes are of output that
+can hold a secret, so keep them out of prompts.
+
+To send a result to a model, as a revise step does, use
+[`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md).
+It gives the status, the counts, one line per failure and the end of the
+output, cut to `max_chars` (2,000 by default), and masks secrets
+whatever `mask_secrets` says:
+
+``` r
+
+cat(hr_command_digest(wrong$check))
+#> status: failed (exit code 1)
+#> output:
+#> Error: sum(c(12.1, 15.3)) == 45.2 is not TRUE
+#> Execution halted
+```
+
 You write the command. harnessr never takes one from a model’s reply,
 never chooses one, and does not isolate the program: it runs with your
 permissions. Code the program loads runs with it and can set its exit
@@ -1193,6 +1217,22 @@ leaky(list(), list())$check$stdout
 #> [1] "key: <masked> and a plain sentence"
 hr_options(prev)
 Sys.unsetenv(c("DEMO_SERVICE_TOKEN", "DEMO_REGION"))
+```
+
+Two copies are masked whatever the setting. An element of `argv` that
+equals the value of a variable hidden as a credential shows as
+`<masked>` in the result’s `argv`, and the trace hashes it that way; the
+program still gets the value.
+[`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md)
+masks those values and the key shapes before it cuts anything, so the
+text a revise step sends through it carries neither, with masking off:
+
+``` r
+
+cat(hr_command_digest(leaky(list(), list())$check))
+#> status: passed (exit code 0)
+#> output:
+#> key: <masked> and a plain sentence
 ```
 
 Neither setting confines the program: it still runs with your

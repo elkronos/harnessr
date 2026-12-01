@@ -577,9 +577,13 @@ fixed version when told the draft failed:</p>
 <span>    <span class="st">"clamp &lt;- function(x, lo, hi) max(lo, max(x, hi))"</span></span>
 <span>  <span class="op">}</span></span>
 <span><span class="op">}</span><span class="op">)</span></span></code></pre></div>
-<p>The draft step writes the reply to a file, the command runs the tests
-on that file, and the revise step sends the code and what the tests
-printed:</p>
+<p>The draft step writes the reply to a file, and the command runs the
+tests on that file. The revise step sends the code and
+<code><a href="../reference/hr_command_digest.html">hr_command_digest()</a></code> of the check: the status, any testthat
+failures, and the end of what the tests printed on stdout and stderr,
+all within 2,000 characters. The digest masks the values of hidden
+credentials and key-shaped strings whatever <code>mask_secrets</code>
+says, and leaves out the command and the result’s hashes:</p>
 <div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">draft</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_step.html">hr_step</a></span><span class="op">(</span><span class="st">"draft"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">item</span>, <span class="va">ctx</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">code</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"clamp-"</span>, tmpdir <span class="op">=</span> <span class="va">work</span>, fileext <span class="op">=</span> <span class="st">".R"</span><span class="op">)</span></span>
@@ -594,7 +598,8 @@ printed:</p>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">input</span><span class="op">$</span><span class="va">check</span><span class="op">$</span><span class="va">status</span>, <span class="st">"passed"</span><span class="op">)</span><span class="op">)</span> <span class="kw"><a href="https://rdrr.io/r/base/function.html" class="external-link">return</a></span><span class="op">(</span><span class="va">input</span><span class="op">)</span></span>
 <span>  <span class="va">fixed</span> <span class="op">&lt;-</span> <span class="va">ctx</span><span class="op">$</span><span class="fu">call</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"This code failed its tests:\n"</span>,</span>
 <span>                           <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">input</span><span class="op">$</span><span class="va">code</span><span class="op">)</span>, collapse <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span>,</span>
-<span>                           <span class="st">"\nWhat the tests printed:\n"</span>, <span class="va">input</span><span class="op">$</span><span class="va">check</span><span class="op">$</span><span class="va">stderr</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">text</span></span>
+<span>                           <span class="st">"\nWhat the check reported:\n"</span>,</span>
+<span>                           <span class="fu"><a href="../reference/hr_command_digest.html">hr_command_digest</a></span><span class="op">(</span><span class="va">input</span><span class="op">$</span><span class="va">check</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">text</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="va">fixed</span>, <span class="va">input</span><span class="op">$</span><span class="va">code</span><span class="op">)</span></span>
 <span>  <span class="va">input</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
@@ -603,10 +608,20 @@ printed:</p>
 <span>                   revise <span class="op">=</span> <span class="va">revise</span>,</span>
 <span>                   held <span class="op">=</span> <span class="fu"><a href="../reference/hr_step_command.html">hr_step_command</a></span><span class="op">(</span><span class="st">"held"</span>, <span class="va">run_tests</span>, held <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>,</span>
 <span>                   name <span class="op">=</span> <span class="st">"coding"</span><span class="op">)</span></span></code></pre></div>
+<p>For the stand-in model’s first draft, the revise step sends this
+digest:</p>
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">bad</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"clamp-"</span>, tmpdir <span class="op">=</span> <span class="va">work</span>, fileext <span class="op">=</span> <span class="st">".R"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"clamp &lt;- function(x, lo, hi) max(lo, max(x, hi))"</span>, <span class="va">bad</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_command_digest.html">hr_command_digest</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_step_command.html">hr_step_command</a></span><span class="op">(</span><span class="st">"check"</span>, <span class="va">run_tests</span><span class="op">)</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>code <span class="op">=</span> <span class="va">bad</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">check</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; status: failed (exit code 1)</span></span>
+<span><span class="co">#&gt; output:</span></span>
+<span><span class="co">#&gt; Error: clamp(5, 0, 3) == 3 is not TRUE</span></span>
+<span><span class="co">#&gt; Execution halted</span></span></code></pre></div>
 <p>The scorer reads the held check. The second arm is the same chain
 without the visible check and the revise step, so it scores the first
 draft. The chain passes on every run:</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">first</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_chain.html">hr_chain</a></span><span class="op">(</span><span class="va">coding</span>, check <span class="op">=</span> <span class="cn">NULL</span>, revise <span class="op">=</span> <span class="cn">NULL</span>, name <span class="op">=</span> <span class="st">"first-draft"</span><span class="op">)</span></span>
 <span><span class="va">held_passes</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_scorer.html">hr_scorer</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">item</span>, <span class="va">output</span>, <span class="va">label</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">output</span>, <span class="st">"hr_held"</span><span class="op">)</span><span class="op">$</span><span class="va">held</span><span class="op">$</span><span class="va">status</span></span>
@@ -659,7 +674,7 @@ need no change to harnessr. Neither closes the gap.</p>
 <p>A static pre-check step reads the draft before any check runs and
 lists the calls that could end the program early or rewrite what it
 prints:</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">banned</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"quit"</span>, <span class="st">"q"</span>, <span class="st">"reg.finalizer"</span>, <span class="st">"Sys.setenv"</span>, <span class="st">"system"</span>, <span class="st">"system2"</span>, <span class="st">"sink"</span><span class="op">)</span></span>
 <span><span class="va">precheck</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_step.html">hr_step</a></span><span class="op">(</span><span class="st">"precheck"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">input</span>, <span class="va">ctx</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">parsed</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/parse.html" class="external-link">parse</a></span><span class="op">(</span><span class="va">input</span><span class="op">$</span><span class="va">code</span>, keep.source <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="cn">NULL</span><span class="op">)</span></span>
@@ -693,7 +708,7 @@ failed. The step misses the second draft above, which builds the name
 The command writes it after the tests finish, and your scorer reads it
 in your session, outside the program the draft runs in. A draft that
 prints a fake summary line and quits leaves no file:</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">test_clamp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".R"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"testthat::test_that('clamp', {"</span>,</span>
 <span>             <span class="st">"  testthat::expect_equal(clamp(5, 0, 3), 3)"</span>,</span>
@@ -739,7 +754,7 @@ arm beside it, on the same questions and under one spending limit (“A
 governor for one run” in <code><a href="../articles/runs.html">vignette("runs")</a></code>). Given a
 function, <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code> builds one arm per row of the grid,
 and each arm records its settings as <code>param.*</code> columns:</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">my_arm</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_chain.html">hr_chain</a></span><span class="op">(</span>segment <span class="op">=</span> <span class="fu"><a href="../reference/gr_step.html">gr_step</a></span><span class="op">(</span><span class="st">"segment"</span><span class="op">)</span>, retrieve <span class="op">=</span> <span class="fu"><a href="../reference/gr_step.html">gr_step_retrieve</a></span><span class="op">(</span>top_k <span class="op">=</span> <span class="fl">4</span><span class="op">)</span>,</span>
 <span>                   read <span class="op">=</span> <span class="fu"><a href="../reference/gr_step.html">gr_step</a></span><span class="op">(</span><span class="st">"read"</span>, reader <span class="op">=</span> <span class="st">"stuff"</span><span class="op">)</span>, name <span class="op">=</span> <span class="st">"mine"</span><span class="op">)</span></span>
 <span><span class="va">arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">top_k</span>, <span class="va">max_tokens</span><span class="op">)</span> <span class="op">{</span></span>
@@ -792,7 +807,7 @@ without it, and sweep the chain over <code>top_k</code>. A cache answers
 any request sent twice. The judge step grades the answer against a
 rubric with <code>ctx$judge()</code> and records the verdict with
 <code>ctx$note()</code>:</p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">checked</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_chain.html">hr_chain</a></span><span class="op">(</span>segment <span class="op">=</span> <span class="fu"><a href="../reference/gr_step.html">gr_step</a></span><span class="op">(</span><span class="st">"segment"</span><span class="op">)</span>, retrieve <span class="op">=</span> <span class="fu"><a href="../reference/gr_step.html">gr_step_retrieve</a></span><span class="op">(</span>top_k <span class="op">=</span> <span class="fl">4</span><span class="op">)</span>,</span>
 <span>                    read <span class="op">=</span> <span class="fu"><a href="../reference/gr_step.html">gr_step</a></span><span class="op">(</span><span class="st">"read"</span>, reader <span class="op">=</span> <span class="st">"stuff"</span><span class="op">)</span>,</span>
 <span>                    judge <span class="op">=</span> <span class="fu"><a href="../reference/hr_step.html">hr_step</a></span><span class="op">(</span><span class="st">"judge"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">a</span>, <span class="va">ctx</span><span class="op">)</span> <span class="op">{</span></span>
