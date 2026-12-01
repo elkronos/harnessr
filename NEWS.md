@@ -468,8 +468,9 @@
   the time. Cancelled annotations are dropped and counted unless
   `keep_cancelled = TRUE`; a skipped task, a cancelled annotation with no
   score, is dropped and counted either way. A rater named by email needs
-  `rater_key`, which replaces the email with its HMAC-SHA256, or the read
-  stops with class `gr_rater_email`; the email is kept nowhere.
+  `rater_key`, which replaces the email, in lower case, with its
+  HMAC-SHA256, or the read stops with class `gr_rater_email`; the email is
+  kept nowhere.
   Predictions, drafts, reviews and the task's data are never read, so a
   model's guess never becomes a human score. A shape the reader does not
   know stops it with class `gr_label_studio_shape`. `source_sha256` is the

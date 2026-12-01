@@ -52,8 +52,10 @@ kept as text, such as \code{"10"}. A \code{completed_by} that is null is a
 problem, since the rater is not known. An object (\code{{"email": ...}}, the
 form Label Studio takes on import) or text holding an email address
 needs \code{rater_key}: the email, trimmed and in lower case, is replaced by
-its HMAC-SHA256 under the key, as \code{\link[=hr_scores]{hr_scores()}} does. Without a key the
-read stops with class \code{gr_rater_email}.
+its HMAC-SHA256 under the key. \code{\link[=hr_scores]{hr_scores()}} hashes a rater id as
+written and does not change its case, so scores you read from a CSV get
+the same ids under the same key only when the CSV holds the emails in
+lower case. Without a key the read stops with class \code{gr_rater_email}.
 \item \code{value} comes from the entries of \code{result} whose \code{from_name} is
 \code{from_name}. For a \code{choices} tag it is the one entry of
 \code{value$choices}; more than one choice, or none, is a problem. For a

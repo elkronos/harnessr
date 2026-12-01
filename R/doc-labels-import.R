@@ -25,8 +25,10 @@
 #'   problem, since the rater is not known. An object (`{"email": ...}`, the
 #'   form Label Studio takes on import) or text holding an email address
 #'   needs `rater_key`: the email, trimmed and in lower case, is replaced by
-#'   its HMAC-SHA256 under the key, as [hr_scores()] does. Without a key the
-#'   read stops with class `gr_rater_email`.
+#'   its HMAC-SHA256 under the key. [hr_scores()] hashes a rater id as
+#'   written and does not change its case, so scores you read from a CSV get
+#'   the same ids under the same key only when the CSV holds the emails in
+#'   lower case. Without a key the read stops with class `gr_rater_email`.
 #' - `value` comes from the entries of `result` whose `from_name` is
 #'   `from_name`. For a `choices` tag it is the one entry of
 #'   `value$choices`; more than one choice, or none, is a problem. For a

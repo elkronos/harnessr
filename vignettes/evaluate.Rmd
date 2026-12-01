@@ -1190,8 +1190,10 @@ ls_scores
 ```
 
 The second rater is named by email, so the read needs `rater_key`; without
-it, it stops with class `gr_rater_email`. The email is replaced by its HMAC
-and kept nowhere, and with a key every rater id is replaced. Predictions are
+it, it stops with class `gr_rater_email`. The email is put in lower case,
+replaced by its HMAC and kept nowhere, and with a key every rater id is
+replaced. `hr_scores()` keeps the case of an id, so a CSV of scores gets the
+same ids under the same key only when its emails are in lower case. Predictions are
 model guesses, so the reader never reads them, and the task's `data` is
 dropped. `source_sha256` is the SHA-256 of the file's bytes.
 
