@@ -199,7 +199,7 @@ outputs$reference <- unlist(ref$labels)[match(outputs$item, ref$ids)]
 r <- hr_rubric("Does the response name the reference's city?")
 path <- file.path(tempdir(), "capitals.csv")
 sheet <- gr_review_sheet(queue, outputs, path, rubric = r, reviewers = c("r01", "r02"))
-#> Wrote 8 row(s) for 2 reviewer(s) to '/tmp/RtmpSNc1aI/capitals_r01.csv', '/tmp/RtmpSNc1aI/capitals_r02.csv', with instructions in '/tmp/RtmpSNc1aI/capitals_instructions.txt' and the assignment in '/tmp/RtmpSNc1aI/capitals_assignment.csv'. Keep the assignment from the reviewers, and read the filled sheets back with gr_read_labels(assignment = ).
+#> Wrote 8 row(s) for 2 reviewer(s) to '/tmp/RtmpylS6AG/capitals_r01.csv', '/tmp/RtmpylS6AG/capitals_r02.csv', with instructions in '/tmp/RtmpylS6AG/capitals_instructions.txt' and the assignment in '/tmp/RtmpylS6AG/capitals_assignment.csv'. Keep the assignment from the reviewers, and read the filled sheets back with gr_read_labels(assignment = ).
 names(sheet)
 #> [1] "item_id"       "reviewer"      "question"      "candidate"    
 #> [5] "reference"     "rubric_id"     "rubric_sha256" "verdict"      
@@ -209,11 +209,11 @@ basename(attr(sheet, "paths"))
 #> [3] "capitals_instructions.txt" "capitals_assignment.csv"  
 head(attr(sheet, "assignment")[, c("item_id", "reviewer", "arm", "double_labelled")])
 #>          item_id reviewer arm double_labelled
-#> 1 rve5ccd44082ef      r01 ask            TRUE
-#> 2 rv76fafb1293fb      r01 ask           FALSE
-#> 3 rv4fcec5223da1      r01 ask           FALSE
-#> 4 rvbf85b132ee0e      r01 ask            TRUE
-#> 5 rvb5bef31b439a      r01 ask           FALSE
-#> 6 rv7d5896ab057d      r02 ask           FALSE
+#> 1 rv69153fc37d6f      r01 ask            TRUE
+#> 2 rvc5d0b58baa09      r01 ask           FALSE
+#> 3 rvaa81a1d787be      r01 ask           FALSE
+#> 4 rve57ce0ad3f95      r01 ask            TRUE
+#> 5 rv72141da077f6      r01 ask           FALSE
+#> 6 rvd0ad6e2c9622      r02 ask           FALSE
 unlink(attr(sheet, "paths"))
 ```

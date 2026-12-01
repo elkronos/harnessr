@@ -955,11 +955,13 @@ button says so.
 shiny::runApp(system.file("shiny", package = "harnessr"))
 ```
 
-`GPTREAD_DOC_ROOTS` sets which folders the app can read. Separate
+`HARNESSR_DOC_ROOTS` sets which folders the app can read. Separate
 folders with the platform’s path separator: a colon, or a semicolon on
 Windows. Unset, it defaults to `~/Documents`, falling back to your
 entire home directory, so set it before you expose the app to anyone
-else.
+else. The app no longer reads the old name, `GPTREAD_DOC_ROOTS`. If only
+the old name is set, the app prints a one-line notice naming the new one
+and uses the default folder.
 
 The app opens only the PDF, Word, text, Markdown, HTML and image files
 under those folders, never hidden files or hidden folders. It does not
@@ -971,6 +973,17 @@ instead
 ([`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)).
 A blank cost cap leaves `hr_options("max_cost_usd")` in force; it does
 not lift the limit.
+
+The Trace tab shows the trace of the latest run in three tables, from
+[`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
+[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
+and
+[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md).
+“Download report” saves the page
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+writes, which leaves out prompts and replies; “Download trace JSON”
+saves the whole trace. When the trace cannot be read, or a helper fails,
+the app shows the error where the result would be.
 
 ## Your own segmenter
 

@@ -1019,11 +1019,14 @@ document before you spend anything on reading. For a segmenter that
 calls a model, the button says so.</p>
 <div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">shiny</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/runApp.html" class="external-link">runApp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"shiny"</span>, package <span class="op">=</span> <span class="st">"harnessr"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><code>GPTREAD_DOC_ROOTS</code> sets which folders the app can read.
+<p><code>HARNESSR_DOC_ROOTS</code> sets which folders the app can read.
 Separate folders with the platform’s path separator: a colon, or a
 semicolon on Windows. Unset, it defaults to <code>~/Documents</code>,
 falling back to your entire home directory, so set it before you expose
-the app to anyone else.</p>
+the app to anyone else. The app no longer reads the old name,
+<code>GPTREAD_DOC_ROOTS</code>. If only the old name is set, the app
+prints a one-line notice naming the new one and uses the default
+folder.</p>
 <p>The app opens only the PDF, Word, text, Markdown, HTML and image
 files under those folders, never hidden files or hidden folders. It does
 not offer <code>extract</code> or <code>screen</code>, since they read
@@ -1031,6 +1034,13 @@ against a protocol. Use <code><a href="../reference/gr_extract.html">gr_extract(
 <code><a href="../reference/gr_screen.html">gr_screen()</a></code> instead (<code><a href="../articles/review.html">vignette("review")</a></code>). A
 blank cost cap leaves <code>hr_options("max_cost_usd")</code> in force;
 it does not lift the limit.</p>
+<p>The Trace tab shows the trace of the latest run in three tables, from
+<code><a href="../reference/hr_trace_summary.html">hr_trace_summary()</a></code>, <code><a href="../reference/hr_trace_cost.html">hr_trace_cost()</a></code> and
+<code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code>. “Download report” saves the page
+<code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code> writes, which leaves out prompts and
+replies; “Download trace JSON” saves the whole trace. When the trace
+cannot be read, or a helper fails, the app shows the error where the
+result would be.</p>
 </div>
 <div class="section level2">
 <h2 id="your-own-segmenter">Your own segmenter<a class="anchor" aria-label="anchor" href="#your-own-segmenter"></a>
