@@ -151,10 +151,11 @@ command_expect_pass <- function(x, p, params) {
 #'   \item{`failures`}{A data frame with the columns `test`, `location` and
 #'     `message`, one row per failure or error header testthat printed on
 #'     stdout, such as `Failure ('test-sum.R:2:3'): adds up`, with the first
-#'     line after the header as the message. The parse is pinned to the
-#'     default, `"progress"` and `"check"` reporters; the `"summary"`
-#'     reporter's numbered headers, any other format and `parse = "exit"`
-#'     give zero rows.}
+#'     line after the header as the message. The parse reads the headers
+#'     the default, `"progress"` and `"check"` reporters print. Another
+#'     format gives zero rows unless it prints the same headers, as the
+#'     `"stop"` reporter does; the `"summary"` reporter's numbered headers
+#'     and `parse = "exit"` give zero rows.}
 #'   \item{`fingerprint`}{A hash of the status, the counts and the failing
 #'     tests' names under `"testthat"`, or of the status and the exit code
 #'     under `"exit"`. Timings and temporary paths in the output do not
@@ -663,9 +664,10 @@ command_testthat_counts <- function(text) {
 #' headers: the default and check reporters between rules of U+2500 (box
 #' drawing), or of hyphens without UTF-8, and the progress reporter bare. The
 #' progress reporter prints each failure twice, so when the output has a
-#' "Failed tests" heading only the headers after the last one are read. Any
-#' other format, such as the summary reporter's numbered headers, gives zero
-#' rows. The headers are text on stdout, so the program can print false ones.
+#' "Failed tests" heading only the headers after the last one are read. The
+#' stop reporter prints the same headers and parses to the same rows. Another
+#' format, such as the summary reporter's numbered headers, gives zero rows.
+#' The headers are text on stdout, so the program can print false ones.
 #' @noRd
 command_testthat_failures <- function(text) {
   if (!is.character(text) || length(text) != 1L || is.na(text) || !nzchar(text)) {

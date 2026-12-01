@@ -1,0 +1,14 @@
+── Failure ('test-sum.R:2:3'): adds up ─────────────────────────────────────────
+1 + 1 (`actual`) not equal to 3 (`expected`).
+
+  `actual`: 2
+`expected`: 3
+
+── Error ('test-sum.R:5:3'): stops ─────────────────────────────────────────────
+Error in `eval(code, test_env)`: no sum here
+second line
+
+Test passed 🥳
+── Skip ('test-sum.R:11:3'): skips ─────────────────────────────────────────────
+Reason: not today
+

@@ -389,6 +389,15 @@ test_that("failure headers of the default, progress and check reporters parse to
   }
 })
 
+test_that("the stop reporter prints the same headers and parses to the same rows", {
+  got <- harnessr:::command_testthat_failures(command_fixture("stop"))
+  expect_identical(got$test, c("adds up", "stops"))
+  expect_identical(got$location, c("test-sum.R:2:3", "test-sum.R:5:3"))
+  expect_identical(got$message[1], "1 + 1 (`actual`) not equal to 3 (`expected`).")
+  # It prints no summary line, so a step reads no counts from it.
+  expect_null(harnessr:::command_testthat_counts(command_fixture("stop")))
+})
+
 test_that("the summary reporter and other formats give zero failure rows", {
   none <- data.frame(test = character(0), location = character(0), message = character(0),
                      stringsAsFactors = FALSE)

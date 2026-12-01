@@ -114,10 +114,11 @@ the status and the output it holds:
 \item{\code{failures}}{A data frame with the columns \code{test}, \code{location} and
 \code{message}, one row per failure or error header testthat printed on
 stdout, such as \verb{Failure ('test-sum.R:2:3'): adds up}, with the first
-line after the header as the message. The parse is pinned to the
-default, \code{"progress"} and \code{"check"} reporters; the \code{"summary"}
-reporter's numbered headers, any other format and \code{parse = "exit"}
-give zero rows.}
+line after the header as the message. The parse reads the headers
+the default, \code{"progress"} and \code{"check"} reporters print. Another
+format gives zero rows unless it prints the same headers, as the
+\code{"stop"} reporter does; the \code{"summary"} reporter's numbered headers
+and \code{parse = "exit"} give zero rows.}
 \item{\code{fingerprint}}{A hash of the status, the counts and the failing
 tests' names under \code{"testthat"}, or of the status and the exit code
 under \code{"exit"}. Timings and temporary paths in the output do not

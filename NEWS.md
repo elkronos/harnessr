@@ -432,9 +432,10 @@
 * **A command step's result gains `failures`, `fingerprint` and
   `stderr_hash`.** `failures` is a data frame with the columns `test`,
   `location` and `message`, one row per testthat failure or error header the
-  run printed on stdout, with the first line of the message. The parse is
-  pinned to the default, `"progress"` and `"check"` reporters; the
-  `"summary"` reporter, any other format and `parse = "exit"` give zero rows.
+  run printed on stdout, with the first line of the message. The parse reads
+  the headers the default, `"progress"` and `"check"` reporters print. Other
+  formats give zero rows unless they print the same headers, as the `"stop"`
+  reporter does; the `"summary"` reporter and `parse = "exit"` give zero rows.
   The headers come from stdout, so the program can print false ones.
   `fingerprint` is a hash of the status, the counts and the failing tests'
   names under `"testthat"`, or of the status and the exit code under
