@@ -412,6 +412,7 @@ th_sections <- function(path) {
 }
 
 test_that("a 2-arm, 2-draw benchmark gives four runs grouped by arm", {
+  skip_if_not_installed("xml2")
   bench <- th_two_arm_bench()
   expect_identical(nrow(bench), 4L)
   f <- hr_trace_html(bench, path = withr::local_tempfile(fileext = ".html"))
@@ -438,6 +439,7 @@ test_that("a 2-arm, 2-draw benchmark gives four runs grouped by arm", {
 })
 
 test_that("an hr_bench_read() result is read through its runs' traces", {
+  skip_if_not_installed("xml2")
   bench <- th_two_arm_bench()
   src <- withr::local_tempfile(fileext = ".json")
   hr_bench_save(bench, src)
@@ -453,6 +455,7 @@ test_that("an hr_bench_read() result is read through its runs' traces", {
 })
 
 test_that("a parsed trace is one trace; two traces, paths or a list of them are two", {
+  skip_if_not_installed("xml2")
   cl <- hr_mock_client(function(m, p) "x")
   a <- hr_trace(meta = list(recipe = "arm a")); hr_call(cl, "a", trace = a)
   b <- hr_trace(); hr_call(cl, "b", trace = b)
@@ -532,6 +535,7 @@ test_that("under text = \"none\" a withheld value cut by the 200-character event
 })
 
 test_that("text = \"none\" holds no prompt, reply or detail in a report of several traces", {
+  skip_if_not_installed("xml2")
   local_registries()
   cl <- hr_mock_client(function(m, p) "REPLYMARK says 4.")
   a <- hr_trace(owner = "ACTORMARK Owner")
@@ -588,6 +592,7 @@ th_table <- function(path, caption) {
 }
 
 test_that("an earlier request shows the turns it masked, after a restart cleared them", {
+  skip_if_not_installed("xml2")
   conv <- th_masked_conversation()
   # The conversation now holds no mask: the restart cleared it.
   expect_false(any(as.data.frame(conv)$masked))
@@ -623,6 +628,7 @@ test_that("an earlier request shows the turns it masked, after a restart cleared
 })
 
 test_that("\"in the last request\" is the sent column of as.data.frame(conv)", {
+  skip_if_not_installed("xml2")
   conv <- th_masked_conversation()
   hr_add_turn(conv, "A note not sent yet.")
   f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
@@ -639,6 +645,7 @@ test_that("\"in the last request\" is the sent column of as.data.frame(conv)", {
 })
 
 test_that("the ledger shows all four statuses in words", {
+  skip_if_not_installed("xml2")
   conv <- hr_conversation(th_echo(), ledger = TRUE)
   hr_say(conv, "Report every figure in euros.")
   hr_say(conv, "Which baseline year?")
@@ -669,6 +676,7 @@ test_that("the ledger shows all four statuses in words", {
 })
 
 test_that("a conversation with no ledger gives no ledger table and no error", {
+  skip_if_not_installed("xml2")
   conv <- th_masked_conversation()
   expect_null(conv$ledger)
   f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
@@ -704,6 +712,7 @@ test_that("the report makes no model call", {
 })
 
 test_that("text = \"none\" leaves out every turn's text; the page checks pass with a conversation", {
+  skip_if_not_installed("xml2")
   local_registries()
   key <- paste0("sk-", strrep("Kq7", 8))
   cl <- hr_mock_client(function(m, p) "REPLYMARK noted.")
@@ -732,6 +741,7 @@ test_that("text = \"none\" leaves out every turn's text; the page checks pass wi
 })
 
 test_that("without conversation a trace's conversation steps are listed alone", {
+  skip_if_not_installed("xml2")
   conv <- th_masked_conversation()
   f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"))
   th_expect_safe_page(f)
@@ -749,6 +759,7 @@ test_that("without conversation a trace's conversation steps are listed alone", 
 })
 
 test_that("in a report of several traces the conversation sits with its own trace", {
+  skip_if_not_installed("xml2")
   conv <- th_masked_conversation()
   cl <- hr_mock_client(function(m, p) "x")
   other <- hr_trace()
