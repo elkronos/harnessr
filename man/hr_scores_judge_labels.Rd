@@ -22,7 +22,9 @@ list, \code{judge} is each result's \code{value}, \code{consistent} is \code{TRU
 built from \code{scores}, such as one with an adjudication.}
 
 \item{judge_config}{The \code{\link[=hr_judge_config]{hr_judge_config()}} the verdicts were made under.
-Rows whose \code{config_hash} is missing get its hash.}
+Required: a verdict carries its configuration's \code{config_hash} but not
+its \code{rubric_sha256}, so the rubric check needs the configuration
+itself. Rows whose \code{config_hash} is missing get its hash.}
 }
 \value{
 A data frame with one row per item of \code{judged}, in its order, and

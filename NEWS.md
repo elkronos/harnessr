@@ -444,9 +444,13 @@
 * **`hr_scores_judge_labels()` builds the table `hr_judge_validate()`
   takes.** It pairs each judged item's verdict with the consensus of the
   people's scores, from a data frame of verdicts or a list of `hr_judge()`
-  results. With a rubric configuration the scores must carry its
-  `rubric_sha256`, else the call stops with `hr_scores_rubric_mismatch`.
-  With a string rubric the scores are accepted and a message of class
+  results. It takes a required `judge_config`, the `hr_judge_config()` the
+  verdicts were made under, beyond the planned
+  `hr_scores_judge_labels(scores, judged, consensus)`: a verdict carries
+  its configuration's `config_hash` but not its `rubric_sha256`, so the
+  rubric check needs the configuration. With a rubric configuration the
+  scores must carry its `rubric_sha256`, else the call stops with
+  `hr_scores_rubric_mismatch`. With a string rubric the scores are accepted and a message of class
   `hr_scores_no_rubric_check` says no rubric check was possible.
 * **A reference can be built from scores.** The consensus and the coders
   matrix list items in the same order, so

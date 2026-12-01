@@ -1066,7 +1066,9 @@ hr_scores_agreement <- function(scores, level = NULL, ...) {
 #'   `"unanimous"` or `"adjudicated"`), or an `hr_scores_consensus` table
 #'   built from `scores`, such as one with an adjudication.
 #' @param judge_config The [hr_judge_config()] the verdicts were made under.
-#'   Rows whose `config_hash` is missing get its hash.
+#'   Required: a verdict carries its configuration's `config_hash` but not
+#'   its `rubric_sha256`, so the rubric check needs the configuration
+#'   itself. Rows whose `config_hash` is missing get its hash.
 #' @return A data frame with one row per item of `judged`, in its order, and
 #'   the columns `item_id`, `judge`, `human`, `consistent` (when `judged` is
 #'   a list or has a `consistent` or `outcome` column) and `config_hash`.
