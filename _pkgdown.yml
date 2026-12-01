@@ -212,6 +212,7 @@ reference:
   - hr_judge
   - hr_judge_config
   - hr_judge_validate
+  - hr_judge_validation_save
   - hr_scorer_judge
   - hr_judge_ppi
   - hr_rubric

@@ -694,7 +694,13 @@ print.hr_judgement <- function(x, ...) {
 #' `FALSE`, with the reason in `attr(, "reason")`, when the configuration
 #' differs in any keyed part (model, mode, rubric, the package's prompt,
 #' schema, orders, aggregation, positive grade), or when the record was
-#' changed after it was made.
+#' changed after it was made. A record read from a file with
+#' [hr_judge_validation_read()] has `origin = "file"`. `hr_judge_valid()`
+#' checks it by its `record_sha256` in place of `hash`, since JSON does not
+#' keep the R types `hash` covers, and then compares its `config_hash` with
+#' the configuration's hash in the same way. Printing a record shows its
+#' origin, its task, the start of its `labels_sha256` and the start of the
+#' `record_sha256` its file has, or would have once saved.
 #'
 #' Whether the agreement is good enough for a given use is a decision to
 #' register before labelling, for example lower bounds on kappa, sensitivity
@@ -1012,12 +1018,10 @@ validation_hash <- function(rec) {
 #' @export
 hr_judge_valid <- function(validation, judge_config) {
   no <- function(why) structure(FALSE, reason = why)
-  if (!inherits(validation, "hr_judge_validation") || is.null(validation$hash)) {
-    return(no("no validation record from hr_judge_validate()"))
-  }
-  if (!identical(validation_hash(validation), validation$hash)) {
-    return(no("the validation record was changed after it was made"))
-  }
+  # A session record is checked by its hash, a record read from a file by its
+  # record_sha256: JSON does not keep the R types the hash covers.
+  intact <- validation_intact(validation)
+  if (!isTRUE(intact)) return(no(intact))
   if (!inherits(judge_config, "hr_judge_config") ||
       !identical(judge_config_hash(judge_config), judge_config$hash)) {
     return(no("`judge_config` is not an unchanged hr_judge_config()"))
@@ -1026,9 +1030,15 @@ hr_judge_valid <- function(validation, judge_config) {
     now <- unclass(judge_config)[judge_key_parts(judge_config)]
     then <- validation$config
     parts <- union(names(now), names(then))
-    diff <- parts[!vapply(parts, function(p) {
-      identical(hr_hash(now[[p]]), hr_hash(then[[p]]))
-    }, logical(1))]
+    from_file <- identical(validation$origin, "file")
+    same <- function(a, b) {
+      if (!from_file) return(identical(hr_hash(a), hr_hash(b)))
+      as_text <- function(v) {
+        tryCatch(canonical_json(validation_plain(v)), error = function(e) NA_character_)
+      }
+      identical(as_text(a), as_text(b))
+    }
+    diff <- parts[!vapply(parts, function(p) same(now[[p]], then[[p]]), logical(1))]
     return(no(sprintf("the judge configuration changed since validation (%s)",
                       if (length(diff)) paste(diff, collapse = ", ") else "hash")))
   }
@@ -1041,6 +1051,13 @@ print.hr_judge_validation <- function(x, ...) {
   f <- function(r) sprintf("%.3f [%.3f, %.3f]", r$estimate, r$lower, r$upper)
   cat(sprintf("<hr_judge_validation> config %s (%s, %s)\n", substr(x$config_hash, 1, 12),
               x$config$mode, x$config$model))
+  origin <- x$origin %||% "session"
+  sha <- x$record_sha256 %||% tryCatch(validation_record_sha256(x), error = function(e) NULL)
+  cat(sprintf("  origin: %s, record_sha256 %s\n", origin,
+              if (is.null(sha)) "none" else substr(sha, 1, 12)))
+  cat(sprintf("  task: %s, labels_sha256 %s\n",
+              if (is.null(x$task)) "not given" else rubric_show(x$task, "    "),
+              if (is.null(x$labels_sha256)) "not recorded" else substr(x$labels_sha256, 1, 12)))
   cat(sprintf("  items: %d labelled (%d positive, %d negative), %d unresolved, %d dropped\n",
               x$n, x$n_pos, x$n_neg, x$n_unresolved, x$n_dropped))
   cat(sprintf("  kappa:       %s\n", f(x$kappa)))

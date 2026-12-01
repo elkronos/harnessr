@@ -130,7 +130,13 @@ The record is keyed by the configuration's hash. \code{hr_judge_valid()} is
 \code{FALSE}, with the reason in \code{attr(, "reason")}, when the configuration
 differs in any keyed part (model, mode, rubric, the package's prompt,
 schema, orders, aggregation, positive grade), or when the record was
-changed after it was made.
+changed after it was made. A record read from a file with
+\code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}} has \code{origin = "file"}. \code{hr_judge_valid()}
+checks it by its \code{record_sha256} in place of \code{hash}, since JSON does not
+keep the R types \code{hash} covers, and then compares its \code{config_hash} with
+the configuration's hash in the same way. Printing a record shows its
+origin, its task, the start of its \code{labels_sha256} and the start of the
+\code{record_sha256} its file has, or would have once saved.
 
 Whether the agreement is good enough for a given use is a decision to
 register before labelling, for example lower bounds on kappa, sensitivity
@@ -180,6 +186,7 @@ Other judges:
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},
+\code{\link{hr_judge_validation_save}()},
 \code{\link{hr_rubric}()},
 \code{\link{hr_rubric_save}()},
 \code{\link{hr_scorer_judge}()}

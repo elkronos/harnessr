@@ -68,3 +68,190 @@ test_that("a new record stores how it was made and keeps the hash it had before"
   expect_error(hr_judge_validate(cfg, vf_labels(), task = c("a", "b")),
                class = "gr_bad_setting")
 })
+
+# A record written to a temporary file and read back.
+vf_round_trip <- function(v) {
+  path <- withr::local_tempfile(fileext = ".json", .local_envir = parent.frame())
+  hr_judge_validation_save(v, path)
+  list(path = path, back = hr_judge_validation_read(path),
+       text = rawToChar(readBin(path, "raw", 1e7)))
+}
+
+test_that("a record round trips through its file with record_sha256 kept", {
+  cfg <- vf_config()
+  v <- hr_judge_validate(cfg, vf_labels(), B = 200, seed = 7, task = "revenue")
+  rt <- vf_round_trip(v)
+  back <- rt$back
+  expect_s3_class(back, "hr_judge_validation")
+  expect_identical(back$origin, "file")
+  expect_match(back$record_sha256, "^[0-9a-f]{64}$")
+  # The file holds the canonical text and a final newline, and the stored
+  # SHA-256 covers everything but itself and `harnessr`.
+  expect_identical(rt$text, paste0(unclass(as_json(v, pretty = FALSE)), "\n"))
+  obj <- jsonlite::parse_json(rt$text)
+  expect_identical(obj$format, "harnessr-judge-validation")
+  expect_identical(obj$hr_schema_version, 1L)
+  expect_identical(obj$hash, v$hash)
+  expect_identical(obj$config_hash, v$config_hash)
+  expect_identical(obj$agreement$n, 120L)
+  expect_equal(obj$agreement$kappa, 0.7)
+  expect_equal(c(obj$agreement$lower, obj$agreement$upper),
+               c(v$kappa$lower, v$kappa$upper))
+  body <- obj[setdiff(names(obj), c("record_sha256", "harnessr"))]
+  expect_identical(digest::digest(harnessr:::canonical_json(body), algo = "sha256",
+                                  serialize = FALSE), obj$record_sha256)
+  # Saved again, the record read back gives the same bytes and SHA-256.
+  again <- vf_round_trip(back)
+  expect_identical(again$text, rt$text)
+  expect_identical(again$back$record_sha256, back$record_sha256)
+  # The figures, counts and settings come back as they were.
+  for (f in c("config_hash", "hash", "validated_at", "n", "n_pos", "n_neg", "n_unresolved",
+              "n_dropped", "B", "n_pos_min", "n_neg_min", "positive", "labels_sha256",
+              "task")) {
+    expect_identical(back[[f]], v[[f]], info = f)
+  }
+  expect_equal(back$seed, 7)
+  expect_equal(back$kappa, v$kappa)
+  expect_equal(back$sensitivity, v$sensitivity)
+  expect_equal(back$swap_inconsistency, v$swap_inconsistency)
+  expect_identical(back$config$model, "mock-model")
+  # And the record holds for the configuration before and after the trip.
+  expect_true(hr_judge_valid(v, cfg))
+  expect_true(hr_judge_valid(back, cfg))
+  out <- capture.output(print(back))
+  expect_true(any(grepl(paste("origin: file, record_sha256", substr(back$record_sha256, 1, 12)),
+                        out, fixed = TRUE)))
+  expect_true(any(grepl(paste("task: revenue, labels_sha256", substr(v$labels_sha256, 1, 12)),
+                        out, fixed = TRUE)))
+  session <- capture.output(print(v))
+  expect_true(any(grepl(paste("origin: session, record_sha256",
+                              substr(back$record_sha256, 1, 12)), session, fixed = TRUE)))
+  # The same JSON as text reads alike.
+  expect_identical(hr_judge_validation_read(rt$text)$record_sha256, back$record_sha256)
+})
+
+test_that("a custom schema with integers, nested enums and fractions round trips", {
+  schema <- list(type = "object",
+                 properties = list(
+                   verdict = list(type = "string", enum = c("good", "fair", "poor")),
+                   score = list(type = "integer", minimum = 1L, maximum = 10L),
+                   weight = list(type = "number", multipleOf = 0.25, default = 1 / 3),
+                   detail = list(type = "object", properties = list(
+                     kind = list(type = "string", enum = list("a", "b")),
+                     level = list(type = "integer", enum = c(1L, 2L, 3L))))),
+                 required = c("verdict", "score"))
+  cfg <- hr_judge_config("mock-model", "Grade the response.", mode = "grade",
+                         schema = schema, positive = "good")
+  h <- rep(c("good", "fair", "poor"), c(60, 30, 30))
+  j <- h
+  j[c(1, 2, 61, 91)] <- c("fair", "poor", "good", "good")
+  v <- hr_judge_validate(cfg, data.frame(judge = j, human = h), B = 50, seed = 2)
+  expect_identical(v$positive, "good")
+  rt <- vf_round_trip(v)
+  expect_identical(rt$back$record_sha256, vf_round_trip(rt$back)$back$record_sha256)
+  expect_identical(vf_round_trip(rt$back)$text, rt$text)
+  expect_match(rt$text, '"default":0.3333333333333333', fixed = TRUE)
+  expect_match(rt$text, '"maximum":10,', fixed = TRUE)
+  expect_match(rt$text, '"enum":[1,2,3]', fixed = TRUE)
+  expect_true(hr_judge_valid(v, cfg))
+  expect_true(hr_judge_valid(rt$back, cfg))
+  # A rubric object's pass levels stay an array, at length one too.
+  r <- hr_rubric("Is it right?", anchors = c(pass = "Right.", fail = "Wrong."))
+  rc <- hr_judge_config("mock-model", r, mode = "grade")
+  vr <- hr_judge_validate(rc, data.frame(judge = j == "good", human = h == "good"), B = 0)
+  rrt <- vf_round_trip(vr)
+  expect_match(rrt$text, '"pass_levels":["pass"]', fixed = TRUE)
+  expect_identical(rrt$back$config$pass_levels, "pass")
+  expect_true(hr_judge_valid(rrt$back, rc))
+})
+
+test_that("a changed number or field is refused when read and voids a record in memory", {
+  cfg <- vf_config()
+  v <- hr_judge_validate(cfg, vf_labels(), B = 0)
+  rt <- vf_round_trip(v)
+  expect_match(rt$text, '"n_pos":60', fixed = TRUE)
+  tampered <- sub('"n_pos":60', '"n_pos":61', rt$text, fixed = TRUE)
+  err <- expect_error(hr_judge_validation_read(tampered),
+                      class = "hr_judge_validation_hash_mismatch")
+  expect_s3_class(err, "hr_file_corrupt")
+  expect_s3_class(err, "hr_file_error")
+  path <- withr::local_tempfile(fileext = ".json")
+  writeLines(tampered, path, useBytes = TRUE)
+  expect_error(hr_judge_validation_read(path), class = "hr_judge_validation_hash_mismatch")
+  # A record read back and then edited is no longer valid, and is not saved.
+  back <- rt$back
+  back$sensitivity$estimate <- 0.99
+  ok <- hr_judge_valid(back, cfg)
+  expect_false(ok)
+  expect_match(attr(ok, "reason"), "changed after it was read")
+  expect_error(hr_judge_validation_save(back, path), class = "hr_judge_validation_hash_mismatch")
+  expect_error(as_json(back), class = "hr_judge_validation_hash_mismatch")
+  edited <- v
+  edited$n <- 121L
+  expect_error(hr_judge_validation_save(edited, path), class = "hr_judge_validation_hash_mismatch")
+})
+
+test_that("a record for one model is not valid for another", {
+  cfg_a <- vf_config("model-a")
+  cfg_b <- vf_config("model-b")
+  v <- hr_judge_validate(cfg_a, vf_labels(), B = 0)
+  back <- vf_round_trip(v)$back
+  expect_true(hr_judge_valid(back, cfg_a))
+  for (rec in list(v, back)) {
+    ok <- hr_judge_valid(rec, cfg_b)
+    expect_false(ok)
+    expect_match(attr(ok, "reason"), "model")
+  }
+  # Editing the stored config_hash to model B's is caught by record_sha256.
+  bent <- back
+  bent$config_hash <- cfg_b$hash
+  expect_false(hr_judge_valid(bent, cfg_b))
+})
+
+test_that("the reader refuses unknown fields, newer versions, RDS, URLs and bad values", {
+  v <- hr_judge_validate(vf_config(), vf_labels(), B = 0)
+  rt <- vf_round_trip(v)
+  obj <- jsonlite::parse_json(rt$text)
+  rehash <- function(o) {
+    o$record_sha256 <- NULL
+    o$record_sha256 <- digest::digest(
+      harnessr:::canonical_json(o[setdiff(names(o), "harnessr")]),
+      algo = "sha256", serialize = FALSE)
+    harnessr:::canonical_json(o)
+  }
+  odd <- obj
+  odd$verified_by <- "someone"
+  expect_error(hr_judge_validation_read(rehash(odd)), class = "hr_file_unknown_field")
+  nested <- obj
+  nested$kappa$note <- "x"
+  expect_error(hr_judge_validation_read(rehash(nested)), class = "hr_file_unknown_field")
+  # Under `extra`, fields of your own are kept and written back.
+  own <- obj
+  own$extra <- list(verified_by = "someone", round = 2L)
+  kept <- hr_judge_validation_read(rehash(own))
+  expect_identical(kept$extra, list(round = 2L, verified_by = "someone"))
+  expect_identical(paste0(unclass(as_json(kept, pretty = FALSE))), rehash(own))
+  expect_true(hr_judge_valid(kept, vf_config()))
+  newer <- obj
+  newer$hr_schema_version <- 2L
+  expect_error(hr_judge_validation_read(rehash(newer)), class = "hr_file_newer")
+  other <- obj
+  other$format <- "harnessr-rubric"
+  expect_error(hr_judge_validation_read(rehash(other)), class = "hr_file_wrong_format")
+  gone <- obj
+  gone$hash <- NULL
+  expect_error(hr_judge_validation_read(rehash(gone)), class = "hr_file_invalid")
+  typed <- obj
+  typed$n_pos <- "60"
+  expect_error(hr_judge_validation_read(rehash(typed)), class = "hr_file_invalid")
+  noshape <- obj
+  noshape$kappa$upper <- NULL
+  expect_error(hr_judge_validation_read(rehash(noshape)), class = "hr_file_invalid")
+  rds <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(v, rds)
+  expect_error(hr_judge_validation_read(rds), class = "hr_file_rds")
+  expect_error(hr_judge_validation_read("https://example.org/record.json"), class = "hr_file_url")
+  expect_error(hr_judge_validation_read(v), class = "hr_file_not_plain")
+  expect_error(hr_judge_validation_save(v, NA_character_), class = "gr_bad_setting")
+  expect_error(hr_judge_validation_save(list(), tempfile()), class = "gr_bad_setting")
+})
