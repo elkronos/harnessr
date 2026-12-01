@@ -1411,7 +1411,9 @@ The 40 double-labelled runs go to one fixed pair, the first two reviewers,
 and the other 120 are dealt out so that each is graded once and the work is
 about even. Nothing on a sheet marks a shared run. The assignment file says
 who grades what and which run each row is; it unblinds the sheets, so keep
-it from the reviewers. A queue with double-labelled runs and one reviewer
+it from the reviewers. Send each reviewer their own sheet,
+`sums_<id>.csv`, and the shared `sums_instructions.txt`, which gives the
+levels, the anchors and the rubric's `rubric_sha256`. A queue with double-labelled runs and one reviewer
 stops with class `gr_review_overlap`.
 
 ```{r}

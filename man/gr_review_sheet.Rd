@@ -46,7 +46,9 @@ file order, invisibly. Attributes: \code{label_kind} (\code{"judge"}), \code{pat
 \description{
 Writes the outputs an \code{\link[=hr_review_sample]{hr_review_sample()}} chose as judge sheets for
 people to grade, one CSV per reviewer, with an instructions file and an
-assignment file beside them. Read the filled sheets back with
+assignment file beside them. Send each reviewer their own sheet and the
+instructions file, and keep the assignment file from them, since it
+unblinds the sheets. Read the filled sheets back with
 \code{gr_read_labels(files, "judge", rubric = , assignment = )}, then turn them
 into scores with \code{\link[=gr_labels_scores]{gr_labels_scores()}}.
 }

@@ -25,7 +25,9 @@
 #'
 #' Writes the outputs an [hr_review_sample()] chose as judge sheets for
 #' people to grade, one CSV per reviewer, with an instructions file and an
-#' assignment file beside them. Read the filled sheets back with
+#' assignment file beside them. Send each reviewer their own sheet and the
+#' instructions file, and keep the assignment file from them, since it
+#' unblinds the sheets. Read the filled sheets back with
 #' `gr_read_labels(files, "judge", rubric = , assignment = )`, then turn them
 #' into scores with [gr_labels_scores()].
 #'
