@@ -43,6 +43,7 @@ removed or gains or loses its last caller.
 | `hr_reference()` | `gr_qa_reference()` | test-core-bench.R, test-core-bench-report.R |
 | `hr_schema()` | the read, segment and ingest schemas | test-core-schema.R, test-settings.R |
 | `hr_scorer()` | `gr_scorer_answer()` | test-core-bench.R |
+| `hr_scores()` | `gr_read_label_studio()` | test-core-scores.R, test-label-studio.R |
 | `hr_signal()` | `read_ensemble()`, `read_iterative()`, `read_preview()` | test-core-signals.R |
 | `hr_step()` | `gr_step()`, `gr_step_retrieve()` | test-compose.R, test-reading-options.R |
 | `hr_tokenizer()` | `gr_segment()` | test-core.R, test-parallel.R and 1 more |
@@ -134,7 +135,6 @@ they are core. Each has tests of its own.
 | `hr_rubric_save()` | test-core-rubric.R | Writes a rubric as a canonical JSON file another language can check. |
 | `hr_scorer_exact()` | test-core-bench.R, test-core-judge.R | A scoring rule for exact matches, for any outputs. |
 | `hr_scorer_judge()` | test-core-judge.R, test-judge-rubric.R | Scores benchmark runs with a validated judge. |
-| `hr_scores()` | test-core-scores.R | Checks any human scores, one row per item and rater, against a scale, with rater ids replaced under a key when asked. |
 | `hr_scores_agreement()` | test-core-scores-views.R | Krippendorff's alpha between the raters of any scores, through `hr_agreement()`. |
 | `hr_scores_coders()` | test-core-scores-views.R | Spreads any scores into the items by raters matrix the agreement, alternative annotator and reference functions take. |
 | `hr_scores_consensus()` | test-core-scores-views.R | One value per item from several raters on any scale; ties and unsettled disagreements stay `NA` and are counted. |
