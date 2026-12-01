@@ -25,7 +25,14 @@ answers, and the model's answers must be scored against them to make the
 ## Usage
 
 ``` r
-gr_read_labels(path, kind, items = NULL, fields = NULL)
+gr_read_labels(
+  path,
+  kind,
+  items = NULL,
+  fields = NULL,
+  rubric = NULL,
+  levels = NULL
+)
 ```
 
 ## Arguments
@@ -56,6 +63,19 @@ gr_read_labels(path, kind, items = NULL, fields = NULL)
   A schema also checks each value's type. `NULL` takes every column of
   the sheet that is not an id, item, model or note column.
 
+- rubric:
+
+  For `kind = "judge"`: `NULL`, or the
+  [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+  the sheet was written with. Its levels are the verdicts allowed; see
+  "What is checked".
+
+- levels:
+
+  For `kind = "judge"` without a rubric: `NULL`, or the verdicts
+  allowed, two or more distinct strings (whole numbers are taken as
+  strings). `NULL` for both keeps pass or fail.
+
 ## Value
 
 A data frame with one row per sheet row: `item_id`, `reviewer` when
@@ -73,8 +93,18 @@ was written with `blind = FALSE`; only then is it ready for
 [`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md).
 Its `score` comes from `items` when they are given, else from the
 sheet's `model_score` (yes and no, or `TRUE` and `FALSE`, read as 1 and
-0; left out when a value is not a number). Attributes `label_kind` and
-`unlabelled` (the number of rows not yet labelled) are set.
+0; left out when a value is not a number). Attributes: `label_kind`;
+`unlabelled`, the number of rows not yet labelled; and `sources`, a data
+frame with one row per file read: `path` as given, `sha256` (the SHA-256
+of the file's bytes, as `sha256sum` prints it) and `read_utc` (when it
+was read, UTC, as text such as `"2026-12-01T10:00:00Z"`). A sheet given
+as a data frame has one row there, with `path` and `sha256` `NA`.
+`source_rows` gives each row's file, as a row number of `sources`, named
+by the row's reviewer and item id. With `rubric`, the `rubric` attribute
+holds it, and with `rubric` or `levels`, the `levels` attribute holds
+the verdicts allowed.
+[`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md)
+reads both.
 
 ## What is checked
 
@@ -85,6 +115,14 @@ sheet's `model_score` (yes and no, or `TRUE` and `FALSE`, read as 1 and
 - Yes-or-no columns (`answerable`, `correct`) hold yes, no, y, n, true,
   false, 1 or 0, in any case. `human_decision` holds include or exclude,
   `verdict` pass or fail, and `preferred` 1, 2 or tie.
+
+- With `rubric` or `levels`, `verdict` holds one of those levels instead
+  of pass or fail. Case is ignored when no two levels differ in case
+  alone (then `"Good"` reads as `"good"`); otherwise a verdict must
+  match a level exactly. Each verdict comes back spelled as the level
+  is. With `rubric`, a sheet that has a `rubric_sha256` column, as
+  `gr_label_sheet(rubric = )` writes, must hold the rubric's hash on
+  every row, so labels made under one rubric are not read as another's.
 
 - A pairwise row's `order_key` is a key
   [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md)
@@ -110,6 +148,7 @@ labelled: it is returned with its decisions `NA`, and counted.
 ## See also
 
 [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md),
+[`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md),
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),
 [`gr_extract_agreement()`](https://elkronos.github.io/harnessr/reference/gr_extract_agreement.md),
 [`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md),
@@ -117,6 +156,7 @@ labelled: it is returned with its decisions `NA`, and counted.
 
 Other reference sets:
 [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md),
+[`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md),
 [`hr_assign_splits()`](https://elkronos.github.io/harnessr/reference/hr_assign_splits.md)
 
 ## Examples
@@ -127,7 +167,7 @@ qa <- data.frame(document = c("a.pdf", "a.pdf", "b.pdf"),
                               "When did the trial start?"))
 path <- file.path(tempdir(), "qa-read.csv")
 gr_label_sheet("qa", qa, path = path)
-#> Wrote 3 item(s) to '/tmp/RtmpR0Zp9j/qa-read.csv', with instructions in '/tmp/RtmpR0Zp9j/qa-read_instructions.txt'. Read the filled sheet back with gr_read_labels().
+#> Wrote 3 item(s) to '/tmp/RtmpTnrxck/qa-read.csv', with instructions in '/tmp/RtmpTnrxck/qa-read_instructions.txt'. Read the filled sheet back with gr_read_labels().
 
 # A person fills it in; here the filling is simulated.
 sheet <- read.csv(path, fileEncoding = "UTF-8-BOM")

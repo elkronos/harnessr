@@ -599,6 +599,8 @@ and
   : Read a filled label sheet
 - [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md)
   : Read human scores from a Label Studio JSON export
+- [`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md)
+  : Turn labels read from sheets into human scores
 
 ### Settings of the document stages
 

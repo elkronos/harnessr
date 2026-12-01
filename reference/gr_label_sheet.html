@@ -81,7 +81,8 @@ with a short instructions file beside it. Read the filled sheet back with
 <span>  path <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  blind <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  reviewers <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  fields <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  fields <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  rubric <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -114,13 +115,19 @@ writing. The instructions go to <code>&lt;name&gt;_instructions.txt</code> besid
 
 <dt id="arg-reviewers">reviewers<a class="anchor" aria-label="anchor" href="#arg-reviewers"></a></dt>
 <dd><p>How many people label each item, a whole number of at
-least 1; see "Several reviewers".</p></dd>
+least 1, or their ids as a character vector; see "Several reviewers".</p></dd>
 
 
 <dt id="arg-fields">fields<a class="anchor" aria-label="anchor" href="#arg-fields"></a></dt>
 <dd><p>For <code>kind = "extraction"</code>, the fields: names, a <code><a href="gr_fields.html">gr_fields()</a></code>
 schema or a <code><a href="gr_protocol.html">gr_protocol()</a></code>. A schema's descriptions and allowed values
 go into the instructions.</p></dd>
+
+
+<dt id="arg-rubric">rubric<a class="anchor" aria-label="anchor" href="#arg-rubric"></a></dt>
+<dd><p>For <code>kind = "judge"</code>: <code>NULL</code> for pass or fail, or an
+<code><a href="hr_rubric.html">hr_rubric()</a></code> whose levels and text the sheet uses; see "Judge sheets
+with a rubric".</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -161,7 +168,9 @@ answer, shown beside it, right).</p></dd>
 <dt><code>"judge"</code></dt>
 <dd><p>Candidates a judge scores, to validate the judge
 against. Items need <code>candidate</code>, the text being judged, and may give
-<code>question</code> or <code>criterion</code>. The person fills <code>verdict</code> (pass or fail).</p></dd>
+<code>question</code> or <code>criterion</code>. The person fills <code>verdict</code> (pass or fail).
+With <code>rubric</code>, <code>verdict</code> takes one of the rubric's levels instead; see
+"Judge sheets with a rubric".</p></dd>
 
 <dt><code>"pairwise"</code></dt>
 <dd><p>Two texts to compare, to validate a pairwise judge
@@ -204,6 +213,26 @@ has no <code>correct</code> column: the person records the reference answer, and
 model's answers are scored against it afterwards.</p>
     </div>
     <div class="section level2">
+    <h2 id="judge-sheets-with-a-rubric">Judge sheets with a rubric<a class="anchor" aria-label="anchor" href="#judge-sheets-with-a-rubric"></a></h2>
+
+
+<p><code>gr_label_sheet("judge", items, rubric = r)</code> takes the verdicts from the
+<code><a href="hr_rubric.html">hr_rubric()</a></code> <code>r</code>: the person writes one of its levels in <code>verdict</code>. The
+instructions file gives the levels, the criterion, each level's anchor,
+the levels that count as a pass and the worked examples, so the person
+grades by the text the judge reads. The sheet gains two columns, filled
+on every row: <code>rubric_id</code> (the rubric's <code>id</code>, empty when it has none) and
+<code>rubric_sha256</code>.</p>
+<p>An <code><a href="hr_rubric.html">hr_rubric()</a></code> grades a response against a reference answer, so give
+<code>items</code> a <code>reference</code> column holding it. With <code>rubric</code>, that column goes
+on the sheet beside <code>candidate</code>, on a blind sheet too, and the
+instructions tell the person to grade against it. Without the column the
+sheet has no reference to grade against. Read it back with
+<code>gr_read_labels(files, "judge", rubric = r)</code>, where <code>files</code> are the
+sheets written, the CSV files in <code>attr(sheet, "paths")</code>. It checks each
+verdict against the levels and each row's hash against <code>r</code>.</p>
+    </div>
+    <div class="section level2">
     <h2 id="several-reviewers">Several reviewers<a class="anchor" aria-label="anchor" href="#several-reviewers"></a></h2>
 
 
@@ -211,6 +240,15 @@ model's answers are scored against it afterwards.</p>
 <code>&lt;name&gt;_r1.csv</code> to <code>&lt;name&gt;_r&lt;k&gt;.csv</code>, with a <code>reviewer</code> column already
 filled, so that no reviewer sees another's decisions. <code><a href="gr_read_labels.html">gr_read_labels()</a></code>
 reads them together.</p>
+<p><code>reviewers</code> can instead be the reviewers' ids, such as
+<code>c("r01", "r02")</code>. Each gets <code>&lt;name&gt;_&lt;id&gt;.csv</code>, and the <code>reviewer</code> column
+holds the id, so the labels read back say who gave them; this holds for
+a single id too. An id becomes part of a file name, so it may hold only
+ASCII letters (a to z, A to Z), digits, <code>.</code>, <code>_</code> and <code>-</code>, must start with
+a letter or digit, and must differ from the others in more than case. An
+accented letter is refused. An id is personal data
+when it names a person: use a code, and keep the list of who is who
+elsewhere.</p>
     </div>
     <div class="section level2">
     <h2 id="how-many-items-each-set-needs">How many items each set needs<a class="anchor" aria-label="anchor" href="#how-many-items-each-set-needs"></a></h2>
@@ -263,6 +301,7 @@ Leave a decision empty only for an item not yet labelled.</p>
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="gr_read_labels.html">gr_read_labels()</a></code>, <code><a href="hr_assign_splits.html">hr_assign_splits()</a></code>, <code><a href="gr_reference.html">gr_reference()</a></code></p>
 <p>Other reference sets:
+<code><a href="gr_labels_scores.html">gr_labels_scores()</a></code>,
 <code><a href="gr_read_labels.html">gr_read_labels()</a></code>,
 <code><a href="hr_assign_splits.html">hr_assign_splits()</a></code></p></div>
     </div>
@@ -281,7 +320,7 @@ Leave a decision empty only for an item not yet labelled.</p>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"qa-labels.csv"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">gr_label_sheet</span><span class="op">(</span><span class="st">"qa"</span>, <span class="va">qa</span>, path <span class="op">=</span> <span class="va">path</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Wrote 3 item(s) to '/tmp/RtmpR0Zp9j/qa-labels.csv', with instructions in '/tmp/RtmpR0Zp9j/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Wrote 3 item(s) to '/tmp/RtmpTnrxck/qa-labels.csv', with instructions in '/tmp/RtmpTnrxck/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">"[.]csv$"</span>, <span class="st">"_instructions.txt"</span>, <span class="va">path</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  [1] "Labelling instructions: qa sheet"                                             </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  [2] ""                                                                             </span>

@@ -15,7 +15,8 @@ gr_label_sheet(
   path = NULL,
   blind = TRUE,
   reviewers = 1,
-  fields = NULL
+  fields = NULL,
+  rubric = NULL
 )
 ```
 
@@ -48,8 +49,8 @@ gr_label_sheet(
 
 - reviewers:
 
-  How many people label each item, a whole number of at least 1; see
-  "Several reviewers".
+  How many people label each item, a whole number of at least 1, or
+  their ids as a character vector; see "Several reviewers".
 
 - fields:
 
@@ -58,6 +59,13 @@ gr_label_sheet(
   schema or a
   [`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md).
   A schema's descriptions and allowed values go into the instructions.
+
+- rubric:
+
+  For `kind = "judge"`: `NULL` for pass or fail, or an
+  [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+  whose levels and text the sheet uses; see "Judge sheets with a
+  rubric".
 
 ## Value
 
@@ -102,7 +110,9 @@ holds the files written.
 
   Candidates a judge scores, to validate the judge against. Items need
   `candidate`, the text being judged, and may give `question` or
-  `criterion`. The person fills `verdict` (pass or fail).
+  `criterion`. The person fills `verdict` (pass or fail). With `rubric`,
+  `verdict` takes one of the rubric's levels instead; see "Judge sheets
+  with a rubric".
 
 - `"pairwise"`:
 
@@ -149,6 +159,28 @@ Calibration grading needs the model's answer, so a blind calibration
 sheet has no `correct` column: the person records the reference answer,
 and the model's answers are scored against it afterwards.
 
+## Judge sheets with a rubric
+
+`gr_label_sheet("judge", items, rubric = r)` takes the verdicts from the
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+`r`: the person writes one of its levels in `verdict`. The instructions
+file gives the levels, the criterion, each level's anchor, the levels
+that count as a pass and the worked examples, so the person grades by
+the text the judge reads. The sheet gains two columns, filled on every
+row: `rubric_id` (the rubric's `id`, empty when it has none) and
+`rubric_sha256`.
+
+An
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+grades a response against a reference answer, so give `items` a
+`reference` column holding it. With `rubric`, that column goes on the
+sheet beside `candidate`, on a blind sheet too, and the instructions
+tell the person to grade against it. Without the column the sheet has no
+reference to grade against. Read it back with
+`gr_read_labels(files, "judge", rubric = r)`, where `files` are the
+sheets written, the CSV files in `attr(sheet, "paths")`. It checks each
+verdict against the levels and each row's hash against `r`.
+
 ## Several reviewers
 
 With `reviewers = k` above 1, each reviewer gets a sheet of their own,
@@ -156,6 +188,15 @@ With `reviewers = k` above 1, each reviewer gets a sheet of their own,
 filled, so that no reviewer sees another's decisions.
 [`gr_read_labels()`](https://elkronos.github.io/harnessr/reference/gr_read_labels.md)
 reads them together.
+
+`reviewers` can instead be the reviewers' ids, such as
+`c("r01", "r02")`. Each gets `<name>_<id>.csv`, and the `reviewer`
+column holds the id, so the labels read back say who gave them; this
+holds for a single id too. An id becomes part of a file name, so it may
+hold only ASCII letters (a to z, A to Z), digits, `.`, `_` and `-`, must
+start with a letter or digit, and must differ from the others in more
+than case. An accented letter is refused. An id is personal data when it
+names a person: use a code, and keep the list of who is who elsewhere.
 
 ## How many items each set needs
 
@@ -219,6 +260,7 @@ labelled.
 [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md)
 
 Other reference sets:
+[`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md),
 [`gr_read_labels()`](https://elkronos.github.io/harnessr/reference/gr_read_labels.md),
 [`hr_assign_splits()`](https://elkronos.github.io/harnessr/reference/hr_assign_splits.md)
 
@@ -237,7 +279,7 @@ gr_label_sheet("qa", qa)
 
 path <- file.path(tempdir(), "qa-labels.csv")
 gr_label_sheet("qa", qa, path = path)
-#> Wrote 3 item(s) to '/tmp/RtmpR0Zp9j/qa-labels.csv', with instructions in '/tmp/RtmpR0Zp9j/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().
+#> Wrote 3 item(s) to '/tmp/RtmpTnrxck/qa-labels.csv', with instructions in '/tmp/RtmpTnrxck/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().
 readLines(sub("[.]csv$", "_instructions.txt", path))
 #>  [1] "Labelling instructions: qa sheet"                                             
 #>  [2] ""                                                                             

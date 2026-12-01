@@ -151,6 +151,10 @@
 </tr><tr><td><code><a href="reference/hr_reference.html">hr_reference()</a></code></td>
 <td><code><a href="reference/gr_qa_reference.html">gr_qa_reference()</a></code></td>
 <td>test-core-bench.R, test-core-bench-report.R</td>
+</tr><tr><td><code><a href="reference/hr_rubric.html">hr_rubric()</a></code></td>
+<td>
+<code>label_rubric()</code>, which checks the rubric <code><a href="reference/gr_label_sheet.html">gr_label_sheet()</a></code> and <code><a href="reference/gr_read_labels.html">gr_read_labels()</a></code> take</td>
+<td>test-core-rubric.R, test-labels.R</td>
 </tr><tr><td><code><a href="reference/hr_schema.html">hr_schema()</a></code></td>
 <td>the read, segment and ingest schemas</td>
 <td>test-core-schema.R, test-settings.R</td>
@@ -158,8 +162,10 @@
 <td><code><a href="reference/gr_scorer_answer.html">gr_scorer_answer()</a></code></td>
 <td>test-core-bench.R</td>
 </tr><tr><td><code><a href="reference/hr_scores.html">hr_scores()</a></code></td>
-<td><code><a href="reference/gr_read_label_studio.html">gr_read_label_studio()</a></code></td>
-<td>test-core-scores.R, test-label-studio.R</td>
+<td>
+<code><a href="reference/gr_labels_scores.html">gr_labels_scores()</a></code>, <code><a href="reference/gr_read_label_studio.html">gr_read_label_studio()</a></code>
+</td>
+<td>test-core-scores.R, test-label-studio.R, test-labels.R</td>
 </tr><tr><td><code><a href="reference/hr_signal.html">hr_signal()</a></code></td>
 <td>
 <code>read_ensemble()</code>, <code>read_iterative()</code>, <code>read_preview()</code>
@@ -379,9 +385,6 @@
 </tr><tr><td><code><a href="reference/hr_review_sample.html">hr_review_sample()</a></code></td>
 <td>test-core-bench-review.R</td>
 <td>Draws any benchmark’s outputs for people to review: a stratified random sample with known probabilities for estimates, or an order by priority for triage.</td>
-</tr><tr><td><code><a href="reference/hr_rubric.html">hr_rubric()</a></code></td>
-<td>test-core-rubric.R</td>
-<td>A grading rubric with a portable SHA-256 over what decides the grades, for any judge that grades against a reference.</td>
 </tr><tr><td><code><a href="reference/hr_rubric_attach.html">hr_rubric_attach()</a></code></td>
 <td>test-judge-validation-file.R</td>
 <td>Adds a judge validation record to a rubric for sharing, leaving <code>rubric_sha256</code> as it was.</td>

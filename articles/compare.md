@@ -740,7 +740,7 @@ v_pair <- hr_judge_validate(cfg_pair, data.frame(judge = verdicts, human = label
                             positive = "A", B = 200)
 v_pair
 #> <hr_judge_validation> config 9c12c6f5550d (pairwise, mock-judge)
-#>   origin: session, record_sha256 537619804982
+#>   origin: session, record_sha256 2366cc06cc03
 #>   task: not given, labels_sha256 53c4d3bb8dc5
 #>   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped
 #>   kappa:       0.814 [0.719, 0.897]
@@ -856,11 +856,19 @@ own folder:
 out <- file.path(tools::R_user_dir("harnessr", "data"), "compare")
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 
-# 1. Questions about your documents, one row each, labelled by a person.
+# 1. Questions about your documents, one row each, labelled by two people
+#    under pseudonymous ids: qa-labels_r01.csv and qa-labels_r02.csv.
 questions <- read.csv("my-questions.csv")   # columns: document, question
-gr_label_sheet("qa", questions, path = file.path(out, "qa-labels.csv"))
-# ... a person fills the sheet ...
-lab <- gr_read_labels(file.path(out, "qa-labels.csv"), "qa", items = questions)
+gr_label_sheet("qa", questions, path = file.path(out, "qa-labels.csv"),
+               reviewers = c("r01", "r02"))
+# ... each person fills their own sheet ...
+files <- file.path(out, c("qa-labels_r01.csv", "qa-labels_r02.csv"))
+both <- gr_read_labels(files, "qa", items = questions)
+attr(both, "sources")                 # each file's path, SHA-256 and read time
+scores <- gr_labels_scores(both)      # one row per question and reviewer
+# The reference takes one set of answers: here r01's, once the reviewers
+# have settled the questions where their `answerable` differs.
+lab <- both[both$reviewer == "r01", ]
 # Whole documents to dev or test; the shares are yours to choose.
 lab <- hr_assign_splits(lab, props = c(dev = 0.3, test = 0.7), seed = 2026)$items
 qa_own <- gr_qa_reference(
@@ -902,6 +910,27 @@ writeLines(as_json(rpt), file.path(out, "test-report.json"))
 number of arms, test questions, runs and calls per run
 ([`gr_readers()`](https://elkronos.github.io/harnessr/reference/gr_readers.md)
 lists each reader’s calls), with room to spare.
+
+To validate a grade judge on your own answers, write the judge sheet
+from the rubric file the judge uses, so people grade by the text the
+judge reads, and keep their labels as scores that carry the rubric’s
+hash. Give `answers_to_grade` a `reference` column with the reference
+answer the judge grades against; the sheet shows it to each person:
+
+``` r
+
+rubric <- hr_rubric_read("faithful-answer.json")
+gr_label_sheet("judge", answers_to_grade, path = file.path(out, "judge-labels.csv"),
+               rubric = rubric, reviewers = c("r01", "r02"))
+# ... each person fills their own sheet ...
+graded <- gr_read_labels(file.path(out, c("judge-labels_r01.csv", "judge-labels_r02.csv")),
+                         "judge", rubric = rubric)
+judge_scores <- gr_labels_scores(graded)
+attr(judge_scores, "rubric_sha256") == rubric$rubric_sha256
+```
+
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+runs the same steps offline under “Human scores”.
 
 ## Next
 

@@ -232,7 +232,9 @@ tryCatch(gr_read_labels(path, "qa", items = to_label),
 ```
 
 With `reviewers = k`, each person gets a sheet of their own and sees no
-one else’s decisions.
+one else’s decisions. `reviewers = c("r01", "r02")` does the same with
+the raters’ ids in the file names and the `reviewer` column; “Human
+scores” below shows it.
 [`?gr_label_sheet`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md)
 gives the number of items each kind of set needs for the package’s own
 evaluation: about 480 questions over 88 documents for question
@@ -852,10 +854,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T17:45:15.569Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T18:38:30.487Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash 5c1136bf5aa2
+#>   Margins and MDD in points; reference d453122a93af; hash a0e111937241
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -966,7 +968,7 @@ judged[c(5, 70)] <- NA       # unresolved by the judge
 v <- hr_judge_validate(cfg, data.frame(judge = judged, human = human), B = 200)
 v
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
-#>   origin: session, record_sha256 129131535007
+#>   origin: session, record_sha256 c34436ed0be3
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
@@ -1215,7 +1217,7 @@ identical(back$rubric_sha256, rubric$rubric_sha256)
 as_json(back)
 #> {
 #>   "author": "A. Person",
-#>   "created_utc": "2026-12-01T17:45:30Z",
+#>   "created_utc": "2026-12-01T18:38:48Z",
 #>   "format": "harnessr-rubric",
 #>   "harnessr": "0.7.0.9000",
 #>   "hr_schema_version": 1,
@@ -1418,7 +1420,7 @@ hr_judge_validation_save(v, record_path)
 shared <- hr_judge_validation_read(record_path)
 shared
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
-#>   origin: file, record_sha256 129131535007
+#>   origin: file, record_sha256 c34436ed0be3
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
@@ -1694,7 +1696,7 @@ ls_scores
 #>   scale: rubric faithful-answer, rubric_sha256 db80a095c2be
 #>   status: column `was_cancelled`, kept submitted; dropped none
 #>   rater ids: HMAC-SHA256 under a key not stored
-#>   source: "/tmp/RtmpJkzBfp/file2ba431ef8f0c.json", source_sha256 af5165d53d5e
+#>   source: "/tmp/RtmpKF2qJZ/file2c9b41aba4a4.json", source_sha256 af5165d53d5e
 #>  item_id                                                         rater_id value
 #>        1 0345b64b4f441fc964e49d80250f1930027a633a606b8c970c4f6b6f204d3a78  pass
 #>        1 4ae4d09c3afe10f3984fef1d8f909c8d84ed2b6a35943065f312cb8e139ebc66  fail
@@ -1833,7 +1835,7 @@ panel_labels <- hr_scores_judge_labels(panel, panel_verdicts, consensus = settle
                                        judge_config = graded)
 hr_judge_validate(graded, panel_labels, B = 200)
 #> <hr_judge_validation> config 6ee3f529e08f (grade, mock-judge)
-#>   origin: session, record_sha256 030c2229a50c
+#>   origin: session, record_sha256 9a455b7f9061
 #>   task: not given, labels_sha256 58ed7f31721a
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.767 [0.649, 0.883]
@@ -1867,6 +1869,97 @@ Once a benchmark has scored a reference,
 refuses new items with class `hr_reference_locked`, scores or not. When
 more scores come in after that, read them with the earlier ones and
 build a new reference from the whole table.
+
+Labels people write on
+[`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md)
+sheets become scores too. Give `reviewers` the raters’ ids in place of a
+count: each rater gets `<name>_<id>.csv`, and the `reviewer` column
+holds the id. Use codes such as `r01` rather than names; an id becomes
+part of a file name, so it may hold only ASCII letters (a to z, A to Z),
+digits, `.`, `_` and `-`. A judge sheet written with `rubric` takes its
+verdicts from the rubric’s levels and puts the criterion, the anchors
+and the worked examples in the instructions file. The rubric grades
+against a reference answer, so give the items a `reference` column: it
+goes on the sheet beside the candidate, blind or not. Every row carries
+`rubric_id` and `rubric_sha256`, so a sheet says which rubric it was
+labelled under:
+
+``` r
+
+answers <- data.frame(item_id = c("q1", "q2", "q3"),
+                      question = "What was revenue?",
+                      candidate = c("Revenue came to 45.2 million.", "Revenue rose.",
+                                    "Revenue was 52 million."),
+                      reference = "45.2 million")
+judge_path <- file.path(tempdir(), "graded.csv")
+judge_sheet <- gr_label_sheet("judge", answers, path = judge_path, rubric = rubric,
+                              reviewers = c("r01", "r02"))
+unique(judge_sheet[, c("reviewer", "rubric_id")])
+#>   reviewer       rubric_id
+#> 1      r01 faithful-answer
+#> 4      r02 faithful-answer
+names(judge_sheet)
+#> [1] "item_id"       "reviewer"      "question"      "candidate"    
+#> [5] "reference"     "rubric_id"     "rubric_sha256" "verdict"      
+#> [9] "note"
+judge_files <- attr(judge_sheet, "paths")[1:2]
+basename(judge_files)
+#> [1] "graded_r01.csv" "graded_r02.csv"
+```
+
+Each rater fills `verdict` with `pass` or `fail`. Here the filling is
+simulated, and `r02` has not reached the last answer yet.
+`gr_read_labels(judge_files, "judge", rubric = rubric)` checks every
+verdict against the rubric’s levels and every row’s hash against the
+rubric. Its `sources` attribute keeps each file’s path, the SHA-256 of
+its bytes and when it was read:
+
+``` r
+
+fill <- function(file, verdicts) {
+  s <- read.csv(file, fileEncoding = "UTF-8-BOM", colClasses = "character")
+  s$verdict <- verdicts
+  write.csv(s, file, row.names = FALSE, na = "")
+}
+fill(judge_files[1], c("pass", "fail", "fail"))
+fill(judge_files[2], c("pass", "fail", ""))
+sheet_labels <- gr_read_labels(judge_files, "judge", rubric = rubric)
+src <- attr(sheet_labels, "sources")
+data.frame(file = basename(src$path), sha256 = substr(src$sha256, 1, 16))
+#>             file           sha256
+#> 1 graded_r01.csv 49f3e120a0b090b8
+#> 2 graded_r02.csv 833a7e5010228906
+```
+
+[`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md)
+turns the labels into an `hr_scores` table through
+[`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md),
+with the reviewer as `rater_id` and the rubric as the scale. The row not
+yet labelled is counted under `dropped`, and `source_sha256` comes from
+the two files’ hashes:
+
+``` r
+
+sheet_scores <- gr_labels_scores(sheet_labels)
+sheet_scores
+#> <hr_scores> 5 scores from 2 raters on 3 items
+#>   scale: rubric faithful-answer, rubric_sha256 db80a095c2be
+#>   status: column `status`, kept labelled; dropped 1 (not labelled 1)
+#>   source: "judge label sheets: graded_r01.csv, graded_r02.csv", source_sha256 5dbefc56c024
+#>  item_id rater_id value   status started_utc completed_utc seconds row
+#>       q1      r01  pass labelled        <NA>          <NA>      NA   1
+#>       q2      r01  fail labelled        <NA>          <NA>      NA   2
+#>       q3      r01  fail labelled        <NA>          <NA>      NA   3
+#>       q1      r02  pass labelled        <NA>          <NA>      NA   4
+#>       q2      r02  fail labelled        <NA>          <NA>      NA   5
+identical(attr(sheet_scores, "rubric_sha256"), rubric$rubric_sha256)
+#> [1] TRUE
+```
+
+This long table is the record of what people said. Views built from it,
+such as an items by raters matrix for
+[`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md)
+or one consensus label per item, come in a later version.
 
 ## Checks that run a program
 

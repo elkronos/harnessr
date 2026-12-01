@@ -752,7 +752,7 @@ negative:</p>
 <span>                            positive <span class="op">=</span> <span class="st">"A"</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="va">v_pair</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config 9c12c6f5550d (pairwise, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 537619804982</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 2366cc06cc03</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 53c4d3bb8dc5</span></span>
 <span><span class="co">#&gt;   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   kappa:       0.814 [0.719, 0.897]</span></span>
@@ -870,11 +870,19 @@ package’s own folder:</p>
 <code class="sourceCode R"><span><span class="va">out</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu">tools</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/tools/userdir.html" class="external-link">R_user_dir</a></span><span class="op">(</span><span class="st">"harnessr"</span>, <span class="st">"data"</span><span class="op">)</span>, <span class="st">"compare"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">out</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span>, showWarnings <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># 1. Questions about your documents, one row each, labelled by a person.</span></span>
+<span><span class="co"># 1. Questions about your documents, one row each, labelled by two people</span></span>
+<span><span class="co">#    under pseudonymous ids: qa-labels_r01.csv and qa-labels_r02.csv.</span></span>
 <span><span class="va">questions</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="st">"my-questions.csv"</span><span class="op">)</span>   <span class="co"># columns: document, question</span></span>
-<span><span class="fu"><a href="../reference/gr_label_sheet.html">gr_label_sheet</a></span><span class="op">(</span><span class="st">"qa"</span>, <span class="va">questions</span>, path <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out</span>, <span class="st">"qa-labels.csv"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co"># ... a person fills the sheet ...</span></span>
-<span><span class="va">lab</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read_labels.html">gr_read_labels</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out</span>, <span class="st">"qa-labels.csv"</span><span class="op">)</span>, <span class="st">"qa"</span>, items <span class="op">=</span> <span class="va">questions</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/gr_label_sheet.html">gr_label_sheet</a></span><span class="op">(</span><span class="st">"qa"</span>, <span class="va">questions</span>, path <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out</span>, <span class="st">"qa-labels.csv"</span><span class="op">)</span>,</span>
+<span>               reviewers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"r01"</span>, <span class="st">"r02"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co"># ... each person fills their own sheet ...</span></span>
+<span><span class="va">files</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"qa-labels_r01.csv"</span>, <span class="st">"qa-labels_r02.csv"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">both</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read_labels.html">gr_read_labels</a></span><span class="op">(</span><span class="va">files</span>, <span class="st">"qa"</span>, items <span class="op">=</span> <span class="va">questions</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">both</span>, <span class="st">"sources"</span><span class="op">)</span>                 <span class="co"># each file's path, SHA-256 and read time</span></span>
+<span><span class="va">scores</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_labels_scores.html">gr_labels_scores</a></span><span class="op">(</span><span class="va">both</span><span class="op">)</span>      <span class="co"># one row per question and reviewer</span></span>
+<span><span class="co"># The reference takes one set of answers: here r01's, once the reviewers</span></span>
+<span><span class="co"># have settled the questions where their `answerable` differs.</span></span>
+<span><span class="va">lab</span> <span class="op">&lt;-</span> <span class="va">both</span><span class="op">[</span><span class="va">both</span><span class="op">$</span><span class="va">reviewer</span> <span class="op">==</span> <span class="st">"r01"</span>, <span class="op">]</span></span>
 <span><span class="co"># Whole documents to dev or test; the shares are yours to choose.</span></span>
 <span><span class="va">lab</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_assign_splits.html">hr_assign_splits</a></span><span class="op">(</span><span class="va">lab</span>, props <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>dev <span class="op">=</span> <span class="fl">0.3</span>, test <span class="op">=</span> <span class="fl">0.7</span><span class="op">)</span>, seed <span class="op">=</span> <span class="fl">2026</span><span class="op">)</span><span class="op">$</span><span class="va">items</span></span>
 <span><span class="va">qa_own</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_qa_reference.html">gr_qa_reference</a></span><span class="op">(</span></span>
@@ -914,6 +922,23 @@ package’s own folder:</p>
 examples. Set them from the number of arms, test questions, runs and
 calls per run (<code><a href="../reference/gr_readers.html">gr_readers()</a></code> lists each reader’s calls),
 with room to spare.</p>
+<p>To validate a grade judge on your own answers, write the judge sheet
+from the rubric file the judge uses, so people grade by the text the
+judge reads, and keep their labels as scores that carry the rubric’s
+hash. Give <code>answers_to_grade</code> a <code>reference</code> column
+with the reference answer the judge grades against; the sheet shows it
+to each person:</p>
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">rubric</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_rubric_save.html">hr_rubric_read</a></span><span class="op">(</span><span class="st">"faithful-answer.json"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/gr_label_sheet.html">gr_label_sheet</a></span><span class="op">(</span><span class="st">"judge"</span>, <span class="va">answers_to_grade</span>, path <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out</span>, <span class="st">"judge-labels.csv"</span><span class="op">)</span>,</span>
+<span>               rubric <span class="op">=</span> <span class="va">rubric</span>, reviewers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"r01"</span>, <span class="st">"r02"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co"># ... each person fills their own sheet ...</span></span>
+<span><span class="va">graded</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read_labels.html">gr_read_labels</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"judge-labels_r01.csv"</span>, <span class="st">"judge-labels_r02.csv"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                         <span class="st">"judge"</span>, rubric <span class="op">=</span> <span class="va">rubric</span><span class="op">)</span></span>
+<span><span class="va">judge_scores</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_labels_scores.html">gr_labels_scores</a></span><span class="op">(</span><span class="va">graded</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">judge_scores</span>, <span class="st">"rubric_sha256"</span><span class="op">)</span> <span class="op">==</span> <span class="va">rubric</span><span class="op">$</span><span class="va">rubric_sha256</span></span></code></pre></div>
+<p><code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> runs the same steps offline under
+“Human scores”.</p>
 </div>
 <div class="section level2">
 <h2 id="next">Next<a class="anchor" aria-label="anchor" href="#next"></a>

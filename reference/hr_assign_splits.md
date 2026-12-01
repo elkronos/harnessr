@@ -133,6 +133,7 @@ to write sheets for people to label the items,
 
 Other reference sets:
 [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md),
+[`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md),
 [`gr_read_labels()`](https://elkronos.github.io/harnessr/reference/gr_read_labels.md)
 
 ## Examples
