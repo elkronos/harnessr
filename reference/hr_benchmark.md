@@ -188,7 +188,12 @@ accuracy over the reportable rows, the mean over runs within each item
 and then over items, leaving out items with no label; the dev split's
 accuracy, when there is one, is shown apart in its own column. It adds
 failures and cost, with the month of the prices or the models that have
-none, and is descriptive only: no interval.
+none, and is descriptive only: no interval. To keep a benchmark, traces
+included, for a later report or as the frozen sample of a drift check,
+save it with
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+and read it back with
+[`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md).
 
 ## Details
 
@@ -284,7 +289,8 @@ and the caller's random state is left as it was.
 [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
 [`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md),
 [`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
-[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
+[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md),
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -293,6 +299,7 @@ Other harness:
 [`gr_reverse_text()`](https://elkronos.github.io/harnessr/reference/gr_reverse_text.md),
 [`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md),
 [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
 [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md),

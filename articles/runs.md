@@ -172,7 +172,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-12-01T01:28:27.674Z"
+#>  $ started_utc: chr "2026-12-01T01:38:52.127Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -259,10 +259,10 @@ out the values of `api_headers`, since they can hold credentials.
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261201012828.113_e1a248>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261201013852.706_cf1d73>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-12-01T01:28:28.113Z
+#>   started: 2026-12-01T01:38:52.706Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```
@@ -888,6 +888,52 @@ refuses, each with an error class you can catch:
 
 Each of these classes also has the class `hr_file_error`. harnessr never
 runs code from a file and never follows a path written inside one.
+
+### The benchmark file
+
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+writes a benchmark in the envelope with `format` `"harnessr-bench"` and
+`hr_schema_version` 1, and
+[`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+reads it back. Its size limit is 256 MB, since the file holds every
+run’s trace. The fields beside the envelope’s:
+
+- `class`: the benchmark’s class, `["hr_bench","data.frame"]`.
+- `attribute_order`: the names of its attributes in their order.
+- `rows`: `n`, `row_names` (`null` for 1 to `n`) and `columns`, one
+  entry per column in order. Each entry has `name`, `type` and `values`;
+  `type` is `"logical"`, `"integer"`, `"double"`, `"character"` or
+  `"factor"`, and a factor adds its `levels`. `NA` is `null`, and a
+  double that is not finite is the string `"NaN"`, `"Inf"` or `"-Inf"`.
+- `attributes`: each other attribute as `name` and `value`, the value
+  typed as a column is, or as `"list"`, `"data.frame"` or `"null"`.
+- `trace`: the benchmark’s trace, and `traces`: the run ids in `names`
+  and each run’s trace in `values`. Each trace is one string holding the
+  JSON text
+  [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
+  writes, so a reader in another language parses it as a second
+  document.
+
+A file for one run of one arm on one item, with three of its columns and
+the trace text cut short:
+
+``` json
+{"attribute_order":["names","row.names","class","arms","reference_hash","runs","split","seed","scorer","trace","traces"],
+ "attributes":[{"name":"runs","value":{"type":"integer","values":[1]}},
+               {"name":"seed","value":{"type":"double","values":[1]}}],
+ "class":["hr_bench","data.frame"],"format":"harnessr-bench","harnessr":"0.7.0.9000",
+ "hr_schema_version":1,
+ "rows":{"columns":[{"name":"run","type":"integer","values":[1]},
+                    {"name":"failure_kind","type":"character","values":[null]},
+                    {"name":"usd","type":"double","values":[0]}],
+         "n":1,"row_names":null},
+ "trace":"{\"run_id\":\"run_20261130...\",...}",
+ "traces":{"names":["run_20261130...:1"],"values":["{\"run_id\":...}"]}}
+```
+
+The file itself is written as canonical JSON on one line; the line
+breaks here are for reading, and the other attributes (`arms`,
+`reference_hash`, `split`, `scorer`) are left out.
 
 ### Test vectors
 

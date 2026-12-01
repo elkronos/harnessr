@@ -27,7 +27,14 @@ as_json(x, pretty = TRUE, ...)
   `jsonlite` conversion, in which a trace, answer, chunk set or document
   found at any depth is written as its own method writes it, and any
   other environment, a function, or a client (which holds the API key),
-  none of which is data, is written as `null`.
+  none of which is data, is written as `null`. A benchmark from
+  [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+  is written as its rows only, without its column types, attributes or
+  traces;
+  [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+  writes all of them, and
+  [`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+  reads them back.
 
 - pretty:
 
@@ -54,7 +61,8 @@ cleaning steps an ingest ran), which are arrays at every length.
 ## See also
 
 [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
-[gr_answer](https://elkronos.github.io/harnessr/reference/gr_answer.md)
+[gr_answer](https://elkronos.github.io/harnessr/reference/gr_answer.md),
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
 
 ## Examples
 

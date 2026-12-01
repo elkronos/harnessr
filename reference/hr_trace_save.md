@@ -2,12 +2,18 @@
 
 Writes the trace as JSON, in the form
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
-produces, plus one top-level field, `utc_offset`: the recording
-session's offset from UTC in seconds, which places a local step's `at`
-time when the file is read back in another time zone (see
-[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)).
+produces, plus two top-level fields
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
-leaves that field out. The file is everything
+leaves out. `utc_offset` is the recording session's offset from UTC in
+seconds, which places a local step's `at` time when the file is read
+back in another time zone (see
+[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)).
+`effort_state`, written only when an
+[`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md)
+policy sent a request on the trace, is the policy's state at the end of
+the run, from which
+[`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md)
+lists the raises of a trace read back. The file is everything
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
 needs, so this is how a run leaves the session it happened in.
 

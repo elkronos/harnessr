@@ -37,7 +37,12 @@ print(x, digits = 3, ...)
 
   An `hr_bench` from
   [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
-  holding at least 5 runs of `arm`: the frozen sample.
+  holding at least 5 runs of `arm`: the frozen sample. A benchmark saved
+  with
+  [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+  and read back with
+  [`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+  serves as well.
 
 - arm:
 
@@ -277,7 +282,8 @@ for clustered data. *Statistics in Medicine* 17(13), 1495-1507.
 
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
-[`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
+[`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+[`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -286,6 +292,7 @@ Other harness:
 [`gr_reverse_text()`](https://elkronos.github.io/harnessr/reference/gr_reverse_text.md),
 [`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md),
 [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),

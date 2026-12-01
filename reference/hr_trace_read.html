@@ -137,6 +137,11 @@ kept as the file has them.</p>
 <code><a href="hr_trace_save.html">hr_trace_save()</a></code> writes it again. It limits nothing, since the trace takes
 no new requests. A limit the file holds as <code>null</code> (no limit, or <code>Inf</code>) is
 <code>NULL</code>.</p>
+<p>The state of an <code><a href="hr_effort_escalate.html">hr_effort_escalate()</a></code> policy, which <code><a href="hr_trace_save.html">hr_trace_save()</a></code>
+writes as <code>effort_state</code> when a policy sent a request on the trace, is
+read back too, so <code><a href="hr_effort_log.html">hr_effort_log()</a></code> lists the raises of the run. A file
+without it, from a run with no policy or from an older harnessr, gives an
+empty log.</p>
     </div>
     <div class="section level2">
     <h2 id="fields-only-a-trace-read-back-has">Fields only a trace read back has<a class="anchor" aria-label="anchor" href="#fields-only-a-trace-read-back-has"></a></h2>
@@ -194,7 +199,7 @@ measured parts, which can differ from what the live trace showed.</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   calls tokens_in tokens_out</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1     1         7         13</span>
 <span class="r-in"><span><span class="va">back</span><span class="op">$</span><span class="va">source</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "file1b33408d0c91.json"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "file1c3c1a5467a3.json"</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A record: nothing more can be recorded on it.</span></span></span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"And costs?"</span>, trace <span class="op">=</span> <span class="va">back</span><span class="op">)</span>,</span></span>

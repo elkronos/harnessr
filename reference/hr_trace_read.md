@@ -95,6 +95,16 @@ writes it again. It limits nothing, since the trace takes no new
 requests. A limit the file holds as `null` (no limit, or `Inf`) is
 `NULL`.
 
+The state of an
+[`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md)
+policy, which
+[`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
+writes as `effort_state` when a policy sent a request on the trace, is
+read back too, so
+[`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md)
+lists the raises of the run. A file without it, from a run with no
+policy or from an older harnessr, gives an empty log.
+
 ## Fields only a trace read back has
 
 - `source`:
@@ -159,7 +169,7 @@ hr_trace_summary(back)[, c("calls", "tokens_in", "tokens_out")]
 #>   calls tokens_in tokens_out
 #> 1     1         7         13
 back$source
-#> [1] "file1b33408d0c91.json"
+#> [1] "file1c3c1a5467a3.json"
 
 # A record: nothing more can be recorded on it.
 tryCatch(hr_call(cl, "And costs?", trace = back),

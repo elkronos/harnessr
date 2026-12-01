@@ -96,6 +96,8 @@ documents, which is why they are core. Each has tests of its own.
 | [`hr_assign_splits()`](https://elkronos.github.io/harnessr/reference/hr_assign_splits.md) | test-core-splits.R | Assigns any reference items to splits by cluster. |
 | [`hr_baseline_classifier()`](https://elkronos.github.io/harnessr/reference/hr_baseline_classifier.md) | test-core-baseline.R | A cross-fitted text classifier baseline for any labelled items. |
 | [`hr_baseline_ranker()`](https://elkronos.github.io/harnessr/reference/hr_baseline_ranker.md) | test-core-baseline.R, test-doc-stop.R | An active-learning screening baseline for any items with text. |
+| [`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md) | test-core-bench-file.R | Reads any benchmark file back as the benchmark it was saved from. |
+| [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md) | test-core-bench-file.R | Writes any benchmark, its column types, attributes and traces to one JSON file. |
 | [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md) | test-core-bench.R and the other test-core-bench files | Runs any arms against a reference set. |
 | [`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md) | test-core-signals.R, test-labels.R | Calibrates a self-signal against graded items, for any module. |
 | [`hr_calibration_valid()`](https://elkronos.github.io/harnessr/reference/hr_calibration_valid.md) | test-core-signals.R | Says whether a calibration record is valid for a run. |

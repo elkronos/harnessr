@@ -21,10 +21,11 @@ The sections follow the order of the work: a reference set and its
 splits, the arms to compare and the rule that scores them, a benchmark
 held to one spending limit, the report and how to read it, planning the
 size of a comparison before you run it, judges and their rubrics,
-baselines that use no model, drift, and the signals the package records
-about its own work. The statistics functions underneath come last.
-Measuring a screener against people, several reviewers and agreement
-between extraction tables belong to a review, so
+baselines that use no model, keeping a benchmark in a file, drift, and
+the signals the package records about its own work. The statistics
+functions underneath come last. Measuring a screener against people,
+several reviewers and agreement between extraction tables belong to a
+review, so
 [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
 covers them.
 [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md)
@@ -851,10 +852,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T01:26:45.795Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T01:36:45.816Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash 4dc3b2002446
+#>   Margins and MDD in points; reference d453122a93af; hash 7abcafa5f578
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -1121,7 +1122,7 @@ identical(back$rubric_sha256, rubric$rubric_sha256)
 as_json(back)
 #> {
 #>   "author": "A. Person",
-#>   "created_utc": "2026-12-01T01:26:59Z",
+#>   "created_utc": "2026-12-01T01:37:04Z",
 #>   "format": "harnessr-rubric",
 #>   "harnessr": "0.7.0.9000",
 #>   "hr_schema_version": 1,
@@ -1666,6 +1667,47 @@ screening may stop;
 [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
 covers it.
 
+## Keeping a benchmark
+
+A benchmark holds more than its rows: the type of each column, the arms
+and their hashes, the reference hash, the seed, and every run’s trace.
+[`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
+writes the rows only.
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+writes all of it to one JSON file, and
+[`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+reads the file back as an `hr_bench` that
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
+[`hr_signals()`](https://elkronos.github.io/harnessr/reference/hr_signal.md),
+[`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md)
+and
+[`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md)
+take as they take the original:
+
+``` r
+
+kept <- tempfile(fileext = ".json")
+hr_bench_save(bench, kept)
+back <- hr_bench_read(kept)
+identical(attr(back, "arms"), attr(bench, "arms"))
+#> [1] TRUE
+identical(back$usd, bench$usd)
+#> [1] TRUE
+class(attr(back, "traces")[[1]])
+#> [1] "hr_trace_saved" "gr_trace"
+```
+
+Each column comes back with its type and its `NA`s, `param.` columns
+included. The traces come back as
+[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
+reads a saved trace, as records that take no new requests. The reader
+parses JSON and refuses an `.rds` file, so opening a benchmark file
+someone sent you runs none of its content.
+[`?hr_bench_save`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+and “Files harnessr writes” in
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
+give the format.
+
 ## Drift
 
 A provider can change a model behind the same name.
@@ -1715,8 +1757,11 @@ accuracy.
 Here (a) finds the two lost items: a change of -0.333 with an interval
 that lies wholly beyond the alert of 0.1. Test (b) does not reject,
 since with three clusters its one-sided bound reaches 0. The live rerun
-is in `drift$live`, an `hr_bench` you can report or keep as the next
-frozen sample.
+is in `drift$live`, an `hr_bench` you can report, or save with
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+as the next frozen sample. A frozen benchmark read back with
+[`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+gives the same check as the one in your session.
 
 [`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md)
 refuses fewer than 5 frozen runs, a changed arm, another reference or

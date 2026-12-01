@@ -429,6 +429,67 @@
   rubric read from a file is prompt text someone else wrote: print it
   and read it before your judge does.
 
+### Benchmark files
+
+- **[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+  and
+  [`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+  keep a benchmark in one file.**
+  [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
+  on an
+  [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+  result writes the rows and drops the column types, the attributes and
+  the traces, and [`saveRDS()`](https://rdrr.io/r/base/readRDS.html)
+  writes a file that is not safe to read from someone else.
+  [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+  writes the rows with the type of every column, `param.` columns
+  included, every attribute in its order, the benchmark’s trace and each
+  run’s trace, in the shared envelope with format `"harnessr-bench"` and
+  `hr_schema_version` 1. The file is written to a temporary name and
+  renamed.
+  [`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+  takes the path or the JSON text and returns an `hr_bench` whose
+  columns and attributes, the traces aside, are
+  [`identical()`](https://rdrr.io/r/base/identical.html) to the
+  original’s, so
+  [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
+  [`hr_signals()`](https://elkronos.github.io/harnessr/reference/hr_signal.md),
+  [`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md),
+  [`hr_dialogue_summary()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md)
+  and `hr_drift_check(frozen = )` give the same results. The traces come
+  back as
+  [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
+  reads a saved trace, as records that take no new requests. The reader
+  parses JSON only, never calls
+  [`readRDS()`](https://rdrr.io/r/base/readRDS.html), refuses a field
+  the format does not define outside `extra` with
+  `hr_file_unknown_field`, a newer version with `hr_file_newer`, and a
+  file over 256 MB with `hr_file_too_large`. A CRLF line end inside a
+  string reads back as LF, as in every canonical file, and a value the
+  file has no type for, such as a date column or a factor with a missing
+  level, is refused before anything is written with
+  `hr_bench_unsupported`. Both functions refuse an attribute named
+  `dim`, `dimnames`, `levels` or `tsp`, which R gives a meaning of its
+  own.
+  [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
+  is unchanged. See “Keeping a benchmark” in
+  [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md).
+
+- **A saved trace keeps its escalation state.**
+  [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md)
+  reads the raises of a run from the state an
+  [`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md)
+  policy keeps on the trace, which
+  [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
+  did not write, so a trace read back had an empty log.
+  [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
+  now writes it as a top-level `effort_state` field when a policy sent a
+  request on the trace, and
+  [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
+  reads it back. A trace no policy ran on is written as before, and
+  [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
+  is unchanged.
+
 ### Credentials in command steps and stored copies
 
 - **[`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)

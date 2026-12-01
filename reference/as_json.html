@@ -92,7 +92,10 @@ screening or an extraction, a corpus, a comparison, a list of answers)
 falls back to a plain <code>jsonlite</code> conversion, in which a trace, answer,
 chunk set or document found at any depth is written as its own method
 writes it, and any other environment, a function, or a client (which
-holds the API key), none of which is data, is written as <code>null</code>.</p></dd>
+holds the API key), none of which is data, is written as <code>null</code>. A
+benchmark from <code><a href="hr_benchmark.html">hr_benchmark()</a></code> is written as its rows only, without
+its column types, attributes or traces; <code><a href="hr_bench_save.html">hr_bench_save()</a></code> writes all of
+them, and <code><a href="hr_bench_save.html">hr_bench_read()</a></code> reads them back.</p></dd>
 
 
 <dt id="arg-pretty">pretty<a class="anchor" aria-label="anchor" href="#arg-pretty"></a></dt>
@@ -117,7 +120,7 @@ ingest ran), which are arrays at every length.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="hr_trace_summary.html">hr_trace_summary()</a></code>, <a href="gr_answer.html">gr_answer</a></p></div>
+    <div class="dont-index"><p><code><a href="hr_trace_summary.html">hr_trace_summary()</a></code>, <a href="gr_answer.html">gr_answer</a>, <code><a href="hr_bench_save.html">hr_bench_save()</a></code></p></div>
     </div>
 
     <div class="section level2">

@@ -516,8 +516,9 @@ with a reader.
 ### Benchmarks
 
 Compare configurations on a labelled reference: arms, sweeps of a
-setting, the reference and its splits, scorers, and repeated runs held
-to one spending limit. See
+setting, the reference and its splits, scorers, repeated runs held to
+one spending limit, and a file that keeps a benchmark with its traces.
+See
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
 and
 [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md).
@@ -525,6 +526,9 @@ and
 - [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
   [`print(`*`<hr_bench>`*`)`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
   : Run arms against a reference
+- [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+  [`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+  : Save a benchmark to a file, and read it back
 - [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
   [`print(`*`<hr_bench_report>`*`)`](https://elkronos.github.io/harnessr/reference/hr_report.md)
   [`as_json(`*`<hr_bench_report>`*`)`](https://elkronos.github.io/harnessr/reference/hr_report.md)

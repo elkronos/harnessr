@@ -840,11 +840,11 @@ trace leaves them out, since it lists requests only:
 ``` r
 
 tr
-#> <gr_trace run_20261201012608.932_0db854>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261201013558.624_7f8db2>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   steps: truncate x1 
 #>   cost: no cost recorded
-#>   time: 0.00 s (requests 0%, local 0%, overhead 100%)
-#>   started: 2026-12-01T01:26:08.932Z
+#>   time: 0.01 s (requests 0%, local 0%, overhead 100%)
+#>   started: 2026-12-01T01:35:58.624Z
 ```
 
 Two other parts of the core read or write these steps.
