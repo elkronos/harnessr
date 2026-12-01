@@ -419,9 +419,9 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #'   such as `"2026-12-01T10:00:00Z"`). A sheet given as a data frame has one
 #'   row there, with `path` and `sha256` `NA`. With `rubric`, the `rubric`
 #'   attribute holds it, and with `rubric` or `levels`, the `levels`
-#'   attribute holds the verdicts allowed.
-#' @seealso [gr_label_sheet()], [gr_calibrate()], [gr_extract_agreement()],
-#'   [hr_calibrate_signal()], [hr_agreement()]
+#'   attribute holds the verdicts allowed. [gr_labels_scores()] reads both.
+#' @seealso [gr_label_sheet()], [gr_labels_scores()], [gr_calibrate()],
+#'   [gr_extract_agreement()], [hr_calibrate_signal()], [hr_agreement()]
 #' @family reference sets
 #' @export
 #' @examples

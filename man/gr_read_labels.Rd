@@ -59,7 +59,7 @@ labelled; and \code{sources}, a data frame with one row per file read:
 such as \code{"2026-12-01T10:00:00Z"}). A sheet given as a data frame has one
 row there, with \code{path} and \code{sha256} \code{NA}. With \code{rubric}, the \code{rubric}
 attribute holds it, and with \code{rubric} or \code{levels}, the \code{levels}
-attribute holds the verdicts allowed.
+attribute holds the verdicts allowed. \code{\link[=gr_labels_scores]{gr_labels_scores()}} reads both.
 }
 \description{
 Reads one or more sheets written by \code{\link[=gr_label_sheet]{gr_label_sheet()}}, checks every
@@ -129,11 +129,12 @@ write.csv(sheet, path, row.names = FALSE, na = "")
 gr_read_labels(path, "qa", items = qa)
 }
 \seealso{
-\code{\link[=gr_label_sheet]{gr_label_sheet()}}, \code{\link[=gr_calibrate]{gr_calibrate()}}, \code{\link[=gr_extract_agreement]{gr_extract_agreement()}},
-\code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}, \code{\link[=hr_agreement]{hr_agreement()}}
+\code{\link[=gr_label_sheet]{gr_label_sheet()}}, \code{\link[=gr_labels_scores]{gr_labels_scores()}}, \code{\link[=gr_calibrate]{gr_calibrate()}},
+\code{\link[=gr_extract_agreement]{gr_extract_agreement()}}, \code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}, \code{\link[=hr_agreement]{hr_agreement()}}
 
 Other reference sets: 
 \code{\link{gr_label_sheet}()},
+\code{\link{gr_labels_scores}()},
 \code{\link{hr_assign_splits}()}
 }
 \concept{reference sets}

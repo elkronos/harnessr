@@ -721,3 +721,82 @@ test_that("a three-level sheet is written, filled and read back with its rubric"
   expect_identical(nrow(err$problems), 8L)
   expect_match(err$problems$problem[1], "`rubric_sha256` is not the rubric's")
 })
+
+test_that("gr_labels_scores() turns judge labels into checked hr_scores", {
+  r <- labels_rubric3()
+  items <- data.frame(item_id = sprintf("s%d", 1:3), candidate = c("a", "b", "c"),
+                      stringsAsFactors = FALSE)
+  path <- labels_tmp("scored.csv")
+  suppressMessages(gr_label_sheet("judge", items, path = path, rubric = r,
+                                  reviewers = c("r01", "r02")))
+  files <- paste0(sub("[.]csv$", "", path), c("_r01.csv", "_r02.csv"))
+  labels_fill(files[1], verdict = c("kept", "blurred", "lost"))
+  labels_fill(files[2], verdict = c("Kept", "", "lost"))
+  lab <- suppressMessages(gr_read_labels(files, "judge", rubric = r))
+  s <- gr_labels_scores(lab)
+
+  expect_s3_class(s, "hr_scores")
+  expect_identical(names(s), c("item_id", "rater_id", "value", "status", "started_utc",
+                               "completed_utc", "seconds", "row"))
+  expect_identical(s$item_id, c("s1", "s2", "s3", "s1", "s3"))
+  expect_identical(s$rater_id, c("r01", "r01", "r01", "r02", "r02"))
+  expect_identical(s$value, c("kept", "blurred", "lost", "kept", "lost"))
+  expect_identical(attr(s, "rubric_sha256"), r$rubric_sha256)
+  expect_s3_class(attr(s, "scale"), "hr_rubric")
+  expect_identical(attr(s, "dropped"), c(`not labelled` = 1L))
+  expect_match(attr(s, "source"), "judge label sheets: scored_r01.csv, scored_r02.csv")
+  # Several files: the SHA-256 of their sorted SHA-256 values, one per line.
+  sha <- vapply(files, function(f) digest::digest(f, algo = "sha256", file = TRUE),
+                character(1), USE.NAMES = FALSE)
+  want <- digest::digest(paste0(sort(sha), "\n", collapse = ""), algo = "sha256",
+                         serialize = FALSE)
+  expect_identical(attr(s, "source_sha256"), want)
+  rev_lab <- suppressMessages(gr_read_labels(rev(files), "judge", rubric = r))
+  expect_identical(attr(gr_labels_scores(rev_lab), "source_sha256"), want)
+
+  # One file: its own SHA-256, as hr_scores_read() gives for a file.
+  one <- suppressMessages(gr_read_labels(files[1], "judge", rubric = r))
+  expect_identical(attr(gr_labels_scores(one), "source_sha256"), sha[1])
+})
+
+test_that("gr_labels_scores() picks a scale and a column for each kind", {
+  items <- labels_qa_items()
+  path <- labels_tmp("qa-sc.csv")
+  gr_label_sheet("qa", items, path = path)
+  labels_fill(path, answerable = c("yes", "no", "yes", ""),
+              answer = c("45", "", "2019", ""))
+  lab <- suppressMessages(gr_read_labels(path, "qa"))
+  s <- gr_labels_scores(lab)
+  expect_identical(s$value, c("yes", "no", "yes"))
+  expect_identical(s$rater_id, rep("1", 3))
+  expect_identical(attr(s, "scale"), c("yes", "no"))
+  expect_identical(attr(s, "source_sha256"),
+                   digest::digest(path, algo = "sha256", file = TRUE))
+  ans <- gr_labels_scores(lab, decision = "answer")
+  expect_identical(ans$value, c("45", "2019"))
+  expect_null(attr(ans, "scale"))
+
+  judge <- gr_label_sheet("judge", data.frame(candidate = c("x", "y")))
+  judge$verdict <- c("pass", "FAIL")
+  j <- gr_labels_scores(suppressMessages(gr_read_labels(judge, "judge")))
+  expect_identical(j$value, c("pass", "fail"))
+  expect_identical(attr(j, "scale"), c("pass", "fail"))
+  expect_match(attr(j, "source"), "a data frame")
+  expect_match(attr(j, "source_sha256"), "^[0-9a-f]{64}$")
+  lv <- gr_labels_scores(suppressMessages(gr_read_labels(judge, "judge",
+                                                         levels = c("pass", "fail", "unsure"))))
+  expect_identical(attr(lv, "scale"), c("pass", "fail", "unsure"))
+
+  ext <- gr_label_sheet("extraction", data.frame(document = c("x.pdf", "y.pdf")),
+                        fields = c("n", "arm"))
+  ext$n <- c("12", "40")
+  ext$arm <- c("a", "b")
+  elab <- suppressMessages(gr_read_labels(ext, "extraction", fields = c("n", "arm")))
+  expect_error(gr_labels_scores(elab), "decision = \"n\"", class = "gr_bad_setting")
+  expect_identical(gr_labels_scores(elab, decision = "arm")$value, c("a", "b"))
+
+  expect_error(gr_labels_scores(data.frame(item_id = "a", verdict = "pass")),
+               "gr_read_labels", class = "gr_bad_setting")
+  expect_error(gr_labels_scores(lab, decision = "nope"), class = "gr_bad_setting")
+  expect_error(gr_labels_scores(lab, decision = "item_id"), class = "gr_bad_setting")
+})
