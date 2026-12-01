@@ -792,8 +792,8 @@ to_label
 The print says how many passing and failing outputs to expect, against the 50
 of each that `hr_judge_validate()` needs, and which admission route the
 double-labelled share supports if you claim the judge can stand in for
-people. No function admits a judge yet; the route says which evidence the
-sample can hold. The ceiling route compares the judge's kappa with people
+people. `hr_judge_admit()` checks that claim later; the route says which
+evidence the sample can hold. The ceiling route compares the judge's kappa with people
 against the kappa between one fixed pair of people on the double-labelled
 runs, and needs 30 of them; under 50 the kappa interval is about plus or
 minus 0.2. For arms that call a model, `hr_bench_outputs(bench, to_label)` returns
@@ -1389,6 +1389,28 @@ queue <- hr_review_sample(sum_bench, 160, overlap = 0.25, unit = "run", seed = 3
 queue
 ```
 
+Before anyone grades, register what the judge must show.
+`hr_judge_registration()` writes down the bounds and the claim with the time
+it was made and a SHA-256. A scoring claim uses the judge as a scorer whose
+figure people's grades correct, and needs sensitivity, specificity and swap
+inconsistency only. A replacement claim says the judge stands in for the
+people, and adds a route. The queue supports the ceiling route: its 40
+double-labelled runs go to one fixed pair, though 40 is under the 50 the
+design asks for.
+
+```{r}
+sums_registration <- hr_judge_registration(sens_min = 0.85, spec_min = 0.50,
+                                           claim = "replacement", route = "ceiling",
+                                           task = "sums")
+sums_registration
+registration_path <- file.path(tempdir(), "sums-registration.json")
+hr_judge_registration_save(sums_registration, registration_path)
+```
+
+Keep the file with the queue, or send it to whoever checks the claim, before
+the sheets go out. Its `created_utc` then comes before the time the grades
+are read in.
+
 `gr_review_sheet()` writes the sample as judge sheets, one per reviewer. Give
 it the outputs `hr_bench_outputs()` reads from the traces, with the question
 and the reference answer added, since the rubric grades against a reference.
@@ -1518,11 +1540,50 @@ mean(sum_bench$correct)
 
 The judge alone puts accuracy at 0.675. Corrected with 160 graded runs, the
 estimate is 0.551, with an interval of 0.488 to 0.615, and the true share is
-0.55. Registering a judge and
-admitting it for a claim come in a later version.
+0.55.
+
+The correction works for a poor judge too. Admission asks something else:
+whether the judge meets the bounds you registered for a claim. Validate
+again with the registration, and pass the people's scores as the ceiling.
+The 40 runs both `r01` and `r02` graded give the kappa between them, on the
+same pass and fail collapse as the judge's.
+
+```{r}
+admit_validation <- hr_judge_validate(graded, review_pairs, B = 200, ceiling = review_scores,
+                                      registration = sums_registration)
+admit_validation
+```
+
+The print flags the ceiling: 40 runs is under the 50 the design asks for,
+and the kappa between the two people has an interval 0.25 wide.
+`hr_judge_admit()` reads the record against the registration, gives a reason
+for each condition, and leaves the record as it was:
+
+```{r}
+hr_judge_admit(admit_validation, hr_judge_registration_read(registration_path))
+```
+
+The judge meets the bounds on sensitivity, specificity and swap
+inconsistency and fails the ceiling. Its kappa with the people, 0.713, is
+0.186 below the kappa between `r01` and `r02`, outside the registered margin
+of 0.10, so it is not admitted to stand in for them. The last two lines say
+which routes this design supports: the ceiling, on fewer runs than it asks
+for, and not the alternative annotator test, which needs three or more
+raters on the double-labelled runs.
+
+A scoring claim with the same bounds needs no ceiling, and passes. Given to
+`hr_judge_admit()` directly, with the record at hand, the bounds are
+labelled post hoc:
+
+```{r}
+hr_judge_admit(admit_validation, sens_min = 0.85, spec_min = 0.50)
+```
+
+For the label to read "registered", register the scoring claim before the
+sheets go out, as the replacement claim was here.
 
 ```{r include = FALSE}
-unlink(attr(review, "paths"))
+unlink(c(attr(review, "paths"), registration_path))
 ```
 
 ## Checks that run a program
