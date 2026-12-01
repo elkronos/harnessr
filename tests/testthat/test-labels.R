@@ -849,3 +849,38 @@ test_that("a judge sheet with a rubric carries the items' reference, blind or no
   plain <- gr_label_sheet("judge", items)
   expect_false("reference" %in% names(plain))
 })
+
+test_that("scores from a subset of the labels name and hash only the files its rows came from", {
+  items <- labels_qa_items()
+  path <- labels_tmp("qa-sub.csv")
+  suppressMessages(gr_label_sheet("qa", items, path = path, reviewers = c("r01", "r02")))
+  files <- paste0(sub("[.]csv$", "", path), c("_r01.csv", "_r02.csv"))
+  labels_fill(files[1], answerable = c("yes", "no", "yes", "no"),
+              answer = c("45", "", "2019", ""))
+  labels_fill(files[2], answerable = c("yes", "yes", "no", "no"),
+              answer = c("45", "KPMG", "", ""))
+  both <- suppressMessages(gr_read_labels(files, "qa"))
+  one <- suppressMessages(gr_read_labels(files[1], "qa"))
+
+  r01 <- both[both$reviewer == "r01", ]
+  expect_identical(nrow(attr(r01, "sources")), 2L)
+  s <- gr_labels_scores(r01)
+  s_one <- gr_labels_scores(one)
+  expect_identical(attr(s, "source_sha256"), attr(s_one, "source_sha256"))
+  expect_identical(attr(s, "source_sha256"),
+                   digest::digest(files[1], algo = "sha256", file = TRUE))
+  expect_identical(attr(s, "source"), "qa label sheet: qa-sub_r01.csv")
+
+  # A split by item keeps rows of both files, so both are named.
+  q1 <- both[both$item_id %in% both$item_id[1:2], ]
+  expect_identical(attr(gr_labels_scores(q1), "source_sha256"),
+                   attr(gr_labels_scores(both), "source_sha256"))
+  expect_match(attr(gr_labels_scores(q1), "source"), "qa-sub_r01.csv, qa-sub_r02.csv",
+               fixed = TRUE)
+
+  # Rows that match no file leave every file in.
+  odd <- r01
+  odd$item_id[1] <- "added"
+  expect_identical(attr(gr_labels_scores(odd), "source_sha256"),
+                   attr(gr_labels_scores(both), "source_sha256"))
+})

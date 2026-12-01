@@ -59,6 +59,14 @@ does not change it. Labels read from a data frame have no file; then
 \code{source_sha256} is the one \code{\link[=hr_scores]{hr_scores()}} computes over the columns it
 was given. \code{source} names the kind of sheet and the files.
 
+Only the files that rows of \code{labels} came from count. Subset the labels,
+say to one reviewer with \code{labels[labels$reviewer == "r01", ]}, and the
+scores name and hash that reviewer's file alone, as if it had been read
+by itself. A subset that keeps rows from every file still names them
+all, and each file's hash covers the whole file, as \code{\link[=hr_scores_read]{hr_scores_read()}}
+hashes a file whatever rows it keeps. Rows that cannot be matched to a
+file, such as rows added to \code{labels} by hand, leave every file in.
+
 Rater ids are personal data. Write sheets with pseudonymous reviewer ids,
 such as \code{gr_label_sheet(reviewers = c("r01", "r02"))}, or replace the ids
 with \code{\link[=hr_scores]{hr_scores()}}'s \code{rater_key} on a table you build yourself.

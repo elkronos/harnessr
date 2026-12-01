@@ -52,6 +52,14 @@
 #' `source_sha256` is the one [hr_scores()] computes over the columns it
 #' was given. `source` names the kind of sheet and the files.
 #'
+#' Only the files that rows of `labels` came from count. Subset the labels,
+#' say to one reviewer with `labels[labels$reviewer == "r01", ]`, and the
+#' scores name and hash that reviewer's file alone, as if it had been read
+#' by itself. A subset that keeps rows from every file still names them
+#' all, and each file's hash covers the whole file, as [hr_scores_read()]
+#' hashes a file whatever rows it keeps. Rows that cannot be matched to a
+#' file, such as rows added to `labels` by hand, leave every file in.
+#'
 #' Rater ids are personal data. Write sheets with pseudonymous reviewer ids,
 #' such as `gr_label_sheet(reviewers = c("r01", "r02"))`, or replace the ids
 #' with [hr_scores()]'s `rater_key` on a table you build yourself.
@@ -146,6 +154,15 @@ gr_labels_scores <- function(labels, decision = NULL) {
 
   src <- attr(labels, "sources", exact = TRUE)
   files <- if (is.data.frame(src) && nrow(src) && !anyNA(src$sha256)) src else NULL
+  if (!is.null(files) && nrow(files) > 1L && nrow(labels)) {
+    # Rows subset out of the labels keep the whole `sources`; keep only the
+    # files the rows still here came from.
+    of <- attr(labels, "source_rows", exact = TRUE)
+    at <- if (is.integer(of) && !is.null(names(of))) of[match(label_row_keys(labels), names(of))]
+    if (length(at) && !anyNA(at) && all(at >= 1L & at <= nrow(files))) {
+      files <- files[sort(unique(at)), , drop = FALSE]
+    }
+  }
   source <- sprintf("%s label sheet%s%s", kind,
                     if (!is.null(files) && nrow(files) > 1L) "s" else "",
                     if (is.null(files)) " (a data frame)"

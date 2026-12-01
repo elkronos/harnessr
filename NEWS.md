@@ -552,8 +552,12 @@
   the scale for a judge sheet read with one, so the scores carry its
   `rubric_sha256`. Rows not yet labelled are counted under `dropped`.
   `source_sha256` is the file's SHA-256 for one sheet, and for several the
-  SHA-256 of their sorted SHA-256 values, one per line. "Human scores" in
-  `vignette("evaluate")` runs the steps offline.
+  SHA-256 of their sorted SHA-256 values, one per line. Only the files
+  that rows of `labels` came from count, so the labels of one reviewer
+  taken out of several sheets name and hash that reviewer's file alone.
+  `gr_read_labels()` records each row's file in a `source_rows` attribute
+  for this. "Human scores" in `vignette("evaluate")` runs the steps
+  offline.
 
 ## Benchmark files
 

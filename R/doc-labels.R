@@ -432,7 +432,9 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #'   `path` as given, `sha256` (the SHA-256 of the file's bytes, as
 #'   `sha256sum` prints it) and `read_utc` (when it was read, UTC, as text
 #'   such as `"2026-12-01T10:00:00Z"`). A sheet given as a data frame has one
-#'   row there, with `path` and `sha256` `NA`. With `rubric`, the `rubric`
+#'   row there, with `path` and `sha256` `NA`. `source_rows` gives each
+#'   row's file, as a row number of `sources`, named by the row's reviewer
+#'   and item id. With `rubric`, the `rubric`
 #'   attribute holds it, and with `rubric` or `levels`, the `levels`
 #'   attribute holds the verdicts allowed. [gr_labels_scores()] reads both.
 #' @seealso [gr_label_sheet()], [gr_labels_scores()], [gr_calibrate()],
@@ -672,6 +674,12 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
   attr(out, "label_kind") <- kind
   attr(out, "unlabelled") <- n_empty
   attr(out, "sources") <- sources
+  # Each row's file, keyed by reviewer and item, which are unique by now. A
+  # subset of the rows keeps the whole `sources`; gr_labels_scores() matches
+  # the rows it is given against these keys and hashes only their files.
+  source_rows <- attr(d, "source_index")
+  names(source_rows) <- label_row_keys(out)
+  attr(out, "source_rows") <- source_rows
   if (!is.null(rubric)) attr(out, "rubric") <- rubric
   if (!is.null(vocab)) attr(out, "levels") <- vocab
   msg <- sprintf("Read %d row(s): %d labelled, %d not yet labelled.", nrow(out),
@@ -1018,6 +1026,7 @@ label_read_sheets <- function(path) {
     s <- s[rowSums(!is.na(cells) & nzchar(trimws(cells))) > 0L, , drop = FALSE]
     if (length(sheets) > 1L && is.null(s[["reviewer"]])) s$reviewer <- rep(as.character(i), nrow(s))
     s$.sheet <- rep(names_of[i], nrow(s))
+    s$.source <- rep(i, nrow(s))
     sheets[[i]] <- s
   }
   all_cols <- unique(unlist(lapply(sheets, names)))
@@ -1027,8 +1036,20 @@ label_read_sheets <- function(path) {
   })
   d <- do.call(rbind, sheets)
   rownames(d) <- NULL
+  # Which file each row came from, by its row of `sources`. Kept as an
+  # attribute, so the columns stay as they were.
+  attr(d, "source_index") <- d$.source
+  d$.source <- NULL
   attr(d, "sources") <- sources
   d
+}
+
+#' One key per row of read labels: reviewer and item id, which no two rows
+#' share once gr_read_labels() has checked them.
+#' @noRd
+label_row_keys <- function(d) {
+  rv <- if (is.null(d[["reviewer"]])) rep("", nrow(d)) else as.character(d[["reviewer"]])
+  paste(rv, as.character(d[["item_id"]]), sep = "\u0001")
 }
 
 #' What a field's value must be, in words, for an error message.

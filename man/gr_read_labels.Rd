@@ -57,7 +57,9 @@ labelled; and \code{sources}, a data frame with one row per file read:
 \code{path} as given, \code{sha256} (the SHA-256 of the file's bytes, as
 \code{sha256sum} prints it) and \code{read_utc} (when it was read, UTC, as text
 such as \code{"2026-12-01T10:00:00Z"}). A sheet given as a data frame has one
-row there, with \code{path} and \code{sha256} \code{NA}. With \code{rubric}, the \code{rubric}
+row there, with \code{path} and \code{sha256} \code{NA}. \code{source_rows} gives each
+row's file, as a row number of \code{sources}, named by the row's reviewer
+and item id. With \code{rubric}, the \code{rubric}
 attribute holds it, and with \code{rubric} or \code{levels}, the \code{levels}
 attribute holds the verdicts allowed. \code{\link[=gr_labels_scores]{gr_labels_scores()}} reads both.
 }
