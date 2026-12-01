@@ -10,7 +10,8 @@ gr_label_sheet(
   path = NULL,
   blind = TRUE,
   reviewers = 1,
-  fields = NULL
+  fields = NULL,
+  rubric = NULL
 )
 }
 \arguments{
@@ -35,6 +36,10 @@ least 1, or their ids as a character vector; see "Several reviewers".}
 \item{fields}{For \code{kind = "extraction"}, the fields: names, a \code{\link[=gr_fields]{gr_fields()}}
 schema or a \code{\link[=gr_protocol]{gr_protocol()}}. A schema's descriptions and allowed values
 go into the instructions.}
+
+\item{rubric}{For \code{kind = "judge"}: \code{NULL} for pass or fail, or an
+\code{\link[=hr_rubric]{hr_rubric()}} whose levels and text the sheet uses; see "Judge sheets
+with a rubric".}
 }
 \value{
 The sheet as a data frame (several reviewers' sheets stacked, with
@@ -69,7 +74,9 @@ on a sheet with \code{blind = FALSE}, \code{correct} (yes or no: is the model's
 answer, shown beside it, right).}
 \item{\code{"judge"}}{Candidates a judge scores, to validate the judge
 against. Items need \code{candidate}, the text being judged, and may give
-\code{question} or \code{criterion}. The person fills \code{verdict} (pass or fail).}
+\code{question} or \code{criterion}. The person fills \code{verdict} (pass or fail).
+With \code{rubric}, \code{verdict} takes one of the rubric's levels instead; see
+"Judge sheets with a rubric".}
 \item{\code{"pairwise"}}{Two texts to compare, to validate a pairwise judge
 against. Items need \code{candidate_a} and \code{candidate_b}, and may give
 \code{question} or \code{criterion}. The sheet shows them as \code{text_1} and
@@ -108,6 +115,18 @@ its id and its two texts, so writing the sheet again gives the same order.
 Calibration grading needs the model's answer, so a blind calibration sheet
 has no \code{correct} column: the person records the reference answer, and the
 model's answers are scored against it afterwards.
+}
+
+\section{Judge sheets with a rubric}{
+
+\code{gr_label_sheet("judge", items, rubric = r)} takes the verdicts from the
+\code{\link[=hr_rubric]{hr_rubric()}} \code{r}: the person writes one of its levels in \code{verdict}. The
+instructions file gives the levels, the criterion, each level's anchor,
+the levels that count as a pass and the worked examples, so the person
+grades by the text the judge reads. The sheet gains two columns, filled
+on every row: \code{rubric_id} (the rubric's \code{id}, empty when it has none) and
+\code{rubric_sha256}. Read it back with \code{gr_read_labels(rubric = r)}, which
+checks each verdict against the levels and each row's hash against \code{r}.
 }
 
 \section{Several reviewers}{

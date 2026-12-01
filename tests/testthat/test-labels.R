@@ -646,3 +646,78 @@ test_that("reviewer ids that are unsafe in a file name are refused", {
   expect_error(gr_label_sheet("qa", items, reviewers = c("r1", "r1")),
                "more than once", class = "gr_bad_setting")
 })
+
+labels_rubric3 <- function() {
+  hr_rubric("Does the summary keep the source's main finding?",
+            levels = c("kept", "blurred", "lost"), pass_levels = "kept",
+            anchors = c(kept = "States the finding as the source does.",
+                        blurred = "Mentions the finding, but vaguely\nor with a wrong number.",
+                        lost = "Leaves the finding out."),
+            examples = data.frame(output = "Revenue rose.", grade = "blurred",
+                                  why = "No figure."),
+            id = "finding-kept", version = 2)
+}
+
+test_that("a judge sheet with a rubric shows its levels, text and hash", {
+  r <- labels_rubric3()
+  items <- data.frame(item_id = c("s1", "s2"), candidate = c("Up 4%.", "Up."),
+                      stringsAsFactors = FALSE)
+  path <- labels_tmp("graded.csv")
+  sheet <- suppressMessages(gr_label_sheet("judge", items, path = path, rubric = r))
+  expect_identical(names(sheet), c("item_id", "candidate", "rubric_id", "rubric_sha256",
+                                   "verdict", "note"))
+  expect_identical(sheet$rubric_sha256, rep(r$rubric_sha256, 2))
+  expect_identical(sheet$rubric_id, rep("finding-kept", 2))
+  on_disk <- utils::read.csv(path, fileEncoding = "UTF-8-BOM", colClasses = "character")
+  expect_identical(on_disk$rubric_sha256, rep(r$rubric_sha256, 2))
+
+  guide <- readLines(sub("[.]csv$", "_instructions.txt", path), encoding = "UTF-8")
+  expect_true("  verdict  one of: kept, blurred, lost" %in% guide)
+  expect_true(any(grepl(r$rubric_sha256, guide, fixed = TRUE)))
+  expect_true(any(grepl("'finding-kept' version 2", guide, fixed = TRUE)))
+  expect_true("    Does the summary keep the source's main finding?" %in% guide)
+  expect_true(all(c("  blurred", "    Mentions the finding, but vaguely",
+                    "    or with a wrong number.") %in% guide))
+  expect_true("Verdicts that count as a pass: kept" %in% guide)
+  expect_true(all(c("Example 1, verdict blurred", "    Revenue rose.", "    No figure.") %in%
+                    guide))
+  expect_false(any(grepl("pass or fail", guide)))
+
+  # A rubric without an id leaves rubric_id empty.
+  plain <- suppressMessages(gr_label_sheet("judge", items, rubric = hr_rubric("Is it right?")))
+  expect_identical(plain$rubric_id, c(NA_character_, NA_character_))
+  expect_error(gr_label_sheet("qa", labels_qa_items(), rubric = r), "judge sheet",
+               class = "gr_bad_setting")
+})
+
+test_that("a three-level sheet is written, filled and read back with its rubric", {
+  r <- labels_rubric3()
+  items <- data.frame(item_id = sprintf("s%d", 1:4), candidate = c("a", "b", "c", "d"),
+                      stringsAsFactors = FALSE)
+  path <- labels_tmp("three.csv")
+  suppressMessages(gr_label_sheet("judge", items, path = path, rubric = r,
+                                  reviewers = c("r01", "r02")))
+  files <- paste0(sub("[.]csv$", "", path), c("_r01.csv", "_r02.csv"))
+  labels_fill(files[1], verdict = c("kept", "Blurred", "LOST", ""))
+  labels_fill(files[2], verdict = c("kept", "kept", "lost", "blurred"))
+  lab <- suppressMessages(gr_read_labels(files, "judge", rubric = r, items = items))
+  expect_identical(lab$verdict, c("kept", "blurred", "lost", NA,
+                                  "kept", "kept", "lost", "blurred"))
+  expect_identical(lab$reviewer, rep(c("r01", "r02"), each = 4))
+  expect_identical(attr(lab, "unlabelled"), 1L)
+
+  # A value outside the levels is reported.
+  labels_fill(files[2], verdict = c("kept", "kept", "pass", "blurred"))
+  err <- tryCatch(gr_read_labels(files, "judge", rubric = r), gr_bad_labels = function(e) e)
+  expect_s3_class(err, "gr_bad_labels")
+  expect_identical(err$problems$sheet, "three_r02.csv")
+  expect_identical(err$problems$row, 4L)
+  expect_match(err$problems$problem, "one of 'kept', 'blurred', 'lost'; found 'pass'")
+
+  # Read under another rubric, the hash on the sheet does not match.
+  labels_fill(files[2], verdict = c("kept", "kept", "lost", "blurred"))
+  other <- hr_rubric("Is the finding there?", levels = c("kept", "blurred", "lost"))
+  err <- tryCatch(gr_read_labels(files, "judge", rubric = other), gr_bad_labels = function(e) e)
+  expect_identical(nrow(err$problems), 8L)
+  expect_match(err$problems$problem[1], "`rubric_sha256` is not the rubric's")
+})

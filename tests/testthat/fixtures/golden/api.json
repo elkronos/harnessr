@@ -113,7 +113,7 @@
       "type": "function"
     },
     "gr_label_sheet": {
-      "formals": ["kind = c(\"qa\", \"screening\", \"extraction\", \"calibration\", \"judge\", \"pairwise\")", "items", "path = NULL", "blind = TRUE", "reviewers = 1", "fields = NULL"],
+      "formals": ["kind = c(\"qa\", \"screening\", \"extraction\", \"calibration\", \"judge\", \"pairwise\")", "items", "path = NULL", "blind = TRUE", "reviewers = 1", "fields = NULL", "rubric = NULL"],
       "type": "function"
     },
     "gr_methods_text": {
