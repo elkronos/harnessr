@@ -83,7 +83,8 @@ of the columns it read (an object keyed by column name, each column an
 array of its values as given, factors as text, date-times as UTC
 text and an infinite number or \code{NaN} as the text R prints for it); for
 \code{\link[=hr_scores_read]{hr_scores_read()}}, the SHA-256 of the file's bytes;
-\item \code{source} and \code{imported_utc} (when the table was made, UTC, as text);
+\item \code{source} (\code{NA} when not given) and \code{imported_utc} (when the table was
+made, UTC, as text);
 \item \code{dropped}: rows left out, counted by status;
 \item \code{duplicates_dropped}: repeated scores dropped by \code{duplicates = "last"};
 \item \code{status_column} and \code{keep_status}: the status column and the kept

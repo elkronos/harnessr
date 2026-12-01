@@ -99,7 +99,8 @@
 #'     array of its values as given, factors as text, date-times as UTC
 #'     text and an infinite number or `NaN` as the text R prints for it); for
 #'     [hr_scores_read()], the SHA-256 of the file's bytes;
-#'   - `source` and `imported_utc` (when the table was made, UTC, as text);
+#'   - `source` (`NA` when not given) and `imported_utc` (when the table was
+#'     made, UTC, as text);
 #'   - `dropped`: rows left out, counted by status;
 #'   - `duplicates_dropped`: repeated scores dropped by `duplicates = "last"`;
 #'   - `status_column` and `keep_status`: the status column and the kept
@@ -444,7 +445,8 @@ scores_make <- function(data, item = "item_id", rater = "rater_id", value = "val
   attr(out, "scale") <- sc$scale
   if (sc$kind == "rubric") attr(out, "rubric_sha256") <- sc$scale$rubric_sha256
   attr(out, "source_sha256") <- source_sha256
-  attr(out, "source") <- source
+  # Always set, so attr(x, "source") cannot match `source_sha256` by prefix.
+  attr(out, "source") <- source %||% NA_character_
   attr(out, "imported_utc") <- format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
   attr(out, "dropped") <- dropped
   attr(out, "duplicates_dropped") <- n_dup_dropped
@@ -466,10 +468,10 @@ print.hr_scores <- function(x, n = 6L, ...) {
               if (nrow(x) == 1L) "" else "s", length(unique(x$rater_id)),
               if (length(unique(x$rater_id)) == 1L) "" else "s", length(unique(x$item_id)),
               if (length(unique(x$item_id)) == 1L) "" else "s"))
-  sc <- attr(x, "scale")
+  sc <- attr(x, "scale", exact = TRUE)
   scale_txt <- if (inherits(sc, "hr_rubric")) {
     paste0("rubric", if (!is.null(sc$id)) paste0(" ", show(sc$id)), ", rubric_sha256 ",
-           substr(attr(x, "rubric_sha256") %||% sc$rubric_sha256, 1, 12))
+           substr(attr(x, "rubric_sha256", exact = TRUE) %||% sc$rubric_sha256, 1, 12))
   } else if (identical(sc, "numeric")) {
     "numeric"
   } else if (is.character(sc)) {
@@ -478,27 +480,29 @@ print.hr_scores <- function(x, n = 6L, ...) {
     "none given, any filled value"
   }
   cat(sprintf("  scale: %s\n", scale_txt))
-  dropped <- attr(x, "dropped") %||% integer(0)
+  dropped <- attr(x, "dropped", exact = TRUE) %||% integer(0)
   drop_txt <- if (length(dropped)) {
     sprintf("dropped %d (%s)", sum(dropped),
             paste(sprintf("%s %d", show(names(dropped)), dropped), collapse = ", "))
   } else {
     "dropped none"
   }
-  st <- attr(x, "status_column")
+  st <- attr(x, "status_column", exact = TRUE)
   if (is.null(st)) {
     cat("  status: no status column, so every row was kept\n")
   } else {
     cat(sprintf("  status: column `%s`, kept %s; %s\n", show(st),
-                paste(show(attr(x, "keep_status")), collapse = ", "), drop_txt))
+                paste(show(attr(x, "keep_status", exact = TRUE)), collapse = ", "), drop_txt))
   }
-  n_dup <- attr(x, "duplicates_dropped") %||% 0L
+  n_dup <- attr(x, "duplicates_dropped", exact = TRUE) %||% 0L
   if (n_dup) cat(sprintf("  repeated scores: %d dropped, the latest kept\n", n_dup))
-  if (isTRUE(attr(x, "rater_hmac"))) cat("  rater ids: HMAC-SHA256 under a key not stored\n")
-  src <- attr(x, "source")
+  if (isTRUE(attr(x, "rater_hmac", exact = TRUE))) {
+    cat("  rater ids: HMAC-SHA256 under a key not stored\n")
+  }
+  src <- attr(x, "source", exact = TRUE)
   cat(sprintf("  source: %s, source_sha256 %s\n",
-              if (is.null(src)) "not given" else paste0("\"", show(src), "\""),
-              substr(attr(x, "source_sha256") %||% "", 1, 12)))
+              if (is.null(src) || is.na(src)) "not given" else paste0("\"", show(src), "\""),
+              substr(attr(x, "source_sha256", exact = TRUE) %||% "", 1, 12)))
   if (nrow(x)) {
     plain <- x
     class(plain) <- "data.frame"

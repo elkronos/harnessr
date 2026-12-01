@@ -364,3 +364,17 @@ test_that("print shows counts, scale, status, source and its hash", {
   expect_false(shown$visible)
   expect_identical(shown$value, s)
 })
+
+test_that("without source, the source attribute is NA and print says not given", {
+  # attr() matches a name by prefix when no attribute has the exact name, so
+  # a missing `source` would return `source_sha256`.
+  s <- hr_scores(data.frame(item_id = "a", rater_id = "r", value = "x"))
+  expect_identical(attr(s, "source"), NA_character_)
+  expect_identical(attr(s, "source", exact = TRUE), NA_character_)
+  out <- capture.output(print(s))
+  expect_true(any(grepl(sprintf("  source: not given, source_sha256 %s",
+                                substr(attr(s, "source_sha256"), 1, 12)), out, fixed = TRUE)))
+  # A table whose source attribute was removed prints the same.
+  attr(s, "source") <- NULL
+  expect_true(any(grepl("  source: not given, ", capture.output(print(s)), fixed = TRUE)))
+})
