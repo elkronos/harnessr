@@ -604,3 +604,45 @@ test_that("a number of reviewers writes the same files as before", {
     expect_identical(bytes(file.path(dir, f)), bytes(file.path(want, f)), label = f)
   }
 })
+
+test_that("reviewer ids name the files and fill the reviewer column", {
+  items <- labels_qa_items()
+  path <- labels_tmp("ids.csv")
+  sheet <- suppressMessages(gr_label_sheet("qa", items, path = path,
+                                           reviewers = c("r01", "ana-2")))
+  files <- paste0(sub("[.]csv$", "", path), c("_r01.csv", "_ana-2.csv"))
+  expect_true(all(file.exists(files)))
+  expect_false(file.exists(sub("[.]csv$", "_r1.csv", path)))
+  expect_identical(attr(sheet, "paths"),
+                   c(files, sub("[.]csv$", "_instructions.txt", path)))
+  expect_identical(sheet$reviewer, rep(c("r01", "ana-2"), each = 4))
+  expect_identical(names(sheet)[1:2], c("item_id", "reviewer"))
+  one <- utils::read.csv(files[2], fileEncoding = "UTF-8-BOM", colClasses = "character")
+  expect_identical(unique(one$reviewer), "ana-2")
+  guide <- readLines(sub("[.]csv$", "_instructions.txt", path))
+  expect_true(any(grepl("ids_r01.csv, ids_ana-2.csv", guide, fixed = TRUE)))
+
+  labels_fill(files[1], answerable = c("yes", "no", "", ""), answer = c("45", "", "", ""))
+  lab <- suppressMessages(gr_read_labels(files, "qa", items = items))
+  expect_identical(lab$reviewer, rep(c("r01", "ana-2"), each = 4))
+
+  # One id still gets its own file and the column.
+  solo <- labels_tmp("solo.csv")
+  s1 <- suppressMessages(gr_label_sheet("qa", items, path = solo, reviewers = "r07"))
+  expect_true(file.exists(sub("[.]csv$", "_r07.csv", solo)))
+  expect_false(file.exists(solo))
+  expect_identical(unique(s1$reviewer), "r07")
+})
+
+test_that("reviewer ids that are unsafe in a file name are refused", {
+  items <- labels_qa_items()
+  for (bad in list(c("r1", "../r2"), "a/b", "a\\b", "", " r1", "r 1", c("r1", NA), ".hidden",
+                   character(0), "a:b")) {
+    expect_error(gr_label_sheet("qa", items, reviewers = bad), class = "gr_bad_setting",
+                 label = paste(deparse(bad), collapse = ""))
+  }
+  expect_error(gr_label_sheet("qa", items, reviewers = c("ana", "Ana")),
+               "more than once", class = "gr_bad_setting")
+  expect_error(gr_label_sheet("qa", items, reviewers = c("r1", "r1")),
+               "more than once", class = "gr_bad_setting")
+})

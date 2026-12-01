@@ -120,6 +120,15 @@
 #' filled, so that no reviewer sees another's decisions. [gr_read_labels()]
 #' reads them together.
 #'
+#' `reviewers` can instead be the reviewers' ids, such as
+#' `c("r01", "r02")`. Each gets `<name>_<id>.csv`, and the `reviewer` column
+#' holds the id, so the labels read back say who gave them; this holds for
+#' a single id too. An id becomes part of a file name, so it may hold only
+#' letters, digits, `.`, `_` and `-`, must start with a letter or digit, and
+#' must differ from the others in more than case. An id is personal data
+#' when it names a person: use a code, and keep the list of who is who
+#' elsewhere.
+#'
 #' @section How many items each set needs:
 #' These are the sizes harnessr's development plan budgets for its own
 #' evaluation, given here as a starting point, not as rules.
@@ -165,7 +174,7 @@
 #'   writing. The instructions go to `<name>_instructions.txt` beside it.
 #' @param blind Leave model output out of the sheet; see "Blind sheets".
 #' @param reviewers How many people label each item, a whole number of at
-#'   least 1; see "Several reviewers".
+#'   least 1, or their ids as a character vector; see "Several reviewers".
 #' @param fields For `kind = "extraction"`, the fields: names, a [gr_fields()]
 #'   schema or a [gr_protocol()]. A schema's descriptions and allowed values
 #'   go into the instructions.
@@ -192,10 +201,15 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
   if (!isTRUE(blind) && !isFALSE(blind)) {
     gr_abort("`blind` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
-  rv <- suppressWarnings(as.numeric(reviewers))
+  rater_ids <- if (is.character(reviewers)) label_reviewer_ids(reviewers)
+  rv <- if (!is.null(rater_ids)) length(rater_ids) else suppressWarnings(as.numeric(reviewers))
   if (length(rv) != 1L || is.na(rv) || !is.finite(rv) || rv < 1 || rv != floor(rv)) {
-    gr_abort("`reviewers` must be a single whole number of at least 1.", class = "gr_bad_setting")
+    gr_abort(paste("`reviewers` must be a single whole number of at least 1, or the",
+                   "reviewers' ids as a character vector."), class = "gr_bad_setting")
   }
+  # One sheet with no `reviewer` column, as before ids were taken, only for
+  # a number: an id always names its own file and fills the column.
+  single <- rv == 1 && is.null(rater_ids)
   if (!is.data.frame(items) || !nrow(items)) {
     gr_abort("`items` must be a data frame with one row per item.", class = "gr_bad_setting")
   }
@@ -270,23 +284,25 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
   rownames(sheet) <- NULL
 
   sheets <- lapply(seq_len(rv), function(k) {
-    if (rv == 1) return(sheet)
-    cbind(sheet[, "item_id", drop = FALSE], reviewer = as.character(k),
+    if (single) return(sheet)
+    who <- if (is.null(rater_ids)) as.character(k) else rater_ids[k]
+    cbind(sheet[, "item_id", drop = FALSE], reviewer = rep(who, nrow(sheet)),
           sheet[, -1L, drop = FALSE], stringsAsFactors = FALSE)
   })
-  out <- if (rv == 1) sheet else do.call(rbind, sheets)
+  out <- if (single) sheet else do.call(rbind, sheets)
   rownames(out) <- NULL
   attr(out, "label_kind") <- kind
   if (is.null(path)) return(out)
 
   stem <- sub("[.]csv$", "", path, ignore.case = TRUE)
-  files <- if (rv == 1) paste0(stem, ".csv") else sprintf("%s_r%d.csv", stem, seq_len(rv))
+  files <- if (!is.null(rater_ids)) sprintf("%s_%s.csv", stem, rater_ids)
+           else if (rv == 1) paste0(stem, ".csv") else sprintf("%s_r%d.csv", stem, seq_len(rv))
   for (k in seq_len(rv)) write_reference_csv(sheets[[k]], files[k])
   guide <- paste0(stem, "_instructions.txt")
   writeLines(enc2utf8(label_instructions(kind, spec, blind, rv, files)), guide, useBytes = TRUE)
   gr_msg(sprintf("Wrote %d item(s) to %s, with instructions in '%s'. Read the filled %s back with gr_read_labels().",
                  nrow(sheet), paste(sprintf("'%s'", files), collapse = ", "), guide,
-                 if (rv == 1) "sheet" else "sheets"))
+                 if (length(files) == 1L) "sheet" else "sheets"))
   attr(out, "paths") <- c(files, guide)
   invisible(out)
 }
@@ -760,6 +776,31 @@ label_spec <- function(kind, fields, blind, need_fields = TRUE) {
   spec$schema <- schema
   spec$decisions <- nms
   spec
+}
+
+#' Reviewer ids checked for use in a file name: each one letters, digits,
+#' `.`, `_` or `-`, starting with a letter or digit, and no two the same,
+#' ignoring case (as Windows and macOS file names do). So no id can hold a
+#' path separator, be empty or name another reviewer's file.
+#' @noRd
+label_reviewer_ids <- function(ids) {
+  if (!length(ids) || anyNA(ids)) {
+    gr_abort("`reviewers` must hold at least one id, with none missing.",
+             class = "gr_bad_setting")
+  }
+  ids <- unname(ids)
+  bad <- ids[!grepl("^[A-Za-z0-9][A-Za-z0-9._-]*$", ids)]
+  if (length(bad)) {
+    gr_abort(sprintf(paste("Reviewer id '%s' cannot be part of a file name. Use letters, digits,",
+                           "'.', '_' or '-', starting with a letter or digit, and no spaces or",
+                           "path separators."), bad[1]), class = "gr_bad_setting")
+  }
+  twice <- anyDuplicated(tolower(ids))
+  if (twice) {
+    gr_abort(sprintf("Reviewer id '%s' appears more than once (ignoring case).", ids[twice]),
+             class = "gr_bad_setting")
+  }
+  ids
 }
 
 #' The frame of each screening item as the key a blind gr_reference() sheet

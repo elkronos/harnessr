@@ -30,7 +30,7 @@ writing. The instructions go to \verb{<name>_instructions.txt} beside it.}
 \item{blind}{Leave model output out of the sheet; see "Blind sheets".}
 
 \item{reviewers}{How many people label each item, a whole number of at
-least 1; see "Several reviewers".}
+least 1, or their ids as a character vector; see "Several reviewers".}
 
 \item{fields}{For \code{kind = "extraction"}, the fields: names, a \code{\link[=gr_fields]{gr_fields()}}
 schema or a \code{\link[=gr_protocol]{gr_protocol()}}. A schema's descriptions and allowed values
@@ -116,6 +116,15 @@ With \code{reviewers = k} above 1, each reviewer gets a sheet of their own,
 \verb{<name>_r1.csv} to \verb{<name>_r<k>.csv}, with a \code{reviewer} column already
 filled, so that no reviewer sees another's decisions. \code{\link[=gr_read_labels]{gr_read_labels()}}
 reads them together.
+
+\code{reviewers} can instead be the reviewers' ids, such as
+\code{c("r01", "r02")}. Each gets \verb{<name>_<id>.csv}, and the \code{reviewer} column
+holds the id, so the labels read back say who gave them; this holds for
+a single id too. An id becomes part of a file name, so it may hold only
+letters, digits, \code{.}, \verb{_} and \code{-}, must start with a letter or digit, and
+must differ from the others in more than case. An id is personal data
+when it names a person: use a code, and keep the list of who is who
+elsewhere.
 }
 
 \section{How many items each set needs}{
