@@ -47,7 +47,7 @@ that check settings. See
 - [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
   : The events of a trace
 - [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
-  : Write one trace as an HTML report
+  : Write traces as an HTML report
 - [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
   : Serialise an object to JSON
 - [`hr_signal()`](https://elkronos.github.io/harnessr/reference/hr_signal.md)

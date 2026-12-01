@@ -840,11 +840,11 @@ trace leaves them out, since it lists requests only:
 ``` r
 
 tr
-#> <gr_trace run_20261201051309.071_1ff1f0>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261201061529.503_9be1b0>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   steps: truncate x1 
 #>   cost: no cost recorded
 #>   time: 0.00 s (requests 0%, local 0%, overhead 100%)
-#>   started: 2026-12-01T05:13:09.072Z
+#>   started: 2026-12-01T06:15:29.503Z
 ```
 
 Two other parts of the core read or write these steps.
@@ -1710,6 +1710,15 @@ The trace holds the figures for your own run:
 `usd` of each request, the summariser’s under
 `"conversation.summarise"`, and the notes say where each mode changed
 the requests.
+
+To see what each request carried, write the conversation as a page with
+`hr_trace_html(conv$trace, conversation = conv)`. It lists the turns,
+then for each request the turns it sent whole, as a stub, inside a
+summary or quoted in a restart’s message, and the ledger when the
+conversation keeps one. Turn text appears only with
+`text = "collapsed"`. “A report of a run” in
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
+describes the page.
 
 ### Checking what condensing loses
 

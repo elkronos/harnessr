@@ -1,9 +1,9 @@
-# Write one trace as an HTML report
+# Write traces as an HTML report
 
-Writes a trace as one HTML file that opens in any browser, with no
-JavaScript, no remote fonts, styles or images, and nothing to install.
-Use it to look over a run, or to hand a run to someone who does not use
-R.
+Writes one or more traces as one HTML file that opens in any browser,
+with no JavaScript, no remote fonts, styles or images, and nothing to
+install. Use it to look over a run or a benchmark, or to hand one to
+someone who does not use R.
 
 ## Usage
 
@@ -21,18 +21,22 @@ hr_trace_html(
 
 - x:
 
-  One trace: a `gr_trace`, from
+  What to report. One trace: a `gr_trace`, from
   [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)
   or
-  [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md);
-  anything
+  [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md),
+  or anything
   [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
   accepts for one trace (the path of a file written by
   [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md),
   the JSON text of a trace, a parsed trace or an answer holding a
-  trace); or an `hr_bench` from
-  [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
-  whose own trace, `attr(x, "trace")`, is reported.
+  trace). A parsed trace is a named list, so it is one trace. Several
+  traces: a character vector of paths, an unnamed list whose entries are
+  each one trace, or a list of `gr_trace` objects or paths, named or
+  not, such as `attr(bench, "traces")`. A benchmark: an `hr_bench` from
+  [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+  or
+  [`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md).
 
 - path:
 
@@ -56,7 +60,10 @@ hr_trace_html(
 
 - conversation:
 
-  Must be `NULL` in this version.
+  `NULL` (the default), or an
+  [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
+  to report as described in "Conversation" below. The report reads it
+  and sends nothing.
 
 - title:
 
@@ -69,12 +76,14 @@ hr_trace_html(
 
 ## Details
 
-The page lists, in order: a header with the run's id, start time (UTC),
-models, the version of harnessr that recorded it, the name of the file
-it was read from and two masking counts; a summary table; the cost by
-model; the refusals, budget stop and errors, when the run had any; each
-request in a disclosure you open with a click; and the events of
-[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md).
+The page of one trace lists, in order: a header with the run's id, start
+time (UTC), models, the version of harnessr that recorded it, the name
+of the file it was read from and two masking counts; a summary table;
+the cost by model; the refusals, budget stop and errors, when the run
+had any; each request in a disclosure you open with a click; the events
+of
+[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md);
+and a conversation section when there is one (see "Conversation" below).
 Costs are priced with the prices registered in your session when you
 write the report, as
 [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
@@ -84,15 +93,64 @@ note: the page holds no accuracy figure and no judge column.
 Key-shaped strings are masked in every report, whatever
 `hr_options("mask_secrets")` says, and before the text is escaped for
 HTML, so a key next to a character such as `&` is still found. The
-header gives two counts: the strings masked when the file was saved, and
-the strings masked in this report.
+header of each trace gives two counts: the strings masked when the file
+was saved, and the strings masked in this report. The conversation
+section gives its own count.
 
 The function returns the path and never opens a browser. Open the file
 with `utils::browseURL(path)` when you want to look at it.
 
-This version reports one trace. A character vector of several paths, a
-list of several traces and `conversation` raise an error of class
-`hr_report_unsupported`; a later version of harnessr will add them.
+## Several traces
+
+A report of several traces starts with a table of runs, one row per
+trace, grouped by the arm each trace recorded in `meta$recipe`, with the
+status of each run in words, its calls, errors, tokens and cost. One
+section per trace follows, with the sections above under its own
+heading. A benchmark from
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+or
+[`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+gives the trace of each run, `attr(x, "traces")`, in that table and
+those sections, and its own trace, `attr(x, "trace")`, which holds the
+requests of every run, as a header, summary and cost of the whole
+benchmark. The page holds no score.
+
+Each heading names the trace's number and the arm, item and run it
+recorded (`meta$recipe`, `meta$item`, `meta$run`). The names of a list
+are not used: a trace that recorded no arm goes under "No arm recorded"
+whatever its name in the list. A run that used a model with no price
+registered shows a dash for its cost in the table of runs, with a note
+under the table; that run's own cost section names the model.
+
+An input that is not a trace, such as an empty vector, a number, a
+missing value or a list inside the list, raises an error of class
+`hr_report_unsupported`. So does a path or an entry that
+[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
+cannot read; that error also has the class `gr_replay_unreadable`, as
+from
+[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
+itself.
+
+## Conversation
+
+With `conversation`, the page gets a conversation section after the
+events of the trace the conversation was recorded in, or last when that
+trace is not among `x`. It lists the turns as they stand now, with role,
+origin, tag, tokens, a column "in the last request" (the `sent` column
+of `as.data.frame(conversation)`, which describes the last request only)
+and whether the next request would send each turn whole, masked or
+inside a summary. Then comes what each request carried:
+[`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
+records in each request's trace step the turns it sent and how, so a
+request sent before a restart or an unmask shows the turns it masked
+then. Then the `"conversation.*"` steps of the trace, and, when the
+conversation keeps a ledger, a count of items by status, the items and
+the log of changes. The text of each turn and of the ledger is shown
+only with `text = "collapsed"`. Building the section makes no request:
+token counts are local and the ledger is read as it is.
+
+Without `conversation`, a trace that holds `"conversation.*"` steps gets
+a conversation section that lists those steps alone.
 
 ## See also
 
@@ -121,5 +179,20 @@ any(grepl("What was revenue", readLines(f, encoding = "UTF-8"), fixed = TRUE))
 g <- hr_trace_html(tr, path = tempfile(fileext = ".html"), text = "collapsed")
 any(grepl("What was revenue", readLines(g, encoding = "UTF-8"), fixed = TRUE))
 #> [1] TRUE
-unlink(c(f, g))
+
+# Several traces: a table of runs, then a section per trace.
+tr2 <- hr_trace()
+invisible(hr_call(cl, "And costs?", trace = tr2, label = "ask"))
+h <- hr_trace_html(list(tr, tr2), path = tempfile(fileext = ".html"))
+
+# A conversation: its turns, and what each request carried.
+conv <- hr_conversation(cl, system = "Answer in one line.")
+invisible(hr_say(conv, "What was revenue?"))
+invisible(hr_say(conv, "In euros?"))
+k <- hr_trace_html(conv$trace, path = tempfile(fileext = ".html"),
+                   conversation = conv)
+any(grepl("Turns carried by request 2", readLines(k, encoding = "UTF-8"),
+          fixed = TRUE))
+#> [1] TRUE
+unlink(c(f, g, h, k))
 ```

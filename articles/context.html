@@ -847,11 +847,11 @@ among its steps, and <code><a href="https://rdrr.io/r/base/as.data.frame.html" c
 out, since it lists requests only:</p>
 <div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261201051309.071_1ff1f0&gt;  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261201061529.503_9be1b0&gt;  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   steps: truncate x1 </span></span>
 <span><span class="co">#&gt;   cost: no cost recorded</span></span>
 <span><span class="co">#&gt;   time: 0.00 s (requests 0%, local 0%, overhead 100%)</span></span>
-<span><span class="co">#&gt;   started: 2026-12-01T05:13:09.072Z</span></span></code></pre></div>
+<span><span class="co">#&gt;   started: 2026-12-01T06:15:29.503Z</span></span></code></pre></div>
 <p>Two other parts of the core read or write these steps.
 <code><a href="../reference/hr_embed.html">hr_embed()</a></code> cuts a text longer than the embedding model’s
 window and writes the cut as a <code>"truncate"</code> step whose
@@ -1631,6 +1631,13 @@ previous turn, its reply and the ledger are uncached</td>
 <code>tokens_cached</code> and <code>usd</code> of each request, the
 summariser’s under <code>"conversation.summarise"</code>, and the notes
 say where each mode changed the requests.</p>
+<p>To see what each request carried, write the conversation as a page
+with <code>hr_trace_html(conv$trace, conversation = conv)</code>. It
+lists the turns, then for each request the turns it sent whole, as a
+stub, inside a summary or quoted in a restart’s message, and the ledger
+when the conversation keeps one. Turn text appears only with
+<code>text = "collapsed"</code>. “A report of a run” in
+<code><a href="../articles/core.html">vignette("core")</a></code> describes the page.</p>
 </div>
 <div class="section level3">
 <h3 id="dialogue-check">Checking what condensing loses<a class="anchor" aria-label="anchor" href="#dialogue-check"></a>

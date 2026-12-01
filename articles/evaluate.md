@@ -852,10 +852,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T05:13:46.634Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T06:15:55.600Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash eaf80e3f00e8
+#>   Margins and MDD in points; reference d453122a93af; hash ce2c584d97c2
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -1122,7 +1122,7 @@ identical(back$rubric_sha256, rubric$rubric_sha256)
 as_json(back)
 #> {
 #>   "author": "A. Person",
-#>   "created_utc": "2026-12-01T05:14:01Z",
+#>   "created_utc": "2026-12-01T06:16:05Z",
 #>   "format": "harnessr-rubric",
 #>   "harnessr": "0.7.0.9000",
 #>   "hr_schema_version": 1,
@@ -1786,6 +1786,21 @@ someone sent you runs none of its content.
 and “Files harnessr writes” in
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
 give the format.
+
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+writes a benchmark, saved or not, as one HTML page for a reader without
+R: a table of runs grouped by arm, with each run’s status, calls, tokens
+and cost, then each run’s trace. The page holds no score. “A report of a
+run” in
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
+describes it:
+
+``` r
+
+page <- hr_trace_html(back, path = tempfile(fileext = ".html"))
+file.exists(page)
+#> [1] TRUE
+```
 
 ## Drift
 

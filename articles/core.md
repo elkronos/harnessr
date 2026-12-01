@@ -577,13 +577,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261201051317.959_0c3844>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261201061535.773_85888b>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-12
-#>   time: 0.01 s (requests 34%, local 0%, overhead 66%)
+#>   time: 0.00 s (requests 49%, local 0%, overhead 51%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-12-01T05:13:17.960Z
+#>   started: 2026-12-01T06:15:35.773Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -664,7 +664,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1      0.01         0       0          0         0.344          0.656
+#> 1         0         0       0          0        0.4949         0.5051
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,
@@ -890,6 +890,46 @@ request: read the errors before you hand the file on. With
 and the file then holds all of them; share it as you would the prompts.
 The function returns the path and opens nothing; open the file with
 `utils::browseURL(report)`.
+
+Give it several traces and the page starts with a table of runs, one row
+per trace, grouped by the arm each trace recorded in `meta$recipe`, then
+a section for each trace. `x` can be a vector of paths, an unnamed list
+of traces or paths, or a benchmark from
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+or
+[`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
+whose runs’ traces it reads. A parsed trace is a named list, so it
+counts as one trace:
+
+``` r
+
+other <- hr_trace()
+invisible(hr_call(cl, "What were costs?", trace = other, label = "ask"))
+both <- hr_trace_html(list(small, other), path = tempfile(fileext = ".html"))
+sum(grepl("<section>", readLines(both, encoding = "UTF-8"), fixed = TRUE))
+#> [1] 2
+```
+
+A conversation gets a section of its own when you pass it as
+`conversation`. The section lists the turns with their tags and tokens,
+a column “in the last request”, and what each request carried: whole, as
+a masked stub, inside a summary or quoted in a restart’s message. A
+request sent before a restart keeps the masks it had then. A
+conversation that keeps a ledger adds its items, with every status
+written out. Turn and ledger text appear only with `text = "collapsed"`,
+and writing the section sends nothing:
+
+``` r
+
+chat <- hr_conversation(cl, system = "Answer in one line.")
+invisible(hr_say(chat, "What was revenue?"))
+invisible(hr_say(chat, "And in 2023?"))
+chat_page <- hr_trace_html(chat$trace, path = tempfile(fileext = ".html"),
+                           conversation = chat)
+any(grepl("Turns carried by request 2", readLines(chat_page, encoding = "UTF-8"),
+          fixed = TRUE))
+#> [1] TRUE
+```
 
 ## Structured replies
 
