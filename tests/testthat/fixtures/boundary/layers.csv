@@ -1674,6 +1674,7 @@
 "label_match_levels","doc","function"
 "label_read_sheets","doc","function"
 "label_reviewer_ids","doc","function"
+"label_row_keys","doc","function"
 "label_rubric","doc","function"
 "label_rubric_lines","doc","function"
 "label_score","doc","function"
