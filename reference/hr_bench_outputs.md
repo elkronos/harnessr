@@ -50,6 +50,7 @@ can differ from what the model said.
 [`hr_review_sample()`](https://elkronos.github.io/harnessr/reference/hr_review_sample.md)
 
 Other judges:
+[`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
@@ -84,8 +85,8 @@ bench <- hr_benchmark(ask, ref, runs = 5, client = cl)
 s <- hr_review_sample(bench, 4, unit = "run", seed = 1)
 hr_bench_outputs(bench, s)
 #>   row item arm run                       ledger_id output
-#> 1   1   q1 ask   1 run_20261201141630.984_c42269:1  Paris
-#> 2   4   q1 ask   4 run_20261201141630.984_c42269:4  Paris
-#> 3   7   q2 ask   2 run_20261201141630.984_c42269:7   Lima
-#> 4   9   q2 ask   4 run_20261201141630.984_c42269:9   Lima
+#> 1   1   q1 ask   1 run_20261201162818.421_2624ee:1  Paris
+#> 2   4   q1 ask   4 run_20261201162818.421_2624ee:4  Paris
+#> 3   7   q2 ask   2 run_20261201162818.421_2624ee:7   Lima
+#> 4   9   q2 ask   4 run_20261201162818.421_2624ee:9   Lima
 ```

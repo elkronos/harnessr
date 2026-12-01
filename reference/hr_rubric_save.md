@@ -108,6 +108,7 @@ section "Rubrics", shows a file and a test vector.
 [`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md)
 
 Other judges:
+[`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
 [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),

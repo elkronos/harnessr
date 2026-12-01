@@ -45,6 +45,7 @@ loses its last caller.
 | [`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md) | [`gr_qa_reference()`](https://elkronos.github.io/harnessr/reference/gr_qa_reference.md) | test-core-bench.R, test-core-bench-report.R |
 | [`hr_schema()`](https://elkronos.github.io/harnessr/reference/hr_schema.md) | the read, segment and ingest schemas | test-core-schema.R, test-settings.R |
 | [`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md) | [`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md) | test-core-bench.R |
+| [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md) | [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md) | test-core-scores.R, test-label-studio.R |
 | [`hr_signal()`](https://elkronos.github.io/harnessr/reference/hr_signal.md) | `read_ensemble()`, `read_iterative()`, `read_preview()` | test-core-signals.R |
 | [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md) | [`gr_step()`](https://elkronos.github.io/harnessr/reference/gr_step.md), [`gr_step_retrieve()`](https://elkronos.github.io/harnessr/reference/gr_step.md) | test-compose.R, test-reading-options.R |
 | [`hr_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_tokenizer.md) | [`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md) | test-core.R, test-parallel.R and 1 more |
@@ -136,7 +137,6 @@ documents, which is why they are core. Each has tests of its own.
 | [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md) | test-core-rubric.R | Writes a rubric as a canonical JSON file another language can check. |
 | [`hr_scorer_exact()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md) | test-core-bench.R, test-core-judge.R | A scoring rule for exact matches, for any outputs. |
 | [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md) | test-core-judge.R, test-judge-rubric.R | Scores benchmark runs with a validated judge. |
-| [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md) | test-core-scores.R | Checks any human scores, one row per item and rater, against a scale, with rater ids replaced under a key when asked. |
 | [`hr_scores_agreement()`](https://elkronos.github.io/harnessr/reference/hr_scores_agreement.md) | test-core-scores-views.R | Krippendorff’s alpha between the raters of any scores, through [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md). |
 | [`hr_scores_coders()`](https://elkronos.github.io/harnessr/reference/hr_scores_coders.md) | test-core-scores-views.R | Spreads any scores into the items by raters matrix the agreement, alternative annotator and reference functions take. |
 | [`hr_scores_consensus()`](https://elkronos.github.io/harnessr/reference/hr_scores_consensus.md) | test-core-scores-views.R | One value per item from several raters on any scale; ties and unsettled disagreements stay `NA` and are counted. |

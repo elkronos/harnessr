@@ -131,6 +131,7 @@ is saved, and `record_sha256` then covers them as they are at save time.
 [`hr_judge_valid()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
 
 Other judges:
+[`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
 [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
@@ -165,7 +166,7 @@ hr_judge_validation_save(v, path)
 back <- hr_judge_validation_read(path)
 back
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: file, record_sha256 4c493b05a040
+#>   origin: file, record_sha256 76f8500594e6
 #>   task: revenue questions, labels_sha256 bab2912e0127
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.867 [0.766, 0.950]

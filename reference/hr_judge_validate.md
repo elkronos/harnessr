@@ -224,6 +224,7 @@ Chatbot Arena. *Advances in Neural Information Processing Systems* 36.
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
 
 Other judges:
+[`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
 [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
@@ -255,7 +256,7 @@ judge[c(5, 70)] <- NA   # two items unresolved
 v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200)
 v
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 c2309ebb037a
+#>   origin: session, record_sha256 c3686625f3f3
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]

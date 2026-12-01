@@ -56,6 +56,7 @@ closes a cell (each such row is listed), and scores that break a rule of
 [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md)
 
 Other judges:
+[`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
 [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
@@ -90,7 +91,7 @@ s
 #> <hr_scores> 3 scores from 2 raters on 2 items
 #>   scale: numeric
 #>   status: column `status`, kept submitted, complete, completed, approved; dropped 1 (draft 1)
-#>   source: "file1bf4558a1a34.csv", source_sha256 0d9832cf074d
+#>   source: "file1f9c4af71fdd.csv", source_sha256 0d9832cf074d
 #>  item_id rater_id value    status started_utc       completed_utc seconds row
 #>       q1       r1     4 submitted        <NA> 2026-12-01 10:00:00      NA   2
 #>       q1       r2     5 submitted        <NA> 2026-12-01 10:02:00      NA   3

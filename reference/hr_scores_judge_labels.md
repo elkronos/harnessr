@@ -91,6 +91,7 @@ table built from other scores are refused with class `gr_bad_setting`.
 [`hr_scores_consensus()`](https://elkronos.github.io/harnessr/reference/hr_scores_consensus.md)
 
 Other judges:
+[`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
 [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
@@ -141,7 +142,7 @@ head(labels)
 #> 6 bd2ffa89bd05307a0465e7b7e877543eed62106cfdb36822392db4f1fd135c80
 hr_judge_validate(cfg, labels, B = 200)
 #> <hr_judge_validation> config bd2ffa89bd05 (grade, mock-judge)
-#>   origin: session, record_sha256 5e33498efebd
+#>   origin: session, record_sha256 fbc0eef0c242
 #>   task: not given, labels_sha256 a0ce1ac43c1b
 #>   items: 113 labelled (57 positive, 56 negative), 0 unresolved, 7 dropped
 #>   kappa:       0.823 [0.716, 0.929]

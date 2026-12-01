@@ -130,6 +130,7 @@ with <code>hr_rubric_mismatch</code> (and <code>hr_bad_rubric</code>).</p>
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="hr_rubric_save.html">hr_rubric_save()</a></code>, <code><a href="hr_judge_validation_save.html">hr_judge_validation_save()</a></code></p>
 <p>Other judges:
+<code><a href="gr_read_label_studio.html">gr_read_label_studio()</a></code>,
 <code><a href="hr_bench_outputs.html">hr_bench_outputs()</a></code>,
 <code><a href="hr_judge.html">hr_judge()</a></code>,
 <code><a href="hr_judge_config.html">hr_judge_config()</a></code>,
@@ -168,7 +169,7 @@ with <code>hr_rubric_mismatch</code> (and <code>hr_bad_rubric</code>).</p>
 <span class="r-in"><span><span class="va">back</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_rubric_save.html">hr_rubric_read</a></span><span class="op">(</span><span class="va">path</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">back</span><span class="op">$</span><span class="va">validations</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_validation&gt; config 1cd1336f69cd (grade, mock-model)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: file, record_sha256 76cb7116d8bf</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: file, record_sha256 519b966c79cd</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: not given, labels_sha256 136262ce7a9c</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   kappa:       0.867 [0.766, 0.950]</span>
