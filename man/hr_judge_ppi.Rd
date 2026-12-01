@@ -83,6 +83,7 @@ Information Processing Systems} 36.
 \code{\link[=hr_ppi]{hr_ppi()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}
 
 Other judges: 
+\code{\link{gr_read_label_studio}()},
 \code{\link{hr_bench_outputs}()},
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},

@@ -457,6 +457,24 @@
   `hr_reference(cons$item_id, labels = cons$value, coders = hr_scores_coders(s), ...)`
   lines up. A locked reference still refuses `hr_reference_add()` with
   `hr_reference_locked`; build a new one from all the scores.
+* **`gr_read_label_studio()` reads a Label Studio JSON export.** Each
+  annotation of the control tag you name in `from_name` becomes one row of
+  an `hr_scores` table, built through `hr_scores()`, so every check above
+  applies; pass `rubric` to check values against its levels. A `choices`
+  tag gives its one choice, and more than one is a problem; a `rating` tag
+  gives its rating; any other tag type stops the read with class
+  `gr_label_studio_tag`. The task's `id` becomes `item_id`, `completed_by`
+  the rater, `lead_time` the seconds and `completed_at` (or `updated_at`)
+  the time. Cancelled annotations are dropped and counted unless
+  `keep_cancelled = TRUE`; a skipped task, a cancelled annotation with no
+  score, is dropped and counted either way. A rater named by email needs
+  `rater_key`, which replaces the email, in lower case, with its
+  HMAC-SHA256, or the read stops with class `gr_rater_email`; the email is
+  kept nowhere.
+  Predictions, drafts, reviews and the task's data are never read, so a
+  model's guess never becomes a human score. A shape the reader does not
+  know stops it with class `gr_label_studio_shape`. `source_sha256` is the
+  SHA-256 of the file's bytes.
 
 ## Review samples
 

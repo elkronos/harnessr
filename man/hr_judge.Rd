@@ -151,6 +151,7 @@ in Neural Information Processing Systems} 36.
 \code{\link[=hr_judge_config]{hr_judge_config()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_scorer_judge]{hr_scorer_judge()}}
 
 Other judges: 
+\code{\link{gr_read_label_studio}()},
 \code{\link{hr_bench_outputs}()},
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},

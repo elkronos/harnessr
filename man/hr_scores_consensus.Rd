@@ -95,6 +95,7 @@ hr_scores_consensus(s, "adjudicated", adjudication = c(q2 = "fail"))
 \code{\link[=hr_reference]{hr_reference()}}
 
 Other judges: 
+\code{\link{gr_read_label_studio}()},
 \code{\link{hr_bench_outputs}()},
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},

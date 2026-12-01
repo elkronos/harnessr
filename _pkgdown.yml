@@ -364,7 +364,8 @@ reference:
 - subtitle: Document arms, steps and references
   desc: >
     Document arms and steps for the core benchmarks and chains, question-
-    answer references, label sheets, and the checks on what a reader keeps.
+    answer references, label sheets, Label Studio exports, and the checks on
+    what a reader keeps.
     See `vignette("evaluate")` and `vignette("compose")`.
   contents:
   - gr_arm
@@ -375,6 +376,7 @@ reference:
   - gr_reverse_text
   - gr_label_sheet
   - gr_read_labels
+  - gr_read_label_studio
 
 - subtitle: Settings of the document stages
   desc: >

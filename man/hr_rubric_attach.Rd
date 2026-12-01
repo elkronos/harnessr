@@ -69,6 +69,7 @@ unlink(path)
 \code{\link[=hr_rubric_save]{hr_rubric_save()}}, \code{\link[=hr_judge_validation_save]{hr_judge_validation_save()}}
 
 Other judges: 
+\code{\link{gr_read_label_studio}()},
 \code{\link{hr_bench_outputs}()},
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},

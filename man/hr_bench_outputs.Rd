@@ -51,6 +51,7 @@ hr_bench_outputs(bench, s)
 \code{\link[=hr_review_sample]{hr_review_sample()}}
 
 Other judges: 
+\code{\link{gr_read_label_studio}()},
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},

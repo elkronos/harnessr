@@ -1,0 +1,41 @@
+[
+  {
+    "id": 201,
+    "data": {"text": "TASK DATA TEXT"},
+    "annotations": [
+      {
+        "id": 2001,
+        "result": [
+          {"from_name": "grade", "id": "e1", "to_name": "text", "type": "choices",
+           "value": {"choices": ["pass"]}}
+        ],
+        "was_cancelled": false,
+        "completed_at": "2026-12-01T09:00:00Z",
+        "lead_time": 3,
+        "completed_by": {"email": "Ana.Rater@Example.org"}
+      },
+      {
+        "id": 2002,
+        "result": [
+          {"from_name": "grade", "id": "e2", "to_name": "text", "type": "choices",
+           "value": {"choices": ["fail"]}}
+        ],
+        "was_cancelled": false,
+        "completed_at": "2026-12-01T09:05:00Z",
+        "lead_time": 5,
+        "completed_by": "ben.rater@example.org"
+      },
+      {
+        "id": 2003,
+        "result": [
+          {"from_name": "grade", "id": "e3", "to_name": "text", "type": "choices",
+           "value": {"choices": ["pass"]}}
+        ],
+        "was_cancelled": false,
+        "completed_at": "2026-12-01T09:10:00Z",
+        "lead_time": 7,
+        "completed_by": 42
+      }
+    ]
+  }
+]

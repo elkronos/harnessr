@@ -48,6 +48,7 @@ hr_scores_agreement(s, B = 200)
 \code{\link[=hr_agreement]{hr_agreement()}}, \code{\link[=hr_scores_coders]{hr_scores_coders()}}
 
 Other judges: 
+\code{\link{gr_read_label_studio}()},
 \code{\link{hr_bench_outputs}()},
 \code{\link{hr_judge}()},
 \code{\link{hr_judge_config}()},

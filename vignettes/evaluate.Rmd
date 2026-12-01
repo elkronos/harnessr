@@ -1157,6 +1157,46 @@ A second score from one rater for one item is an error, unless you pass
 `duplicates = "last"` with a `completed` column; then the score completed
 last is kept and the others are counted.
 
+`gr_read_label_studio()` reads a Label Studio project exported as JSON and
+returns the same `hr_scores` table. Name the control tag that holds the grade
+with `from_name`. Each annotation becomes one row: the task's `id` is the
+item, `completed_by` the rater, `lead_time` the seconds, and `completed_at`,
+or `updated_at` when it is missing, the time. A `choices` tag must hold one
+choice and a `rating` tag gives its number; other tags stop the read.
+Cancelled annotations are counted under `dropped` unless you pass
+`keep_cancelled = TRUE`.
+
+```{r}
+ls_path <- tempfile(fileext = ".json")
+writeLines('[
+  {"id": 1, "data": {"text": "Revenue came to 45.2 million."},
+   "annotations": [
+     {"id": 11, "completed_by": 10, "was_cancelled": false, "lead_time": 6.5,
+      "completed_at": "2026-12-01T10:00:00Z",
+      "result": [{"from_name": "grade", "to_name": "text", "type": "choices",
+                  "value": {"choices": ["pass"]}}]},
+     {"id": 12, "completed_by": {"email": "ana@example.org"}, "was_cancelled": false,
+      "lead_time": 9, "updated_at": "2026-12-01T10:04:00Z",
+      "result": [{"from_name": "grade", "to_name": "text", "type": "choices",
+                  "value": {"choices": ["fail"]}}]}],
+   "predictions": [
+     {"result": [{"from_name": "grade", "to_name": "text", "type": "choices",
+                  "value": {"choices": ["fail"]}}]}]}
+]', ls_path)
+ls_scores <- gr_read_label_studio(ls_path, from_name = "grade", rubric = rubric,
+                                  rater_key = "a key kept elsewhere")
+unlink(ls_path)
+ls_scores
+```
+
+The second rater is named by email, so the read needs `rater_key`; without
+it, it stops with class `gr_rater_email`. The email is put in lower case,
+replaced by its HMAC and kept nowhere, and with a key every rater id is
+replaced. `hr_scores()` keeps the case of an id, so a CSV of scores gets the
+same ids under the same key only when its emails are in lower case. Predictions are
+model guesses, so the reader never reads them, and the task's `data` is
+dropped. `source_sha256` is the SHA-256 of the file's bytes.
+
 This long table is the record of what people said. The functions below build
 views from it and leave it unchanged. Take three raters who scored 120
 answers on the rubric, each missing a few:

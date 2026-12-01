@@ -152,6 +152,10 @@
       "formals": ["chunks", "question", "client", "spec = NULL", "trace = NULL"],
       "type": "function"
     },
+    "gr_read_label_studio": {
+      "formals": ["path", "from_name", "rubric = NULL", "rater_key = NULL", "keep_cancelled = FALSE"],
+      "type": "function"
+    },
     "gr_read_labels": {
       "formals": ["path", "kind", "items = NULL", "fields = NULL"],
       "type": "function"
