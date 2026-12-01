@@ -1,0 +1,5 @@
+﻿item_id,rater_id,value,status,completed
+q1,r1,fail,submitted,2026-12-01T09:30:00Z
+q1,r2,pass,submitted,2026-12-01T09:02:00Z
+q1,r1,pass,submitted,2026-12-01T09:01:00Z
+q2,r1,pass,submitted,2026-12-01T09:03:00Z

@@ -206,8 +206,8 @@ reference:
     A model that chooses between candidates or grades one against a reference,
     asked in both orders, validated against blind human labels before it
     scores, with its accuracy corrected by those labels. A rubric file with
-    a SHA-256 lets people share what the judge grades. See
-    `vignette("evaluate")`.
+    a SHA-256 lets people share what the judge grades, and human scores are
+    read into one checked table. See `vignette("evaluate")`.
   contents:
   - hr_judge
   - hr_judge_config
@@ -220,6 +220,8 @@ reference:
   - hr_rubric
   - hr_rubric_save
   - hr_rubric_attach
+  - hr_scores
+  - hr_scores_read
 
 - subtitle: Baselines
   desc: >

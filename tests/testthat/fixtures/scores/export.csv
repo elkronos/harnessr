@@ -1,0 +1,9 @@
+﻿item_id,rater_id,value,status,started,completed,seconds,comment
+q1,r1,pass,submitted,2026-12-01T09:00:00Z,2026-12-01T09:00:40Z,40,"Looks right, I think."
+q1,r2,fail,Submitted,2026-12-01T09:01:00Z,2026-12-01T09:02:00Z,60,"Wrong year.
+Check the table."
+q2,r1,maybe,draft,2026-12-01T09:03:00Z,,,Not finished
+q2,r2,pass,approved,2026-12-01 10:03:00+01:00,2026-12-01 10:04:30+01:00,90,
+
+q3,r1,,skipped,,,,No time
+q3,r2,fail,completed,2026-12-01T09:05:00Z,2026-12-01T09:06:00Z,60,Café owner said no

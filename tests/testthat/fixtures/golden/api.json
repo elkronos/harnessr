@@ -656,6 +656,14 @@
       "formals": ["judge_config", "validation", "client", "governor = NULL", "draw_index = 0L", "judge_model = judge_config$model", "trust = FALSE"],
       "type": "function"
     },
+    "hr_scores": {
+      "formals": ["data", "item = \"item_id\"", "rater = \"rater_id\"", "value = \"value\"", "scale = NULL", "status = NULL", "keep_status = c(\"submitted\", \"complete\", \"completed\", \"approved\")", "started = NULL", "completed = NULL", "seconds = NULL", "source = NULL", "keep = NULL", "rater_key = NULL", "duplicates = c(\"error\", \"last\")"],
+      "type": "function"
+    },
+    "hr_scores_read": {
+      "formals": ["path", "..."],
+      "type": "function"
+    },
     "hr_script_client": {
       "formals": ["script", "fallback = NULL", "on_mismatch = c(\"error\", \"collect\")"],
       "type": "function"
@@ -1197,6 +1205,11 @@
     "print.hr_scorer": {
       "class": "hr_scorer",
       "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_scores": {
+      "class": "hr_scores",
+      "formals": ["x", "n = 6L", "..."],
       "generic": "print"
     },
     "print.hr_signal": {
