@@ -138,6 +138,7 @@ Other harness:
 \code{\link{hr_arm}()},
 \code{\link{hr_benchmark}()},
 \code{\link{hr_chain}()},
+\code{\link{hr_command_digest}()},
 \code{\link{hr_contrast}()},
 \code{\link{hr_dialogue_check}()},
 \code{\link{hr_drift_check}()},
