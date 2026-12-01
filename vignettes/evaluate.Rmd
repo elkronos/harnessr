@@ -1052,6 +1052,54 @@ hr_rubric_save(with_record, rubric_path)
 hr_rubric_read(rubric_path)$validations[[1]]$origin
 ```
 
+### Human scores
+
+People who grade the items a judge grades produce a table: who scored which
+item, with what grade, and whether they finished. `hr_scores()` reads that
+table, one row per item and rater, into fixed columns and checks every value
+against a scale. Pass the rubric as the scale, and the scores carry its
+`rubric_sha256`:
+
+```{r}
+raw <- data.frame(
+  task = c("q1", "q1", "q2", "q2", "q3"),
+  annotator = c("ana", "ben", "ana", "ben", "ana"),
+  grade = c("pass", "fail", "pass", "pass", ""),
+  state = c("submitted", "submitted", "submitted", "submitted", "draft"),
+  comment = c("", "Too short.", "", "", "")
+)
+scores <- hr_scores(raw, item = "task", rater = "annotator", value = "grade",
+                    scale = rubric, status = "state", rater_key = "a key kept elsewhere",
+                    source = "example sheet")
+scores
+```
+
+The draft row is counted under `dropped` and not checked. The comment column
+is gone: `hr_scores()` keeps the columns its arguments name and any you list
+in `keep`, so free text a rater wrote leaves only when you ask. `rater_key`
+replaces each rater id with an HMAC-SHA256 under the key, and the key is
+stored nowhere in the result. Keep it outside the data and use the same key
+for every file, so a rater keeps one id across files.
+
+A value off the scale stops the import, with every problem listed once:
+
+```{r}
+raw$grade[2] <- "unsure"
+tryCatch(hr_scores(raw, item = "task", rater = "annotator", value = "grade",
+                   scale = rubric, status = "state"),
+         hr_bad_scores = function(e) e$problems)
+```
+
+`hr_scores_read()` does the same from a CSV file, as a spreadsheet saves
+"CSV UTF-8", and records the SHA-256 of the file's bytes as `source_sha256`.
+A second score from one rater for one item is an error, unless you pass
+`duplicates = "last"` with a `completed` column; then the score completed
+last is kept and the others are counted.
+
+This long table is the record of what people said. Views built from it, such
+as an items by raters matrix for `hr_agreement()` or one consensus label per
+item, come in a later version.
+
 ## Checks that run a program
 
 Besides a label or a judge, a benchmark can score what a program says about an
