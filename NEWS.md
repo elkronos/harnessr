@@ -834,7 +834,8 @@
 * **The app takes the notes beside each answer from `gr_answer_notes()`.**
   The partial reasons and the not-found wording are the words `print()`
   uses, read through the exported function. When the helper fails, the
-  answer's line, the comparison table and a notification show its error.
+  answer's line and a notification show its error, and for a partial
+  answer so does the comparison table's `partial_because` column.
   The app used to fall back without a word, showing no reason and the raw
   marker for the answer.
 * **The app calls no internal function.** It writes the history download
@@ -849,10 +850,9 @@
   that cannot be read shows its error above the tables.
 * **The app's page is easier to use with a screen reader.** The page
   declares English (`lang="en"`), its title is "harnessr document
-  questions", and the answers sit in a log region named "Answers", so a
-  screen reader announces each new answer. The help text under the
-  controls is darker grey, at 6.42:1 contrast on the sidebar where it was
-  4.11:1; every colour the app sets now reaches 4.5:1.
+  questions", and the answers sit in a log region named "Answers". The
+  help text under the controls is darker grey, at 6.42:1 contrast on the
+  sidebar where it was 4.11:1; every colour the app sets now reaches 4.5:1.
 
 ## Documentation
 

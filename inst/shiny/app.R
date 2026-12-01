@@ -189,8 +189,9 @@ ui <- fluidPage(
     mainPanel(
       width = 8,
       tabsetPanel(
-        # A named log region: a screen reader announces the answers as they
-        # arrive, and names the region "Answers".
+        # A log region named "Answers". renderUI() replaces the whole history
+        # on each answer, so a screen reader may read it all again rather
+        # than the new answer alone.
         tabPanel("Answers", br(),
                  div(class = "chat", role = "log", `aria-label` = "Answers",
                      uiOutput("chat"))),
@@ -582,8 +583,9 @@ write_utf8 <- function(lines, path) {
 }
 
 # The notes print() shows beside an answer, from gr_answer_notes(), as
-# list(notes, error). When the helper fails, `error` holds its message and the
-# bubble, the comparison table and a notification show it. The app used to
+# list(notes, error). When the helper fails, `error` holds its message: the
+# bubble and a notification show it, and so does the comparison table's
+# partial_because column when the answer is partial. The app used to
 # fall back without a word: no reasons, and the raw marker for the answer.
 answer_notes_or_error <- function(a) {
   tryCatch(list(notes = gr_answer_notes(a), error = NULL),
