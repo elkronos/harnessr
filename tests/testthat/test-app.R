@@ -99,6 +99,51 @@ test_that("a failing answer-notes helper is shown, not swallowed", {
   })
 })
 
+test_that("a failing notes helper reaches the notification and a partial answer's table row", {
+  local_registries()
+  local_clean_cache()
+  hr_options(verbose = FALSE)
+  # Every call fails, so the answer comes back partial.
+  cl <- hr_mock_client(function(m, p) stop("HTTP 401"))
+  shown <- character()
+  a <- app_over_report(cl, fns = list(
+    gr_answer_notes = function(answer) stop("notes helper broke"),
+    showNotification = function(ui, ...) {
+      shown <<- c(shown, paste(as.character(ui), collapse = " "))
+      invisible("id")
+    }))
+  shiny::testServer(a$app$server, {
+    set_app_inputs(session, a$file, readers = "stuff")
+    session$setInputs(question = "What was revenue?", go = 1)
+    expect_length(history(), 1L)
+    cmp <- last_cmp()
+    expect_true(isTRUE(cmp$partial[cmp$recipe == "stuff"]))
+    expect_identical(cmp$partial_because[cmp$recipe == "stuff"],
+                     "the answer's notes could not be read: notes helper broke")
+    expect_match(output$cmp_table, "notes helper broke", fixed = TRUE)
+  })
+  expect_true(any(grepl("the answer's notes could not be read: notes helper broke",
+                        shown, fixed = TRUE)))
+})
+
+test_that("a trace table whose helper fails shows the error in its place", {
+  local_registries()
+  local_clean_cache()
+  hr_options(verbose = FALSE)
+  cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
+  a <- app_over_report(cl, fns = list(hr_trace_events = function(trace, ...) {
+    stop("events helper broke")
+  }))
+  shiny::testServer(a$app$server, {
+    set_app_inputs(session, a$file, readers = "stuff")
+    session$setInputs(question = "What was revenue?", go = 1)
+    expect_match(output$trace_events, "events helper broke", fixed = TRUE)
+    # The other tables still read the trace.
+    expect_match(output$trace_summary, "run_id", fixed = TRUE)
+    expect_match(output$trace_cost, "gpt-4o-mini", fixed = TRUE)
+  })
+})
+
 test_that("the app takes its wording from gr_answer_notes()", {
   local_registries()
   local_clean_cache()
