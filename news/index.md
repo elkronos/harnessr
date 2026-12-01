@@ -422,6 +422,17 @@
   gains `hidden_env`, the number of variables hidden, never their names
   or values.
 
+- **Three more name endings are hidden by default: `_SECRET_KEY`,
+  `_PASSWD` and `_CREDENTIAL` or `_CREDENTIALS`**, in any case, so
+  `STRIPE_SECRET_KEY`, `DB_PASSWD` and `AWS_CREDENTIALS` no longer reach
+  the program. This changes what a command sees: a program that read one
+  of them finds it empty. That includes
+  `GOOGLE_APPLICATION_CREDENTIALS`, the path to the key file that gcloud
+  and the Google client libraries need, so a program that calls Google
+  through them finds no credentials. To let a program see one again,
+  name it in `hr_options(command_env_keep =)`, which also hides every
+  variable the list does not keep (see below).
+
 - **[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
   gains `command_hide_env` and `command_temp_home`.** `command_hide_env`
   adds regular expressions matched against variable names to the list
@@ -432,6 +443,27 @@
   [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md).
 
 - **[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+  gains `command_env_keep`**, `NULL` by default. Given a character
+  vector, a command step shows the program only the variables it keeps
+  and hides every other one for the call, putting them back after it.
+  Each entry is a regular expression matched against the whole name,
+  with regard to case except on Windows. A kept variable that a name
+  pattern would hide is shown; a provider variable, or one holding an
+  `api_headers` value or the `harnessr.api_key` key, needs its exact
+  name in the list.
+  [`?hr_options`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+  gives a starting list. Under `mask_secrets` only the values of
+  variables hidden as credentials are masked.
+
+- **[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+  gains `command_hide_url_credentials`**, off by default. Turned on, a
+  command step also hides a variable whose value is a URL with a user
+  and a password (one that matches `://[^/:@]+:[^@]+@`), such as
+  `DATABASE_URL=postgres://user:pass@host/db`. It is off because a
+  program that connects to a database through such a variable stops
+  working when it is on.
+
+- **[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
   gains `mask_secrets`**, off by default. Turned on, it replaces
   key-shaped strings (OpenAI, Anthropic, GitHub, Google, Slack and
   Hugging Face keys, AWS access key IDs, JSON web tokens and the token
@@ -439,15 +471,16 @@
   the file
   [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
   writes and in a printed trace. A command step’s output also has the
-  values of the variables it hid masked. The step’s note records
-  `masked`, a saved trace a top-level `masked`, and the print a
-  `masked:` line, each a count. The trace in your session, the cache and
-  every cache and replay key keep the text as it was, so a replay of a
-  masked file still finds its replies. A later step that reads a command
-  step’s `$check` gets the masked output, so a prompt built from it
-  changes with the setting. Turn it on before you share a trace or a
-  step’s output, since an error body or a program’s output can echo a
-  key. Off, every copy is byte for byte what it was.
+  values of the variables hidden as credentials masked; a variable
+  hidden only because `command_env_keep` does not keep it is not. The
+  step’s note records `masked`, a saved trace a top-level `masked`, and
+  the print a `masked:` line, each a count. The trace in your session,
+  the cache and every cache and replay key keep the text as it was, so a
+  replay of a masked file still finds its replies. A later step that
+  reads a command step’s `$check` gets the masked output, so a prompt
+  built from it changes with the setting. Turn it on before you share a
+  trace or a step’s output, since an error body or a program’s output
+  can echo a key. Off, every copy is byte for byte what it was.
 
 ### Saved traces
 
@@ -582,9 +615,9 @@
   [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
   adds a static pre-check and a result-file example. The guides and
   [`?hr_step_command`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)
-  now say which variables are hidden and what hiding misses
-  (`STRIPE_SECRET_KEY`, a `DATABASE_URL` with a password, files under
-  your real home, which `command_temp_home = TRUE` hides from a lookup
+  now say which variables are hidden and what hiding misses (a
+  credential under another name, such as `DB_PASS`, and files under your
+  real home, which `command_temp_home = TRUE` hides from a lookup
   through `~` but leaves readable by full path), and that hiding and
   masking are not a security boundary. The coding example in
   [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)

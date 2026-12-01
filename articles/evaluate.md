@@ -851,10 +851,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T00:09:53.628Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T00:18:39.131Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash bd06e264b9f8
+#>   Margins and MDD in points; reference d453122a93af; hash 5e542b954c95
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -1121,7 +1121,7 @@ identical(back$rubric_sha256, rubric$rubric_sha256)
 as_json(back)
 #> {
 #>   "author": "A. Person",
-#>   "created_utc": "2026-12-01T00:10:11Z",
+#>   "created_utc": "2026-12-01T00:18:53Z",
 #>   "format": "harnessr-rubric",
 #>   "harnessr": "0.7.0.9000",
 #>   "hr_schema_version": 1,
@@ -1252,11 +1252,11 @@ The step runs the program with your own privileges, through
 command, and the step never takes a command from a model’s reply. The
 program inherits your environment variables except the ones that look
 like credentials: names ending in `_API_KEY`, `_TOKEN`, `_SECRET`,
-`_PASSWORD`, `_PAT` or `_SECRET_ACCESS_KEY`, the common provider
-variables, and any variable whose value is one of your `api_headers`
-values or the key you set with `options(harnessr.api_key =)`. They are
-unset for the call and put back after it. “Credentials and the program”
-in
+`_PASSWORD`, `_PAT`, `_SECRET_ACCESS_KEY`, `_SECRET_KEY`, `_PASSWD`,
+`_CREDENTIAL` or `_CREDENTIALS`, the common provider variables, and any
+variable whose value is one of your `api_headers` values or the key you
+set with `options(harnessr.api_key =)`. They are unset for the call and
+put back after it. “Credentials and the program” in
 [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
 gives the rules and what they miss. Hiding and masking are not a
 security boundary, and a check that loads model code in the process that

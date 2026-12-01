@@ -139,9 +139,10 @@ nothing.
 The child process inherits the session's environment variables except
 the ones that look like credentials, which are unset for the call and
 put back after it. A variable is hidden when its name ends in
-`_API_KEY`, `_TOKEN`, `_SECRET`, `_PASSWORD`, `_PAT` or
-`_SECRET_ACCESS_KEY` (in any case), when it is one of the provider
-variables `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`,
+`_API_KEY`, `_TOKEN`, `_SECRET`, `_PASSWORD`, `_PAT`,
+`_SECRET_ACCESS_KEY`, `_SECRET_KEY`, `_PASSWD`, `_CREDENTIAL` or
+`_CREDENTIALS` (in any case), when it is one of the provider variables
+`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`,
 `GEMINI_API_KEY`, `AZURE_OPENAI_API_KEY`, `GITHUB_PAT`, `GITHUB_TOKEN`,
 `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` and `HF_TOKEN`, when its
 name matches a regular expression in `hr_options(command_hide_env =)`,
@@ -149,35 +150,60 @@ or when its value is 8 characters or longer and is one of the values of
 `hr_options(api_headers =)` or the key set with
 `options(harnessr.api_key =)`, such as a gateway key read with
 [`Sys.getenv()`](https://rdrr.io/r/base/Sys.getenv.html); a shorter
-value, such as `"true"`, is no credential and hides nothing. A program
-that needs one of these variables cannot read it; pass what it needs
-another way. `hr_options(command_temp_home = TRUE)` also runs the
-program with `HOME` (and `USERPROFILE` on Windows) set to an empty
-folder made for the call and removed after it, so it does not read your
-configuration files and stored logins.
+value, such as `"true"`, is no credential and hides nothing. With
+`hr_options(command_hide_url_credentials = TRUE)` a variable whose value
+is a URL with a user and a password, such as
+`DATABASE_URL=postgres://user:pass@host/db`, is hidden too. That switch
+is off by default because a program that connects to a database through
+such a variable stops working when it is on. The ending `_CREDENTIALS`
+also hides `GOOGLE_APPLICATION_CREDENTIALS`, the path to the key file
+that gcloud and the Google client libraries need. A program that needs
+one of these variables cannot read it; pass what it needs another way,
+or name it in `hr_options(command_env_keep =)`.
+
+`hr_options(command_env_keep =)` turns the rule around: the program sees
+only the variables the list keeps, and every other one is hidden for the
+call and put back after it. Each entry is a regular expression matched
+against the whole name, such as `"PATH"` or `"LC_.*"`, with regard to
+case except on Windows. A kept variable that a name ending above,
+`command_hide_env` or `command_hide_url_credentials` would hide is
+shown. A provider variable, or one that holds an `api_headers` value or
+the `harnessr.api_key` key, is shown only when an entry is its name
+itself. With `command_temp_home = TRUE` the program also gets `HOME`
+(and `USERPROFILE` on Windows) set to the empty folder, whether or not
+the list keeps them.
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+gives a starting list.
+
+`hr_options(command_temp_home = TRUE)` also runs the program with `HOME`
+(and `USERPROFILE` on Windows) set to an empty folder made for the call
+and removed after it, so it does not read your configuration files and
+stored logins.
 
 Hiding goes by name and by value, so it misses a credential named
-another way, such as `STRIPE_SECRET_KEY` or a `DATABASE_URL` that holds
-a password; add a pattern to `command_hide_env` for it. A variable that
-names a file, such as `DB_PASSWORD_FILE`, stays visible, and the program
-can read the file. `command_temp_home = TRUE` points `HOME` at an empty
-folder, so a program that looks in `~` for configuration or logins finds
-nothing, but it can still read the files under your real home by their
-full path.
+another way, such as `DB_PASS`; add a pattern to `command_hide_env` for
+it. A variable that names a file holding a secret, such as
+`DB_PASSWORD_FILE=/home/me/.db-pass`, holds a path, so no rule hides it,
+and the program can read the file. `command_temp_home = TRUE` points
+`HOME` at an empty folder, so a program that looks in `~` for
+configuration or logins, such as `~/.pgpass`, finds nothing, but it can
+still read the files under your real home by their full path.
 
 With `hr_options(mask_secrets = TRUE)` the `stdout` and `stderr` kept in
 the result have key-shaped strings replaced with `<masked>`, and the
-step records how many in the trace as `masked`. The values of the hidden
-variables are masked as well. The hash of the output is taken before
-masking. The masked output is what the step passes on in `$check`, so a
+step records how many in the trace as `masked`. The values of the
+variables hidden as credentials are masked as well; a variable hidden
+only because `command_env_keep` does not keep it, such as `HOME`, is
+not. The hash of the output is taken before masking. Masking matches the
+exact text of a value or a key shape: a key the program prints changed,
+such as base64 encoded, URL encoded or split across lines, is not
+masked. The masked output is what the step passes on in `$check`, so a
 later step that builds a prompt from it sends the masked text.
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
-lists the shapes masked. Masking matches whole values and known shapes,
-so it misses a key the program encodes or splits. Neither setting
-confines the program: it still runs with your permissions and can read
-your files. Hiding and masking are not a security boundary, and a check
-that loads model code in the process that reports its result is advisory
-against a deliberate forger.
+lists the shapes masked. Neither setting confines the program: it still
+runs with your permissions and can read your files. Hiding and masking
+are not a security boundary, and a check that loads model code in the
+process that reports its result is advisory against a deliberate forger.
 
 ## See also
 

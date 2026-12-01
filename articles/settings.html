@@ -106,7 +106,7 @@ change.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">settings</span><span class="op">$</span><span class="va">stage</span>, <span class="va">settings</span><span class="op">$</span><span class="va">tier</span><span class="op">)</span><span class="op">[</span><span class="va">stages</span>, <span class="op">]</span></span>
 <span><span class="co">#&gt;               </span></span>
 <span><span class="co">#&gt;                advanced basic</span></span>
-<span><span class="co">#&gt;   options            36     5</span></span>
+<span><span class="co">#&gt;   options            38     5</span></span>
 <span><span class="co">#&gt;   evaluate           20    10</span></span>
 <span><span class="co">#&gt;   conversation       24     1</span></span>
 <span><span class="co">#&gt;   ingest             18     3</span></span>
@@ -193,10 +193,10 @@ reserve in <code><a href="../articles/context.html">vignette("context")</a></cod
 <colgroup>
 <col width="9%">
 <col width="4%">
-<col width="9%">
+<col width="8%">
 <col width="2%">
 <col width="2%">
-<col width="71%">
+<col width="70%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
@@ -461,6 +461,15 @@ matched against variable names, without regard to case, such as
 “^MY_GATEWAY$”.</td>
 </tr>
 <tr class="even">
+<td align="left"><a href="core.html#set-credentials"><code>command_env_keep</code></a></td>
+<td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
+<td align="left"><code>NULL</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">The only variables the programs hr_step_command() runs
+may see.</td>
+</tr>
+<tr class="odd">
 <td align="left"><a href="core.html#set-credentials"><code>command_temp_home</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>FALSE</code></td>
@@ -469,6 +478,16 @@ matched against variable names, without regard to case, such as
 <td align="left">Whether hr_step_command() runs its program with HOME
 (and USERPROFILE on Windows) set to an empty folder made for the call,
 so it does not read your configuration files and stored logins.</td>
+</tr>
+<tr class="even">
+<td align="left"><a href="core.html#set-credentials"><code>command_hide_url_credentials</code></a></td>
+<td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
+<td align="left"><code>FALSE</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">Whether hr_step_command() also hides a variable whose
+value is a URL with a user and a password, one that matches
+://[^/:@]+:[^@]+@, such as DATABASE_URL=postgres://user:<a href="mailto:pass@host" class="email">pass@host</a>/db.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="core.html#set-credentials"><code>mask_secrets</code></a></td>

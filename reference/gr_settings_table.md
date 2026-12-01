@@ -115,7 +115,7 @@ s <- gr_settings_table()
 table(s$stage)
 #> 
 #> conversation     evaluate      extract       ingest      options         read 
-#>           25           30           10           21           41           50 
+#>           25           30           10           21           43           50 
 #>       screen      segment   synthesise 
 #>           34           20           31 
 s[s$tier == "basic", c("stage", "name", "default")]

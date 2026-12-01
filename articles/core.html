@@ -632,13 +632,13 @@ names what the call was for:</p>
 <span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"Check the draft against the report."</span>, model <span class="op">=</span> <span class="st">"priced-mock"</span>,</span>
 <span>             trace <span class="op">=</span> <span class="va">tr</span>, label <span class="op">=</span> <span class="st">"check"</span><span class="op">)</span></span>
 <span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261201000917.952_af8045&gt;  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261201001812.297_f45f0f&gt;  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   steps: check x1, draft x1 </span></span>
 <span><span class="co">#&gt;   cost: $0.0003 across priced-mock, prices as of 2026-12</span></span>
-<span><span class="co">#&gt;   time: 0.01 s (requests 24%, local 0%, overhead 76%)</span></span>
+<span><span class="co">#&gt;   time: 0.01 s (requests 37%, local 0%, overhead 63%)</span></span>
 <span><span class="co">#&gt;   usage: estimated locally for 100% of requests (the provider reported none)</span></span>
 <span><span class="co">#&gt;   actor: purpose = core guide </span></span>
-<span><span class="co">#&gt;   started: 2026-12-01T00:09:17.952Z</span></span></code></pre></div>
+<span><span class="co">#&gt;   started: 2026-12-01T00:18:12.297Z</span></span></code></pre></div>
 <p>The trace is an environment, so every call that is passed it records
 into the same object, and you need not collect it from each result.
 Printing it gives the number of steps and calls, the tokens, the errors,
@@ -699,7 +699,7 @@ went:</p>
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_trace_summary.html">hr_trace_summary</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"elapsed_s"</span>, <span class="st">"request_s"</span>, <span class="st">"local_s"</span>, <span class="st">"overhead_s"</span>,</span>
 <span>                         <span class="st">"request_share"</span>, <span class="st">"overhead_share"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   elapsed_s request_s local_s overhead_s request_share overhead_share</span></span>
-<span><span class="co">#&gt; 1      0.01         0       0       0.01        0.2382         0.7618</span></span></code></pre></div>
+<span><span class="co">#&gt; 1      0.01         0       0          0        0.3714         0.6286</span></span></code></pre></div>
 <p><code>elapsed_s</code> runs from the trace’s start to the end of its
 last step, read from the steps, so a summary taken tomorrow, or of a
 trace saved with <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS()</a></code> and read back in another time
@@ -1071,8 +1071,10 @@ the step in a chain.</p>
 <p>The program inherits your environment variables, less the ones that
 look like credentials: names ending in <code>_API_KEY</code>,
 <code>_TOKEN</code>, <code>_SECRET</code>, <code>_PASSWORD</code>,
-<code>_PAT</code> or <code>_SECRET_ACCESS_KEY</code>, the common
-provider variables, and any variable whose value is one of your
+<code>_PAT</code>, <code>_SECRET_ACCESS_KEY</code>,
+<code>_SECRET_KEY</code>, <code>_PASSWD</code>, <code>_CREDENTIAL</code>
+or <code>_CREDENTIALS</code> (in any case), the common provider
+variables, and any variable whose value is one of your
 <code>api_headers</code> values, or the key you set with
 <code>options(harnessr.api_key =)</code>, of 8 characters or more. They
 are unset for the call and put back after it, and a program that prints
@@ -1084,35 +1086,72 @@ one finds nothing:</p>
 <span><span class="fu">show_env</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">check</span><span class="op">$</span><span class="va">stdout</span></span>
 <span><span class="co">#&gt; [1] "|eu"</span></span></code></pre></div>
 <p><code>hr_options(command_hide_env =)</code> adds patterns of your
-own, such as <code>"^DEMO_REGION$"</code>, and
+own, such as <code>"^DEMO_REGION$"</code>.
+<code>command_hide_url_credentials = TRUE</code> also hides a variable
+whose value is a URL with a user and a password, such as
+<code>DATABASE_URL=postgres://user:pass@host/db</code>. It is off by
+default because a program that connects to a database through such a
+variable stops working when it is on.
 <code>command_temp_home = TRUE</code> gives the program an empty
 <code>HOME</code> for the call, so it does not read your configuration
 files or stored logins. A command step’s note in the trace counts the
 variables hidden as <code>hidden_env</code>, and never names them.</p>
 <p>Hiding goes by name and by value, so a credential under another name
-reaches the program. <code>STRIPE_SECRET_KEY</code> ends in
-<code>_KEY</code>, not <code>_API_KEY</code>, and a
-<code>DATABASE_URL</code> that holds a password matches no rule; add
-patterns such as <code>"_SECRET_KEY$"</code> or
-<code>"^DATABASE_URL$"</code> to <code>command_hide_env</code> for
-those. A variable that names a file, such as
-<code>DB_PASSWORD_FILE</code>, stays visible, and the program can read
-the file. <code>command_temp_home = TRUE</code> points <code>HOME</code>
-at an empty folder, so a program that looks in <code>~</code> for
-configuration or logins finds nothing. It still runs with your
-permissions and can read the files under your real home, and any other
-file you can read, by their full path.</p>
+reaches the program. <code>DB_PASS</code> ends in none of the endings
+above; add a pattern such as <code>"^DB_PASS$"</code> to
+<code>command_hide_env</code> for it. A variable that names a file
+holding a secret, such as
+<code>DB_PASSWORD_FILE=/home/me/.db-pass</code>, holds a path, so no
+rule hides it, and the program can open the file.
+<code>command_temp_home = TRUE</code> points <code>HOME</code> at an
+empty folder, so a program that looks in <code>~</code> for
+configuration or logins, such as <code>~/.pgpass</code>, finds nothing.
+It still runs with your permissions and can read the files under your
+real home, and any other file you can read, by their full path.</p>
+<p><code>hr_options(command_env_keep =)</code> turns the rule around:
+the program sees only the variables you keep, and every other one is
+unset for the call and put back after it. Each entry is a regular
+expression matched against the whole name, with regard to case except on
+Windows, so <code>"PATH"</code> keeps <code>PATH</code> alone and
+<code>"LC_.*"</code> keeps every <code>LC_</code> variable. A good start
+is <code>PATH</code>, <code>R_HOME</code>, <code>R_LIBS.*</code>,
+<code>LANG</code>, <code>LC_.*</code>, <code>TMPDIR</code>,
+<code>TEMP</code>, <code>TMP</code> and <code>SystemRoot</code>. R finds
+a user library through <code>HOME</code> or <code>R_LIBS_USER</code>, so
+keep one of them when the program loads packages from there. With
+<code>command_temp_home = TRUE</code> the program also gets
+<code>HOME</code> (and <code>USERPROFILE</code> on Windows) set to the
+empty folder, whether or not the list keeps them:</p>
+<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>command_env_keep <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"PATH"</span>, <span class="st">"R_HOME"</span>, <span class="st">"R_LIBS.*"</span>, <span class="st">"LANG"</span>,</span>
+<span>                                        <span class="st">"LC_.*"</span>, <span class="st">"TMPDIR"</span>, <span class="st">"TEMP"</span>, <span class="st">"TMP"</span>,</span>
+<span>                                        <span class="st">"SystemRoot"</span>, <span class="st">"HOME"</span>, <span class="st">"DEMO_REGION"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">show_env</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">check</span><span class="op">$</span><span class="va">stdout</span></span>
+<span><span class="co">#&gt; [1] "|eu"</span></span>
+<span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span></code></pre></div>
+<p>A kept name that would be hidden as a credential is shown, so listing
+<code>DEMO_SERVICE_TOKEN</code> there lets the program read it. The same
+goes for <code>GOOGLE_APPLICATION_CREDENTIALS</code>, which the ending
+<code>_CREDENTIALS</code> hides: it holds the path to the key file that
+gcloud and the Google client libraries need, so a program that calls
+Google needs it in the list. A provider variable such as
+<code>OPENAI_API_KEY</code>, or one holding your
+<code>api_headers</code> value or <code>harnessr.api_key</code> key,
+needs its exact name in the list: <code>".*"</code> does not show
+it.</p>
 <p>Output can still echo a key that a program read from a file, and an
 HTTP error body can echo the key that was sent.
 <code>hr_options(mask_secrets = TRUE)</code> replaces key-shaped strings
 with <code>&lt;masked&gt;</code> in the output a command step keeps, in
 the file <code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code> writes and in a printed trace, and
 counts what it replaced. In a command step’s output it also masks the
-values of the variables the step hid. The trace in your session, the
-cache and every key keep the text as it was. A later step that reads the
+values of the variables hidden as credentials; a variable hidden only
+because <code>command_env_keep</code> does not keep it, such as
+<code>HOME</code>, is not masked. The trace in your session, the cache
+and every key keep the text as it was. A later step that reads the
 command’s <code>$check</code> gets the masked output, so a prompt built
 from it changes with the setting:</p>
-<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>mask_secrets <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">leaky</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_step_command.html">hr_step_command</a></span><span class="op">(</span><span class="st">"leak"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">rscript</span>, <span class="st">"-e"</span>,</span>
 <span>  <span class="st">"cat('key: sk-proj-abcdefghijklmnopqrstuvwx and a plain sentence')"</span><span class="op">)</span><span class="op">)</span></span>
@@ -1121,15 +1160,16 @@ from it changes with the setting:</p>
 <span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.unsetenv</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"DEMO_SERVICE_TOKEN"</span>, <span class="st">"DEMO_REGION"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>Neither setting confines the program: it still runs with your
-permissions. Masking matches whole values and known shapes, so it misses
-a key the program encodes, splits or prints in pieces. Hiding and
-masking are not a security boundary, and a check that loads model code
-in the process that reports its result is advisory against a deliberate
-forger. “A check the code under test can forge” in
-<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> shows the second part. Masking is off
-by default so that traces and output stay byte for byte what they were;
-turn it on before you share a trace file or a step’s output.
-<code><a href="../reference/hr_options.html">?hr_options</a></code> lists the shapes masked.</p>
+permissions. Masking matches the exact text of a value or a key shape,
+so a key the program prints changed, such as base64 encoded, URL encoded
+or split across lines, stays in the output. Hiding and masking are not a
+security boundary, and a check that loads model code in the process that
+reports its result is advisory against a deliberate forger. “A check the
+code under test can forge” in <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> shows
+the second part. Masking is off by default so that traces and output
+stay byte for byte what they were; turn it on before you share a trace
+file or a step’s output. <code><a href="../reference/hr_options.html">?hr_options</a></code> lists the shapes
+masked.</p>
 </div>
 </div>
 <div class="section level2">
@@ -1139,7 +1179,7 @@ turn it on before you share a trace file or a step’s output.
 code a model wrote ran, how sure a reply sounded, how long it was.
 <code><a href="../reference/hr_signal.html">hr_signal()</a></code> writes one into a trace, and
 <code><a href="../reference/hr_signal.html">hr_signals()</a></code> reads them all back as a table:</p>
-<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr3</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">code</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">coder</span>, <span class="st">"Write the code."</span>, trace <span class="op">=</span> <span class="va">tr3</span><span class="op">)</span></span>
 <span><span class="va">out</span> <span class="op">&lt;-</span> <span class="fu">run_code</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>code <span class="op">=</span> <span class="va">code</span><span class="op">$</span><span class="va">text</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
@@ -1167,7 +1207,7 @@ runs of a benchmark.</p>
 <p>Every error and warning the core raises has a class, so you can catch
 the one you expect and let the others through. Errors inherit from
 <code>gr_error</code> and warnings from <code>gr_warning</code>:</p>
-<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"What was revenue?"</span>, draw_index <span class="op">=</span> <span class="op">-</span><span class="fl">1</span><span class="op">)</span>,</span>
 <span>         gr_bad_setting <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">class</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "gr_bad_setting" "gr_error"       "error"          "condition"</span></span></code></pre></div>
@@ -1291,7 +1331,7 @@ then the <code>OPENAI_API_KEY</code> environment variable.
 <code>gr_auth_error</code> that says how to set one when it finds none.
 Given a key, it returns it with spaces and line breaks around it
 dropped:</p>
-<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_api_key.html">hr_api_key</a></span><span class="op">(</span><span class="st">"  sk-example\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "sk-example"</span></span></code></pre></div>
 <p>Called with no argument, it returns your real key, so do not print it
@@ -1301,7 +1341,7 @@ where to keep a key and how to reach a company gateway.</p>
 <p><code><a href="../reference/hr_options.html">hr_options()</a></code> reads and sets the session’s options. With
 one name it returns that option, with named values it sets them and
 returns the old ones, and with no argument it returns them all:</p>
-<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="st">"model"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "gpt-5.6-terra"</span></span>
 <span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>request_timeout <span class="op">=</span> <span class="fl">60</span><span class="op">)</span></span>
@@ -1335,7 +1375,7 @@ the address requests go to, and <code>api_headers</code> extra HTTP
 headers. A call that names a <code>model</code> overrides the client’s.
 The model also decides the limits a call is held to, from the model
 registry:</p>
-<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="st">"model"</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"context_window"</span>, <span class="st">"max_output"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt; context_window     max_output </span></span>
 <span><span class="co">#&gt;        1050000         128000</span></span></code></pre></div>
@@ -1358,7 +1398,7 @@ them.</p>
 values, so you can compare them on the same prompts. A benchmark does
 this with replicates and intervals (<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>).
 Before any spend, check what each model takes:</p>
-<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">models</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gpt-5.6-terra"</span>, <span class="st">"my-backend"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">models</span>, <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"context_window"</span>, <span class="st">"max_output"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
@@ -1370,7 +1410,7 @@ Before any spend, check what each model takes:</p>
 send before it sends it. Here the options set a larger embedding model
 and a team header, and a client built with a placeholder key shows
 them:</p>
-<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>embedding_model <span class="op">=</span> <span class="st">"text-embedding-3-large"</span>,</span>
 <span>                   api_headers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X-Team"</span> <span class="op">=</span> <span class="st">"finance"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>api_key <span class="op">=</span> <span class="st">"sk-example"</span><span class="op">)</span></span>
@@ -1387,7 +1427,7 @@ for that client alone.</p>
 <p><code><a href="../reference/hr_embed.html">hr_embed()</a></code> turns texts into vectors, one row per text,
 through the client’s embeddings endpoint or the embed function it was
 built with. A mock takes one as <code>embed_handler</code>:</p>
-<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">embedding_mock</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span>embed_handler <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">texts</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nchar</a></span><span class="op">(</span><span class="va">texts</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span></span>
 <span>  <span class="va">m</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowSums</a></span><span class="op">(</span><span class="va">m</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
@@ -1402,7 +1442,7 @@ made the rows: <code>"api"</code> for the client’s own, which here is
 the handler. A client with no way to embed falls back to vectors of word
 overlap, with a warning of class <code>gr_backend_no_embeddings</code>,
 and the attribute says so:</p>
-<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">plain</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_backend_client.html">hr_backend_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="st">"unused"</span><span class="op">)</span></span>
 <span><span class="va">e2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">withCallingHandlers</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/hr_embed.html">hr_embed</a></span><span class="op">(</span><span class="va">plain</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Revenue rose."</span>, <span class="st">"Costs fell sharply."</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -1448,7 +1488,7 @@ waiting on a provider. Each step of a trace records its
 <code>attempts</code>, so the trace of a real run shows how often a
 retry was needed. The mock never retries, so each of its steps shows
 one:</p>
-<div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">flaky</span><span class="op">$</span><span class="fu">reset</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">tr4</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="kw">for</span> <span class="op">(</span><span class="va">i</span> <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">flaky</span>, <span class="st">"What was revenue?"</span>, trace <span class="op">=</span> <span class="va">tr4</span><span class="op">)</span><span class="op">)</span></span>
@@ -1481,7 +1521,7 @@ leaves the choice to the model;
 draws, with <code>draw_index</code> 1 to N, and compare the replies.
 Each draw is its own cache entry and its own replay entry, so the
 comparison can be run again for nothing:</p>
-<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">k</span> <span class="op">&lt;-</span> <span class="fl">0</span></span>
 <span><span class="va">sampler</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">k</span> <span class="op">&lt;&lt;-</span> <span class="va">k</span> <span class="op">+</span> <span class="fl">1</span></span>
@@ -1514,7 +1554,7 @@ run.</p>
 records only the fields you set.</p>
 <p><strong>How to test it.</strong> Set it once and check a new
 trace:</p>
-<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>actor <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>system <span class="op">=</span> <span class="st">"core guide"</span>, owner <span class="op">=</span> <span class="st">"finance team"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">actor</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"system"</span>, <span class="st">"owner"</span>, <span class="st">"run_by"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt; $system</span></span>

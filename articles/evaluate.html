@@ -839,10 +839,10 @@ begun to score, with class
 <span><span class="va">design</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mdd.html">hr_mdd</a></span><span class="op">(</span><span class="va">n</span>, n_clusters <span class="op">=</span> <span class="fl">50</span>, icc <span class="op">=</span> <span class="fl">0.1</span>, p_disc <span class="op">=</span> <span class="fl">0.15</span><span class="op">)</span></span>
 <span><span class="va">reg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_contrast.html">hr_register_contrasts</a></span><span class="op">(</span><span class="va">plan</span>, <span class="fu"><a href="../reference/hr_contrast.html">hr_contrast</a></span><span class="op">(</span><span class="st">"small"</span>, <span class="st">"large"</span>, margin <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span>, <span class="va">design</span><span class="op">)</span></span>
 <span><span class="va">reg</span></span>
-<span><span class="co">#&gt; &lt;hr_contrast_registration&gt; 1 contrast(s), 1 confirmatory; registered 2026-12-01T00:09:53.628Z</span></span>
+<span><span class="co">#&gt; &lt;hr_contrast_registration&gt; 1 contrast(s), 1 confirmatory; registered 2026-12-01T00:18:39.131Z</span></span>
 <span><span class="co">#&gt;  contrast       label        margin mdd cost_test</span></span>
 <span><span class="co">#&gt;  small vs large confirmatory 10.0   7.8 yes      </span></span>
-<span><span class="co">#&gt;   Margins and MDD in points; reference d453122a93af; hash bd06e264b9f8</span></span></code></pre></div>
+<span><span class="co">#&gt;   Margins and MDD in points; reference d453122a93af; hash 5e542b954c95</span></span></code></pre></div>
 <p>Here the stand-in model finds each item easier or harder by document
 and by item, and <code>mock-small</code> is a little worse on every one.
 The governor allows the 3000 calls the benchmark needs:</p>
@@ -1064,7 +1064,7 @@ text, back:</p>
 <span><span class="fu"><a href="../reference/as_json.html">as_json</a></span><span class="op">(</span><span class="va">back</span><span class="op">)</span></span>
 <span><span class="co">#&gt; {</span></span>
 <span><span class="co">#&gt;   "author": "A. Person",</span></span>
-<span><span class="co">#&gt;   "created_utc": "2026-12-01T00:10:11Z",</span></span>
+<span><span class="co">#&gt;   "created_utc": "2026-12-01T00:18:53Z",</span></span>
 <span><span class="co">#&gt;   "format": "harnessr-rubric",</span></span>
 <span><span class="co">#&gt;   "harnessr": "0.7.0.9000",</span></span>
 <span><span class="co">#&gt;   "hr_schema_version": 1,</span></span>
@@ -1176,8 +1176,10 @@ argument, never split on spaces. There is no default command, and the
 step never takes a command from a model’s reply. The program inherits
 your environment variables except the ones that look like credentials:
 names ending in <code>_API_KEY</code>, <code>_TOKEN</code>,
-<code>_SECRET</code>, <code>_PASSWORD</code>, <code>_PAT</code> or
-<code>_SECRET_ACCESS_KEY</code>, the common provider variables, and any
+<code>_SECRET</code>, <code>_PASSWORD</code>, <code>_PAT</code>,
+<code>_SECRET_ACCESS_KEY</code>, <code>_SECRET_KEY</code>,
+<code>_PASSWD</code>, <code>_CREDENTIAL</code> or
+<code>_CREDENTIALS</code>, the common provider variables, and any
 variable whose value is one of your <code>api_headers</code> values or
 the key you set with <code>options(harnessr.api_key =)</code>. They are
 unset for the call and put back after it. “Credentials and the program”

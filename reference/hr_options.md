@@ -253,18 +253,42 @@ changing an option mid-session affects subsequent runs.
   runs: a character vector of regular expressions matched against
   variable names, without regard to case, such as `"^MY_GATEWAY$"`.
   Added to the built-in list, which hides names ending in `_API_KEY`,
-  `_TOKEN`, `_SECRET`, `_PASSWORD`, `_PAT` or `_SECRET_ACCESS_KEY`, the
-  common provider variables, and variables whose value is one of the
+  `_TOKEN`, `_SECRET`, `_PASSWORD`, `_PAT`, `_SECRET_ACCESS_KEY`,
+  `_SECRET_KEY`, `_PASSWD`, `_CREDENTIAL` or `_CREDENTIALS`, the common
+  provider variables, and variables whose value is one of the
   `api_headers` values, or the key set with
   `options(harnessr.api_key =)`, of 8 characters or more (see
   "Credentials" in
   [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)).
   Hiding goes by name and value, so it misses a credential named another
-  way, such as `STRIPE_SECRET_KEY` or a `DATABASE_URL` that holds a
-  password, until you add a pattern for it. Hiding and masking are not a
-  security boundary, and a check that loads model code in the process
-  that reports its result is advisory against a deliberate forger.
-  Untested: a choice.
+  way, such as `DB_PASS`, until you add a pattern for it. Hiding and
+  masking are not a security boundary, and a check that loads model code
+  in the process that reports its result is advisory against a
+  deliberate forger. Untested: a choice.
+
+- `command_env_keep` (NULL):
+
+  The only variables the programs
+  [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)
+  runs may see. `NULL` keeps every variable that is not hidden. A
+  character vector hides every variable it does not keep, for the call,
+  and puts them back after it. Each entry is a Perl regular expression
+  matched against the whole name, as if it began with `^` and ended with
+  `$`, so `"PATH"` keeps `PATH` alone and `"LC_.*"` keeps every `LC_`
+  variable. Names are matched with regard to case, except on Windows,
+  where variable names ignore case. A kept variable that a name pattern,
+  `command_hide_env` or `command_hide_url_credentials` would hide is
+  shown, so naming `STRIPE_SECRET_KEY` here lets a program read it. A
+  provider variable, such as `OPENAI_API_KEY`, and a variable that holds
+  one of the `api_headers` values or the `harnessr.api_key` key stay
+  hidden unless an entry is the name itself: `".*"` does not show them,
+  and `"OPENAI_API_KEY"` does. A starting list is
+  `c("PATH", "R_HOME", "R_LIBS.*", "LANG", "LC_.*", "TMPDIR", "TEMP", "TMP", "SystemRoot")`;
+  R finds a user library through `HOME` or `R_LIBS_USER`, so keep one of
+  them for a program that loads packages from there. With
+  `command_temp_home = TRUE` the program also gets `HOME` (and
+  `USERPROFILE` on Windows) set to the empty folder, whether or not the
+  list keeps them. An empty vector is refused. Untested: a choice.
 
 - `command_temp_home` (FALSE):
 
@@ -272,7 +296,19 @@ changing an option mid-session affects subsequent runs.
   [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)
   runs its program with `HOME` (and `USERPROFILE` on Windows) set to an
   empty folder made for the call, so it does not read your configuration
-  files and stored logins. Untested: a choice.
+  files and stored logins. A secret file under `HOME` that the program
+  is given by its full path, as a variable such as `DB_PASSWORD_FILE`
+  gives it, stays readable. Untested: a choice.
+
+- `command_hide_url_credentials` (FALSE):
+
+  Whether
+  [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)
+  also hides a variable whose value is a URL with a user and a password,
+  one that matches `://[^/:@]+:[^@]+@`, such as
+  `DATABASE_URL=postgres://user:pass@host/db`. Off by default, since a
+  program that connects to a database through such a variable stops
+  working when it is on. Untested: a choice.
 
 - `mask_secrets` (FALSE):
 
@@ -285,17 +321,19 @@ changing an option mid-session affects subsequent runs.
   GitHub tokens (`ghp_...`, `github_pat_...`), AWS access key ids
   (`AKIA...`), Google API keys (`AIza...`), Slack tokens (`xox...`),
   Hugging Face tokens (`hf_...`), JSON web tokens and the token after
-  `Bearer `. In a command step's output the values of the variables the
-  step hides are masked too; in a saved or printed trace only the shapes
-  are. The trace records how many were masked: `masked` in a command
-  step's note and at the top of a saved trace, and a `masked:` line in
-  the print. The trace in your session, the cache and every cache and
-  replay key keep the text as it was. A command step passes its masked
-  output on in `$check`, so a later step that builds a prompt from it
-  sends the masked text, under another cache key. Off, nothing is masked
-  and every copy is byte for byte what it was. Masking matches whole
-  values and known shapes, so it misses a key that was encoded or split;
-  it is not a security boundary. Untested: a choice.
+  `Bearer `. In a command step's output the values of the variables
+  hidden as credentials are masked too; a variable hidden only because
+  `command_env_keep` does not keep it, such as `HOME`, is not. In a
+  saved or printed trace only the shapes are masked. The trace records
+  how many were masked: `masked` in a command step's note and at the top
+  of a saved trace, and a `masked:` line in the print. The trace in your
+  session, the cache and every cache and replay key keep the text as it
+  was. A command step passes its masked output on in `$check`, so a
+  later step that builds a prompt from it sends the masked text, under
+  another cache key. Off, nothing is masked and every copy is byte for
+  byte what it was. Masking matches exact text, so a key printed
+  changed, such as base64 encoded, URL encoded or split across lines, is
+  not masked; it is not a security boundary. Untested: a choice.
 
 - `price_max_age_days` (120):
 
@@ -383,15 +421,16 @@ changing an option mid-session affects subsequent runs.
 The settings listed last above were constants in the code until they
 were options; each keeps the constant's value. A trace records them, and
 `price_max_age_days`, `reserve_calls`, `reserve_usd`, `on_overflow`,
-`command_hide_env`, `command_temp_home` and `mask_secrets`, (in its
-options snapshot) only when one is not its default, so a trace made at
-the defaults reads as it did before they existed. A function given as
+`command_hide_env`, `command_env_keep`, `command_temp_home`,
+`command_hide_url_credentials` and `mask_secrets`, (in its options
+snapshot) only when one is not its default, so a trace made at the
+defaults reads as it did before they existed. A function given as
 `on_overflow` is recorded as `"<function>"`. Each tuning setting's entry
 above (`temperature`, `max_retries`, `retry_pause_base`,
 `request_timeout`, `safety_margin`, `min_output_tokens`, `workers`,
 `price_max_age_days` and the settings listed last) says where its
 default came from, as do those of `allow_unpriced`, the reserves,
-`on_overflow` and the three credential settings; "untested" means no
+`on_overflow` and the five credential settings; "untested" means no
 measurement backs the value. The other entries are switches, limits and
 names, which are choices rather than tuned values.
 
