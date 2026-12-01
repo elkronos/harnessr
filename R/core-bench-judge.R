@@ -1115,6 +1115,25 @@ print.hr_judge_validation <- function(x, ...) {
 #'   records the result as `self_judged`. Give the served model id when the
 #'   provider names it differently from the configuration, so the comparison
 #'   can match it. `NA` records no comparison.
+#' @param trust `FALSE` (the default) refuses a validation record read from
+#'   a file; `TRUE` accepts one and writes it to the scorer's trace. See
+#'   "Records from files". Ignored for a record made in this session.
+#' @section Records from files:
+#' A record read with [hr_judge_validation_read()] (`origin = "file"`) is
+#' refused by default with an error of class `hr_judge_unverified`, even when
+#' [hr_judge_valid()] accepts it. Its `record_sha256` shows the file was not
+#' changed. It does not show who made the record, that a judge gave those
+#' verdicts or that people made the labels. Two routes take such a record:
+#'
+#' - `trust = TRUE` uses the record as it is. The scorer's trace then holds
+#'   `meta$validation`, with `origin` `"file"`, `trusted` `TRUE` and the
+#'   record's `record_sha256` and `labels_sha256`.
+#' - [hr_judge_revalidate()] runs your judge again on the shared items
+#'   against the shared human labels and returns a record made in your
+#'   session, which this function accepts with no flag.
+#'
+#' [hr_judge_validation_check()] recomputes the figures from a shared label
+#' table and makes no model calls; it does not stand in for either route.
 #' @section Self-judging:
 #' A model grading its own output can favour it. `hr_scorer_judge()` never
 #' refuses such a pairing, since a provider may offer only one capable
@@ -1144,8 +1163,18 @@ print.hr_judge_validation <- function(x, ...) {
 #' sc <- hr_scorer_judge(cfg, v, grader)
 #' sc$fn("Capital of France?", "Paris", "Paris")$correct
 #' sc$fn("Capital of France?", "Lyon", "Paris")$correct
+#'
+#' # A record read from a file is refused unless you trust it.
+#' path <- tempfile(fileext = ".json")
+#' hr_judge_validation_save(v, path)
+#' shared <- hr_judge_validation_read(path)
+#' try(hr_scorer_judge(cfg, shared, grader))
+#' trusted <- hr_scorer_judge(cfg, shared, grader, trust = TRUE)
+#' trusted$trace$meta$validation$trusted
+#' unlink(path)
 hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
-                            draw_index = 0L, judge_model = judge_config$model) {
+                            draw_index = 0L, judge_model = judge_config$model,
+                            trust = FALSE) {
   check_judge_config(judge_config)
   if (length(judge_model) != 1L || !(is.character(judge_model) || is.na(judge_model)) ||
       (!is.na(judge_model) && !nzchar(trimws(judge_model)))) {
@@ -1160,6 +1189,19 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
                             "hr_judge_validate() first."), attr(ok, "reason")),
              class = "hr_judge_unvalidated")
   }
+  if (!is.logical(trust) || length(trust) != 1L || is.na(trust)) {
+    gr_abort("`trust` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
+  from_file <- identical(validation$origin, "file")
+  if (from_file && !trust) {
+    gr_abort(paste0("This validation record was read from a file (record_sha256 ",
+                    substr(validation$record_sha256, 1, 12), "). Its SHA-256 shows the ",
+                    "file was not changed, not who made it or that a judge gave those ",
+                    "verdicts. Run the judge again on the shared items with ",
+                    "hr_judge_revalidate(), which gives a record of your own, or pass ",
+                    "`trust = TRUE` to use the record as it is; the trace then says so."),
+             class = "hr_judge_unverified")
+  }
   if (!identical(judge_config$mode, "grade")) {
     gr_abort("hr_scorer_judge() needs a judge in mode \"grade\".", class = "gr_bad_setting")
   }
@@ -1170,7 +1212,15 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }
   cfg <- judge_config
-  jt <- hr_trace(governor = governor, meta = list(judge = cfg$hash, scorer = TRUE))
+  meta <- list(judge = cfg$hash, scorer = TRUE)
+  # A file record used on trust is named in the trace, so a reader of the
+  # trace sees the scores rest on a record nobody here reproduced.
+  if (from_file) {
+    meta$validation <- list(origin = "file", trusted = TRUE,
+                            record_sha256 = validation$record_sha256,
+                            labels_sha256 = validation$labels_sha256 %||% NA_character_)
+  }
+  jt <- hr_trace(governor = governor, meta = meta)
   fn <- function(item, output, label) {
     given <- output_failure(output)
     if (!is.na(given)) return(list(correct = FALSE, outcome = NA_character_,

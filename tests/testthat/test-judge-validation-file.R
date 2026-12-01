@@ -382,3 +382,57 @@ test_that("hr_judge_revalidate refuses a configuration whose hash differs", {
                class = "gr_bad_setting")
   expect_identical(j$calls$n, 0L)
 })
+
+test_that("the scorer refuses a record read from a file by default", {
+  cfg <- vf_config()
+  back <- vf_round_trip(hr_judge_validate(cfg, vf_labels(), B = 0))$back
+  expect_true(hr_judge_valid(back, cfg))
+  j <- vf_paris_judge()
+  err <- expect_error(hr_scorer_judge(cfg, back, j$client), class = "hr_judge_unverified")
+  expect_match(conditionMessage(err), "hr_judge_revalidate()", fixed = TRUE)
+  expect_match(conditionMessage(err), substr(back$record_sha256, 1, 12), fixed = TRUE)
+  expect_error(hr_scorer_judge(cfg, back, j$client, trust = NA), class = "gr_bad_setting")
+  expect_error(hr_scorer_judge(cfg, back, j$client, trust = "yes"), class = "gr_bad_setting")
+  # An invalid file record is unvalidated first, whatever `trust` says.
+  expect_error(hr_scorer_judge(vf_config("other-model"), back, j$client, trust = TRUE),
+               class = "hr_judge_unvalidated")
+  expect_identical(j$calls$n, 0L)
+})
+
+test_that("trust = TRUE accepts a file record and writes it to the trace", {
+  cfg <- vf_config()
+  v <- hr_judge_validate(cfg, vf_labels(), B = 0)
+  back <- vf_round_trip(v)$back
+  j <- vf_paris_judge()
+  sc <- hr_scorer_judge(cfg, back, j$client, trust = TRUE)
+  expect_true(sc$fn("Capital of France?", "Paris", "Paris")$correct)
+  meta <- sc$trace$meta$validation
+  expect_identical(meta$origin, "file")
+  expect_true(meta$trusted)
+  expect_identical(meta$record_sha256, back$record_sha256)
+  expect_identical(meta$labels_sha256, v$labels_sha256)
+  path <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(sc$trace, path)
+  expect_match(paste(readLines(path, warn = FALSE), collapse = "\n"), back$record_sha256,
+               fixed = TRUE)
+  # A session record leaves the trace as it was, with or without `trust`.
+  for (tr in c(FALSE, TRUE)) {
+    plain <- hr_scorer_judge(cfg, v, j$client, trust = tr)
+    expect_null(plain$trace$meta$validation)
+    expect_identical(names(plain$trace$meta), names(hr_scorer_judge(cfg, v, j$client)$trace$meta))
+  }
+})
+
+test_that("a revalidated record is accepted without trust", {
+  cfg <- vf_config()
+  items <- vf_items()
+  human <- items$response == "Paris"
+  back <- vf_round_trip(hr_judge_validate(cfg, data.frame(judge = human, human = human),
+                                          B = 0))$back
+  mine <- hr_judge_revalidate(back, cfg, items, human, vf_paris_judge()$client)
+  j <- vf_paris_judge()
+  sc <- hr_scorer_judge(cfg, mine, j$client)
+  expect_s3_class(sc, "hr_scorer")
+  expect_false(sc$fn("Capital of France?", "Lyon", "Paris")$correct)
+  expect_null(sc$trace$meta$validation)
+})
