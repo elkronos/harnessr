@@ -137,8 +137,9 @@ someone else. Printing a rubric shows its criterion, anchors and
 examples in full, with control characters and the marks that reorder
 text written as visible escape codes, so a terminal cannot hide any of
 it. Print a rubric you were sent and read all three before you use it.
-This version does not yet connect a rubric to
-[`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md).
+[`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md)
+takes a rubric for a grade-mode judge and shows the text the judge
+reads.
 
 ## Errors
 

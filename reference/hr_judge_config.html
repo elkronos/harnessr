@@ -106,7 +106,8 @@ once any part of it differs.</p>
 
 
 <dt id="arg-rubric">rubric<a class="anchor" aria-label="anchor" href="#arg-rubric"></a></dt>
-<dd><p>What the judge is to decide, in words, one string.</p></dd>
+<dd><p>What the judge is to decide: one string in words, or, for
+mode <code>"grade"</code>, an <code><a href="hr_rubric.html">hr_rubric()</a></code>.</p></dd>
 
 
 <dt id="arg-mode">mode<a class="anchor" aria-label="anchor" href="#arg-mode"></a></dt>
@@ -140,9 +141,12 @@ other modes.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>hr_judge_config</code>: a list of <code>model</code>, <code>mode</code>,
-<code>rubric</code>, <code>prompt</code> (the package's instructions for the mode), <code>schema</code>,
-<code>orders</code>, <code>aggregation</code>, <code>positive</code>, <code>grades</code> and <code>hash</code> (SHA-256 of the
-others).</p>
+<code>rubric</code> (the text the judge reads), <code>prompt</code> (the package's
+instructions for the mode), <code>schema</code>, <code>orders</code>, <code>aggregation</code>,
+<code>positive</code>, <code>grades</code> and <code>hash</code> (SHA-256 of the others). With a rubric
+object, <code>positive</code> is <code>NULL</code> and the list also holds <code>rubric_sha256</code>
+and <code>pass_levels</code>, both in the hash, and <code>rubric_object</code>, the
+<code><a href="hr_rubric.html">hr_rubric()</a></code> itself.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -157,6 +161,45 @@ the verdict is a candidate's letter, for <code>"pairwise"</code> <code>"A"</code
 <code>"tie"</code>, and for <code>"grade"</code> one of the grades, <code>"pass"</code> or <code>"fail"</code> unless
 <code>schema</code> gives others as the <code>enum</code> of its <code>verdict</code> property. A <code>schema</code>
 of your own must be an object schema with a string <code>verdict</code> property.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="rubric-objects">Rubric objects<a class="anchor" aria-label="anchor" href="#rubric-objects"></a></h2>
+
+
+<p><code>rubric</code> may be an <code><a href="hr_rubric.html">hr_rubric()</a></code> instead of a string, in mode <code>"grade"</code>
+only; <code>"select"</code> and <code>"pairwise"</code> give no grade and refuse one with an
+error of class <code>hr_rubric_mode</code>. The judge reads the rubric as text the
+package renders from it in a fixed layout: the criterion, then the
+anchors in level order (under <code>Grades:</code>, or <code>Grades, best first:</code> on an
+ordinal scale), then each example with its input, output, grade and why.
+Empty example fields are left out, and so are the anchor and example
+blocks when the rubric has none. The rubric from <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>,
+section "Rubrics", reads:</p>
+<p></p><div class="sourceCode"><pre><code><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>Does the response give the reference<span class="st">'s answer?</span></span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a><span class="st">Grades:</span></span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a><span class="st">- pass: States the same figure as the reference.</span></span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a><span class="st">- fail: States another figure, or none.</span></span>
+<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a><span class="st">Example 1:</span></span>
+<span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a><span class="st">Input: What was revenue in 2024?</span></span>
+<span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a><span class="st">Output: Revenue came to 45.2 million.</span></span>
+<span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a><span class="st">Grade: pass</span></span>
+<span id="cb1-11"><a href="#cb1-11" tabindex="-1"></a><span class="st">Why: The figure matches.</span></span></code></pre><p></p></div>
+<p>The rubric's levels are the allowed grades, and the reply schema's
+<code>verdict</code> enum is those levels. A <code>schema</code> of your own is sent instead,
+but a verdict outside the levels still makes the judgement <code>"failed"</code>, as
+any verdict outside the allowed grades does. A grade counts as positive
+when it is one of the rubric's <code>pass_levels</code>, so leave <code>positive</code> <code>NULL</code>.</p>
+<p>The hash covers the rendered text, the rubric's <code>rubric_sha256</code> and its
+pass levels. An edited anchor, or a new version of harnessr that renders
+rubrics differently, gives a new hash, and <code><a href="hr_judge_validate.html">hr_judge_valid()</a></code> then voids
+the records made with the old one. A new author or version label on the
+rubric leaves the hash as it was. A configuration with a string rubric
+has the same hash as before rubric objects existed.</p>
+<p>A rubric read from a file with <code><a href="hr_rubric_save.html">hr_rubric_read()</a></code> becomes prompt text
+your judge reads, written by whoever wrote the file. Print the rubric and
+read its criterion, anchors and examples before you use it.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -183,6 +226,31 @@ of your own must be an object schema with a string <code>verdict</code> property
 <span class="r-in"><span><span class="va">other</span> <span class="op">&lt;-</span> <span class="fu">hr_judge_config</span><span class="op">(</span><span class="st">"mock-model"</span>, <span class="st">"Is the response fully correct?"</span>, mode <span class="op">=</span> <span class="st">"grade"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">cfg</span><span class="op">$</span><span class="va">hash</span>, <span class="va">other</span><span class="op">$</span><span class="va">hash</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] FALSE</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># A rubric object: a five-point scale where a 5 or a 4 passes.</span></span></span>
+<span class="r-in"><span><span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_rubric.html">hr_rubric</a></span><span class="op">(</span><span class="st">"How well does the summary keep the source's findings?"</span>,</span></span>
+<span class="r-in"><span>               levels <span class="op">=</span> <span class="fl">5</span><span class="op">:</span><span class="fl">1</span>, scale <span class="op">=</span> <span class="st">"ordinal"</span>, pass_levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">4</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>               anchors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"5"</span> <span class="op">=</span> <span class="st">"Every finding, nothing added."</span>,</span></span>
+<span class="r-in"><span>                           <span class="st">"4"</span> <span class="op">=</span> <span class="st">"Every main finding."</span>, <span class="st">"3"</span> <span class="op">=</span> <span class="st">"Most findings."</span>,</span></span>
+<span class="r-in"><span>                           <span class="st">"2"</span> <span class="op">=</span> <span class="st">"Few findings."</span>, <span class="st">"1"</span> <span class="op">=</span> <span class="st">"None."</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">graded</span> <span class="op">&lt;-</span> <span class="fu">hr_judge_config</span><span class="op">(</span><span class="st">"mock-model"</span>, <span class="va">r</span>, mode <span class="op">=</span> <span class="st">"grade"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">graded</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_config e717ff85ddf8&gt; grade, 2 order(s), unanimous</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   model: mock-model</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   grades: 5, 4, 3, 2, 1 (pass: 5, 4)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   rubric: How well does the summary keep the source's ..., rubric_sha256 8f4b9610814b</span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">graded</span><span class="op">$</span><span class="va">rubric</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> How well does the summary keep the source's findings?</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Grades, best first:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - 5: Every finding, nothing added.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - 4: Every main finding.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - 3: Most findings.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - 2: Few findings.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> - 1: None.</span>
+<span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu">hr_judge_config</span><span class="op">(</span><span class="st">"mock-model"</span>, <span class="va">r</span>, mode <span class="op">=</span> <span class="st">"select"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Error in hr_judge_config("mock-model", r, mode = "select") : </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   A rubric object works with mode "grade" only: a select verdict is not a grade. Give mode "grade", or a string rubric.</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

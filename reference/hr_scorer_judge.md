@@ -72,12 +72,14 @@ An `hr_scorer` with three more elements: `trace`, the judge's
 
 Each output is graded in the configuration's orders with the label as
 the reference (several accepted answers are listed). A run is right when
-the judgement is answered with the configuration's positive grade. A run
-the judge left unresolved is wrong with outcome `"judge_unresolved"`,
-and one it failed on is an `"error"` with outcome `"judge_failed"`:
-counting them wrong keeps the arm's accuracy from rising on the items
-the judge could not settle. Outputs that report their own failure, or
-have no text, are sorted as
+the judgement is answered with the configuration's positive grade, or
+with one of its rubric's `pass_levels` when it was built from an
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md).
+A run the judge left unresolved is wrong with outcome
+`"judge_unresolved"`, and one it failed on is an `"error"` with outcome
+`"judge_failed"`: counting them wrong keeps the arm's accuracy from
+rising on the items the judge could not settle. Outputs that report
+their own failure, or have no text, are sorted as
 [`hr_scorer_exact()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md)
 sorts them, with no judge call.
 

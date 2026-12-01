@@ -79,9 +79,13 @@ print(x, ...)
   must be on one scale: when no resolved `judge` value occurs in `human`
   (logical judge calls beside `"pass"`/`"fail"` labels, say), the call
   stops with `gr_bad_setting`. `NULL` (the default) takes the
-  configuration's positive grade (such as `"pass"`) when the
-  configuration is in mode `"grade"` and the `judge` or `human` column
-  holds text, and `TRUE` otherwise.
+  configuration's positive grade (such as `"pass"`), or every pass level
+  of its rubric object, when the configuration is in mode `"grade"` and
+  the `judge` or `human` column holds text, and `TRUE` otherwise. With a
+  rubric object, a numeric column holds grades too, so integer grades
+  read back with
+  [`utils::read.csv()`](https://rdrr.io/r/utils/read.table.html) count
+  every pass level as positive.
 
 - B:
 

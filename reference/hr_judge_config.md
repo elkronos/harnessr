@@ -34,7 +34,9 @@ print(x, ...)
 
 - rubric:
 
-  What the judge is to decide, in words, one string.
+  What the judge is to decide: one string in words, or, for mode
+  `"grade"`, an
+  [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md).
 
 - mode:
 
@@ -67,9 +69,13 @@ print(x, ...)
 ## Value
 
 An object of class `hr_judge_config`: a list of `model`, `mode`,
-`rubric`, `prompt` (the package's instructions for the mode), `schema`,
-`orders`, `aggregation`, `positive`, `grades` and `hash` (SHA-256 of the
-others).
+`rubric` (the text the judge reads), `prompt` (the package's
+instructions for the mode), `schema`, `orders`, `aggregation`,
+`positive`, `grades` and `hash` (SHA-256 of the others). With a rubric
+object, `positive` is `NULL` and the list also holds `rubric_sha256` and
+`pass_levels`, both in the hash, and `rubric_object`, the
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+itself.
 
 ## Details
 
@@ -86,6 +92,54 @@ the verdict is a candidate's letter, for `"pairwise"` `"A"`, `"B"` or
 unless `schema` gives others as the `enum` of its `verdict` property. A
 `schema` of your own must be an object schema with a string `verdict`
 property.
+
+## Rubric objects
+
+`rubric` may be an
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+instead of a string, in mode `"grade"` only; `"select"` and `"pairwise"`
+give no grade and refuse one with an error of class `hr_rubric_mode`.
+The judge reads the rubric as text the package renders from it in a
+fixed layout: the criterion, then the anchors in level order (under
+`Grades:`, or `Grades, best first:` on an ordinal scale), then each
+example with its input, output, grade and why. Empty example fields are
+left out, and so are the anchor and example blocks when the rubric has
+none. The rubric from
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Rubrics", reads:
+
+    Does the response give the reference's answer?
+
+    Grades:
+    - pass: States the same figure as the reference.
+    - fail: States another figure, or none.
+
+    Example 1:
+    Input: What was revenue in 2024?
+    Output: Revenue came to 45.2 million.
+    Grade: pass
+    Why: The figure matches.
+
+The rubric's levels are the allowed grades, and the reply schema's
+`verdict` enum is those levels. A `schema` of your own is sent instead,
+but a verdict outside the levels still makes the judgement `"failed"`,
+as any verdict outside the allowed grades does. A grade counts as
+positive when it is one of the rubric's `pass_levels`, so leave
+`positive` `NULL`.
+
+The hash covers the rendered text, the rubric's `rubric_sha256` and its
+pass levels. An edited anchor, or a new version of harnessr that renders
+rubrics differently, gives a new hash, and
+[`hr_judge_valid()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+then voids the records made with the old one. A new author or version
+label on the rubric leaves the hash as it was. A configuration with a
+string rubric has the same hash as before rubric objects existed.
+
+A rubric read from a file with
+[`hr_rubric_read()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md)
+becomes prompt text your judge reads, written by whoever wrote the file.
+Print the rubric and read its criterion, anchors and examples before you
+use it.
 
 ## See also
 
@@ -115,4 +169,29 @@ cfg
 other <- hr_judge_config("mock-model", "Is the response fully correct?", mode = "grade")
 identical(cfg$hash, other$hash)
 #> [1] FALSE
+
+# A rubric object: a five-point scale where a 5 or a 4 passes.
+r <- hr_rubric("How well does the summary keep the source's findings?",
+               levels = 5:1, scale = "ordinal", pass_levels = c(5, 4),
+               anchors = c("5" = "Every finding, nothing added.",
+                           "4" = "Every main finding.", "3" = "Most findings.",
+                           "2" = "Few findings.", "1" = "None."))
+graded <- hr_judge_config("mock-model", r, mode = "grade")
+graded
+#> <hr_judge_config e717ff85ddf8> grade, 2 order(s), unanimous
+#>   model: mock-model
+#>   grades: 5, 4, 3, 2, 1 (pass: 5, 4)
+#>   rubric: How well does the summary keep the source's ..., rubric_sha256 8f4b9610814b
+cat(graded$rubric)
+#> How well does the summary keep the source's findings?
+#> 
+#> Grades, best first:
+#> - 5: Every finding, nothing added.
+#> - 4: Every main finding.
+#> - 3: Most findings.
+#> - 2: Few findings.
+#> - 1: None.
+try(hr_judge_config("mock-model", r, mode = "select"))
+#> Error in hr_judge_config("mock-model", r, mode = "select") : 
+#>   A rubric object works with mode "grade" only: a select verdict is not a grade. Give mode "grade", or a string rubric.
 ```

@@ -851,10 +851,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T00:18:39.131Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T01:26:45.795Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash 5e542b954c95
+#>   Margins and MDD in points; reference d453122a93af; hash 4dc3b2002446
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -1121,7 +1121,7 @@ identical(back$rubric_sha256, rubric$rubric_sha256)
 as_json(back)
 #> {
 #>   "author": "A. Person",
-#>   "created_utc": "2026-12-01T00:18:53Z",
+#>   "created_utc": "2026-12-01T01:26:59Z",
 #>   "format": "harnessr-rubric",
 #>   "harnessr": "0.7.0.9000",
 #>   "hr_schema_version": 1,
@@ -1201,10 +1201,79 @@ read without checking them. A record never makes the rubric itself
 A rubric someone sends you is prompt text a stranger wrote. Print it and
 read the criterion, the anchors and the examples before your judge reads
 them. Printing shows all three in full and writes control characters as
-visible escape codes, so a terminal cannot hide part of the text. For
-now,
+visible escape codes, so a terminal cannot hide part of the text.
+
+A grade-mode judge takes the rubric object in place of a string.
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md)
-still takes its rubric as a string.
+renders it as text in a fixed layout, the criterion, then the anchors in
+level order, then the examples, and the judge reads that text after
+`Rubric:`:
+
+``` r
+
+graded <- hr_judge_config("mock-judge", rubric, mode = "grade")
+graded
+#> <hr_judge_config 6ee3f529e08f> grade, 2 order(s), unanimous
+#>   model: mock-judge
+#>   grades: pass, fail (pass: pass)
+#>   rubric: faithful-answer, rubric_sha256 db80a095c2be
+cat(graded$rubric)
+#> Does the response give the reference's answer?
+#> 
+#> Grades:
+#> - pass: States the same figure as the reference.
+#> - fail: States another figure, or none.
+#> 
+#> Example 1:
+#> Input: What was revenue in 2024?
+#> Output: Revenue came to 45.2 million.
+#> Grade: pass
+#> Why: The figure matches.
+```
+
+The rubric’s levels become the only grades the judge may give, and the
+reply schema asks for one of them. The hash covers the rendered text,
+the `rubric_sha256` and the pass levels. An edited anchor gives a new
+configuration, and so would a harnessr version that renders rubrics
+another way, so
+[`hr_judge_valid()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+drops the records made for the old one. A string rubric keeps the hash
+it had before. Select and pairwise verdicts are not grades, so those
+modes refuse a rubric object with `hr_rubric_mode`:
+
+``` r
+
+tryCatch(hr_judge_config("mock-judge", rubric, mode = "select"),
+         hr_rubric_mode = conditionMessage)
+#> [1] "A rubric object works with mode \"grade\" only: a select verdict is not a grade. Give mode \"grade\", or a string rubric."
+```
+
+[`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+counts a run as right when the judge’s grade is one of the pass levels.
+On the five-point scale, where 5 and 4 pass, a 4 is right and a 3 is
+not:
+
+``` r
+
+five <- hr_rubric("How well does the summary keep the source's findings?",
+                  levels = 5:1, scale = "ordinal", pass_levels = c(5, 4))
+five_cfg <- hr_judge_config("mock-judge", five, mode = "grade")
+set.seed(3)
+human5 <- rep(c(TRUE, FALSE), c(60, 60))
+v5 <- hr_judge_validate(five_cfg, data.frame(judge = ifelse(runif(120) < 0.9, human5, !human5),
+                                             human = human5), B = 200)
+grade_with <- function(g) {
+  hr_mock_client(function(messages, params) sprintf('{"verdict": "%s", "reason": "."}', g))
+}
+hr_scorer_judge(five_cfg, v5, grade_with("4"))$fn("q", "A summary.", "The source.")$correct
+#> [1] TRUE
+hr_scorer_judge(five_cfg, v5, grade_with("3"))$fn("q", "A summary.", "The source.")$correct
+#> [1] FALSE
+```
+
+With grade labels as text,
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+counts every pass level as positive in the same way.
 
 ### The rubric test vector
 

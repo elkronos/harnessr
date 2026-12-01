@@ -140,8 +140,11 @@ Both columns must be on one scale: when no resolved <code>judge</code> value occ
 in <code>human</code> (logical judge calls beside <code>"pass"</code>/<code>"fail"</code> labels, say),
 the call stops with <code>gr_bad_setting</code>.
 <code>NULL</code> (the default) takes the configuration's positive grade (such as
-<code>"pass"</code>) when the configuration is in mode <code>"grade"</code> and the <code>judge</code> or
-<code>human</code> column holds text, and <code>TRUE</code> otherwise.</p></dd>
+<code>"pass"</code>), or every pass level of its rubric object, when the
+configuration is in mode <code>"grade"</code> and the <code>judge</code> or <code>human</code> column
+holds text, and <code>TRUE</code> otherwise. With a rubric object, a numeric
+column holds grades too, so integer grades read back with
+<code><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">utils::read.csv()</a></code> count every pass level as positive.</p></dd>
 
 
 <dt id="arg-b">B<a class="anchor" aria-label="anchor" href="#arg-b"></a></dt>

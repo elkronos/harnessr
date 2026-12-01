@@ -404,8 +404,30 @@
   gives the file’s text. “Rubrics” in
   [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
   shows them, with a test vector computed apart from harnessr.
-  [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md)
-  still takes its rubric as a string.
+- **`hr_judge_config(rubric =)` takes an
+  [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+  in grade mode.** The package renders the rubric as prompt text in a
+  fixed layout (the criterion, the anchors in level order, then the
+  examples), shown in
+  [`?hr_judge_config`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md).
+  The rubric’s levels are the allowed grades and the default `verdict`
+  enum; a `schema` of your own is still sent, and a verdict outside the
+  levels makes the judgement `"failed"`.
+  [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+  counts a grade in `pass_levels` as right, and
+  [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+  counts every pass level as positive for text labels and for numeric
+  ones, such as integer grades from
+  [`read.csv()`](https://rdrr.io/r/utils/read.table.html). The
+  configuration hash covers the rendered text, `rubric_sha256` and the
+  pass levels, so an anchor edit or a change to the renderer voids
+  validation records. Select and pairwise judges refuse a rubric object
+  with `hr_rubric_mode`, and `positive` is refused beside one. A string
+  rubric keeps the hash it had, so existing records stay valid.
+  [`print()`](https://rdrr.io/r/base/print.html) names the rubric by its
+  id or the first words of its criterion, with its `rubric_sha256`. A
+  rubric read from a file is prompt text someone else wrote: print it
+  and read it before your judge does.
 
 ### Credentials in command steps and stored copies
 

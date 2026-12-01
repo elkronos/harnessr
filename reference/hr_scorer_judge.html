@@ -133,7 +133,9 @@ can match it. <code>NA</code> records no comparison.</p></dd>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Each output is graded in the configuration's orders with the label as the
 reference (several accepted answers are listed). A run is right when the
-judgement is answered with the configuration's positive grade. A run the
+judgement is answered with the configuration's positive grade, or with
+one of its rubric's <code>pass_levels</code> when it was built from an
+<code><a href="hr_rubric.html">hr_rubric()</a></code>. A run the
 judge left unresolved is wrong with outcome <code>"judge_unresolved"</code>, and one
 it failed on is an <code>"error"</code> with outcome <code>"judge_failed"</code>: counting them
 wrong keeps the arm's accuracy from rising on the items the judge could

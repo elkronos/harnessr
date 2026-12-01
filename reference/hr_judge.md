@@ -67,7 +67,10 @@ print(x, ...)
 
 - rubric:
 
-  What the judge decides, in words.
+  What the judge decides, in words, or an
+  [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+  for mode `"grade"` (see
+  [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md)).
 
 - schema:
 
