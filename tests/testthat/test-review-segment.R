@@ -224,7 +224,7 @@ test_that("the Shiny chunking preview applies the cost cap and does not claim to
   skip_if(!nzchar(app), "the Shiny app is not available")
   dir <- withr::local_tempdir()
   writeLines(numbered_paragraphs(60), file.path(dir, "long.txt"))
-  withr::local_envvar(GPTREAD_DOC_ROOTS = normalizePath(dir))
+  withr::local_envvar(HARNESSR_DOC_ROOTS = normalizePath(dir))
   cl <- priced_mock(function(m, p) '{"propositions":["A is B.","C is D."]}')
   hr_options(max_calls = 400, verbose = FALSE)
   cap_before <- hr_options("max_cost_usd")

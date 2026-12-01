@@ -824,6 +824,14 @@
   error of class `gr_bad_answer`. `vignette("harnessr")` shows it under
   "Checking the answer".
 
+## App
+
+* **The app reads its folders from `HARNESSR_DOC_ROOTS`.** The old name,
+  `GPTREAD_DOC_ROOTS`, is no longer read. If only the old name is set, the
+  app prints a one-line notice that names the new one, shows it under the
+  folder menu and uses the default folder (`~/Documents`, or your home
+  directory). Rename the variable where you set it.
+
 ## Documentation
 
 * **Rules for new file formats.** "Files harnessr writes" in

@@ -27,8 +27,18 @@
 library(shiny)
 library(harnessr)
 
+# The folders the app may read come from HARNESSR_DOC_ROOTS. The old name,
+# GPTREAD_DOC_ROOTS, is not read: when only it is set, ROOTS_NOTICE says so in
+# one line, at start-up and under the folder menu, and the default roots apply.
+ROOTS_NOTICE <- if (!nzchar(Sys.getenv("HARNESSR_DOC_ROOTS")) &&
+                    nzchar(Sys.getenv("GPTREAD_DOC_ROOTS"))) {
+  paste("GPTREAD_DOC_ROOTS is no longer read; set HARNESSR_DOC_ROOTS instead.",
+        "Using the default folder.")
+}
+if (!is.null(ROOTS_NOTICE)) message(ROOTS_NOTICE)
+
 ALLOWED_ROOTS <- local({
-  env <- Sys.getenv("GPTREAD_DOC_ROOTS")
+  env <- Sys.getenv("HARNESSR_DOC_ROOTS")
   if (nzchar(env)) {
     p <- strsplit(env, .Platform$path.sep, fixed = TRUE)[[1]]
     p <- p[dir.exists(p)]
@@ -119,6 +129,7 @@ ui <- fluidPage(
       width = 4,
       h4("Document"),
       selectInput("root", "Folder", choices = names(ALLOWED_ROOTS)),
+      if (!is.null(ROOTS_NOTICE)) helpText(ROOTS_NOTICE),
       uiOutput("file_ui"),
       hr(),
 
@@ -213,7 +224,7 @@ server <- function(input, output, session) {
     root <- offered()$root
     files <- offered()$files
     if (!length(files)) {
-      return(helpText(sprintf("No supported documents under %s. Set GPTREAD_DOC_ROOTS to point elsewhere.", root)))
+      return(helpText(sprintf("No supported documents under %s. Set HARNESSR_DOC_ROOTS to point elsewhere.", root)))
     }
     selectInput("file", "Document",
                 choices = stats::setNames(files, substr(basename(files), 1, 60)))

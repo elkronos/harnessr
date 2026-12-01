@@ -18,7 +18,7 @@ shiny_app <- function(dir, cl, fns = list(), env = parent.frame()) {
     withr::defer(try(detach("package:shiny", character.only = TRUE), silent = TRUE),
                  envir = env)
   }
-  withr::with_envvar(c(GPTREAD_DOC_ROOTS = normalizePath(dir)),
+  withr::with_envvar(c(HARNESSR_DOC_ROOTS = normalizePath(dir)),
                      quiet(sys.source(app, envir = e, keep.source = FALSE)))
   e
 }
