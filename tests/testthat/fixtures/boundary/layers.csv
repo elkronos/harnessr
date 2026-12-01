@@ -1694,6 +1694,7 @@
 "lower_long","doc","function"
 "lower_text","doc","function"
 "ls_abort","doc","function"
+"ls_add_skipped","doc","function"
 "ls_hmac","doc","function"
 "ls_key","doc","function"
 "ls_object","doc","function"

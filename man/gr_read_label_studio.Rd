@@ -30,7 +30,8 @@ any rater is named by email.}
 
 \item{keep_cancelled}{\code{FALSE} (the default) drops cancelled annotations
 and counts them; \code{TRUE} keeps them as scores with status
-\code{"cancelled"}.}
+\code{"cancelled"}. A cancelled annotation with no score for \code{from_name}, a
+skipped task, is dropped and counted either way.}
 }
 \value{
 An \code{hr_scores} table, as \code{\link[=hr_scores]{hr_scores()}} returns, with the extra
@@ -62,6 +63,9 @@ entry for \code{from_name}, or with more than one, is a problem.
 \item \code{status} is \code{"cancelled"} when \code{was_cancelled} is true and
 \code{"submitted"} otherwise. Cancelled annotations are counted in the
 \code{dropped} attribute and not checked, unless \code{keep_cancelled = TRUE}.
+A skipped task is a cancelled annotation with no score: no result for
+\code{from_name}, or a \code{choices} result with no choice. It is dropped and
+counted as cancelled even with \code{keep_cancelled = TRUE}.
 \item \code{completed_utc} is \code{completed_at}, or \code{updated_at} when \code{completed_at}
 is missing or null. \code{started_utc} is \code{NA}: the export has no start time.
 \item \code{seconds} is \code{lead_time}.

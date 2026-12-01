@@ -36,6 +36,9 @@
 #' - `status` is `"cancelled"` when `was_cancelled` is true and
 #'   `"submitted"` otherwise. Cancelled annotations are counted in the
 #'   `dropped` attribute and not checked, unless `keep_cancelled = TRUE`.
+#'   A skipped task is a cancelled annotation with no score: no result for
+#'   `from_name`, or a `choices` result with no choice. It is dropped and
+#'   counted as cancelled even with `keep_cancelled = TRUE`.
 #' - `completed_utc` is `completed_at`, or `updated_at` when `completed_at`
 #'   is missing or null. `started_utc` is `NA`: the export has no start time.
 #' - `seconds` is `lead_time`.
@@ -72,7 +75,8 @@
 #'   any rater is named by email.
 #' @param keep_cancelled `FALSE` (the default) drops cancelled annotations
 #'   and counts them; `TRUE` keeps them as scores with status
-#'   `"cancelled"`.
+#'   `"cancelled"`. A cancelled annotation with no score for `from_name`, a
+#'   skipped task, is dropped and counted either way.
 #' @return An `hr_scores` table, as [hr_scores()] returns, with the extra
 #'   column `annotation_id` and the attribute `from_name`.
 #' @section Errors:
@@ -227,7 +231,7 @@ gr_read_label_studio <- function(path, from_name, rubric = NULL, rater_key = NUL
       ann_id <- ls_scalar_id(a[["id"]])
       rows[[n]] <- list(task = task_id, rater = rater$id, value = got$value,
                         cancelled = cancelled, completed = done, lead = as.numeric(lead),
-                        annotation_id = ann_id, problem = got$problem,
+                        annotation_id = ann_id, problem = got$problem, empty = got$empty,
                         rater_null = identical(rater$kind, "null"))
     }
   }
@@ -256,11 +260,14 @@ gr_read_label_studio <- function(path, from_name, rubric = NULL, rater_key = NUL
                   lead_time = pick("lead", numeric(1)),
                   annotation_id = pick("annotation_id", character(1)),
                   stringsAsFactors = FALSE)
-  counted <- keep_cancelled | d$was_cancelled != "cancelled"
+  # A skipped task is a cancelled annotation with no score in it. It is
+  # dropped and counted as cancelled even when cancelled annotations are kept.
+  skipped <- d$was_cancelled == "cancelled" & pick("empty", logical(1))
+  counted <- (keep_cancelled | d$was_cancelled != "cancelled") & !skipped
   problem <- pick("problem", character(1))
   problem[pick("rater_null", logical(1))] <- "`completed_by` is null, so the rater is not known."
   problem[!counted] <- NA_character_
-  ok <- is.na(problem)
+  ok <- is.na(problem) & !(keep_cancelled & skipped)
   keep_status <- if (keep_cancelled) c("submitted", "cancelled") else "submitted"
   idx <- which(ok)
 
@@ -272,11 +279,12 @@ gr_read_label_studio <- function(path, from_name, rubric = NULL, rater_key = NUL
     hr_bad_scores = function(e) e
   )
 
-  mine <- which(!ok)
+  mine <- which(!ok & !(keep_cancelled & skipped))
   p_own <- data.frame(row = mine, item = d$task[mine],
                       rater = ls_hmac(d$completed_by[mine], key),
                       value = d$value[mine], reason = problem[mine],
                       stringsAsFactors = FALSE)
+  n_skipped <- if (keep_cancelled) sum(skipped) else 0L
   if (inherits(res, "hr_bad_scores")) {
     p <- res$problems
     p$row <- idx[p$row]
@@ -290,11 +298,14 @@ gr_read_label_studio <- function(path, from_name, rubric = NULL, rater_key = NUL
     # hr_scores() suggests `duplicates = "last"`, which this reader does not take.
     p$reason <- sub(" Keep one, or set duplicates = \"last\" with a `completed` column.",
                     " Keep one annotation per rater for each task.", p$reason, fixed = TRUE)
-    ls_scores_abort(rbind(p, p_own), res$dropped)
+    ls_scores_abort(rbind(p, p_own), ls_add_skipped(res$dropped, n_skipped))
   }
-  if (nrow(p_own)) ls_scores_abort(p_own, attr(res, "dropped", exact = TRUE))
+  if (nrow(p_own)) {
+    ls_scores_abort(p_own, ls_add_skipped(attr(res, "dropped", exact = TRUE), n_skipped))
+  }
 
   res$row <- idx[res$row]
+  attr(res, "dropped") <- ls_add_skipped(attr(res, "dropped", exact = TRUE), n_skipped)
   attr(res, "source_sha256") <- sha
   attr(res, "from_name") <- from_name
   res
@@ -337,6 +348,15 @@ ls_scores_abort <- function(problems, dropped) {
                  paste(paste0(where, shown$reason), collapse = "\n"), more)
   stop(structure(class = c("hr_bad_scores", "gr_error", "error", "condition"),
                  list(message = msg, call = NULL, problems = problems, dropped = dropped)))
+}
+
+#' The `dropped` counts of hr_scores() with the skipped annotations that
+#' `keep_cancelled = TRUE` left out added under "cancelled".
+#' @noRd
+ls_add_skipped <- function(dropped, n) {
+  if (!n) return(dropped)
+  dropped[["cancelled"]] <- sum(dropped[names(dropped) == "cancelled"]) + n
+  dropped[order(names(dropped), method = "radix")]
 }
 
 #' A JSON object: a named list.
@@ -382,9 +402,11 @@ ls_rater <- function(x, where) {
 #' there is none.
 #' @noRd
 ls_value <- function(mine, from_name, where) {
-  none <- function(reason) list(value = NA_character_, problem = reason)
+  none <- function(reason, empty = FALSE) {
+    list(value = NA_character_, problem = reason, empty = empty)
+  }
   if (!length(mine)) {
-    return(none(sprintf("There is no result for `from_name` \"%s\".", from_name)))
+    return(none(sprintf("There is no result for `from_name` \"%s\".", from_name), TRUE))
   }
   types <- vapply(mine, function(r) {
     t <- r[["type"]]
@@ -415,19 +437,20 @@ ls_value <- function(mine, from_name, where) {
                        where))
     }
     ch <- unlist(ch, use.names = FALSE)
-    if (!length(ch)) return(none("No choice is made."))
+    if (!length(ch)) return(none("No choice is made.", TRUE))
     if (length(ch) > 1L) {
       return(list(value = paste(ch, collapse = ", "),
-                  problem = sprintf("%d choices are made; a score is one choice.", length(ch))))
+                  problem = sprintf("%d choices are made; a score is one choice.", length(ch)),
+                  empty = FALSE))
     }
-    return(list(value = ch, problem = NA_character_))
+    return(list(value = ch, problem = NA_character_, empty = FALSE))
   }
   rt <- v[["rating"]]
   if (!is.numeric(rt) || length(rt) != 1L || !is.finite(rt)) {
     ls_shape(sprintf("%s has a `rating` result whose `value$rating` is not a number.", where))
   }
   list(value = if (rt == round(rt)) sprintf("%.0f", rt) else as.character(rt),
-       problem = NA_character_)
+       problem = NA_character_, empty = FALSE)
 }
 
 #' The rater key: NULL, one non-blank string, or a non-empty raw vector, as

@@ -466,13 +466,14 @@
   `gr_label_studio_tag`. The task's `id` becomes `item_id`, `completed_by`
   the rater, `lead_time` the seconds and `completed_at` (or `updated_at`)
   the time. Cancelled annotations are dropped and counted unless
-  `keep_cancelled = TRUE`. A rater named by email needs `rater_key`, which
-  replaces the email with its HMAC-SHA256, or the read stops with class
-  `gr_rater_email`; the email is kept nowhere. Predictions, drafts, reviews
-  and the task's data are never read, so a model's guess never becomes a
-  human score. A shape the reader does not know stops it with class
-  `gr_label_studio_shape`. `source_sha256` is the SHA-256 of the file's
-  bytes.
+  `keep_cancelled = TRUE`; a skipped task, a cancelled annotation with no
+  score, is dropped and counted either way. A rater named by email needs
+  `rater_key`, which replaces the email with its HMAC-SHA256, or the read
+  stops with class `gr_rater_email`; the email is kept nowhere.
+  Predictions, drafts, reviews and the task's data are never read, so a
+  model's guess never becomes a human score. A shape the reader does not
+  know stops it with class `gr_label_studio_shape`. `source_sha256` is the
+  SHA-256 of the file's bytes.
 
 ## Review samples
 

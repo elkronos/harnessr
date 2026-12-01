@@ -315,6 +315,29 @@ test_that("a duplicate names the first score by its annotation in the export", {
                fixed = TRUE)
 })
 
+test_that("a skipped task is dropped and counted even when cancelled ones are kept", {
+  # Label Studio writes a skip as a cancelled annotation with an empty result.
+  skip <- ls_ann(cancelled = TRUE, by = 9L, result = list())
+  none <- ls_ann(character(0), cancelled = TRUE, by = 8L)
+  path <- ls_write(list(ls_task(1, ls_ann("pass", by = 5L), skip),
+                        ls_task(2, ls_ann("fail", cancelled = TRUE, by = 5L), none)))
+  on.exit(unlink(path))
+  s <- gr_read_label_studio(path, "grade")
+  expect_identical(s$row, 1L)
+  expect_identical(attr(s, "dropped"), c(cancelled = 3L))
+  k <- gr_read_label_studio(path, "grade", keep_cancelled = TRUE, rater_key = "k")
+  expect_identical(k$row, c(1L, 3L))
+  expect_identical(k$status, c("submitted", "cancelled"))
+  expect_identical(k$value, c("pass", "fail"))
+  expect_identical(attr(k, "dropped"), c(cancelled = 2L))
+  # A submitted annotation with no result is still a problem.
+  bad <- ls_write(list(ls_task(1, ls_ann(by = 5L, result = list()), skip)))
+  on.exit(unlink(bad), add = TRUE)
+  e <- ls_catch(gr_read_label_studio(bad, "grade", keep_cancelled = TRUE), "hr_bad_scores")
+  expect_identical(e$problems$row, 1L)
+  expect_identical(e$dropped, c(cancelled = 1L))
+})
+
 test_that("unknown shapes stop the read with a class", {
   shape <- function(txt) {
     path <- ls_write(txt)
