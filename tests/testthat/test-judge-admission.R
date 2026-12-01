@@ -479,3 +479,35 @@ test_that("an admission has a record_sha256 over its canonical form", {
   changed$admitted <- TRUE
   expect_error(as_json(changed), class = "hr_judge_admission_hash_mismatch")
 })
+
+test_that("registrations and admissions round trip on the held-out side of a store only", {
+  r <- ja_registered(0.75, 0.65, claim = "replacement")
+  v <- hr_judge_validate(ja_config(), r$lab, B = 200, seed = 7, ceiling = ja_ceiling(),
+                         registration = r$reg)
+  a <- hr_judge_admit(v, r$reg)
+  write <- harnessr:::store_object_write
+  read <- harnessr:::store_object_read
+  kept <- write(r$reg, "heldout")
+  expect_identical(kept$kind, "judge_registration")
+  back <- read(kept$text, kept$kind, "heldout")
+  expect_s3_class(back, "hr_judge_registration")
+  expect_identical(back$record_sha256, r$reg$record_sha256)
+  expect_identical(back$created_utc, r$reg$created_utc)
+  kept_a <- write(a, "heldout")
+  expect_identical(kept_a$kind, "judge_admission")
+  back_a <- read(kept_a$text, kept_a$kind, "heldout")
+  expect_s3_class(back_a, "hr_judge_admission")
+  expect_identical(back_a$record_sha256, a$record_sha256)
+  expect_identical(back_a$admitted, a$admitted)
+  # A runs store refuses both, on the way in and on the way out.
+  expect_error(write(r$reg, "runs"), class = "hr_store_wrong_side")
+  expect_error(write(a, "runs"), class = "hr_store_wrong_side")
+  expect_error(read(kept$text, "judge_registration", "runs"), class = "hr_store_wrong_side")
+  expect_error(read(kept_a$text, "judge_admission", "runs"), class = "hr_store_wrong_side")
+  # A changed text is refused by the kind's own SHA-256 check.
+  bent <- sub('"admitted":false', '"admitted":true', kept_a$text, fixed = TRUE)
+  expect_false(identical(bent, kept_a$text))
+  expect_error(read(bent, "judge_admission", "heldout"), class = "hr_file_corrupt")
+  expect_error(write(data.frame(x = 1), "heldout"), class = "hr_store_unknown_kind")
+  expect_error(read(kept$text, "judge_registration", "elsewhere"), class = "gr_bad_setting")
+})
