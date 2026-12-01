@@ -207,7 +207,8 @@ reference:
     asked in both orders, validated against blind human labels before it
     scores, with its accuracy corrected by those labels. A rubric file with
     a SHA-256 lets people share what the judge grades, and human scores are
-    read into one checked table. See `vignette("evaluate")`.
+    read into one checked table, with a consensus, rater agreement and judge
+    labels built from it. See `vignette("evaluate")`.
   contents:
   - hr_judge
   - hr_judge_config
@@ -222,6 +223,10 @@ reference:
   - hr_rubric_attach
   - hr_scores
   - hr_scores_read
+  - hr_scores_coders
+  - hr_scores_consensus
+  - hr_scores_agreement
+  - hr_scores_judge_labels
 
 - subtitle: Baselines
   desc: >

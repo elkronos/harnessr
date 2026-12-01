@@ -423,8 +423,36 @@
   column as text, and records the SHA-256 of the file's bytes as
   `source_sha256`; for a data frame, `hr_scores()` records the SHA-256 of
   the canonical JSON of the columns it read. "Human scores" in
-  `vignette("evaluate")` shows both. The long table is the record; views
-  such as an items by raters matrix come later.
+  `vignette("evaluate")` shows both. The long table is the record, and the
+  views below are built from it.
+* **`hr_scores_coders()` spreads scores into an items by raters matrix.**
+  It has `NA` where a rater skipped an item, and `hr_agreement(coders =)`,
+  `hr_alt_test()` and `hr_reference(coders =)` take it as it is.
+  `hr_scores_agreement()` runs `hr_agreement()` on it and reports
+  Krippendorff's alpha, at the level the scale implies unless you pass
+  `level`.
+* **`hr_scores_consensus()` gives one value per item.** An item with one
+  rater, or with raters who agree, keeps their value. A disagreement is
+  settled by more than half the raters under `"majority"`, by nobody under
+  `"unanimous"`, and by the value in `adjudication` under `"adjudicated"`.
+  An item left unsettled, such as a tie, gets `NA` and
+  `conflict = TRUE`; the `conflicts` attribute and `print()` count them,
+  and nothing is refused for being unsettled. `gr_reference_consensus()`
+  settles a screening tie as `"include"` and stops on an open
+  disagreement; scores can be on any scale, where no level is a safe answer
+  to a tie.
+* **`hr_scores_judge_labels()` builds the table `hr_judge_validate()`
+  takes.** It pairs each judged item's verdict with the consensus of the
+  people's scores, from a data frame of verdicts or a list of `hr_judge()`
+  results. With a rubric configuration the scores must carry its
+  `rubric_sha256`, else the call stops with `hr_scores_rubric_mismatch`.
+  With a string rubric the scores are accepted and a message of class
+  `hr_scores_no_rubric_check` says no rubric check was possible.
+* **A reference can be built from scores.** The consensus and the coders
+  matrix list items in the same order, so
+  `hr_reference(cons$item_id, labels = cons$value, coders = hr_scores_coders(s), ...)`
+  lines up. A locked reference still refuses `hr_reference_add()` with
+  `hr_reference_locked`; build a new one from all the scores.
 
 ## Benchmark files
 
