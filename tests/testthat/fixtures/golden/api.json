@@ -501,7 +501,7 @@
       "type": "function"
     },
     "hr_judge_validate": {
-      "formals": ["judge_config", "labels", "n_pos_min = 50", "n_neg_min = 50", "positive = NULL", "B = 2000", "conf = 0.95", "seed = 1"],
+      "formals": ["judge_config", "labels", "n_pos_min = 50", "n_neg_min = 50", "positive = NULL", "B = 2000", "conf = 0.95", "seed = 1", "task = NULL"],
       "type": "function"
     },
     "hr_ledger": {
