@@ -1005,6 +1005,13 @@ when `FAIL` is above 0, and `"error"` when there is no such line. For testthat
 the exit code alone falls short, because `testthat::test_file()` exits with 0
 when a test fails unless you give it `stop_on_failure = TRUE`.
 
+Under `"testthat"` the result's `failures` lists each failure or error
+header the run printed, with its test, location and first message line. The
+parse knows the headers of the default, `"progress"` and `"check"`
+reporters; any other reporter gives zero rows. The headers come from stdout,
+so the program can print false ones. `hr_command_digest()` puts the status,
+the counts and those rows in one short text for a prompt.
+
 **Signs it needs changing.** A check that runs a test file and reports
 `"passed"` for drafts that fail their tests: it is reading the exit code of a
 run that does not stop on failure. With `"testthat"`, a status of `"error"`

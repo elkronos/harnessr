@@ -451,8 +451,12 @@ coder <- hr_mock_client(function(messages, params) {
 })
 ```
 
-The draft step writes the reply to a file, the command runs the tests on
-that file, and the revise step sends the code and what the tests printed:
+The draft step writes the reply to a file, and the command runs the tests on
+that file. The revise step sends the code and `hr_command_digest()` of the
+check: the status, any testthat failures, and the end of what the tests
+printed, cut to 2,000 characters. The digest masks the values of hidden
+credentials and key-shaped strings whatever `mask_secrets` says, and leaves
+out the command and the result's hashes:
 
 ```{r}
 draft <- hr_step("draft", function(item, ctx) {
@@ -468,7 +472,8 @@ revise <- hr_step("revise", function(input, ctx) {
   if (identical(input$check$status, "passed")) return(input)
   fixed <- ctx$call(paste0("This code failed its tests:\n",
                            paste(readLines(input$code), collapse = "\n"),
-                           "\nWhat the tests printed:\n", input$check$stderr))$text
+                           "\nWhat the check reported:\n",
+                           hr_command_digest(input$check)))$text
   writeLines(fixed, input$code)
   input
 })
@@ -477,6 +482,14 @@ coding <- hr_chain(draft = draft,
                    revise = revise,
                    held = hr_step_command("held", run_tests, held = TRUE),
                    name = "coding")
+```
+
+For the stand-in model's first draft, the revise step sends this digest:
+
+```{r}
+bad <- tempfile("clamp-", tmpdir = work, fileext = ".R")
+writeLines("clamp <- function(x, lo, hi) max(lo, max(x, hi))", bad)
+cat(hr_command_digest(hr_step_command("check", run_tests)(list(code = bad), list())$check))
 ```
 
 The scorer reads the held check. The second arm is the same chain without the
