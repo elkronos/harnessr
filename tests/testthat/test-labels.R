@@ -477,3 +477,31 @@ test_that("a pairwise row with a bad value or a key from another row is refused"
   sheet$order_key <- NULL
   expect_error(gr_read_labels(sheet, "pairwise"), "order_key", class = "gr_bad_labels")
 })
+
+test_that("the labels keep each sheet's path, SHA-256 and read time", {
+  items <- labels_qa_items()
+  path <- labels_tmp("src.csv")
+  gr_label_sheet("qa", items, path = path, reviewers = 2)
+  files <- paste0(sub("[.]csv$", "", path), c("_r1.csv", "_r2.csv"))
+  labels_fill(files[1], answerable = c("yes", "no", "", ""), answer = c("45", "", "", ""))
+  before <- Sys.time()
+  lab <- suppressMessages(gr_read_labels(files, "qa", items = items))
+  src <- attr(lab, "sources")
+  expect_s3_class(src, "data.frame")
+  expect_identical(names(src), c("path", "sha256", "read_utc"))
+  expect_identical(src$path, files)
+  bytes <- lapply(files, function(f) readBin(f, "raw", n = file.size(f)))
+  expect_identical(src$sha256, vapply(bytes, digest::digest, character(1), algo = "sha256",
+                                      serialize = FALSE))
+  expect_false(identical(src$sha256[1], src$sha256[2]))
+  expect_match(src$read_utc, "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$")
+  read_at <- as.POSIXct(src$read_utc[1], format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+  expect_lt(abs(as.numeric(difftime(read_at, before, units = "secs"))), 60)
+  # The columns are what they were before the attribute was added.
+  expect_identical(names(lab)[1:3], c("item_id", "reviewer", "document"))
+
+  sheet <- gr_label_sheet("qa", items)
+  one <- suppressMessages(gr_read_labels(sheet, "qa"))
+  expect_identical(attr(one, "sources")$path, NA_character_)
+  expect_identical(attr(one, "sources")$sha256, NA_character_)
+})

@@ -357,8 +357,13 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #'   was written with `blind = FALSE`; only then is it ready for
 #'   [hr_calibrate_signal()]. Its `score` comes from `items` when they are
 #'   given, else from the sheet's `model_score` (yes and no, or `TRUE` and
-#'   `FALSE`, read as 1 and 0; left out when a value is not a number). Attributes `label_kind` and `unlabelled` (the
-#'   number of rows not yet labelled) are set.
+#'   `FALSE`, read as 1 and 0; left out when a value is not a number).
+#'   Attributes: `label_kind`; `unlabelled`, the number of rows not yet
+#'   labelled; and `sources`, a data frame with one row per file read:
+#'   `path` as given, `sha256` (the SHA-256 of the file's bytes, as
+#'   `sha256sum` prints it) and `read_utc` (when it was read, UTC, as text
+#'   such as `"2026-12-01T10:00:00Z"`). A sheet given as a data frame has one
+#'   row there, with `path` and `sha256` `NA`.
 #' @seealso [gr_label_sheet()], [gr_calibrate()], [gr_extract_agreement()],
 #'   [hr_calibrate_signal()], [hr_agreement()]
 #' @family reference sets
@@ -389,6 +394,7 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL) {
   }
   spec <- label_spec(kind, fields, blind = TRUE, need_fields = FALSE)
   d <- label_read_sheets(path)
+  sources <- attr(d, "sources")
   if (!"item_id" %in% names(d)) {
     gr_abort("The sheet has no `item_id` column; read it from a sheet gr_label_sheet() wrote.",
              class = "gr_bad_labels")
@@ -577,6 +583,7 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL) {
   n_empty <- sum(!labelled)
   attr(out, "label_kind") <- kind
   attr(out, "unlabelled") <- n_empty
+  attr(out, "sources") <- sources
   msg <- sprintf("Read %d row(s): %d labelled, %d not yet labelled.", nrow(out),
                  nrow(out) - n_empty, n_empty)
   if (kind == "pairwise") {
@@ -770,6 +777,8 @@ label_ids <- function(items, kind) {
 #' Read the sheets as text, every column, and stack them, with the file and
 #' spreadsheet row of each row in `.sheet` and `.row`. Sheets without a
 #' `reviewer` column are numbered in the order given when there are several.
+#' The `sources` attribute holds each file's path, the SHA-256 of its bytes
+#' and the time it was read; a data frame has one row with `NA` path and hash.
 #' @noRd
 label_read_sheets <- function(path) {
   if (is.data.frame(path)) {
@@ -779,6 +788,8 @@ label_read_sheets <- function(path) {
     }), stringsAsFactors = FALSE, optional = TRUE)
     sheets <- list(d)
     names_of <- "the sheet"
+    sources <- data.frame(path = NA_character_, sha256 = NA_character_,
+                          stringsAsFactors = FALSE)
   } else {
     if (!is.character(path) || !length(path) || anyNA(path)) {
       gr_abort("`path` must be the sheet file(s) gr_label_sheet() wrote, or a data frame.",
@@ -795,7 +806,15 @@ label_read_sheets <- function(path) {
                          blank.lines.skip = FALSE)
     })
     names_of <- basename(path)
+    # The bytes as they are on disk, before any reading, so the hash matches
+    # what sha256sum or digest::digest(file = ) gives for the file.
+    sources <- data.frame(path = path,
+                          sha256 = vapply(path, function(p) {
+                            digest::digest(p, algo = "sha256", file = TRUE)
+                          }, character(1), USE.NAMES = FALSE),
+                          stringsAsFactors = FALSE)
   }
+  sources$read_utc <- rep(format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"), nrow(sources))
   for (i in seq_along(sheets)) {
     s <- sheets[[i]]
     if (!ncol(s)) gr_abort(sprintf("'%s' is empty.", names_of[i]), class = "gr_bad_labels")
@@ -813,6 +832,7 @@ label_read_sheets <- function(path) {
   })
   d <- do.call(rbind, sheets)
   rownames(d) <- NULL
+  attr(d, "sources") <- sources
   d
 }
 

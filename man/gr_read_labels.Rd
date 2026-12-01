@@ -36,8 +36,13 @@ or \code{"tie"} in candidate order and \code{shown_first}, the candidate shown a
 was written with \code{blind = FALSE}; only then is it ready for
 \code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}. Its \code{score} comes from \code{items} when they are
 given, else from the sheet's \code{model_score} (yes and no, or \code{TRUE} and
-\code{FALSE}, read as 1 and 0; left out when a value is not a number). Attributes \code{label_kind} and \code{unlabelled} (the
-number of rows not yet labelled) are set.
+\code{FALSE}, read as 1 and 0; left out when a value is not a number).
+Attributes: \code{label_kind}; \code{unlabelled}, the number of rows not yet
+labelled; and \code{sources}, a data frame with one row per file read:
+\code{path} as given, \code{sha256} (the SHA-256 of the file's bytes, as
+\code{sha256sum} prints it) and \code{read_utc} (when it was read, UTC, as text
+such as \code{"2026-12-01T10:00:00Z"}). A sheet given as a data frame has one
+row there, with \code{path} and \code{sha256} \code{NA}.
 }
 \description{
 Reads one or more sheets written by \code{\link[=gr_label_sheet]{gr_label_sheet()}}, checks every
