@@ -174,8 +174,9 @@ the canonical text the file holds, without its final newline.</p></dd>
 (a named character vector in level order, empty when none), <code>examples</code>
 (a data frame with columns <code>input</code>, <code>output</code>, <code>grade</code> and <code>why</code>, with no
 rows when none), <code>id</code>, <code>version</code>, <code>author</code>, <code>notes</code>, <code>created_utc</code> (when
-it was made, UTC), <code>rubric_sha256</code>, <code>validations</code> (validation records
-carried for sharing, a list, empty here) and <code>extra</code> (fields of your own
+it was made, UTC), <code>rubric_sha256</code>, <code>validations</code> (judge validation
+records carried for sharing, a list, empty here; see
+<code><a href="hr_rubric_attach.html">hr_rubric_attach()</a></code>) and <code>extra</code> (fields of your own
 from a file, or <code>NULL</code>). <code><a href="as_json.html">as_json()</a></code> returns the file's JSON as a
 <code>json</code>-classed string. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> returns <code>x</code> invisibly.</p>
     </div>
@@ -214,7 +215,11 @@ text the judge reads.</p>
 <code><a href="hr_judge.html">hr_judge()</a></code>,
 <code><a href="hr_judge_config.html">hr_judge_config()</a></code>,
 <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code>,
+<code><a href="hr_judge_revalidate.html">hr_judge_revalidate()</a></code>,
 <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>,
+<code><a href="hr_judge_validation_check.html">hr_judge_validation_check()</a></code>,
+<code><a href="hr_judge_validation_save.html">hr_judge_validation_save()</a></code>,
+<code><a href="hr_rubric_attach.html">hr_rubric_attach()</a></code>,
 <code><a href="hr_rubric_save.html">hr_rubric_save()</a></code>,
 <code><a href="hr_scorer_judge.html">hr_scorer_judge()</a></code></p></div>
     </div>
@@ -233,7 +238,7 @@ text the judge reads.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     pass: States the same figure as the reference.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     fail: States another figure, or none.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   examples: 0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   validations: 0 carried, not checked here</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   validations: 0 carried, each for one judge configuration</span>
 <span class="r-in"><span><span class="va">r</span><span class="op">$</span><span class="va">rubric_sha256</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "f9109c7d9d6f06bd9e23d58b6c9154139d6e613187b17a22ffbf72f397afb7d4"</span>
 <span class="r-in"><span></span></span>
@@ -251,7 +256,7 @@ text the judge reads.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   criterion: How well does the summary keep the source's findings?</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   levels: 5, 4, 3, 2, 1 (pass: 5, 4)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   examples: 0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   validations: 0 carried, not checked here</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   validations: 0 carried, each for one judge configuration</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

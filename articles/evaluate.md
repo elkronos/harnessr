@@ -852,10 +852,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T06:15:55.600Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T07:39:57.072Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash ce2c584d97c2
+#>   Margins and MDD in points; reference d453122a93af; hash 56151d5a7bcb
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -966,6 +966,8 @@ judged[c(5, 70)] <- NA       # unresolved by the judge
 v <- hr_judge_validate(cfg, data.frame(judge = judged, human = human), B = 200)
 v
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
+#>   origin: session, record_sha256 35bda73d69da
+#>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
 #>   sensitivity: 0.933 [0.841, 0.974], n = 60, half-width 0.067
@@ -1073,7 +1075,7 @@ rubric
 #>        output: Revenue came to 45.2 million.
 #>        why: The figure matches.
 #>   author: A. Person
-#>   validations: 0 carried, not checked here
+#>   validations: 0 carried, each for one judge configuration
 ```
 
 The hash covers the criterion, the reference rule, the scale, the
@@ -1122,7 +1124,7 @@ identical(back$rubric_sha256, rubric$rubric_sha256)
 as_json(back)
 #> {
 #>   "author": "A. Person",
-#>   "created_utc": "2026-12-01T06:16:05Z",
+#>   "created_utc": "2026-12-01T07:40:10Z",
 #>   "format": "harnessr-rubric",
 #>   "harnessr": "0.7.0.9000",
 #>   "hr_schema_version": 1,
@@ -1193,11 +1195,13 @@ changed$rubric_sha256 == back$rubric_sha256
 A field the format does not define is refused with `hr_bad_rubric`; put
 fields of your own under a top-level `"extra"` object, which the reader
 keeps. The name `criteria` is reserved for rubrics with more than one
-criterion and refused. `validations` carries validation records for
-sharing. Each record holds for the one judge configuration, model
-included, that it was made for, and this version keeps the records as
-read without checking them. A record never makes the rubric itself
-“validated”.
+criterion and refused. `validations` carries judge validation records
+for sharing:
+[`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md)
+adds one, and “Sharing a validation record” below shows how a record is
+read and what it proves. Each record holds for the one judge
+configuration, model included, that it was made for. A record never
+makes the rubric itself “validated”.
 
 A rubric someone sends you is prompt text a stranger wrote. Print it and
 read the criterion, the anchors and the examples before your judge reads
@@ -1304,6 +1308,197 @@ hr_rubric("Does the response give the reference's answer?",
 
 SHA-256:
 `20817ad5f397b96432f5adb271cadf23c85d3889d223c95af3e8f2ed1b2c7d91`
+
+### Sharing a validation record
+
+A validation record holds for one judge configuration, and anyone who
+runs that configuration can use it.
+[`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
+writes the record `v` from above as a `"harnessr-judge-validation"`
+file, and
+[`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
+reads it back:
+
+``` r
+
+labels <- data.frame(judge = judged, human = human)
+record_path <- tempfile(fileext = ".json")
+hr_judge_validation_save(v, record_path)
+shared <- hr_judge_validation_read(record_path)
+shared
+#> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
+#>   origin: file, record_sha256 35bda73d69da
+#>   task: not given, labels_sha256 882720647ca0
+#>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
+#>   kappa:       0.850 [0.750, 0.950]
+#>   sensitivity: 0.933 [0.841, 0.974], n = 60, half-width 0.067
+#>   specificity: 0.917 [0.819, 0.964], n = 60
+#>   swap inconsistency: 0.017 [0.005, 0.059], 2 of 120
+hr_judge_valid(shared, cfg)
+#> [1] TRUE
+```
+
+The file is canonical JSON in the envelope
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
+describes under “Files harnessr writes”. Beside the figures it stores
+how they were made: `B` and `seed` of the bootstrap, the minimums per
+class, the value counted as positive, an optional `task` and
+`labels_sha256`, the SHA-256 of the label table. `record_sha256` is the
+SHA-256 of the file’s canonical JSON without `record_sha256` and
+`harnessr`. The reader computes it again and refuses a file that has
+changed since it was written, with `hr_judge_validation_hash_mismatch`:
+
+``` r
+
+bent <- sub('"n_pos":60', '"n_pos":61', as_json(v, pretty = FALSE), fixed = TRUE)
+tryCatch(hr_judge_validation_read(bent), hr_judge_validation_hash_mismatch = conditionMessage)
+#> [1] "The file's content does not match its `record_sha256`: it was changed or damaged after it was written."
+```
+
+A record read from a file has `origin = "file"`.
+[`hr_judge_valid()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+checks it by its `record_sha256`, then compares its `config_hash` with
+your configuration’s hash as it does for a record of your own. A record
+made for another model fails:
+
+``` r
+
+hr_judge_valid(shared, hr_judge_config("other-judge", cfg$rubric, mode = "grade"))
+#> [1] FALSE
+#> attr(,"reason")
+#> [1] "the judge configuration changed since validation (model)"
+```
+
+`task` names the task the labels came from.
+[`hr_judge_valid()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+does not compare it with anything, so a record made on one task passes
+on another. Print the record and read its task before you rely on it.
+
+A hash proves integrity, not authorship. `record_sha256` shows the file
+has not changed since someone wrote it. It cannot show who wrote it,
+that a judge gave those verdicts or that people made the labels: anyone
+can write a record with good figures and a label table that gives them.
+So
+[`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+refuses a record read from a file, with class `hr_judge_unverified`,
+even when
+[`hr_judge_valid()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+accepts it:
+
+``` r
+
+tryCatch(hr_scorer_judge(cfg, shared, grader_judge),
+         hr_judge_unverified = function(e) "refused")
+#> [1] "refused"
+```
+
+You have three ways to go on, and each shows something different.
+
+- [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md)
+  recomputes the figures from the label table you were sent and makes no
+  model calls. A match shows the table gives the record’s counts and
+  estimates. It cannot show that a judge gave the `judge` column or that
+  people gave the `human` column. The scorer still refuses the record
+  after a check.
+- `trust = TRUE` in
+  [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+  uses the record as it is. The scorer’s trace names the record by its
+  `record_sha256` under `meta$validation`, so a reader of the trace sees
+  that the scores rest on a record nobody reproduced. It adds no
+  evidence about the record.
+- [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md)
+  runs your judge on the shared items through your client, one request
+  per item and order, and validates its verdicts against the shared
+  human labels with the record’s `B` and `seed`. The result is a record
+  made in your session, which the scorer accepts. It shows what your
+  judge says on those items. It cannot show that people made the labels.
+
+The check compares counts exactly, point estimates within 1e-9 and the
+kappa interval within `tolerance` (0.01), and leaves out `validated_at`
+and `hash`. One changed label fails it:
+
+``` r
+
+hr_judge_validation_check(shared, labels)
+#> <hr_judge_validation_check> the labels give the record's figures
+#>   labels_sha256: matches (882720647ca0)
+#>   A match shows the labels give these figures, not who made the labels.
+changed <- labels
+changed$human[1] <- !changed$human[1]
+hr_judge_validation_check(shared, changed)$ok
+#> [1] FALSE
+```
+
+Trusting the record writes it to the trace:
+
+``` r
+
+trusted <- hr_scorer_judge(cfg, shared, grader_judge, trust = TRUE)
+trusted$trace$meta$validation[c("origin", "trusted")]
+#> $origin
+#> [1] "file"
+#> 
+#> $trusted
+#> [1] TRUE
+```
+
+To revalidate, you need the items the labels were made on. Here each
+item’s response states the right figure where the simulated judge passed
+it, and a stand-in judge reads the response:
+
+``` r
+
+items <- data.frame(response = ifelse(judged %in% TRUE, "Revenue was 45.2 million.",
+                                      "Revenue was 51.8 million."),
+                    reference = "45.2 million")
+revenue_judge <- hr_mock_client(function(messages, params) {
+  response <- sub(".*Response to grade:\n([^\n]*).*", "\\1", messages[[2]]$content)
+  ok <- grepl("45.2 million", response, fixed = TRUE)
+  sprintf('{"verdict": "%s", "reason": "Compared."}', if (ok) "pass" else "fail")
+})
+mine <- hr_judge_revalidate(shared, cfg, items, human, revenue_judge)
+mine$origin
+#> [1] "session"
+attr(mine, "trace")$calls
+#> [1] 240
+rbind(shared = shared$kappa, mine = mine$kappa)
+#>        estimate     lower     upper
+#> shared     0.85 0.7497045 0.9497235
+#> mine       0.85 0.7497045 0.9497235
+inherits(hr_scorer_judge(cfg, mine, revenue_judge), "hr_scorer")
+#> [1] TRUE
+```
+
+The kappa figures match: the stand-in gives the verdicts the simulated
+judge gave, and the two items that judge left unresolved now fail, which
+counts the same way. The swap rate differs, since the stand-in never
+changes its verdict with the order. A large gap between a shared record
+and yours means the judge, the items or the labels are not what the
+record says.
+
+A rubric file carries records in its `validations` array, each the
+object a validation file holds.
+[`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md)
+adds one made for a configuration built from that rubric, and
+[`hr_rubric_read()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md)
+reads each with
+[`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
+so they come back with `origin = "file"`. Attaching a record leaves
+`rubric_sha256` as it was:
+
+``` r
+
+graded_v <- hr_judge_validate(graded, data.frame(judge = ifelse(judged %in% TRUE, "pass", "fail"),
+                                                 human = ifelse(human, "pass", "fail")),
+                              B = 200)
+with_record <- hr_rubric_attach(rubric, graded_v)
+identical(with_record$rubric_sha256, rubric$rubric_sha256)
+#> [1] TRUE
+rubric_path <- tempfile(fileext = ".json")
+hr_rubric_save(with_record, rubric_path)
+hr_rubric_read(rubric_path)$validations[[1]]$origin
+#> [1] "file"
+```
 
 ## Checks that run a program
 

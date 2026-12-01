@@ -329,11 +329,23 @@
 <td>test-core-judge.R</td>
 <td>Corrects judge scores with a few human labels.</td>
 </tr><tr><td><code><a href="reference/hr_judge_validate.html">hr_judge_valid()</a></code></td>
-<td>test-core-judge.R, test-judge-rubric.R</td>
+<td>test-core-judge.R, test-judge-rubric.R, test-judge-validation-file.R</td>
 <td>Says whether a validation record still holds for a judge configuration.</td>
 </tr><tr><td><code><a href="reference/hr_judge_validate.html">hr_judge_validate()</a></code></td>
 <td>test-core-judge.R, test-labels.R, test-judge-rubric.R</td>
 <td>Validates a judge against blind human labels.</td>
+</tr><tr><td><code><a href="reference/hr_judge_revalidate.html">hr_judge_revalidate()</a></code></td>
+<td>test-judge-validation-file.R</td>
+<td>Runs a judge again on shared items to make a shared validation record a session record.</td>
+</tr><tr><td><code><a href="reference/hr_judge_validation_check.html">hr_judge_validation_check()</a></code></td>
+<td>test-judge-validation-file.R</td>
+<td>Recomputes a shared validation record’s figures from its label table, with no model calls.</td>
+</tr><tr><td><code><a href="reference/hr_judge_validation_save.html">hr_judge_validation_read()</a></code></td>
+<td>test-judge-validation-file.R</td>
+<td>Reads a judge validation file as plain data, checks its SHA-256 and marks the record as from a file.</td>
+</tr><tr><td><code><a href="reference/hr_judge_validation_save.html">hr_judge_validation_save()</a></code></td>
+<td>test-judge-validation-file.R</td>
+<td>Writes a judge validation record as a canonical JSON file another language can check.</td>
 </tr><tr><td><code><a href="reference/hr_mdd.html">hr_mdd()</a></code></td>
 <td>test-core-bench-ni.R</td>
 <td>The minimum detectable difference of a paired, clustered design.</td>
@@ -361,8 +373,11 @@
 </tr><tr><td><code><a href="reference/hr_rubric.html">hr_rubric()</a></code></td>
 <td>test-core-rubric.R</td>
 <td>A grading rubric with a portable SHA-256 over what decides the grades, for any judge that grades against a reference.</td>
+</tr><tr><td><code><a href="reference/hr_rubric_attach.html">hr_rubric_attach()</a></code></td>
+<td>test-judge-validation-file.R</td>
+<td>Adds a judge validation record to a rubric for sharing, leaving <code>rubric_sha256</code> as it was.</td>
 </tr><tr><td><code><a href="reference/hr_rubric_save.html">hr_rubric_read()</a></code></td>
-<td>test-core-rubric.R</td>
+<td>test-core-rubric.R, test-judge-validation-file.R</td>
 <td>Reads a rubric file as plain data and checks its SHA-256.</td>
 </tr><tr><td><code><a href="reference/hr_rubric_save.html">hr_rubric_save()</a></code></td>
 <td>test-core-rubric.R</td>

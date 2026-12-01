@@ -105,9 +105,10 @@ as_json(x, pretty = TRUE, ...)
 named character vector in level order, empty when none), `examples` (a
 data frame with columns `input`, `output`, `grade` and `why`, with no
 rows when none), `id`, `version`, `author`, `notes`, `created_utc` (when
-it was made, UTC), `rubric_sha256`, `validations` (validation records
-carried for sharing, a list, empty here) and `extra` (fields of your own
-from a file, or `NULL`).
+it was made, UTC), `rubric_sha256`, `validations` (judge validation
+records carried for sharing, a list, empty here; see
+[`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md))
+and `extra` (fields of your own from a file, or `NULL`).
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
 returns the file's JSON as a `json`-classed string.
 [`print()`](https://rdrr.io/r/base/print.html) returns `x` invisibly.
@@ -154,7 +155,11 @@ Other judges:
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md),
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
+[`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
+[`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
+[`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md),
 [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md),
 [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
 
@@ -173,7 +178,7 @@ r
 #>     pass: States the same figure as the reference.
 #>     fail: States another figure, or none.
 #>   examples: 0
-#>   validations: 0 carried, not checked here
+#>   validations: 0 carried, each for one judge configuration
 r$rubric_sha256
 #> [1] "f9109c7d9d6f06bd9e23d58b6c9154139d6e613187b17a22ffbf72f397afb7d4"
 
@@ -191,5 +196,5 @@ hr_rubric("How well does the summary keep the source's findings?",
 #>   criterion: How well does the summary keep the source's findings?
 #>   levels: 5, 4, 3, 2, 1 (pass: 5, 4)
 #>   examples: 0
-#>   validations: 0 carried, not checked here
+#>   validations: 0 carried, each for one judge configuration
 ```

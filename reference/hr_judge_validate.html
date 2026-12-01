@@ -83,7 +83,8 @@ its configuration and <code>hr_judge_valid()</code> says it still holds.</p>
 <span>  positive <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  B <span class="op">=</span> <span class="fl">2000</span>,</span>
 <span>  conf <span class="op">=</span> <span class="fl">0.95</span>,</span>
-<span>  seed <span class="op">=</span> <span class="fl">1</span></span>
+<span>  seed <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  task <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">hr_judge_valid</span><span class="op">(</span><span class="va">validation</span>, <span class="va">judge_config</span><span class="op">)</span></span>
@@ -159,6 +160,12 @@ column holds grades too, so integer grades read back with
 <dd><p>Seed for the bootstrap.</p></dd>
 
 
+<dt id="arg-task">task<a class="anchor" aria-label="anchor" href="#arg-task"></a></dt>
+<dd><p>Optional. One string naming the task the labels come from,
+stored in the record and printed. <code>hr_judge_valid()</code> does not compare
+it with anything: a record made on one task is accepted on another.</p></dd>
+
+
 <dt id="arg-validation">validation<a class="anchor" aria-label="anchor" href="#arg-validation"></a></dt>
 <dd><p>An <code>hr_judge_validation</code>.</p></dd>
 
@@ -180,8 +187,13 @@ parts), <code>n</code> (items with a human label), <code>n_pos</code>, <code>n_n
 <code>specificity</code> (one-row data frames: <code>estimate</code>, <code>lower</code>, <code>upper</code>, and
 <code>n</code> for the rates), <code>sens_halfwidth</code>, <code>swap_inconsistency</code> (<code>x</code>, <code>n</code>,
 <code>estimate</code>, <code>lower</code>, <code>upper</code>), <code>agreement</code> (the <code><a href="hr_agreement.html">hr_agreement()</a></code>
-object), <code>conf</code>, <code>validated_at</code> (UTC) and <code>hash</code>. <code>hr_judge_valid()</code>
-returns <code>TRUE</code> or <code>FALSE</code>.</p>
+object), <code>conf</code>, <code>validated_at</code> (UTC), <code>B</code>, <code>seed</code>, <code>n_pos_min</code>,
+<code>n_neg_min</code>, <code>positive</code> (the value or values counted as positive, after
+the default is resolved), <code>labels_sha256</code> (the SHA-256 of the label
+table, see "Label table"), <code>task</code> when given, <code>origin</code> (<code>"session"</code>)
+and <code>hash</code>. <code>hash</code> covers the fields from <code>config_hash</code> to
+<code>validated_at</code>, as it did before the fields after <code>validated_at</code> were
+added. <code>hr_judge_valid()</code> returns <code>TRUE</code> or <code>FALSE</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -212,11 +224,33 @@ reported in <code>n_unresolved</code>.</p>
 <code>FALSE</code>, with the reason in <code>attr(, "reason")</code>, when the configuration
 differs in any keyed part (model, mode, rubric, the package's prompt,
 schema, orders, aggregation, positive grade), or when the record was
-changed after it was made.</p>
+changed after it was made. For a record made in your session, that check
+covers the fields <code>hash</code> covers: the configuration, the statistics,
+<code>conf</code> and <code>validated_at</code>, not <code>B</code>, <code>seed</code>, the minimums, <code>positive</code>,
+<code>labels_sha256</code> or <code>task</code>. A record read from a file with
+<code><a href="hr_judge_validation_save.html">hr_judge_validation_read()</a></code> has <code>origin = "file"</code>. <code>hr_judge_valid()</code>
+checks it by its <code>record_sha256</code> in place of <code>hash</code>, since JSON does not
+keep the R types <code>hash</code> covers, and then compares its <code>config_hash</code> with
+the configuration's hash in the same way. Printing a record shows its
+origin, its task, the start of its <code>labels_sha256</code> and the start of the
+<code>record_sha256</code> its file has, or would have once saved.</p>
 <p>Whether the agreement is good enough for a given use is a decision to
 register before labelling, for example lower bounds on kappa, sensitivity
 and specificity and a swap-inconsistency rate of at most 10%. This
 function measures; it does not admit.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="label-table">Label table<a class="anchor" aria-label="anchor" href="#label-table"></a></h2>
+
+
+<p><code>labels_sha256</code> is the SHA-256 of the label table as canonical JSON (see
+"Files harnessr writes" in <code><a href="../articles/runs.html">vignette("runs")</a></code>): one object holding each of
+the columns <code>judge</code>, <code>human</code>, <code>consistent</code>, <code>outcome</code> and <code>config_hash</code>
+that <code>labels</code> has, each as an array of its values in row order, rows
+without a human label included. Other columns are left out. A factor is
+written as its text, so <code>TRUE</code> and <code>"TRUE"</code> are different values but a
+factor and a character column with the same text are not.
+<code><a href="hr_judge_validation_check.html">hr_judge_validation_check()</a></code> compares it with a table you are given.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -235,7 +269,11 @@ Arena. <em>Advances in Neural Information Processing Systems</em> 36.</p>
 <code><a href="hr_judge.html">hr_judge()</a></code>,
 <code><a href="hr_judge_config.html">hr_judge_config()</a></code>,
 <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code>,
+<code><a href="hr_judge_revalidate.html">hr_judge_revalidate()</a></code>,
+<code><a href="hr_judge_validation_check.html">hr_judge_validation_check()</a></code>,
+<code><a href="hr_judge_validation_save.html">hr_judge_validation_save()</a></code>,
 <code><a href="hr_rubric.html">hr_rubric()</a></code>,
+<code><a href="hr_rubric_attach.html">hr_rubric_attach()</a></code>,
 <code><a href="hr_rubric_save.html">hr_rubric_save()</a></code>,
 <code><a href="hr_scorer_judge.html">hr_scorer_judge()</a></code></p></div>
     </div>
@@ -251,6 +289,8 @@ Arena. <em>Advances in Neural Information Processing Systems</em> 36.</p>
 <span class="r-in"><span><span class="va">v</span> <span class="op">&lt;-</span> <span class="fu">hr_judge_validate</span><span class="op">(</span><span class="va">cfg</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="va">judge</span>, human <span class="op">=</span> <span class="va">human</span><span class="op">)</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">v</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_validation&gt; config 76e45eaf9cc6 (grade, mock-model)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 dcc6e37fbbd3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   task: not given, labels_sha256 882720647ca0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   kappa:       0.850 [0.750, 0.950]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity: 0.933 [0.841, 0.974], n = 60, half-width 0.067</span>

@@ -123,9 +123,11 @@ with the stored one.</p>
 <p>The file holds <code>format</code>, <code>hr_schema_version</code> (1), <code>harnessr</code> (the version
 that wrote it), the optional <code>id</code>, <code>version</code>, <code>author</code>, <code>created_utc</code> and
 <code>notes</code>, the <code>rubric</code> block, <code>rubric_sha256</code> and <code>validations</code>, an array of
-validation records carried for sharing. A record says which judge
-configuration it was made for; this version keeps the records as read and
-does not check them. Fields of your own go under a top-level <code>extra</code>
+judge validation records carried for sharing (see <code><a href="hr_rubric_attach.html">hr_rubric_attach()</a></code>).
+Each record is the object a <code>"harnessr-judge-validation"</code> file holds, and
+the reader reads it with <code><a href="hr_judge_validation_save.html">hr_judge_validation_read()</a></code>: its
+<code>record_sha256</code> is checked and it comes back with <code>origin = "file"</code>.
+<code>rubric_sha256</code> does not cover them. Fields of your own go under a top-level <code>extra</code>
 object, which is kept as read. <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>, section "Rubrics",
 shows a file and a test vector.</p>
     </div>
@@ -147,19 +149,27 @@ digits, with <code>hr_file_invalid</code>;</p></li>
 such as an infinite number or a blank key, with <code>hr_file_invalid</code>;</p></li>
 <li><p>a stored <code>rubric_sha256</code> that differs from the one computed again, with
 <code>hr_rubric_hash_mismatch</code> (and <code>hr_file_corrupt</code>). To change a rubric,
-read it, build it again with <code><a href="hr_rubric.html">hr_rubric()</a></code> and save that.</p></li>
+read it, build it again with <code><a href="hr_rubric.html">hr_rubric()</a></code> and save that;</p></li>
+<li><p>a validation record that <code><a href="hr_judge_validation_save.html">hr_judge_validation_read()</a></code> refuses, with its
+class, such as <code>hr_judge_validation_hash_mismatch</code>, and a record made
+for a judge configuration built from another rubric, with
+<code>hr_rubric_mismatch</code> (and <code>hr_bad_rubric</code>).</p></li>
 </ul><p><code>hr_rubric_save()</code> refuses a rubric changed after it was built, with
 <code>hr_rubric_hash_mismatch</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="hr_rubric.html">hr_rubric()</a></code></p>
+    <div class="dont-index"><p><code><a href="hr_rubric.html">hr_rubric()</a></code>, <code><a href="hr_rubric_attach.html">hr_rubric_attach()</a></code></p>
 <p>Other judges:
 <code><a href="hr_judge.html">hr_judge()</a></code>,
 <code><a href="hr_judge_config.html">hr_judge_config()</a></code>,
 <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code>,
+<code><a href="hr_judge_revalidate.html">hr_judge_revalidate()</a></code>,
 <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>,
+<code><a href="hr_judge_validation_check.html">hr_judge_validation_check()</a></code>,
+<code><a href="hr_judge_validation_save.html">hr_judge_validation_save()</a></code>,
 <code><a href="hr_rubric.html">hr_rubric()</a></code>,
+<code><a href="hr_rubric_attach.html">hr_rubric_attach()</a></code>,
 <code><a href="hr_scorer_judge.html">hr_scorer_judge()</a></code></p></div>
     </div>
 

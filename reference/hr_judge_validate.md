@@ -17,7 +17,8 @@ hr_judge_validate(
   positive = NULL,
   B = 2000,
   conf = 0.95,
-  seed = 1
+  seed = 1,
+  task = NULL
 )
 
 hr_judge_valid(validation, judge_config)
@@ -99,6 +100,12 @@ print(x, ...)
 
   Seed for the bootstrap.
 
+- task:
+
+  Optional. One string naming the task the labels come from, stored in
+  the record and printed. `hr_judge_valid()` does not compare it with
+  anything: a record made on one task is accepted on another.
+
 - validation:
 
   An `hr_judge_validation`.
@@ -121,8 +128,13 @@ without a human label), `kappa`, `sensitivity` and `specificity`
 rates), `sens_halfwidth`, `swap_inconsistency` (`x`, `n`, `estimate`,
 `lower`, `upper`), `agreement` (the
 [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md)
-object), `conf`, `validated_at` (UTC) and `hash`. `hr_judge_valid()`
-returns `TRUE` or `FALSE`.
+object), `conf`, `validated_at` (UTC), `B`, `seed`, `n_pos_min`,
+`n_neg_min`, `positive` (the value or values counted as positive, after
+the default is resolved), `labels_sha256` (the SHA-256 of the label
+table, see "Label table"), `task` when given, `origin` (`"session"`) and
+`hash`. `hash` covers the fields from `config_hash` to `validated_at`,
+as it did before the fields after `validated_at` were added.
+`hr_judge_valid()` returns `TRUE` or `FALSE`.
 
 ## Details
 
@@ -162,12 +174,36 @@ The record is keyed by the configuration's hash. `hr_judge_valid()` is
 `FALSE`, with the reason in `attr(, "reason")`, when the configuration
 differs in any keyed part (model, mode, rubric, the package's prompt,
 schema, orders, aggregation, positive grade), or when the record was
-changed after it was made.
+changed after it was made. For a record made in your session, that check
+covers the fields `hash` covers: the configuration, the statistics,
+`conf` and `validated_at`, not `B`, `seed`, the minimums, `positive`,
+`labels_sha256` or `task`. A record read from a file with
+[`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
+has `origin = "file"`. `hr_judge_valid()` checks it by its
+`record_sha256` in place of `hash`, since JSON does not keep the R types
+`hash` covers, and then compares its `config_hash` with the
+configuration's hash in the same way. Printing a record shows its
+origin, its task, the start of its `labels_sha256` and the start of the
+`record_sha256` its file has, or would have once saved.
 
 Whether the agreement is good enough for a given use is a decision to
 register before labelling, for example lower bounds on kappa,
 sensitivity and specificity and a swap-inconsistency rate of at most
 10%. This function measures; it does not admit.
+
+## Label table
+
+`labels_sha256` is the SHA-256 of the label table as canonical JSON (see
+"Files harnessr writes" in
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)):
+one object holding each of the columns `judge`, `human`, `consistent`,
+`outcome` and `config_hash` that `labels` has, each as an array of its
+values in row order, rows without a human label included. Other columns
+are left out. A factor is written as its text, so `TRUE` and `"TRUE"`
+are different values but a factor and a character column with the same
+text are not.
+[`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md)
+compares it with a table you are given.
 
 ## References
 
@@ -191,7 +227,11 @@ Other judges:
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md),
+[`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
+[`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
 [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md),
+[`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md),
 [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md),
 [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
 
@@ -207,6 +247,8 @@ judge[c(5, 70)] <- NA   # two items unresolved
 v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200)
 v
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
+#>   origin: session, record_sha256 dcc6e37fbbd3
+#>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
 #>   sensitivity: 0.933 [0.841, 0.974], n = 60, half-width 0.067

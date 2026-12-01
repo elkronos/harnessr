@@ -303,6 +303,15 @@ file with a SHA-256 lets people share what the judge grades. See
   [`hr_judge_valid()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
   [`print(`*`<hr_judge_validation>`*`)`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
   : Validate a judge against blind human labels
+- [`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
+  [`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
+  [`as_json(`*`<hr_judge_validation>`*`)`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
+  : Save a judge validation record as a file, and read one back
+- [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md)
+  [`print(`*`<hr_judge_validation_check>`*`)`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md)
+  : Check a shared validation record against its label table
+- [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md)
+  : Run a judge again to make a shared validation record your own
 - [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
   : Score benchmark runs with a validated judge
 - [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
@@ -315,6 +324,8 @@ file with a SHA-256 lets people share what the judge grades. See
 - [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md)
   [`hr_rubric_read()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md)
   : Save a rubric as a file, and read one back
+- [`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md)
+  : Attach a judge validation record to a rubric
 
 ### Baselines
 

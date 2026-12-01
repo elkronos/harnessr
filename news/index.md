@@ -409,8 +409,8 @@
   with `hr_file_invalid`. A field the format does not define is refused
   with `hr_bad_rubric` unless it sits under `"extra"`, which is kept;
   the field name `criteria` is reserved for rubrics with more than one
-  criterion and refused. `validations` carries validation records for
-  sharing, kept as read and not checked in this version.
+  criterion and refused. `validations` carries judge validation records
+  for sharing, read as described under “Judge validation files”.
   [`print()`](https://rdrr.io/r/base/print.html) shows the criterion,
   anchors and examples in full, with control characters written as
   visible escape codes, and
@@ -442,6 +442,80 @@
   id or the first words of its criterion, with its `rubric_sha256`. A
   rubric read from a file is prompt text someone else wrote: print it
   and read it before your judge does.
+
+### Judge validation files
+
+- **[`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
+  and
+  [`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
+  write and read the `"harnessr-judge-validation"` file.** The file is
+  canonical JSON in the shared envelope (`hr_schema_version` 1) with
+  `record_sha256`, the SHA-256 of everything but itself and the
+  `harnessr` version. `hash` and `config_hash` are kept as strings and
+  not computed again, since JSON does not keep the R types they cover,
+  and `agreement` is written as kappa, its interval, `n` and the paradox
+  flag.
+  [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
+  gives the same text. The reader takes a path or JSON text, reads plain
+  data only and refuses an unknown field outside `extra`, a newer
+  version, an RDS file, a URL and a changed `record_sha256`
+  (`hr_judge_validation_hash_mismatch`, also `hr_file_corrupt`). A
+  record read back has `origin = "file"`.
+- **[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+  stores how a record was made.** New records hold `B`, `seed`,
+  `n_pos_min`, `n_neg_min`, the value or pass levels counted as
+  positive, `labels_sha256` (the SHA-256 of the label table as canonical
+  JSON), an optional `task` and `origin = "session"`. None of them is in
+  `hash`, so a record made from the same labels at the same time keeps
+  the hash it had. [`print()`](https://rdrr.io/r/base/print.html) shows
+  the origin, the task and the start of `labels_sha256` and
+  `record_sha256`.
+  [`hr_judge_valid()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+  does not compare the task.
+- **[`hr_judge_valid()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+  checks a record read from a file by its `record_sha256`**, then
+  compares `config_hash` with your configuration’s hash as before, so a
+  record made for another model fails.
+- **[`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+  refuses a record read from a file** with `hr_judge_unverified`, even
+  when
+  [`hr_judge_valid()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+  accepts it: a hash proves integrity, not authorship. `trust = TRUE`
+  accepts the record and writes its `record_sha256` and `labels_sha256`
+  to the scorer’s trace under `meta$validation`.
+- **[`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md)
+  runs your judge again on the shared items.** It refuses a
+  configuration whose hash differs from the record’s `config_hash`
+  (`hr_judge_config_mismatch`), and settings or a `human` column that
+  [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+  would refuse, before it sends any request. It grades each item in
+  every order through your client and validates the verdicts against the
+  shared human labels with the record’s `B` and `seed`. The result is a
+  record made in your session, which the scorer accepts.
+- **[`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md)
+  recomputes a record’s figures from its label table** with no model
+  calls: `labels_sha256` and the counts exactly, point estimates within
+  1e-9 and the kappa interval within `tolerance` when `B` and `seed` are
+  stored. It ignores `validated_at` and `hash`, and the scorer still
+  refuses the record after it. When every figure matches and only
+  `labels_sha256` differs, `ok` is `FALSE` and
+  [`print()`](https://rdrr.io/r/base/print.html) says the table differs
+  from the one the record hashed.
+- **[`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md)
+  adds a validation record to a rubric.** The record must be for a
+  configuration built from that rubric (`hr_rubric_mismatch` otherwise).
+  The rubric file writes each carried record as the object its own file
+  holds, and
+  [`hr_rubric_read()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md)
+  reads each with
+  [`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
+  which refuses a file that carried placeholder objects in `validations`
+  before. `rubric_sha256` still covers the rubric block only. “Sharing a
+  validation record” in
+  [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+  shows each route and what it shows, and
+  [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
+  lists the file’s fields with a label table test vector.
 
 ### Benchmark files
 

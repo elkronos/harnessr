@@ -50,10 +50,15 @@ computes `rubric_sha256` again and compares it with the stored one.
 The file holds `format`, `hr_schema_version` (1), `harnessr` (the
 version that wrote it), the optional `id`, `version`, `author`,
 `created_utc` and `notes`, the `rubric` block, `rubric_sha256` and
-`validations`, an array of validation records carried for sharing. A
-record says which judge configuration it was made for; this version
-keeps the records as read and does not check them. Fields of your own go
-under a top-level `extra` object, which is kept as read.
+`validations`, an array of judge validation records carried for sharing
+(see
+[`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md)).
+Each record is the object a `"harnessr-judge-validation"` file holds,
+and the reader reads it with
+[`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md):
+its `record_sha256` is checked and it comes back with `origin = "file"`.
+`rubric_sha256` does not cover them. Fields of your own go under a
+top-level `extra` object, which is kept as read.
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
 section "Rubrics", shows a file and a test vector.
 
@@ -86,21 +91,32 @@ section "Rubrics", shows a file and a test vector.
   with `hr_rubric_hash_mismatch` (and `hr_file_corrupt`). To change a
   rubric, read it, build it again with
   [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
-  and save that.
+  and save that;
+
+- a validation record that
+  [`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
+  refuses, with its class, such as `hr_judge_validation_hash_mismatch`,
+  and a record made for a judge configuration built from another rubric,
+  with `hr_rubric_mismatch` (and `hr_bad_rubric`).
 
 `hr_rubric_save()` refuses a rubric changed after it was built, with
 `hr_rubric_hash_mismatch`.
 
 ## See also
 
-[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md),
+[`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md)
 
 Other judges:
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md),
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
+[`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
+[`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
 [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md),
+[`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md),
 [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
 
 ## Examples

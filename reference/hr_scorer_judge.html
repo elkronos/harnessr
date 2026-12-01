@@ -84,7 +84,8 @@ decisions are not evidence of accuracy.</p>
 <span>  <span class="va">client</span>,</span>
 <span>  governor <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  draw_index <span class="op">=</span> <span class="fl">0L</span>,</span>
-<span>  judge_model <span class="op">=</span> <span class="va">judge_config</span><span class="op">$</span><span class="va">model</span></span>
+<span>  judge_model <span class="op">=</span> <span class="va">judge_config</span><span class="op">$</span><span class="va">model</span>,</span>
+<span>  trust <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -123,6 +124,12 @@ records the result as <code>self_judged</code>. Give the served model id when th
 provider names it differently from the configuration, so the comparison
 can match it. <code>NA</code> records no comparison.</p></dd>
 
+
+<dt id="arg-trust">trust<a class="anchor" aria-label="anchor" href="#arg-trust"></a></dt>
+<dd><p><code>FALSE</code> (the default) refuses a validation record read from
+a file; <code>TRUE</code> accepts one and writes it to the scorer's trace. See
+"Records from files". Ignored for a record made in this session.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -147,6 +154,23 @@ columns leave judging out. Accuracy estimated by a judge should be
 reported corrected against human labels, with <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code>.</p>
     </div>
     <div class="section level2">
+    <h2 id="records-from-files">Records from files<a class="anchor" aria-label="anchor" href="#records-from-files"></a></h2>
+
+
+<p>A record read with <code><a href="hr_judge_validation_save.html">hr_judge_validation_read()</a></code> (<code>origin = "file"</code>) is
+refused by default with an error of class <code>hr_judge_unverified</code>, even when
+<code><a href="hr_judge_validate.html">hr_judge_valid()</a></code> accepts it. Its <code>record_sha256</code> shows the file was not
+changed. It does not show who made the record, that a judge gave those
+verdicts or that people made the labels. Two routes take such a record:</p><ul><li><p><code>trust = TRUE</code> uses the record as it is. The scorer's trace then holds
+<code>meta$validation</code>, with <code>origin</code> <code>"file"</code>, <code>trusted</code> <code>TRUE</code> and the
+record's <code>record_sha256</code> and <code>labels_sha256</code>.</p></li>
+<li><p><code><a href="hr_judge_revalidate.html">hr_judge_revalidate()</a></code> runs your judge again on the shared items
+against the shared human labels and returns a record made in your
+session, which this function accepts with no flag.</p></li>
+</ul><p><code><a href="hr_judge_validation_check.html">hr_judge_validation_check()</a></code> recomputes the figures from a shared label
+table and makes no model calls; it does not stand in for either route.</p>
+    </div>
+    <div class="section level2">
     <h2 id="self-judging">Self-judging<a class="anchor" aria-label="anchor" href="#self-judging"></a></h2>
 
 
@@ -164,8 +188,12 @@ a different model to it.</p>
 <code><a href="hr_judge.html">hr_judge()</a></code>,
 <code><a href="hr_judge_config.html">hr_judge_config()</a></code>,
 <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code>,
+<code><a href="hr_judge_revalidate.html">hr_judge_revalidate()</a></code>,
 <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>,
+<code><a href="hr_judge_validation_check.html">hr_judge_validation_check()</a></code>,
+<code><a href="hr_judge_validation_save.html">hr_judge_validation_save()</a></code>,
 <code><a href="hr_rubric.html">hr_rubric()</a></code>,
+<code><a href="hr_rubric_attach.html">hr_rubric_attach()</a></code>,
 <code><a href="hr_rubric_save.html">hr_rubric_save()</a></code></p></div>
     </div>
 
@@ -191,6 +219,18 @@ a different model to it.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
 <span class="r-in"><span><span class="va">sc</span><span class="op">$</span><span class="fu">fn</span><span class="op">(</span><span class="st">"Capital of France?"</span>, <span class="st">"Lyon"</span>, <span class="st">"Paris"</span><span class="op">)</span><span class="op">$</span><span class="va">correct</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] FALSE</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># A record read from a file is refused unless you trust it.</span></span></span>
+<span class="r-in"><span><span class="va">path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".json"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="hr_judge_validation_save.html">hr_judge_validation_save</a></span><span class="op">(</span><span class="va">v</span>, <span class="va">path</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">shared</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_judge_validation_save.html">hr_judge_validation_read</a></span><span class="op">(</span><span class="va">path</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu">hr_scorer_judge</span><span class="op">(</span><span class="va">cfg</span>, <span class="va">shared</span>, <span class="va">grader</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Error in hr_scorer_judge(cfg, shared, grader) : </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   This validation record was read from a file (record_sha256 6b8f70fa1f0f). Its SHA-256 shows the file was not changed, not who made it or that a judge gave those verdicts. Run the judge again on the shared items with hr_judge_revalidate(), which gives a record of your own, or pass `trust = TRUE` to use the record as it is; the trace then says so.</span>
+<span class="r-in"><span><span class="va">trusted</span> <span class="op">&lt;-</span> <span class="fu">hr_scorer_judge</span><span class="op">(</span><span class="va">cfg</span>, <span class="va">shared</span>, <span class="va">grader</span>, trust <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">trusted</span><span class="op">$</span><span class="va">trace</span><span class="op">$</span><span class="va">meta</span><span class="op">$</span><span class="va">validation</span><span class="op">$</span><span class="va">trusted</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">path</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

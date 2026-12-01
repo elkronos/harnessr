@@ -1,0 +1,152 @@
+# Run a judge again to make a shared validation record your own
+
+Takes a validation record someone shared, usually read with
+[`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
+and runs your judge on the shared items through your client. Then it
+validates the verdicts against the shared human labels with
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
+using the record's `B`, `seed`, `n_pos_min`, `n_neg_min`, `conf` and
+`task`. The result is a new record made in your session
+(`origin = "session"`), which
+[`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+accepts like any record of your own.
+
+## Usage
+
+``` r
+hr_judge_revalidate(
+  record,
+  judge_config,
+  items,
+  human,
+  client,
+  governor = NULL,
+  draw_index = 0L
+)
+```
+
+## Arguments
+
+- record:
+
+  The shared `hr_judge_validation`.
+
+- judge_config:
+
+  Your
+  [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
+  in mode `"grade"`, with the hash the record names.
+
+- items:
+
+  A data frame with one row per item and the character columns
+  `response` (what the judge grades) and `reference` (the reference
+  answer).
+
+- human:
+
+  The human label for each row of `items`: logical (`TRUE` where the
+  person judged the response right), or the grades as text or numbers on
+  the configuration's scale. `NA` where no person labelled the item.
+
+- client:
+
+  The `gr_client` the judge calls.
+
+- governor:
+
+  Optional
+  [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
+  for the judge's requests.
+
+- draw_index:
+
+  Draw index passed to every judge request (see
+  [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)).
+
+## Value
+
+A new `hr_judge_validation` with `origin = "session"`, as
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+returns, with the judge's `gr_trace` in `attr(, "trace")`. Its label
+table holds the new verdicts in `judge`, the outcomes in `outcome` and
+`human`.
+
+## Details
+
+The judge must be the same: `judge_config` must have the hash the record
+names in `config_hash`, so the same model, rubric, schema, orders and
+positive grade. Another configuration is refused with an error of class
+`hr_judge_config_mismatch` before any request is sent. So are settings
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+would refuse (`B`, `seed`, `conf`, the minimums), with `gr_bad_setting`,
+and a `human` with fewer labels of a class than the record's minimum,
+with `hr_judge_too_few_labels`.
+
+Each item is graded in every presentation order of the configuration, so
+this sends `nrow(items)` times `judge_config$orders` requests, through
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)'s
+path, with the governor, cache and trace that come with it. A verdict
+that changes with the order counts as unresolved, as in
+[`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md).
+
+A new record shows what your judge says on those items. It cannot show
+that people made the human labels. Compare its figures with the shared
+record's: a large gap means the judge, the items or the labels are not
+what the record says.
+
+A record made before `B`, `seed` and the minimums were stored gets the
+defaults of
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md):
+`B = 2000`, `seed = 1` and 50 per class.
+
+## See also
+
+[`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
+[`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
+[`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+
+Other judges:
+[`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
+[`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
+[`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
+[`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
+[`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md),
+[`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md),
+[`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md),
+[`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+
+## Examples
+
+``` r
+cfg <- hr_judge_config("mock-model", "Does the response give the reference's answer?",
+                       mode = "grade")
+items <- data.frame(response = rep(c("Paris", "Lyon"), each = 60),
+                    reference = "Paris")
+human <- items$response == "Paris"
+human[c(1, 61)] <- !human[c(1, 61)]   # two items where people disagree
+# A stand-in judge that passes a response naming Paris.
+grader <- hr_mock_client(function(messages, params) {
+  ok <- grepl("Response to grade:\nParis", messages[[2]]$content, fixed = TRUE)
+  sprintf('{"verdict": "%s", "reason": "."}', if (ok) "pass" else "fail")
+})
+judged <- items$response == "Paris"
+shared <- hr_judge_validate(cfg, data.frame(judge = judged, human = human), B = 200)
+path <- tempfile(fileext = ".json")
+hr_judge_validation_save(shared, path)
+mine <- hr_judge_revalidate(hr_judge_validation_read(path), cfg, items, human, grader)
+mine
+#> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
+#>   origin: session, record_sha256 5239bac5a205
+#>   task: not given, labels_sha256 74c15f7ba61d
+#>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
+#>   kappa:       0.967 [0.917, 1.000]
+#>   sensitivity: 0.983 [0.911, 0.997], n = 60, half-width 0.043
+#>   specificity: 0.983 [0.911, 0.997], n = 60
+#>   swap inconsistency: 0.000 [0.000, 0.031], 0 of 120
+attr(mine, "trace")$calls
+#> [1] 240
+unlink(path)
+```

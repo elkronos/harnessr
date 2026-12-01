@@ -18,7 +18,8 @@ hr_scorer_judge(
   client,
   governor = NULL,
   draw_index = 0L,
-  judge_model = judge_config$model
+  judge_model = judge_config$model,
+  trust = FALSE
 )
 ```
 
@@ -63,6 +64,12 @@ hr_scorer_judge(
   provider names it differently from the configuration, so the
   comparison can match it. `NA` records no comparison.
 
+- trust:
+
+  `FALSE` (the default) refuses a validation record read from a file;
+  `TRUE` accepts one and writes it to the scorer's trace. See "Records
+  from files". Ignored for a record made in this session.
+
 ## Value
 
 An `hr_scorer` with three more elements: `trace`, the judge's
@@ -89,6 +96,30 @@ columns leave judging out. Accuracy estimated by a judge should be
 reported corrected against human labels, with
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md).
 
+## Records from files
+
+A record read with
+[`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
+(`origin = "file"`) is refused by default with an error of class
+`hr_judge_unverified`, even when
+[`hr_judge_valid()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+accepts it. Its `record_sha256` shows the file was not changed. It does
+not show who made the record, that a judge gave those verdicts or that
+people made the labels. Two routes take such a record:
+
+- `trust = TRUE` uses the record as it is. The scorer's trace then holds
+  `meta$validation`, with `origin` `"file"`, `trusted` `TRUE` and the
+  record's `record_sha256` and `labels_sha256`.
+
+- [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md)
+  runs your judge again on the shared items against the shared human
+  labels and returns a record made in your session, which this function
+  accepts with no flag.
+
+[`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md)
+recomputes the figures from a shared label table and makes no model
+calls; it does not stand in for either route.
+
 ## Self-judging
 
 A model grading its own output can favour it. `hr_scorer_judge()` never
@@ -111,8 +142,12 @@ Other judges:
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md),
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
+[`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
+[`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
 [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md),
+[`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md),
 [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md)
 
 ## Examples
@@ -138,4 +173,16 @@ sc$fn("Capital of France?", "Paris", "Paris")$correct
 #> [1] TRUE
 sc$fn("Capital of France?", "Lyon", "Paris")$correct
 #> [1] FALSE
+
+# A record read from a file is refused unless you trust it.
+path <- tempfile(fileext = ".json")
+hr_judge_validation_save(v, path)
+shared <- hr_judge_validation_read(path)
+try(hr_scorer_judge(cfg, shared, grader))
+#> Error in hr_scorer_judge(cfg, shared, grader) : 
+#>   This validation record was read from a file (record_sha256 6b8f70fa1f0f). Its SHA-256 shows the file was not changed, not who made it or that a judge gave those verdicts. Run the judge again on the shared items with hr_judge_revalidate(), which gives a record of your own, or pass `trust = TRUE` to use the record as it is; the trace then says so.
+trusted <- hr_scorer_judge(cfg, shared, grader, trust = TRUE)
+trusted$trace$meta$validation$trusted
+#> [1] TRUE
+unlink(path)
 ```

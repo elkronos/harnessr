@@ -172,7 +172,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-12-01T06:17:12.888Z"
+#>  $ started_utc: chr "2026-12-01T07:41:34.871Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -259,10 +259,10 @@ out the values of `api_headers`, since they can hold credentials.
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261201061713.193_19c76c>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261201074135.262_2d8f04>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-12-01T06:17:13.193Z
+#>   started: 2026-12-01T07:41:35.263Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```
@@ -803,7 +803,9 @@ and a set of test vectors, so a program in another language can write
 the same bytes and check a file’s SHA-256. The rubric file
 (`"harnessr-rubric"`) is the first of these formats.
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
-describes it under “Rubrics”, with a test vector of its own.
+describes it under “Rubrics”, with a test vector of its own. The
+benchmark file (`"harnessr-bench"`) and the judge validation file
+(`"harnessr-judge-validation"`) are described below.
 
 ### Canonical JSON
 
@@ -934,6 +936,63 @@ the trace text cut short:
 The file itself is written as canonical JSON on one line; the line
 breaks here are for reading, and the other attributes (`arms`,
 `reference_hash`, `split`, `scorer`) are left out.
+
+### The judge validation file
+
+[`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
+writes a judge validation record in the envelope with `format`
+`"harnessr-judge-validation"` and `hr_schema_version` 1, and
+[`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
+reads it back as a record with `origin = "file"`. Its size limit is 5
+MB. The fields beside the envelope’s:
+
+- `config_hash` and `hash`: harnessr’s hashes of the configuration and
+  of the record, as strings. The reader does not compute them again.
+- `config`: the configuration’s keyed parts (`model`, `mode`, `rubric`,
+  `prompt`, `schema`, `orders`, `aggregation`, `positive` and, with a
+  rubric object, `rubric_sha256` and the `pass_levels` array).
+- `n`, `n_pos`, `n_neg`, `n_unresolved` and `n_dropped`: counts.
+- `kappa` (`estimate`, `lower`, `upper`), `sensitivity` and
+  `specificity` (those and `n`), `swap_inconsistency` (`x`, `n`,
+  `estimate`, `lower`, `upper`) and `sens_halfwidth`.
+- `agreement`: `kappa`, `lower`, `upper`, `n` and `paradox_flag`, in
+  place of the whole agreement object.
+- `conf`, `validated_at`, `B`, `seed`, `n_pos_min` and `n_neg_min`.
+- `positive`: an array of the values counted as positive.
+- `labels_sha256`: the SHA-256 of the label table, below.
+- `task`: the task the labels came from, when given.
+- `record_sha256`: the SHA-256 of the whole object without
+  `record_sha256` and `harnessr`.
+
+A missing value is `null`. A rubric file’s `validations` array holds
+records in the same form, each with its own envelope fields and
+`record_sha256`.
+
+The label table is an object with one array per column the validation
+read, from `judge`, `human`, `consistent`, `outcome` and `config_hash`,
+each holding the column’s values in row order. Other columns are left
+out, and a factor is written as its text. This table, as
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+gets it,
+
+``` r
+
+data.frame(judge = c(TRUE, NA, FALSE, TRUE), human = c(TRUE, FALSE, FALSE, FALSE),
+           outcome = c("answered", "unresolved", "answered", "answered"),
+           note = "left out")
+```
+
+is written
+
+``` json
+{"human":[true,false,false,false],"judge":[true,null,false,true],"outcome":["answered","unresolved","answered","answered"]}
+```
+
+and its `labels_sha256` is
+`fe8b3b7640b16bbdda6961daabb16844f1f9eb290a7d818c68334e7b07cf7fff`. The
+hash was computed apart from harnessr, with `sha256sum` on the text and
+with Python’s `json.dumps(table, sort_keys=True, separators=(",", ":"))`
+and `hashlib.sha256`, and the package’s tests check the same vector.
 
 ### Test vectors
 
