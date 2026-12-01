@@ -1,0 +1,327 @@
+{
+  "run_id": "trace-html-fixture",
+  "started": "2026-11-20T15:00:00.000Z",
+  "meta": {
+    "readgpt": "0.7.0.9000"
+  },
+  "actor": {
+    "system": null,
+    "owner": null,
+    "run_by": null,
+    "purpose": null,
+    "approved_by": null
+  },
+  "config": {
+    "options": {
+      "verbose": true,
+      "tokenizer": "heuristic",
+      "model": "gpt-5.6-terra",
+      "embedding_model": "text-embedding-3-small",
+      "api_base": "https://api.openai.com/v1",
+      "api_headers": [],
+      "api": "responses",
+      "temperature": null,
+      "max_retries": 4,
+      "retry_pause_base": 2,
+      "request_timeout": 120,
+      "safety_margin": 0.1,
+      "min_output_tokens": 256,
+      "cache_documents": true,
+      "cache_embeddings": true,
+      "cache_dir": null,
+      "embedder": null,
+      "parallel": false,
+      "workers": 4,
+      "max_cost_usd": 5,
+      "max_calls": 400,
+      "max_tokens_total": null,
+      "max_output_tokens": null,
+      "allowed_models": null,
+      "allow_unpriced": true,
+      "unknown_model_action": "warn",
+      "actor": []
+    },
+    "r_version": "R version 4.4.1 (2024-06-14)"
+  },
+  "summary": {
+    "run_id": "trace-html-fixture",
+    "calls": 4,
+    "cached": 1,
+    "steps": 5,
+    "tokens_in": 42,
+    "tokens_out": 48,
+    "errors": 1,
+    "elapsed_s": 5.5,
+    "embed_calls": 0,
+    "embed_tokens": 0,
+    "tokens_reasoning": 0,
+    "tokens_cached_in": 0,
+    "usage_estimated": 1,
+    "request_s": 2.0,
+    "local_s": 0,
+    "overhead_s": 3.5,
+    "request_share": 0.3636,
+    "local_share": 0,
+    "overhead_share": 0.6364
+  },
+  "steps": [
+    {
+      "step": 1,
+      "label": "ask",
+      "at": "2026-11-20T09:00:01.500",
+      "started_utc": "2026-11-20T15:00:01.000Z",
+      "ended_utc": "2026-11-20T15:00:01.500Z",
+      "model": "th-priced",
+      "ok": true,
+      "cached": false,
+      "prompt": [
+        {
+          "role": "system",
+          "content": "Answer in one sentence."
+        },
+        {
+          "role": "user",
+          "content": "What was revenue in 2024?"
+        }
+      ],
+      "response": "Reply 1: revenue was 41.5 million dollars.",
+      "error": null,
+      "tokens": {
+        "input": 21,
+        "output": 16,
+        "provenance": "estimated"
+      },
+      "seconds": 0.5,
+      "attempts": 1,
+      "served_model": "th-priced-2026-01",
+      "response_id": null,
+      "fingerprint": null,
+      "finish_reason": null,
+      "params": {
+        "model": "th-priced",
+        "max_output": 500,
+        "temperature": null,
+        "schema_name": "result",
+        "prompt_tokens": 21
+      },
+      "budget_usd": 0.00017,
+      "params_sent": {
+        "model": "th-priced",
+        "api": "backend",
+        "base_url": "backend://",
+        "max_output": 500,
+        "temperature": null,
+        "effort": null,
+        "schema_name": null,
+        "schema_hash": null,
+        "extra_body_hash": null
+      },
+      "replay_key": "1d234574d819445bb5ab8e7ccf3442ffbba9f80f65427a2602a6b982c1ed3d11"
+    },
+    {
+      "step": 2,
+      "label": "signal",
+      "at": "2026-11-20T09:00:02.000",
+      "ok": true,
+      "kind": "local",
+      "detail": {
+        "signal": "demo.agreement",
+        "type": "numeric",
+        "value": 0.5,
+        "item_id": "q1",
+        "refs": null
+      }
+    },
+    {
+      "step": 3,
+      "label": "ask.followup",
+      "at": "2026-11-20T09:00:03.500",
+      "started_utc": "2026-11-20T15:00:03.000Z",
+      "ended_utc": "2026-11-20T15:00:03.500Z",
+      "model": "th-priced",
+      "ok": true,
+      "cached": false,
+      "prompt": [
+        {
+          "role": "user",
+          "content": "And in 2023?"
+        }
+      ],
+      "response": "Reply 2: revenue was 42.5 million dollars.",
+      "error": null,
+      "tokens": {
+        "input": 9,
+        "output": 16,
+        "provenance": "estimated"
+      },
+      "seconds": 0.5,
+      "attempts": 1,
+      "served_model": null,
+      "response_id": null,
+      "fingerprint": null,
+      "finish_reason": null,
+      "params": {
+        "model": "th-priced",
+        "max_output": 500,
+        "temperature": null,
+        "schema_name": "result",
+        "prompt_tokens": 9
+      },
+      "budget_usd": 0.000146,
+      "params_sent": {
+        "model": "th-priced",
+        "api": "backend",
+        "base_url": "backend://",
+        "max_output": 500,
+        "temperature": null,
+        "effort": null,
+        "schema_name": null,
+        "schema_hash": null,
+        "extra_body_hash": null
+      },
+      "replay_key": "d1dcc714f9d7363151e10cc3a4d9b1234af6982890e1d3e9ad97caf165f20268"
+    },
+    {
+      "step": 4,
+      "label": "ask.costs",
+      "at": "2026-11-20T09:00:04.500",
+      "started_utc": "2026-11-20T15:00:04.000Z",
+      "ended_utc": "2026-11-20T15:00:04.500Z",
+      "model": "th-reason",
+      "ok": false,
+      "cached": false,
+      "prompt": [
+        {
+          "role": "user",
+          "content": "And costs?"
+        }
+      ],
+      "response": "",
+      "error": "upstream returned 502 for https://user:pw@gw.example.com/v1?sig=abc",
+      "tokens": {
+        "input": 6,
+        "output": 0,
+        "provenance": "estimated"
+      },
+      "seconds": 0.5,
+      "attempts": 1,
+      "served_model": null,
+      "response_id": null,
+      "fingerprint": null,
+      "finish_reason": null,
+      "params": {
+        "model": "th-reason",
+        "max_output": 500,
+        "temperature": null,
+        "schema_name": "result",
+        "prompt_tokens": 6,
+        "effort": "low"
+      },
+      "budget_usd": 0,
+      "params_sent": {
+        "model": "th-reason",
+        "api": "backend",
+        "base_url": "backend://",
+        "max_output": 500,
+        "temperature": null,
+        "effort": "low",
+        "schema_name": null,
+        "schema_hash": null,
+        "extra_body_hash": null
+      },
+      "replay_key": "0739ffe65ee00a30859f5b45428c8964ab2c953a6ef83775713ed18090f77679"
+    },
+    {
+      "step": 5,
+      "label": "ask.profit",
+      "at": "2026-11-20T09:00:05.500",
+      "started_utc": "2026-11-20T15:00:05.000Z",
+      "ended_utc": "2026-11-20T15:00:05.500Z",
+      "model": "th-reason",
+      "ok": true,
+      "cached": true,
+      "prompt": [
+        {
+          "role": "user",
+          "content": "And profit?"
+        }
+      ],
+      "response": "Reply 4: revenue was 44.5 million dollars.",
+      "error": null,
+      "tokens": {
+        "input": 6,
+        "output": 16,
+        "provenance": "estimated"
+      },
+      "seconds": 0.5,
+      "attempts": 1,
+      "served_model": null,
+      "response_id": null,
+      "fingerprint": null,
+      "finish_reason": null,
+      "params": {
+        "model": "th-reason",
+        "max_output": 500,
+        "temperature": null,
+        "schema_name": "result",
+        "prompt_tokens": 6,
+        "effort": "low"
+      },
+      "budget_usd": 0,
+      "params_sent": {
+        "model": "th-reason",
+        "api": "backend",
+        "base_url": "backend://",
+        "max_output": 500,
+        "temperature": null,
+        "effort": "low",
+        "schema_name": null,
+        "schema_hash": null,
+        "extra_body_hash": null
+      },
+      "replay_key": "1d02f28ef93e5366c27bc78201ebf45cbbed427d99285038e0cf79f1b4b0be7f"
+    }
+  ],
+  "errors": [
+    {
+      "step": 4,
+      "label": "ask.costs",
+      "error": "upstream returned 502 for https://user:pw@gw.example.com/v1?sig=abc"
+    }
+  ],
+  "budget_stop": true,
+  "stop_reason": "calls",
+  "spent_usd": 0.000316,
+  "replayed_usd": 0,
+  "refusals": [
+    {
+      "label": "ask.more",
+      "model": "th-priced",
+      "limit": "calls",
+      "worst_usd": null,
+      "calls": 4,
+      "after_step": 5,
+      "spent_usd": 0.000316,
+      "message": "call cap reached: the run has made 4 of the 4 calls it may make, so the 'ask.more' request was not sent; raise hr_options(max_calls =)"
+    },
+    {
+      "label": "ask.over",
+      "model": "th-priced",
+      "limit": "calls",
+      "worst_usd": null,
+      "calls": 4,
+      "after_step": 5,
+      "spent_usd": 0.000316,
+      "message": "call cap reached: the run has made 4 of the 4 calls it may make, so the 'ask.over' request was not sent; raise hr_options(max_calls =)"
+    }
+  ],
+  "governor": {
+    "max_calls": 4,
+    "max_cost_usd": 5,
+    "max_tokens_total": null,
+    "max_output_tokens": null,
+    "allowed_models": null,
+    "allow_unpriced": true
+  },
+  "utc_offset": -21600
+}
