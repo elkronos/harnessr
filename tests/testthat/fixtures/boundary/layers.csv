@@ -1222,6 +1222,7 @@
 "answer_failures","doc","function"
 "answer_has_quotes","doc","function"
 "answer_messages","doc","function"
+"answer_notes","doc","function"
 "answer_notes_json","doc","function"
 "answer_numbers","doc","function"
 "answer_outcome","doc","function"

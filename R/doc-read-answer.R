@@ -243,13 +243,14 @@ print.gr_answer <- function(x, ...) {
     cat("  The model reports that the document contradicts an assumption in the question. ",
         "What it says the document states instead:\n", sep = "")
   }
-  if (is_not_found(x$answer)) cat(not_found_wording(x), "\n", sep = "") else cat(x$answer, "\n")
+  said <- answer_notes(x)
+  if (said$not_found) cat(said$not_found_wording, "\n", sep = "") else cat(x$answer, "\n")
   cat("  ---\n")
   if (!is.null(x$evidence) && nrow(x$evidence)) {
     cat(sprintf("  Evidence: %s\n", evidence_locations(x$evidence)))
   }
-  if (x$partial) {
-    why <- partial_reasons(x)
+  if (said$partial) {
+    why <- said$reasons
     cat(sprintf("  Partial because: %s\n",
                 if (length(why)) paste(why, collapse = "; ") else "see $notes"))
   }
@@ -259,6 +260,24 @@ print.gr_answer <- function(x, ...) {
                 substr(w[[1]], 1, 140)))
   }
   invisible(x)
+}
+
+#' What a person needs beside an answer: its status, the reasons it is
+#' partial and the not-found wording.
+#'
+#' The one source of these words for print.gr_answer() and gr_answer_notes(),
+#' so the console and an app that shows the notes cannot say different things.
+#' Not found is read from the text, as print() always read it. The reasons are
+#' kept only for a partial answer, the only one print() gives them for.
+#' @noRd
+answer_notes <- function(x) {
+  partial <- isTRUE(x$partial)
+  not_found <- is_not_found(x$answer)
+  list(status = if (partial) "partial" else if (not_found) "not_found" else "full",
+       partial = partial,
+       not_found = not_found,
+       reasons = if (partial) as.character(partial_reasons(x)) else character(0),
+       not_found_wording = if (not_found) not_found_wording(x) else NA_character_)
 }
 
 #' What "not found" means for this answer, in a sentence.
