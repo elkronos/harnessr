@@ -530,3 +530,18 @@ test_that("an ordinal rubric validates on the collapse to its pass levels, and s
   back <- hr_judge_validation_read(unclass(as_json(v5, pretty = FALSE)))
   expect_true(any(grepl("binary collapse", capture.output(print(back)), fixed = TRUE)))
 })
+
+test_that("a registration in the second the scores were imported is not called late", {
+  ja_fixed_time("2026-01-01T12:00:00.600Z")
+  reg <- hr_judge_registration(0.75, 0.65)
+  ja_fixed_time()
+  lab <- ja_text_labels()
+  attr(lab, "imported_utc") <- "2026-01-01T12:00:00Z"
+  v <- hr_judge_validate(ja_config(), lab, B = 200, seed = 7, registration = reg)
+  expect_identical(hr_judge_admit(v, reg)$timing, "registered")
+  ja_fixed_time("2026-01-01T12:00:01.000Z")
+  late <- hr_judge_registration(0.75, 0.65)
+  ja_fixed_time()
+  v2 <- hr_judge_validate(ja_config(), lab, B = 200, seed = 7, registration = late)
+  expect_identical(hr_judge_admit(v2, late)$timing, "post hoc")
+})

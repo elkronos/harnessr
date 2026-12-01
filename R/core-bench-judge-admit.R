@@ -481,9 +481,11 @@ admit_timing <- function(validation, registration) {
                               "(record_sha256 %s), not this one (%s)"),
                         substr(stored, 1, 12), substr(registration$record_sha256, 1, 12))))
   }
+  # An import time is kept to the second, so a registration counts as later
+  # only from the next whole second on.
   imported <- validation$labels_imported_utc
   if (!is.null(imported) && !is.na(parse_utc_stamp(imported)) &&
-      at > parse_utc_stamp(imported)) {
+      floor(at) > floor(parse_utc_stamp(imported))) {
     return(post(sprintf("the registration was made at %s, after the scores were imported at %s",
                         made, imported)))
   }
