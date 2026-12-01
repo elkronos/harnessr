@@ -81,7 +81,8 @@
 #'   (the path of a file written by [hr_trace_save()], the JSON text of a
 #'   trace, a parsed trace or an answer holding a trace). A parsed trace is a
 #'   named list, so it is one trace. Several traces: a character vector of
-#'   paths, or an unnamed list whose entries are each one trace. A
+#'   paths, an unnamed list whose entries are each one trace, or a list of
+#'   `gr_trace` objects, named or not, such as `attr(bench, "traces")`. A
 #'   benchmark: an `hr_bench` from [hr_benchmark()] or [hr_bench_read()].
 #' @param path The file to write. The default is a new file in [tempdir()].
 #' @param text What the report holds of the run's text. `"none"`, the
@@ -173,8 +174,9 @@ hr_trace_html <- function(x, path = NULL, text = c("none", "collapsed"), convers
 #' trace of one run).
 #'
 #' One trace: a gr_trace, one string, an answer holding a trace, or a parsed
-#' trace (a named list). Several: a character vector of more than one, or an
-#' unnamed list, each entry one trace. An hr_bench gives its own trace,
+#' trace (a named list). Several: a character vector of more than one, an
+#' unnamed list, each entry one trace, or a list of gr_trace objects, named
+#' or not. An hr_bench gives its own trace,
 #' `attr(x, "trace")`, then each run's trace, `attr(x, "traces")`; a
 #' benchmark with no run traces gives its own trace alone, as one trace.
 #' Anything else is refused with class hr_report_unsupported.
@@ -214,7 +216,12 @@ report_inputs <- function(x) {
   if (inherits(x, "gr_trace")) return(list(one(x)))
   if (is.null(x) || !length(x)) unsupported("an empty value")
   if (is.character(x) && length(x) > 1L) return(lapply(x, one))
-  if (is.list(x) && (is.null(names(x)) || !any(nzchar(names(x))))) return(lapply(unname(x), one))
+  # A named list of traces, such as attr(bench, "traces"), is several too; a
+  # parsed trace never holds a gr_trace.
+  all_traces <- is.list(x) && all(vapply(x, inherits, logical(1), "gr_trace"))
+  if (is.list(x) && (is.null(names(x)) || !any(nzchar(names(x))) || all_traces)) {
+    return(lapply(unname(x), one))
+  }
   list(one(x))
 }
 
@@ -656,13 +663,27 @@ report_multi_page <- function(items, text, title, conversation = NULL) {
   }))
   sections <- unlist(lapply(runs, function(rp) {
     c("<section>",
-      sprintf("<h2>Trace %d: %s</h2>", rp$k, esc(as_chr1(rp$trace$run_id, "no run id"))),
+      sprintf("<h2>%s</h2>", esc(report_trace_name(rp))),
       report_trace_body(rp, conversation), "</section>")
   }))
   here <- any(vapply(runs, function(rp) report_conversation_here(conversation, rp), logical(1)))
   apart <- if (!is.null(conversation) && !here) report_conversation_apart(conversation, text)
   report_page(title, c(intro, own, report_runs(runs), sections, apart),
               report_footer(length(runs)))
+}
+
+#' A trace's heading in a report of several: "Trace k", with the arm and
+#' run it recorded when it has them. The run id is in the header below it,
+#' where a long id can wrap; a heading that held it would widen the page past
+#' 320 px.
+#' @noRd
+report_trace_name <- function(rp) {
+  meta <- if (is.list(rp$trace$meta)) rp$trace$meta else list()
+  arm <- as_chr1(meta$recipe, NA_character_)
+  run <- as_int1(meta$run, NA_integer_)
+  parts <- c(if (!is.na(arm)) sprintf("arm %s", arm), if (!is.na(run)) sprintf("run %d", run))
+  if (!length(parts)) return(sprintf("Trace %d", rp$k))
+  sprintf("Trace %d: %s", rp$k, paste(parts, collapse = ", "))
 }
 
 #' The table of runs, one table per arm (`meta$recipe`), arms in the order

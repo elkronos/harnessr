@@ -18,7 +18,8 @@ hr_trace_html(
 (the path of a file written by \code{\link[=hr_trace_save]{hr_trace_save()}}, the JSON text of a
 trace, a parsed trace or an answer holding a trace). A parsed trace is a
 named list, so it is one trace. Several traces: a character vector of
-paths, or an unnamed list whose entries are each one trace. A
+paths, an unnamed list whose entries are each one trace, or a list of
+\code{gr_trace} objects, named or not, such as \code{attr(bench, "traces")}. A
 benchmark: an \code{hr_bench} from \code{\link[=hr_benchmark]{hr_benchmark()}} or \code{\link[=hr_bench_read]{hr_bench_read()}}.}
 
 \item{path}{The file to write. The default is a new file in \code{\link[=tempdir]{tempdir()}}.}

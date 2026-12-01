@@ -505,7 +505,8 @@
   returns the path and never opens a browser. See "A report of a run" in
   `vignette("core")`.
 * **`hr_trace_html()` reports several traces and benchmarks.** Give it a
-  vector of paths, an unnamed list of traces or paths, or an `hr_bench`
+  vector of paths, an unnamed list of traces or paths, a named list of
+  traces such as `attr(bench, "traces")`, or an `hr_bench`
   from `hr_benchmark()` or `hr_bench_read()`. The page starts with a table
   of runs grouped by the arm each trace recorded in `meta$recipe`, with
   each run's status in words, calls, errors, tokens and cost, then gives

@@ -325,7 +325,7 @@ test_that("an hr_bench is reported through its runs' traces and its own", {
   page <- th_bytes(f)
   expect_match(page, sprintf("<h1>harnessr benchmark %s</h1>", tr$run_id), fixed = TRUE)
   expect_match(page, "<h2>Trace 1: the whole benchmark</h2>", fixed = TRUE)
-  expect_match(page, sprintf("<h2>Trace 2: %s:1</h2>", tr$run_id), fixed = TRUE)
+  expect_match(page, "<h2>Trace 2: arm look, run 1</h2>", fixed = TRUE)
   expect_match(page, "Request 1: answer, ", fixed = TRUE)
   expect_false(grepl("bench.error", page, fixed = TRUE))
   # With no run traces the benchmark's own trace is reported as one trace.
@@ -428,7 +428,9 @@ test_that("a 2-arm, 2-draw benchmark gives four runs grouped by arm", {
   expect_match(page, "<h3>Arm alpha</h3>", fixed = TRUE)
   expect_match(page, "<h3>Arm beta</h3>", fixed = TRUE)
   # The benchmark's own trace, then one section per run.
-  expect_length(th_sections(f), 5L)
+  expect_identical(th_sections(f), c("Trace 1: the whole benchmark",
+                                     "Trace 2: arm alpha, run 1", "Trace 3: arm alpha, run 2",
+                                     "Trace 4: arm beta, run 1", "Trace 5: arm beta, run 2"))
   expect_match(page, "A debugging view of 4 runs. Not a benchmark result.", fixed = TRUE)
   # Each run's captions name its trace, so no two tables share a caption.
   caps <- xml2::xml_text(xml2::xml_find_all(th_xml(f), "//caption"))
@@ -472,8 +474,11 @@ test_that("a parsed trace is one trace; two traces, paths or a list of them are 
     hr_trace_html(x, path = out)
     th_expect_safe_page(out)
     expect_match(th_bytes(out), "<h1>harnessr report of 2 traces</h1>", fixed = TRUE)
-    expect_identical(th_sections(out), c(sprintf("Trace 1: %s", a$run_id),
-                                         sprintf("Trace 2: %s", b$run_id)))
+    expect_identical(th_sections(out), c("Trace 1: arm arm a", "Trace 2"))
+    page <- th_bytes(out)
+    for (id in c(a$run_id, b$run_id)) {
+      expect_match(page, sprintf("<dt>Run</dt><dd>%s</dd>", id), fixed = TRUE)
+    }
     runs <- th_run_tables(out)
     expect_identical(names(runs), c("Runs of arm arm a", "Runs with no arm recorded"))
     expect_identical(unname(vapply(runs, nrow, integer(1))), c(1L, 1L))
@@ -482,6 +487,8 @@ test_that("a parsed trace is one trace; two traces, paths or a list of them are 
   two(c(fa, fb))
   two(list(fa, b))
   two(list(jsonlite::read_json(fa), b))
+  # A named list of traces, as attr(bench, "traces") is, is several too.
+  two(list(first = a, second = b))
   # The folder of each path is left out under text = "none".
   hr_trace_html(c(fa, fb), path = out)
   expect_false(grepl(basename(dir), th_bytes(out), fixed = TRUE))

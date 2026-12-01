@@ -770,6 +770,7 @@
 "report_summary","core","function"
 "report_table","core","function"
 "report_trace_body","core","function"
+"report_trace_name","core","function"
 "report_url","core","function"
 "report_url_hosts","core","function"
 "report_url_text","core","function"
