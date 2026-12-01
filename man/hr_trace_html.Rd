@@ -19,7 +19,8 @@ hr_trace_html(
 trace, a parsed trace or an answer holding a trace). A parsed trace is a
 named list, so it is one trace. Several traces: a character vector of
 paths, an unnamed list whose entries are each one trace, or a list of
-\code{gr_trace} objects, named or not, such as \code{attr(bench, "traces")}. A
+\code{gr_trace} objects or paths, named or not, such as
+\code{attr(bench, "traces")}. A
 benchmark: an \code{hr_bench} from \code{\link[=hr_benchmark]{hr_benchmark()}} or \code{\link[=hr_bench_read]{hr_bench_read()}}.}
 
 \item{path}{The file to write. The default is a new file in \code{\link[=tempdir]{tempdir()}}.}
@@ -90,13 +91,17 @@ requests of every run, as a header, summary and cost of the whole
 benchmark. The page holds no score.
 
 Each heading names the trace's number and the arm, item and run it
-recorded (\code{meta$recipe}, \code{meta$item}, \code{meta$run}). A run that used a
-model with no price registered shows a dash for its cost in the table of
-runs, with a note under the table; that run's own cost section names the
-model.
+recorded (\code{meta$recipe}, \code{meta$item}, \code{meta$run}). The names of a list
+are not used: a trace that recorded no arm goes under "No arm recorded"
+whatever its name in the list. A run that used a model with no price
+registered shows a dash for its cost in the table of runs, with a note
+under the table; that run's own cost section names the model.
 
-An input that is not a trace, such as an empty vector or a list inside
-the list, raises an error of class \code{hr_report_unsupported}.
+An input that is not a trace, such as an empty vector, a number, a
+missing value or a list inside the list, raises an error of class
+\code{hr_report_unsupported}. So does a path or an entry that
+\code{\link[=hr_trace_read]{hr_trace_read()}} cannot read; that error also has the class
+\code{gr_replay_unreadable}, as from \code{\link[=hr_trace_read]{hr_trace_read()}} itself.
 }
 
 \section{Conversation}{

@@ -54,13 +54,17 @@
 #' benchmark. The page holds no score.
 #'
 #' Each heading names the trace's number and the arm, item and run it
-#' recorded (`meta$recipe`, `meta$item`, `meta$run`). A run that used a
-#' model with no price registered shows a dash for its cost in the table of
-#' runs, with a note under the table; that run's own cost section names the
-#' model.
+#' recorded (`meta$recipe`, `meta$item`, `meta$run`). The names of a list
+#' are not used: a trace that recorded no arm goes under "No arm recorded"
+#' whatever its name in the list. A run that used a model with no price
+#' registered shows a dash for its cost in the table of runs, with a note
+#' under the table; that run's own cost section names the model.
 #'
-#' An input that is not a trace, such as an empty vector or a list inside
-#' the list, raises an error of class `hr_report_unsupported`.
+#' An input that is not a trace, such as an empty vector, a number, a
+#' missing value or a list inside the list, raises an error of class
+#' `hr_report_unsupported`. So does a path or an entry that
+#' [hr_trace_read()] cannot read; that error also has the class
+#' `gr_replay_unreadable`, as from [hr_trace_read()] itself.
 #'
 #' @section Conversation:
 #' With `conversation`, the page gets a conversation section after the
@@ -87,7 +91,8 @@
 #'   trace, a parsed trace or an answer holding a trace). A parsed trace is a
 #'   named list, so it is one trace. Several traces: a character vector of
 #'   paths, an unnamed list whose entries are each one trace, or a list of
-#'   `gr_trace` objects, named or not, such as `attr(bench, "traces")`. A
+#'   `gr_trace` objects or paths, named or not, such as
+#'   `attr(bench, "traces")`. A
 #'   benchmark: an `hr_bench` from [hr_benchmark()] or [hr_bench_read()].
 #' @param path The file to write. The default is a new file in [tempdir()].
 #' @param text What the report holds of the run's text. `"none"`, the
@@ -180,11 +185,13 @@ hr_trace_html <- function(x, path = NULL, text = c("none", "collapsed"), convers
 #'
 #' One trace: a gr_trace, one string, an answer holding a trace, or a parsed
 #' trace (a named list). Several: a character vector of more than one, an
-#' unnamed list, each entry one trace, or a list of gr_trace objects, named
-#' or not. An hr_bench gives its own trace,
+#' unnamed list, each entry one trace, or a list of gr_trace objects or
+#' paths, named or not. An hr_bench gives its own trace,
 #' `attr(x, "trace")`, then each run's trace, `attr(x, "traces")`; a
 #' benchmark with no run traces gives its own trace alone, as one trace.
-#' Anything else is refused with class hr_report_unsupported.
+#' An empty value, a benchmark inside a list and a list inside the list are
+#' refused here with class hr_report_unsupported; report_prepare() gives the
+#' same class to an entry hr_trace_read() cannot read.
 #' @noRd
 report_inputs <- function(x) {
   unsupported <- function(what) {
@@ -222,9 +229,15 @@ report_inputs <- function(x) {
   if (is.null(x) || !length(x)) unsupported("an empty value")
   if (is.character(x) && length(x) > 1L) return(lapply(x, one))
   # A named list of traces, such as attr(bench, "traces"), is several too; a
-  # parsed trace never holds a gr_trace.
+  # parsed trace never holds a gr_trace. So is a named list of paths, such as
+  # list(baseline = "a.json", treatment = "b.json"): a parsed trace has
+  # `steps` and `run_id`, and holds more than strings.
   all_traces <- is.list(x) && all(vapply(x, inherits, logical(1), "gr_trace"))
-  if (is.list(x) && (is.null(names(x)) || !any(nzchar(names(x))) || all_traces)) {
+  all_paths <- is.list(x) && is.null(x$steps) && is.null(x$run_id) &&
+    all(vapply(x, function(v) {
+      inherits(v, "gr_trace") || (is.character(v) && length(v) == 1L)
+    }, logical(1)))
+  if (is.list(x) && (is.null(names(x)) || !any(nzchar(names(x))) || all_traces || all_paths)) {
     return(lapply(unname(x), one))
   }
   list(one(x))
@@ -250,7 +263,14 @@ report_inputs <- function(x) {
 #' @noRd
 report_prepare <- function(item, text, title = NULL, k = NULL) {
   tr <- item$input
-  if (!inherits(tr, "gr_trace")) tr <- hr_trace_read(tr)
+  if (!inherits(tr, "gr_trace")) {
+    tr <- tryCatch(hr_trace_read(tr), gr_replay_unreadable = function(e) {
+      what <- if (is.null(k)) "`x`" else sprintf("entry %d of `x`", k)
+      gr_abort(sprintf("hr_trace_html() cannot report %s, as it is not a trace. %s", what,
+                       conditionMessage(e)),
+               class = c("hr_report_unsupported", "gr_replay_unreadable"))
+    })
+  }
   saved <- inherits(tr, "hr_trace_saved")
   source <- if (saved) as_chr1(tr$source, "<object>") else "<session>"
   obj <- jsonlite::parse_json(as_json.default(trace_save_list(tr), pretty = FALSE),

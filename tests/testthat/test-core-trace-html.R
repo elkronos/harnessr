@@ -496,8 +496,11 @@ test_that("a parsed trace is one trace; two traces, paths or a list of them are 
   two(c(fa, fb))
   two(list(fa, b))
   two(list(jsonlite::read_json(fa), b))
-  # A named list of traces, as attr(bench, "traces") is, is several too.
+  # A named list of traces, as attr(bench, "traces") is, is several too, and
+  # so is a named list of paths.
   two(list(first = a, second = b))
+  two(list(first = fa, second = fb))
+  two(list(first = fa, second = b))
   # The folder of each path is left out under text = "none".
   hr_trace_html(c(fa, fb), path = out)
   expect_false(grepl(basename(dir), th_bytes(out), fixed = TRUE))
@@ -514,6 +517,17 @@ test_that("inputs that are still not traces are refused with a class", {
   expect_error(hr_trace_html(list(a, NULL), path = out), class = "hr_report_unsupported")
   expect_error(hr_trace_html(list(a, th_two_arm_bench()), path = out),
                class = "hr_report_unsupported")
+  # Values hr_trace_read() cannot read are refused with the same class, and
+  # keep the class hr_trace_read() gives them.
+  fa <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(a, fa)
+  for (x in list(42, NA_character_, list(NA), c(fa, NA), list(1, 2), list(a = fa, b = 1))) {
+    expect_error(hr_trace_html(x, path = out), class = "hr_report_unsupported")
+    expect_error(hr_trace_html(x, path = out), class = "gr_replay_unreadable")
+  }
+  expect_error(hr_trace_html(42, path = out), "cannot report `x`, as it is not a trace")
+  expect_error(hr_trace_html(c(fa, NA), path = out),
+               "cannot report entry 2 of `x`, as it is not a trace")
   expect_false(file.exists(out))
   expect_error(hr_trace_html(a, path = out, text = "full"))
   expect_error(hr_trace_html(a, path = out, title = c("a", "b")), class = "gr_bad_setting")

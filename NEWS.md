@@ -506,7 +506,7 @@
   `vignette("core")`.
 * **`hr_trace_html()` reports several traces and benchmarks.** Give it a
   vector of paths, an unnamed list of traces or paths, a named list of
-  traces such as `attr(bench, "traces")`, or an `hr_bench`
+  traces or paths such as `attr(bench, "traces")`, or an `hr_bench`
   from `hr_benchmark()` or `hr_bench_read()`. The page starts with a table
   of runs grouped by the arm each trace recorded in `meta$recipe`, with
   each run's status in words, calls, errors, tokens and cost, then gives
@@ -515,8 +515,8 @@
   cost, and a note under the table says why. A benchmark adds its own trace as a
   header, summary and cost of the whole benchmark; each run's requests and
   events are under that run. A parsed trace is a named list and stays one
-  trace. An input that is still not a trace raises
-  `hr_report_unsupported`.
+  trace. An input that is still not a trace, including a path or an entry
+  `hr_trace_read()` cannot read, raises `hr_report_unsupported`.
 * **`hr_trace_html(conversation = )` adds a conversation section.** Give it
   a live `hr_conversation()`. The section lists the turns with role,
   origin, tag and tokens, a column "in the last request" (the `sent`
