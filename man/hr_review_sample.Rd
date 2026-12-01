@@ -45,7 +45,9 @@ from 0 to 1.}
 
 \item{unit}{\code{"item"} or \code{"run"}.}
 
-\item{seed}{The seed of the draw: one number, required.}
+\item{seed}{The seed of the draw, required: one whole number whose size is
+at most \code{.Machine$integer.max}, the range \code{\link[=set.seed]{set.seed()}} takes. Anything
+else is refused, so two different seeds never record the same draw.}
 
 \item{...}{Ignored.}
 }
@@ -54,8 +56,8 @@ An object of class \code{hr_review_sample}, a data frame with one row
 per benchmark row in the sample and the columns \code{row} (the row of \code{x}),
 \code{cluster}, \code{item}, \code{arm}, \code{run}, \code{ledger_id}, \code{stratum},
 \code{inclusion_prob} (\code{NA} under triage), \code{draw_seed}, \code{double_labelled}
-and \code{priority} (\code{NA} under estimate). Estimate samples are ordered by
-stratum and then by row; triage samples by priority, highest first.
+and \code{priority} (\code{NA} under estimate). Estimate samples are in the row
+order of \code{x}; triage samples by priority, highest first.
 Attributes record \code{purpose}, \code{unit}, \code{allocation}, \code{n}, \code{seed},
 \code{overlap}, \code{n_double}, \code{reportable} (\code{TRUE} for estimate, \code{FALSE} for
 triage), \code{strata} (a table of \code{N} and \code{n} per stratum), \code{expected}
@@ -100,6 +102,8 @@ warns (class \code{hr_review_empty_stratum}), since no estimate covers it.
 than its share is taken whole (probability 1) and the rest is shared
 among the others again; when the share does not divide evenly, the
 extra units go one each to the largest strata (ties to the earlier one).
+With \code{n} below the number of strata the share is 0, so the strata past
+the \code{n} largest get 0, are not sampled and warn the same way.
 }
 
 Under \code{"triage"} the same allocation applies, and within each stratum the
@@ -116,16 +120,32 @@ generator kinds fixed (Mersenne-Twister, Inversion, Rejection), so the
 same seed gives the same sample whatever your random state or
 \code{\link[=RNGkind]{RNGkind()}}, and your random state is left as it was.
 
+To pass the sample's probabilities to \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}, give one value
+per row of the benchmark, \code{NA} off the sample:
+\verb{pi <- rep(NA, nrow(x)); pi[s$row] <- s$inclusion_prob}, with the human
+labels set on the same rows.
+
+\code{\link[=hr_judge_validate]{hr_judge_validate()}} does not weight by \code{inclusion_prob} yet. Its
+sensitivity and specificity hold for an equal-probability sample: one
+stratum, or proportional allocation. If you oversample a rare verdict
+with \code{allocation = "equal"} to reach 50 of each class, its rates are
+biased toward the oversampled stratum.
+
 \code{print()} shows the purpose, the sample size per stratum and the number
 of double-labelled units. For an estimate sample it also shows how many
 passing and failing outputs to expect in the sample, against the 50 of
 each that \code{\link[=hr_judge_validate]{hr_judge_validate()}} needs, estimated from the scorer's
-verdicts (\code{correct}) on every row of the population, and the admission
-route the design supports for a claim that a judge stands in for people:
-the ceiling route needs one fixed pair of raters on at least 30
-double-labelled items (50 in the planned design), and the alternative
-annotator test (\code{\link[=hr_alt_test]{hr_alt_test()}}) needs 3 or more annotators with 30 or
-more items each. A triage sample prints that it is not for estimates.
+verdicts (\code{correct}) on every row of the population, and says so when
+the strata's probabilities differ enough to bias \code{\link[=hr_judge_validate]{hr_judge_validate()}}.
+It ends with the admission route the design supports for a claim that a
+judge stands in for people. Admission is that claim checked against
+people, and no function makes it yet; the print says which evidence the
+sample can hold. The ceiling route compares the judge's agreement with
+people (Cohen's kappa) with the kappa between one fixed pair of people on
+the double-labelled units, and needs at least 30 of them; under 50 the
+kappa interval is about plus or minus 0.2. The alternative annotator
+test (\code{\link[=hr_alt_test]{hr_alt_test()}}) needs 3 or more annotators with 30 or more items
+each. A triage sample prints that it is not for estimates.
 }
 \examples{
 ref <- hr_reference(items = setNames(as.list(sprintf("item \%d", 1:12)),

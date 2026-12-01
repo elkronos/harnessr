@@ -91,6 +91,19 @@ test_that("allocation follows the documented rounding rules", {
   strat <- ifelse(seq_len(nrow(b)) <= 2, "tiny", "rest")
   expect_warning(hr_review_sample(b, 5, strata = strat, unit = "run", seed = 1),
                  class = "hr_review_empty_stratum")
+  # Equal allocation with fewer units than strata leaves strata empty too,
+  # and the warning names the allocation the call used.
+  w <- tryCatch(hr_review_sample(b, 2, strata = "cluster", allocation = "equal",
+                                 unit = "item", seed = 1),
+                hr_review_empty_stratum = function(w) w)
+  expect_s3_class(w, "hr_review_empty_stratum")
+  expect_match(conditionMessage(w), "under equal allocation (c, d)", fixed = TRUE)
+  expect_no_match(conditionMessage(w), "use allocation", fixed = TRUE)
+  expect_match(conditionMessage(w), "Raise `n` to 4", fixed = TRUE)
+  w <- tryCatch(hr_review_sample(b, 5, strata = strat, unit = "run", seed = 1),
+                hr_review_empty_stratum = function(w) w)
+  expect_match(conditionMessage(w), "under proportional allocation (tiny)", fixed = TRUE)
+  expect_match(conditionMessage(w), "allocation = \"equal\"", fixed = TRUE)
 })
 
 test_that("the Horvitz-Thompson accuracy estimate from estimate samples is unbiased", {
@@ -166,6 +179,55 @@ test_that("the double-labelled subset is drawn at random within the sample", {
   expect_false(hr_review_sample(b, 8, unit = "run", seed = 3)$double_labelled[1])
 })
 
+test_that("the double-labelled subset is spread over the strata at random", {
+  b <- review_bench()
+  # 40 runs from two arms of 120: 20 from each arm and 10 labelled twice.
+  # Each arm holds half the sample, so it gets 5 of the 10 on average.
+  arms <- unique(b$arm)
+  per <- vapply(1:40, function(k) {
+    s <- hr_review_sample(b, 40, strata = "arm", overlap = 0.25, unit = "run", seed = k)
+    expect_identical(sum(s$double_labelled), 10L)
+    as.numeric(tapply(s$double_labelled, factor(s$stratum, levels = arms), sum))
+  }, numeric(2))
+  expect_true(all(rowSums(per > 0) >= 38))
+  expect_lt(max(abs(rowMeans(per) - 5)), 1)
+})
+
+test_that("an estimate sample's probabilities line up with hr_judge_ppi()", {
+  b <- review_bench(n_items = 24, runs = 2)
+  # Strata that interleave along the rows, with different probabilities.
+  strat <- ifelse(b$correct, "pass", "fail")
+  s <- hr_review_sample(b, 30, strata = strat, allocation = "equal", unit = "run", seed = 3)
+  expect_gt(length(unique(s$inclusion_prob)), 1L)
+  expect_false(is.unsorted(s$row))
+  human <- as.numeric(b$correct)
+  flip <- seq_len(nrow(b)) %% 7 == 0
+  human[flip] <- 1 - human[flip]
+  labels <- rep(NA_real_, nrow(b))
+  labels[s$row] <- human[s$row]
+  pi_all <- rep(NA_real_, nrow(b))
+  pi_all[s$row] <- s$inclusion_prob
+  aligned <- hr_judge_ppi(b$correct, labels, inclusion_prob = pi_all)
+  direct <- hr_judge_ppi(b$correct, labels, inclusion_prob = s$inclusion_prob)
+  expect_equal(direct, aligned)
+  # Items too: every row of the sample in the row order of the benchmark.
+  si <- hr_review_sample(b, 6, strata = "cluster", allocation = "equal", unit = "item",
+                         seed = 3)
+  expect_false(is.unsorted(si$row))
+})
+
+test_that("print warns that hr_judge_validate() does not weight unequal probabilities", {
+  b <- review_bench()
+  strat <- ifelse(b$correct, "pass", "fail")
+  uneq <- paste(capture.output(print(hr_review_sample(b, 40, strata = strat,
+                                                      allocation = "equal", unit = "run",
+                                                      seed = 1))), collapse = "\n")
+  expect_match(uneq, "hr_judge_validate() does not weight by inclusion_prob", fixed = TRUE)
+  one <- paste(capture.output(print(hr_review_sample(b, 40, unit = "run", seed = 1))),
+               collapse = "\n")
+  expect_no_match(one, "does not weight by inclusion_prob", fixed = TRUE)
+})
+
 test_that("rows on the dev split are left out of an estimate sample", {
   b <- review_bench(n_items = 12, split = rep(c("dev", "test"), c(4, 8)))
   s <- hr_review_sample(b, 30, unit = "run", seed = 1)
@@ -178,6 +240,12 @@ test_that("bad settings are refused", {
   b <- review_bench()
   expect_error(hr_review_sample(b, 5), class = "gr_bad_setting")
   expect_error(hr_review_sample(b, 5, seed = NA), class = "gr_bad_setting")
+  # A seed must be a whole number set.seed() takes as it is.
+  expect_error(hr_review_sample(b, 5, seed = 1.7), class = "gr_bad_setting")
+  expect_error(hr_review_sample(b, 5, unit = "run", seed = 3e9), class = "gr_bad_setting")
+  expect_error(hr_review_sample(b, 5, unit = "run", seed = 1e10), class = "gr_bad_setting")
+  expect_error(hr_review_sample(b, 5, seed = Inf), class = "gr_bad_setting")
+  expect_identical(attr(hr_review_sample(b, 5, unit = "run", seed = -7), "seed"), -7)
   expect_error(hr_review_sample(data.frame(a = 1), 5, seed = 1), class = "gr_bad_setting")
   expect_error(hr_review_sample(b, 0, seed = 1), class = "gr_bad_setting")
   expect_error(hr_review_sample(b, 25, unit = "item", seed = 1), class = "gr_bad_setting")
@@ -249,7 +317,8 @@ test_that("print shows strata, expected positives, double labels and the route",
   expect_match(small, "alternative annotator test not supported", fixed = TRUE)
   mid <- paste(capture.output(print(hr_review_sample(b, 80, unit = "run", overlap = 0.5,
                                                      seed = 1))), collapse = "\n")
-  expect_match(mid, "under the planned 50", fixed = TRUE)
+  expect_match(mid, "under 50, where the kappa interval", fixed = TRUE)
+  expect_no_match(mid, "planned", fixed = TRUE)
   none <- paste(capture.output(print(hr_review_sample(b, 20, unit = "run", seed = 1))),
                 collapse = "\n")
   expect_match(none, "nothing is double-labelled", fixed = TRUE)
@@ -290,6 +359,22 @@ test_that("hr_bench_outputs() reads the reply text from the run traces", {
   st$judge <- list(mode = "grade")
   tr$steps <- c(tr$steps, list(st))
   expect_identical(hr_bench_outputs(b, 1)$output, "Paris")
+})
+
+test_that("hr_bench_outputs() gives NA for a run whose model request failed", {
+  capitals <- c(France = "Paris", Peru = "Lima", Chad = "N'Djamena", Fiji = "Suva")
+  down <- hr_mock_client(function(messages, params) {
+    country <- sub("Capital of ", "", messages[[1]]$content)
+    if (country == "Peru") stop("server down")
+    capitals[[country]]
+  })
+  ref <- hr_reference(items = list(q1 = "France", q2 = "Peru"), labels = c("Paris", "Lima"),
+                      cluster = c("a", "b"), split = "test")
+  ask <- hr_arm("ask", function(item, ctx) ctx$call(paste0("Capital of ", item))$text)
+  b <- suppressWarnings(hr_benchmark(ask, ref, runs = 2, client = down))
+  tr <- attr(b, "traces")[[b$ledger_id[3]]]
+  expect_false(tr$steps[[length(tr$steps)]]$ok)
+  expect_identical(hr_bench_outputs(b)$output, c("Paris", "Paris", NA, NA))
 })
 
 test_that("hr_bench_outputs() aborts on a trace that keeps no content", {

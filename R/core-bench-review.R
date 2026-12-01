@@ -46,6 +46,8 @@
 #'   than its share is taken whole (probability 1) and the rest is shared
 #'   among the others again; when the share does not divide evenly, the
 #'   extra units go one each to the largest strata (ties to the earlier one).
+#'   With `n` below the number of strata the share is 0, so the strata past
+#'   the `n` largest get 0, are not sampled and warn the same way.
 #'
 #' Under `"triage"` the same allocation applies, and within each stratum the
 #' `n_h` units of highest priority are taken, ties broken at random under
@@ -61,16 +63,32 @@
 #' same seed gives the same sample whatever your random state or
 #' [RNGkind()], and your random state is left as it was.
 #'
+#' To pass the sample's probabilities to [hr_judge_ppi()], give one value
+#' per row of the benchmark, `NA` off the sample:
+#' `pi <- rep(NA, nrow(x)); pi[s$row] <- s$inclusion_prob`, with the human
+#' labels set on the same rows.
+#'
+#' [hr_judge_validate()] does not weight by `inclusion_prob` yet. Its
+#' sensitivity and specificity hold for an equal-probability sample: one
+#' stratum, or proportional allocation. If you oversample a rare verdict
+#' with `allocation = "equal"` to reach 50 of each class, its rates are
+#' biased toward the oversampled stratum.
+#'
 #' `print()` shows the purpose, the sample size per stratum and the number
 #' of double-labelled units. For an estimate sample it also shows how many
 #' passing and failing outputs to expect in the sample, against the 50 of
 #' each that [hr_judge_validate()] needs, estimated from the scorer's
-#' verdicts (`correct`) on every row of the population, and the admission
-#' route the design supports for a claim that a judge stands in for people:
-#' the ceiling route needs one fixed pair of raters on at least 30
-#' double-labelled items (50 in the planned design), and the alternative
-#' annotator test ([hr_alt_test()]) needs 3 or more annotators with 30 or
-#' more items each. A triage sample prints that it is not for estimates.
+#' verdicts (`correct`) on every row of the population, and says so when
+#' the strata's probabilities differ enough to bias [hr_judge_validate()].
+#' It ends with the admission route the design supports for a claim that a
+#' judge stands in for people. Admission is that claim checked against
+#' people, and no function makes it yet; the print says which evidence the
+#' sample can hold. The ceiling route compares the judge's agreement with
+#' people (Cohen's kappa) with the kappa between one fixed pair of people on
+#' the double-labelled units, and needs at least 30 of them; under 50 the
+#' kappa interval is about plus or minus 0.2. The alternative annotator
+#' test ([hr_alt_test()]) needs 3 or more annotators with 30 or more items
+#' each. A triage sample prints that it is not for estimates.
 #'
 #' @param x An [hr_benchmark()] result.
 #' @param n How many units to draw: a whole number from 1 to the number of
@@ -89,13 +107,15 @@
 #' @param overlap The share of the sample a second person labels as well,
 #'   from 0 to 1.
 #' @param unit `"item"` or `"run"`.
-#' @param seed The seed of the draw: one number, required.
+#' @param seed The seed of the draw, required: one whole number whose size is
+#'   at most `.Machine$integer.max`, the range [set.seed()] takes. Anything
+#'   else is refused, so two different seeds never record the same draw.
 #' @return An object of class `hr_review_sample`, a data frame with one row
 #'   per benchmark row in the sample and the columns `row` (the row of `x`),
 #'   `cluster`, `item`, `arm`, `run`, `ledger_id`, `stratum`,
 #'   `inclusion_prob` (`NA` under triage), `draw_seed`, `double_labelled`
-#'   and `priority` (`NA` under estimate). Estimate samples are ordered by
-#'   stratum and then by row; triage samples by priority, highest first.
+#'   and `priority` (`NA` under estimate). Estimate samples are in the row
+#'   order of `x`; triage samples by priority, highest first.
 #'   Attributes record `purpose`, `unit`, `allocation`, `n`, `seed`,
 #'   `overlap`, `n_double`, `reportable` (`TRUE` for estimate, `FALSE` for
 #'   triage), `strata` (a table of `N` and `n` per stratum), `expected`
@@ -132,8 +152,10 @@ hr_review_sample <- function(x, n, strata = NULL, allocation = c("proportional",
   purpose <- match.arg(purpose)
   unit <- match.arg(unit)
   if (missing(seed) || !is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
-      !is.finite(seed)) {
-    gr_abort("`seed` is required: one number, so the draw can be repeated.",
+      !is.finite(seed) || seed != round(seed) || abs(seed) > .Machine$integer.max) {
+    gr_abort(sprintf(paste0("`seed` is required: one whole number from -%d to %d, so the ",
+                            "draw can be repeated."),
+                     .Machine$integer.max, .Machine$integer.max),
              class = "gr_bad_setting")
   }
   if (!is.numeric(overlap) || length(overlap) != 1L || is.na(overlap) ||
@@ -182,10 +204,13 @@ hr_review_sample <- function(x, n, strata = NULL, allocation = c("proportional",
          else review_alloc_equal(N_h, n)
   names(n_h) <- levels_h
   if (any(n_h == 0L)) {
-    gr_warn(sprintf(paste0("%d stratum(s) got no units under proportional allocation (%s), so ",
-                           "nothing drawn here covers them. Raise `n` or use ",
-                           "allocation = \"equal\"."),
-                    sum(n_h == 0L), paste(levels_h[n_h == 0L], collapse = ", ")),
+    fix <- if (allocation == "proportional") "Raise `n` or use allocation = \"equal\"."
+           else sprintf("Raise `n` to %d, the number of strata, or merge strata.",
+                        length(levels_h))
+    gr_warn(sprintf(paste0("%d stratum(s) got no units under %s allocation (%s), so ",
+                           "nothing drawn here covers them. %s"),
+                    sum(n_h == 0L), allocation,
+                    paste(levels_h[n_h == 0L], collapse = ", "), fix),
             class = "hr_review_empty_stratum")
   }
   uprio <- if (!is.null(prio_all)) {
@@ -214,14 +239,17 @@ hr_review_sample <- function(x, n, strata = NULL, allocation = c("proportional",
     list(picked = picked, double = double)
   })
   picked <- drawn$picked
-  if (purpose == "estimate") {
-    picked <- picked[order(match(ustratum[picked], levels_h), vapply(urows[picked], min, 1L))]
-  } else {
-    picked <- picked[order(-uprio[picked], method = "radix")]
-  }
+  if (purpose == "triage") picked <- picked[order(-uprio[picked], method = "radix")]
   pi_h <- n_h / N_h
   rows <- unlist(urows[picked], use.names = FALSE)
   unit_of_row <- rep(picked, lengths(urows[picked]))
+  if (purpose == "estimate") {
+    # Row order, so `inclusion_prob` pairs with the labelled items of
+    # hr_judge_ppi(), which it reads in row order.
+    o <- order(rows)
+    rows <- rows[o]
+    unit_of_row <- unit_of_row[o]
+  }
   st <- ustratum[unit_of_row]
   out <- data.frame(
     row = rows,
@@ -305,6 +333,12 @@ print.hr_review_sample <- function(x, ...) {
     nv <- attr(e, "no_verdict")
     if (isTRUE(nv > 0)) cat(sprintf("    %d row(s) have no verdict and are not counted.\n", nv))
   }
+  p <- st$inclusion_prob[st$n > 0]
+  if (length(p) > 1L && max(p) > 1.1 * min(p)) {
+    cat(paste0("  The strata's probabilities differ, and hr_judge_validate() does not weight by ",
+               "inclusion_prob: its sensitivity and specificity on this sample are biased. ",
+               "They hold for one stratum or proportional allocation.\n"))
+  }
   cat(review_route_text(a$n_double, a$n, unit), sep = "\n")
   invisible(x)
 }
@@ -315,7 +349,9 @@ print.hr_review_sample <- function(x, ...) {
 #' traces an [hr_benchmark()] keeps), for a review sheet or a reading of the
 #' sampled outputs. The text is the reply to the run's last model request; a
 #' judge's requests on the run's trace and embeddings requests are left out.
-#' A run that made no model request has `output = NA`.
+#' A run that made no model request has `output = NA`, and so does a run
+#' whose last model request failed: a failed request got no reply, which is
+#' not the same as an empty one.
 #'
 #' A trace that keeps no content (one marked `content = "none"`, or whose
 #' requests have no reply recorded), a run whose trace is missing and a
@@ -387,7 +423,8 @@ hr_bench_outputs <- function(x, rows = NULL) {
              output = unname(output), stringsAsFactors = FALSE, row.names = NULL)
 }
 
-#' The reply to a run's last model request, NA when it made none, or an
+#' The reply to a run's last model request, NA when it made none or the
+#' request failed, or an
 #' hr_trace_no_content error when the trace keeps no content.
 #' @noRd
 trace_reply_text <- function(trace, id, row) {
@@ -406,7 +443,10 @@ trace_reply_text <- function(trace, id, row) {
              class = "hr_trace_no_content", ledger_id = id)
   }
   if (!length(req)) return(NA_character_)
-  as_chr1(req[[length(req)]][["response", exact = TRUE]], NA_character_)
+  last <- req[[length(req)]]
+  # A failed request records "" as its response; it got no reply.
+  if (isFALSE(last[["ok", exact = TRUE]])) return(NA_character_)
+  as_chr1(last[["response", exact = TRUE]], NA_character_)
 }
 
 #' Abort unless `x` is a benchmark with the columns a review needs.
@@ -520,7 +560,8 @@ review_route_text <- function(n_double, n, unit) {
                    "double-labelled %ss."), n_double, unit)
   } else if (n_double >= 30L) {
     sprintf(paste0("ceiling route supported with one fixed pair of raters, but %d ",
-                   "double-labelled %ss is under the planned 50, so the kappa interval is wide."),
+                   "double-labelled %ss is under 50, where the kappa interval is about plus or ",
+                   "minus 0.2."),
             n_double, unit)
   } else if (n_double > 0L) {
     sprintf(paste0("ceiling route not supported: %d double-labelled %ss, and it needs 30 or ",
@@ -536,5 +577,7 @@ review_route_text <- function(n_double, n, unit) {
                    "with 30 or more items each, and the sample has %d %ss."), n, unit)
   }
   c("  Admission route for a claim that a judge stands in for people (a scoring claim needs none):",
+    paste0("    (ceiling route: the judge's kappa with people against the kappa between one ",
+           "fixed pair of people on the double-labelled units)"),
     paste0("    ", ceiling), paste0("    ", alt))
 }

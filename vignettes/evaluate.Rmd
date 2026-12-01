@@ -760,9 +760,13 @@ somewhere. `hr_review_sample()` picks the benchmark outputs people label, for
 one of two purposes.
 
 An estimate sample (`purpose = "estimate"`, the default) is a stratified
-random draw. Each row carries its `inclusion_prob`, so the estimators can
-weight it. Use only these samples for `hr_judge_ppi()`, `hr_ht_estimate()` or
-any figure you report. A triage sample (`purpose = "triage"`) puts the outputs
+random draw. Each row carries its `inclusion_prob`, so `hr_judge_ppi()` and
+`hr_ht_estimate()` can weight it. Use only these samples for those two or
+any figure you report. `hr_judge_validate()` does not weight by
+`inclusion_prob` yet, so its sensitivity and specificity hold only for an
+equal-probability sample: one stratum, or proportional allocation.
+Oversampling a rare verdict with `allocation = "equal"` to reach 50 of each
+class biases them. A triage sample (`purpose = "triage"`) puts the outputs
 you most want a person to see first, by a `priority` you give, such as the
 runs where a judge and an exact match disagree. Its probabilities are `NA`,
 and both estimators refuse `NA`, so a triage sample cannot turn into an
@@ -784,11 +788,26 @@ to_label
 The print says how many passing and failing outputs to expect, against the 50
 of each that `hr_judge_validate()` needs, and which admission route the
 double-labelled share supports if you claim the judge can stand in for
-people. For arms that call a model, `hr_bench_outputs(bench, to_label)` returns
+people. No function admits a judge yet; the route says which evidence the
+sample can hold. The ceiling route compares the judge's kappa with people
+against the kappa between one fixed pair of people on the double-labelled
+runs, and needs 30 of them; under 50 the kappa interval is about plus or
+minus 0.2. For arms that call a model, `hr_bench_outputs(bench, to_label)` returns
 the reply each sampled run got, read from the run's trace, for the sheet
 people fill in. These stand-in arms call none.
 
-The sample keeps the draw honest only if you pass its probabilities on.
+The sample keeps the draw honest only if you pass its probabilities on. Give
+`hr_judge_ppi()` one value per benchmark row, `NA` off the sample, next to
+the labels on the same rows:
+
+```{r, eval = FALSE}
+labels <- rep(NA, nrow(yn_bench))
+labels[to_label$row] <- human_labels   # one per sampled row, from the sheet
+pi <- rep(NA, nrow(yn_bench))
+pi[to_label$row] <- to_label$inclusion_prob
+hr_judge_ppi(yn_bench$correct, labels, inclusion_prob = pi)
+```
+
 Nothing stops you from giving `hr_judge_ppi()` or `hr_ht_estimate()` a
 constant of your own, or no probabilities at all; the figure then rests on
 your claim about how the labelled items were chosen.

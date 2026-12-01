@@ -20,7 +20,8 @@ hr_judge_ppi(
 \code{NA} on the items no person labelled.}
 
 \item{inclusion_prob}{\code{NULL}, or the probability with which each item was
-chosen for human labelling: one per item, or one per labelled item.}
+chosen for human labelling: one per item, or one per labelled item in
+the order the labelled items have in \code{human_labels}.}
 
 \item{conf}{Confidence level.}
 

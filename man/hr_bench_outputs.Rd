@@ -22,7 +22,9 @@ Returns the reply text of each run, read from the run's own trace (the
 traces an \code{\link[=hr_benchmark]{hr_benchmark()}} keeps), for a review sheet or a reading of the
 sampled outputs. The text is the reply to the run's last model request; a
 judge's requests on the run's trace and embeddings requests are left out.
-A run that made no model request has \code{output = NA}.
+A run that made no model request has \code{output = NA}, and so does a run
+whose last model request failed: a failed request got no reply, which is
+not the same as an empty one.
 }
 \details{
 A trace that keeps no content (one marked \code{content = "none"}, or whose

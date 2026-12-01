@@ -1306,7 +1306,8 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
 #' @param human_labels The human score on the same scale, the same length,
 #'   `NA` on the items no person labelled.
 #' @param inclusion_prob `NULL`, or the probability with which each item was
-#'   chosen for human labelling: one per item, or one per labelled item.
+#'   chosen for human labelling: one per item, or one per labelled item in
+#'   the order the labelled items have in `human_labels`.
 #' @param conf Confidence level.
 #' @param tune Whether to tune lambda (PPI++); see [hr_ppi()].
 #' @return The one-row data frame of [hr_ppi()], with `judge_mean`, the
