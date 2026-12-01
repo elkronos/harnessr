@@ -332,7 +332,7 @@ str(hr_model_info("gpt-4o-mini")[c("context_window", "max_output", "input_usd",
 #>  $ max_output    : int 16384
 #>  $ input_usd     : num 0.15
 #>  $ output_usd    : num 0.6
-#>  $ as_of         : chr "2026-11"
+#>  $ as_of         : chr "2026-12"
 #>  $ source        : chr "registered"
 ```
 
@@ -411,8 +411,8 @@ m[m$id %in% loaded, c("id", "context_window", "max_output", "input_usd_per_1m",
 #> 19 gpt-5.6-terra        1050000     128000              2.0                12
 #> 21 partner-model         200000       8192              3.0                15
 #>    cached_input_usd_per_1m   as_of
-#> 9                     1.25 2026-11
-#> 19                      NA 2026-11
+#> 9                     1.25 2026-12
+#> 19                      NA 2026-12
 #> 21                      NA 2026-10
 ```
 
@@ -434,7 +434,7 @@ bad <- file.path(tempdir(), "models-guide-bad.csv")
 writeLines(c("id,input_usd,output_usd", "gpt-4.1,2,8", "gpt-4.1-mini,two,1.6"), bad)
 err <- tryCatch(hr_load_models(bad), hr_bad_models_file = function(e) e)
 conditionMessage(err)
-#> [1] "Models file '/tmp/Rtmp5C1zrb/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
+#> [1] "Models file '/tmp/RtmpohPzz5/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
 c(row = err$row, column = err$column)
 #>         row      column 
 #>         "2" "input_usd"
@@ -530,7 +530,7 @@ from a pattern or the default):
 
 hr_estimate_cost("gpt-4o", 120000, 4000, detail = TRUE)
 #>    model  usd priced   as_of certain
-#> 1 gpt-4o 0.34   TRUE 2026-11    TRUE
+#> 1 gpt-4o 0.34   TRUE 2026-12    TRUE
 hr_estimate_cost("acme-chat-7", 120000, 4000, detail = TRUE)
 #> Warning in hr_model_info(model): Model 'acme-chat-7' is not in the registry.
 #> Falling back to a conservative 128000-token context with a 4096-token output
@@ -633,7 +633,7 @@ old_prices <- file.path(tempdir(), "models-guide-old.csv")
 writeLines(c("id,input_usd,output_usd,as_of", "gpt-4.1,2,8,2025-01"), old_prices)
 hr_load_models(old_prices)
 hr_estimate_cost("gpt-4.1", 120000, 4000)
-#> Warning: The prices of model 'gpt-4.1' are as of 2025-01, 698 days ago, more
+#> Warning: The prices of model 'gpt-4.1' are as of 2025-01, 699 days ago, more
 #> than the 120 days of hr_options(price_max_age_days =). Check your provider's
 #> current prices and set them with hr_register_model(input_usd =, output_usd =)
 #> or hr_load_models(). Shown once per model per session.
@@ -869,8 +869,8 @@ you send anything:
 run_models <- c("gpt-4o", "gpt-4o-mini", "unpriced-model")
 do.call(rbind, lapply(run_models, hr_estimate_cost, input_tokens = 0, detail = TRUE))
 #>            model usd priced   as_of certain
-#> 1         gpt-4o   0   TRUE 2026-11    TRUE
-#> 2    gpt-4o-mini   0   TRUE 2026-11    TRUE
+#> 1         gpt-4o   0   TRUE 2026-12    TRUE
+#> 2    gpt-4o-mini   0   TRUE 2026-12    TRUE
 #> 3 unpriced-model  NA  FALSE    <NA>    TRUE
 ```
 
@@ -901,13 +901,13 @@ p <- m[!is.na(m$input_usd_per_1m), c("id", "as_of")]
 p$age_days <- as.numeric(Sys.Date() - as.Date(paste0(p$as_of, "-01")))
 p
 #>               id   as_of age_days
-#> 6        gpt-4.1 2025-01      698
-#> 9         gpt-4o 2026-11       29
-#> 10   gpt-4o-mini 2026-11       29
-#> 19 gpt-5.6-terra 2026-11       29
-#> 20   local-llama 2026-11       29
-#> 21 partner-model 2026-10       60
-#> 23 gateway-embed 2026-11       29
+#> 6        gpt-4.1 2025-01      699
+#> 9         gpt-4o 2026-12        0
+#> 10   gpt-4o-mini 2026-12        0
+#> 19 gpt-5.6-terra 2026-12        0
+#> 20   local-llama 2026-12        0
+#> 21 partner-model 2026-10       61
+#> 23 gateway-embed 2026-12        0
 ```
 
 To see the option at work, load a price checked in January 2025 for a
@@ -926,7 +926,7 @@ hr_estimate_cost("contract-model", 100000, 2000)
 #> [1] 0.108
 hr_options(prev_age)
 hr_estimate_cost("contract-model", 100000, 2000)
-#> Warning: The prices of model 'contract-model' are as of 2025-01, 698 days ago,
+#> Warning: The prices of model 'contract-model' are as of 2025-01, 699 days ago,
 #> more than the 120 days of hr_options(price_max_age_days =). Check your
 #> provider's current prices and set them with hr_register_model(input_usd =,
 #> output_usd =) or hr_load_models(). Shown once per model per session.

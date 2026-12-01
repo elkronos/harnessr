@@ -159,7 +159,7 @@ hr_trace_summary(back)[, c("calls", "tokens_in", "tokens_out")]
 #>   calls tokens_in tokens_out
 #> 1     1         7         13
 back$source
-#> [1] "file1c1e40fbd834.json"
+#> [1] "file1c075efaadcc.json"
 
 # A record: nothing more can be recorded on it.
 tryCatch(hr_call(cl, "And costs?", trace = back),

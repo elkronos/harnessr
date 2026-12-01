@@ -577,13 +577,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261130152900.719_1840ad>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261130235856.873_3249af>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-11
-#>   time: 0.01 s (requests 31%, local 0%, overhead 69%)
+#>   time: 0.01 s (requests 30%, local 0%, overhead 70%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-11-30T15:29:00.719Z
+#>   started: 2026-11-30T23:58:56.873Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -664,7 +664,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1      0.01         0       0          0        0.3078         0.6922
+#> 1      0.01         0       0          0        0.3004         0.6996
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,
@@ -817,6 +817,49 @@ not a step of the trace; `small$refusals` lists it with the limit it
 would have passed.
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
 covers every limit.
+
+### Events of a run
+
+[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) lists the
+requests.
+[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
+lists everything else, one row each in the order it happened: local
+steps such as signals, masks or a segmentation, errors, refusals and the
+budget stop:
+
+``` r
+
+hr_signal("demo.sure", TRUE, small, item_id = "q1")
+hr_trace_events(small)[, c("step", "kind", "label", "detail", "note")]
+#>   step        kind  label
+#> 1   NA     refusal   call
+#> 2    2       local signal
+#> 3   NA budget_stop  calls
+#>                                                                                                                               detail
+#> 1 call cap reached: the run has made 1 of the 1 calls it may make, so the 'call' request was not sent; raise hr_options(max_calls =)
+#> 2                                                                             signal=demo.sure; type=logical; value=TRUE; item_id=q1
+#> 3                                                                                                                  stop_reason=calls
+#>                     note
+#> 1               not sent
+#> 2 advisory, uncalibrated
+#> 3                   <NA>
+```
+
+Each local step is listed under the label it was recorded with,
+whichever code wrote it. An error sits at the step of the request that
+failed. A refusal records how many steps the trace held, not when it
+happened, so its row follows the last of those steps and its times are
+`NA`. Here the signal came after the refusal and is listed after it. The
+budget stop comes last.
+
+`detail` is the step’s record on one line, cut at 200 characters. `at`
+is the local time the trace wrote, and `at_utc` the same moment in UTC
+when the trace knows its offset from UTC, else `NA`. Every signal row
+reads “advisory, uncalibrated”, and a signal whose name contains
+`agreement` adds that agreement cannot detect shared errors. The
+function also takes a saved file, or anything else
+[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
+reads.
 
 ## Structured replies
 

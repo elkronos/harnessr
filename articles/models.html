@@ -402,7 +402,7 @@ million tokens. For a known model, the prices are all you give:</p>
 <span><span class="co">#&gt;  $ max_output    : int 16384</span></span>
 <span><span class="co">#&gt;  $ input_usd     : num 0.15</span></span>
 <span><span class="co">#&gt;  $ output_usd    : num 0.6</span></span>
-<span><span class="co">#&gt;  $ as_of         : chr "2026-11"</span></span>
+<span><span class="co">#&gt;  $ as_of         : chr "2026-12"</span></span>
 <span><span class="co">#&gt;  $ source        : chr "registered"</span></span></code></pre></div>
 <p>The model keeps its limits, and the entry is stamped with the current
 month. Four rules hold for every price:</p>
@@ -520,8 +520,8 @@ its limits:</p>
 <span><span class="co">#&gt; 19 gpt-5.6-terra        1050000     128000              2.0                12</span></span>
 <span><span class="co">#&gt; 21 partner-model         200000       8192              3.0                15</span></span>
 <span><span class="co">#&gt;    cached_input_usd_per_1m   as_of</span></span>
-<span><span class="co">#&gt; 9                     1.25 2026-11</span></span>
-<span><span class="co">#&gt; 19                      NA 2026-11</span></span>
+<span><span class="co">#&gt; 9                     1.25 2026-12</span></span>
+<span><span class="co">#&gt; 19                      NA 2026-12</span></span>
 <span><span class="co">#&gt; 21                      NA 2026-10</span></span></code></pre></div>
 <p><code><a href="../reference/hr_load_models.html">hr_load_models()</a></code> returns, invisibly, the ids it
 registered, in file order. gpt-4o kept the 8,000-token output cap set
@@ -539,7 +539,7 @@ was:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id,input_usd,output_usd"</span>, <span class="st">"gpt-4.1,2,8"</span>, <span class="st">"gpt-4.1-mini,two,1.6"</span><span class="op">)</span>, <span class="va">bad</span><span class="op">)</span></span>
 <span><span class="va">err</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_load_models.html">hr_load_models</a></span><span class="op">(</span><span class="va">bad</span><span class="op">)</span>, hr_bad_models_file <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="va">e</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">err</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "Models file '/tmp/Rtmp5C1zrb/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."</span></span>
+<span><span class="co">#&gt; [1] "Models file '/tmp/RtmpohPzz5/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>row <span class="op">=</span> <span class="va">err</span><span class="op">$</span><span class="va">row</span>, column <span class="op">=</span> <span class="va">err</span><span class="op">$</span><span class="va">column</span><span class="op">)</span></span>
 <span><span class="co">#&gt;         row      column </span></span>
 <span><span class="co">#&gt;         "2" "input_usd"</span></span>
@@ -617,7 +617,7 @@ a pattern or the default):</p>
 <div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_estimate_cost.html">hr_estimate_cost</a></span><span class="op">(</span><span class="st">"gpt-4o"</span>, <span class="fl">120000</span>, <span class="fl">4000</span>, detail <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    model  usd priced   as_of certain</span></span>
-<span><span class="co">#&gt; 1 gpt-4o 0.34   TRUE 2026-11    TRUE</span></span>
+<span><span class="co">#&gt; 1 gpt-4o 0.34   TRUE 2026-12    TRUE</span></span>
 <span><span class="fu"><a href="../reference/hr_estimate_cost.html">hr_estimate_cost</a></span><span class="op">(</span><span class="st">"acme-chat-7"</span>, <span class="fl">120000</span>, <span class="fl">4000</span>, detail <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning in hr_model_info(model): Model 'acme-chat-7' is not in the registry.</span></span>
 <span><span class="co">#&gt; Falling back to a conservative 128000-token context with a 4096-token output</span></span>
@@ -704,7 +704,7 @@ whose prices were checked in January 2025 shows it:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id,input_usd,output_usd,as_of"</span>, <span class="st">"gpt-4.1,2,8,2025-01"</span><span class="op">)</span>, <span class="va">old_prices</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_load_models.html">hr_load_models</a></span><span class="op">(</span><span class="va">old_prices</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_estimate_cost.html">hr_estimate_cost</a></span><span class="op">(</span><span class="st">"gpt-4.1"</span>, <span class="fl">120000</span>, <span class="fl">4000</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: The prices of model 'gpt-4.1' are as of 2025-01, 698 days ago, more</span></span>
+<span><span class="co">#&gt; Warning: The prices of model 'gpt-4.1' are as of 2025-01, 699 days ago, more</span></span>
 <span><span class="co">#&gt; than the 120 days of hr_options(price_max_age_days =). Check your provider's</span></span>
 <span><span class="co">#&gt; current prices and set them with hr_register_model(input_usd =, output_usd =)</span></span>
 <span><span class="co">#&gt; or hr_load_models(). Shown once per model per session.</span></span>
@@ -910,8 +910,8 @@ a price before you send anything:</p>
 <code class="sourceCode R"><span><span class="va">run_models</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gpt-4o"</span>, <span class="st">"gpt-4o-mini"</span>, <span class="st">"unpriced-model"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">run_models</span>, <span class="va">hr_estimate_cost</span>, input_tokens <span class="op">=</span> <span class="fl">0</span>, detail <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;            model usd priced   as_of certain</span></span>
-<span><span class="co">#&gt; 1         gpt-4o   0   TRUE 2026-11    TRUE</span></span>
-<span><span class="co">#&gt; 2    gpt-4o-mini   0   TRUE 2026-11    TRUE</span></span>
+<span><span class="co">#&gt; 1         gpt-4o   0   TRUE 2026-12    TRUE</span></span>
+<span><span class="co">#&gt; 2    gpt-4o-mini   0   TRUE 2026-12    TRUE</span></span>
 <span><span class="co">#&gt; 3 unpriced-model  NA  FALSE    &lt;NA&gt;    TRUE</span></span></code></pre></div>
 </div>
 <div class="section level3">
@@ -937,13 +937,13 @@ month of every price, and the age in days follows from it:</p>
 <span><span class="va">p</span><span class="op">$</span><span class="va">age_days</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Sys.time.html" class="external-link">Sys.Date</a></span><span class="op">(</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">p</span><span class="op">$</span><span class="va">as_of</span>, <span class="st">"-01"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">p</span></span>
 <span><span class="co">#&gt;               id   as_of age_days</span></span>
-<span><span class="co">#&gt; 6        gpt-4.1 2025-01      698</span></span>
-<span><span class="co">#&gt; 9         gpt-4o 2026-11       29</span></span>
-<span><span class="co">#&gt; 10   gpt-4o-mini 2026-11       29</span></span>
-<span><span class="co">#&gt; 19 gpt-5.6-terra 2026-11       29</span></span>
-<span><span class="co">#&gt; 20   local-llama 2026-11       29</span></span>
-<span><span class="co">#&gt; 21 partner-model 2026-10       60</span></span>
-<span><span class="co">#&gt; 23 gateway-embed 2026-11       29</span></span></code></pre></div>
+<span><span class="co">#&gt; 6        gpt-4.1 2025-01      699</span></span>
+<span><span class="co">#&gt; 9         gpt-4o 2026-12        0</span></span>
+<span><span class="co">#&gt; 10   gpt-4o-mini 2026-12        0</span></span>
+<span><span class="co">#&gt; 19 gpt-5.6-terra 2026-12        0</span></span>
+<span><span class="co">#&gt; 20   local-llama 2026-12        0</span></span>
+<span><span class="co">#&gt; 21 partner-model 2026-10       61</span></span>
+<span><span class="co">#&gt; 23 gateway-embed 2026-12        0</span></span></code></pre></div>
 <p>To see the option at work, load a price checked in January 2025 for a
 model no estimate has used yet, and estimate its cost under a higher
 limit and then under the default:</p>
@@ -958,7 +958,7 @@ limit and then under the default:</p>
 <span><span class="co">#&gt; [1] 0.108</span></span>
 <span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev_age</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_estimate_cost.html">hr_estimate_cost</a></span><span class="op">(</span><span class="st">"contract-model"</span>, <span class="fl">100000</span>, <span class="fl">2000</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: The prices of model 'contract-model' are as of 2025-01, 698 days ago,</span></span>
+<span><span class="co">#&gt; Warning: The prices of model 'contract-model' are as of 2025-01, 699 days ago,</span></span>
 <span><span class="co">#&gt; more than the 120 days of hr_options(price_max_age_days =). Check your</span></span>
 <span><span class="co">#&gt; provider's current prices and set them with hr_register_model(input_usd =,</span></span>
 <span><span class="co">#&gt; output_usd =) or hr_load_models(). Shown once per model per session.</span></span>

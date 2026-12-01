@@ -462,10 +462,10 @@ invisible(file.create(file.path(inbox, "empty.txt")))
 
 inv <- gr_inventory(inbox)
 inv
-#> <gr_inventory> /tmp/RtmpXbzgOc/inbox
+#> <gr_inventory> /tmp/RtmpE0yFbp/inbox
 #>   4 file(s), 1.9 KB; 2 readable
 #>   2 ready, 1 no_extractor, 1 empty
-#>   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-11
+#>   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12
 #>   ! 1 file(s) would be skipped: .doc (1). gr_register_extractor() adds a format.
 ```
 

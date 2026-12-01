@@ -118,11 +118,11 @@ says which: `"calls"` for `max_calls`, `"cost"` for `max_cost_usd`,
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)).
 `refusals` has one entry per request the governor did not send: its
 `label`, `model`, the `limit` it would have passed, its worst-case cost
-`worst_usd`, the run's `calls` and `spent_usd` at that moment, and the
-`message`. A refused request is not a call and has no step. `spent_usd`
-is what the calls so far cost. A call to a model with no registered
-price (sent under `allow_unpriced = TRUE`, the default) adds nothing to
-it, so
+`worst_usd`, the run's `calls` and `spent_usd` at that moment, the
+number of steps the trace held then (`after_step`), and the `message`. A
+refused request is not a call and has no step. `spent_usd` is what the
+calls so far cost. A call to a model with no registered price (sent
+under `allow_unpriced = TRUE`, the default) adds nothing to it, so
 [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
 is the full account. `replayed_usd` is what the calls a
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
@@ -307,12 +307,12 @@ ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 150))
 invisible(gr_read(ch, "What was revenue?", cl, "map_reduce", trace = tr))
 #> Reading with 'map_reduce' (all|N+logN|tree) over 5 chunk(s).
 print(tr)
-#> <gr_trace run_20261130152534.740_a9f3ac>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
+#> <gr_trace run_20261130235532.293_4653cd>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
 #>   steps: map.answer x5, preflight x1, reduce x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-11
 #>   time: 0.07 s (requests 9%, local 0%, overhead 91%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-11-30T15:25:34.740Z 
+#>   started: 2026-11-30T23:55:32.293Z 
 
 # One row per request, with what each cost and how long it took.
 reqs <- as.data.frame(tr)

@@ -457,6 +457,29 @@
   [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)
   are unaffected.
 
+### Trace events
+
+- **[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
+  lists what a run did besides its requests.** One row per local step,
+  error, refusal and budget stop, in the order they happened, with the
+  columns `step`, `at`, `at_utc`, `kind`, `label`, `detail` and `note`.
+  Every local step is listed under its own label, whether the core, the
+  document layer or your code wrote it. An error sits at its step, a
+  refusal follows the step recorded just before it and has no time, and
+  the budget stop is last. Each refusal in a trace now records
+  `after_step`, the number of steps the trace held when it was refused,
+  and a refusal folded in from a benchmark, a batch or another stage
+  keeps its place, since that number moves with the steps it came with.
+  `at_utc` is `NA` when the trace does not know its offset from UTC.
+  `detail` is one line of at most 200 characters. A signal row’s note
+  says it is advisory and uncalibrated, and an agreement signal’s adds
+  that agreement cannot detect shared errors. It takes a trace or
+  anything
+  [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
+  reads.
+  [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
+  shows it under “Events of a run”.
+
 ### Documentation
 
 - **Rules for new file formats.** “Files harnessr writes” in

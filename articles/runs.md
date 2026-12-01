@@ -61,7 +61,7 @@ ans <- answer_document(gr_example(), "What was revenue?", "thorough",
 ans
 #> <gr_answer> reader=map_reduce
 #>   Q: What was revenue?
-#>   11 model call(s), 2444 in / 143 out tokens, 0 error(s), $0.0060 across priced-mock, prices as of 2026-11
+#>   11 model call(s), 2444 in / 143 out tokens, 0 error(s), $0.0060 across priced-mock, prices as of 2026-12
 #>   ---
 #> Revenue was 45.2 million dollars. 
 #>   ---
@@ -88,7 +88,7 @@ hr_trace_summary(ans$trace)[, c("calls", "cached", "tokens_in", "tokens_out", "e
 #> 1    11      0      2444        143      0
 hr_trace_cost(ans$trace)[, c("model", "calls", "paid_calls", "usd", "priced", "as_of")]
 #>         model calls paid_calls      usd priced   as_of
-#> 1 priced-mock    11         11 0.006032   TRUE 2026-11
+#> 1 priced-mock    11         11 0.006032   TRUE 2026-12
 as.data.frame(ans$trace)[, c("step", "stage", "tokens_in", "tokens_out", "usd")]
 #>    step      stage tokens_in tokens_out      usd
 #> 1     4 map.answer       204         13 0.000512
@@ -139,7 +139,7 @@ With `detail = TRUE` it returns the figure with the same three columns:
 
 hr_estimate_cost("priced-mock", 120000, 4000, detail = TRUE)
 #>         model   usd priced   as_of certain
-#> 1 priced-mock 0.272   TRUE 2026-11    TRUE
+#> 1 priced-mock 0.272   TRUE 2026-12    TRUE
 ```
 
 ### What each request records
@@ -172,7 +172,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-11-30T15:31:32.679Z"
+#>  $ started_utc: chr "2026-12-01T00:01:24.802Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -259,10 +259,10 @@ out the values of `api_headers`, since they can hold credentials.
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261130153133.242_e7bb3e>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261201000125.367_e3ca24>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-11-30T15:31:33.242Z
+#>   started: 2026-12-01T00:01:25.368Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```

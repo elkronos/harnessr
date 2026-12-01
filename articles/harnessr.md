@@ -506,7 +506,7 @@ bad <- answer_document(gr_example(), "What was revenue in 2024?",
 bad
 #> <gr_answer> reader=stuff (PARTIAL)
 #>   Q: What was revenue in 2024?
-#>   1 model call(s), 611 in / 0 out tokens, 1 error(s), $0.0000 across mock-model, prices as of 2026-11
+#>   1 model call(s), 611 in / 0 out tokens, 1 error(s), $0.0000 across mock-model, prices as of 2026-12
 #>   ---
 #> Not found in the part of the document that was read.
 #>   ---
