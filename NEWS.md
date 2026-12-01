@@ -510,7 +510,8 @@
   from `hr_benchmark()` or `hr_bench_read()`. The page starts with a table
   of runs grouped by the arm each trace recorded in `meta$recipe`, with
   each run's status in words, calls, errors, tokens and cost, then gives
-  each trace a section of its own. A benchmark adds its own trace as a
+  each trace a section of its own, headed by the arm, item and run it
+  recorded. A benchmark adds its own trace as a
   header, summary and cost of the whole benchmark; each run's requests and
   events are under that run. A parsed trace is a named list and stays one
   trace. An input that is still not a trace raises

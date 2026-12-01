@@ -87,8 +87,10 @@ heading. A benchmark from \code{\link[=hr_benchmark]{hr_benchmark()}} or \code{\
 the trace of each run, \code{attr(x, "traces")}, in that table and those
 sections, and its own trace, \code{attr(x, "trace")}, which holds the
 requests of every run, as a header, summary and cost of the whole
-benchmark. The arm and the run number come from each trace; the page
-holds no score.
+benchmark. The page holds no score.
+
+Each heading names the trace's number and the arm, item and run it
+recorded (\code{meta$recipe}, \code{meta$item}, \code{meta$run}).
 
 An input that is not a trace, such as an empty vector or a list inside
 the list, raises an error of class \code{hr_report_unsupported}.

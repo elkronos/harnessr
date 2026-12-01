@@ -325,7 +325,7 @@ test_that("an hr_bench is reported through its runs' traces and its own", {
   page <- th_bytes(f)
   expect_match(page, sprintf("<h1>harnessr benchmark %s</h1>", tr$run_id), fixed = TRUE)
   expect_match(page, "<h2>Trace 1: the whole benchmark</h2>", fixed = TRUE)
-  expect_match(page, "<h2>Trace 2: arm look, run 1</h2>", fixed = TRUE)
+  expect_match(page, "<h2>Trace 2: arm look, item q1, run 1</h2>", fixed = TRUE)
   expect_match(page, "Request 1: answer, ", fixed = TRUE)
   expect_false(grepl("bench.error", page, fixed = TRUE))
   # With no run traces the benchmark's own trace is reported as one trace.
@@ -430,8 +430,10 @@ test_that("a 2-arm, 2-draw benchmark gives four runs grouped by arm", {
   expect_match(page, "<h3>Arm beta</h3>", fixed = TRUE)
   # The benchmark's own trace, then one section per run.
   expect_identical(th_sections(f), c("Trace 1: the whole benchmark",
-                                     "Trace 2: arm alpha, run 1", "Trace 3: arm alpha, run 2",
-                                     "Trace 4: arm beta, run 1", "Trace 5: arm beta, run 2"))
+                                     "Trace 2: arm alpha, item q1, run 1",
+                                     "Trace 3: arm alpha, item q1, run 2",
+                                     "Trace 4: arm beta, item q1, run 1",
+                                     "Trace 5: arm beta, item q1, run 2"))
   expect_match(page, "A debugging view of 4 runs. Not a benchmark result.", fixed = TRUE)
   # Each run's captions name its trace, so no two tables share a caption.
   caps <- xml2::xml_text(xml2::xml_find_all(th_xml(f), "//caption"))
@@ -590,6 +592,22 @@ test_that("a caption is as wide as its text, so a narrow table does not wrap it"
   caps <- xml2::xml_text(xml2::xml_find_all(th_xml(f), "//caption"))
   expect_true("Trace 2: Summary of the run" %in% caps)
   expect_true("caption" %in% th_selectors_with(f, "min-width:max-content"))
+})
+
+test_that("each run's heading names its item, so runs on different items differ", {
+  skip_if_not_installed("xml2")
+  alpha <- hr_arm("alpha", function(item, ctx) ctx$call(item, label = "answer")$text)
+  ref <- hr_reference(list(q1 = "What is 2 + 2?", q2 = "What is 3 + 3?"), c("4", "6"),
+                      c("4", "6"), split = "test")
+  bench <- quiet(hr_benchmark(alpha, ref, runs = 2, client = hr_mock_client(function(m, p) "4")))
+  f <- hr_trace_html(bench, path = withr::local_tempfile(fileext = ".html"))
+  heads <- th_sections(f)
+  expect_identical(heads, c("Trace 1: the whole benchmark",
+                            "Trace 2: arm alpha, item q1, run 1",
+                            "Trace 3: arm alpha, item q1, run 2",
+                            "Trace 4: arm alpha, item q2, run 1",
+                            "Trace 5: arm alpha, item q2, run 2"))
+  expect_false(anyDuplicated(sub("^Trace [0-9]+: ", "", heads)) > 0L)
 })
 
 # ---- the conversation section ------------------------------------------------

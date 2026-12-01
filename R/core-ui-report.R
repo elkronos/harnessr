@@ -51,8 +51,10 @@
 #' the trace of each run, `attr(x, "traces")`, in that table and those
 #' sections, and its own trace, `attr(x, "trace")`, which holds the
 #' requests of every run, as a header, summary and cost of the whole
-#' benchmark. The arm and the run number come from each trace; the page
-#' holds no score.
+#' benchmark. The page holds no score.
+#'
+#' Each heading names the trace's number and the arm, item and run it
+#' recorded (`meta$recipe`, `meta$item`, `meta$run`).
 #'
 #' An input that is not a trace, such as an empty vector or a list inside
 #' the list, raises an error of class `hr_report_unsupported`.
@@ -677,16 +679,19 @@ report_multi_page <- function(items, text, title, conversation = NULL) {
               report_footer(length(runs)))
 }
 
-#' A trace's heading in a report of several: "Trace k", with the arm and
-#' run it recorded when it has them. The run id is in the header below it,
-#' where a long id can wrap; a heading that held it would widen the page past
-#' 320 px.
+#' A trace's heading in a report of several: "Trace k", with the arm, item
+#' and run it recorded when it has them, so two runs of one arm on different
+#' items get different headings. The run id is in the header below it. An
+#' arm or item name with no space in it still wraps, since the page sets
+#' overflow-wrap on h2, h3 and h4.
 #' @noRd
 report_trace_name <- function(rp) {
   meta <- if (is.list(rp$trace$meta)) rp$trace$meta else list()
   arm <- as_chr1(meta$recipe, NA_character_)
+  item <- as_chr1(meta$item, NA_character_)
   run <- as_int1(meta$run, NA_integer_)
-  parts <- c(if (!is.na(arm)) sprintf("arm %s", arm), if (!is.na(run)) sprintf("run %d", run))
+  parts <- c(if (!is.na(arm)) sprintf("arm %s", arm), if (!is.na(item)) sprintf("item %s", item),
+             if (!is.na(run)) sprintf("run %d", run))
   if (!length(parts)) return(sprintf("Trace %d", rp$k))
   sprintf("Trace %d: %s", rp$k, paste(parts, collapse = ", "))
 }
