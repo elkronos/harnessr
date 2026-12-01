@@ -38,8 +38,10 @@ is made, so make it in the session that ran the step.
 The digest leaves out the result's \code{argv}, \code{fingerprint} and
 \code{stderr_hash}, since a hash of output that held a secret is no
 safer in a prompt than the output, and it never holds the step's
-\code{expect_pass}. Lines that do not fit are dropped whole: failures past the
-limit are counted in one line, and the output keeps its last lines. Its
+\code{expect_pass}. The output is stdout then stderr, joined with no label
+between them, so R's error messages, which go to stderr, come last. Lines
+that do not fit are dropped whole: failures past the limit are counted in
+one line, and the output keeps its last lines, so stdout goes first. Its
 content is what the program printed, so a draft under test can write the
 failures and output it shows (see "Forging" in \code{\link[=hr_step_command]{hr_step_command()}}).
 }

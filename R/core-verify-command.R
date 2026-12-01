@@ -733,8 +733,10 @@ command_no_failures <- function() {
 #' The digest leaves out the result's `argv`, `fingerprint` and
 #' `stderr_hash`, since a hash of output that held a secret is no
 #' safer in a prompt than the output, and it never holds the step's
-#' `expect_pass`. Lines that do not fit are dropped whole: failures past the
-#' limit are counted in one line, and the output keeps its last lines. Its
+#' `expect_pass`. The output is stdout then stderr, joined with no label
+#' between them, so R's error messages, which go to stderr, come last. Lines
+#' that do not fit are dropped whole: failures past the limit are counted in
+#' one line, and the output keeps its last lines, so stdout goes first. Its
 #' content is what the program printed, so a draft under test can write the
 #' failures and output it shows (see "Forging" in [hr_step_command()]).
 #'

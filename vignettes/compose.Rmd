@@ -454,9 +454,9 @@ coder <- hr_mock_client(function(messages, params) {
 The draft step writes the reply to a file, and the command runs the tests on
 that file. The revise step sends the code and `hr_command_digest()` of the
 check: the status, any testthat failures, and the end of what the tests
-printed, cut to 2,000 characters. The digest masks the values of hidden
-credentials and key-shaped strings whatever `mask_secrets` says, and leaves
-out the command and the result's hashes:
+printed on stdout and stderr, all within 2,000 characters. The digest masks
+the values of hidden credentials and key-shaped strings whatever
+`mask_secrets` says, and leaves out the command and the result's hashes:
 
 ```{r}
 draft <- hr_step("draft", function(item, ctx) {
