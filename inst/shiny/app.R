@@ -122,6 +122,7 @@ ui <- fluidPage(
     .meta{font-size:11px;color:#666;margin-top:4px}
     .chat{border:1px solid #ddd;padding:12px;height:460px;overflow-y:auto;background:#fafafa}
     .knob-help{font-size:11px;color:#777;margin:-8px 0 10px 0}
+    .app-error{color:#a94442;background:#f2dede;border:1px solid #ebccd1;padding:8px 12px;margin:6px 0}
   "))),
   titlePanel("harnessr - document Q&A with explicit control over ingest, chunking and reading"),
   sidebarLayout(
@@ -184,9 +185,16 @@ ui <- fluidPage(
                  tableOutput("chunk_stats"), hr(), verbatimTextOutput("chunk_preview")),
         tabPanel("Comparison", br(), tableOutput("cmp_table")),
         tabPanel("Trace", br(),
-                 helpText("The trace for the run that produced the answer above - same run, ",
-                          "not a second billed pass."),
-                 verbatimTextOutput("trace_json")),
+                 helpText("The trace of the run that produced the latest answers: the same",
+                          "run, not a second billed pass."),
+                 uiOutput("trace_error"),
+                 h4("Summary"), tableOutput("trace_summary"),
+                 h4("Cost by model"), tableOutput("trace_cost"),
+                 h4("Events"), tableOutput("trace_events"),
+                 helpText("The report is one HTML file with no prompts or replies.",
+                          "The trace JSON holds everything the run recorded."),
+                 downloadButton("dl_report", "Download report"),
+                 downloadButton("dl_trace", "Download trace JSON")),
         tabPanel("Reference", br(),
                  h4("Segmenters"), tableOutput("seg_tbl"),
                  h4("Readers"), tableOutput("read_tbl"),
@@ -450,9 +458,65 @@ server <- function(input, output, session) {
   })
 
   output$cmp_table <- renderTable({ s <- last_cmp(); if (is.null(s)) NULL else s })
-  output$trace_json <- renderText({
-    h <- history(); if (!length(h)) "" else h[[length(h)]]$trace_json
+
+  # The latest run's trace, read back from the JSON the history keeps, so the
+  # tables, the report and the JSON download describe the same record. NULL
+  # before the first answer; list(trace, error) after it, where `error` is the
+  # message hr_trace_read() raised, shown above the tables.
+  trace_view <- reactive({
+    h <- history()
+    if (!length(h)) return(NULL)
+    tryCatch(list(trace = hr_trace_read(structure(h[[length(h)]]$trace_json, class = "json")),
+                  error = NULL),
+             error = function(e) list(trace = NULL, error = conditionMessage(e)))
   })
+  output$trace_error <- renderUI({
+    tv <- trace_view()
+    if (is.null(tv) || is.null(tv$error)) return(NULL)
+    div(class = "app-error", role = "alert",
+        sprintf("The trace could not be read: %s", tv$error))
+  })
+  # One table of the trace, or its error in a one-cell table.
+  trace_table <- function(f) {
+    tv <- trace_view()
+    if (is.null(tv) || is.null(tv$trace)) return(NULL)
+    tryCatch(table_text(f(tv$trace)), error = function(e) data.frame(error = conditionMessage(e)))
+  }
+  output$trace_summary <- renderTable(trace_table(function(tr) {
+    s <- hr_trace_summary(tr)
+    data.frame(field = names(s), value = vapply(s, function(v) format(v[[1]]), character(1)))
+  }))
+  output$trace_cost <- renderTable(trace_table(hr_trace_cost))
+  output$trace_events <- renderTable(trace_table(hr_trace_events))
+
+  # The trace a download needs, or an error the user is told about first.
+  trace_for_download <- function() {
+    tv <- trace_view()
+    msg <- if (is.null(tv)) "Ask a question first: there is no trace yet."
+           else if (!is.null(tv$error)) sprintf("The trace could not be read: %s", tv$error)
+    if (!is.null(msg)) {
+      showNotification(msg, type = "error", duration = NULL)
+      stop(msg, call. = FALSE)
+    }
+    tv$trace
+  }
+  output$dl_report <- downloadHandler(
+    filename = function() sprintf("harnessr_trace_%s.html", Sys.Date()),
+    content = function(file) {
+      tr <- trace_for_download()
+      tryCatch(hr_trace_html(tr, path = file), error = function(e) {
+        showNotification(sprintf("The report could not be written: %s", conditionMessage(e)),
+                         type = "error", duration = NULL)
+        stop(e)
+      })
+    })
+  output$dl_trace <- downloadHandler(
+    filename = function() sprintf("harnessr_trace_%s.json", Sys.Date()),
+    content = function(file) {
+      h <- history()
+      if (!length(h)) trace_for_download()
+      write_utf8(h[[length(h)]]$trace_json, file)
+    })
 
   output$dl <- downloadHandler(
     filename = function() sprintf("harnessr_history_%s.json", Sys.Date()),
@@ -473,6 +537,13 @@ server <- function(input, output, session) {
 note_error <- function(a) {
   x <- as.list(a$notes)[["error", exact = TRUE]]
   if (length(x) && !is.na(x[[1]])) as.character(x[[1]]) else NA_character_
+}
+
+# A table with its date-time columns as text, which renderTable() shows as
+# they read in R rather than as seconds since 1970.
+table_text <- function(d) {
+  d[] <- lapply(d, function(v) if (inherits(v, "POSIXt")) format(v, "%Y-%m-%d %H:%M:%S %Z") else v)
+  d
 }
 
 # Lines written as UTF-8 bytes, whatever the session's locale. writeLines() to

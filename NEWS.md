@@ -841,6 +841,12 @@
   with its own copy of the package's UTF-8 writer, so the file keeps
   non-ASCII text in a C locale as before. A test fails if any file under
   `inst/` calls `harnessr:::`, and it runs on the tests workflow.
+* **The app's Trace tab shows tables and downloads a report.** The tab
+  shows the latest run's trace as `hr_trace_summary()`, `hr_trace_cost()`
+  and `hr_trace_events()` tables. "Download report" saves the page
+  `hr_trace_html()` writes, with no prompts or replies. The raw JSON, which
+  the tab used to print, is now the "Download trace JSON" button. A trace
+  that cannot be read shows its error above the tables.
 
 ## Documentation
 

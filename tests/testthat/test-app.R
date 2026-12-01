@@ -138,3 +138,53 @@ test_that("nothing under inst/ calls an internal function with harnessr:::", {
   }))
   expect_identical(hits, NULL, label = paste(hits, collapse = ", "))
 })
+
+test_that("the trace tab shows the summary, cost and events tables and downloads a report", {
+  local_registries()
+  local_clean_cache()
+  hr_options(verbose = FALSE)
+  cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
+  a <- app_over_report(cl)
+  shiny::testServer(a$app$server, {
+    set_app_inputs(session, a$file, readers = "stuff")
+    # Nothing to show or download before the first answer.
+    expect_null(trace_view())
+    expect_error(output$dl_report, "no trace yet")
+    session$setInputs(question = "What was revenue?", go = 1)
+    expect_null(trace_view()$error)
+    expect_s3_class(trace_view()$trace, "gr_trace")
+    expect_null(output$trace_error)
+    expect_match(output$trace_summary, "tokens_in", fixed = TRUE)
+    expect_match(output$trace_summary, "run_id", fixed = TRUE)
+    expect_match(output$trace_cost, "gpt-4o-mini", fixed = TRUE)
+    expect_match(output$trace_events, "segment", fixed = TRUE)
+    expect_match(output$trace_events, "preflight", fixed = TRUE)
+    # The report: one HTML page from hr_trace_html(), with no prompt in it.
+    report <- readLines(output$dl_report, encoding = "UTF-8", warn = FALSE)
+    expect_true(any(grepl("<html lang=\"en\">", report, fixed = TRUE)))
+    expect_true(any(grepl("harnessr trace run_", report, fixed = TRUE)))
+    expect_false(any(grepl("What was revenue", report, fixed = TRUE)))
+    # The raw JSON is a download, and it is the trace the tables read.
+    json <- jsonlite::read_json(output$dl_trace)
+    expect_identical(json$run_id, trace_view()$trace$run_id)
+  })
+})
+
+test_that("a trace that cannot be read is shown as an error, not left blank", {
+  local_registries()
+  local_clean_cache()
+  hr_options(verbose = FALSE)
+  cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
+  a <- app_over_report(cl, fns = list(hr_trace_read = function(source) {
+    stop("trace read broke")
+  }))
+  shiny::testServer(a$app$server, {
+    set_app_inputs(session, a$file, readers = "stuff")
+    session$setInputs(question = "What was revenue?", go = 1)
+    expect_length(history(), 1L)
+    err <- paste(unlist(output$trace_error), collapse = " ")
+    expect_match(err, "The trace could not be read: trace read broke", fixed = TRUE)
+    expect_match(err, "role=\"alert\"", fixed = TRUE)
+    expect_error(output$dl_report, "trace read broke")
+  })
+})

@@ -752,6 +752,12 @@ those folders, never hidden files or hidden folders. It does not offer
 and `gr_screen()` instead (`vignette("review")`). A blank cost cap leaves
 `hr_options("max_cost_usd")` in force; it does not lift the limit.
 
+The Trace tab shows the trace of the latest run in three tables, from
+`hr_trace_summary()`, `hr_trace_cost()` and `hr_trace_events()`. "Download
+report" saves the page `hr_trace_html()` writes, which leaves out prompts and
+replies; "Download trace JSON" saves the whole trace. When the trace cannot be
+read, or a helper fails, the app shows the error where the result would be.
+
 ## Your own segmenter
 
 `gr_register_segmenter()` adds a segmenter that behaves like the built-ins: it
