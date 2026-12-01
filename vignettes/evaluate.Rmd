@@ -1300,6 +1300,16 @@ records that take no new requests. The reader parses JSON and refuses an
 content. `?hr_bench_save` and "Files harnessr writes" in `vignette("runs")`
 give the format.
 
+`hr_trace_html()` writes a benchmark, saved or not, as one HTML page for a
+reader without R: a table of runs grouped by arm, with each run's status,
+calls, tokens and cost, then each run's trace. The page holds no score. "A
+report of a run" in `vignette("core")` describes it:
+
+```{r}
+page <- hr_trace_html(back, path = tempfile(fileext = ".html"))
+file.exists(page)
+```
+
 ## Drift
 
 A provider can change a model behind the same name. `hr_drift_check()` reruns

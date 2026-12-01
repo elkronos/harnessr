@@ -630,6 +630,37 @@ in a closed disclosure, and the file then holds all of them; share it as you
 would the prompts. The function returns the path and opens nothing; open the
 file with `utils::browseURL(report)`.
 
+Give it several traces and the page starts with a table of runs, one row per
+trace, grouped by the arm each trace recorded in `meta$recipe`, then a section
+for each trace. `x` can be a vector of paths, an unnamed list of traces or
+paths, or a benchmark from `hr_benchmark()` or `hr_bench_read()`, whose runs'
+traces it reads. A parsed trace is a named list, so it counts as one trace:
+
+```{r}
+other <- hr_trace()
+invisible(hr_call(cl, "What were costs?", trace = other, label = "ask"))
+both <- hr_trace_html(list(small, other), path = tempfile(fileext = ".html"))
+sum(grepl("<section>", readLines(both, encoding = "UTF-8"), fixed = TRUE))
+```
+
+A conversation gets a section of its own when you pass it as
+`conversation`. The section lists the turns with their tags and tokens, a
+column "in the last request", and what each request carried: whole, as a
+masked stub, inside a summary or quoted in a restart's message. A request sent
+before a restart keeps the masks it had then. A conversation that keeps a
+ledger adds its items, with every status written out. Turn and ledger text
+appear only with `text = "collapsed"`, and writing the section sends nothing:
+
+```{r}
+chat <- hr_conversation(cl, system = "Answer in one line.")
+invisible(hr_say(chat, "What was revenue?"))
+invisible(hr_say(chat, "And in 2023?"))
+chat_page <- hr_trace_html(chat$trace, path = tempfile(fileext = ".html"),
+                           conversation = chat)
+any(grepl("Turns carried by request 2", readLines(chat_page, encoding = "UTF-8"),
+          fixed = TRUE))
+```
+
 ## Structured replies {#structured}
 
 To get data back rather than prose, pass `schema`, a JSON Schema written as an
