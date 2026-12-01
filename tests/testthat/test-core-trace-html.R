@@ -392,3 +392,20 @@ test_that("several traces and a conversation are refused until a later version",
   expect_error(hr_trace_html(a, path = out, text = "full"))
   expect_error(hr_trace_html(a, path = out, title = c("a", "b")), class = "gr_bad_setting")
 })
+
+test_that("under text = \"none\" a withheld value cut by the 200-character event detail leaves no part", {
+  local_registries()
+  hr_options(api_base = "https://APIBASEMARK.example:8443/v1")
+  # Pad the error so the host starts at each position around the cut, which a
+  # long temp folder (as on macOS) moves in a real error.
+  for (pad in seq(150L, 210L, by = 3L)) {
+    msg <- paste0(strrep("x", pad), " Could not resolve host: APIBASEMARK.example")
+    cl <- hr_mock_client(function(m, p) stop(msg))
+    tr <- hr_trace()
+    hr_call(cl, "hi", trace = tr)
+    page <- th_bytes(hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html")))
+    expect_false(grepl("APIBASEMARK", page, fixed = TRUE), label = paste("pad", pad),
+                 info = th_context(page, "APIBASEMARK"))
+    expect_false(grepl("APIBASEMA", page, fixed = TRUE), label = paste("part, pad", pad))
+  }
+})

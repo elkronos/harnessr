@@ -167,7 +167,6 @@ report_prepare <- function(item, text, title = NULL) {
   obj <- jsonlite::parse_json(as_json.default(trace_save_list(tr), pretty = FALSE),
                               simplifyVector = FALSE)
   m <- mask_secrets_walk(list(trace = obj, source = source, title = title))
-  masked <- trace_from_json(m$value$trace, m$value$source)
   opts <- if (is.list(obj$config)) obj$config$options else NULL
   actor <- if (is.list(obj$actor)) obj$actor[c("owner", "run_by", "approved_by")] else NULL
   api_base <- if (is.list(opts)) unlist(opts["api_base"], use.names = FALSE) else NULL
@@ -183,13 +182,33 @@ report_prepare <- function(item, text, title = NULL) {
                 if (!is.na(item$path)) dirname(item$path))
   withheld <- unique(as.character(withheld))
   withheld <- withheld[!is.na(withheld) & nchar(withheld) >= 4L & withheld != "."]
+  withheld <- withheld[order(-nchar(withheld))]
+  # Withhold in the whole trace before any view reads it, so a view that cuts
+  # long text (the events view stops a detail at 200 characters) never cuts a
+  # withheld value in two and leaves part of it on the page.
+  body <- m$value$trace
+  if (identical(text, "none")) {
+    body <- report_withhold_walk(body, list(text = text, withheld = withheld))
+  }
+  masked <- trace_from_json(body, m$value$source)
   run_id <- as_chr1(masked$run_id, NA_character_)
   list(trace = masked, text = text, source = m$value$source,
        title = m$value$title %||% sprintf("harnessr trace %s", if (is.na(run_id)) "" else run_id),
        masked_at_save = if (saved) as_int1(tr$masked_at_save, NA_integer_) else NA_integer_,
        saved = saved, masked_here = as.integer(m$n),
        version = as_chr1(masked$legacy_version, NA_character_),
-       withheld = withheld[order(-nchar(withheld))])
+       withheld = withheld)
+}
+
+#' `x`, a list read from JSON, with report_withhold() applied to every string
+#' in it.
+#' @noRd
+report_withhold_walk <- function(x, rp) {
+  if (is.character(x)) return(report_withhold(x, rp))
+  if (is.list(x)) {
+    x[] <- lapply(x, report_withhold_walk, rp = rp)
+  }
+  x
 }
 
 #' The host:port and the host of each address in `urls` that has one

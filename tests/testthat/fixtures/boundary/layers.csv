@@ -762,6 +762,7 @@
 "report_url_hosts","core","function"
 "report_url_text","core","function"
 "report_withhold","core","function"
+"report_withhold_walk","core","function"
 "request_body","core","function"
 "request_fingerprints","core","function"
 "request_headers","core","function"
