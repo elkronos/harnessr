@@ -678,21 +678,28 @@ command_testthat_failures <- function(text) {
   rule <- "(?:\u2500|\u2550|-|=)"
   section <- grep(paste0("^", rule, "{2} Failed tests"), lines, perl = TRUE)
   if (length(section)) lines <- lines[-seq_len(section[length(section)])]
-  header <- paste0("^(?:(?:\u2500\u2500|--) )?(?:Failure|Error) \\('([^']*)'\\): (.*?)",
-                   "(?: (?:\u2500+|-+))?$")
+  header <- "^(?:(\u2500\u2500|--) )?(?:Failure|Error) \\('([^']*)'\\): (.*)$"
+  # A rule line, or a heading between rules such as "== Skipped tests ==".
+  # A message that starts with two hyphens, as "-- note", is neither.
+  ruled <- paste0("^", rule, "{3,}$|^", rule, "{2} .*", rule, "{3,}$")
   at <- grep(header, lines, perl = TRUE)
   if (!length(at)) return(command_no_failures())
   parts <- regmatches(lines[at], regexec(header, lines[at], perl = TRUE))
+  # Only a header that opens with a rule closes with one; the progress
+  # reporter's bare header ends with the test name, which can end in " -".
+  test <- vapply(parts, `[`, "", 4L)
+  open <- nzchar(vapply(parts, `[`, "", 2L))
+  test[open] <- sub(" (?:\u2500+|-+)$", "", test[open], perl = TRUE)
   message <- vapply(at, function(i) {
     nxt <- lines[seq_len(length(lines) - i) + i]
     nxt <- nxt[nzchar(trimws(nxt))]
     if (!length(nxt) || grepl(header, nxt[1], perl = TRUE) ||
-        grepl(paste0("^", rule, "{2}"), nxt[1], perl = TRUE)) {
+        grepl(ruled, nxt[1], perl = TRUE)) {
       return(NA_character_)
     }
     trimws(nxt[1])
   }, character(1))
-  data.frame(test = vapply(parts, `[`, "", 3L), location = vapply(parts, `[`, "", 2L),
+  data.frame(test = test, location = vapply(parts, `[`, "", 3L),
              message = message, stringsAsFactors = FALSE)
 }
 

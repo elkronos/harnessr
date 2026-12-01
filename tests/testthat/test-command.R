@@ -407,6 +407,21 @@ test_that("the summary reporter and other formats give zero failure rows", {
   expect_true(is.na(r$message))
 })
 
+test_that("a test name that ends in ' -' or ' --' keeps it, with or without a rule", {
+  parse <- harnessr:::command_testthat_failures
+  expect_identical(parse("Failure ('a.R:1:1'): decrement --\nmsg\n")$test, "decrement --")
+  expect_identical(parse("Error ('a.R:1:1'): ends with dash -\nmsg\n")$test, "ends with dash -")
+  ruled <- paste0("\u2500\u2500 Failure ('a.R:1:1'): decrement ", "-- \u2500\u2500\u2500\nmsg\n")
+  expect_identical(parse(ruled)$test, "decrement --")
+  expect_identical(parse("-- Failure ('a.R:1:1'): ends with dash - ------\nmsg\n")$test,
+                   "ends with dash -")
+  # A message line that starts with two hyphens is a message, not a rule.
+  r <- parse("Failure ('a.R:1:1'): notes\n-- note\n")
+  expect_identical(r$message, "-- note")
+  r <- parse("-- Failure ('a.R:1:1'): notes ------\n-- Error ('a.R:2:1'): next ------\nm\n")
+  expect_true(is.na(r$message[1]))
+})
+
 test_that("a command result carries its failures, a fingerprint and a hash of stderr", {
   fail <- command_testfile(c("test_that('first', expect_equal(1, 2))",
                              "test_that('second', stop('boom'))",
