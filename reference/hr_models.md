@@ -49,8 +49,8 @@ subset(hr_models(), kind == "chat")[, c("id", "context_window", "as_of")]
 #> 4          gpt-4.1        1047576 2026-08
 #> 5     gpt-4.1-mini        1047576 2026-08
 #> 6     gpt-4.1-nano        1047576 2026-08
-#> 7           gpt-4o         128000 2026-11
-#> 8      gpt-4o-mini         128000 2026-11
+#> 7           gpt-4o         128000 2026-12
+#> 8      gpt-4o-mini         128000 2026-12
 #> 9            gpt-5         400000 2026-08
 #> 10      gpt-5-mini         400000 2026-08
 #> 11      gpt-5-nano         400000 2026-08
@@ -60,8 +60,8 @@ subset(hr_models(), kind == "chat")[, c("id", "context_window", "as_of")]
 #> 15    gpt-5.6-luna        1050000 2026-08
 #> 16     gpt-5.6-sol        1050000 2026-08
 #> 17   gpt-5.6-terra        1050000 2026-08
-#> 18      mock-model         128000 2026-11
-#> 19      my-backend           8000 2026-11
-#> 20 my-priced-model         128000 2026-11
-#> 21     priced-mock         128000 2026-11
+#> 18      mock-model         128000 2026-12
+#> 19      my-backend           8000 2026-12
+#> 20 my-priced-model         128000 2026-12
+#> 21     priced-mock         128000 2026-12
 ```

@@ -1,0 +1,124 @@
+# Save a rubric as a file, and read one back
+
+`hr_rubric_save()` writes an
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+as a `"harnessr-rubric"` file: one JSON object in canonical form (keys
+sorted, no spaces outside strings) with a final newline, UTF-8 without a
+byte order mark. The file is written under a temporary name and then
+renamed, so a reader never sees half a file. Saving a rubric read from a
+file this version of harnessr wrote gives the same bytes again. A file
+from another version comes back with this version in `harnessr`, and a
+numeric `version` comes back as a string, so compare `rubric_sha256`
+across versions.
+
+## Usage
+
+``` r
+hr_rubric_save(rubric, path)
+
+hr_rubric_read(x)
+```
+
+## Arguments
+
+- rubric:
+
+  An `hr_rubric`.
+
+- path:
+
+  Where to write the file.
+
+- x:
+
+  A path to a rubric file, or its JSON as one string.
+
+## Value
+
+`hr_rubric_save()` returns `path`, invisibly. `hr_rubric_read()` returns
+an `hr_rubric`.
+
+## Details
+
+`hr_rubric_read()` reads such a file, or the same JSON as text. It
+parses the JSON as plain data and nothing else: it runs no code, follows
+no path written in the file and fetches nothing. It rebuilds the rubric
+with the rules of
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md),
+computes `rubric_sha256` again and compares it with the stored one.
+
+The file holds `format`, `hr_schema_version` (1), `harnessr` (the
+version that wrote it), the optional `id`, `version`, `author`,
+`created_utc` and `notes`, the `rubric` block, `rubric_sha256` and
+`validations`, an array of validation records carried for sharing. A
+record says which judge configuration it was made for; this version
+keeps the records as read and does not check them. Fields of your own go
+under a top-level `extra` object, which is kept as read.
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Rubrics", shows a file and a test vector.
+
+## Errors
+
+`hr_rubric_read()` refuses, each with an error class:
+
+- a file over 5 MB, an R serialisation, a URL, text that is not UTF-8
+  JSON, another format's file, or an `hr_schema_version` newer than 1,
+  with the classes
+  [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
+  lists under "Files harnessr writes";
+
+- a field outside `extra` that the format does not define, at the top
+  level, in the rubric block or in an example, with `hr_bad_rubric` (and
+  `hr_file_unknown_field`); a field named `criteria` is reserved and
+  refused;
+
+- a rubric that breaks a rule of
+  [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md),
+  with `hr_bad_rubric`;
+
+- a stored `rubric_sha256` that is missing or not 64 lowercase hex
+  digits, with `hr_file_invalid`;
+
+- `extra` or `validations` holding a value canonical JSON cannot write,
+  such as an infinite number or a blank key, with `hr_file_invalid`;
+
+- a stored `rubric_sha256` that differs from the one computed again,
+  with `hr_rubric_hash_mismatch` (and `hr_file_corrupt`). To change a
+  rubric, read it, build it again with
+  [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+  and save that.
+
+`hr_rubric_save()` refuses a rubric changed after it was built, with
+`hr_rubric_hash_mismatch`.
+
+## See also
+
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+
+Other judges:
+[`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
+[`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
+[`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md),
+[`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+
+## Examples
+
+``` r
+r <- hr_rubric("Does the response give the reference's answer?",
+               anchors = c(pass = "States the same figure as the reference.",
+                           fail = "States another figure, or none."),
+               id = "faithful-answer", author = "A. Person")
+path <- tempfile(fileext = ".json")
+hr_rubric_save(r, path)
+back <- hr_rubric_read(path)
+identical(back$rubric_sha256, r$rubric_sha256)
+#> [1] TRUE
+
+# The same JSON as text reads alike.
+txt <- paste(readLines(path, encoding = "UTF-8"), collapse = "\n")
+identical(hr_rubric_read(txt)$rubric_sha256, r$rubric_sha256)
+#> [1] TRUE
+unlink(path)
+```

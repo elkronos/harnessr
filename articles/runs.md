@@ -172,7 +172,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-12-01T00:01:24.802Z"
+#>  $ started_utc: chr "2026-12-01T00:11:53.696Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -259,10 +259,10 @@ out the values of `api_headers`, since they can hold credentials.
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261201000125.367_e3ca24>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261201001154.271_ec6fa9>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-12-01T00:01:25.368Z
+#>   started: 2026-12-01T00:11:54.271Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```
@@ -800,7 +800,10 @@ and a cache entry keep the formats this guide has shown so far. File
 formats added after 0.7.0 share two things instead: one way of writing
 JSON, and one envelope around the content. This section gives the rules
 and a set of test vectors, so a program in another language can write
-the same bytes and check a file’s SHA-256.
+the same bytes and check a file’s SHA-256. The rubric file
+(`"harnessr-rubric"`) is the first of these formats.
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+describes it under “Rubrics”, with a test vector of its own.
 
 ### Canonical JSON
 

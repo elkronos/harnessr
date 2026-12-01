@@ -91,6 +91,8 @@ Other judges:
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md),
+[`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md),
 [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
 
 ## Examples

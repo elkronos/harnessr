@@ -733,9 +733,9 @@ chk
 #>      high     1.00 0.012116     2        0.00            0.00       NA   TRUE
 #>  escalate     1.00 0.001196     2        0.05            0.05        1   TRUE
 #>    as_of certain
-#>  2026-11    TRUE
-#>  2026-11    TRUE
-#>  2026-11    TRUE
+#>  2026-12    TRUE
+#>  2026-12    TRUE
+#>  2026-12    TRUE
 ```
 
 The first block tests the policy against each fixed effort: every other

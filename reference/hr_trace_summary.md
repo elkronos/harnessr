@@ -100,13 +100,13 @@ ans <- answer_document(gr_example(), "What was revenue?", "thorough", client = c
 #> Reading with 'map_reduce' (all|N+logN|tree) over 1 chunk(s).
 hr_trace_summary(ans$trace)
 #>                          run_id calls cached steps tokens_in tokens_out errors
-#> 1 run_20261130235533.891_189d91     1      0     4       607         10      0
+#> 1 run_20261201000527.500_73cf1f     1      0     4       607         10      0
 #>   elapsed_s embed_calls embed_tokens tokens_reasoning tokens_cached_in
 #> 1      0.03           0            0                0                0
 #>   usage_estimated request_s local_s overhead_s request_share local_share
-#> 1               1         0       0       0.02        0.0385           0
+#> 1               1         0       0       0.03        0.0342           0
 #>   overhead_share
-#> 1         0.9615
+#> 1         0.9658
 
 # What the run cost, each request priced at its own model (nothing, for a
 # mock), and what its model calls would cost at another model's prices.
@@ -116,7 +116,7 @@ hr_trace_cost(ans$trace)
 #>        model calls paid_calls paid_in paid_out usd paid_reasoning
 #> 1 mock-model     1          1     607       10   0              0
 #>   paid_cached_in priced   as_of certain
-#> 1              0   TRUE 2026-11    TRUE
+#> 1              0   TRUE 2026-12    TRUE
 hr_register_model("gpt-4o", input_usd = 2.50, output_usd = 10)
 hr_estimate_cost("gpt-4o", ans$trace$tokens_in, ans$trace$tokens_out)
 #> [1] 0.0016175

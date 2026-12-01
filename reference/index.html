@@ -677,7 +677,7 @@
       </dl></div><div class="section level2">
 
       <h3 id="judges">Judges<a class="anchor" aria-label="anchor" href="#judges"></a></h3>
-      <div class="section-desc"><p>A model that chooses between candidates or grades one against a reference, asked in both orders, validated against blind human labels before it scores, with its accuracy corrected by those labels. See <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>.</p></div>
+      <div class="section-desc"><p>A model that chooses between candidates or grades one against a reference, asked in both orders, validated against blind human labels before it scores, with its accuracy corrected by those labels. A rubric file with a SHA-256 lets people share what the judge grades. See <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -718,6 +718,20 @@
 
         </dt>
         <dd>Judge-scored accuracy corrected with human labels</dd>
+
+        <dt>
+
+          <code><a href="hr_rubric.html">hr_rubric()</a></code> <code><a href="hr_rubric.html">print(<i>&lt;hr_rubric&gt;</i>)</a></code> <code><a href="hr_rubric.html">as_json(<i>&lt;hr_rubric&gt;</i>)</a></code>
+
+        </dt>
+        <dd>A grading rubric: what a judge grades, on which scale, with a SHA-256</dd>
+
+        <dt>
+
+          <code><a href="hr_rubric_save.html">hr_rubric_save()</a></code> <code><a href="hr_rubric_save.html">hr_rubric_read()</a></code>
+
+        </dt>
+        <dd>Save a rubric as a file, and read one back</dd>
       </dl></div><div class="section level2">
 
       <h3 id="baselines">Baselines<a class="anchor" aria-label="anchor" href="#baselines"></a></h3>

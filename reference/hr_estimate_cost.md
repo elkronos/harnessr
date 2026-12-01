@@ -93,5 +93,5 @@ hr_estimate_cost("gpt-4o", input_tokens = 120000, output_tokens = 4000)
 # Where the figure's prices came from.
 hr_estimate_cost("gpt-4o", 120000, 4000, detail = TRUE)
 #>    model  usd priced   as_of certain
-#> 1 gpt-4o 0.34   TRUE 2026-11    TRUE
+#> 1 gpt-4o 0.34   TRUE 2026-12    TRUE
 ```

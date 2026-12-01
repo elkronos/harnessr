@@ -20,11 +20,11 @@ and its output is descriptive only.
 The sections follow the order of the work: a reference set and its
 splits, the arms to compare and the rule that scores them, a benchmark
 held to one spending limit, the report and how to read it, planning the
-size of a comparison before you run it, judges, baselines that use no
-model, drift, and the signals the package records about its own work.
-The statistics functions underneath come last. Measuring a screener
-against people, several reviewers and agreement between extraction
-tables belong to a review, so
+size of a comparison before you run it, judges and their rubrics,
+baselines that use no model, drift, and the signals the package records
+about its own work. The statistics functions underneath come last.
+Measuring a screener against people, several reviewers and agreement
+between extraction tables belong to a review, so
 [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
 covers them.
 [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md)
@@ -368,7 +368,7 @@ bench
 #>  arm   accuracy runs wrong failed budget_stop usd   
 #>  small 0.750    40   10    0      0           0.0013
 #>  large 1.000    40    0    0      0           0.0132
-#>   cost: $0.0145 across mock-large, mock-small, prices as of 2026-11
+#>   cost: $0.0145 across mock-large, mock-small, prices as of 2026-12
 #>   Descriptive only: accuracy is the mean over runs within each item, then over labelled items, with no interval.
 head(bench[, c("item", "arm", "run", "correct", "failure_kind", "usd", "draw_index")])
 #>    item   arm run correct failure_kind      usd draw_index
@@ -522,7 +522,7 @@ rpt
 #>  estimated       on_frontier frontier_share
 #>  100.000% (flag) yes         1.000         
 #>  100.000% (flag) yes         1.000         
-#>   prices as of 2026-11
+#>   prices as of 2026-12
 #> 
 #> Failures (all counted wrong):
 #>  arm   wrong without_parse_refusal
@@ -851,10 +851,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-11-30T23:59:29.285Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T00:09:53.628Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash 9e52d9b1a757
+#>   Margins and MDD in points; reference d453122a93af; hash bd06e264b9f8
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -1037,6 +1037,203 @@ is 0.567, and its interval, 0.505 to 0.628, holds the true share of
 `inclusion_prob` and the correction is inverse probability weighted. The
 interval is a normal approximation and runs narrow with few labels at
 small inclusion probabilities.
+
+### Rubrics
+
+A rubric passed to
+[`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md)
+as a string has no version, no author and no hash of its own, so two
+people cannot tell whether they graded with the same one.
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+makes it an object: one criterion, the grades a judge may give, the
+grades that pass, a description of each grade (its anchor) and worked
+examples. Its `rubric_sha256` is a SHA-256 over what the judge reads, so
+the same rubric has the same hash on any machine and in any language:
+
+``` r
+
+rubric <- hr_rubric("Does the response give the reference's answer?",
+                    anchors = c(pass = "States the same figure as the reference.",
+                                fail = "States another figure, or none."),
+                    examples = data.frame(input = "What was revenue in 2024?",
+                                          output = "Revenue came to 45.2 million.",
+                                          grade = "pass", why = "The figure matches."),
+                    id = "faithful-answer", version = 1, author = "A. Person")
+rubric
+#> <hr_rubric db80a095c2be> faithful-answer version 1, nominal scale, reference required
+#>   criterion: Does the response give the reference's answer?
+#>   levels: pass, fail (pass: pass)
+#>   anchors:
+#>     pass: States the same figure as the reference.
+#>     fail: States another figure, or none.
+#>   examples: 1
+#>     1. grade: pass
+#>        input: What was revenue in 2024?
+#>        output: Revenue came to 45.2 million.
+#>        why: The figure matches.
+#>   author: A. Person
+#>   validations: 0 carried, not checked here
+```
+
+The hash covers the criterion, the reference rule, the scale, the
+levels, the pass levels, the anchors and the examples. It leaves out the
+id, the version, the author, the notes and the creation time. A new
+author or version label keeps the hash, and any change to what the judge
+reads gives a new one. Spaces and line ends around the text and the
+order of the anchors do not count:
+
+``` r
+
+relabelled <- hr_rubric("Does the response give the reference's answer?\n",
+                        anchors = c(fail = "States another figure, or none.",
+                                    pass = "States the same figure as the reference."),
+                        examples = rubric$examples, author = "B. Person")
+identical(relabelled$rubric_sha256, rubric$rubric_sha256)
+#> [1] TRUE
+```
+
+A rubric judges a response against a reference answer, as grade mode
+does; every rubric file says `"reference": "required"`. On a ranked
+scale, `pass_levels` names every grade that passes, so with 4 and 5
+passing a 4 counts as a pass. List the grades best first:
+
+``` r
+
+hr_rubric("How well does the summary keep the source's findings?",
+          levels = 5:1, scale = "ordinal", pass_levels = c(5, 4))$pass_levels
+#> [1] "5" "4"
+```
+
+[`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md)
+writes the rubric as a `"harnessr-rubric"` file in the envelope
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
+describes under “Files harnessr writes”, and
+[`hr_rubric_read()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md)
+reads a file, or the same JSON as text, back:
+
+``` r
+
+path <- tempfile(fileext = ".json")
+hr_rubric_save(rubric, path)
+back <- hr_rubric_read(path)
+identical(back$rubric_sha256, rubric$rubric_sha256)
+#> [1] TRUE
+as_json(back)
+#> {
+#>   "author": "A. Person",
+#>   "created_utc": "2026-12-01T00:10:11Z",
+#>   "format": "harnessr-rubric",
+#>   "harnessr": "0.7.0.9000",
+#>   "hr_schema_version": 1,
+#>   "id": "faithful-answer",
+#>   "rubric": {
+#>     "anchors": {
+#>       "fail": "States another figure, or none.",
+#>       "pass": "States the same figure as the reference."
+#>     },
+#>     "criterion": "Does the response give the reference's answer?",
+#>     "examples": [
+#>       {
+#>         "grade": "pass",
+#>         "input": "What was revenue in 2024?",
+#>         "output": "Revenue came to 45.2 million.",
+#>         "why": "The figure matches."
+#>       }
+#>     ],
+#>     "levels": [
+#>       "pass",
+#>       "fail"
+#>     ],
+#>     "pass_levels": [
+#>       "pass"
+#>     ],
+#>     "reference": "required",
+#>     "scale": "nominal"
+#>   },
+#>   "rubric_sha256": "db80a095c2be029eec56658dea5a9e5325a30166c65d50bac9f22e6868494bf5",
+#>   "validations": [],
+#>   "version": "1"
+#> }
+#> 
+```
+
+Saving a rubric you read from a file this version of harnessr wrote
+gives the same bytes again. A file from another version comes back with
+this version in its `harnessr` field, so compare `rubric_sha256`, not
+the bytes, across versions. The reader rebuilds the rubric with the
+rules of
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+and computes `rubric_sha256` again, so an edit to the rubric block that
+kept the old hash is refused with `hr_rubric_hash_mismatch`:
+
+``` r
+
+edited <- sub("States the same figure", "States any figure",
+              as_json(rubric, pretty = FALSE), fixed = TRUE)
+tryCatch(hr_rubric_read(edited), hr_rubric_hash_mismatch = conditionMessage)
+#> [1] "The file's rubric does not match its `rubric_sha256`: it was changed or damaged, or written by a program that hashes it another way. To change a rubric, read it, build it again with hr_rubric() and save that."
+```
+
+To change a rubric you were sent, read it, build it again with
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+from its parts and your change, and save the new one. It gets a new
+hash:
+
+``` r
+
+anchors <- back$anchors
+anchors[["fail"]] <- "States another figure."
+changed <- hr_rubric(back$criterion, anchors = anchors, examples = back$examples,
+                     id = back$id, version = 2, author = back$author)
+changed$rubric_sha256 == back$rubric_sha256
+#> [1] FALSE
+```
+
+A field the format does not define is refused with `hr_bad_rubric`; put
+fields of your own under a top-level `"extra"` object, which the reader
+keeps. The name `criteria` is reserved for rubrics with more than one
+criterion and refused. `validations` carries validation records for
+sharing. Each record holds for the one judge configuration, model
+included, that it was made for, and this version keeps the records as
+read without checking them. A record never makes the rubric itself
+“validated”.
+
+A rubric someone sends you is prompt text a stranger wrote. Print it and
+read the criterion, the anchors and the examples before your judge reads
+them. Printing shows all three in full and writes control characters as
+visible escape codes, so a terminal cannot hide part of the text. For
+now,
+[`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md)
+still takes its rubric as a string.
+
+### The rubric test vector
+
+The rubric block of this rubric, written as canonical JSON, and its
+SHA-256. Before writing it,
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+trims each string, writes a missing or `NA` example field as `""`, keeps
+the levels in their order and puts the pass levels in that order. The
+hash was computed apart from harnessr, with `sha256sum` on the text and
+with Python’s
+`json.dumps(block, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`
+and `hashlib.sha256`, and the package’s tests check the same vector.
+
+``` r
+
+hr_rubric("Does the response give the reference's answer?",
+          anchors = c(fail = "States another figure, or none.",
+                      pass = "States the same figure as the reference."),
+          examples = data.frame(input = "What was revenue in 2024?",
+                                output = "Revenue came to 45.2 million.",
+                                grade = "pass", why = NA))
+```
+
+``` json
+{"anchors":{"fail":"States another figure, or none.","pass":"States the same figure as the reference."},"criterion":"Does the response give the reference's answer?","examples":[{"grade":"pass","input":"What was revenue in 2024?","output":"Revenue came to 45.2 million.","why":""}],"levels":["pass","fail"],"pass_levels":["pass"],"reference":"required","scale":"nominal"}
+```
+
+SHA-256:
+`20817ad5f397b96432f5adb271cadf23c85d3889d223c95af3e8f2ed1b2c7d91`
 
 ## Checks that run a program
 

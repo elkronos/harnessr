@@ -71,7 +71,7 @@ hr_trace_cost(ans$trace)
 #>        model calls paid_calls paid_in paid_out usd paid_reasoning
 #> 1 mock-model     1          1     607       13   0              0
 #>   paid_cached_in priced   as_of certain
-#> 1              0   TRUE 2026-11    TRUE
+#> 1              0   TRUE 2026-12    TRUE
 
 # Priced by the model each step records: a mock's own model, at no cost.
 # A cached re-run costs nothing for a different reason: paid_calls falls

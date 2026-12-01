@@ -124,12 +124,12 @@ m <- hr_models()
 m[m$id %in% c("gpt-4o", "gpt-4o-mini"),
   c("id", "context_window", "input_usd_per_1m", "output_usd_per_1m", "as_of")]
 #>            id context_window input_usd_per_1m output_usd_per_1m   as_of
-#> 7      gpt-4o         128000             2.50              10.0 2026-11
-#> 8 gpt-4o-mini         128000             0.15               0.6 2026-11
+#> 7      gpt-4o         128000             2.50              10.0 2026-12
+#> 8 gpt-4o-mini         128000             0.15               0.6 2026-12
 
 # A malformed file names the row and column, and registers nothing.
 writeLines(c("id,input_usd,output_usd", "gpt-4o,two,10"), prices)
 tryCatch(hr_load_models(prices), hr_bad_models_file = conditionMessage)
-#> [1] "Models file '/tmp/RtmpoQuBNr/file1c073ede6aa9.csv', row 1, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
+#> [1] "Models file '/tmp/RtmpjqRYhY/file1c12360f4198.csv', row 1, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
 unlink(prices)
 ```

@@ -281,7 +281,8 @@ and
 
 A model that chooses between candidates or grades one against a
 reference, asked in both orders, validated against blind human labels
-before it scores, with its accuracy corrected by those labels. See
+before it scores, with its accuracy corrected by those labels. A rubric
+file with a SHA-256 lets people share what the judge grades. See
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md).
 
 - [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md)
@@ -298,6 +299,14 @@ before it scores, with its accuracy corrected by those labels. See
   : Score benchmark runs with a validated judge
 - [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
   : Judge-scored accuracy corrected with human labels
+- [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+  [`print(`*`<hr_rubric>`*`)`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+  [`as_json(`*`<hr_rubric>`*`)`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+  : A grading rubric: what a judge grades, on which scale, with a
+  SHA-256
+- [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md)
+  [`hr_rubric_read()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md)
+  : Save a rubric as a file, and read one back
 
 ### Baselines
 

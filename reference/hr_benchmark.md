@@ -333,7 +333,7 @@ bench
 #> <hr_bench> 1 arm(s) x 4 item(s) in 2 cluster(s) x 5 run(s); split test; scorer exact_normalised
 #>  arm accuracy runs wrong failed budget_stop usd   
 #>  ask 0.750    20   5     0      0           0.0000
-#>   cost: $0.0000 across mock-model, prices as of 2026-11
+#>   cost: $0.0000 across mock-model, prices as of 2026-12
 #>   Descriptive only: accuracy is the mean over runs within each item, then over labelled items, with no interval.
 head(bench[, c("item", "run", "correct", "failure_kind", "draw_index")])
 #>   item run correct failure_kind draw_index
