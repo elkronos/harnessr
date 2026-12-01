@@ -1300,11 +1300,11 @@ Labels people write on `gr_label_sheet()` sheets become scores too. Give
 `reviewers` the raters' ids in place of a count: each rater gets
 `<name>_<id>.csv`, and the `reviewer` column holds the id. Use codes such as
 `r01` rather than names; an id becomes part of a file name, so it may hold
-only letters, digits, `.`, `_` and `-`. A judge sheet written with `rubric`
-takes its verdicts from the rubric's levels and puts the criterion, the
-anchors and the worked examples in the instructions file. Every row carries
-`rubric_id` and `rubric_sha256`, so a sheet says which rubric it was
-labelled under:
+only ASCII letters (a to z, A to Z), digits, `.`, `_` and `-`. A judge
+sheet written with `rubric` takes its verdicts from the rubric's levels and
+puts the criterion, the anchors and the worked examples in the instructions
+file. Every row carries `rubric_id` and `rubric_sha256`, so a sheet says
+which rubric it was labelled under:
 
 ```{r}
 answers <- data.frame(item_id = c("q1", "q2", "q3"),

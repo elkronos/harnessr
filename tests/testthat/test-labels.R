@@ -800,3 +800,13 @@ test_that("gr_labels_scores() picks a scale and a column for each kind", {
   expect_error(gr_labels_scores(lab, decision = "nope"), class = "gr_bad_setting")
   expect_error(gr_labels_scores(lab, decision = "item_id"), class = "gr_bad_setting")
 })
+
+test_that("a reviewer id with a letter outside ASCII is refused, and the error says ASCII", {
+  items <- labels_qa_items()
+  for (bad in list("é", c("Ä", "ä"), "José", "rø01")) {
+    err <- tryCatch(gr_label_sheet("qa", items, reviewers = bad),
+                    gr_bad_setting = function(e) e)
+    expect_s3_class(err, "gr_bad_setting")
+    expect_match(conditionMessage(err), "ASCII letters (a to z, A to Z)", fixed = TRUE)
+  }
+})

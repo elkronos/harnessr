@@ -136,8 +136,9 @@
 #' `c("r01", "r02")`. Each gets `<name>_<id>.csv`, and the `reviewer` column
 #' holds the id, so the labels read back say who gave them; this holds for
 #' a single id too. An id becomes part of a file name, so it may hold only
-#' letters, digits, `.`, `_` and `-`, must start with a letter or digit, and
-#' must differ from the others in more than case. An id is personal data
+#' ASCII letters (a to z, A to Z), digits, `.`, `_` and `-`, must start with
+#' a letter or digit, and must differ from the others in more than case. An
+#' accented letter is refused. An id is personal data
 #' when it names a person: use a code, and keep the list of who is who
 #' elsewhere.
 #'
@@ -803,7 +804,7 @@ label_spec <- function(kind, fields, blind, need_fields = TRUE) {
   spec
 }
 
-#' Reviewer ids checked for use in a file name: each one letters, digits,
+#' Reviewer ids checked for use in a file name: each one ASCII letters, digits,
 #' `.`, `_` or `-`, starting with a letter or digit, and no two the same,
 #' ignoring case (as Windows and macOS file names do). So no id can hold a
 #' path separator, be empty or name another reviewer's file.
@@ -816,9 +817,10 @@ label_reviewer_ids <- function(ids) {
   ids <- unname(ids)
   bad <- ids[!grepl("^[A-Za-z0-9][A-Za-z0-9._-]*$", ids)]
   if (length(bad)) {
-    gr_abort(sprintf(paste("Reviewer id '%s' cannot be part of a file name. Use letters, digits,",
-                           "'.', '_' or '-', starting with a letter or digit, and no spaces or",
-                           "path separators."), bad[1]), class = "gr_bad_setting")
+    gr_abort(sprintf(paste("Reviewer id '%s' cannot be part of a file name. Use ASCII letters",
+                           "(a to z, A to Z), digits, '.', '_' or '-', starting with a letter or",
+                           "digit, and no spaces or path separators."), bad[1]),
+             class = "gr_bad_setting")
   }
   twice <- anyDuplicated(tolower(ids))
   if (twice) {

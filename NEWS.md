@@ -522,8 +522,8 @@
 * **`gr_label_sheet(reviewers = )` takes the raters' ids.** With
   `reviewers = c("r01", "r02")` each rater gets `<name>_<id>.csv`, and the
   `reviewer` column holds the id, so labels read back say who gave them.
-  An id may hold letters, digits, `.`, `_` and `-` and must start with a
-  letter or digit; an empty id, a path separator or two ids that differ
+  An id may hold ASCII letters (a to z, A to Z), digits, `.`, `_` and `-`
+  and must start with a letter or digit; an accented letter, an empty id, a path separator or two ids that differ
   only in case are refused with class `gr_bad_setting`. A number of
   reviewers writes the same files as before, byte for byte. A character
   vector is now always read as ids, so `reviewers = "2"` gives one sheet

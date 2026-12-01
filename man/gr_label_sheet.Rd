@@ -140,8 +140,9 @@ reads them together.
 \code{c("r01", "r02")}. Each gets \verb{<name>_<id>.csv}, and the \code{reviewer} column
 holds the id, so the labels read back say who gave them; this holds for
 a single id too. An id becomes part of a file name, so it may hold only
-letters, digits, \code{.}, \verb{_} and \code{-}, must start with a letter or digit, and
-must differ from the others in more than case. An id is personal data
+ASCII letters (a to z, A to Z), digits, \code{.}, \verb{_} and \code{-}, must start with
+a letter or digit, and must differ from the others in more than case. An
+accented letter is refused. An id is personal data
 when it names a person: use a code, and keep the list of who is who
 elsewhere.
 }
