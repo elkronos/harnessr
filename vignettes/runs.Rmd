@@ -776,8 +776,9 @@ with `format` `"harnessr-judge-validation"` and `hr_schema_version` 1, and
   `ceiling_raters` (an array) and `human_kappa` or `human_alpha`
   (`estimate`, `lower`, `upper`): only when the validation had a human
   ceiling.
-- `labels_imported_utc`: only when the labels came from imported scores.
 - `registration_sha256`: only when the validation named a registration.
+- `labels_imported_utc`: only when the validation named a registration and
+  the labels came from imported scores.
 - `record_sha256`: the SHA-256 of the whole object without `record_sha256`
   and `harnessr`.
 

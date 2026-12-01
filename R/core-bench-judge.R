@@ -820,7 +820,11 @@ print.hr_judgement <- function(x, ...) {
 #' @param registration Optional. The [hr_judge_registration()] made before
 #'   the labelling. Its `record_sha256` is stored in the record as
 #'   `registration_sha256`, so [hr_judge_admit()] can tell whether it is
-#'   given the registration the record was made under.
+#'   given the registration the record was made under. When `labels`
+#'   carries the import time of its scores, as [hr_scores_judge_labels()]
+#'   gives it, the record keeps it too, as `labels_imported_utc`, so
+#'   admission can tell whether the registration came first. Without
+#'   `registration` the record keeps no import time.
 #' @param validation An `hr_judge_validation`.
 #' @param x An `hr_judge_validation`.
 #' @param ... Ignored.
@@ -839,9 +843,10 @@ print.hr_judgement <- function(x, ...) {
 #'   data frames: `estimate`, `lower`, `upper` and `n`), with `ceiling`
 #'   `ceiling_design`, `n_ceiling`, `ceiling_raters` and `human_kappa` or
 #'   `human_alpha` (one-row data frames: `estimate`, `lower` and `upper`),
+#'   `registration_sha256` with `registration`, and with it
 #'   `labels_imported_utc` when `labels` carries an `imported_utc` attribute
-#'   (as [hr_scores_judge_labels()] gives it, from the scores),
-#'   `registration_sha256` with `registration`, `origin` (`"session"`) and
+#'   (as [hr_scores_judge_labels()] gives it, from the scores), `origin`
+#'   (`"session"`) and
 #'   `hash`. `hash` covers the fields from `config_hash` to
 #'   `validated_at`, as it did before the fields after `validated_at` were
 #'   added. `hr_judge_valid()` returns `TRUE` or `FALSE`.
@@ -898,11 +903,16 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   rec <- c(rec, validation_weighted(inclusion_prob, stats, B = B, conf = conf, seed = seed),
            validation_ceiling(ceiling, stats$positive, judge_config, B = B, conf = conf,
                               seed = seed))
-  imported <- attr(labels, "imported_utc", exact = TRUE)
-  if (is.character(imported) && length(imported) == 1L && !is.na(imported)) {
-    rec$labels_imported_utc <- imported
+  # The import time is kept only under a registration, the one case
+  # admission compares it with, so a default record stays the one made
+  # before the field existed.
+  if (!is.null(registration)) {
+    imported <- attr(labels, "imported_utc", exact = TRUE)
+    if (is.character(imported) && length(imported) == 1L && !is.na(imported)) {
+      rec$labels_imported_utc <- imported
+    }
+    rec$registration_sha256 <- registration$record_sha256
   }
-  if (!is.null(registration)) rec$registration_sha256 <- registration$record_sha256
   rec$origin <- "session"
   rec$hash <- validation_hash(rec)
   structure(rec, class = "hr_judge_validation")

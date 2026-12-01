@@ -336,8 +336,10 @@ print.hr_judge_registration <- function(x, ...) {
 #' with the record at hand. So is a registration made after the scores were
 #' imported (the record's `labels_imported_utc`) or after the record was made
 #' (`validated_at`), and one other than the registration the record was made
-#' under (`registration_sha256`). The label shows order; it cannot stop a
-#' user who registers after looking.
+#' under (`registration_sha256`). The record keeps the import time only when
+#' [hr_judge_validate()] was given the registration; a registration given
+#' only here is compared with `validated_at` alone. The label shows order;
+#' it cannot stop a user who registers after looking.
 #'
 #' @param validation An `hr_judge_validation`, made in the session or read
 #'   from a file.
@@ -494,7 +496,11 @@ admit_timing <- function(validation, registration) {
     return(post(sprintf("the registration was made at %s, after the record (%s)", made,
                         validated)))
   }
-  reason <- if (is.null(imported)) {
+  reason <- if (is.null(imported) && is.null(stored)) {
+    sprintf(paste("the registration was made at %s, before the record (%s); the record was",
+                  "made without a registration and keeps no import time for its scores, so",
+                  "its order against labelling is not shown"), made, validated)
+  } else if (is.null(imported)) {
     sprintf(paste("the registration was made at %s, before the record (%s); the record has",
                   "no import time for its scores, so its order against labelling is not",
                   "shown"), made, validated)

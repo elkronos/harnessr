@@ -639,11 +639,12 @@
   ceiling and shows its interval width. `registration` stores its
   `record_sha256` as `registration_sha256`. These fields stay out of
   `hash`; the file's `record_sha256` covers them.
-* **A record keeps the import time of its scores.**
-  `hr_scores_judge_labels()` passes the scores' `imported_utc` on as an
-  attribute, and `hr_judge_validate()` stores it as
-  `labels_imported_utc`, which admission compares with the registration's
-  `created_utc`.
+* **A record made under a registration keeps the import time of its
+  scores.** `hr_scores_judge_labels()` passes the scores' `imported_utc` on
+  as an attribute. Given a `registration`, `hr_judge_validate()` stores it
+  as `labels_imported_utc`, which admission compares with the
+  registration's `created_utc`. Without one the record keeps no import
+  time, so a default record is unchanged.
 * **Validation stays binary.** A judge on an ordinal rubric is validated
   on the collapse to its pass levels, and the print says so.
 * **Judge registrations and admissions are held-out kinds for the run

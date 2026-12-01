@@ -57,7 +57,8 @@ array), \code{labels_sha256} and, when given, \code{task}. A missing value is
 those arguments add, each as an object or a value, and only then:
 \code{sensitivity_weighted} and \code{specificity_weighted}; \code{ceiling_design},
 \code{n_ceiling}, \code{ceiling_raters} (an array) and \code{human_kappa} or
-\code{human_alpha}; \code{labels_imported_utc}; \code{registration_sha256}.
+\code{human_alpha}; \code{registration_sha256}, with \code{labels_imported_utc} when the
+labels carried an import time.
 
 \code{record_sha256} is the SHA-256 of the canonical JSON of the whole object
 without \code{record_sha256} and \code{harnessr}. The reader computes it again and

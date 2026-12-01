@@ -547,3 +547,36 @@ test_that("a registration in the second the scores were imported is not called l
   v2 <- hr_judge_validate(ja_config(), lab, B = 200, seed = 7, registration = late)
   expect_identical(hr_judge_admit(v2, late)$timing, "post hoc")
 })
+
+test_that("labels from scores give the default record main made, with no import time", {
+  ja_fixed_time()
+  # 120 items each graded once; the judge agrees on the first 60 only.
+  ids <- c(sprintf("d%02d", 1:60), sprintf("e%02d", 1:60))
+  judged <- data.frame(item_id = ids,
+                       judge = c(rep(c("pass", "fail"), 30), rep(c("fail", "pass"), 30)))
+  people <- hr_scores(data.frame(item_id = ids, rater_id = "a",
+                                 value = rep(c("pass", "fail"), 60)))
+  pairs <- suppressMessages(hr_scores_judge_labels(people, judged, judge_config = ja_config()))
+  expect_false(is.null(attr(pairs, "imported_utc")))
+  plain <- pairs
+  attr(plain, "imported_utc") <- NULL
+  v <- hr_judge_validate(ja_config(), pairs, B = 50, seed = 1)
+  expect_identical(names(v), ja_main_fields)
+  expect_null(v$labels_imported_utc)
+  expect_identical(v, hr_judge_validate(ja_config(), plain, B = 50, seed = 1))
+  expect_identical(jsonlite::parse_json(unclass(as_json(v, pretty = FALSE)))$record_sha256,
+                   validation_record_sha256(hr_judge_validate(ja_config(), plain, B = 50,
+                                                              seed = 1)))
+  expect_false(any(grepl("labels imported", capture.output(print(v)), fixed = TRUE)))
+  # Given only to admission, a registration cannot be ordered against the import.
+  ja_fixed_time("2026-01-01T00:00:00.000Z")
+  reg <- hr_judge_registration(0.5, 0.5)
+  a <- hr_judge_admit(v, reg)
+  expect_identical(a$timing, "registered")
+  expect_match(a$timing_reason, "made without a registration and keeps no import time",
+               fixed = TRUE)
+  # Under a registration the record keeps it.
+  ja_fixed_time()
+  vr <- hr_judge_validate(ja_config(), pairs, B = 50, seed = 1, registration = reg)
+  expect_identical(vr$labels_imported_utc, attr(pairs, "imported_utc"))
+})

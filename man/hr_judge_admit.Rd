@@ -83,8 +83,10 @@ Thresholds given in \code{...} are labelled post hoc, since they were chosen
 with the record at hand. So is a registration made after the scores were
 imported (the record's \code{labels_imported_utc}) or after the record was made
 (\code{validated_at}), and one other than the registration the record was made
-under (\code{registration_sha256}). The label shows order; it cannot stop a
-user who registers after looking.
+under (\code{registration_sha256}). The record keeps the import time only when
+\code{\link[=hr_judge_validate]{hr_judge_validate()}} was given the registration; a registration given
+only here is compared with \code{validated_at} alone. The label shows order;
+it cannot stop a user who registers after looking.
 }
 \section{Errors}{
 

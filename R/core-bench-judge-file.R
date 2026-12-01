@@ -84,7 +84,8 @@
 #' those arguments add, each as an object or a value, and only then:
 #' `sensitivity_weighted` and `specificity_weighted`; `ceiling_design`,
 #' `n_ceiling`, `ceiling_raters` (an array) and `human_kappa` or
-#' `human_alpha`; `labels_imported_utc`; `registration_sha256`.
+#' `human_alpha`; `registration_sha256`, with `labels_imported_utc` when the
+#' labels carried an import time.
 #'
 #' `record_sha256` is the SHA-256 of the canonical JSON of the whole object
 #' without `record_sha256` and `harnessr`. The reader computes it again and
