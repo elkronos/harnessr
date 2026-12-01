@@ -120,7 +120,9 @@
 #' column that is also named in another argument or in the output, and
 #' `duplicates = "last"` without `completed` are refused with class
 #' `gr_bad_setting`.
-#' @seealso [hr_scores_read()], [hr_rubric()]
+#' @seealso [hr_scores_read()], [hr_rubric()], and the views built from the
+#'   table: [hr_scores_coders()], [hr_scores_consensus()],
+#'   [hr_scores_agreement()], [hr_scores_judge_labels()]
 #' @family judges
 #' @export
 #' @examples
