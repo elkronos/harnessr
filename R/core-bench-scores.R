@@ -181,7 +181,8 @@ hr_scores <- function(data, item = "item_id", rater = "rater_id", value = "value
 #' A file that does not exist is refused with class `gr_bad_setting`. These
 #' are refused with class `hr_bad_scores`: a file that is empty or not UTF-8
 #' text, a row with more or fewer cells than the header (each such row is
-#' listed), a quote left open, and scores that break a rule of
+#' listed), a quote left open, a quote mark that neither opens nor closes a
+#' cell (each such row is listed), and scores that break a rule of
 #' [hr_scores()].
 #' @seealso [hr_scores()]
 #' @family judges
@@ -232,6 +233,23 @@ hr_scores_read <- function(path, ...) {
   # cell. In CSV every quote mark is one of a pair, so their count is even.
   if (sum(body == as.raw(0x22)) %% 2L) {
     scores_file_refuse("A quote mark is left open, so the cells after it cannot be told apart.")
+  }
+  # read.csv() takes a quote mark anywhere in a cell as the start of a
+  # quoted part, so `x"y,z"` reads as the one cell `xy,z`. In CSV a quote
+  # mark opens a cell, closes it, or sits doubled inside a quoted cell. Each
+  # quoted cell that follows those rules becomes one letter; any quote mark
+  # left is out of place. Quoted line ends are gone too, so each line left
+  # is one row, with the header as row 1.
+  unquoted <- gsub("(^|[,\n])\"[^\"]*+(?:\"\"[^\"]*+)*+\"(?=[,\r\n]|$)", "\\1Q",
+                   rawToChar(body), perl = TRUE, useBytes = TRUE)
+  stray <- which(grepl("\"", strsplit(unquoted, "\n", fixed = TRUE)[[1]], fixed = TRUE))
+  if (length(stray)) {
+    p <- data.frame(row = stray, item = NA_character_, rater = NA_character_,
+                    value = NA_character_,
+                    reason = paste("A quote mark is inside a cell. Put the whole cell in quotes",
+                                   "and write each quote mark in it twice."),
+                    stringsAsFactors = FALSE)
+    scores_abort(p, dropped = scores_counts(character(0)))
   }
   # read.csv() wraps a row with more cells than the first rows onto a new
   # row, and takes the first column as row names when the header is one

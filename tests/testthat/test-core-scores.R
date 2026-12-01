@@ -398,3 +398,24 @@ test_that("with rater_key, source_sha256 of a data frame cannot confirm a guesse
   # Without a key the hash is over the columns as given.
   expect_identical(attr(hr_scores(d), "source_sha256"), guess("ana.secret@example.org"))
 })
+
+test_that("a quote mark inside a cell is refused, not read as the start of a quoted part", {
+  f <- withr::local_tempfile(fileext = ".csv")
+  # read.csv() alone reads `x"y,z"` as the one cell `xy,z`.
+  writeBin(charToRaw("item_id,rater_id,value\na,r,x\"y,z\"\nb,r,ok\nc,r,\"u\"v\n"), f)
+  e <- tryCatch(hr_scores_read(f), hr_bad_scores = function(e) e)
+  expect_s3_class(e, "hr_bad_scores")
+  expect_identical(e$problems$row, c(2L, 4L))
+  expect_match(e$problems$reason, "A quote mark is inside a cell", fixed = TRUE)
+  # Quoted cells that follow the rules still read: a comma, a doubled quote
+  # mark, a line end, an empty quoted cell, and CRLF line ends.
+  writeBin(charToRaw(paste0("item_id,rater_id,value,note\r\n",
+                            "\"a,1\",r,\"say \"\"hi\"\"\",\"two\nlines\"\r\n",
+                            "b,\"r\",ok,\"\"\r\n",
+                            "c,r,\"x\"\"y\",\r\n")), f)
+  s <- hr_scores_read(f, keep = "note")
+  expect_identical(s$item_id, c("a,1", "b", "c"))
+  expect_identical(s$value, c("say \"hi\"", "ok", "x\"y"))
+  expect_identical(s$note, c("two\nlines", NA, NA))
+  expect_identical(s$row, 2:4)
+})
