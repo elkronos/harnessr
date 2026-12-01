@@ -622,8 +622,10 @@ The file holds no JavaScript, images or remote resources. Key-shaped strings
 are masked in every report, whatever `hr_options("mask_secrets")` says.
 
 By default the report leaves out every prompt, reply and event detail, the
-actor names and the paths the run was configured with, so you can hand it on
-as you would the counts. With `text = "collapsed"` each prompt and reply sits
+actor names, and the paths and addresses the run was configured with. Errors
+and refusal reasons are kept as recorded, with those names, paths and
+addresses replaced, and a provider's error body can quote the request: read
+the errors before you hand the file on. With `text = "collapsed"` each prompt and reply sits
 in a closed disclosure, and the file then holds all of them; share it as you
 would the prompts. The function returns the path and opens nothing; open the
 file with `utils::browseURL(report)`.

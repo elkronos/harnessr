@@ -322,7 +322,8 @@ report_header <- function(rp) {
     "Masking" = sprintf("masked when saved: %s; masked in this report: %d", at_save,
                         rp$masked_here),
     "Text" = if (identical(rp$text, "none")) {
-      "left out: prompts, replies, event detail, actor names and paths"
+      paste0("left out: prompts, replies, event detail, actor names and paths; ",
+             "errors are shown as recorded")
     } else {
       "collapsed: every prompt and reply is in a closed disclosure"
     })

@@ -489,8 +489,10 @@
   page reflows on a narrow screen. Key-shaped strings are masked in every
   report, whatever `hr_options("mask_secrets")` says, before the text is
   escaped. `text = "none"`, the default, leaves out prompts, replies, event
-  detail, actor names and the configured paths and addresses; `text =
-  "collapsed"` adds each prompt and reply in a closed disclosure. It
+  detail, actor names and the configured paths and addresses. It keeps
+  errors and refusal reasons as recorded, with those names, paths and
+  addresses replaced; a provider's error body can quote the request.
+  `text = "collapsed"` adds each prompt and reply in a closed disclosure. It
   returns the path and never opens a browser. Several traces and the
   `conversation` argument raise `hr_report_unsupported` for now. See "A
   report of a run" in `vignette("core")`.
