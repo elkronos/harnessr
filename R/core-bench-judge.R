@@ -705,10 +705,18 @@ print.hr_judgement <- function(x, ...) {
 #' origin, its task, the start of its `labels_sha256` and the start of the
 #' `record_sha256` its file has, or would have once saved.
 #'
+#' Validation is binary. A judge built from an ordinal [hr_rubric()] is
+#' validated on the collapse of its levels to positive (the rubric's
+#' `pass_levels`) and negative (every other level): the record's `positive`
+#' and `config$pass_levels` name the positive levels, and the print says
+#' the scale was collapsed. Agreement on the full ordinal scale is not
+#' measured.
+#'
 #' Whether the agreement is good enough for a given use is a decision to
-#' register before labelling, for example lower bounds on kappa, sensitivity
-#' and specificity and a swap-inconsistency rate of at most 10%. This
-#' function measures; it does not admit.
+#' register before labelling with [hr_judge_registration()], for example
+#' lower bounds on sensitivity and specificity and a swap-inconsistency rate
+#' of at most 10%. This function measures; [hr_judge_admit()] reads the
+#' record against the registration and says whether the judge is admitted.
 #'
 #' @section Label table:
 #' `labels_sha256` is the SHA-256 of the label table as canonical JSON (see
@@ -1287,6 +1295,12 @@ print.hr_judge_validation <- function(x, ...) {
   }
   cat(sprintf("  items: %d labelled (%d positive, %d negative), %d unresolved, %d dropped\n",
               x$n, x$n_pos, x$n_neg, x$n_unresolved, x$n_dropped))
+  pl <- x$config[["pass_levels", exact = TRUE]]
+  if (!is.null(pl)) {
+    cat(sprintf(paste("  scale: binary collapse of the rubric's levels; positive = %s (its",
+                      "pass levels), every other level negative\n"),
+                paste(vapply(as.character(unlist(pl)), one_line, character(1)), collapse = ", ")))
+  }
   cat(sprintf("  kappa:       %s\n", f(x$kappa)))
   cat(sprintf("  sensitivity: %s, n = %d, half-width %.3f\n", f(x$sensitivity),
               x$sensitivity$n, x$sens_halfwidth))

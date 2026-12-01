@@ -511,3 +511,22 @@ test_that("registrations and admissions round trip on the held-out side of a sto
   expect_error(write(data.frame(x = 1), "heldout"), class = "hr_store_unknown_kind")
   expect_error(read(kept$text, "judge_registration", "elsewhere"), class = "gr_bad_setting")
 })
+
+test_that("an ordinal rubric validates on the collapse to its pass levels, and says so", {
+  r <- hr_rubric("How well?", levels = 5:1, scale = "ordinal", pass_levels = c(5, 4))
+  c5 <- hr_judge_config("mock-model", r, mode = "grade")
+  h <- rep(c("5", "4", "3", "2", "1"), each = 25)
+  j <- h
+  j[c(1, 30, 60, 100)] <- "3"
+  v5 <- hr_judge_validate(c5, data.frame(judge = j, human = h), B = 0)
+  expect_identical(v5$positive, c("5", "4"))
+  expect_identical(v5$config$pass_levels, c("5", "4"))
+  out <- capture.output(print(v5))
+  expect_true(any(grepl("scale: binary collapse of the rubric's levels; positive = 5, 4", out,
+                        fixed = TRUE)))
+  expect_false(any(grepl("binary collapse", capture.output(print(ja_validation_quick())),
+                         fixed = TRUE)))
+  # Read back from a file, the record still says so.
+  back <- hr_judge_validation_read(unclass(as_json(v5, pretty = FALSE)))
+  expect_true(any(grepl("binary collapse", capture.output(print(back)), fixed = TRUE)))
+})

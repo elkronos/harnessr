@@ -164,10 +164,18 @@ the configuration's hash in the same way. Printing a record shows its
 origin, its task, the start of its \code{labels_sha256} and the start of the
 \code{record_sha256} its file has, or would have once saved.
 
+Validation is binary. A judge built from an ordinal \code{\link[=hr_rubric]{hr_rubric()}} is
+validated on the collapse of its levels to positive (the rubric's
+\code{pass_levels}) and negative (every other level): the record's \code{positive}
+and \code{config$pass_levels} name the positive levels, and the print says
+the scale was collapsed. Agreement on the full ordinal scale is not
+measured.
+
 Whether the agreement is good enough for a given use is a decision to
-register before labelling, for example lower bounds on kappa, sensitivity
-and specificity and a swap-inconsistency rate of at most 10\%. This
-function measures; it does not admit.
+register before labelling with \code{\link[=hr_judge_registration]{hr_judge_registration()}}, for example
+lower bounds on sensitivity and specificity and a swap-inconsistency rate
+of at most 10\%. This function measures; \code{\link[=hr_judge_admit]{hr_judge_admit()}} reads the
+record against the registration and says whether the judge is admitted.
 }
 \section{Label table}{
 
