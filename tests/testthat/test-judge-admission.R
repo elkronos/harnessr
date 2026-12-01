@@ -46,3 +46,63 @@ test_that("a default record keeps the fields, hash and record_sha256 it had on m
   expect_identical(jsonlite::parse_json(unclass(as_json(v5, pretty = FALSE)))$record_sha256,
                    "b6828f9d5eda25f03c4c4317cbc19edc29a73b0e9a0106dc7f42f611a95331dc")
 })
+
+test_that("constant inclusion probabilities give the record made without them", {
+  ja_fixed_time()
+  cfg <- ja_config()
+  v <- hr_judge_validate(cfg, ja_labels(), B = 200, seed = 7)
+  expect_identical(hr_judge_validate(cfg, ja_labels(), B = 200, seed = 7,
+                                     inclusion_prob = rep(0.25, 120)), v)
+  expect_identical(hr_judge_validate(cfg, ja_labels(), B = 200, seed = 7,
+                                     inclusion_prob = rep(1, 120)), v)
+})
+
+test_that("varying inclusion probabilities add labelled design-weighted rates", {
+  ja_fixed_time()
+  cfg <- ja_config()
+  lab <- ja_labels()
+  # The first 30 positives and the first 30 negatives were drawn at 0.2, the
+  # rest at 0.8.
+  pi <- rep(rep(c(0.2, 0.8), each = 30), 2)
+  v0 <- hr_judge_validate(cfg, lab, B = 200, seed = 7)
+  v <- hr_judge_validate(cfg, lab, B = 200, seed = 7, inclusion_prob = pi)
+  w <- 1 / pi
+  hit <- lab$judge & lab$human
+  cr <- !lab$judge & !lab$human
+  expect_equal(v$sensitivity_weighted$estimate, sum(w * hit) / sum(w * lab$human))
+  expect_equal(v$specificity_weighted$estimate, sum(w * cr) / sum(w * !lab$human))
+  expect_identical(v$sensitivity_weighted$n, 60L)
+  expect_true(v$sensitivity_weighted$lower <= v$sensitivity_weighted$estimate)
+  expect_true(v$specificity_weighted$upper >= v$specificity_weighted$estimate)
+  # The weighted rates differ from the plain ones here, which stay as they were.
+  expect_false(isTRUE(all.equal(v$sensitivity_weighted$estimate, v$sensitivity$estimate)))
+  expect_identical(v$sensitivity, v0$sensitivity)
+  expect_identical(v$hash, v0$hash)
+  out <- capture.output(print(v))
+  expect_true(any(grepl("design-weighted (inclusion probabilities vary", out, fixed = TRUE)))
+  expect_true(any(grepl("sensitivity, weighted ratio:", out, fixed = TRUE)))
+  expect_false(any(grepl("weighted", capture.output(print(v0)), fixed = TRUE)))
+  # The file keeps them, and its record_sha256 covers them.
+  path <- withr::local_tempfile(fileext = ".json")
+  hr_judge_validation_save(v, path)
+  back <- hr_judge_validation_read(path)
+  expect_equal(back$sensitivity_weighted, v$sensitivity_weighted)
+  expect_equal(back$specificity_weighted, v$specificity_weighted)
+  expect_false(identical(back$record_sha256, hr_judge_validation_read(
+    unclass(as_json(v0, pretty = FALSE)))$record_sha256))
+  expect_true(hr_judge_valid(back, cfg))
+})
+
+test_that("NA inclusion probabilities, as a triage sample has, are refused", {
+  cfg <- ja_config()
+  pi <- rep(0.5, 120)
+  pi[c(3, 90)] <- NA
+  expect_error(hr_judge_validate(cfg, ja_labels(), B = 0, inclusion_prob = pi),
+               class = "hr_judge_triage_sample")
+  expect_error(hr_judge_validate(cfg, ja_labels(), B = 0, inclusion_prob = rep(0.5, 10)),
+               class = "gr_bad_setting")
+  expect_error(hr_judge_validate(cfg, ja_labels(), B = 0, inclusion_prob = rep(0, 120)),
+               class = "gr_bad_setting")
+  expect_error(hr_judge_validate(cfg, ja_labels(), B = 0, inclusion_prob = rep("a", 120)),
+               class = "gr_bad_setting")
+})

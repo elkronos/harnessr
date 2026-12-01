@@ -15,7 +15,8 @@ hr_judge_validate(
   B = 2000,
   conf = 0.95,
   seed = 1,
-  task = NULL
+  task = NULL,
+  inclusion_prob = NULL
 )
 
 hr_judge_valid(validation, judge_config)
@@ -68,6 +69,10 @@ column holds grades too, so integer grades read back with
 stored in the record and printed. \code{\link[=hr_judge_valid]{hr_judge_valid()}} does not compare
 it with anything: a record made on one task is accepted on another.}
 
+\item{inclusion_prob}{Optional. The inclusion probability of each row of
+\code{labels}, in (0, 1], as \code{\link[=hr_review_sample]{hr_review_sample()}} draws them. See "Weighted
+samples".}
+
 \item{validation}{An \code{hr_judge_validation}.}
 
 \item{x}{An \code{hr_judge_validation}.}
@@ -85,8 +90,10 @@ parts), \code{n} (items with a human label), \code{n_pos}, \code{n_neg}, \code{n
 object), \code{conf}, \code{validated_at} (UTC), \code{B}, \code{seed}, \code{n_pos_min},
 \code{n_neg_min}, \code{positive} (the value or values counted as positive, after
 the default is resolved), \code{labels_sha256} (the SHA-256 of the label
-table, see "Label table"), \code{task} when given, \code{origin} (\code{"session"})
-and \code{hash}. \code{hash} covers the fields from \code{config_hash} to
+table, see "Label table"), \code{task} when given, \code{sensitivity_weighted}
+and \code{specificity_weighted} when the inclusion probabilities vary (one-row
+data frames: \code{estimate}, \code{lower}, \code{upper} and \code{n}), \code{origin}
+(\code{"session"}) and \code{hash}. \code{hash} covers the fields from \code{config_hash} to
 \code{validated_at}, as it did before the fields after \code{validated_at} were
 added. \code{hr_judge_valid()} returns \code{TRUE} or \code{FALSE}.
 }
@@ -156,6 +163,26 @@ without a human label included. Other columns are left out. A factor is
 written as its text, so \code{TRUE} and \code{"TRUE"} are different values but a
 factor and a character column with the same text are not.
 \code{\link[=hr_judge_validation_check]{hr_judge_validation_check()}} compares it with a table you are given.
+}
+
+\section{Weighted samples}{
+
+A review sample that gives some strata a larger share than others (an
+equal allocation, or one weighted to the judge's rare verdicts) holds each
+item with its own probability. The Wilson intervals count every labelled
+item once, so they describe the sample. With \code{inclusion_prob} the record
+also holds \code{sensitivity_weighted} and \code{specificity_weighted}: the
+design-weighted ratio estimates of \code{\link[=hr_ht_estimate]{hr_ht_estimate()}} (\code{estimand = "ratio"}), with a bootstrap interval under \code{B}, \code{conf} and \code{seed}, which
+estimate the rates over the population the sample was drawn from. The
+print labels them as weighted.
+
+Constant probabilities weight every item alike, so the weighted ratios
+equal the plain rates and the record is the one made without
+\code{inclusion_prob}. A probability of \code{NA} marks a row from outside a
+probability sample, such as an item a signal routed to a person, and is
+refused with an error of class \code{hr_judge_triage_sample}: such labels can
+show how a judge does on hard items, but they cannot be weighted to the
+population.
 }
 
 \examples{

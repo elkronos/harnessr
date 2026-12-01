@@ -26,7 +26,14 @@
                            "n_dropped", "kappa", "sensitivity", "specificity",
                            "sens_halfwidth", "swap_inconsistency", "agreement", "conf",
                            "validated_at", "hash", "B", "seed", "n_pos_min", "n_neg_min",
-                           "positive", "labels_sha256", "task")
+                           "positive", "labels_sha256", "task", "sensitivity_weighted",
+                           "specificity_weighted")
+
+#' Fields a file holds only when the record has them: a record made with
+#' hr_judge_validate()'s defaults has none of them, so its file is the one
+#' harnessr wrote before they existed.
+#' @noRd
+.hr_validation_optional <- c("task", "sensitivity_weighted", "specificity_weighted")
 
 #' Fields a file may hold as `null`: a record made before they were stored.
 #' `task` may also be left out.
@@ -41,7 +48,9 @@
   sensitivity = c("estimate", "lower", "upper", "n"),
   specificity = c("estimate", "lower", "upper", "n"),
   swap_inconsistency = c("x", "n", "estimate", "lower", "upper"),
-  agreement = c("kappa", "lower", "upper", "n", "paradox_flag"))
+  agreement = c("kappa", "lower", "upper", "n", "paradox_flag"),
+  sensitivity_weighted = c("estimate", "lower", "upper", "n"),
+  specificity_weighted = c("estimate", "lower", "upper", "n"))
 
 #' Save a judge validation record as a file, and read one back
 #'
@@ -65,7 +74,9 @@
 #' `paradox_flag`) in place of the whole [hr_agreement()] object; `conf`,
 #' `validated_at`, `B`, `seed`, `n_pos_min`, `n_neg_min`, `positive` (an
 #' array), `labels_sha256` and, when given, `task`. A missing value is
-#' `null`.
+#' `null`. A record made with more than the defaults also holds the fields
+#' those arguments add, each as an object or a value, and only then:
+#' `sensitivity_weighted` and `specificity_weighted`.
 #'
 #' `record_sha256` is the SHA-256 of the canonical JSON of the whole object
 #' without `record_sha256` and `harnessr`. The reader computes it again and
@@ -268,6 +279,9 @@ validation_body <- function(x) {
     positive = if (is.null(x$positive)) NULL else I(unname(as.vector(x$positive))),
     labels_sha256 = x$labels_sha256)
   if (!is.null(x$task)) body$task <- x$task
+  for (f in c("sensitivity_weighted", "specificity_weighted")) {
+    if (!is.null(x[[f]])) body[[f]] <- validation_interval_out(x[[f]], .hr_validation_intervals[[f]])
+  }
   if (!is.null(x$extra)) body$extra <- x$extra
   body
 }
@@ -317,8 +331,9 @@ validation_check_intact <- function(x, arg = "validation") {
 #' @noRd
 validation_from_file <- function(obj) {
   bad <- function(msg) file_refuse(msg, "hr_file_invalid")
-  need <- setdiff(.hr_validation_fields, c("task", .hr_validation_nullable))
-  missing_f <- setdiff(c(need, setdiff(.hr_validation_nullable, "task")), names(obj))
+  need <- setdiff(.hr_validation_fields, c(.hr_validation_optional, .hr_validation_nullable))
+  missing_f <- setdiff(c(need, setdiff(.hr_validation_nullable, .hr_validation_optional)),
+                       names(obj))
   if (length(missing_f)) {
     bad(sprintf("The file lacks %s.", paste0("`", missing_f, "`", collapse = ", ")))
   }
@@ -411,6 +426,9 @@ validation_from_file <- function(obj) {
   if (is.null(rec$sens_halfwidth)) rec$sens_halfwidth <- NA_real_
   task <- str1("task", nullable = TRUE)
   if (!is.null(task)) rec$task <- task
+  for (f in c("sensitivity_weighted", "specificity_weighted")) {
+    if (!is.null(obj[[f]])) rec[[f]] <- frame(f)
+  }
   rec$origin <- "file"
   rec$hash <- str1("hash")
   rec$record_sha256 <- obj$record_sha256

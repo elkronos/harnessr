@@ -720,6 +720,25 @@ print.hr_judgement <- function(x, ...) {
 #' factor and a character column with the same text are not.
 #' [hr_judge_validation_check()] compares it with a table you are given.
 #'
+#' @section Weighted samples:
+#' A review sample that gives some strata a larger share than others (an
+#' equal allocation, or one weighted to the judge's rare verdicts) holds each
+#' item with its own probability. The Wilson intervals count every labelled
+#' item once, so they describe the sample. With `inclusion_prob` the record
+#' also holds `sensitivity_weighted` and `specificity_weighted`: the
+#' design-weighted ratio estimates of [hr_ht_estimate()] (`estimand =
+#' "ratio"`), with a bootstrap interval under `B`, `conf` and `seed`, which
+#' estimate the rates over the population the sample was drawn from. The
+#' print labels them as weighted.
+#'
+#' Constant probabilities weight every item alike, so the weighted ratios
+#' equal the plain rates and the record is the one made without
+#' `inclusion_prob`. A probability of `NA` marks a row from outside a
+#' probability sample, such as an item a signal routed to a person, and is
+#' refused with an error of class `hr_judge_triage_sample`: such labels can
+#' show how a judge does on hard items, but they cannot be weighted to the
+#' population.
+#'
 #' @param judge_config An [hr_judge_config()].
 #' @param labels A data frame with one row per item and the columns
 #' \describe{
@@ -757,6 +776,9 @@ print.hr_judgement <- function(x, ...) {
 #' @param task Optional. One string naming the task the labels come from,
 #'   stored in the record and printed. [hr_judge_valid()] does not compare
 #'   it with anything: a record made on one task is accepted on another.
+#' @param inclusion_prob Optional. The inclusion probability of each row of
+#'   `labels`, in (0, 1], as [hr_review_sample()] draws them. See "Weighted
+#'   samples".
 #' @param validation An `hr_judge_validation`.
 #' @param x An `hr_judge_validation`.
 #' @param ... Ignored.
@@ -770,8 +792,10 @@ print.hr_judgement <- function(x, ...) {
 #'   object), `conf`, `validated_at` (UTC), `B`, `seed`, `n_pos_min`,
 #'   `n_neg_min`, `positive` (the value or values counted as positive, after
 #'   the default is resolved), `labels_sha256` (the SHA-256 of the label
-#'   table, see "Label table"), `task` when given, `origin` (`"session"`)
-#'   and `hash`. `hash` covers the fields from `config_hash` to
+#'   table, see "Label table"), `task` when given, `sensitivity_weighted`
+#'   and `specificity_weighted` when the inclusion probabilities vary (one-row
+#'   data frames: `estimate`, `lower`, `upper` and `n`), `origin`
+#'   (`"session"`) and `hash`. `hash` covers the fields from `config_hash` to
 #'   `validated_at`, as it did before the fields after `validated_at` were
 #'   added. `hr_judge_valid()` returns `TRUE` or `FALSE`.
 #' @references
@@ -801,12 +825,14 @@ print.hr_judgement <- function(x, ...) {
 #' cfg2 <- hr_judge_config("mock-model", "Is the response right?", mode = "grade")
 #' hr_judge_valid(v, cfg2)
 hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 50,
-                              positive = NULL, B = 2000, conf = 0.95, seed = 1, task = NULL) {
+                              positive = NULL, B = 2000, conf = 0.95, seed = 1, task = NULL,
+                              inclusion_prob = NULL) {
   check_judge_config(judge_config)
   if (!is.null(task) && (!is.character(task) || length(task) != 1L || is.na(task) ||
                          !nzchar(trimws(task)))) {
     gr_abort("`task` must be one non-blank string, or NULL.", class = "gr_bad_setting")
   }
+  validation_check_pi(inclusion_prob, labels)
   parts <- list(mode = judge_config$mode, orders = judge_config$orders,
                 positive = judge_config$positive,
                 pass_levels = judge_config[["pass_levels", exact = TRUE]],
@@ -821,6 +847,7 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
                 n_neg_min = as.integer(n_neg_min), positive = stats$positive,
                 labels_sha256 = stats$labels_sha256))
   if (!is.null(task)) rec$task <- task
+  rec <- c(rec, validation_weighted(inclusion_prob, stats, B = B, conf = conf, seed = seed))
   rec$origin <- "session"
   rec$hash <- validation_hash(rec)
   structure(rec, class = "hr_judge_validation")
@@ -1014,7 +1041,54 @@ validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, posi
     sens_halfwidth = (sens$upper - sens$lower) / 2,
     swap_inconsistency = swap, agreement = ag, conf = conf)
   list(fields = fields, positive = positive,
-       labels_sha256 = canonical_sha256(validation_label_table(labels)))
+       labels_sha256 = canonical_sha256(validation_label_table(labels)),
+       keep = keep, pos_h = pos_h, pos_j = pos_j)
+}
+
+#' Stop unless `inclusion_prob` is `NULL` or one probability in (0, 1] per
+#' row of `labels`. An `NA` marks a row from outside a probability sample,
+#' such as an item a signal routed to a person, and is refused.
+#' @noRd
+validation_check_pi <- function(inclusion_prob, labels) {
+  if (is.null(inclusion_prob)) return(invisible(NULL))
+  n <- if (is.data.frame(labels)) nrow(labels) else NA_integer_
+  if (!is.numeric(inclusion_prob) || (!is.na(n) && length(inclusion_prob) != n)) {
+    gr_abort(sprintf("`inclusion_prob` must be numeric with one value per row of `labels` (%s).",
+                     if (is.na(n)) "a data frame" else n), class = "gr_bad_setting")
+  }
+  if (anyNA(inclusion_prob)) {
+    gr_abort(sprintf(paste0("`inclusion_prob` is NA for %d row(s). A row without an inclusion ",
+                            "probability did not come from a probability sample (a triage ",
+                            "sample, say), and its labels cannot be weighted to the ",
+                            "population. Validate on rows drawn with known probabilities."),
+                     sum(is.na(inclusion_prob))),
+             class = c("hr_judge_triage_sample", "gr_bad_setting"))
+  }
+  if (any(inclusion_prob <= 0 | inclusion_prob > 1)) {
+    gr_abort("Every value of `inclusion_prob` must be in (0, 1].", class = "gr_bad_setting")
+  }
+  invisible(NULL)
+}
+
+#' The design-weighted sensitivity and specificity, as ratios of
+#' Horvitz-Thompson totals, when the inclusion probabilities vary over the
+#' labelled rows. With `NULL` or constant probabilities every item has the
+#' same weight, the weighted ratios equal the plain rates, and nothing is
+#' added to the record.
+#' @noRd
+validation_weighted <- function(inclusion_prob, stats, B, conf, seed) {
+  if (is.null(inclusion_prob)) return(list())
+  pi <- inclusion_prob[stats$keep]
+  if (length(unique(pi)) <= 1L) return(list())
+  one <- function(y, den, n) {
+    e <- hr_ht_estimate(as.numeric(y), pi, estimand = "ratio", den = as.numeric(den),
+                        B = B, conf = conf, seed = seed)
+    data.frame(estimate = e$estimate, lower = e$lower, upper = e$upper, n = as.integer(n))
+  }
+  pos_h <- stats$pos_h
+  pos_j <- stats$pos_j
+  list(sensitivity_weighted = one(pos_j & pos_h, pos_h, sum(pos_h)),
+       specificity_weighted = one(!pos_j & !pos_h, !pos_h, sum(!pos_h)))
 }
 
 #' The content hash of a validation record: everything but the hash and the
@@ -1087,6 +1161,14 @@ print.hr_judge_validation <- function(x, ...) {
   cat(sprintf("  sensitivity: %s, n = %d, half-width %.3f\n", f(x$sensitivity),
               x$sensitivity$n, x$sens_halfwidth))
   cat(sprintf("  specificity: %s, n = %d\n", f(x$specificity), x$specificity$n))
+  if (!is.null(x$sensitivity_weighted)) {
+    fw <- function(r) {
+      if (is.na(r$lower)) sprintf("%.3f, no interval (B = 0)", r$estimate) else f(r)
+    }
+    cat("  design-weighted (inclusion probabilities vary; the rates above are unweighted):\n")
+    cat(sprintf("    sensitivity, weighted ratio: %s\n", fw(x$sensitivity_weighted)))
+    cat(sprintf("    specificity, weighted ratio: %s\n", fw(x$specificity_weighted)))
+  }
   if (is.na(x$swap_inconsistency$n)) {
     cat("  swap inconsistency: not measured (one order)\n")
   } else {

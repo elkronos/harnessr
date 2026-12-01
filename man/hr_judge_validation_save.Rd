@@ -53,7 +53,9 @@ configuration; the counts \code{n}, \code{n_pos}, \code{n_neg}, \code{n_unresolv
 \code{paradox_flag}) in place of the whole \code{\link[=hr_agreement]{hr_agreement()}} object; \code{conf},
 \code{validated_at}, \code{B}, \code{seed}, \code{n_pos_min}, \code{n_neg_min}, \code{positive} (an
 array), \code{labels_sha256} and, when given, \code{task}. A missing value is
-\code{null}.
+\code{null}. A record made with more than the defaults also holds the fields
+those arguments add, each as an object or a value, and only then:
+\code{sensitivity_weighted} and \code{specificity_weighted}.
 
 \code{record_sha256} is the SHA-256 of the canonical JSON of the whole object
 without \code{record_sha256} and \code{harnessr}. The reader computes it again and
