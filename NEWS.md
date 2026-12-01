@@ -458,6 +458,47 @@
   lines up. A locked reference still refuses `hr_reference_add()` with
   `hr_reference_locked`; build a new one from all the scores.
 
+## Review samples
+
+* **`hr_review_sample()` chooses the benchmark outputs people label.** With
+  `purpose = "estimate"` it draws a stratified simple random sample without
+  replacement, of runs or of items, and gives each row its stratum, its
+  `inclusion_prob` (`n_h / N_h`) and the `draw_seed`, in the benchmark's
+  row order. Only these samples
+  should feed `hr_judge_ppi()`, `hr_ht_estimate()` or a benchmark figure.
+  Allocation is proportional, with floors and then the largest remainders
+  so the total stays at `n`, or equal, where a stratum smaller than its
+  share is taken whole. Rows on the dev split stay out of the population.
+  With `purpose = "triage"` the units with the highest `priority` come
+  first, every `inclusion_prob` is `NA` and the sample carries
+  `reportable = FALSE`, so `hr_ht_estimate()` and `hr_judge_ppi()` refuse
+  it; `priority` is refused for an estimate sample. `overlap` marks a share
+  of the sample, drawn at random within it, for a second person to label.
+  `seed` is required, a whole number in the range `set.seed()` takes, and
+  the draw runs under its own stream with fixed
+  generator kinds, so a seed gives the same sample whatever your random
+  state, which is left as it was.
+* **`print()` on a review sample says what it can support.** It shows the
+  sample size per stratum, the double-labelled count, and for an estimate
+  sample the passing and failing outputs to expect against the 50 of each
+  that `hr_judge_validate()` needs, estimated from the scorer's verdicts on
+  the population. It names the admission route the design allows for a
+  claim that a judge stands in for people: the ceiling route, which
+  compares the judge's kappa with people against the kappa between one
+  fixed pair of people on the double-labelled units, or the alternative
+  annotator test, which needs 3 or more annotators with 30 or more items
+  each. When the strata's probabilities differ it says that
+  `hr_judge_validate()` does not weight by `inclusion_prob` yet, so its
+  rates on that sample are biased. A triage sample prints that it is not
+  for estimates.
+* **`hr_bench_outputs()` reads what each run replied.** It returns the
+  item, arm, run, ledger id and the reply to the run's last model request,
+  read from the run's own trace, for the whole benchmark or the rows of a
+  review sample. A run whose last request failed has `output = NA`. A trace that keeps no content stops it with
+  `hr_trace_no_content`; it never falls back to `outcome`, which is what
+  the scorer saw.
+* Seeded errors, catch rates and a review log stay deferred.
+
 ## Benchmark files
 
 * **`hr_bench_save()` and `hr_bench_read()` keep a benchmark in one file.**

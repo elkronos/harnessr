@@ -95,6 +95,7 @@ they are core. Each has tests of its own.
 | `hr_assign_splits()` | test-core-splits.R | Assigns any reference items to splits by cluster. |
 | `hr_baseline_classifier()` | test-core-baseline.R | A cross-fitted text classifier baseline for any labelled items. |
 | `hr_baseline_ranker()` | test-core-baseline.R, test-doc-stop.R | An active-learning screening baseline for any items with text. |
+| `hr_bench_outputs()` | test-core-bench-review.R | Reads the reply text of any benchmark run from its trace, and refuses a trace that keeps none. |
 | `hr_bench_read()` | test-core-bench-file.R | Reads any benchmark file back as the benchmark it was saved from. |
 | `hr_bench_save()` | test-core-bench-file.R | Writes any benchmark, its column types, attributes and traces to one JSON file. |
 | `hr_benchmark()` | test-core-bench.R and the other test-core-bench files | Runs any arms against a reference set. |
@@ -126,6 +127,7 @@ they are core. Each has tests of its own.
 | `hr_register()` | test-registry-modules.R | Registers a module of any kind through the `set` function the kind's layer gave; the document layer's kinds run their gr_register_*() checks. |
 | `hr_register_contrasts()` | test-core-bench-ni.R, test-core-bench-sim.R | Registers contrasts with a reference before scoring. |
 | `hr_report()` | test-core-bench-report.R and the other test-core-bench files | Reports a benchmark with intervals. |
+| `hr_review_sample()` | test-core-bench-review.R | Draws any benchmark's outputs for people to review: a stratified random sample with known probabilities for estimates, or an order by priority for triage. |
 | `hr_rubric()` | test-core-rubric.R | A grading rubric with a portable SHA-256 over what decides the grades, for any judge that grades against a reference. |
 | `hr_rubric_attach()` | test-judge-validation-file.R | Adds a judge validation record to a rubric for sharing, leaving `rubric_sha256` as it was. |
 | `hr_rubric_read()` | test-core-rubric.R, test-judge-validation-file.R | Reads a rubric file as plain data and checks its SHA-256. |

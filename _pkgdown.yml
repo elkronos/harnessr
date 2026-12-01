@@ -206,9 +206,10 @@ reference:
     A model that chooses between candidates or grades one against a reference,
     asked in both orders, validated against blind human labels before it
     scores, with its accuracy corrected by those labels. A rubric file with
-    a SHA-256 lets people share what the judge grades, and human scores are
+    a SHA-256 lets people share what the judge grades, human scores are
     read into one checked table, with a consensus, rater agreement and judge
-    labels built from it. See `vignette("evaluate")`.
+    labels built from it, and a review sample chooses the outputs people
+    label. See `vignette("evaluate")`.
   contents:
   - hr_judge
   - hr_judge_config
@@ -218,6 +219,8 @@ reference:
   - hr_judge_revalidate
   - hr_scorer_judge
   - hr_judge_ppi
+  - hr_review_sample
+  - hr_bench_outputs
   - hr_rubric
   - hr_rubric_save
   - hr_rubric_attach
