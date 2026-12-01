@@ -470,6 +470,10 @@ test_that("a parsed trace is one trace; two traces, paths or a list of them are 
   one(fa)
   one(a)
   one(list(a))
+  # Each returns the path it wrote.
+  expect_identical(hr_trace_html(list(a), path = out), out)
+  expect_identical(hr_trace_html(fa, path = out), out)
+  expect_identical(hr_trace_html(jsonlite::read_json(fa), path = out), out)
   two <- function(x) {
     hr_trace_html(x, path = out)
     th_expect_safe_page(out)
