@@ -125,8 +125,10 @@ instructions file gives the levels, the criterion, each level's anchor,
 the levels that count as a pass and the worked examples, so the person
 grades by the text the judge reads. The sheet gains two columns, filled
 on every row: \code{rubric_id} (the rubric's \code{id}, empty when it has none) and
-\code{rubric_sha256}. Read it back with \code{gr_read_labels(rubric = r)}, which
-checks each verdict against the levels and each row's hash against \code{r}.
+\code{rubric_sha256}. Read it back with
+\code{gr_read_labels(files, "judge", rubric = r)}, where \code{files} are the
+sheets written, the CSV files in \code{attr(sheet, "paths")}. It checks each
+verdict against the levels and each row's hash against \code{r}.
 }
 
 \section{Several reviewers}{

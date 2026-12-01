@@ -123,8 +123,10 @@
 #' the levels that count as a pass and the worked examples, so the person
 #' grades by the text the judge reads. The sheet gains two columns, filled
 #' on every row: `rubric_id` (the rubric's `id`, empty when it has none) and
-#' `rubric_sha256`. Read it back with `gr_read_labels(rubric = r)`, which
-#' checks each verdict against the levels and each row's hash against `r`.
+#' `rubric_sha256`. Read it back with
+#' `gr_read_labels(files, "judge", rubric = r)`, where `files` are the
+#' sheets written, the CSV files in `attr(sheet, "paths")`. It checks each
+#' verdict against the levels and each row's hash against `r`.
 #'
 #' @section Several reviewers:
 #' With `reviewers = k` above 1, each reviewer gets a sheet of their own,

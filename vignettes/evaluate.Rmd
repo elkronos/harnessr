@@ -1320,9 +1320,10 @@ basename(judge_files)
 
 Each rater fills `verdict` with `pass` or `fail`. Here the filling is
 simulated, and `r02` has not reached the last answer yet.
-`gr_read_labels(rubric = )` checks every verdict against the rubric's
-levels and every row's hash against the rubric. Its `sources` attribute
-keeps each file's path, the SHA-256 of its bytes and when it was read:
+`gr_read_labels(judge_files, "judge", rubric = rubric)` checks every
+verdict against the rubric's levels and every row's hash against the
+rubric. Its `sources` attribute keeps each file's path, the SHA-256 of its
+bytes and when it was read:
 
 ```{r}
 fill <- function(file, verdicts) {
