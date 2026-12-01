@@ -23,12 +23,16 @@ whose own trace, \code{attr(x, "trace")}, is reported.}
 
 \item{text}{What the report holds of the run's text. \code{"none"}, the
 default, leaves out every prompt, reply and local step's detail, the
-actor names, the \code{cache_dir} and \code{api_base} the run was configured with,
-the \code{base_url} each request was sent to and the folder of the source
-file; it keeps numbers, labels, models, errors, refusal reasons and
-notes. \code{"collapsed"} adds each prompt and reply inside a closed
-disclosure, and the detail of each event as a column, so the file then
-holds every prompt and reply of the run. Share a collapsed report as you
+actor names (\code{owner}, \code{run_by}, \code{approved_by}), the \code{cache_dir} and
+\code{api_base} the run was configured with, the \code{base_url} each request was
+sent to, the host of either address and the folder of the source file;
+it keeps numbers, labels, models, errors, refusal reasons and notes.
+Errors and refusal reasons are shown as recorded, with only those names,
+paths and addresses replaced by \verb{[withheld]}. A provider's error can
+quote the request, so it can hold part of a prompt. \code{"collapsed"} adds
+each prompt and reply inside a closed disclosure, and the detail of each
+event as a column, so the file then holds every prompt and reply of the
+run. Share a collapsed report as you
 would the prompts themselves.}
 
 \item{conversation}{Must be \code{NULL} in this version.}

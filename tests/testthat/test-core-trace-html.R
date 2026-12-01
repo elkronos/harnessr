@@ -242,6 +242,58 @@ test_that("under text = \"none\" an error quoting a withheld value shows it with
   expect_match(page, "cannot write [withheld]", fixed = TRUE)
 })
 
+test_that("under text = \"none\" each withheld value that reaches the page is withheld", {
+  local_registries()
+  hr_options(api_base = "https://APIBASEMARK.example:8443/v1")
+  dir <- file.path(withr::local_tempdir(), "SRCDIRMARK")
+  dir.create(dir)
+  dir <- normalizePath(dir, winslash = "/")
+  # Each marker is quoted in an error, where the page prints errors as
+  # recorded, so the page would show it if the value were not withheld.
+  cl <- hr_mock_client(function(m, p) {
+    stop(sprintf(paste0("cannot read %s for ACTORMARK Owner, RUNBYMARK and APPROVEDMARK; ",
+                        "Could not resolve host: APIBASEMARK.example or basehostmark.invalid"),
+                 dir))
+  })
+  # A client sent to an address of its own, as a gateway client is.
+  cl$base_url <- "http://basehostmark.invalid:9/BASEURLMARK"
+  tr <- hr_trace(owner = "ACTORMARK Owner", run_by = "RUNBYMARK", approved_by = "APPROVEDMARK")
+  hr_call(cl, "hi", trace = tr, label = "ask")
+  src <- file.path(dir, "run.json")
+  hr_trace_save(tr, src)
+  markers <- c("ACTORMARK", "RUNBYMARK", "APPROVEDMARK", "APIBASEMARK", "basehostmark",
+               "BASEURLMARK", "SRCDIRMARK")
+  page <- th_bytes(hr_trace_html(src, path = withr::local_tempfile(fileext = ".html")))
+  for (m in markers) expect_false(grepl(m, page, fixed = TRUE), label = m)
+  expect_match(page, "cannot read [withheld] for [withheld], [withheld] and [withheld]",
+               fixed = TRUE)
+  expect_match(page, "Could not resolve host: [withheld] or [withheld]", fixed = TRUE)
+  expect_false(grepl("<td>base_url</td>", page, fixed = TRUE))
+  # With text = "collapsed" the same page shows them, so the markers are where
+  # the test looks.
+  page <- th_bytes(hr_trace_html(src, path = withr::local_tempfile(fileext = ".html"),
+                                 text = "collapsed"))
+  for (m in markers) expect_true(grepl(m, page, fixed = TRUE), label = m)
+})
+
+test_that("under text = \"none\" recorded values equal to system or purpose stay", {
+  local_registries()
+  # The actor's system and purpose name no one, and a name is withheld only
+  # as a whole word.
+  cl <- hr_mock_client(function(m, p) {
+    if (!is.null(p$schema)) "{}" else stop("Market data for Mark is late")
+  })
+  tr <- hr_trace(system = "mock", purpose = "result", owner = "Mark")
+  hr_call(cl, "hi", trace = tr, schema = list(type = "object"), schema_name = "result")
+  hr_call(cl, "hi", trace = tr)
+  page <- th_bytes(hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html")))
+  expect_match(page, "<tr><td>model</td><td>mock-model</td>", fixed = TRUE)
+  expect_match(page, "<tr><td>api</td><td>mock</td>", fixed = TRUE)
+  expect_match(page, "<tr><td>schema_name</td><td>result</td>", fixed = TRUE)
+  expect_match(page, "Market data for [withheld] is late", fixed = TRUE)
+  expect_false(grepl("[withheld]-model", page, fixed = TRUE))
+})
+
 test_that("the legacy 0.6.0 fixture shows the version that recorded it", {
   f <- hr_trace_html(test_path("fixtures", "legacy-0.6.0", "recording.json"),
                      path = withr::local_tempfile(fileext = ".html"))

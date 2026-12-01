@@ -51,12 +51,16 @@
 #' @param path The file to write. The default is a new file in [tempdir()].
 #' @param text What the report holds of the run's text. `"none"`, the
 #'   default, leaves out every prompt, reply and local step's detail, the
-#'   actor names, the `cache_dir` and `api_base` the run was configured with,
-#'   the `base_url` each request was sent to and the folder of the source
-#'   file; it keeps numbers, labels, models, errors, refusal reasons and
-#'   notes. `"collapsed"` adds each prompt and reply inside a closed
-#'   disclosure, and the detail of each event as a column, so the file then
-#'   holds every prompt and reply of the run. Share a collapsed report as you
+#'   actor names (`owner`, `run_by`, `approved_by`), the `cache_dir` and
+#'   `api_base` the run was configured with, the `base_url` each request was
+#'   sent to, the host of either address and the folder of the source file;
+#'   it keeps numbers, labels, models, errors, refusal reasons and notes.
+#'   Errors and refusal reasons are shown as recorded, with only those names,
+#'   paths and addresses replaced by `[withheld]`. A provider's error can
+#'   quote the request, so it can hold part of a prompt. `"collapsed"` adds
+#'   each prompt and reply inside a closed disclosure, and the detail of each
+#'   event as a column, so the file then holds every prompt and reply of the
+#'   run. Share a collapsed report as you
 #'   would the prompts themselves.
 #' @param conversation Must be `NULL` in this version.
 #' @param title The page's title and heading. The default is
@@ -149,8 +153,11 @@ report_inputs <- function(x) {
 #' trace_from_json(), so every view below sees the masked copy and the trace
 #' itself is left as it was. The source name and the title are masked with
 #' it. `withheld` holds the values a report with text = "none" leaves out
-#' wherever they turn up in an error or a reason: the actor's fields, the
-#' configured cache_dir and api_base, and the folder of the source file.
+#' wherever they turn up in an error, a reason or a parameter: the actor's
+#' names (owner, run_by, approved_by), the configured cache_dir and api_base,
+#' each request's base_url, the host and host:port of those two addresses,
+#' and the folder of the source file. The actor's system and purpose label
+#' the run and name no one, so they stay.
 #' @noRd
 report_prepare <- function(item, text, title = NULL) {
   tr <- item$input
@@ -162,8 +169,17 @@ report_prepare <- function(item, text, title = NULL) {
   m <- mask_secrets_walk(list(trace = obj, source = source, title = title))
   masked <- trace_from_json(m$value$trace, m$value$source)
   opts <- if (is.list(obj$config)) obj$config$options else NULL
-  withheld <- c(unlist(obj$actor, use.names = FALSE),
-                if (is.list(opts)) unlist(opts[c("cache_dir", "api_base")], use.names = FALSE),
+  actor <- if (is.list(obj$actor)) obj$actor[c("owner", "run_by", "approved_by")] else NULL
+  api_base <- if (is.list(opts)) unlist(opts["api_base"], use.names = FALSE) else NULL
+  base_urls <- unlist(lapply(obj$steps, function(s) {
+    if (!is.list(s)) return(NULL)
+    c(if (is.list(s$params_sent)) s$params_sent$base_url,
+      if (is.list(s$params)) s$params$base_url)
+  }), use.names = FALSE)
+  urls <- unique(as.character(c(api_base, base_urls)))
+  withheld <- c(unlist(actor, use.names = FALSE),
+                if (is.list(opts)) unlist(opts["cache_dir"], use.names = FALSE),
+                urls, report_url_hosts(urls),
                 if (!is.na(item$path)) dirname(item$path))
   withheld <- unique(as.character(withheld))
   withheld <- withheld[!is.na(withheld) & nchar(withheld) >= 4L & withheld != "."]
@@ -176,13 +192,43 @@ report_prepare <- function(item, text, title = NULL) {
        withheld = withheld[order(-nchar(withheld))])
 }
 
+#' The host:port and the host of each address in `urls` that has one
+#' (`https://gw.example:8443/v1` gives `gw.example:8443` and `gw.example`).
+#' An error from the transport quotes the host alone, as in "Could not
+#' resolve host: gw.example", so the full address would not match it.
+#' Addresses such as `mock://` have no host and give nothing.
+#' @noRd
+report_url_hosts <- function(urls) {
+  urls <- urls[!is.na(urls) & grepl("^[A-Za-z][A-Za-z0-9+.-]*://", urls)]
+  hostport <- sub("^[A-Za-z][A-Za-z0-9+.-]*://([^/?#@]*@)?([^/?#]*).*$", "\\2", urls)
+  host <- sub(":[0-9]*$", "", hostport)
+  hosts <- unique(c(hostport, host))
+  hosts[nzchar(hosts)]
+}
+
 #' `x` with each withheld value replaced, under text = "none"; as it is under
 #' "collapsed".
+#'
+#' A value is replaced only as a whole token: an owner "Mark" leaves
+#' "Market" and "Mark-2" alone. Letters, digits, `_` and `-` join a token,
+#' and so does a `.` between two of them, so a value that ends a sentence
+#' still matches. The check applies only at an end of the value that is
+#' itself such a character, so a path is still replaced inside a longer path.
 #' @noRd
 report_withhold <- function(x, rp) {
   if (!identical(rp$text, "none") || !length(rp$withheld)) return(x)
   x <- as.character(x)
-  for (v in rp$withheld) x <- gsub(v, "[withheld]", x, fixed = TRUE)
+  tok <- "[\\p{L}\\p{N}_-]"
+  for (v in rp$withheld) {
+    pat <- gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", v, perl = TRUE)
+    if (grepl(paste0("^", tok), v, perl = TRUE)) {
+      pat <- paste0("(?<!", tok, ")(?<![\\p{L}\\p{N}_]\\.)", pat)
+    }
+    if (grepl(paste0(tok, "$"), v, perl = TRUE)) {
+      pat <- paste0(pat, "(?!", tok, ")(?!\\.[\\p{L}\\p{N}_])")
+    }
+    x <- gsub(pat, "[withheld]", x, perl = TRUE)
+  }
   x
 }
 
