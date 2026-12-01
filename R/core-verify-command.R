@@ -183,9 +183,9 @@ command_expect_pass <- function(x, p, params) {
 #' the right count passes. A floor in place of an exact count would add
 #' nothing, since a forger prints a count above any floor. The step keeps
 #' `expect_pass` out of its result, so a revise step that reads `$check`
-#' does not learn it. Treat a `"passed"` from
-#' a program that loaded model code as advisory: see "A check the code under
-#' test can forge" in `vignette("evaluate")`.
+#' does not learn it. Treat a `"passed"` from a program that loaded model
+#' code as advisory: see "A check the code under test can forge" in
+#' `vignette("evaluate")`.
 #'
 #' @section Credentials:
 #' The child process inherits the session's environment variables except the
@@ -245,12 +245,12 @@ command_expect_pass <- function(x, p, params) {
 #'
 #' With `hr_options(mask_secrets = TRUE)` the `stdout`, `stderr` and
 #' `failures` kept in the result have key-shaped strings replaced with
-#' `<masked>`, and the step
-#' records how many in stdout and stderr in the trace as `masked`. The
-#' values of the variables hidden as credentials are masked as well; a
-#' variable hidden only because `command_env_keep` does not keep it, such as
-#' `HOME`, is not. The hashes of the output, and the fingerprint, are taken
-#' before masking. Masking matches the exact text of a
+#' `<masked>`, and the step records how many it replaced in stdout and stderr
+#' in the trace as `masked`. The values of the variables hidden as
+#' credentials are masked as well; a variable hidden only because
+#' `command_env_keep` does not keep it, such as `HOME`, is not. The hashes of
+#' the output, and the fingerprint, are taken before masking. Masking matches
+#' the exact text of a
 #' value or a key shape: a key the program prints changed, such as base64
 #' encoded, URL encoded or split across lines, is not masked. The masked
 #' output is what the step passes on in `$check`, so a later step that builds
