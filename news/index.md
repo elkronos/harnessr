@@ -517,6 +517,49 @@
   [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
   lists the file’s fields with a label table test vector.
 
+### Human scores
+
+- **[`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md)
+  reads human scores into one long table.** Each row is one item scored
+  by one rater, with the columns `item_id`, `rater_id`, `value`,
+  `status`, `started_utc`, `completed_utc`, `seconds` and `row`, plus
+  any you list in `keep`. Every value is checked against `scale`: an
+  [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+  (its levels; the table records `rubric_sha256`), a character vector of
+  allowed values, `"numeric"` (a value must be a number), or `NULL` for
+  any filled value. A value off the scale is never changed to fit. Every
+  problem is collected first, and one error of class `hr_bad_scores`
+  lists them, each once, in a `problems` table of row, item, rater,
+  value and reason.
+- **Only finished rows become scores.** With a `status` column, rows
+  whose status is one of `keep_status` (submitted, complete, completed
+  or approved, in any case) are kept; drafts and the rest are counted in
+  the `dropped` attribute and not checked. Without a status column every
+  row is kept, and [`print()`](https://rdrr.io/r/base/print.html) says
+  so.
+- **One score per item and rater.** A second one is an error. With
+  `duplicates = "last"` the score with the latest `completed` time is
+  kept and the others are counted; row order is not a time, so this
+  needs a `completed` column.
+- **`rater_key` replaces rater ids with an HMAC-SHA256.** The key and
+  the original ids are kept nowhere in the table or in its errors, and
+  for a data frame `source_sha256` covers the replaced ids. For a CSV
+  file it is the hash of the file’s bytes, so someone who can rebuild
+  the whole file can test a guessed id against it. Columns the arguments
+  do not name, such as a rater’s free-text comment, are dropped unless
+  listed in `keep`.
+- **[`hr_scores_read()`](https://elkronos.github.io/harnessr/reference/hr_scores_read.md)
+  reads the same from a CSV file.** It takes UTF-8 with or without a
+  byte order mark and LF or CRLF line ends, reads every column as text,
+  and records the SHA-256 of the file’s bytes as `source_sha256`; for a
+  data frame,
+  [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md)
+  records the SHA-256 of the canonical JSON of the columns it read.
+  “Human scores” in
+  [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+  shows both. The long table is the record; views such as an items by
+  raters matrix come later.
+
 ### Benchmark files
 
 - **[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)

@@ -233,7 +233,9 @@ Other judges:
 [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md),
 [`hr_rubric_attach()`](https://elkronos.github.io/harnessr/reference/hr_rubric_attach.md),
 [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md),
-[`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+[`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md),
+[`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md),
+[`hr_scores_read()`](https://elkronos.github.io/harnessr/reference/hr_scores_read.md)
 
 ## Examples
 
@@ -247,7 +249,7 @@ judge[c(5, 70)] <- NA   # two items unresolved
 v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200)
 v
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 dcc6e37fbbd3
+#>   origin: session, record_sha256 54a37a9281fc
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]

@@ -134,6 +134,8 @@ documents, which is why they are core. Each has tests of its own.
 | [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md) | test-core-rubric.R | Writes a rubric as a canonical JSON file another language can check. |
 | [`hr_scorer_exact()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md) | test-core-bench.R, test-core-judge.R | A scoring rule for exact matches, for any outputs. |
 | [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md) | test-core-judge.R, test-judge-rubric.R | Scores benchmark runs with a validated judge. |
+| [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md) | test-core-scores.R | Checks any human scores, one row per item and rater, against a scale, with rater ids replaced under a key when asked. |
+| [`hr_scores_read()`](https://elkronos.github.io/harnessr/reference/hr_scores_read.md) | test-core-scores.R | Reads human scores from any UTF-8 CSV file into the long table. |
 | [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md) | test-compose.R, test-sweep.R | Builds a step or a chain again with some settings changed by “step.setting” path, for any steps with schemas. |
 | [`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md) | test-compose.R | Lists every setting of a step or a chain by path, with its value, default, range and evidence. |
 | [`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md) | test-skill.R | Reads a skill folder a person chose, for a step of any chain; nothing in it knows about documents. |

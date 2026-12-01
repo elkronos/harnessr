@@ -852,10 +852,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T07:39:57.072Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-01T09:58:02.709Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash 56151d5a7bcb
+#>   Margins and MDD in points; reference d453122a93af; hash 53a21abc7d7c
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -966,7 +966,7 @@ judged[c(5, 70)] <- NA       # unresolved by the judge
 v <- hr_judge_validate(cfg, data.frame(judge = judged, human = human), B = 200)
 v
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
-#>   origin: session, record_sha256 35bda73d69da
+#>   origin: session, record_sha256 513de68df6c4
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
@@ -1124,7 +1124,7 @@ identical(back$rubric_sha256, rubric$rubric_sha256)
 as_json(back)
 #> {
 #>   "author": "A. Person",
-#>   "created_utc": "2026-12-01T07:40:10Z",
+#>   "created_utc": "2026-12-01T09:58:16Z",
 #>   "format": "harnessr-rubric",
 #>   "harnessr": "0.7.0.9000",
 #>   "hr_schema_version": 1,
@@ -1327,7 +1327,7 @@ hr_judge_validation_save(v, record_path)
 shared <- hr_judge_validation_read(record_path)
 shared
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
-#>   origin: file, record_sha256 35bda73d69da
+#>   origin: file, record_sha256 513de68df6c4
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
@@ -1499,6 +1499,78 @@ hr_rubric_save(with_record, rubric_path)
 hr_rubric_read(rubric_path)$validations[[1]]$origin
 #> [1] "file"
 ```
+
+### Human scores
+
+People who grade the items a judge grades produce a table: who scored
+which item, with what grade, and whether they finished.
+[`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md)
+reads that table, one row per item and rater, into fixed columns and
+checks every value against a scale. Pass the rubric as the scale, and
+the scores carry its `rubric_sha256`:
+
+``` r
+
+raw <- data.frame(
+  task = c("q1", "q1", "q2", "q2", "q3"),
+  annotator = c("ana", "ben", "ana", "ben", "ana"),
+  grade = c("pass", "fail", "pass", "pass", ""),
+  state = c("submitted", "submitted", "submitted", "submitted", "draft"),
+  comment = c("", "Too short.", "", "", "")
+)
+scores <- hr_scores(raw, item = "task", rater = "annotator", value = "grade",
+                    scale = rubric, status = "state", rater_key = "a key kept elsewhere",
+                    source = "example sheet")
+scores
+#> <hr_scores> 4 scores from 2 raters on 2 items
+#>   scale: rubric faithful-answer, rubric_sha256 db80a095c2be
+#>   status: column `state`, kept submitted, complete, completed, approved; dropped 1 (draft 1)
+#>   rater ids: HMAC-SHA256 under a key not stored
+#>   source: "example sheet", source_sha256 73663031b4e1
+#>  item_id                                                         rater_id value
+#>       q1 9285a1daa4578f50a9a08a688bf3774bf17e9e6d9e18eff7e47efddb9d3eaf5a  pass
+#>       q1 bbee694b73be52979fb824dbeae6139e6585059b5a37d32682e58ad1c9a16969  fail
+#>       q2 9285a1daa4578f50a9a08a688bf3774bf17e9e6d9e18eff7e47efddb9d3eaf5a  pass
+#>       q2 bbee694b73be52979fb824dbeae6139e6585059b5a37d32682e58ad1c9a16969  pass
+#>     status started_utc completed_utc seconds row
+#>  submitted        <NA>          <NA>      NA   1
+#>  submitted        <NA>          <NA>      NA   2
+#>  submitted        <NA>          <NA>      NA   3
+#>  submitted        <NA>          <NA>      NA   4
+```
+
+The draft row is counted under `dropped` and not checked. The comment
+column is gone:
+[`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md)
+keeps the columns its arguments name and any you list in `keep`, so free
+text a rater wrote leaves only when you ask. `rater_key` replaces each
+rater id with an HMAC-SHA256 under the key, and the key is stored
+nowhere in the result. Keep it outside the data and use the same key for
+every file, so a rater keeps one id across files.
+
+A value off the scale stops the import, with every problem listed once:
+
+``` r
+
+raw$grade[2] <- "unsure"
+tryCatch(hr_scores(raw, item = "task", rater = "annotator", value = "grade",
+                   scale = rubric, status = "state"),
+         hr_bad_scores = function(e) e$problems)
+#>   row item rater  value                                                  reason
+#> 1   2   q1   ben unsure 'unsure' is not a level of the rubric ("pass", "fail").
+```
+
+[`hr_scores_read()`](https://elkronos.github.io/harnessr/reference/hr_scores_read.md)
+does the same from a CSV file, as a spreadsheet saves “CSV UTF-8”, and
+records the SHA-256 of the file’s bytes as `source_sha256`. A second
+score from one rater for one item is an error, unless you pass
+`duplicates = "last"` with a `completed` column; then the score
+completed last is kept and the others are counted.
+
+This long table is the record of what people said. Views built from it,
+such as an items by raters matrix for
+[`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md)
+or one consensus label per item, come in a later version.
 
 ## Checks that run a program
 
