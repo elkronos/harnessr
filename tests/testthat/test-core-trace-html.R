@@ -315,7 +315,7 @@ test_that("the legacy 0.6.0 fixture shows the version that recorded it", {
   expect_match(page, "<dd>legacy-keys-fixture</dd>", fixed = TRUE)
 })
 
-test_that("an hr_bench is reported through its own trace", {
+test_that("an hr_bench is reported through its runs' traces and its own", {
   arm <- hr_arm("look", function(item, ctx) ctx$call(item, label = "answer")$text)
   ref <- hr_reference(list(q1 = "What is 2 + 2?"), "4", "4", split = "test")
   bench <- quiet(hr_benchmark(arm, ref, runs = 1, client = hr_mock_client(function(m, p) "4")))
@@ -323,10 +323,17 @@ test_that("an hr_bench is reported through its own trace", {
   tr <- attr(bench, "trace")
   f <- hr_trace_html(bench, path = withr::local_tempfile(fileext = ".html"))
   page <- th_bytes(f)
-  expect_match(page, sprintf("<h1>harnessr trace %s</h1>", tr$run_id), fixed = TRUE)
+  expect_match(page, sprintf("<h1>harnessr benchmark %s</h1>", tr$run_id), fixed = TRUE)
+  expect_match(page, "<h2>Trace 1: the whole benchmark</h2>", fixed = TRUE)
+  expect_match(page, "<h2>Trace 2: arm look, item q1, run 1</h2>", fixed = TRUE)
   expect_match(page, "Request 1: answer, ", fixed = TRUE)
   expect_false(grepl("bench.error", page, fixed = TRUE))
-  no_trace <- bench
+  # With no run traces the benchmark's own trace is reported as one trace.
+  own <- bench
+  attr(own, "traces") <- NULL
+  page <- th_bytes(hr_trace_html(own, path = withr::local_tempfile(fileext = ".html")))
+  expect_match(page, sprintf("<h1>harnessr trace %s</h1>", tr$run_id), fixed = TRUE)
+  no_trace <- own
   attr(no_trace, "trace") <- NULL
   expect_error(hr_trace_html(no_trace, path = withr::local_tempfile(fileext = ".html")),
                class = "gr_bad_setting")
@@ -371,24 +378,157 @@ test_that("it returns the path invisibly, to a temporary file by default", {
   expect_true(file.exists(nested))
 })
 
-test_that("several traces and a conversation are refused until a later version", {
+# ---- several traces ----------------------------------------------------------
+
+# A benchmark of two arms with two draws each, on one item.
+th_two_arm_bench <- function() {
+  alpha <- hr_arm("alpha", function(item, ctx) ctx$call(item, label = "answer")$text)
+  beta <- hr_arm("beta", function(item, ctx) {
+    ctx$call(paste(item, "Check it twice."), label = "answer")$text
+  })
+  ref <- hr_reference(list(q1 = "What is 2 + 2?"), "4", "4", split = "test")
+  quiet(hr_benchmark(list(alpha, beta), ref, runs = 2,
+                     client = hr_mock_client(function(m, p) "4")))
+}
+
+# The run tables of a page: caption, then the rows as a data frame.
+th_run_tables <- function(path) {
+  doc <- th_xml(path)
+  tables <- xml2::xml_find_all(doc, "//table[starts-with(caption, 'Runs ')]")
+  out <- lapply(tables, function(t) {
+    heads <- xml2::xml_text(xml2::xml_find_all(t, ".//th"))
+    rows <- xml2::xml_find_all(t, ".//tr[td]")
+    cells <- lapply(rows, function(r) xml2::xml_text(xml2::xml_find_all(r, "./td")))
+    df <- as.data.frame(do.call(rbind, cells), stringsAsFactors = FALSE)
+    names(df) <- heads
+    df
+  })
+  names(out) <- xml2::xml_text(xml2::xml_find_all(tables, "./caption"))
+  out
+}
+
+th_sections <- function(path) {
+  xml2::xml_text(xml2::xml_find_all(th_xml(path), "//section/h2"))
+}
+
+test_that("a 2-arm, 2-draw benchmark gives four runs grouped by arm", {
+  skip_if_not_installed("xml2")
+  bench <- th_two_arm_bench()
+  expect_identical(nrow(bench), 4L)
+  f <- hr_trace_html(bench, path = withr::local_tempfile(fileext = ".html"))
+  th_expect_safe_page(f)
+  runs <- th_run_tables(f)
+  expect_identical(names(runs), c("Runs of arm alpha", "Runs of arm beta"))
+  expect_identical(vapply(runs, nrow, integer(1)), c(2L, 2L), ignore_attr = TRUE)
+  expect_identical(runs[[1]]$run, c("1", "2"))
+  expect_identical(runs[[2]]$run, c("1", "2"))
+  expect_identical(unique(c(runs[[1]]$item, runs[[2]]$item)), "q1")
+  expect_identical(unique(c(runs[[1]]$status, runs[[2]]$status)), "ok")
+  expect_identical(c(runs[[1]]$run_id, runs[[2]]$run_id), bench$ledger_id)
+  page <- th_bytes(f)
+  expect_match(page, "<h3>Arm alpha</h3>", fixed = TRUE)
+  expect_match(page, "<h3>Arm beta</h3>", fixed = TRUE)
+  # The benchmark's own trace, then one section per run.
+  expect_identical(th_sections(f), c("Trace 1: the whole benchmark",
+                                     "Trace 2: arm alpha, item q1, run 1",
+                                     "Trace 3: arm alpha, item q1, run 2",
+                                     "Trace 4: arm beta, item q1, run 1",
+                                     "Trace 5: arm beta, item q1, run 2"))
+  expect_match(page, "A debugging view of 4 runs. Not a benchmark result.", fixed = TRUE)
+  # Each run's captions name its trace, so no two tables share a caption.
+  caps <- xml2::xml_text(xml2::xml_find_all(th_xml(f), "//caption"))
+  expect_false(anyDuplicated(caps) > 0L)
+})
+
+test_that("an hr_bench_read() result is read through its runs' traces", {
+  skip_if_not_installed("xml2")
+  bench <- th_two_arm_bench()
+  src <- withr::local_tempfile(fileext = ".json")
+  hr_bench_save(bench, src)
+  back <- hr_bench_read(src)
+  f <- hr_trace_html(back, path = withr::local_tempfile(fileext = ".html"))
+  th_expect_safe_page(f)
+  runs <- th_run_tables(f)
+  expect_identical(names(runs), c("Runs of arm alpha", "Runs of arm beta"))
+  expect_identical(c(runs[[1]]$run_id, runs[[2]]$run_id), bench$ledger_id)
+  expect_length(th_sections(f), 5L)
+  expect_match(th_bytes(f), sprintf("<h1>harnessr benchmark %s</h1>", attr(bench, "trace")$run_id),
+               fixed = TRUE)
+})
+
+test_that("a parsed trace is one trace; two traces, paths or a list of them are two", {
+  skip_if_not_installed("xml2")
   cl <- hr_mock_client(function(m, p) "x")
-  a <- hr_trace(); hr_call(cl, "a", trace = a)
+  a <- hr_trace(meta = list(recipe = "arm a")); hr_call(cl, "a", trace = a)
   b <- hr_trace(); hr_call(cl, "b", trace = b)
   dir <- withr::local_tempdir()
   fa <- file.path(dir, "a.json"); hr_trace_save(a, fa)
   fb <- file.path(dir, "b.json"); hr_trace_save(b, fb)
   out <- withr::local_tempfile(fileext = ".html")
-  expect_error(hr_trace_html(c(fa, fb), path = out), class = "hr_report_unsupported")
-  expect_error(hr_trace_html(list(a, b), path = out), class = "hr_report_unsupported")
-  expect_error(hr_trace_html(a, path = out, conversation = list()),
-               class = "hr_report_unsupported")
-  expect_error(hr_trace_html(a, path = out, conversation = list()), "later version")
-  expect_false(file.exists(out))
-  # One of each is one trace.
+  one <- function(x) {
+    page <- th_bytes(hr_trace_html(x, path = out))
+    expect_match(page, "<h1>harnessr trace ", fixed = TRUE)
+    expect_false(grepl("<h2>Runs</h2>", page, fixed = TRUE))
+    expect_length(th_sections(out), 0L)
+  }
+  one(jsonlite::read_json(fa))
+  one(fa)
+  one(a)
+  one(list(a))
+  # Each returns the path it wrote.
   expect_identical(hr_trace_html(list(a), path = out), out)
   expect_identical(hr_trace_html(fa, path = out), out)
   expect_identical(hr_trace_html(jsonlite::read_json(fa), path = out), out)
+  two <- function(x) {
+    hr_trace_html(x, path = out)
+    th_expect_safe_page(out)
+    expect_match(th_bytes(out), "<h1>harnessr report of 2 traces</h1>", fixed = TRUE)
+    expect_identical(th_sections(out), c("Trace 1: arm arm a", "Trace 2"))
+    page <- th_bytes(out)
+    for (id in c(a$run_id, b$run_id)) {
+      expect_match(page, sprintf("<dt>Run</dt><dd>%s</dd>", id), fixed = TRUE)
+    }
+    runs <- th_run_tables(out)
+    expect_identical(names(runs), c("Runs of arm arm a", "Runs with no arm recorded"))
+    expect_identical(unname(vapply(runs, nrow, integer(1))), c(1L, 1L))
+  }
+  two(list(a, b))
+  two(c(fa, fb))
+  two(list(fa, b))
+  two(list(jsonlite::read_json(fa), b))
+  # A named list of traces, as attr(bench, "traces") is, is several too, and
+  # so is a named list of paths.
+  two(list(first = a, second = b))
+  two(list(first = fa, second = fb))
+  two(list(first = fa, second = b))
+  # The folder of each path is left out under text = "none".
+  hr_trace_html(c(fa, fb), path = out)
+  expect_false(grepl(basename(dir), th_bytes(out), fixed = TRUE))
+})
+
+test_that("inputs that are still not traces are refused with a class", {
+  cl <- hr_mock_client(function(m, p) "x")
+  a <- hr_trace(); hr_call(cl, "a", trace = a)
+  out <- withr::local_tempfile(fileext = ".html")
+  expect_error(hr_trace_html(character(0), path = out), class = "hr_report_unsupported")
+  expect_error(hr_trace_html(list(), path = out), class = "hr_report_unsupported")
+  expect_error(hr_trace_html(NULL, path = out), class = "hr_report_unsupported")
+  expect_error(hr_trace_html(list(list(a)), path = out), class = "hr_report_unsupported")
+  expect_error(hr_trace_html(list(a, NULL), path = out), class = "hr_report_unsupported")
+  expect_error(hr_trace_html(list(a, th_two_arm_bench()), path = out),
+               class = "hr_report_unsupported")
+  # Values hr_trace_read() cannot read are refused with the same class, and
+  # keep the class hr_trace_read() gives them.
+  fa <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(a, fa)
+  for (x in list(42, NA_character_, list(NA), c(fa, NA), list(1, 2), list(a = fa, b = 1))) {
+    expect_error(hr_trace_html(x, path = out), class = "hr_report_unsupported")
+    expect_error(hr_trace_html(x, path = out), class = "gr_replay_unreadable")
+  }
+  expect_error(hr_trace_html(42, path = out), "cannot report `x`, as it is not a trace")
+  expect_error(hr_trace_html(c(fa, NA), path = out),
+               "cannot report entry 2 of `x`, as it is not a trace")
+  expect_false(file.exists(out))
   expect_error(hr_trace_html(a, path = out, text = "full"))
   expect_error(hr_trace_html(a, path = out, title = c("a", "b")), class = "gr_bad_setting")
 })
@@ -408,4 +548,372 @@ test_that("under text = \"none\" a withheld value cut by the 200-character event
                  info = th_context(page, "APIBASEMARK"))
     expect_false(grepl("APIBASEMA", page, fixed = TRUE), label = paste("part, pad", pad))
   }
+})
+
+test_that("text = \"none\" holds no prompt, reply or detail in a report of several traces", {
+  skip_if_not_installed("xml2")
+  local_registries()
+  cl <- hr_mock_client(function(m, p) "REPLYMARK says 4.")
+  a <- hr_trace(owner = "ACTORMARK Owner")
+  hr_call(cl, "PROMPTMARK one", trace = a, label = "ask")
+  hr_signal("demo.sure", "DETAILMARK", a, item_id = "q1")
+  b <- hr_trace()
+  hr_call(cl, "PROMPTMARK two", trace = b, label = "ask")
+  f <- hr_trace_html(list(a, b), path = withr::local_tempfile(fileext = ".html"))
+  th_expect_safe_page(f)
+  page <- th_bytes(f)
+  for (m in c("PROMPTMARK", "REPLYMARK", "DETAILMARK", "ACTORMARK")) {
+    expect_false(grepl(m, page, fixed = TRUE), label = m)
+  }
+  g <- hr_trace_html(list(a, b), path = withr::local_tempfile(fileext = ".html"),
+                     text = "collapsed")
+  th_expect_safe_page(g)
+  page <- th_bytes(g)
+  for (m in c("PROMPTMARK one", "PROMPTMARK two", "REPLYMARK", "DETAILMARK")) {
+    expect_true(grepl(m, page, fixed = TRUE), label = m)
+  }
+})
+
+# The rules of a page's style sheet that hold `decl`, as their selectors.
+th_selectors_with <- function(path, decl) {
+  css <- paste(xml2::xml_text(xml2::xml_find_all(th_xml(path), "//style")), collapse = "\n")
+  rules <- regmatches(css, gregexpr("[^{}]+\\{[^}]*\\}", css))[[1]]
+  rules <- rules[grepl(decl, rules, fixed = TRUE)]
+  trimws(unlist(strsplit(sub("\\{.*", "", rules), ","), use.names = FALSE))
+}
+
+test_that("a long arm name wraps in its headings, so the page still reflows", {
+  skip_if_not_installed("xml2")
+  long <- "retrieval_rerank_with_long_context_v2"
+  arm <- hr_arm(long, function(item, ctx) ctx$call(item, label = "answer")$text)
+  ref <- hr_reference(list(q1 = "What is 2 + 2?"), "4", "4", split = "test")
+  bench <- quiet(hr_benchmark(arm, ref, runs = 1, client = hr_mock_client(function(m, p) "4")))
+  f <- hr_trace_html(bench, path = withr::local_tempfile(fileext = ".html"))
+  th_expect_safe_page(f)
+  heads <- xml2::xml_find_all(th_xml(f), sprintf("//*[self::h2 or self::h3][contains(., '%s')]",
+                                                 long))
+  expect_setequal(xml2::xml_name(heads), c("h2", "h3"))
+  # The name has no space to break at, so each of those headings must wrap
+  # anywhere, as h1 does.
+  wrap <- th_selectors_with(f, "overflow-wrap:anywhere")
+  expect_true(all(c("h1", "h2", "h3", "h4") %in% wrap))
+})
+
+test_that("a caption is as wide as its text, so a narrow table does not wrap it", {
+  skip_if_not_installed("xml2")
+  bench <- th_two_arm_bench()
+  f <- hr_trace_html(bench, path = withr::local_tempfile(fileext = ".html"))
+  caps <- xml2::xml_text(xml2::xml_find_all(th_xml(f), "//caption"))
+  expect_true("Trace 2: Summary of the run" %in% caps)
+  expect_true("caption" %in% th_selectors_with(f, "min-width:max-content"))
+})
+
+test_that("each run's heading names its item, so runs on different items differ", {
+  skip_if_not_installed("xml2")
+  alpha <- hr_arm("alpha", function(item, ctx) ctx$call(item, label = "answer")$text)
+  ref <- hr_reference(list(q1 = "What is 2 + 2?", q2 = "What is 3 + 3?"), c("4", "6"),
+                      c("4", "6"), split = "test")
+  bench <- quiet(hr_benchmark(alpha, ref, runs = 2, client = hr_mock_client(function(m, p) "4")))
+  f <- hr_trace_html(bench, path = withr::local_tempfile(fileext = ".html"))
+  heads <- th_sections(f)
+  expect_identical(heads, c("Trace 1: the whole benchmark",
+                            "Trace 2: arm alpha, item q1, run 1",
+                            "Trace 3: arm alpha, item q1, run 2",
+                            "Trace 4: arm alpha, item q2, run 1",
+                            "Trace 5: arm alpha, item q2, run 2"))
+  expect_false(anyDuplicated(sub("^Trace [0-9]+: ", "", heads)) > 0L)
+})
+
+test_that("the table of runs explains a dash for a cost that is unknown", {
+  skip_if_not_installed("xml2")
+  th_local_prices()
+  note <- "A dash under usd means at least one model of that run has no price registered"
+  # The fixture used th-reason, which has no price, so its cost is unknown.
+  f <- hr_trace_html(c(th_fixture(), th_fixture()),
+                     path = withr::local_tempfile(fileext = ".html"))
+  th_expect_safe_page(f)
+  runs <- th_run_tables(f)
+  expect_identical(unique(unlist(lapply(runs, `[[`, "usd"))), "\u2014")
+  expect_match(th_bytes(f), note, fixed = TRUE)
+  # Runs on priced models have a cost, and no note.
+  cl <- hr_mock_client(function(m, p) "x")
+  a <- hr_trace(); hr_call(cl, "a", trace = a)
+  b <- hr_trace(); hr_call(cl, "b", trace = b)
+  g <- hr_trace_html(list(a, b), path = withr::local_tempfile(fileext = ".html"))
+  expect_false(anyNA(suppressWarnings(as.numeric(th_run_tables(g)[[1]]$usd))))
+  expect_false(grepl(note, th_bytes(g), fixed = TRUE))
+})
+
+# ---- the conversation section ------------------------------------------------
+
+th_echo <- function() hr_mock_client(function(m, p) sprintf("ok %d", length(m)))
+
+# A refetchable turn of about 100 tokens on the mock model.
+th_big <- function(label = "Log") paste0(label, ": ", strrep("all rows passed; ", 24))
+
+# A conversation that masks the first log at its second request, then
+# restarts and sends again.
+th_masked_conversation <- function(client = th_echo(), ...) {
+  conv <- hr_conversation(client, system = "Rules.", condense = "mask", budget = 250,
+                          mask_recent = 0, mask_keep = 0.7, ...)
+  hr_add_turn(conv, th_big(), origin = "tool", title = "the build log")
+  hr_say(conv, "Read the log.")
+  hr_add_turn(conv, th_big("Second log"), origin = "tool")
+  hr_say(conv, "And this one?")
+  hr_restart(conv)
+  hr_say(conv, "Go on.")
+  conv
+}
+
+# A table of the page by its caption, as a data frame of its cells.
+th_table <- function(path, caption) {
+  t <- xml2::xml_find_first(th_xml(path), sprintf("//table[caption = \"%s\"]", caption))
+  if (inherits(t, "xml_missing")) return(NULL)
+  heads <- xml2::xml_text(xml2::xml_find_all(t, ".//th"))
+  rows <- xml2::xml_find_all(t, ".//tr[td]")
+  cells <- lapply(rows, function(r) xml2::xml_text(xml2::xml_find_all(r, "./td")))
+  df <- as.data.frame(do.call(rbind, cells), stringsAsFactors = FALSE)
+  names(df) <- heads
+  df
+}
+
+test_that("an earlier request shows the turns it masked, after a restart cleared them", {
+  skip_if_not_installed("xml2")
+  conv <- th_masked_conversation()
+  # The conversation now holds no mask: the restart cleared it.
+  expect_false(any(as.data.frame(conv)$masked))
+  f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  th_expect_safe_page(f)
+  first <- th_table(f, "Turns carried by request 1")
+  second <- th_table(f, "Turns carried by request 2")
+  third <- th_table(f, "Turns carried by request 3")
+  expect_identical(first$turn, c("0", "1", "2"))
+  expect_true(all(first$`sent as` == "whole"))
+  expect_identical(second$turn, c("0", "1", "2", "3", "4", "5"))
+  expect_identical(second$`sent as`[second$turn == "1"], "masked: sent as a stub")
+  expect_identical(sum(second$`sent as` == "whole"), 5L)
+  expect_false("masked: sent as a stub" %in% third$`sent as`)
+  expect_identical(third$turn, as.character(conv$last_sent))
+  # The pinned turns the restart covers are quoted in its message.
+  quoted <- conv$restart$carried
+  expect_gt(length(quoted), 0L)
+  expect_identical(third$`sent as`[third$turn %in% quoted],
+                   rep("quoted in the restart message", length(quoted)))
+  page <- th_bytes(f)
+  expect_match(page, "6 turn(s): 5 whole, 1 masked, 0 in a summary, 0 quoted; no restart",
+               fixed = TRUE)
+  expect_match(page, "after restart 1, whose message stood for the turns before it", fixed = TRUE)
+  # Now the restart's message stands for turn 1; no turn is masked.
+  now <- th_table(f, "Turns of the conversation")
+  expect_identical(now$now[now$id == "1"], "left out: restart 1 stands for it")
+  expect_false("masked" %in% now$now)
+  changes <- th_table(f, "Changes to the conversation's history")
+  expect_true(all(c("conversation.mask", "conversation.restart") %in% changes$label))
+  expect_identical(changes$turns[changes$label == "conversation.mask"], "1")
+})
+
+test_that("\"in the last request\" is the sent column of as.data.frame(conv)", {
+  skip_if_not_installed("xml2")
+  conv <- th_masked_conversation()
+  hr_add_turn(conv, "A note not sent yet.")
+  f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  now <- th_table(f, "Turns of the conversation")
+  df <- as.data.frame(conv)
+  expect_identical(now$id, as.character(df$id))
+  expect_identical(now$`in the last request` == "yes", df$sent)
+  expect_true(any(!df$sent))
+  expect_identical(now$tokens, as.character(df$tokens))
+  expect_identical(now$tag, df$tag)
+  expect_identical(now$role, df$role)
+  expect_false(any(grepl("^sent$", xml2::xml_text(xml2::xml_find_all(th_xml(f), "//th")))))
+})
+
+test_that("the ledger shows all four statuses in words", {
+  skip_if_not_installed("xml2")
+  conv <- hr_conversation(th_echo(), ledger = TRUE)
+  hr_say(conv, "Report every figure in euros.")
+  hr_say(conv, "Which baseline year?")
+  hr_ledger_add(conv, "Report every figure in euros.", turns = 1)
+  hr_ledger_add(conv, "Which baseline year?", turns = 3, status = "open_question")
+  hr_ledger_add(conv, "Use 2022 as the baseline.", turns = 3)
+  hr_ledger_supersede(conv, 3, "Use 2023 as the baseline.", turns = 3)
+  hr_ledger_add(conv, "Round to one decimal.", turns = 1)
+  hr_ledger_edit(conv, 5, status = "dropped")
+  expect_setequal(hr_ledger(conv)$status, c("active", "open_question", "superseded", "dropped"))
+  f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  th_expect_safe_page(f)
+  items <- th_table(f, "Items of the decisions ledger")
+  expect_setequal(items$status, c("active", "open question", "superseded", "dropped"))
+  expect_identical(items$superseded_by[items$id == "3"], "4")
+  expect_match(th_bytes(f),
+               "Items by status: active 2; open question 1; superseded 1; dropped 1.",
+               fixed = TRUE)
+  deltas <- th_table(f, "Changes to the decisions ledger")
+  expect_identical(nrow(deltas), nrow(hr_ledger(conv, "deltas")))
+  # The text of the items is left out by default.
+  expect_false(grepl("Round to one decimal", th_bytes(f), fixed = TRUE))
+  g <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv, text = "collapsed")
+  th_expect_safe_page(g)
+  expect_true("Round to one decimal." %in% th_table(g, "Items of the decisions ledger")$text)
+})
+
+test_that("a conversation with no ledger gives no ledger table and no error", {
+  skip_if_not_installed("xml2")
+  conv <- th_masked_conversation()
+  expect_null(conv$ledger)
+  f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  page <- th_bytes(f)
+  expect_false(grepl("Decisions ledger</h", page, fixed = TRUE))
+  caps <- xml2::xml_text(xml2::xml_find_all(th_xml(f), "//caption"))
+  expect_false(any(grepl("ledger", caps)))
+  expect_match(page, "<dt>Decisions ledger</dt><dd>not kept</dd>", fixed = TRUE)
+})
+
+test_that("the report makes no model call", {
+  calls <- 0L
+  conv <- hr_conversation(th_echo(), system = "Rules.", condense = "mask", budget = 250,
+                          mask_recent = 0, mask_keep = 0.7, ledger = TRUE)
+  hr_add_turn(conv, th_big(), origin = "tool")
+  hr_say(conv, "Read the log.")
+  hr_ledger_add(conv, "Read every log.", turns = 2)
+  hr_say(conv, "Next.")
+  steps <- length(conv$trace$steps)
+  # From here any request fails, and is counted.
+  conv$client <- hr_mock_client(function(m, p) {
+    calls <<- calls + 1L
+    stop("the report made a model call")
+  })
+  for (text in c("none", "collapsed")) {
+    f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                       conversation = conv, text = text)
+    expect_true(file.exists(f))
+  }
+  expect_identical(calls, 0L)
+  expect_identical(length(conv$trace$steps), steps)
+})
+
+test_that("text = \"none\" leaves out every turn's text; the page checks pass with a conversation", {
+  skip_if_not_installed("xml2")
+  local_registries()
+  key <- paste0("sk-", strrep("Kq7", 8))
+  cl <- hr_mock_client(function(m, p) "REPLYMARK noted.")
+  conv <- hr_conversation(cl, system = "SYSTEMMARK rules.", ledger = TRUE)
+  hr_add_turn(conv, sprintf("TOOLMARK output with %s & more", key), origin = "tool")
+  hr_say(conv, "PROMPTMARK: <script>alert(1)</script>")
+  hr_ledger_add(conv, "LEDGERMARK item", turns = 2, reason = "REASONMARK")
+  markers <- c("SYSTEMMARK", "TOOLMARK", "PROMPTMARK", "REPLYMARK", "LEDGERMARK", "REASONMARK")
+  f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  th_expect_safe_page(f)
+  page <- th_bytes(f)
+  for (m in markers) expect_false(grepl(m, page, fixed = TRUE), label = m)
+  expect_false(grepl("Text of turn", page, fixed = TRUE))
+  g <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv, text = "collapsed")
+  th_expect_safe_page(g)
+  page <- th_bytes(g)
+  for (m in markers) expect_true(grepl(m, page, fixed = TRUE), label = m)
+  expect_match(page, "<summary>Text of turn 1 (user)</summary>", fixed = TRUE)
+  # Masked before it was escaped, in the turn as in the request.
+  expect_false(grepl("Kq7Kq7", page, fixed = TRUE))
+  expect_match(page, "TOOLMARK output with &lt;masked&gt; &amp; more", fixed = TRUE)
+  expect_match(page, "masked in this section: 1", fixed = TRUE)
+  expect_match(page, "PROMPTMARK: &lt;script&gt;alert(1)&lt;/script&gt;", fixed = TRUE)
+})
+
+test_that("the conversation's label and ledger are masked before they are escaped", {
+  skip_if_not_installed("xml2")
+  local_registries()
+  key <- paste0("sk-", strrep("Kq7", 8))
+  conv <- hr_conversation(hr_mock_client(function(m, p) "noted."), ledger = TRUE,
+                          label = paste0("<script>c&", key))
+  hr_say(conv, "Hello.")
+  hr_ledger_add(conv, paste0("item <", key), turns = 1, reason = paste0("reason &", key),
+                rejected = paste0("option <", key))
+  # A change the ledger turned down, as one a model proposes can be, with
+  # the key in its reason and its text.
+  conv_ledger_record(conv, list(op = "add", text = paste0("delta &", key)), by = "model",
+                     applied = FALSE, why = paste0("why <", key))
+  pages <- list()
+  for (text in c("none", "collapsed")) {
+    f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"),
+                       conversation = conv, text = text)
+    th_expect_safe_page(f)
+    page <- th_bytes(f)
+    expect_false(grepl("Kq7Kq7", page, fixed = TRUE), label = text)
+    expect_match(page, "<dt>Label</dt><dd>&lt;script&gt;c&amp;&lt;masked&gt;</dd>",
+                 fixed = TRUE)
+    # The label, the item's text, reason and rejected option, and the two
+    # changes' text and reason: masked whatever the page shows of them.
+    expect_match(page, "masked in this section: 7", fixed = TRUE)
+    pages[[text]] <- page
+  }
+  items <- th_table(f, "Items of the decisions ledger")
+  expect_identical(items$text, "item <<masked>")
+  expect_identical(items$reason, "reason &<masked>")
+  expect_identical(items$rejected, "option <<masked>")
+  deltas <- th_table(f, "Changes to the decisions ledger")
+  expect_identical(deltas$text, c("item <<masked>", "delta &<masked>"))
+  expect_identical(deltas$why[2], "why <<masked>")
+  expect_match(pages$collapsed, "item &lt;&lt;masked&gt;", fixed = TRUE)
+})
+
+test_that("without conversation a trace's conversation steps are listed alone", {
+  skip_if_not_installed("xml2")
+  conv <- th_masked_conversation()
+  f <- hr_trace_html(conv$trace, path = withr::local_tempfile(fileext = ".html"))
+  th_expect_safe_page(f)
+  page <- th_bytes(f)
+  expect_match(page, "<h2>Conversation</h2>", fixed = TRUE)
+  expect_false(is.null(th_table(f, "Changes to the conversation's history")))
+  expect_null(th_table(f, "Turns of the conversation"))
+  expect_null(th_table(f, "Turns carried by request 1"))
+  # A trace without them has no conversation section.
+  cl <- hr_mock_client(function(m, p) "x")
+  tr <- hr_trace()
+  hr_call(cl, "hi", trace = tr)
+  page <- th_bytes(hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html")))
+  expect_false(grepl("Conversation</h", page, fixed = TRUE))
+})
+
+test_that("in a report of several traces the conversation sits with its own trace", {
+  skip_if_not_installed("xml2")
+  conv <- th_masked_conversation()
+  cl <- hr_mock_client(function(m, p) "x")
+  other <- hr_trace()
+  hr_call(cl, "hi", trace = other)
+  f <- hr_trace_html(list(other, conv$trace), path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  th_expect_safe_page(f)
+  doc <- th_xml(f)
+  second <- xml2::xml_find_all(doc, "//section")[[2]]
+  expect_identical(xml2::xml_text(xml2::xml_find_first(second, "./h3[. = 'Conversation']")),
+                   "Conversation")
+  expect_false(is.null(th_table(f, "Trace 2: Turns carried by request 2")))
+  expect_false(grepl("not among the traces above", th_bytes(f), fixed = TRUE))
+  # When its trace is not among them, the section comes last and says so.
+  g <- hr_trace_html(list(other, other), path = withr::local_tempfile(fileext = ".html"),
+                     conversation = conv)
+  th_expect_safe_page(g)
+  expect_match(th_bytes(g), "which is not among the traces above", fixed = TRUE)
+  expect_false(is.null(th_table(g, "Turns carried by request 2")))
+  # The same for a report of one trace.
+  h <- hr_trace_html(other, path = withr::local_tempfile(fileext = ".html"), conversation = conv)
+  th_expect_safe_page(h)
+  expect_match(th_bytes(h), "which is not among the traces above", fixed = TRUE)
+})
+
+test_that("a conversation that is not an hr_conversation is refused", {
+  cl <- hr_mock_client(function(m, p) "x")
+  tr <- hr_trace()
+  hr_call(cl, "hi", trace = tr)
+  out <- withr::local_tempfile(fileext = ".html")
+  expect_error(hr_trace_html(tr, path = out, conversation = list()), class = "gr_bad_setting")
+  expect_error(hr_trace_html(tr, path = out, conversation = tr), class = "gr_bad_setting")
+  expect_false(file.exists(out))
 })

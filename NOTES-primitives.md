@@ -76,7 +76,7 @@ about documents, which is why they are core.
 | `hr_replay_client()` | test-adversarial.R, test-backend.R and 22 more | A client that answers from a saved trace, for any run. |
 | `hr_set_tokenizer()` | test-adversarial.R, test-core.R and 5 more | Chooses the tokenizer every token count uses. |
 | `hr_trace_events()` | test-core-trace-events.R | Lists the events of any trace, its local steps under whatever label they carry, its errors, refusals and budget stop. |
-| `hr_trace_html()` | test-core-trace-html.R | Writes any one trace as a single HTML page with no script, for a reader without R. |
+| `hr_trace_html()` | test-core-trace-html.R | Writes one trace, several traces, a benchmark or a conversation as a single HTML page with no script, for a reader without R. |
 | `hr_trace_read()` | test-core-trace-read.R | Reads any trace file back as a trace that takes no new requests. |
 | `hr_trace_save()` | test-cache-replay.R, test-core-bench.R and 15 more | Writes any trace to a file that hr_replay_client() reads. |
 

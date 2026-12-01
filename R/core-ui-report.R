@@ -14,18 +14,20 @@
 # report_trace_body() writes that trace's sections. report_page() wraps the
 # sections in the page.
 
-#' Write one trace as an HTML report
+#' Write traces as an HTML report
 #'
-#' Writes a trace as one HTML file that opens in any browser, with no
-#' JavaScript, no remote fonts, styles or images, and nothing to install. Use
-#' it to look over a run, or to hand a run to someone who does not use R.
+#' Writes one or more traces as one HTML file that opens in any browser, with
+#' no JavaScript, no remote fonts, styles or images, and nothing to install.
+#' Use it to look over a run or a benchmark, or to hand one to someone who
+#' does not use R.
 #'
-#' The page lists, in order: a header with the run's id, start time (UTC),
-#' models, the version of harnessr that recorded it, the name of the file it
-#' was read from and two masking counts; a summary table; the cost by model;
-#' the refusals, budget stop and errors, when the run had any; each request in
-#' a disclosure you open with a click; and the events of
-#' [hr_trace_events()]. Costs are priced with the prices registered in your
+#' The page of one trace lists, in order: a header with the run's id, start
+#' time (UTC), models, the version of harnessr that recorded it, the name of
+#' the file it was read from and two masking counts; a summary table; the
+#' cost by model; the refusals, budget stop and errors, when the run had any;
+#' each request in a disclosure you open with a click; the events of
+#' [hr_trace_events()]; and a conversation section when there is one (see
+#' "Conversation" below). Costs are priced with the prices registered in your
 #' session when you write the report, as [hr_trace_cost()] prices them. A
 #' signal is listed only as an event, with its advisory note: the page holds
 #' no accuracy figure and no judge column.
@@ -33,21 +35,65 @@
 #' Key-shaped strings are masked in every report, whatever
 #' `hr_options("mask_secrets")` says, and before the text is escaped for
 #' HTML, so a key next to a character such as `&` is still found. The header
-#' gives two counts: the strings masked when the file was saved, and the
-#' strings masked in this report.
+#' of each trace gives two counts: the strings masked when the file was
+#' saved, and the strings masked in this report. The conversation section
+#' gives its own count.
 #'
 #' The function returns the path and never opens a browser. Open the file
 #' with `utils::browseURL(path)` when you want to look at it.
 #'
-#' This version reports one trace. A character vector of several paths, a
-#' list of several traces and `conversation` raise an error of class
-#' `hr_report_unsupported`; a later version of harnessr will add them.
+#' @section Several traces:
+#' A report of several traces starts with a table of runs, one row per
+#' trace, grouped by the arm each trace recorded in `meta$recipe`, with the
+#' status of each run in words, its calls, errors, tokens and cost. One
+#' section per trace follows, with the sections above under its own
+#' heading. A benchmark from [hr_benchmark()] or [hr_bench_read()] gives
+#' the trace of each run, `attr(x, "traces")`, in that table and those
+#' sections, and its own trace, `attr(x, "trace")`, which holds the
+#' requests of every run, as a header, summary and cost of the whole
+#' benchmark. The page holds no score.
 #'
-#' @param x One trace: a `gr_trace`, from [hr_trace()] or [hr_trace_read()];
-#'   anything [hr_trace_read()] accepts for one trace (the path of a file
-#'   written by [hr_trace_save()], the JSON text of a trace, a parsed trace
-#'   or an answer holding a trace); or an `hr_bench` from [hr_benchmark()],
-#'   whose own trace, `attr(x, "trace")`, is reported.
+#' Each heading names the trace's number and the arm, item and run it
+#' recorded (`meta$recipe`, `meta$item`, `meta$run`). The names of a list
+#' are not used: a trace that recorded no arm goes under "No arm recorded"
+#' whatever its name in the list. A run that used a model with no price
+#' registered shows a dash for its cost in the table of runs, with a note
+#' under the table; that run's own cost section names the model.
+#'
+#' An input that is not a trace, such as an empty vector, a number, a
+#' missing value or a list inside the list, raises an error of class
+#' `hr_report_unsupported`. So does a path or an entry that
+#' [hr_trace_read()] cannot read; that error also has the class
+#' `gr_replay_unreadable`, as from [hr_trace_read()] itself.
+#'
+#' @section Conversation:
+#' With `conversation`, the page gets a conversation section after the
+#' events of the trace the conversation was recorded in, or last when that
+#' trace is not among `x`. It lists the turns as they stand now, with role,
+#' origin, tag, tokens, a column "in the last request" (the `sent` column of
+#' `as.data.frame(conversation)`, which describes the last request only)
+#' and whether the next request would send each turn whole, masked or inside
+#' a summary. Then comes what each request carried: [hr_say()] records in
+#' each request's trace step the turns it sent and how, so a request sent
+#' before a restart or an unmask shows the turns it masked then. Then the
+#' `"conversation.*"` steps of the trace, and, when the conversation keeps
+#' a ledger, a count of items by status, the items and the log of changes.
+#' The text of each turn and of the ledger is shown only with
+#' `text = "collapsed"`. Building the section makes no request: token
+#' counts are local and the ledger is read as it is.
+#'
+#' Without `conversation`, a trace that holds `"conversation.*"` steps gets
+#' a conversation section that lists those steps alone.
+#'
+#' @param x What to report. One trace: a `gr_trace`, from [hr_trace()] or
+#'   [hr_trace_read()], or anything [hr_trace_read()] accepts for one trace
+#'   (the path of a file written by [hr_trace_save()], the JSON text of a
+#'   trace, a parsed trace or an answer holding a trace). A parsed trace is a
+#'   named list, so it is one trace. Several traces: a character vector of
+#'   paths, an unnamed list whose entries are each one trace, or a list of
+#'   `gr_trace` objects or paths, named or not, such as
+#'   `attr(bench, "traces")`. A
+#'   benchmark: an `hr_bench` from [hr_benchmark()] or [hr_bench_read()].
 #' @param path The file to write. The default is a new file in [tempdir()].
 #' @param text What the report holds of the run's text. `"none"`, the
 #'   default, leaves out every prompt, reply and local step's detail, the
@@ -62,7 +108,9 @@
 #'   event as a column, so the file then holds every prompt and reply of the
 #'   run. Share a collapsed report as you
 #'   would the prompts themselves.
-#' @param conversation Must be `NULL` in this version.
+#' @param conversation `NULL` (the default), or an [hr_conversation()] to
+#'   report as described in "Conversation" below. The report reads it and
+#'   sends nothing.
 #' @param title The page's title and heading. The default is
 #'   `"harnessr trace <run_id>"`.
 #' @return `path`, invisibly. The file is UTF-8 whatever the session's
@@ -84,14 +132,26 @@
 #' # With text = "collapsed" each prompt and reply sits in a closed disclosure.
 #' g <- hr_trace_html(tr, path = tempfile(fileext = ".html"), text = "collapsed")
 #' any(grepl("What was revenue", readLines(g, encoding = "UTF-8"), fixed = TRUE))
-#' unlink(c(f, g))
+#'
+#' # Several traces: a table of runs, then a section per trace.
+#' tr2 <- hr_trace()
+#' invisible(hr_call(cl, "And costs?", trace = tr2, label = "ask"))
+#' h <- hr_trace_html(list(tr, tr2), path = tempfile(fileext = ".html"))
+#'
+#' # A conversation: its turns, and what each request carried.
+#' conv <- hr_conversation(cl, system = "Answer in one line.")
+#' invisible(hr_say(conv, "What was revenue?"))
+#' invisible(hr_say(conv, "In euros?"))
+#' k <- hr_trace_html(conv$trace, path = tempfile(fileext = ".html"),
+#'                    conversation = conv)
+#' any(grepl("Turns carried by request 2", readLines(k, encoding = "UTF-8"),
+#'           fixed = TRUE))
+#' unlink(c(f, g, h, k))
 hr_trace_html <- function(x, path = NULL, text = c("none", "collapsed"), conversation = NULL,
                           title = NULL) {
   text <- match.arg(text)
-  if (!is.null(conversation)) {
-    gr_abort(paste0("hr_trace_html() takes `conversation = NULL` in this version. The ",
-                    "conversation section comes in a later version of harnessr."),
-             class = "hr_report_unsupported")
+  if (!is.null(conversation) && !inherits(conversation, "hr_conversation")) {
+    gr_abort("`conversation` must be an hr_conversation(), or NULL.", class = "gr_bad_setting")
   }
   if (!is.null(title) && (!is.character(title) || length(title) != 1L || is.na(title))) {
     gr_abort("`title` must be one string, or NULL.", class = "gr_bad_setting")
@@ -100,14 +160,17 @@ hr_trace_html <- function(x, path = NULL, text = c("none", "collapsed"), convers
   path <- as_chr1(path)
   if (!nzchar(path)) gr_abort("`path` must be a file name.", class = "gr_bad_setting")
   items <- report_inputs(x)
-  if (length(items) != 1L) {
-    gr_abort(sprintf(paste0("hr_trace_html() reports one trace in this version, and `x` holds ",
-                            "%d. A report of several traces comes in a later version of ",
-                            "harnessr; write one report per trace for now."), length(items)),
-             class = "hr_report_unsupported")
+  single <- length(items) == 1L && identical(items[[1]]$role, "trace")
+  page <- if (single) {
+    rp <- report_prepare(items[[1]], text, title)
+    apart <- !is.null(conversation) && !report_conversation_here(conversation, rp)
+    report_page(rp$title,
+                c(report_trace_body(rp, conversation),
+                  if (apart) report_conversation_apart(conversation, text)),
+                report_footer())
+  } else {
+    report_multi_page(items, text, title, conversation)
   }
-  rp <- report_prepare(items[[1]], text, title)
-  page <- report_page(rp$title, report_trace_body(rp), report_footer())
   dir <- dirname(path)
   if (!dir.exists(dir)) dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   write_utf8_lines(page, path)
@@ -115,34 +178,68 @@ hr_trace_html <- function(x, path = NULL, text = c("none", "collapsed"), convers
 }
 
 #' What `x` holds, as a list of items, one per trace: each a list with
-#' `input`, what hr_trace_read() is given, and `path`, the file it names or
-#' NA. A path is resolved here so the report can leave its folder out.
+#' `input`, what hr_trace_read() is given; `path`, the file it names or NA,
+#' resolved here so the report can leave its folder out; and `role`,
+#' "trace", or for an hr_bench "benchmark" (its own trace) and "run" (the
+#' trace of one run).
 #'
-#' One trace: a gr_trace, an hr_bench (its own trace), one string, an answer
-#' holding a trace, or a parsed trace (a named list). Several: a character
-#' vector of more than one, or an unnamed list, each entry one of the above.
-#' hr_trace_html() refuses more than one for now.
+#' One trace: a gr_trace, one string, an answer holding a trace, or a parsed
+#' trace (a named list). Several: a character vector of more than one, an
+#' unnamed list, each entry one trace, or a list of gr_trace objects or
+#' paths, named or not. An hr_bench gives its own trace,
+#' `attr(x, "trace")`, then each run's trace, `attr(x, "traces")`; a
+#' benchmark with no run traces gives its own trace alone, as one trace.
+#' An empty value, a benchmark inside a list and a list inside the list are
+#' refused here with class hr_report_unsupported; report_prepare() gives the
+#' same class to an entry hr_trace_read() cannot read.
 #' @noRd
 report_inputs <- function(x) {
-  one <- function(v) {
-    if (inherits(v, "hr_bench")) {
-      tr <- attr(v, "trace", exact = TRUE)
-      if (!inherits(tr, "gr_trace")) {
-        gr_abort("This benchmark holds no trace (`attr(x, \"trace\")`), so there is nothing to report.",
-                 class = "gr_bad_setting")
-      }
-      return(list(input = tr, path = NA_character_))
+  unsupported <- function(what) {
+    gr_abort(sprintf(paste0("hr_trace_html() cannot report %s. Give it a trace, the path of ",
+                            "a saved trace, a vector of paths, an unnamed list of traces or ",
+                            "paths, or a benchmark."), what),
+             class = "hr_report_unsupported")
+  }
+  one <- function(v, role = "trace") {
+    if (inherits(v, "hr_bench") || (is.list(v) && !inherits(v, "gr_trace") && length(v) &&
+                                    is.null(names(v)))) {
+      unsupported("a benchmark or a list inside a list")
     }
+    if (is.null(v) || !length(v)) unsupported("an empty entry")
     p <- NA_character_
     if (is.character(v) && length(v) == 1L && !is.na(v) && !inherits(v, "json") &&
         file.exists(v)) {
       p <- normalizePath(v, winslash = "/", mustWork = FALSE)
     }
-    list(input = v, path = p)
+    list(input = v, path = p, role = role)
   }
-  if (inherits(x, c("gr_trace", "hr_bench"))) return(list(one(x)))
+  if (inherits(x, "hr_bench")) {
+    tr <- attr(x, "trace", exact = TRUE)
+    runs <- Filter(function(t) inherits(t, "gr_trace"), attr(x, "traces", exact = TRUE) %||% list())
+    if (!inherits(tr, "gr_trace") && !length(runs)) {
+      gr_abort(paste0("This benchmark holds no trace (`attr(x, \"trace\")` or ",
+                      "`attr(x, \"traces\")`), so there is nothing to report."),
+               class = "gr_bad_setting")
+    }
+    if (!length(runs)) return(list(one(tr)))
+    own <- if (inherits(tr, "gr_trace")) list(one(tr, "benchmark"))
+    return(c(own, lapply(unname(runs), one, role = "run")))
+  }
+  if (inherits(x, "gr_trace")) return(list(one(x)))
+  if (is.null(x) || !length(x)) unsupported("an empty value")
   if (is.character(x) && length(x) > 1L) return(lapply(x, one))
-  if (is.list(x) && is.null(names(x)) && length(x)) return(lapply(x, one))
+  # A named list of traces, such as attr(bench, "traces"), is several too; a
+  # parsed trace never holds a gr_trace. So is a named list of paths, such as
+  # list(baseline = "a.json", treatment = "b.json"): a parsed trace has
+  # `steps` and `run_id`, and holds more than strings.
+  all_traces <- is.list(x) && all(vapply(x, inherits, logical(1), "gr_trace"))
+  all_paths <- is.list(x) && is.null(x$steps) && is.null(x$run_id) &&
+    all(vapply(x, function(v) {
+      inherits(v, "gr_trace") || (is.character(v) && length(v) == 1L)
+    }, logical(1)))
+  if (is.list(x) && (is.null(names(x)) || !any(nzchar(names(x))) || all_traces || all_paths)) {
+    return(lapply(unname(x), one))
+  }
   list(one(x))
 }
 
@@ -158,10 +255,22 @@ report_inputs <- function(x) {
 #' each request's base_url, the host and host:port of those two addresses,
 #' and the folder of the source file. The actor's system and purpose label
 #' the run and name no one, so they stay.
+#'
+#' `k` is the trace's number in a report of several, NULL in a report of
+#' one. With a number, the trace's sections take h3 headings under its own
+#' h2, and each caption starts "Trace k: ", so the captions of the page stay
+#' apart.
 #' @noRd
-report_prepare <- function(item, text, title = NULL) {
+report_prepare <- function(item, text, title = NULL, k = NULL) {
   tr <- item$input
-  if (!inherits(tr, "gr_trace")) tr <- hr_trace_read(tr)
+  if (!inherits(tr, "gr_trace")) {
+    tr <- tryCatch(hr_trace_read(tr), gr_replay_unreadable = function(e) {
+      what <- if (is.null(k)) "`x`" else sprintf("entry %d of `x`", k)
+      gr_abort(sprintf("hr_trace_html() cannot report %s, as it is not a trace. %s", what,
+                       conditionMessage(e)),
+               class = c("hr_report_unsupported", "gr_replay_unreadable"))
+    })
+  }
   saved <- inherits(tr, "hr_trace_saved")
   source <- if (saved) as_chr1(tr$source, "<object>") else "<session>"
   obj <- jsonlite::parse_json(as_json.default(trace_save_list(tr), pretty = FALSE),
@@ -192,7 +301,10 @@ report_prepare <- function(item, text, title = NULL) {
   }
   masked <- trace_from_json(body, m$value$source)
   run_id <- as_chr1(masked$run_id, NA_character_)
-  list(trace = masked, text = text, source = m$value$source,
+  list(trace = masked, text = text, source = m$value$source, role = item$role %||% "trace",
+       k = k, h = if (is.null(k)) "h2" else "h3",
+       cap = if (is.null(k)) "" else sprintf("Trace %d: ", k),
+       run_id_raw = as_chr1(tr$run_id, NA_character_),
        title = m$value$title %||% sprintf("harnessr trace %s", if (is.na(run_id)) "" else run_id),
        masked_at_save = if (saved) as_int1(tr$masked_at_save, NA_integer_) else NA_integer_,
        saved = saved, masked_here = as.integer(m$n),
@@ -264,7 +376,11 @@ report_withhold <- function(x, rp) {
 #'   "ok" #166534 on #ffffff 7.13:1, on #fafafa (a request's summary line)
 #'     6.83:1.
 #' Status is always written as a word; colour only adds to it. Each table
-#' sits in its own scrolling box, so the page itself reflows at 320 px.
+#' sits in its own scrolling box, so the page itself reflows at 320 px. A
+#' caption takes the width of its text, so "Trace k: Summary of the run"
+#' stays on one line over a narrow table; a longer caption widens the
+#' scrolling box, not the page. Headings wrap anywhere, as an arm name can
+#' be one long word.
 #' @noRd
 report_page <- function(title, sections, footer = NULL) {
   c("<!DOCTYPE html>", "<html lang=\"en\">", "<head>", "<meta charset=\"utf-8\">",
@@ -275,11 +391,12 @@ report_page <- function(title, sections, footer = NULL) {
     "  max-width:1100px;margin:1.5rem auto;padding:0 1rem;color:#1a1a1a;background:#ffffff}",
     "h1{font-size:1.5rem;margin-bottom:.4rem;overflow-wrap:anywhere}",
     "h2{font-size:1.15rem;margin-top:2rem;border-bottom:1px solid #d0d0d0;padding-bottom:.3rem}",
+    "h2,h3,h4{overflow-wrap:anywhere}",
     "dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.2rem .9rem;margin:.6rem 0}",
     "dt{color:#595959} dd{margin:0;overflow-wrap:anywhere}",
     ".scroll{overflow-x:auto;max-width:100%;margin:.6rem 0}",
     "table{border-collapse:collapse;font-size:13px}",
-    "caption{text-align:left;font-weight:600;padding:.2rem 0}",
+    "caption{text-align:left;font-weight:600;padding:.2rem 0;min-width:max-content}",
     "th,td{border:1px solid #d0d0d0;padding:.3rem .5rem;text-align:left;vertical-align:top}",
     "th{background:#f2f2f2;font-weight:600}",
     "td.num{text-align:right;font-variant-numeric:tabular-nums}",
@@ -308,11 +425,15 @@ report_table <- function(df, caption, numeric_cols = character(0), flag = list()
     "</div>")
 }
 
-#' The sections of one trace's report.
+#' The sections of one trace's report, then 7. the conversation section:
+#' the whole section when `conversation` was recorded in this trace, else
+#' the trace's conversation.* steps alone, when it has any.
 #' @noRd
-report_trace_body <- function(rp) {
+report_trace_body <- function(rp, conversation = NULL) {
   c(report_header(rp), report_summary(rp), report_cost(rp), report_problems(rp),
-    report_requests(rp), report_events(rp))
+    report_requests(rp), report_events(rp),
+    if (report_conversation_here(conversation, rp)) report_conversation(conversation, rp)
+    else report_conversation_events(rp))
 }
 
 #' 1. What the run was: id, start, models, version, source, masking counts.
@@ -363,7 +484,8 @@ report_summary <- function(rp) {
     if (is.null(v) || is.na(v)) NA_character_ else format(v, scientific = FALSE)
   }, character(1))
   df <- data.frame(measure = keep, value = unname(vals), stringsAsFactors = FALSE)
-  c("<h2>Summary</h2>", report_table(df, "Summary of the run", numeric_cols = "value"))
+  c(report_h(rp, "Summary"),
+    report_table(df, paste0(rp$cap, "Summary of the run"), numeric_cols = "value"))
 }
 
 #' 3. The cost by model, with a note for each row whose price is missing or
@@ -371,7 +493,7 @@ report_summary <- function(rp) {
 #' @noRd
 report_cost <- function(rp) {
   cost <- hr_trace_cost(rp$trace)
-  head <- c("<h2>Cost</h2>",
+  head <- c(report_h(rp, "Cost"),
             sprintf("<p>%s. Priced with the prices registered when this report was written.</p>",
                     esc(format_trace_cost(cost))))
   if (!nrow(cost)) return(head)
@@ -384,7 +506,7 @@ report_cost <- function(rp) {
                                 formatC(cost$usd, format = "f", digits = 6)),
                    priced = ifelse(cost$priced %in% TRUE, "yes", "no"),
                    as_of = cost$as_of, note = note, stringsAsFactors = FALSE)
-  c(head, report_table(df, "Cost by model",
+  c(head, report_table(df, paste0(rp$cap, "Cost by model"),
                        numeric_cols = c("calls", "paid_calls", "paid_in", "paid_out", "usd"),
                        flag = list(priced = function(v) v == "no")))
 }
@@ -401,10 +523,10 @@ report_problems <- function(rp) {
                    reason = report_url_text(report_withhold(ev$detail, rp)), note = ev$note,
                    stringsAsFactors = FALSE)
   df$note[ev$kind == "error" & is.na(ev$note)] <- "not recovered"
-  c("<h2>Refusals, budget stop and errors</h2>", "<div class=\"problems\">",
+  c(report_h(rp, "Refusals, budget stop and errors"), "<div class=\"problems\">",
     sprintf("<p>%d event(s) where a request failed, was refused or a limit stopped the run.</p>",
             nrow(df)),
-    report_table(df, "Refusals, budget stop and errors", numeric_cols = "step",
+    report_table(df, paste0(rp$cap, "Refusals, budget stop and errors"), numeric_cols = "step",
                  flag = list(status = function(v) !is.na(v))),
     "</div>")
 }
@@ -416,13 +538,15 @@ report_requests <- function(rp) {
   tr <- rp$trace
   idx <- which(vapply(tr$steps, function(s) is.list(s) && !identical(s$kind, "local"),
                       logical(1)))
-  if (!length(idx)) return(c("<h2>Requests</h2>", "<p class=\"sub\">No requests were made.</p>"))
+  if (!length(idx)) {
+    return(c(report_h(rp, "Requests"), "<p class=\"sub\">No requests were made.</p>"))
+  }
   df <- as.data.frame(tr)
   timed <- !is.na(df$seconds)
   took <- if (!nrow(df) || !any(timed)) "their times were not recorded"
           else sprintf("%s seconds in all%s", format(round(sum(df$seconds[timed]), 2), nsmall = 2),
                        if (all(timed)) "" else sprintf(" for the %d that were timed", sum(timed)))
-  c("<h2>Requests</h2>",
+  c(report_h(rp, "Requests"),
     sprintf("<p>%d request(s), %s. Open one to see what was sent.</p>", length(idx), took),
     unlist(lapply(idx, function(i) report_request(tr$steps[[i]], i, df, rp))))
 }
@@ -452,7 +576,7 @@ report_request <- function(st, i, df, rp) {
   c("<details>", sprintf("<summary>%s</summary>", line),
     if (!is.na(err)) sprintf("<p>Error: %s</p>",
                              esc(report_url_text(report_withhold(err, rp)))),
-    report_table(report_params(st, rp), sprintf("What request %d sent", n)),
+    report_table(report_params(st, rp), sprintf("%sWhat request %d sent", rp$cap, n)),
     if (identical(rp$text, "collapsed")) report_request_text(st, n),
     "</details>")
 }
@@ -510,7 +634,7 @@ report_request_text <- function(st, n) {
 #' @noRd
 report_events <- function(rp) {
   ev <- hr_trace_events(rp$trace)
-  head <- "<h2>Events</h2>"
+  head <- report_h(rp, "Events")
   if (!nrow(ev)) return(c(head, "<p class=\"sub\">No events: every step was a request.</p>"))
   df <- data.frame(step = ev$step, at = ev$at,
                    at_utc = ifelse(is.na(ev$at_utc), NA_character_,
@@ -520,13 +644,133 @@ report_events <- function(rp) {
   df$note <- ev$note
   c(head,
     "<p>Local steps, errors, refusals and the budget stop, in the order they happened.</p>",
-    report_table(df, "Events of the run", numeric_cols = "step"))
+    report_table(df, paste0(rp$cap, "Events of the run"), numeric_cols = "step"))
 }
 
 #' 8. What the page is, and what it is not.
 #' @noRd
-report_footer <- function() {
-  "<footer><p class=\"sub\">A debugging view of one run. Not a benchmark result.</p></footer>"
+report_footer <- function(n = 1L) {
+  what <- if (n == 1L) "one run" else sprintf("%d runs", n)
+  sprintf("<footer><p class=\"sub\">A debugging view of %s. Not a benchmark result.</p></footer>",
+          what)
+}
+
+#' A section heading at the trace's level: h2 in a report of one trace, h3
+#' under the trace's own h2 in a report of several.
+#' @noRd
+report_h <- function(rp, text) sprintf("<%s>%s</%s>", rp$h, esc(text), rp$h)
+
+#' The page of several traces: the benchmark's own trace when `x` was one,
+#' the table of runs grouped by arm, then one section per trace, the
+#' conversation section inside the section of the trace it was recorded in,
+#' or last when that trace is not in the report.
+#'
+#' A benchmark's own trace holds every run's requests, so its section gives
+#' only the header, the summary and the cost; each run's section below gives
+#' the rest.
+#' @noRd
+report_multi_page <- function(items, text, title, conversation = NULL) {
+  rps <- lapply(seq_along(items), function(k) report_prepare(items[[k]], text, NULL, k = k))
+  bench <- Filter(function(rp) identical(rp$role, "benchmark"), rps)
+  runs <- Filter(function(rp) !identical(rp$role, "benchmark"), rps)
+  if (is.null(title)) {
+    title <- if (length(bench)) {
+      sprintf("harnessr benchmark %s", as_chr1(bench[[1]]$trace$run_id, ""))
+    } else {
+      sprintf("harnessr report of %d traces", length(rps))
+    }
+  } else {
+    title <- mask_secrets_walk(title)$value
+  }
+  intro <- sprintf("<p>%d trace(s)%s. Each has a section below, after the table of runs.</p>",
+                   length(runs),
+                   if (length(bench)) " of benchmark runs, and the benchmark's own trace" else "")
+  own <- unlist(lapply(bench, function(rp) {
+    c("<section>", sprintf("<h2>Trace %d: the whole benchmark</h2>", rp$k),
+      paste0("<p>The benchmark's own trace holds the requests of every run. Its requests ",
+             "and events are listed under each run below.</p>"),
+      report_header(rp), report_summary(rp), report_cost(rp), "</section>")
+  }))
+  sections <- unlist(lapply(runs, function(rp) {
+    c("<section>",
+      sprintf("<h2>%s</h2>", esc(report_trace_name(rp))),
+      report_trace_body(rp, conversation), "</section>")
+  }))
+  here <- any(vapply(runs, function(rp) report_conversation_here(conversation, rp), logical(1)))
+  apart <- if (!is.null(conversation) && !here) report_conversation_apart(conversation, text)
+  report_page(title, c(intro, own, report_runs(runs), sections, apart),
+              report_footer(length(runs)))
+}
+
+#' A trace's heading in a report of several: "Trace k", with the arm, item
+#' and run it recorded when it has them, so two runs of one arm on different
+#' items get different headings. The run id is in the header below it. An
+#' arm or item name with no space in it still wraps, since the page sets
+#' overflow-wrap on h2, h3 and h4.
+#' @noRd
+report_trace_name <- function(rp) {
+  meta <- if (is.list(rp$trace$meta)) rp$trace$meta else list()
+  arm <- as_chr1(meta$recipe, NA_character_)
+  item <- as_chr1(meta$item, NA_character_)
+  run <- as_int1(meta$run, NA_integer_)
+  parts <- c(if (!is.na(arm)) sprintf("arm %s", arm), if (!is.na(item)) sprintf("item %s", item),
+             if (!is.na(run)) sprintf("run %d", run))
+  if (!length(parts)) return(sprintf("Trace %d", rp$k))
+  sprintf("Trace %d: %s", rp$k, paste(parts, collapse = ", "))
+}
+
+#' The table of runs, one table per arm (`meta$recipe`), arms in the order
+#' they first appear. A trace with no arm recorded goes under "No arm
+#' recorded". A run whose cost is unknown, because a model it used has no
+#' price, shows a dash under usd, and a note under the tables says so.
+#' @noRd
+report_runs <- function(rps) {
+  rows <- lapply(rps, function(rp) {
+    tr <- rp$trace
+    meta <- if (is.list(tr$meta)) tr$meta else list()
+    s <- hr_trace_summary(tr)
+    cost <- hr_trace_cost(tr)
+    ev <- hr_trace_events(tr)
+    status <- if (any(ev$kind %in% c("refusal", "budget_stop")) ||
+                  any(ev$label %in% "budget.preflight")) {
+      "stopped by a limit"
+    } else if (any(ev$kind %in% "error") || any(ev$label %in% "bench.error")) {
+      "failed"
+    } else {
+      "ok"
+    }
+    usd <- if (!nrow(cost)) 0 else if (anyNA(cost$usd)) NA_real_ else sum(cost$usd)
+    data.frame(arm = as_chr1(meta$recipe, NA_character_), trace = rp$k,
+               run_id = as_chr1(tr$run_id, NA_character_),
+               item = as_chr1(meta$item, NA_character_),
+               run = as_int1(meta$run, NA_integer_), status = status,
+               calls = as_int1(s$calls, NA_integer_), errors = as_int1(s$errors, NA_integer_),
+               tokens_in = as_int1(s$tokens_in, NA_integer_),
+               tokens_out = as_int1(s$tokens_out, NA_integer_),
+               usd = if (is.na(usd)) NA_character_ else formatC(usd, format = "f", digits = 6),
+               stringsAsFactors = FALSE)
+  })
+  df <- do.call(rbind, rows)
+  arms <- unique(df$arm)
+  c("<h2>Runs</h2>",
+    sprintf(paste0("<p>%d run(s) in %d group(s), grouped by the arm each trace recorded ",
+                   "(meta$recipe).</p>"), nrow(df), length(arms)),
+    unlist(lapply(arms, function(a) {
+      sub <- df[df$arm %in% a, setdiff(names(df), "arm"), drop = FALSE]
+      name <- if (is.na(a)) "No arm recorded" else sprintf("Arm %s", a)
+      c(sprintf("<h3>%s</h3>", esc(name)),
+        sprintf("<p>%d run(s).</p>", nrow(sub)),
+        report_table(sub,
+                     if (is.na(a)) "Runs with no arm recorded" else sprintf("Runs of arm %s", a),
+                     numeric_cols = c("trace", "run", "calls", "errors", "tokens_in",
+                                      "tokens_out", "usd"),
+                     flag = list(status = function(v) v != "ok")))
+    })),
+    if (anyNA(df$usd)) {
+      paste0("<p>A dash under usd means at least one model of that run has no price ",
+             "registered, so the run's cost is unknown. The Cost section of that run ",
+             "names the models with no price.</p>")
+    })
 }
 
 #' A count as text, "unknown" when NA.

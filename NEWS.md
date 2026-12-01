@@ -127,6 +127,16 @@
   the repository runs it against a real model with your key and writes the
   report to a folder you choose. `vignette("context")` walks through it and
   what each mode costs.
+* **Each request of a conversation records the turns it carried.** The
+  `"conversation.mask"`, `"conversation.unmask"`, `"conversation.summary"`
+  and `"conversation.restart"` steps name the turns each change touched,
+  and a change that comes with a request is recorded after it, so the
+  trace could not say which turns a given request sent. The request step
+  `hr_say()` adds now has a `detail` with `turns`, the ids of the turns it
+  carried; `masked` and `summarised`, those it sent as a stub or inside a
+  summary; and `restart`, the number of the restart in force, 0 for none.
+  `hr_trace_html()` reads it for the conversation section. The messages
+  sent, the request and its cache and replay keys are unchanged.
 * `gr_settings_table()` gains a `"conversation"` stage with the arguments of
   the three functions, the masking settings, the ledger settings, the
   restart settings and the summary settings, each default listed as
@@ -475,7 +485,7 @@
   step change once**, since the step's code changed. A command step sends no
   request, so request bytes and cache keys stay as they were.
 
-## An HTML report of one trace
+## HTML reports of runs
 
 * **`hr_trace_html()` writes a trace as one HTML page.** The page gives the
   run's id, start time, models, the version that recorded it, the source
@@ -483,19 +493,43 @@
   model with a note for each unpriced model, any refusals, budget stop and
   errors with their reasons, each request in a closed disclosure with the
   parameters it was sent with, and the table of `hr_trace_events()`. It
-  takes a trace, anything `hr_trace_read()` reads for one trace, or an
-  `hr_bench`, whose own trace it reports. The file has no JavaScript,
-  images or remote resources, and each table scrolls in its own box so the
-  page reflows on a narrow screen. Key-shaped strings are masked in every
+  takes a trace or anything `hr_trace_read()` reads for one trace. The
+  file has no JavaScript, images or remote resources, and each table
+  scrolls in its own box so the page reflows on a narrow screen. Key-shaped strings are masked in every
   report, whatever `hr_options("mask_secrets")` says, before the text is
   escaped. `text = "none"`, the default, leaves out prompts, replies, event
   detail, actor names and the configured paths and addresses. It keeps
   errors and refusal reasons as recorded, with those names, paths and
   addresses replaced; a provider's error body can quote the request.
   `text = "collapsed"` adds each prompt and reply in a closed disclosure. It
-  returns the path and never opens a browser. Several traces and the
-  `conversation` argument raise `hr_report_unsupported` for now. See "A
-  report of a run" in `vignette("core")`.
+  returns the path and never opens a browser. See "A report of a run" in
+  `vignette("core")`.
+* **`hr_trace_html()` reports several traces and benchmarks.** Give it a
+  vector of paths, an unnamed list of traces or paths, a named list of
+  traces or paths such as `attr(bench, "traces")`, or an `hr_bench`
+  from `hr_benchmark()` or `hr_bench_read()`. The page starts with a table
+  of runs grouped by the arm each trace recorded in `meta$recipe`, with
+  each run's status in words, calls, errors, tokens and cost, then gives
+  each trace a section of its own, headed by the arm, item and run it
+  recorded. A run that used a model with no price shows a dash for its
+  cost, and a note under the table says why. A benchmark adds its own trace as a
+  header, summary and cost of the whole benchmark; each run's requests and
+  events are under that run. A parsed trace is a named list and stays one
+  trace. An input that is still not a trace, including a path or an entry
+  `hr_trace_read()` cannot read, raises `hr_report_unsupported`.
+* **`hr_trace_html(conversation = )` adds a conversation section.** Give it
+  a live `hr_conversation()`. The section lists the turns with role,
+  origin, tag and tokens, a column "in the last request" (the `sent`
+  column of `as.data.frame()`, which describes the last request only) and
+  how the next request would send each turn. Then it shows what each
+  request carried, from the turns its trace step records: a request sent
+  before a restart shows the turns it masked then. The `"conversation.*"`
+  steps follow, and a conversation that keeps a ledger adds a count of
+  items under each of the four statuses, the items and the log of
+  changes. Turn and ledger text appear only with `text = "collapsed"`,
+  masked first. A trace with `"conversation.*"` steps and no
+  `conversation` gets a section that lists those steps alone. The section
+  makes no request.
 
 ## Saved traces
 

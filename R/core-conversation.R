@@ -612,8 +612,10 @@ hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
   # kept only once the request gets a reply, as masks are.
   restart <- restart_due(conv, packed, max_output)
   if (!is.null(restart)) packed <- conversation_pack(conv, max_output, restart = restart)
+  steps_before <- length(conv$trace$steps)
   res <- hr_call(conv$client, packed$messages, model = conv$model, trace = conv$trace,
                  label = conv$label, ...)
+  conversation_mark_request(conv, steps_before, packed, restart %||% conv$restart)
   refused <- isTRUE(res[["refused", exact = TRUE]])
   if (!refused) {
     conv$requests <- conv$requests + 1L
@@ -650,6 +652,43 @@ hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
             class = c("hr_pins_overflow", "hr_conversation_unfit"))
   }
   res
+}
+
+#' Record in the request step hr_call() just added which turns the request
+#' carried, so a report can show the history each request sent.
+#'
+#' The conversation.mask, .unmask, .summary and .restart steps name only the
+#' turns each change touched, not the turns a request carried, and a change
+#' hr_say() commits is recorded after the request it applied to. So the
+#' request step itself gets a `detail`: `turns`, the ids of the turns it
+#' carried (a restart's carried turns included); `masked` and `summarised`,
+#' those sent as a stub or inside a summary; and `restart`, the number of the
+#' restart in force, 0 for none. Only the last request step of the
+#' conversation's label that the call added is marked, the one whose reply
+#' the conversation keeps; a refused request adds no step. The messages, the
+#' request and its cache key are as they were.
+#' @noRd
+conversation_mark_request <- function(conv, from, packed, restart) {
+  tr <- conv$trace
+  if (!inherits(tr, "gr_trace")) return(invisible(NULL))
+  n <- length(tr$steps)
+  if (n <= from) return(invisible(NULL))
+  at <- Filter(function(i) {
+    s <- tr$steps[[i]]
+    is.list(s) && !identical(s$kind, "local") && identical(s$label, conv$label)
+  }, seq.int(from + 1L, n))
+  if (!length(at)) return(invisible(NULL))
+  turns <- packed$commit$turns %||% list()
+  pick <- function(f) {
+    as.integer(unlist(lapply(turns, function(t) if (isTRUE(f(t))) t$id), use.names = FALSE))
+  }
+  i <- at[length(at)]
+  tr$steps[[i]]$detail <- list(
+    turns = as.integer(packed$ids),
+    masked = pick(function(t) isTRUE(t$masked) && is.null(t$fold)),
+    summarised = pick(function(t) !is.null(t$fold)),
+    restart = if (is.null(restart)) 0L else as.integer(restart$n))
+  invisible(NULL)
 }
 
 #' Add a turn to a conversation without sending it
