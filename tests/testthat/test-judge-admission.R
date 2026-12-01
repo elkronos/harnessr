@@ -625,3 +625,51 @@ test_that("a missing interval names B = 0 only when no resamples were asked for"
   expect_identical(no_interval_why(50L), "(the bootstrap gave no interval)")
   expect_identical(no_interval_why(0L), "(B = 0)")
 })
+
+test_that("the human ceiling of an ordinal rubric is on the collapse to its pass levels", {
+  r <- hr_rubric("How well?", levels = 5:1, scale = "ordinal", pass_levels = c(5, 4))
+  c5 <- hr_judge_config("mock-model", r, mode = "grade")
+  h <- rep(c("5", "4", "3", "2", "1"), each = 25)
+  j <- h
+  j[c(1, 30, 60, 100)] <- "3"
+  lab <- data.frame(judge = j, human = h)
+  ids <- sprintf("d%02d", 1:60)
+  a <- rep(c("5", "4", "2", "1"), 15)
+  # `b` differs from `a` within the pass levels (5 against 4) on 15 items,
+  # within the fail levels on one, and across the collapse on one.
+  b <- a
+  b[a == "5"] <- "4"
+  b[3] <- "1"
+  b[4] <- "5"
+  sc <- function(second) {
+    hr_scores(data.frame(item_id = c(ids, ids), rater_id = c(rep("a", 60), second),
+                         value = c(a, b)), scale = r)
+  }
+  v <- hr_judge_validate(c5, lab, B = 200, seed = 7, ceiling = sc(rep("b", 60)))
+  pa <- a %in% c("5", "4")
+  pb <- b %in% c("5", "4")
+  po <- mean(pa == pb)
+  pe <- mean(pa) * mean(pb) + mean(!pa) * mean(!pb)
+  expect_equal(v$human_kappa$estimate, (po - pe) / (1 - pe))
+  raw <- hr_agreement(factor(a, levels = c("5", "4", "3", "2", "1")),
+                      factor(b, levels = c("5", "4", "3", "2", "1")), B = 0)
+  expect_false(isTRUE(all.equal(v$human_kappa$estimate,
+                                raw$stats$estimate[raw$stats$statistic == "kappa"])))
+  # Rotating raters: alpha on the same collapse.
+  vr <- hr_judge_validate(c5, lab, B = 0, ceiling = sc(rep(c("b", "c"), each = 30)))
+  m <- matrix(NA_character_, 60, 3)
+  m[, 1] <- ifelse(pa, "positive", "negative")
+  m[1:30, 2] <- ifelse(pb, "positive", "negative")[1:30]
+  m[31:60, 3] <- ifelse(pb, "positive", "negative")[31:60]
+  ag <- hr_agreement(coders = m, B = 0)
+  expect_equal(vr$human_alpha$estimate,
+               ag$stats$estimate[ag$stats$statistic == "Krippendorff's alpha"])
+  mr <- m
+  mr[, 1] <- a
+  mr[1:30, 2] <- b[1:30]
+  mr[31:60, 3] <- b[31:60]
+  agr <- hr_agreement(coders = mr, B = 0)
+  expect_false(isTRUE(all.equal(vr$human_alpha$estimate,
+                                agr$stats$estimate[agr$stats$statistic ==
+                                                     "Krippendorff's alpha"])))
+})
