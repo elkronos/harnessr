@@ -538,7 +538,9 @@ test_that("a registration in the second the scores were imported is not called l
   lab <- ja_text_labels()
   attr(lab, "imported_utc") <- "2026-01-01T12:00:00Z"
   v <- hr_judge_validate(ja_config(), lab, B = 200, seed = 7, registration = reg)
-  expect_identical(hr_judge_admit(v, reg)$timing, "registered")
+  same <- hr_judge_admit(v, reg)
+  expect_identical(same$timing, "registered")
+  expect_match(same$timing_reason, "in the second the scores were imported", fixed = TRUE)
   ja_fixed_time("2026-01-01T12:00:01.000Z")
   late <- hr_judge_registration(0.75, 0.65)
   ja_fixed_time()

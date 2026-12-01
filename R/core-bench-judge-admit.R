@@ -498,6 +498,9 @@ admit_timing <- function(validation, registration) {
     sprintf(paste("the registration was made at %s, before the record (%s); the record has",
                   "no import time for its scores, so its order against labelling is not",
                   "shown"), made, validated)
+  } else if (floor(at) == floor(parse_utc_stamp(imported))) {
+    sprintf(paste("the registration was made at %s, in the second the scores were imported",
+                  "(%s, kept to the second), so not after them"), made, imported)
   } else {
     sprintf("the registration was made at %s, before the scores were imported at %s",
             made, imported)
