@@ -21,8 +21,8 @@ An \code{hr_scores} table, as \code{\link[=hr_scores]{hr_scores()}} returns.
 rater, and passes it to \code{\link[=hr_scores]{hr_scores()}} with the arguments in \code{...}. The file
 must be UTF-8 text, with or without a byte order mark, and with LF or CRLF
 line ends. Every column is read as text, so ids such as \code{007} keep their
-zeros, and an empty cell is a blank. Rows with every cell empty are
-skipped. The file is read with
+zeros, and an empty cell is a blank. A row whose cells are all empty or
+hold only spaces is skipped, and so is a line of spaces. The file is read with
 \code{utils::read.csv(fileEncoding = "UTF-8-BOM", colClasses = "character")}.
 }
 \details{

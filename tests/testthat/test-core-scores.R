@@ -437,3 +437,14 @@ test_that("two column arguments may not name the same column", {
   expect_error(hr_scores(data.frame(item_id = "q", value = "1"), rater = "item_id"),
                class = "gr_bad_setting")
 })
+
+test_that("a line of spaces is skipped as an empty row, and a short row names its cells", {
+  f <- withr::local_tempfile(fileext = ".csv")
+  writeBin(charToRaw("item_id,rater_id,value\r\nq1,r1,1\r\n   \r\n\t\r\n , ,\r\nq2,r1,2\r\n"), f)
+  s <- hr_scores_read(f)
+  expect_identical(s$item_id, c("q1", "q2"))
+  expect_identical(s$row, c(2L, 6L))
+  writeLines(c("item_id,rater_id,value", "q1", "q2,r1,2"), f)
+  e <- tryCatch(hr_scores_read(f), hr_bad_scores = function(e) e)
+  expect_identical(e$problems$reason, "The row has 1 cell; the header has 3.")
+})

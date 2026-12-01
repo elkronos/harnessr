@@ -166,8 +166,8 @@ hr_scores <- function(data, item = "item_id", rater = "rater_id", value = "value
 #' rater, and passes it to [hr_scores()] with the arguments in `...`. The file
 #' must be UTF-8 text, with or without a byte order mark, and with LF or CRLF
 #' line ends. Every column is read as text, so ids such as `007` keep their
-#' zeros, and an empty cell is a blank. Rows with every cell empty are
-#' skipped. The file is read with
+#' zeros, and an empty cell is a blank. A row whose cells are all empty or
+#' hold only spaces is skipped, and so is a line of spaces. The file is read with
 #' `utils::read.csv(fileEncoding = "UTF-8-BOM", colClasses = "character")`.
 #'
 #' `source_sha256` is the SHA-256 of the file's bytes, so you can check later
@@ -244,7 +244,8 @@ hr_scores_read <- function(path, ...) {
   # is one row, with the header as row 1.
   unquoted <- gsub("(^|[,\n])\"[^\"]*+(?:\"\"[^\"]*+)*+\"(?=[,\r\n]|$)", "\\1Q",
                    rawToChar(body), perl = TRUE, useBytes = TRUE)
-  stray <- which(grepl("\"", strsplit(unquoted, "\n", fixed = TRUE)[[1]], fixed = TRUE))
+  lines <- strsplit(unquoted, "\n", fixed = TRUE)[[1]]
+  stray <- which(grepl("\"", lines, fixed = TRUE))
   if (length(stray)) {
     p <- data.frame(row = stray, item = NA_character_, rater = NA_character_,
                     value = NA_character_,
@@ -261,12 +262,18 @@ hr_scores_read <- function(path, ...) {
   counts <- scores_reading(utils::count.fields(path, sep = ",", quote = "\"",
                                                comment.char = "", blank.lines.skip = FALSE))
   counts <- counts[!is.na(counts)]
+  # count.fields() counts a line of spaces as one cell, but it is an empty
+  # row, and empty rows are skipped below.
+  if (length(lines) == length(counts)) {
+    counts[-1L][!nzchar(trimws(lines[-1L]))] <- 0L
+  }
   wrong <- which(counts[-1L] != counts[1L] & counts[-1L] != 0L)
   if (length(wrong)) {
     p <- data.frame(row = wrong + 1L, item = NA_character_, rater = NA_character_,
                     value = NA_character_,
-                    reason = sprintf("The row has %d cells; the header has %d.",
-                                     counts[wrong + 1L], counts[1L]),
+                    reason = sprintf("The row has %d cell%s; the header has %d.",
+                                     counts[wrong + 1L],
+                                     ifelse(counts[wrong + 1L] == 1L, "", "s"), counts[1L]),
                     stringsAsFactors = FALSE)
     scores_abort(p, dropped = scores_counts(character(0)))
   }
