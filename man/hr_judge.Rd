@@ -158,6 +158,7 @@ Other judges:
 \code{\link{hr_judge_validation_check}()},
 \code{\link{hr_judge_validation_save}()},
 \code{\link{hr_rubric}()},
+\code{\link{hr_rubric_attach}()},
 \code{\link{hr_rubric_save}()},
 \code{\link{hr_scorer_judge}()}
 }

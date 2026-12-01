@@ -127,7 +127,8 @@ they are core. Each has tests of its own.
 | `hr_register_contrasts()` | test-core-bench-ni.R, test-core-bench-sim.R | Registers contrasts with a reference before scoring. |
 | `hr_report()` | test-core-bench-report.R and the other test-core-bench files | Reports a benchmark with intervals. |
 | `hr_rubric()` | test-core-rubric.R | A grading rubric with a portable SHA-256 over what decides the grades, for any judge that grades against a reference. |
-| `hr_rubric_read()` | test-core-rubric.R | Reads a rubric file as plain data and checks its SHA-256. |
+| `hr_rubric_attach()` | test-judge-validation-file.R | Adds a judge validation record to a rubric for sharing, leaving `rubric_sha256` as it was. |
+| `hr_rubric_read()` | test-core-rubric.R, test-judge-validation-file.R | Reads a rubric file as plain data and checks its SHA-256. |
 | `hr_rubric_save()` | test-core-rubric.R | Writes a rubric as a canonical JSON file another language can check. |
 | `hr_scorer_exact()` | test-core-bench.R, test-core-judge.R | A scoring rule for exact matches, for any outputs. |
 | `hr_scorer_judge()` | test-core-judge.R, test-judge-rubric.R | Scores benchmark runs with a validated judge. |

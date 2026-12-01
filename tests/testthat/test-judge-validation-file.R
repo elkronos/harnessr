@@ -436,3 +436,79 @@ test_that("a revalidated record is accepted without trust", {
   expect_false(sc$fn("Capital of France?", "Lyon", "Paris")$correct)
   expect_null(sc$trace$meta$validation)
 })
+
+# A rubric, a configuration built from it and a record for that configuration.
+vf_rubric_record <- function(model = "mock-model") {
+  r <- hr_rubric("Does the response give the reference's answer?",
+                 anchors = c(pass = "States the same figure.", fail = "States another figure."),
+                 id = "faithful")
+  cfg <- hr_judge_config(model, r, mode = "grade")
+  h <- rep(c("pass", "fail"), c(60, 60))
+  j <- h
+  j[c(1, 2, 61)] <- c("fail", "fail", "pass")
+  v <- hr_judge_validate(cfg, data.frame(judge = j, human = h), B = 50, seed = 3)
+  list(rubric = r, config = cfg, record = v)
+}
+
+test_that("a rubric file with an attached record round trips, rubric_sha256 unchanged", {
+  x <- vf_rubric_record()
+  shared <- hr_rubric_attach(x$rubric, x$record)
+  expect_identical(shared$rubric_sha256, x$rubric$rubric_sha256)
+  expect_length(shared$validations, 1L)
+  # A configuration built from the rubric keeps its hash.
+  expect_identical(hr_judge_config("mock-model", shared, mode = "grade")$hash, x$config$hash)
+  # A second model's record is a second entry; the same record is not added twice.
+  other <- vf_rubric_record("model-b")
+  two <- hr_rubric_attach(hr_rubric_attach(shared, x$record), other$record)
+  expect_length(two$validations, 2L)
+  path <- withr::local_tempfile(fileext = ".json")
+  hr_rubric_save(two, path)
+  text <- rawToChar(readBin(path, "raw", 1e7))
+  back <- hr_rubric_read(path)
+  expect_identical(back$rubric_sha256, x$rubric$rubric_sha256)
+  expect_length(back$validations, 2L)
+  rec <- back$validations[[1]]
+  expect_s3_class(rec, "hr_judge_validation")
+  expect_identical(rec$origin, "file")
+  expect_identical(rec$record_sha256, harnessr:::validation_record_sha256(x$record))
+  expect_true(hr_judge_valid(rec, x$config))
+  expect_false(hr_judge_valid(back$validations[[2]], x$config))
+  expect_true(hr_judge_valid(back$validations[[2]], other$config))
+  # The record inside the rubric file is the object its own file holds.
+  own <- withr::local_tempfile(fileext = ".json")
+  hr_judge_validation_save(x$record, own)
+  inner <- jsonlite::parse_json(text)$validations[[1]]
+  expect_identical(harnessr:::canonical_json(inner),
+                   sub("\n$", "", rawToChar(readBin(own, "raw", 1e7))))
+  # Saving the rubric read back gives the same bytes.
+  again <- withr::local_tempfile(fileext = ".json")
+  hr_rubric_save(back, again)
+  expect_identical(rawToChar(readBin(again, "raw", 1e7)), text)
+  # A file record read from the rubric is refused by the scorer by default.
+  expect_error(hr_scorer_judge(x$config, rec, hr_mock_client()), class = "hr_judge_unverified")
+  expect_output(print(back), "validations: 2 carried")
+})
+
+test_that("a rubric refuses a record for another rubric or a changed record", {
+  x <- vf_rubric_record()
+  plain <- hr_judge_validate(vf_config(), vf_labels(), B = 0)
+  expect_error(hr_rubric_attach(x$rubric, plain), class = "hr_rubric_mismatch")
+  r2 <- hr_rubric("Is the summary faithful?")
+  expect_error(hr_rubric_attach(r2, x$record), class = "hr_rubric_mismatch")
+  bent <- x$record
+  bent$n_pos <- 99L
+  expect_error(hr_rubric_attach(x$rubric, bent), class = "hr_judge_validation_hash_mismatch")
+  expect_error(hr_rubric_attach(x$rubric, list()), class = "gr_bad_setting")
+  # A record edited inside a rubric file is refused when the rubric is read.
+  path <- withr::local_tempfile(fileext = ".json")
+  hr_rubric_save(hr_rubric_attach(x$rubric, x$record), path)
+  text <- rawToChar(readBin(path, "raw", 1e7))
+  expect_match(text, '"n_pos":60', fixed = TRUE)
+  tampered <- sub('"n_pos":60', '"n_pos":61', text, fixed = TRUE)
+  err <- expect_error(hr_rubric_read(tampered), class = "hr_judge_validation_hash_mismatch")
+  expect_match(conditionMessage(err), "Validation record 1 of the rubric", fixed = TRUE)
+  # So is a record for another rubric written into the file by hand.
+  obj <- jsonlite::parse_json(text)
+  obj$validations <- list(jsonlite::parse_json(as_json(plain, pretty = FALSE)))
+  expect_error(hr_rubric_read(harnessr:::canonical_json(obj)), class = "hr_rubric_mismatch")
+})

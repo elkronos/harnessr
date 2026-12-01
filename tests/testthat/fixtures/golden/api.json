@@ -624,6 +624,10 @@
       "formals": ["criterion", "levels = c(\"pass\", \"fail\")", "anchors = NULL", "scale = c(\"nominal\", \"ordinal\")", "pass_levels = levels[1]", "examples = NULL", "id = NULL", "version = NULL", "author = NULL", "notes = NULL", "..."],
       "type": "function"
     },
+    "hr_rubric_attach": {
+      "formals": ["rubric", "validation"],
+      "type": "function"
+    },
     "hr_rubric_read": {
       "formals": ["x"],
       "type": "function"

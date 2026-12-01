@@ -219,6 +219,7 @@ reference:
   - hr_judge_ppi
   - hr_rubric
   - hr_rubric_save
+  - hr_rubric_attach
 
 - subtitle: Baselines
   desc: >
