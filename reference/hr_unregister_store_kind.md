@@ -43,7 +43,9 @@ Other store:
 [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
 [`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md),
 [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md),
+[`hr_store_db()`](https://elkronos.github.io/harnessr/reference/hr_store_db.md),
 [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md),
+[`hr_store_import()`](https://elkronos.github.io/harnessr/reference/hr_store_import.md),
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md),
 [`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
 

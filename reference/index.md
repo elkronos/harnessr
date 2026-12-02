@@ -198,7 +198,8 @@ recorded run without a model. See
 
 Keep runs, benchmarks and the records they are scored against in a
 directory of JSON files, list them as tables, and read them back to
-report on or replay. See
+report on or replay. Copy a store into a database to query it with SQL.
+See
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md).
 
 - [`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md)
@@ -219,6 +220,11 @@ report on or replay. See
   : Let a run store hold objects of another class
 - [`hr_unregister_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_unregister_store_kind.md)
   : Remove a kind added with hr_register_store_kind()
+- [`hr_store_import()`](https://elkronos.github.io/harnessr/reference/hr_store_import.md)
+  : Copy a run store into a database
+- [`hr_store_db()`](https://elkronos.github.io/harnessr/reference/hr_store_db.md)
+  [`print(`*`<hr_store_db>`*`)`](https://elkronos.github.io/harnessr/reference/hr_store_db.md)
+  : Read a store from a database
 
 ### Compose steps and chains
 

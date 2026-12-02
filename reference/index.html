@@ -510,7 +510,7 @@
       </dl></div><div class="section level2">
 
       <h3 id="store">Store<a class="anchor" aria-label="anchor" href="#store"></a></h3>
-      <div class="section-desc"><p>Keep runs, benchmarks and the records they are scored against in a directory of JSON files, list them as tables, and read them back to report on or replay. See <code><a href="../articles/runs.html">vignette("runs")</a></code>.</p></div>
+      <div class="section-desc"><p>Keep runs, benchmarks and the records they are scored against in a directory of JSON files, list them as tables, and read them back to report on or replay. Copy a store into a database to query it with SQL. See <code><a href="../articles/runs.html">vignette("runs")</a></code>.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -565,6 +565,20 @@
 
         </dt>
         <dd>Remove a kind added with hr_register_store_kind()</dd>
+
+        <dt>
+
+          <code><a href="hr_store_import.html">hr_store_import()</a></code>
+
+        </dt>
+        <dd>Copy a run store into a database</dd>
+
+        <dt>
+
+          <code><a href="hr_store_db.html">hr_store_db()</a></code> <code><a href="hr_store_db.html">print(<i>&lt;hr_store_db&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Read a store from a database</dd>
       </dl></div><div class="section level2">
 
       <h3 id="compose-steps-and-chains">Compose steps and chains<a class="anchor" aria-label="anchor" href="#compose-steps-and-chains"></a></h3>

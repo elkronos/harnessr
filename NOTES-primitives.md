@@ -198,7 +198,9 @@ which is why they are core.
 |----|----|----|
 | [`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md) | test-core-store.R | Opens or creates a store of one side, runs or heldout, for any runs. |
 | [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md) | test-core-store.R | Rebuilds any stored benchmark with its runs’ traces for [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md). |
+| [`hr_store_db()`](https://elkronos.github.io/harnessr/reference/hr_store_db.md) | test-core-store-db.R | Reads any store a database holds with the same readers as a directory. |
 | [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md) | test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R | Reads any stored run, benchmark or record back, checking its hash. |
+| [`hr_store_import()`](https://elkronos.github.io/harnessr/reference/hr_store_import.md) | test-core-store-db.R | Copies any store into a DBI database, one transaction per object. |
 | [`hr_store_objects()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md) | test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R | Lists the stored records of any kind. |
 | [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md) | test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R | Writes any trace, benchmark, core record or registered kind to a store, refusing calls from inside a module or step. |
 | [`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md) | test-core-store.R | Lists any stored runs, one row each, with their own costs. |

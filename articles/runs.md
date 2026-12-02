@@ -11,9 +11,9 @@ This guide covers how harnessr handles that step: the record each run
 keeps, the limits every request is checked against before it is sent, a
 cache that makes a repeat free, and a replay that reproduces a run from
 its trace with no key and no spend. “Saving and sharing runs” keeps many
-runs in a store you can list and replay. “Files harnessr writes” gives
-the rules that harnessr’s newer file formats follow. harnessr ships no
-model prices: “Prices” in
+runs in a store you can list, replay and query with SQL. “Files harnessr
+writes” gives the rules that harnessr’s newer file formats follow.
+harnessr ships no model prices: “Prices” in
 [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)
 shows how to set the prices you pay and keep them current, with the
 model registry and token counts. How much a reasoning model reasons, and
@@ -173,7 +173,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-12-02T11:55:09.212Z"
+#>  $ started_utc: chr "2026-12-02T14:07:17.549Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -260,10 +260,10 @@ out the values of `api_headers`, since they can hold credentials.
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261202115509.811_fbdadf>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261202140717.967_03f2c4>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-12-02T11:55:09.812Z
+#>   started: 2026-12-02T14:07:17.967Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```
@@ -807,7 +807,7 @@ store <- hr_store(file.path(tempdir(), "harnessr-runs-store"))
 uid <- hr_store_put(store, first$trace, name = "revenue, thorough")
 hr_store_runs(store)[, c("run_id", "name", "calls", "cached", "spent_usd")]
 #>                          run_id              name calls cached spent_usd
-#> 1 run_20261202115510.499_82f3ca revenue, thorough     1      0  0.001318
+#> 1 run_20261202140718.460_a24b80 revenue, thorough     1      0  0.001318
 ```
 
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
@@ -903,7 +903,7 @@ heldout <- hr_store(file.path(tempdir(), "harnessr-heldout-store"), holds = "hel
 ref_uid <- hr_store_put(heldout, capitals)
 hr_store_objects(heldout)[, c("kind", "stored_utc")]
 #>        kind          stored_utc
-#> 1 reference 2026-12-02 11:55:13
+#> 1 reference 2026-12-02 14:07:20
 tryCatch(hr_store_put(store, capitals),
          hr_store_wrong_side = function(e) "refused: a reference belongs on the heldout side")
 #> [1] "refused: a reference belongs on the heldout side"
@@ -1069,6 +1069,159 @@ changed after it was written is refused with an error of class
 `hr_store_newer`. Every write goes to a temporary file that is then
 renamed, so several processes can write to one store at once and a
 reader never sees half a file.
+
+### Querying a store with SQL
+
+The directory stays the record. To query it with SQL, copy it into a
+database with
+[`hr_store_import()`](https://elkronos.github.io/harnessr/reference/hr_store_import.md),
+which takes a DBI connection. The tests use SQLite, and the schema also
+runs on PostgreSQL; MySQL, MariaDB and SQL Server refuse its keys on
+text columns. The first import creates the tables. Each run, benchmark
+or record then goes in its own transaction, so an import that fails
+partway keeps the objects before the failure and nothing of the one that
+failed. An object the database already holds is skipped: import again
+after each
+[`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
+and only the new objects go in. harnessr’s tests use SQLite through the
+RSQLite package.
+
+``` r
+
+con <- DBI::dbConnect(RSQLite::SQLite(), ":memory:")
+added <- hr_store_import(store, con)
+table(added$kind)
+#> 
+#> bench   run 
+#>     1    21
+DBI::dbGetQuery(con, "
+  SELECT parent_uid IS NULL AS standalone, COUNT(*) AS runs,
+         SUM(calls) AS calls, SUM(tokens_in) AS tokens_in
+  FROM runs
+  WHERE uid NOT IN (SELECT supersedes FROM runs WHERE supersedes IS NOT NULL)
+  GROUP BY parent_uid IS NULL")
+#>   standalone runs calls tokens_in
+#> 1          0   20    20       145
+#> 2          1    1     1       607
+DBI::dbGetQuery(con, "
+  SELECT arm, COUNT(*) AS score_rows, SUM(tokens_out) AS tokens_out
+  FROM scores WHERE reportable = 1 GROUP BY arm")
+#>   arm score_rows tokens_out
+#> 1 ask         20         90
+```
+
+`runs`, `steps`, `scores` and `objects` have the columns of the matching
+readers. A corpus summary or a label sheet, and any kind a package adds
+with
+[`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
+is an `objects` row whose `json` holds its rows;
+[`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md)
+on the
+[`hr_store_db()`](https://elkronos.github.io/harnessr/reference/hr_store_db.md)
+returns it as the directory does. `runs` holds every snapshot, as
+`hr_store_runs(all = TRUE)` returns them: a trace you put again after
+more calls has a row for each put, and `steps` repeats the earlier steps
+under the later uid. A `SUM()` over all of `runs` counts that run once
+per put. The query above keeps the latest snapshot of each run, as
+[`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+does, and a month’s spend needs the same filter:
+
+``` sql
+SELECT SUM(calls) AS calls, SUM(spent_usd) AS spent_usd
+FROM runs
+WHERE uid NOT IN (SELECT supersedes FROM runs WHERE supersedes IS NOT NULL)
+  AND started_utc >= '2026-11-01' AND started_utc < '2026-12-01'
+```
+
+`benches`, `arms` and `signals` hold a benchmark’s attributes, its arms
+and the signals of each run. Times are UTC text and flags are 0 or 1. A
+heldout store’s human scores fill the view `human_scores`, one row per
+item and rater.
+[`?hr_store_import`](https://elkronos.github.io/harnessr/reference/hr_store_import.md)
+lists every table.
+
+[`hr_store_db()`](https://elkronos.github.io/harnessr/reference/hr_store_db.md)
+hands the database back to the readers. They give the data frames they
+give from the directory and check each file’s hash as they do there, so
+a row changed in the database is refused as corrupt:
+
+``` r
+
+db <- hr_store_db(con)
+identical(hr_store_runs(db), hr_store_runs(store))
+#> [1] TRUE
+hr_report(hr_store_bench(db, bench_uid))$accuracy[, c("arm", "estimate")]
+#>   arm estimate
+#> 1 ask     0.75
+tryCatch(hr_store_put(db, first$trace),
+         hr_store_read_only = function(e) "refused: put into the directory, then import")
+#> [1] "refused: put into the directory, then import"
+DBI::dbDisconnect(con)
+```
+
+A database holds one side, as a directory does: an import into a
+database that holds the other side, or another `content` or `mask`
+setting, is refused. A database whose schema is newer than your harnessr
+is refused with `hr_store_newer`.
+
+On a SQLite connection the import sets `synchronous = NORMAL` and a busy
+timeout of 10 seconds, so a second process waits for a lock. Pass
+`local = TRUE` when the file is on a local disk to turn on write-ahead
+logging, which lets you read while an import writes. Leave it off for a
+file on a network drive, where SQLite’s locks are not reliable.
+
+In PostgreSQL, roles can keep the database copy of the heldout side from
+a run. They protect only that copy: the import reads the heldout store’s
+directory, which stays the record, so it still needs the file
+permissions “What the writer guard does” describes. Put each side in its
+own schema, let one role import each, and let the scoring step read
+both:
+
+``` sql
+CREATE SCHEMA runs_side;
+CREATE SCHEMA heldout_side;
+CREATE ROLE runs_import LOGIN;
+CREATE ROLE heldout_import LOGIN;
+CREATE ROLE scoring LOGIN;
+GRANT USAGE, CREATE ON SCHEMA runs_side TO runs_import;
+GRANT USAGE, CREATE ON SCHEMA heldout_side TO heldout_import;
+GRANT USAGE ON SCHEMA runs_side, heldout_side TO scoring;
+ALTER DEFAULT PRIVILEGES FOR ROLE runs_import IN SCHEMA runs_side
+  GRANT SELECT ON TABLES TO scoring;
+ALTER DEFAULT PRIVILEGES FOR ROLE heldout_import IN SCHEMA heldout_side
+  GRANT SELECT ON TABLES TO scoring;
+```
+
+Run each import as its role, with the schema first on the search path.
+The runs import can run where the benchmarks run. Run the heldout import
+as `heldout_import` on the machine that holds the heldout directory, and
+the scoring step as `scoring`, with one connection per side:
+
+``` r
+
+# Where the benchmarks run:
+runs_con <- DBI::dbConnect(RPostgres::Postgres(), dbname = "evals", user = "runs_import")
+DBI::dbExecute(runs_con, "SET search_path TO runs_side")
+hr_store_import("runs-store", runs_con)
+
+# On the machine that holds the heldout directory:
+held_import_con <- DBI::dbConnect(RPostgres::Postgres(), dbname = "evals",
+                                  user = "heldout_import")
+DBI::dbExecute(held_import_con, "SET search_path TO heldout_side")
+hr_store_import("heldout-store", held_import_con)
+
+# The scoring step:
+score_con <- DBI::dbConnect(RPostgres::Postgres(), dbname = "evals", user = "scoring")
+DBI::dbExecute(score_con, "SET search_path TO heldout_side")
+heldout_db <- hr_store_db(score_con)
+```
+
+Machines that run benchmarks get the `runs_import` login only, so
+nothing they run can read `heldout_side` in the database. Keep the
+heldout directory off those machines, or behind file permissions their
+user lacks. harnessr does not install RPostgres; its PostgreSQL test
+runs only when the environment variable `HARNESSR_TEST_POSTGRES` names a
+test database.
 
 ## Files harnessr writes
 

@@ -225,7 +225,9 @@ content.
 Other store:
 [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
 [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md),
+[`hr_store_db()`](https://elkronos.github.io/harnessr/reference/hr_store_db.md),
 [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md),
+[`hr_store_import()`](https://elkronos.github.io/harnessr/reference/hr_store_import.md),
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md),
 [`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md),
 [`hr_unregister_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_unregister_store_kind.md)
@@ -236,7 +238,7 @@ Other store:
 s <- hr_store(file.path(tempdir(), "store-example"))
 s
 #> <hr_store> runs side, content full, not masked
-#>   /tmp/Rtmpe7MG7o/store-example
+#>   /tmp/RtmpynmHdR/store-example
 #>   0 run(s), 0 benchmark(s), 0 other object(s)
 
 cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
@@ -245,7 +247,7 @@ invisible(hr_call(cl, "What was revenue?", trace = tr))
 uid <- hr_store_put(s, tr)
 hr_store_runs(s)[, c("run_id", "calls", "tokens_in", "spent_usd")]
 #>                          run_id calls tokens_in spent_usd
-#> 1 run_20261202114804.607_3a7551     1         7         0
+#> 1 run_20261202140155.168_5f9305     1         7         0
 
 # A heldout store holds what the runs are scored against.
 held <- hr_store(file.path(tempdir(), "heldout-example"), holds = "heldout")
