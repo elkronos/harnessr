@@ -89,7 +89,9 @@
 #' [hr_bench_outputs()] refuses a benchmark rebuilt from it with
 #' `hr_trace_no_content`. [hr_store_runs()], [hr_store_steps()],
 #' [hr_store_scores()] and [hr_store_bench()] give the counts, tokens, costs
-#' and times a full store gives.
+#' and times a full store gives. A run or benchmark read from such a store
+#' and put into a store with `content = "full"` is written there as
+#' `content = "none"` too.
 #'
 #' Records are refused with an error of class `hr_store_content_none`: a
 #' rubric, a contrast registration, a report from [hr_report()] and an
@@ -517,6 +519,9 @@ store_run_parts <- function(store, trace, name = NULL, tags = NULL) {
   masked_head <- 0L
   masked_steps <- 0L
   replayable <- TRUE
+  # A run read from a content = "none" store is written as "none" in any
+  # store: the stricter of the run and the store applies.
+  if (store_none_marked(trace)) store$content <- "none"
   if (identical(store$content, "none")) {
     # The allowlist of core-store-none.R: structure kept, text dropped. A run
     # without its prompts cannot be replayed.
@@ -651,6 +656,12 @@ store_snapshot_key <- function(head) {
 store_put_bench <- function(store, bench, name, tags) {
   if (!is.data.frame(bench)) {
     gr_abort("`x` must be an hr_benchmark() result.", class = "hr_bad_bench")
+  }
+  # A benchmark read from a content = "none" store is written as "none" in
+  # any store, as its runs are.
+  if (store_none_marked(attr(bench, "trace")) ||
+      any(vapply(attr(bench, "traces") %||% list(), store_none_marked, logical(1)))) {
+    store$content <- "none"
   }
   if (identical(store$content, "none")) bench <- store_none_bench(bench)
   head <- bench_file_head(bench)

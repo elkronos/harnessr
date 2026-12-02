@@ -128,7 +128,9 @@ A run from such a store is marked \code{replayable = FALSE}.
 \code{\link[=hr_bench_outputs]{hr_bench_outputs()}} refuses a benchmark rebuilt from it with
 \code{hr_trace_no_content}. \code{\link[=hr_store_runs]{hr_store_runs()}}, \code{\link[=hr_store_steps]{hr_store_steps()}},
 \code{\link[=hr_store_scores]{hr_store_scores()}} and \code{\link[=hr_store_bench]{hr_store_bench()}} give the counts, tokens, costs
-and times a full store gives.
+and times a full store gives. A run or benchmark read from such a store
+and put into a store with \code{content = "full"} is written there as
+\code{content = "none"} too.
 
 Records are refused with an error of class \code{hr_store_content_none}: a
 rubric, a contrast registration, a report from \code{\link[=hr_report]{hr_report()}} and an

@@ -285,6 +285,13 @@ store_none_bench <- function(bench) {
   bench
 }
 
+#' Was `x`, a trace, read from a content = "none" store? Such a run keeps
+#' no text wherever it is put next, so a full store writes it as "none" too.
+#' @noRd
+store_none_marked <- function(x) {
+  inherits(x, "gr_trace") && identical(get0("content", envir = x, inherits = FALSE), "none")
+}
+
 #' Refuse a record in a content = "none" store. Each kind of record holds
 #' text, rater or item ids, or a hash of its content that its meaning
 #' depends on, and comes back whole or not at all.

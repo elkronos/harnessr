@@ -1016,6 +1016,7 @@
 "store_kind_of","core","function"
 "store_meta_read","core","function"
 "store_none_bench","core","function"
+"store_none_marked","core","function"
 "store_none_refuse","core","function"
 "store_none_step","core","function"
 "store_none_trace","core","function"

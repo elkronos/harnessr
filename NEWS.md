@@ -67,7 +67,9 @@
   tokens, costs and times a full store gives, and `hr_report()` works on a
   benchmark rebuilt from it. Its runs are `replayable = FALSE`:
   `hr_replay_client()` refuses them with `hr_store_unreplayable`, and
-  `hr_bench_outputs()` with `hr_trace_no_content`. Records, and a heldout
+  `hr_bench_outputs()` with `hr_trace_no_content`. A run or benchmark read
+  from such a store stays text-free and unreplayable when you put it into a
+  full store. Records, and a heldout
   store with `content = "none"`, are refused with `hr_store_content_none`.
   The numbers are kept exactly, so the store is not anonymous.
   `content = "hashed"` is reserved and refused with `hr_store_not_yet`.

@@ -266,6 +266,31 @@ test_that("a benchmark keeps derived_from only when it names an arm of the table
   expect_false(any(grepl("DERIVEDMARK", none_files(s), fixed = TRUE)))
 })
 
+test_that("a run or benchmark from a content = \"none\" store stays \"none\" in a full store", {
+  cl <- none_setup()
+  s <- none_tmp()
+  full <- none_tmp("full")
+  back <- hr_store_get(s, hr_store_put(s, none_run(cl)))
+  u2 <- hr_store_put(full, back)
+  b2 <- hr_store_get(full, u2)
+  expect_false(b2$replayable)
+  expect_identical(b2$content, "none")
+  expect_error(hr_replay_client(b2), class = "hr_store_unreplayable")
+  runs <- hr_store_runs(full)
+  expect_identical(runs$content[runs$uid == u2], "none")
+  expect_false(runs$replayable[runs$uid == u2])
+  # A full trace put into the same full store is written as full.
+  u3 <- hr_store_put(full, none_run(cl))
+  expect_true(hr_store_get(full, u3)$replayable)
+
+  bench <- hr_store_bench(s, hr_store_put(s, none_bench(cl)))
+  bb <- hr_store_bench(full, hr_store_put(full, bench))
+  expect_identical(attr(bb, "trace")$content, "none")
+  expect_error(hr_replay_client(attr(bb, "trace")), class = "hr_store_unreplayable")
+  runs <- hr_store_runs(full, parent_uid = unique(stats::na.omit(hr_store_runs(full)$parent_uid)))
+  expect_true(all(runs$content == "none") && !any(runs$replayable))
+})
+
 test_that("a content = \"none\" store refuses every kind of record", {
   s <- none_tmp()
   r <- hr_rubric("Does the response give the reference's answer?",
