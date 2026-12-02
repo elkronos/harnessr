@@ -272,6 +272,29 @@ test_that("the same trace under another name or tags is a run of its own", {
   expect_identical(nrow(hr_store_runs(s)), 3L)
 })
 
+test_that("erasing a run takes every snapshot, and a benchmark's run the benchmark", {
+  # What "Erasing a run" in ?hr_store_put says.
+  s <- store_tmp()
+  cl <- hr_mock_client(store_answer)
+  tr <- store_run("Patient Jane Doe", cl)
+  first <- hr_store_put(s, tr)
+  invisible(hr_call(cl, "More?", trace = tr))
+  second <- hr_store_put(s, tr)
+  unlink(c(store_file(s, "runs", second), store_file(s, "steps", second)))
+  expect_match(hr_store_steps(s)$prompt, "Jane Doe", fixed = TRUE)
+  chain <- hr_store_runs(s, all = TRUE)$uid
+  unlink(c(store_file(s, "runs", chain), store_file(s, "steps", chain)))
+  expect_identical(nrow(hr_store_steps(s)), 0L)
+
+  b <- hr_store_put(s, store_bench())
+  kids <- hr_store_runs(s, parent_uid = b)$uid
+  unlink(c(store_file(s, "runs", kids[1]), store_file(s, "steps", kids[1])))
+  expect_error(hr_store_bench(s, b), class = "hr_store_corrupt")
+  unlink(c(store_file(s, "benches", b), store_file(s, "runs", kids), store_file(s, "steps", kids)))
+  expect_identical(nrow(hr_store_runs(s, all = TRUE)), 0L)
+  expect_identical(nrow(hr_store_scores(s)), 0L)
+})
+
 test_that("a stored run replays strictly with the client never called", {
   s <- store_tmp()
   calls <- 0L

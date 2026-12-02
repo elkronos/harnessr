@@ -72,8 +72,9 @@ carries validation records is split: see \code{\link[=hr_store_put]{hr_store_put
 through \code{\link[=hr_replay_client]{hr_replay_client()}}. \code{content = "none"}, a store of counts, times
 and models without text, is not built yet and is refused with an error of
 class \code{hr_store_not_yet}. A full store over personal data is personal data
-itself; erasing a run means deleting its two files (see
-\code{\link[=hr_store_put]{hr_store_put()}}).
+itself. Erasing a run means deleting the two files of every snapshot of
+it, and erasing a benchmark's run means erasing the whole benchmark: see
+"Erasing a run" in \code{\link[=hr_store_put]{hr_store_put()}}.
 
 With \code{mask = TRUE}, every string of a run and a benchmark written to the
 store has its key-shaped parts replaced with \verb{<masked>}, as

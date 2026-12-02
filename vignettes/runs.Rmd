@@ -729,7 +729,12 @@ hash covers, and a masked store refuses one that holds a key.
 
 A store with `content = "full"`, the only mode so far, keeps every prompt and
 reply. A store of runs over personal data is personal data too. To erase a
-run, delete `runs/<uid>.json` and `steps/<uid>.json`.
+run, delete `runs/<uid>.json` and `steps/<uid>.json` for every snapshot of it:
+each snapshot is a full copy, and `hr_store_runs(store, all = TRUE)` lists
+them, each naming the one before it in `supersedes`. A benchmark cannot lose
+one run: `hr_store_bench()` then refuses it as corrupt. Erase the whole
+benchmark instead, its `benches/<uid>.json` and every run whose `parent_uid`
+is its uid.
 
 ### What the writer guard does
 

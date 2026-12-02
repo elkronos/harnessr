@@ -101,8 +101,22 @@ strings masking replaced; in a run header, for the whole run), \code{name},
 \code{tags}, and the fields of its kind. A file is written to
 \verb{<file>.tmp-<pid>-<uid>} and renamed, steps before their header and runs
 before their benchmark; readers skip temporary files. There is no shared
-index and no lock. There is no deduplication either, so deleting
-\verb{runs/<uid>.json} and \verb{steps/<uid>.json} erases one run.
+index and no lock.
+}
+
+\section{Erasing a run}{
+
+A run is two files, \verb{runs/<uid>.json} and \verb{steps/<uid>.json}, and each
+snapshot of it is a full copy: deleting the latest snapshot leaves every
+prompt and reply in the earlier ones. To erase a run, delete both files of
+every snapshot in its chain. \code{\link[=hr_store_runs]{hr_store_runs()}} with \code{all = TRUE} lists
+them; each names the one before it in \code{supersedes}.
+
+A benchmark's runs are read with it, so \code{\link[=hr_store_bench]{hr_store_bench()}} refuses a
+benchmark with one of its runs deleted with an error of class
+\code{hr_store_corrupt}. To erase a benchmark's run, erase the whole
+benchmark: delete \verb{benches/<uid>.json} and both files of every run whose
+\code{parent_uid} is its uid.
 }
 
 \section{Masking and replay}{
