@@ -729,8 +729,8 @@ prompt; when masking changed such a prompt, the run is stored with
 validation record is written unchanged, since masking would change what its
 hash covers, and a masked store refuses one that holds a key.
 
-A store with `content = "full"`, the only mode so far, keeps every prompt and
-reply. A store of runs over personal data is personal data too. To erase a
+A store with `content = "full"`, the default, keeps every prompt and reply.
+A store of runs over personal data is personal data too. To erase a
 run, delete `runs/<uid>.json` and `steps/<uid>.json` for every snapshot and
 every copy of it. Each snapshot is a full copy, and so is the same trace put
 under another `name` or `tags`, which is a run of its own with no
@@ -739,6 +739,36 @@ under another `name` or `tags`, which is a run of its own with no
 one run: `hr_store_bench()` then refuses it as corrupt. Erase the whole
 benchmark instead, its `benches/<uid>.json` and every run whose `parent_uid`
 is its uid.
+
+### Sharing statistics without text
+
+A store created with `content = "none"` keeps the numbers of each run and
+drops its text. It writes a field only when the field is on a fixed list:
+counts, tokens, times, models, `ok`, `finish_reason`, the request settings
+that are numbers or names of a model, an API or an effort level, and costs.
+Prompts and replies, error messages, the run's `meta`, document paths, actor
+names, step labels, conversation notes, replay keys and every hash of
+content stay out. `?hr_store` lists what it keeps and drops.
+
+```{r}
+counts_only <- hr_store(file.path(tempdir(), "harnessr-counts-store"), content = "none")
+quiz_uid <- hr_store_put(counts_only, quiz)
+hr_store_runs(counts_only)[1:3, c("calls", "tokens_in", "spent_usd", "replayable")]
+hr_report(hr_store_bench(counts_only, quiz_uid))$accuracy[, c("arm", "estimate")]
+tryCatch(hr_bench_outputs(hr_store_bench(counts_only, quiz_uid)),
+         hr_trace_no_content = function(e) "refused: the store keeps no replies")
+```
+
+The readers give the counts, tokens, costs and times a full store gives, and
+`hr_report()` works on a benchmark rebuilt from it. A run from it cannot be
+replayed: `hr_replay_client()` refuses it, and so does `hr_bench_outputs()`.
+Item, cluster and arm names, run ids, and the `name` and `tags` you pass to
+`hr_store_put()` are written as you give them, so keep personal data out of
+them. An arm's version, the scorer's name and row names you set are
+dropped. Records (rubrics, registrations, reports and every heldout record)
+are refused, since each holds text, ids or a hash of its content. The numbers are kept exactly, so the store is not
+anonymous: a token count can still tell someone who knows the prompts which
+run is which.
 
 ### What the writer guard does
 

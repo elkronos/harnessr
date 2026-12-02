@@ -31,7 +31,9 @@ before this argument existed.}
 An object of class \code{gr_replay_client}, usable anywhere a
 \code{\link[=hr_client]{hr_client()}} is. It also carries \verb{$stats()} and \verb{$missed()}. A run read
 from a masked store with \code{replayable = FALSE} (see \code{\link[=hr_store_put]{hr_store_put()}}) is
-refused with an error of class \code{hr_store_unreplayable}.
+refused with an error of class \code{hr_store_unreplayable}, and so is a run
+read from a store created with \code{content = "none"} (see \code{\link[=hr_store]{hr_store()}}),
+whose error also has class \code{hr_trace_no_content}.
 }
 \description{
 Replays the responses in a trace instead of calling a model. Give it the

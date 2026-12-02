@@ -128,7 +128,7 @@ test_that("hr_store() creates a store, opens it again and checks its settings", 
   expect_error(hr_store(file.path(dir, "none"), create = FALSE), class = "hr_store_not_found")
   writeLines("x", file.path(dir, "other.txt"))
   expect_error(hr_store(dir), class = "hr_store_not_store")
-  expect_error(hr_store(file.path(dir, "n"), content = "none"), class = "hr_store_not_yet")
+  expect_error(hr_store(file.path(dir, "n"), content = "hashed"), class = "hr_store_not_yet")
   expect_false(dir.exists(file.path(dir, "n")))
   expect_error(hr_store(NA_character_), class = "gr_bad_setting")
 })

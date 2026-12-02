@@ -187,7 +187,9 @@ link_target <- function(path) {
 #' @return An object of class `gr_replay_client`, usable anywhere a
 #'   [hr_client()] is. It also carries `$stats()` and `$missed()`. A run read
 #'   from a masked store with `replayable = FALSE` (see [hr_store_put()]) is
-#'   refused with an error of class `hr_store_unreplayable`.
+#'   refused with an error of class `hr_store_unreplayable`, and so is a run
+#'   read from a store created with `content = "none"` (see [hr_store()]),
+#'   whose error also has class `hr_trace_no_content`.
 #'
 #' @section Matching:
 #' A response is matched on the exact prompt messages plus the model id the
@@ -308,6 +310,14 @@ link_target <- function(path) {
 #'                 client = hr_replay_client(f))$answer
 hr_replay_client <- function(source, strict = TRUE, on_exhausted = c("error", "flag")) {
   on_exhausted <- match.arg(on_exhausted)
+  # A run from a content = "none" store keeps no prompt or reply to replay.
+  if (inherits(source, "gr_trace") &&
+      identical(get0("content", envir = source, inherits = FALSE), "none")) {
+    gr_abort(paste0("This run was read from a store created with content = \"none\", which keeps ",
+                    "no prompts or replies, so there is nothing to replay. Replay it from a ",
+                    "store with content = \"full\" or from a saved trace."),
+             class = c("hr_store_unreplayable", "hr_trace_no_content"))
+  }
   # A run a masked store marked unreplayable: a step without a replay key is
   # found by its prompt, and masking changed that prompt (hr_store_put()).
   if (inherits(source, "gr_trace") &&

@@ -27,8 +27,9 @@ whose last model request failed: a failed request got no reply, which is
 not the same as an empty one.
 }
 \details{
-A trace that keeps no content (one marked \code{content = "none"}, or whose
-requests have no reply recorded), a run whose trace is missing and a
+A trace that keeps no content (one marked \code{content = "none"}, such as a
+run read from a store created with that setting by \code{\link[=hr_store]{hr_store()}}, or one
+whose requests have no reply recorded), a run whose trace is missing and a
 benchmark with no traces all stop with an error of class
 \code{hr_trace_no_content} that names the run. The function never falls back
 to the benchmark's \code{outcome} column: that is what the scorer saw, which

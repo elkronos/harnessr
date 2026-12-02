@@ -335,6 +335,7 @@ hr_store_bench <- function(store, uid) {
     if (isTRUE(obj$mask)) cont$masked <- obj$masked
     parent <- trace_from_json(cont, where)
     parent$store_uid <- uid
+    if (identical(obj$content, "none")) parent$content <- "none"
   }
   tryCatch(bench_from_file(obj, where,
                            given = list(trace = parent, traces = if (length(kids)) traces)),
