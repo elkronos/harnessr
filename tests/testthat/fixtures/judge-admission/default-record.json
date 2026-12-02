@@ -1,0 +1,66 @@
+{
+  "B": 200,
+  "agreement": {
+    "kappa": 0.7000000000000002,
+    "lower": 0.5526079828828274,
+    "n": 120,
+    "paradox_flag": false,
+    "upper": 0.8004544963993484
+  },
+  "conf": 0.95,
+  "config": {
+    "aggregation": "unanimous",
+    "mode": "grade",
+    "model": "mock-model",
+    "orders": 2,
+    "positive": "pass",
+    "prompt": "You grade one response against a reference answer, following the rubric. Judge what the response says, not its length or style, and not the order in which the reference and the response are shown. Reply with JSON: {\"verdict\": one of the allowed grades, \"reason\": one sentence}.",
+    "rubric": "Does the response give the reference's answer?",
+    "schema": null
+  },
+  "config_hash": "76e45eaf9cc6a64276303986ef0047e925a74cf3f98cba9f1569d3cef014f258",
+  "format": "harnessr-judge-validation",
+  "harnessr": "0.7.0.9000",
+  "hash": "de1b9fbb1ea9b02a6f82b5b976099989ebfd997594455ebc8132e83671bb2172",
+  "hr_schema_version": 1,
+  "kappa": {
+    "estimate": 0.7000000000000002,
+    "lower": 0.5526079828828274,
+    "upper": 0.8004544963993484
+  },
+  "labels_sha256": "8f02d4ff4d3f054f6bba57e4f632d08b6d2cb4de233b8074e7c46281dd78f5f4",
+  "n": 120,
+  "n_dropped": 0,
+  "n_neg": 60,
+  "n_neg_min": 50,
+  "n_pos": 60,
+  "n_pos_min": 50,
+  "n_unresolved": 0,
+  "positive": [
+    true
+  ],
+  "record_sha256": "1ba4d265e8869ee2202bb745e46f9a61d0ab0626afed0eefd42a90dd10bd4bc5",
+  "seed": 7,
+  "sens_halfwidth": 0.07742590638295177,
+  "sensitivity": {
+    "estimate": 0.9,
+    "lower": 0.7985053527602123,
+    "n": 60,
+    "upper": 0.9533571655261158
+  },
+  "specificity": {
+    "estimate": 0.8,
+    "lower": 0.6821819419437212,
+    "n": 60,
+    "upper": 0.881714946771025
+  },
+  "swap_inconsistency": {
+    "estimate": 0.05,
+    "lower": 0.0231143644144658,
+    "n": 120,
+    "upper": 0.10480288536236734,
+    "x": 6
+  },
+  "validated_at": "2026-01-02T03:04:05Z"
+}
+

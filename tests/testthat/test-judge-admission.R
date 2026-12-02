@@ -28,14 +28,30 @@ ja_main_fields <- c("config_hash", "config", "n", "n_pos", "n_neg", "n_unresolve
                     "swap_inconsistency", "agreement", "conf", "validated_at", "B", "seed",
                     "n_pos_min", "n_neg_min", "positive", "labels_sha256", "origin", "hash")
 
-test_that("a default record keeps the fields, hash and record_sha256 it had on main", {
+# The saved form of a record, without the fields that name the package
+# version or hash the floating-point text, so it compares across platforms.
+ja_saved_body <- function(x) {
+  body <- jsonlite::parse_json(unclass(as_json(x, pretty = FALSE)))
+  body[setdiff(names(body), c("record_sha256", "harnessr"))]
+}
+
+# The saved records main writes for the two settings below. Each file was
+# written where its record_sha256 equals the value main gives on Linux
+# (1ba4d265... and b6828f9d...). record_sha256 hashes the numbers as text, and
+# the last digits of a bootstrap or Wilson bound can differ between platforms,
+# so the files are compared with a tolerance in place of that hash.
+ja_main_body <- function(file) {
+  body <- jsonlite::read_json(test_path("fixtures", "judge-admission", file))
+  body[setdiff(names(body), c("record_sha256", "harnessr"))]
+}
+
+test_that("a default record keeps the fields, hash and saved form it had on main", {
   ja_fixed_time()
   cfg <- ja_config()
   v <- hr_judge_validate(cfg, ja_labels(), B = 200, seed = 7)
   expect_identical(names(v), ja_main_fields)
   expect_identical(v$hash, "de1b9fbb1ea9b02a6f82b5b976099989ebfd997594455ebc8132e83671bb2172")
-  expect_identical(jsonlite::parse_json(unclass(as_json(v, pretty = FALSE)))$record_sha256,
-                   "1ba4d265e8869ee2202bb745e46f9a61d0ab0626afed0eefd42a90dd10bd4bc5")
+  expect_equal(ja_saved_body(v), ja_main_body("default-record.json"), tolerance = 1e-9)
   r <- hr_rubric("How well?", levels = 5:1, scale = "ordinal", pass_levels = c(5, 4))
   c5 <- hr_judge_config("mock-model", r, mode = "grade")
   h <- rep(c("5", "4", "3", "2", "1"), each = 25)
@@ -43,8 +59,8 @@ test_that("a default record keeps the fields, hash and record_sha256 it had on m
   j[c(1, 30, 60, 100)] <- "3"
   v5 <- hr_judge_validate(c5, data.frame(judge = j, human = h), B = 0, task = "summaries")
   expect_identical(v5$hash, "a486f31e6811e845db8737da24790d97d45b98a802e85c9892137a96d2eceeb6")
-  expect_identical(jsonlite::parse_json(unclass(as_json(v5, pretty = FALSE)))$record_sha256,
-                   "b6828f9d5eda25f03c4c4317cbc19edc29a73b0e9a0106dc7f42f611a95331dc")
+  expect_equal(ja_saved_body(v5), ja_main_body("default-record-ordinal.json"),
+               tolerance = 1e-9)
 })
 
 test_that("constant inclusion probabilities give the record made without them", {
