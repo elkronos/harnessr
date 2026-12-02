@@ -118,12 +118,16 @@ the scores:
 function's arguments and body as \code{\link[=deparse]{deparse()}} writes them once
 \code{\link[utils:removeSource]{utils::removeSource()}} has taken out the source references, lines
 joined with a newline. The code, not the source text or the
-serialised function, so the hash is the same in every session, with
+serialised function, so the hash stays the same across sessions, with
 \code{options(keep.source)} on or off, and with or without byte compiling.
 Comments and spacing do not change it. The function's environment is
 left out, so two scorers with the same code and different captured
-values share a hash, and another R version can write some code
-differently.}
+values share a hash. Two things can change it: another R version can
+write some code differently, and \code{\link[=deparse]{deparse()}} writes a non-ASCII
+character in the code by the session's locale, so a scorer whose code
+holds one hashes differently under \code{LC_ALL=C} and a UTF-8 locale.
+A \verb{\\u} escape does not help, since R reads it as the character;
+build the string with \code{\link[=intToUtf8]{intToUtf8()}} to keep the code ASCII.}
 \item{\code{config_hash}, \code{validation_sha256}}{For a judge: its
 configuration's hash and its validation record's \code{record_sha256}.
 \code{NA} for other scorers.}

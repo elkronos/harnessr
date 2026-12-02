@@ -173,12 +173,16 @@
 #'     function's arguments and body as [deparse()] writes them once
 #'     [utils::removeSource()] has taken out the source references, lines
 #'     joined with a newline. The code, not the source text or the
-#'     serialised function, so the hash is the same in every session, with
+#'     serialised function, so the hash stays the same across sessions, with
 #'     `options(keep.source)` on or off, and with or without byte compiling.
 #'     Comments and spacing do not change it. The function's environment is
 #'     left out, so two scorers with the same code and different captured
-#'     values share a hash, and another R version can write some code
-#'     differently.}
+#'     values share a hash. Two things can change it: another R version can
+#'     write some code differently, and [deparse()] writes a non-ASCII
+#'     character in the code by the session's locale, so a scorer whose code
+#'     holds one hashes differently under `LC_ALL=C` and a UTF-8 locale.
+#'     A `\u` escape does not help, since R reads it as the character;
+#'     build the string with [intToUtf8()] to keep the code ASCII.}
 #'   \item{`config_hash`, `validation_sha256`}{For a judge: its
 #'     configuration's hash and its validation record's `record_sha256`.
 #'     `NA` for other scorers.}

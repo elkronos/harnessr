@@ -139,7 +139,9 @@ scorer_provenance <- function(scorer) {
 #' with "\n". Hashing the deparsed code, not the source text or the
 #' serialised closure, keeps the hash the same across sessions, with
 #' `options(keep.source)` on or off and whether or not the function is byte
-#' compiled, and lets comments and spacing change without changing it. The
+#' compiled, and lets comments and spacing change without changing it.
+#' deparse() writes a non-ASCII character by the session's locale, so code
+#' holding one hashes differently under LC_ALL=C and a UTF-8 locale. The
 #' closure's environment is left out, so two scorers with the same code and
 #' different captured values share a hash; a judge scorer's configuration and
 #' records are hashed apart.
