@@ -553,6 +553,19 @@ check_no_dev <- function(bench) {
   }
   dev <- rep(FALSE, nrow(bench))
   if ("split" %in% names(bench)) dev <- dev | bench$split %in% "dev"
+  # Rows off the dev split that a judge which failed admission scored are
+  # triage: the user needs an admitted judge, not another split.
+  if ("reportable" %in% names(bench) && "split" %in% names(bench) &&
+      isFALSE(attr(bench, "scorer_provenance")$admitted)) {
+    triage <- !dev & !bench$reportable %in% TRUE
+    if (any(triage) && !any(dev)) {
+      gr_abort(sprintf(paste0(
+        "%d row(s) were scored by a judge that failed admission, so their accuracy is ",
+        "triage and cannot enter a confirmatory or non-inferiority report. Score the ",
+        "benchmark with an admitted judge."), sum(triage)),
+        class = c("hr_bench_triage", "hr_dev_not_evidence"))
+    }
+  }
   if ("reportable" %in% names(bench)) dev <- dev | !bench$reportable %in% TRUE
   if (any(dev)) {
     gr_abort(sprintf(paste0(

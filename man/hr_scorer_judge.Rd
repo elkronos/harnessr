@@ -11,7 +11,8 @@ hr_scorer_judge(
   governor = NULL,
   draw_index = 0L,
   judge_model = judge_config$model,
-  trust = FALSE
+  trust = FALSE,
+  admission = NULL
 )
 }
 \arguments{
@@ -38,10 +39,17 @@ can match it. \code{NA} records no comparison.}
 \item{trust}{\code{FALSE} (the default) refuses a validation record read from
 a file; \code{TRUE} accepts one and writes it to the scorer's trace. See
 "Records from files". Ignored for a record made in this session.}
+
+\item{admission}{\code{NULL} (the default), or an \code{\link[=hr_judge_admit]{hr_judge_admit()}} result for
+this judge's \code{validation} record. See "Admission".}
 }
 \value{
-An \code{hr_scorer} with three more elements: \code{trace}, the judge's
-\code{gr_trace}, \code{config_hash} and \code{judge_model}.
+An \code{hr_scorer} with more elements: \code{trace}, the judge's
+\code{gr_trace}, \code{config_hash}, \code{judge_model}, \code{kind} (\code{"judge"}),
+\code{validation_sha256} (the validation record's \code{record_sha256}),
+\code{admission_sha256} (the admission's \code{record_sha256}, \code{NA} without one)
+and \code{admitted} (\code{TRUE} or \code{FALSE}, \code{NA} without an admission).
+\code{\link[=hr_benchmark]{hr_benchmark()}} records these in its \code{scorer_provenance} attribute.
 }
 \description{
 An \code{\link[=hr_scorer]{hr_scorer()}} that grades each run's output against the item's label
@@ -67,6 +75,34 @@ held to \code{governor}, and never in the runs' traces, so a benchmark's cost
 columns leave judging out. Accuracy estimated by a judge should be
 reported corrected against human labels, with \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}.
 }
+\section{Admission}{
+
+An admission from \code{\link[=hr_judge_admit]{hr_judge_admit()}} decides whether the judge's scores
+count as accuracy. With one that passed, \code{\link[=hr_benchmark]{hr_benchmark()}} keeps the rows
+reportable. With one that did not pass, the judge is a triage tool: every
+row of the benchmark gets \code{reportable = FALSE}, and \code{print()} shows their
+accuracy in a \code{triage} column. \code{\link[=hr_report]{hr_report()}} leaves triage rows out of
+accuracy with a note when reportable rows sit beside them; since every
+row of such a benchmark is triage, it stops there with an error of class
+\code{hr_bench_triage}. An admission for either claim, \code{"scoring"} or
+\code{"replacement"}, counts.
+
+The admission must be for this judge. One made for another configuration
+(its \code{config_hash}) or from another validation record (its
+\code{validation_record_sha256}, compared with the record's \code{record_sha256})
+stops with an error of class \code{hr_judge_admission_mismatch}. One changed
+after it was made, so that its own \code{record_sha256} no longer matches,
+stops with \code{hr_judge_admission_hash_mismatch}. The scorer's trace names
+the admission in \code{meta$admission} (\code{record_sha256} and \code{admitted}).
+
+With \code{admission = NULL} the rows stay reportable, as before admission
+existed, and the first judge scorer built that way in a session warns
+with class \code{hr_judge_not_admitted}: the judge has no admission, so its
+accuracy is triage. Later scorers in the session do not warn again. This
+default is reviewed at the next minor release, which may make \code{NULL}
+mark the rows not reportable.
+}
+
 \section{Records from files}{
 
 A record read with \code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}} (\code{origin = "file"}) is
@@ -123,6 +159,11 @@ try(hr_scorer_judge(cfg, shared, grader))
 trusted <- hr_scorer_judge(cfg, shared, grader, trust = TRUE)
 trusted$trace$meta$validation$trusted
 unlink(path)
+
+# Admit the judge for scoring and score with it.
+adm <- hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70)
+admitted <- hr_scorer_judge(cfg, v, grader, admission = adm)
+admitted$admitted
 }
 \seealso{
 \code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}

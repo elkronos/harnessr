@@ -725,7 +725,9 @@ admission_read <- function(x) {
                reason = r$reason, stringsAsFactors = FALSE)
   })), error = function(e) bad("`conditions` holds a row of the wrong form."))
   th <- lapply(obj$thresholds, as.numeric)
-  x <- list(admitted = isTRUE(obj$admitted), claim = obj$claim, route = obj$route,
+  # `[[` and not `$`: a scoring claim has no `route`, and `$` would match
+  # `routes` in its place.
+  x <- list(admitted = isTRUE(obj$admitted), claim = obj$claim, route = obj[["route"]],
             thresholds = th[c("sens_min", "spec_min", "swap_max", "kappa_margin")],
             thresholds_from = obj$thresholds_from, timing = obj$timing,
             timing_reason = obj$timing_reason, conditions = conds,

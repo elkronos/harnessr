@@ -139,6 +139,11 @@ that respect clustering, paired differences between arms, stability across
 runs, pass^k, cost, the cost-accuracy frontier, failure counts and
 variance components. Only rows with \code{reportable = TRUE} are used, so the
 dev split never enters a report, and items with no label are left out.
+Rows scored by a judge that failed admission (see \code{\link[=hr_scorer_judge]{hr_scorer_judge()}}) are
+triage: they are left out with a note, and a benchmark with no other rows
+stops with an error of class \code{hr_bench_triage}. A confirmatory or
+registered report stops with that class when its only non-reportable rows
+are triage rows; dev rows are reported first.
 }
 \details{
 \strong{Accuracy.} For each arm, the mean correctness over runs within each

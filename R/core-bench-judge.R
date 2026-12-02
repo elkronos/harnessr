@@ -1413,6 +1413,33 @@ validation_ceiling_text <- function(x) {
 #' @param trust `FALSE` (the default) refuses a validation record read from
 #'   a file; `TRUE` accepts one and writes it to the scorer's trace. See
 #'   "Records from files". Ignored for a record made in this session.
+#' @param admission `NULL` (the default), or an [hr_judge_admit()] result for
+#'   this judge's `validation` record. See "Admission".
+#' @section Admission:
+#' An admission from [hr_judge_admit()] decides whether the judge's scores
+#' count as accuracy. With one that passed, [hr_benchmark()] keeps the rows
+#' reportable. With one that did not pass, the judge is a triage tool: every
+#' row of the benchmark gets `reportable = FALSE`, and `print()` shows their
+#' accuracy in a `triage` column. [hr_report()] leaves triage rows out of
+#' accuracy with a note when reportable rows sit beside them; since every
+#' row of such a benchmark is triage, it stops there with an error of class
+#' `hr_bench_triage`. An admission for either claim, `"scoring"` or
+#' `"replacement"`, counts.
+#'
+#' The admission must be for this judge. One made for another configuration
+#' (its `config_hash`) or from another validation record (its
+#' `validation_record_sha256`, compared with the record's `record_sha256`)
+#' stops with an error of class `hr_judge_admission_mismatch`. One changed
+#' after it was made, so that its own `record_sha256` no longer matches,
+#' stops with `hr_judge_admission_hash_mismatch`. The scorer's trace names
+#' the admission in `meta$admission` (`record_sha256` and `admitted`).
+#'
+#' With `admission = NULL` the rows stay reportable, as before admission
+#' existed, and the first judge scorer built that way in a session warns
+#' with class `hr_judge_not_admitted`: the judge has no admission, so its
+#' accuracy is triage. Later scorers in the session do not warn again. This
+#' default is reviewed at the next minor release, which may make `NULL`
+#' mark the rows not reportable.
 #' @section Records from files:
 #' A record read with [hr_judge_validation_read()] (`origin = "file"`) is
 #' refused by default with an error of class `hr_judge_unverified`, even when
@@ -1436,8 +1463,12 @@ validation_ceiling_text <- function(x) {
 #' own model in `self_judged`, and [hr_report()] says so in its notes. The
 #' match is exact: a model id that differs by a date or a version suffix is
 #' a different model to it.
-#' @return An `hr_scorer` with three more elements: `trace`, the judge's
-#'   `gr_trace`, `config_hash` and `judge_model`.
+#' @return An `hr_scorer` with more elements: `trace`, the judge's
+#'   `gr_trace`, `config_hash`, `judge_model`, `kind` (`"judge"`),
+#'   `validation_sha256` (the validation record's `record_sha256`),
+#'   `admission_sha256` (the admission's `record_sha256`, `NA` without one)
+#'   and `admitted` (`TRUE` or `FALSE`, `NA` without an admission).
+#'   [hr_benchmark()] records these in its `scorer_provenance` attribute.
 #' @seealso [hr_judge_validate()], [hr_benchmark()], [hr_judge_ppi()]
 #' @family judges
 #' @export
@@ -1467,9 +1498,14 @@ validation_ceiling_text <- function(x) {
 #' trusted <- hr_scorer_judge(cfg, shared, grader, trust = TRUE)
 #' trusted$trace$meta$validation$trusted
 #' unlink(path)
+#'
+#' # Admit the judge for scoring and score with it.
+#' adm <- hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70)
+#' admitted <- hr_scorer_judge(cfg, v, grader, admission = adm)
+#' admitted$admitted
 hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
                             draw_index = 0L, judge_model = judge_config$model,
-                            trust = FALSE) {
+                            trust = FALSE, admission = NULL) {
   check_judge_config(judge_config)
   if (length(judge_model) != 1L || !(is.character(judge_model) || is.na(judge_model)) ||
       (!is.na(judge_model) && !nzchar(trimws(judge_model)))) {
@@ -1506,6 +1542,8 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
   if (!is.null(governor) && !inherits(governor, "hr_governor")) {
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }
+  validation_sha256 <- validation$record_sha256 %||% validation_record_sha256(validation)
+  admitted <- scorer_admission(admission, judge_config, validation_sha256)
   cfg <- judge_config
   meta <- list(judge = cfg$hash, scorer = TRUE)
   # A file record used on trust is named in the trace, so a reader of the
@@ -1514,6 +1552,11 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
     meta$validation <- list(origin = "file", trusted = TRUE,
                             record_sha256 = validation$record_sha256,
                             labels_sha256 = validation$labels_sha256 %||% NA_character_)
+  }
+  # An admission is named in the trace, so a reader of the trace sees which
+  # admission the scores rest on and whether it passed.
+  if (!is.null(admission)) {
+    meta$admission <- list(record_sha256 = admission$record_sha256, admitted = admitted)
   }
   jt <- hr_trace(governor = governor, meta = meta)
   fn <- function(item, output, label) {
@@ -1542,7 +1585,58 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
   sc$trace <- jt
   sc$config_hash <- cfg$hash
   sc$judge_model <- as.character(judge_model)
+  sc$kind <- "judge"
+  sc$validation_sha256 <- validation_sha256
+  sc$admission_sha256 <- if (is.null(admission)) NA_character_ else admission$record_sha256
+  sc$admitted <- admitted
+  if (is.null(admission) && judge_not_admitted_first()) {
+    gr_warn(paste0(
+      "This judge scorer has no admission, so its accuracy is triage: no registered ",
+      "thresholds were checked against its validation record. Its rows stay reportable for ",
+      "now; pass `admission = hr_judge_admit(...)` to hr_scorer_judge() to check them. ",
+      "Shown once per session."), class = "hr_judge_not_admitted")
+  }
   sc
+}
+
+#' Whether a judge scorer's admission passed: `TRUE` or `FALSE`, or `NA`
+#' with no admission.
+#' An admission must be unchanged since it was made or read, and made for
+#' this judge: for the configuration the scorer uses (`config_hash`) and the
+#' validation record it uses (`validation_record_sha256`).
+#' @noRd
+scorer_admission <- function(admission, judge_config, validation_sha256) {
+  if (is.null(admission)) return(NA)
+  admission_check_intact(admission)
+  why <- c(
+    if (!identical(admission$config_hash, judge_config$hash)) {
+      sprintf("it was made for judge configuration %s, and this scorer uses %s",
+              substr(as_chr1(admission$config_hash, "none"), 1, 12),
+              substr(judge_config$hash, 1, 12))
+    },
+    if (!identical(admission$validation_record_sha256, validation_sha256)) {
+      sprintf("it was made from validation record %s, and this scorer uses %s",
+              substr(as_chr1(admission$validation_record_sha256, "none"), 1, 12),
+              substr(validation_sha256, 1, 12))
+    })
+  if (length(why)) {
+    gr_abort(sprintf(paste0("This admission is not for this judge: %s. Admit the ",
+                            "validation record the scorer uses with hr_judge_admit()."),
+                     paste(why, collapse = "; ")),
+             class = "hr_judge_admission_mismatch")
+  }
+  isTRUE(admission$admitted)
+}
+
+#' Whether this is the first judge scorer built without an admission in the
+#' session, which hr_scorer_judge() warns about (class hr_judge_not_admitted)
+#' once. `hr_state$judge_not_admitted_warned` records that the warning was
+#' given; the tests clear it to see the warning again.
+#' @noRd
+judge_not_admitted_first <- function() {
+  if (isTRUE(hr_state$judge_not_admitted_warned)) return(FALSE)
+  hr_state$judge_not_admitted_warned <- TRUE
+  TRUE
 }
 
 #' Judge-scored accuracy corrected with human labels

@@ -136,7 +136,9 @@
 #'     they graded the run's answers, they did not make them. The match is exact, so
 #'     `"model-x"` and `"model-x-2026-01"` differ. Nothing is refused; see the
 #'     note [hr_report()] adds.}
-#'   \item{`reportable`}{`FALSE` for rows on the dev split.}
+#'   \item{`reportable`}{`FALSE` for rows on the dev split, and for every
+#'     row when the scorer is a judge whose admission did not pass (see
+#'     [hr_scorer_judge()]).}
 #'   \item{`priced`, `as_of`, `certain`}{Where the run's `usd` came from,
 #'     over the models its requests used: `TRUE` when every one has a price,
 #'     the oldest month among their prices, and `TRUE` when every registry
@@ -150,12 +152,46 @@
 #'     [hr_arm()] alone has none.}
 #' }
 #' Attributes record the arms (`arms`: name, version, hash, derived_from),
-#' the reference hash, `runs`, `split`, `seed`, the scorer's name, and the
-#' traces. `print()` shows each arm's accuracy over the reportable rows, the
+#' the reference hash, `runs`, `split`, `seed`, the scorer's name, the
+#' scorer's provenance and the traces. `print()` shows each arm's accuracy
+#' over the reportable rows, the
 #' mean over runs within each item and then over items, leaving out items
 #' with no label; the dev split's accuracy, when there is one, is shown apart
-#' in its own column. It adds failures and cost, with the month of the prices
+#' in its own column, and so is the accuracy of rows scored by a judge that
+#' failed admission, in a `triage` column. It adds failures and cost, with
+#' the month of the prices
 #' or the models that have none, and is descriptive only: no interval.
+#'
+#' The `scorer_provenance` attribute is a list that says which scorer made
+#' the scores:
+#' \describe{
+#'   \item{`kind`}{`"exact"` for [hr_scorer_exact()], `"judge"` for
+#'     [hr_scorer_judge()], `"custom"` for any other [hr_scorer()].}
+#'   \item{`name`}{The scorer's name, as in the `scorer` attribute.}
+#'   \item{`fn_sha256`}{The SHA-256 of the scorer function's code.}
+#'   \item{`fn_hash_method`}{How `fn_sha256` was made: `"deparse"`, the
+#'     function's arguments and body as [deparse()] writes them once
+#'     [utils::removeSource()] has taken out the source references, lines
+#'     joined with a newline. The code, not the source text or the
+#'     serialised function, so the hash stays the same across sessions, with
+#'     `options(keep.source)` on or off, and with or without byte compiling.
+#'     Comments and spacing do not change it. The function's environment is
+#'     left out, so two scorers with the same code and different captured
+#'     values share a hash. Two things can change it: another R version can
+#'     write some code differently, and [deparse()] writes a non-ASCII
+#'     character in the code by the session's locale, so a scorer whose code
+#'     holds one hashes differently under `LC_ALL=C` and a UTF-8 locale.
+#'     A `\u` escape does not help, since R reads it as the character;
+#'     build the string with [intToUtf8()] to keep the code ASCII.}
+#'   \item{`config_hash`, `validation_sha256`}{For a judge: its
+#'     configuration's hash and its validation record's `record_sha256`.
+#'     `NA` for other scorers.}
+#'   \item{`admission_sha256`, `admitted`}{For a judge with an admission,
+#'     the admission's `record_sha256` and whether it passed. `NA`
+#'     otherwise.}
+#' }
+#' [hr_bench_save()] writes the attribute with the others.
+#'
 #' To keep a benchmark, traces included, for a later report or as the frozen
 #' sample of a drift check, save it with [hr_bench_save()] and read it back
 #' with [hr_bench_read()].
@@ -201,6 +237,7 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
              class = "gr_bad_setting")
   }
   split <- unique(split)
+  provenance <- scorer_provenance(scorer)
   from_options <- is.null(governor)
   if (from_options) governor <- hr_governor()
   if (!inherits(governor, "hr_governor")) {
@@ -350,7 +387,9 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
     }
   })
   out <- as.data.frame(col, stringsAsFactors = FALSE)
-  out$reportable <- out$split != "dev"
+  # A judge that failed admission is a triage tool: none of its scores is
+  # reportable accuracy (hr_scorer_judge(admission =)).
+  out$reportable <- out$split != "dev" & !isFALSE(provenance$admitted)
   out$priced <- pr$priced
   out$as_of <- pr$as_of
   out$certain <- pr$certain
@@ -366,7 +405,8 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
                                     character(1)),
               stringsAsFactors = FALSE, row.names = NULL),
             reference_hash = reference$hash, runs = runs, split = split, seed = seed,
-            scorer = scorer$name, trace = parent, traces = traces)
+            scorer = scorer$name, scorer_provenance = provenance, trace = parent,
+            traces = traces)
 }
 
 #' The limit a reader's pre-flight check named when it stopped a run before
@@ -614,14 +654,21 @@ print.hr_bench <- function(x, ...) {
                                                     else mean(v, na.rm = TRUE))
     if (all(is.na(per_item))) "-" else sprintf("%.3f", mean(per_item, na.rm = TRUE))
   }
-  any_dev <- any(!df$reportable)
+  # Rows not reportable are dev rows, or rows a judge that failed admission
+  # scored (triage). A table without `split` counts them all as dev.
+  df$is_dev <- !df$reportable & (if ("split" %in% names(x)) x$split %in% "dev" else TRUE)
+  df$is_triage <- !df$reportable & !df$is_dev
+  any_dev <- any(df$is_dev)
+  any_triage <- any(df$is_triage)
   tab <- do.call(rbind, lapply(arms, function(a) {
     d <- df[df$arm == a, , drop = FALSE]
     usd <- sum(d$usd)
-    # Dev rows tune the arms; their accuracy is kept out of the main column.
+    # Dev rows tune the arms; their accuracy is kept out of the main column,
+    # and so is the accuracy of rows scored by a judge that failed admission.
     row <- data.frame(arm = a, accuracy = accuracy(d[d$reportable, , drop = FALSE]),
                       stringsAsFactors = FALSE)
-    if (any_dev) row$dev <- accuracy(d[!d$reportable, , drop = FALSE])
+    if (any_dev) row$dev <- accuracy(d[d$is_dev, , drop = FALSE])
+    if (any_triage) row$triage <- accuracy(d[d$is_triage, , drop = FALSE])
     cbind(row, data.frame(
                runs = nrow(d),
                wrong = sum(d$failure_kind %in% "wrong"),
@@ -635,10 +682,19 @@ print.hr_bench <- function(x, ...) {
   # The month of the prices, or which models have none, under the table.
   tr <- attr(x, "trace")
   if (inherits(tr, "gr_trace")) cat(sprintf("  cost: %s\n", format_trace_cost(tr)))
-  dev <- sum(!df$reportable)
+  dev <- sum(df$is_dev)
   if (dev) {
     cat(sprintf(paste0("  %d row(s) on the dev split are not reportable; their accuracy is ",
                        "the dev column alone.\n"), dev))
+  }
+  if (any_triage) {
+    prov <- attr(x, "scorer_provenance")
+    why <- if (isFALSE(prov$admitted)) {
+      sprintf("were scored by a judge that failed admission (admission %s)",
+              substr(as_chr1(prov$admission_sha256, "unknown"), 1, 12))
+    } else "outside the dev split are marked not reportable"
+    cat(sprintf(paste0("  %d row(s) %s: their accuracy is triage, the triage column alone, ",
+                       "and is not reportable.\n"), sum(df$is_triage), why))
   }
   cat(paste0("  Descriptive only: accuracy is the mean over runs within each item, then over ",
              "labelled items, with no interval.\n"))

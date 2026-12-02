@@ -455,6 +455,62 @@ golden_runs <- function() {
 }
 
 # ---------------------------------------------------------------------------
+# Scorer provenance.
+# ---------------------------------------------------------------------------
+
+# What hr_benchmark() records about its scorer (the scorer_provenance
+# attribute), for fixed scorers: both exact scorers, a custom scorer whose
+# code is written here, and a judge scorer with no admission, a passing one
+# and a failing one. The fn_sha256 of the exact and judge scorers is a hash
+# of the package's own code, so it changes when that code changes. A judge's validation and admission hashes cover numbers
+# written as text, whose last digits differ between platforms, and an
+# admission's time, so the record keeps only whether each is a SHA-256.
+golden_custom_scorer <- function() {
+  harnessr::hr_scorer(function(item, output, label) {
+    ok <- identical(tolower(output), tolower(label))
+    list(correct = ok, outcome = output, failure_kind = if (ok) NA else "wrong")
+  }, name = "golden_custom")
+}
+
+golden_scorer_provenance <- function() {
+  harnessr::hr_options(harnessr:::gr_defaults)
+  harnessr::hr_options(verbose = FALSE)
+  ref <- harnessr::hr_reference(list(q1 = "France"), labels = "Paris", cluster = "a",
+                                split = "test")
+  arm <- harnessr::hr_arm("fixed", function(item, ctx) "Paris")
+  prov <- function(scorer) {
+    b <- suppressWarnings(harnessr::hr_benchmark(arm, ref, runs = 1, client = NULL,
+                                                 scorer = scorer))
+    p <- attr(b, "scorer_provenance")
+    sha <- function(v) if (is.na(v)) NA else grepl("^[0-9a-f]{64}$", v)
+    p$validation_sha256 <- sha(p$validation_sha256)
+    p$admission_sha256 <- sha(p$admission_sha256)
+    c(p, list(reportable = I(b$reportable)))
+  }
+  cfg <- harnessr::hr_judge_config("mock-model", "Does the response give the answer?",
+                                   mode = "grade")
+  human <- rep(c(TRUE, FALSE), c(60, 60))
+  judge <- c(rep(TRUE, 54), rep(FALSE, 6), rep(TRUE, 12), rep(FALSE, 48))
+  consistent <- c(rep(FALSE, 6), rep(TRUE, 114))
+  v <- harnessr::hr_judge_validate(cfg, data.frame(judge = judge, human = human,
+                                                   consistent = consistent), B = 0)
+  grader <- harnessr::hr_mock_client(function(messages, params) {
+    '{"verdict": "pass", "reason": "."}'
+  })
+  pass <- harnessr::hr_judge_admit(v, sens_min = 0.75, spec_min = 0.65)
+  fail <- harnessr::hr_judge_admit(v, sens_min = 0.95, spec_min = 0.95)
+  judge_sc <- function(admission) {
+    suppressWarnings(harnessr::hr_scorer_judge(cfg, v, grader, admission = admission))
+  }
+  list(exact = prov(harnessr::hr_scorer_exact()),
+       exact_raw = prov(harnessr::hr_scorer_exact(normalise = FALSE)),
+       custom = prov(golden_custom_scorer()),
+       judge = prov(judge_sc(NULL)),
+       judge_admitted = prov(judge_sc(pass)),
+       judge_not_admitted = prov(judge_sc(fail)))
+}
+
+# ---------------------------------------------------------------------------
 # The exported API.
 # ---------------------------------------------------------------------------
 
@@ -645,7 +701,7 @@ golden_heuristics_write <- function(records, dir) {
 
 golden_compute <- function() {
   runs <- lapply(golden_runs(), function(f) f())
-  c(runs, list(api = golden_api()))
+  c(runs, list(`scorer-provenance` = golden_scorer_provenance(), api = golden_api()))
 }
 
 golden_write <- function(records, dir) {

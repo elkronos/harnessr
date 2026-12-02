@@ -15,6 +15,11 @@
 #' runs, pass^k, cost, the cost-accuracy frontier, failure counts and
 #' variance components. Only rows with `reportable = TRUE` are used, so the
 #' dev split never enters a report, and items with no label are left out.
+#' Rows scored by a judge that failed admission (see [hr_scorer_judge()]) are
+#' triage: they are left out with a note, and a benchmark with no other rows
+#' stops with an error of class `hr_bench_triage`. A confirmatory or
+#' registered report stops with that class when its only non-reportable rows
+#' are triage rows; dev rows are reported first.
 #'
 #' **Accuracy.** For each arm, the mean correctness over runs within each
 #' item, then the mean over items.
@@ -851,11 +856,28 @@ report_design <- function(bench) {
   n_all <- length(df$item)
   rep_ok <- if ("reportable" %in% cols) df$reportable %in% TRUE else rep(TRUE, n_all)
   notes <- character(0)
-  if (any(!rep_ok)) {
+  # Rows not reportable are dev rows, or rows a judge that failed admission
+  # scored (triage). A table without `split` counts them all as dev.
+  is_dev <- !rep_ok & (if ("split" %in% cols) df$split %in% "dev" else TRUE)
+  is_triage <- !rep_ok & !is_dev
+  failed <- isFALSE(attr(bench, "scorer_provenance")$admitted)
+  if (any(is_dev)) {
     notes <- c(notes, sprintf("%d row(s) not reportable (the dev split) were left out.",
-                              sum(!rep_ok)))
+                              sum(is_dev)))
+  }
+  if (any(is_triage)) {
+    notes <- c(notes, sprintf(
+      "%d row(s) %s were left out: their accuracy is triage, not evidence.", sum(is_triage),
+      if (failed) "scored by a judge that failed admission" else "marked not reportable"))
   }
   if (!any(rep_ok)) {
+    if (any(is_triage)) {
+      gr_abort(paste0("`bench` has no reportable rows: ",
+                      if (failed) "its judge failed admission, so its scores are triage"
+                      else "its rows are marked not reportable",
+                      ", not evidence. Score with an admitted judge to report accuracy."),
+               class = c("hr_bench_triage", "hr_bad_bench"))
+    }
     gr_abort("`bench` has no reportable rows: dev-split scores are not evidence.",
              class = "hr_bad_bench")
   }

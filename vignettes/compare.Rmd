@@ -591,6 +591,11 @@ table(judged$self_judged, useNA = "ifany")
 cat(hr_report(judged, B = 200)$notes, sep = "\n")
 ```
 
+The warning comes once per session: this judge scorer has no admission, so
+its rows count as accuracy only because the default keeps them reportable.
+"From a review sample to a corrected estimate" in `vignette("evaluate")`
+admits a judge with `hr_judge_admit()` and passes it as `admission`.
+
 All 320 runs (32 questions times 10) are marked `self_judged`, and the first
 note says so. At 5 runs the notes put run-to-run variance at 82% of the total
 and asked for 10, so this benchmark runs 10 times. At 10 runs the notes no

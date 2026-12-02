@@ -81,7 +81,9 @@ the arm called with \code{trace = ctx$trace} (\code{\link[=hr_judge]{hr_judge()}
 they graded the run's answers, they did not make them. The match is exact, so
 \code{"model-x"} and \code{"model-x-2026-01"} differ. Nothing is refused; see the
 note \code{\link[=hr_report]{hr_report()}} adds.}
-\item{\code{reportable}}{\code{FALSE} for rows on the dev split.}
+\item{\code{reportable}}{\code{FALSE} for rows on the dev split, and for every
+row when the scorer is a judge whose admission did not pass (see
+\code{\link[=hr_scorer_judge]{hr_scorer_judge()}}).}
 \item{\code{priced}, \code{as_of}, \code{certain}}{Where the run's \code{usd} came from,
 over the models its requests used: \code{TRUE} when every one has a price,
 the oldest month among their prices, and \code{TRUE} when every registry
@@ -95,12 +97,46 @@ single values is written as text. A benchmark of arms made by
 \code{\link[=hr_arm]{hr_arm()}} alone has none.}
 }
 Attributes record the arms (\code{arms}: name, version, hash, derived_from),
-the reference hash, \code{runs}, \code{split}, \code{seed}, the scorer's name, and the
-traces. \code{print()} shows each arm's accuracy over the reportable rows, the
+the reference hash, \code{runs}, \code{split}, \code{seed}, the scorer's name, the
+scorer's provenance and the traces. \code{print()} shows each arm's accuracy
+over the reportable rows, the
 mean over runs within each item and then over items, leaving out items
 with no label; the dev split's accuracy, when there is one, is shown apart
-in its own column. It adds failures and cost, with the month of the prices
+in its own column, and so is the accuracy of rows scored by a judge that
+failed admission, in a \code{triage} column. It adds failures and cost, with
+the month of the prices
 or the models that have none, and is descriptive only: no interval.
+
+The \code{scorer_provenance} attribute is a list that says which scorer made
+the scores:
+\describe{
+\item{\code{kind}}{\code{"exact"} for \code{\link[=hr_scorer_exact]{hr_scorer_exact()}}, \code{"judge"} for
+\code{\link[=hr_scorer_judge]{hr_scorer_judge()}}, \code{"custom"} for any other \code{\link[=hr_scorer]{hr_scorer()}}.}
+\item{\code{name}}{The scorer's name, as in the \code{scorer} attribute.}
+\item{\code{fn_sha256}}{The SHA-256 of the scorer function's code.}
+\item{\code{fn_hash_method}}{How \code{fn_sha256} was made: \code{"deparse"}, the
+function's arguments and body as \code{\link[=deparse]{deparse()}} writes them once
+\code{\link[utils:removeSource]{utils::removeSource()}} has taken out the source references, lines
+joined with a newline. The code, not the source text or the
+serialised function, so the hash stays the same across sessions, with
+\code{options(keep.source)} on or off, and with or without byte compiling.
+Comments and spacing do not change it. The function's environment is
+left out, so two scorers with the same code and different captured
+values share a hash. Two things can change it: another R version can
+write some code differently, and \code{\link[=deparse]{deparse()}} writes a non-ASCII
+character in the code by the session's locale, so a scorer whose code
+holds one hashes differently under \code{LC_ALL=C} and a UTF-8 locale.
+A \verb{\\u} escape does not help, since R reads it as the character;
+build the string with \code{\link[=intToUtf8]{intToUtf8()}} to keep the code ASCII.}
+\item{\code{config_hash}, \code{validation_sha256}}{For a judge: its
+configuration's hash and its validation record's \code{record_sha256}.
+\code{NA} for other scorers.}
+\item{\code{admission_sha256}, \code{admitted}}{For a judge with an admission,
+the admission's \code{record_sha256} and whether it passed. \code{NA}
+otherwise.}
+}
+\code{\link[=hr_bench_save]{hr_bench_save()}} writes the attribute with the others.
+
 To keep a benchmark, traces included, for a later report or as the frozen
 sample of a drift check, save it with \code{\link[=hr_bench_save]{hr_bench_save()}} and read it back
 with \code{\link[=hr_bench_read]{hr_bench_read()}}.

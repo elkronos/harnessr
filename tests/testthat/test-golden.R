@@ -8,7 +8,9 @@
 # summary), the response-cache key the package computes for each, and the
 # trace with times, run ids and paths taken out. Two records, compose-steps
 # and compose-bench, run steps and a recipe arm through hr_benchmark() and keep
-# the requests only. api.json holds every export's
+# the requests only. scorer-provenance.json holds what hr_benchmark() records
+# about fixed scorers (kind, name, a hash of the scorer's code, the judge's
+# hashes and admission). api.json holds every export's
 # arguments and defaults, and the exported S3 methods. Any difference fails,
 # and the message names the fields that changed.
 #
@@ -32,7 +34,7 @@ golden_now <- local({
   }
 })
 
-golden_expected <- c(names(golden_runs()), "api")
+golden_expected <- c(names(golden_runs()), "scorer-provenance", "api")
 
 test_that("there is a fixture for every golden record, and no fixture without one", {
   golden_skip()

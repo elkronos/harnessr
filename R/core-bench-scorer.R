@@ -91,7 +91,7 @@ hr_scorer_exact <- function(normalise = TRUE) {
     gr_abort("`normalise` must be TRUE or FALSE.", class = "hr_bad_scorer")
   }
   fold <- if (normalise) normalise_answer else function(x) x
-  hr_scorer(function(item, output, label) {
+  sc <- hr_scorer(function(item, output, label) {
     given <- output_failure(output)
     if (!is.na(given)) return(list(correct = FALSE, outcome = NA_character_,
                                    failure_kind = given))
@@ -110,6 +110,46 @@ hr_scorer_exact <- function(normalise = TRUE) {
     list(correct = FALSE, outcome = seen,
          failure_kind = if (abstain) "not_in_document" else "wrong")
   }, name = if (normalise) "exact_normalised" else "exact")
+  sc$kind <- "exact"
+  sc
+}
+
+#' What hr_benchmark() records about the scorer (DS8): its `kind`
+#' ("exact", "judge" or "custom"), `name`, `fn_sha256` and, for a judge,
+#' `config_hash`, `validation_sha256`, `admission_sha256` and `admitted`
+#' (`NA` for other scorers and for a judge with no admission).
+#' @noRd
+scorer_provenance <- function(scorer) {
+  kind <- as_chr1(scorer$kind, "custom")
+  if (!kind %in% c("exact", "judge")) kind <- "custom"
+  judge <- identical(kind, "judge")
+  pick <- function(x) if (judge) as_chr1(x, NA_character_) else NA_character_
+  admitted <- if (judge && length(scorer$admitted) == 1L && is.logical(scorer$admitted)) {
+    scorer$admitted
+  } else NA
+  list(kind = kind, name = scorer$name, fn_sha256 = scorer_fn_sha256(scorer$fn),
+       fn_hash_method = "deparse",
+       config_hash = pick(scorer$config_hash),
+       validation_sha256 = pick(scorer$validation_sha256),
+       admission_sha256 = pick(scorer$admission_sha256), admitted = admitted)
+}
+
+#' The SHA-256 of a scorer function's code: its arguments and body as
+#' deparse() writes them once the source references are removed, lines joined
+#' with "\n". Hashing the deparsed code, not the source text or the
+#' serialised closure, keeps the hash the same across sessions, with
+#' `options(keep.source)` on or off and whether or not the function is byte
+#' compiled, and lets comments and spacing change without changing it.
+#' deparse() writes a non-ASCII character by the session's locale, so code
+#' holding one hashes differently under LC_ALL=C and a UTF-8 locale. The
+#' closure's environment is left out, so two scorers with the same code and
+#' different captured values share a hash; a judge scorer's configuration and
+#' records are hashed apart.
+#' @noRd
+scorer_fn_sha256 <- function(fn) {
+  if (!is.primitive(fn)) fn <- utils::removeSource(fn)
+  txt <- deparse(fn, width.cutoff = 500L, control = c("keepInteger", "keepNA", "niceNames"))
+  sha256_hex(paste(txt, collapse = "\n"))
 }
 
 #' @export

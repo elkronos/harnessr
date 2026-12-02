@@ -100,7 +100,7 @@ they are core. Each has tests of its own.
 | `hr_bench_outputs()` | test-core-bench-review.R | Reads the reply text of any benchmark run from its trace, and refuses a trace that keeps none. |
 | `hr_bench_read()` | test-core-bench-file.R | Reads any benchmark file back as the benchmark it was saved from. |
 | `hr_bench_save()` | test-core-bench-file.R | Writes any benchmark, its column types, attributes and traces to one JSON file. |
-| `hr_benchmark()` | test-core-bench.R and the other test-core-bench files | Runs any arms against a reference set. |
+| `hr_benchmark()` | test-core-bench.R, the other test-core-bench files, test-scorer-provenance.R | Runs any arms against a reference set and records the scorer's provenance. |
 | `hr_calibrate_signal()` | test-core-signals.R, test-labels.R | Calibrates a self-signal against graded items, for any module. |
 | `hr_calibration_valid()` | test-core-signals.R | Says whether a calibration record is valid for a run. |
 | `hr_chain()` | test-compose.R | Runs any steps in order as one arm, and derives a chain by dropping or replacing a step. |
@@ -138,7 +138,7 @@ they are core. Each has tests of its own.
 | `hr_rubric_read()` | test-core-rubric.R, test-judge-validation-file.R | Reads a rubric file as plain data and checks its SHA-256. |
 | `hr_rubric_save()` | test-core-rubric.R | Writes a rubric as a canonical JSON file another language can check. |
 | `hr_scorer_exact()` | test-core-bench.R, test-core-judge.R | A scoring rule for exact matches, for any outputs. |
-| `hr_scorer_judge()` | test-core-judge.R, test-judge-rubric.R | Scores benchmark runs with a validated judge. |
+| `hr_scorer_judge()` | test-core-judge.R, test-judge-rubric.R, test-admission-gate.R | Scores benchmark runs with a validated judge, gated by its admission. |
 | `hr_scores_agreement()` | test-core-scores-views.R | Krippendorff's alpha between the raters of any scores, through `hr_agreement()`. |
 | `hr_scores_coders()` | test-core-scores-views.R | Spreads any scores into the items by raters matrix the agreement, alternative annotator and reference functions take. |
 | `hr_scores_consensus()` | test-core-scores-views.R | One value per item from several raters on any scale; ties and unsettled disagreements stay `NA` and are counted. |
