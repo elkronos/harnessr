@@ -63,6 +63,10 @@ judge validation records, judge registrations from
 human scores from \code{\link[=hr_scores]{hr_scores()}}, review samples, references from
 \code{\link[=hr_reference]{hr_reference()}} and signal calibrations.}
 }
+Kinds registered with \code{\link[=hr_register_store_kind]{hr_register_store_kind()}} join one side or the
+other. The document layer registers two: the summary rows of a
+\code{\link[=gr_read_many]{gr_read_many()}} result on the runs side, and label sheets from
+\code{\link[=gr_label_sheet]{gr_label_sheet()}} and \code{\link[=gr_read_labels]{gr_read_labels()}} on the heldout side.
 Putting an object into a store of the other side, or reading one back
 from it, is refused with an error of class \code{hr_store_wrong_side}. That
 holds for runs and benchmarks as for records, and for the readers that
@@ -183,9 +187,11 @@ unlink(c(s$path, held$path), recursive = TRUE)
 \code{\link[=hr_store_put]{hr_store_put()}}, \code{\link[=hr_store_get]{hr_store_get()}}, \code{\link[=hr_store_runs]{hr_store_runs()}}
 
 Other store: 
+\code{\link{hr_register_store_kind}()},
 \code{\link{hr_store_bench}()},
 \code{\link{hr_store_get}()},
 \code{\link{hr_store_put}()},
-\code{\link{hr_store_runs}()}
+\code{\link{hr_store_runs}()},
+\code{\link{hr_unregister_store_kind}()}
 }
 \concept{store}

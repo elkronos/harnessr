@@ -37,7 +37,8 @@
   steps = c("n_steps", "steps", "steps_sha256"),
   bench = c("class", "attribute_order", "rows", "attributes", "container", "children",
             "child_uids"),
-  object = c("value", "portable", "portable_sha256", "rubric_sha256", "locked", "locked_at")
+  object = c("value", "portable", "portable_sha256", "rubric_sha256", "locked", "locked_at",
+             "rows")
 )
 
 #' Fields no file's hash covers: the time of the write, the package version

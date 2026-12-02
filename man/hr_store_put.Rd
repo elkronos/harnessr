@@ -48,6 +48,13 @@ registration, an admission and a contrast registration are written in
 their portable form, so their \code{rubric_sha256} and \code{record_sha256}
 survive the store. The others are written with the type of every value
 and come back \code{\link[=identical]{identical()}}.}
+\item{Registered kinds}{An object of a kind added with
+\code{\link[=hr_register_store_kind]{hr_register_store_kind()}}, written as the rows its \code{to_record()}
+returns, in \verb{objects/<kind>/<uid>.json}. For a \code{\link[=gr_read_many]{gr_read_many()}} result
+that is its summary rows: each document's name, answer text (and
+premise, when the recipe checks premises), status, counts and cost.
+The answer objects, their sources, the traces and the document text
+stay out. A label sheet is written whole, with its attributes.}
 }
 In a store created with \code{content = "none"}, a trace and a benchmark are
 written without their text, and records are refused with an error of
@@ -181,9 +188,11 @@ unlink(s$path, recursive = TRUE)
 \code{\link[=hr_store_bench]{hr_store_bench()}}
 
 Other store: 
+\code{\link{hr_register_store_kind}()},
 \code{\link{hr_store}()},
 \code{\link{hr_store_bench}()},
 \code{\link{hr_store_get}()},
-\code{\link{hr_store_runs}()}
+\code{\link{hr_store_runs}()},
+\code{\link{hr_unregister_store_kind}()}
 }
 \concept{store}

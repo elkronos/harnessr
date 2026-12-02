@@ -648,6 +648,10 @@
       "formals": ["id", "context_window", "max_output", "input_usd = NA_real_", "output_usd = NA_real_", "reasoning = FALSE", "supports_temperature = TRUE", "kind = c(\"chat\", \"embedding\")", "dimensions = NA_integer_", "cached_input_usd = NA_real_"],
       "type": "function"
     },
+    "hr_register_store_kind": {
+      "formals": ["class", "to_record", "from_record = NULL", "side = c(\"runs\", \"heldout\")", "name", "test = NULL"],
+      "type": "function"
+    },
     "hr_replay_client": {
       "formals": ["source", "strict = TRUE", "on_exhausted = c(\"error\", \"flag\")"],
       "type": "function"
@@ -854,6 +858,10 @@
     },
     "hr_unmask": {
       "formals": ["conv", "id"],
+      "type": "function"
+    },
+    "hr_unregister_store_kind": {
+      "formals": ["name"],
       "type": "function"
     },
     "hr_validate": {

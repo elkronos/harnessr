@@ -28,6 +28,10 @@
 #'     human scores from [hr_scores()], review samples, references from
 #'     [hr_reference()] and signal calibrations.}
 #' }
+#' Kinds registered with [hr_register_store_kind()] join one side or the
+#' other. The document layer registers two: the summary rows of a
+#' [gr_read_many()] result on the runs side, and label sheets from
+#' [gr_label_sheet()] and [gr_read_labels()] on the heldout side.
 #' Putting an object into a store of the other side, or reading one back
 #' from it, is refused with an error of class `hr_store_wrong_side`. That
 #' holds for runs and benchmarks as for records, and for the readers that
@@ -277,10 +281,11 @@ print.hr_store <- function(x, ...) {
 
 # ---- kinds --------------------------------------------------------------------
 
-#' The kinds of object a store holds: the class that marks each, the side it
+#' The store's own kinds of object: the class that marks each, the side it
 #' belongs to, and the directory under objects/ (runs and benchmarks have
-#' their own). A kind a later version adds is registered here by that
-#' version; a file of a kind not listed is refused.
+#' their own). A kind a later version adds is listed here by that version. A
+#' layer above the core adds its kinds with hr_register_store_kind(), and
+#' store_kinds() returns both; a file of a kind in neither is refused.
 #' @noRd
 .hr_store_kinds <- list(
   run = list(class = "gr_trace", side = "runs"),
@@ -301,22 +306,30 @@ print.hr_store <- function(x, ...) {
 #' The store kind of an R object, or an error of class hr_store_unknown_kind.
 #' @noRd
 store_kind_of <- function(x) {
-  for (k in names(.hr_store_kinds)) {
-    if (inherits(x, .hr_store_kinds[[k]]$class)) return(k)
+  kinds <- store_kinds()
+  for (k in names(kinds)) {
+    test <- kinds[[k]]$test
+    if (inherits(x, kinds[[k]]$class) &&
+        (is.null(test) || isTRUE(tryCatch(test(x), error = function(e) FALSE)))) {
+      return(k)
+    }
   }
   what <- if (is.function(x)) "a function" else paste(class(x), collapse = "/")
+  more <- names(hr_state$store_kinds)
   gr_abort(sprintf(paste0("A store holds no object of class %s. It holds traces, benchmarks, ",
                           "rubrics, judge validation records, judge registrations and ",
                           "admissions, contrast registrations, human scores, review samples, ",
-                          "references, calibrations, benchmark reports and agreement results."),
-                   what),
+                          "references, calibrations, benchmark reports and agreement results%s."),
+                   what,
+                   if (length(more)) sprintf(", and the registered kinds %s",
+                                             paste(more, collapse = ", ")) else ""),
            class = "hr_store_unknown_kind")
 }
 
 #' Refuse an object of the other side.
 #' @noRd
 store_side_check <- function(store, kind) {
-  side <- .hr_store_kinds[[kind]]$side
+  side <- store_kinds()[[kind]]$side
   if (!identical(side, store$holds)) {
     gr_abort(sprintf(paste0("A %s belongs in a %s store, and this store holds the %s side. ",
                             "Keep what a run is scored against apart from the runs: open a store ",
@@ -358,6 +371,13 @@ store_side_check <- function(store, kind) {
 #'     their portable form, so their `rubric_sha256` and `record_sha256`
 #'     survive the store. The others are written with the type of every value
 #'     and come back [identical()].}
+#'   \item{Registered kinds}{An object of a kind added with
+#'     [hr_register_store_kind()], written as the rows its `to_record()`
+#'     returns, in `objects/<kind>/<uid>.json`. For a [gr_read_many()] result
+#'     that is its summary rows: each document's name, answer text (and
+#'     premise, when the recipe checks premises), status, counts and cost.
+#'     The answer objects, their sources, the traces and the document text
+#'     stay out. A label sheet is written whole, with its attributes.}
 #' }
 #' In a store created with `content = "none"`, a trace and a benchmark are
 #' written without their text, and records are refused with an error of
@@ -800,9 +820,11 @@ store_put_rubric <- function(store, rubric, name, tags) {
   store_put_object(store, "rubric", rubric, name, tags)
 }
 
-#' The body of a record's file: its value, or its portable form and hash.
+#' The body of a record's file: its value, or its portable form and hash. A
+#' registered kind's body is its rows.
 #' @noRd
 store_object_body <- function(kind, x) {
+  if (!is.null(store_registered(kind))) return(store_rows_body(kind, x))
   switch(kind,
     rubric = {
       env <- envelope_make(.hr_rubric_format, .hr_rubric_schema_version, rubric_body(x),
@@ -920,14 +942,20 @@ registration_record_sha256 <- function(reg) registration_envelope(reg)[["record_
 #'   records.
 #' - A reference comes back with its lock as it was when it was put: a
 #'   reference a benchmark had begun to score stays locked.
+#' - An object of a kind registered with [hr_register_store_kind()] comes
+#'   back as its `from_record()` makes it from the stored rows, or as the
+#'   rows when it has none: the summary rows of a [gr_read_many()] result,
+#'   and a label sheet [identical()] to what was put.
 #' - Every other record comes back [identical()] to what was put.
 #'
 #' Every file read has its hash computed again. A file changed after it was
 #' written is refused with an error of class `hr_store_corrupt`, a run,
 #' benchmark or record of the other side, copied into the directory by hand,
 #' with `hr_store_wrong_side`, a file from a newer harnessr with
-#' `hr_store_newer`, and a file of a kind this version does not know with
-#' `hr_store_unknown_kind`. Only JSON is read: an R
+#' `hr_store_newer`, and a file of a kind not registered in this session with
+#' `hr_store_unknown_kind`: load the package that registered the kind with
+#' [hr_register_store_kind()], or, for a store a newer harnessr wrote, update
+#' harnessr. Only JSON is read: an R
 #' serialisation in a store file is refused with `hr_store_corrupt` and
 #' `hr_file_rds`. A uid the store does not hold is an error of class
 #' `hr_store_missing`.
@@ -960,7 +988,7 @@ hr_store_get <- function(store, uid) {
     f <- file.path(d, paste0(uid, ".json"))
     if (file.exists(f)) {
       # A file of the other side, copied in by hand, is refused as a put is.
-      if (basename(d) %in% names(.hr_store_kinds)) store_side_check(store, basename(d))
+      if (basename(d) %in% names(store_kinds())) store_side_check(store, basename(d))
       return(store_get_object(f, basename(d)))
     }
   }
@@ -1020,16 +1048,17 @@ store_trace <- function(head, steps, uid) {
 #' A record from its file.
 #' @noRd
 store_get_object <- function(path, kind) {
-  if (!kind %in% setdiff(names(.hr_store_kinds), c("run", "bench"))) {
-    gr_abort(sprintf(paste0("The store holds objects of kind '%s', which this version of harnessr ",
-                            "does not know. Update harnessr to read them."), kind),
-             class = "hr_store_unknown_kind")
+  if (!kind %in% setdiff(names(store_kinds()), c("run", "bench"))) {
+    store_unknown_kind(kind)
   }
   obj <- store_read_file(path, "object", kind = kind)
   where <- store_rel(path)
   fail <- function(e) {
     store_corrupt(where, conditionMessage(e), path,
                   setdiff(class(e), c("hr_store_corrupt", "gr_error", "error", "condition")))
+  }
+  if (!is.null(store_registered(kind))) {
+    return(tryCatch(store_rows_object(obj, kind, where, path), hr_file_error = fail))
   }
   tryCatch(switch(kind,
     rubric = hr_rubric_read(obj$portable),

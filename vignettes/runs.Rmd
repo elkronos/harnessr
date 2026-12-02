@@ -716,6 +716,29 @@ checked by `hr_judge_valid()` by its `record_sha256`, and `hr_scorer_judge()`
 refuses it unless you pass `trust = TRUE` or run the judge again with
 `hr_judge_revalidate()`, as for a record shared as a file.
 
+### Document objects
+
+Objects from the document layer go into a store the same way. A
+`gr_read_many()` result belongs on the runs side, and the store keeps its
+summary rows, one per document. Each row carries the document's name, the
+answer text (and the premise, when the recipe checks premises), the status,
+counts and cost, so a store you share holds the model's answers. The answer
+objects with their sources, the traces and the document text stay out, and
+the corpus store the run wrote keeps its own files and keys. A label
+sheet from `gr_label_sheet()` or `gr_read_labels()` belongs on the heldout
+side and is kept whole, with its attributes. `hr_store_get()` gives back the
+summary rows or the sheet:
+
+```{r}
+sheet <- gr_label_sheet("qa", data.frame(question = "What was revenue?",
+                                         answer = "45.2 million dollars",
+                                         document = "report.txt"))
+sheet_uid <- hr_store_put(heldout, sheet)
+identical(hr_store_get(heldout, sheet_uid), sheet)
+```
+
+A package adds its own objects to the store with `hr_register_store_kind()`.
+
 ### Masking
 
 `hr_store(mask = TRUE)` masks key-shaped strings in every run and benchmark

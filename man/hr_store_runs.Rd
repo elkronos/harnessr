@@ -34,7 +34,10 @@ the uids of runs.}
 
 \item{kind}{For \code{hr_store_steps()}, \code{"request"} (model and embedding
 requests), \code{"local"} (steps that sent nothing) or \code{"all"}. For
-\code{hr_store_objects()}, \code{NULL} for every kind, or kind names.}
+\code{hr_store_objects()}, \code{NULL} for every kind, or kind names, those
+added with \code{\link[=hr_register_store_kind]{hr_register_store_kind()}} included. With \code{NULL}, a store
+that holds a kind not registered in this session is refused with
+\code{hr_store_unknown_kind}; naming kinds lists those and skips the others.}
 
 \item{bench}{\code{NULL} for every stored benchmark, or benchmark uids.}
 
@@ -112,7 +115,9 @@ registration; else NA) and \code{rubric_sha256} (the rubric a rubric or
 validation record belongs to, else NA). Kinds are \code{"rubric"},
 \code{"contrast_registration"}, \code{"bench_report"}, \code{"agreement"},
 \code{"judge_validation"}, \code{"judge_registration"}, \code{"judge_admission"},
-\code{"scores"}, \code{"review_sample"}, \code{"reference"} and \code{"calibration"}.
+\code{"scores"}, \code{"review_sample"}, \code{"reference"} and \code{"calibration"}, and
+the kinds added with \code{\link[=hr_register_store_kind]{hr_register_store_kind()}}: the document layer adds
+\code{"corpus_summary"} and \code{"label_sheet"}.
 }
 
 \examples{
@@ -134,9 +139,11 @@ unlink(s$path, recursive = TRUE)
 \code{\link[=hr_store_bench]{hr_store_bench()}}
 
 Other store: 
+\code{\link{hr_register_store_kind}()},
 \code{\link{hr_store}()},
 \code{\link{hr_store_bench}()},
 \code{\link{hr_store_get}()},
-\code{\link{hr_store_put}()}
+\code{\link{hr_store_put}()},
+\code{\link{hr_unregister_store_kind}()}
 }
 \concept{store}

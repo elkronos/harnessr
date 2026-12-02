@@ -41,6 +41,7 @@ removed or gains or loses its last caller.
 | `hr_param()` | the read, segment and ingest schemas (`.gr_read_schema` and the others) | test-core-schema.R, test-settings.R |
 | `hr_prop_ci()` | `reviewer_summary()`, `screening_recall()` | test-core-stats.R |
 | `hr_reference()` | `gr_qa_reference()` | test-core-bench.R, test-core-bench-report.R |
+| `hr_register_store_kind()` | `register_doc_layer()`, which adds corpus summaries and label sheets to the run store | test-core-store-kinds.R, test-doc-store-kinds.R |
 | `hr_rubric()` | `label_rubric()`, which checks the rubric `gr_label_sheet()` and `gr_read_labels()` take | test-core-rubric.R, test-labels.R |
 | `hr_schema()` | the read, segment and ingest schemas | test-core-schema.R, test-settings.R |
 | `hr_scorer()` | `gr_scorer_answer()` | test-core-bench.R |
@@ -185,19 +186,21 @@ which is why they are core.
 A person keeps runs and the records they are scored against with these, after
 a run returns. The document layer writes nothing to a store, and no run
 function takes one. Nothing in them knows about documents: a run is a trace,
-a benchmark is an `hr_bench`, and a record is one of the core's own classes,
-which is why they are core.
+a benchmark is an `hr_bench`, and a record is one of the core's own classes
+or a kind another layer registered with `hr_register_store_kind()`, which is
+why they are core.
 
 | Function | Tests | Why it is core |
 |---|---|---|
 | `hr_store()` | test-core-store.R | Opens or creates a store of one side, runs or heldout, for any runs. |
 | `hr_store_bench()` | test-core-store.R | Rebuilds any stored benchmark with its runs' traces for `hr_report()`. |
-| `hr_store_get()` | test-core-store.R | Reads any stored run, benchmark or record back, checking its hash. |
-| `hr_store_objects()` | test-core-store.R | Lists the stored records of any kind. |
-| `hr_store_put()` | test-core-store.R | Writes any trace, benchmark or core record to a store, refusing calls from inside a module or step. |
+| `hr_store_get()` | test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R | Reads any stored run, benchmark or record back, checking its hash. |
+| `hr_store_objects()` | test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R | Lists the stored records of any kind. |
+| `hr_store_put()` | test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R | Writes any trace, benchmark, core record or registered kind to a store, refusing calls from inside a module or step. |
 | `hr_store_runs()` | test-core-store.R | Lists any stored runs, one row each, with their own costs. |
 | `hr_store_scores()` | test-core-store.R | Lists the score rows of any stored benchmarks. |
 | `hr_store_steps()` | test-core-store.R | Lists the steps of any stored runs. |
+| `hr_unregister_store_kind()` | test-core-store-kinds.R | Removes a kind `hr_register_store_kind()` added, so a package can register it again on its next load; the store's own kinds cannot be removed. |
 
 ## Without a caller
 

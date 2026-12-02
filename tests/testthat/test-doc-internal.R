@@ -28,6 +28,13 @@ test_that("the document layer uses no core internal that is not already listed",
                           "fixtures/boundary/doc-uses-internal.csv."),
                     paste(gone, collapse = ", ")))
   }
+  # The run store is reached through hr_register_store_kind() alone, from
+  # the function that registers the layer at load.
+  found <- boundary_crossings(boundary_layers(), from = "doc", to = "core")
+  store_fns <- grep("^(hr_store|store_|hr_register_store_kind$)", found$callee, value = TRUE)
+  expect_identical(sort(unique(store_fns)), "hr_register_store_kind")
+  expect_identical(unique(found$caller[found$callee == "hr_register_store_kind"]),
+                   "register_doc_layer")
 })
 
 test_that("doc-uses-internal.csv lists only internal core functions, once each", {
