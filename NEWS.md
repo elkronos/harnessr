@@ -894,6 +894,25 @@
   help text under the controls is darker grey, at 6.42:1 contrast on the
   sidebar where it was 4.11:1; every colour the app sets now reaches 4.5:1.
 
+## Chat turns
+
+* **`hr_chat_turn()` sends one user turn and returns the rows it added.**
+  The result is your turn and the reply as rows of `as.data.frame(conv)`,
+  with the same columns; `sent` describes the last request only, and the
+  request's result is attached as the attribute `"result"`. The
+  conversation is an environment, so the call updates it in place. A
+  failed or refused request stops with an error of class
+  `hr_chat_turn_failed`, and your turn is taken out of the history again,
+  so the next turn continues from the last reply. A request that went out
+  and failed still counts in `conv$requests`, the trace and `sent`. One turn sends one request: a
+  conversation that summarises old turns or has the model propose ledger
+  changes is refused with `gr_bad_setting`. With `hr_script_client()` it
+  runs offline, and `hr_trace_html(conv$trace, conversation = conv)` saves
+  a report of the chat. The plan named it `chat_turn()`, a core internal
+  documented in `vignette("context")`; it is exported under the core
+  prefix instead, since a guide cannot show an internal function without
+  `:::`. "One turn at a time" in `vignette("context")` shows it.
+
 ## Documentation
 
 * **Rules for new file formats.** "Files harnessr writes" in

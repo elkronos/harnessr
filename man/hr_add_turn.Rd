@@ -51,6 +51,7 @@ as.data.frame(conv)[, c("id", "role", "origin", "tag")]
 \code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_say]{hr_say()}}, \code{\link[=hr_turn]{hr_turn()}}
 
 Other conversation functions: 
+\code{\link{hr_chat_turn}()},
 \code{\link{hr_conversation}()},
 \code{\link{hr_ledger}()},
 \code{\link{hr_ledger_add}()},

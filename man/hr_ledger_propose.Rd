@@ -82,6 +82,7 @@ hr_ledger(conv)[, c("id", "text", "by")]
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},
+\code{\link{hr_chat_turn}()},
 \code{\link{hr_conversation}()},
 \code{\link{hr_ledger}()},
 \code{\link{hr_ledger_add}()},

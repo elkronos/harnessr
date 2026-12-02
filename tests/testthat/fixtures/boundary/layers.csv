@@ -445,6 +445,7 @@
 "hr_calibration_valid","core","function"
 "hr_call","core","function"
 "hr_chain","core","function"
+"hr_chat_turn","core","function"
 "hr_check_module","core","function"
 "hr_client","core","function"
 "hr_command_digest","core","function"

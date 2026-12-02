@@ -161,6 +161,7 @@ which is why they are core.
 | Function | Tests | Why it is core |
 |---|---|---|
 | `hr_add_turn()` | test-conversation.R | Adds a turn to any conversation without sending it, such as a tool's output. |
+| `hr_chat_turn()` | test-chat-turn.R, test-core-trace-html.R | Sends one user turn of any conversation and returns the rows it added, for a chat interface. |
 | `hr_conversation()` | test-conversation.R | Keeps the turns of a chat with any client, under one trace and one governor. |
 | `hr_dialogue_check()` | test-conversation-check.R | Builds benchmark arms that play one scripted dialogue under each way of condensing a conversation, with any client. |
 | `hr_dialogue_summary()` | test-conversation-check.R | Reads recall, lure intrusion, correction uptake and cost per arm from a dialogue check's benchmark. |

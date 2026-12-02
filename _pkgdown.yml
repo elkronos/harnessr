@@ -120,6 +120,7 @@ reference:
   - hr_truncate_tokens
   - hr_conversation
   - hr_say
+  - hr_chat_turn
   - hr_add_turn
   - hr_turn
   - hr_unmask

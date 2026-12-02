@@ -781,6 +781,47 @@ Since every request is an ordinary `hr_call()`, an `hr_cache_client()` pays
 for each turn once and an `hr_replay_client()` plays a saved conversation back
 offline.
 
+### One turn at a time {#chat-turn}
+
+A chat window shows one exchange at a time. `hr_chat_turn()` sends your turn
+through `hr_say()` and returns the rows the exchange added to
+`as.data.frame(conv)`: your turn and the reply, with the same columns. The
+conversation is an environment, so the call updates `conv` in place and you
+keep using the same object. Here a script client plays the model and gives
+its canned replies in order, so the exchange runs offline:
+
+```{r}
+desk <- hr_script_client(list(
+  "Noted: every figure in euros.",
+  "Revenue was 4.2 million euros in 2024."
+))
+chat <- hr_conversation(desk)
+hr_chat_turn(chat, "Report every figure in euros.")[, c("id", "role", "sent", "text")]
+hr_chat_turn(chat, "What was revenue?")[, c("id", "role", "sent", "text")]
+```
+
+`sent` describes the last request only. Your turn went out in it; the reply
+came back from it, so its `sent` is `FALSE` until the next request carries
+it. Read `as.data.frame(chat)` again for the state after a later turn.
+
+Each turn sends one request. The defaults of `hr_conversation()` keep it
+that way: `condense = "none"`, `ledger = FALSE` and no summariser. A
+conversation that summarises old turns or has the model propose ledger
+changes adds requests of its own, so `hr_chat_turn()` refuses it; use
+`hr_say()` there. A request that fails or that the governor refuses stops
+with an error of class `hr_chat_turn_failed`, and your turn is taken out of
+the history again, so the next turn carries on from the last reply.
+
+To save the chat, write its report. With the default `text = "none"` the page
+lists the turns and what each request carried, without their text, and with
+no ledger it has no ledger table:
+
+```{r}
+page <- hr_trace_html(chat$trace, path = file.path(tempdir(), "chat.html"),
+                      conversation = chat)
+basename(page)
+```
+
 ### Masking old turns {#masking}
 
 A long chat with tool output in it grows until it no longer fits.

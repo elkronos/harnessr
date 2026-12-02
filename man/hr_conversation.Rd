@@ -405,6 +405,7 @@ as.data.frame(folded)[, c("id", "tag", "summarised")]
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},
+\code{\link{hr_chat_turn}()},
 \code{\link{hr_ledger}()},
 \code{\link{hr_ledger_add}()},
 \code{\link{hr_ledger_propose}()},
