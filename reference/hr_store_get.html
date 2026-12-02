@@ -97,7 +97,9 @@ no new requests. It replays through <code><a href="hr_replay_client.html">hr_rep
 stored with <code>replayable = FALSE</code> (see <code><a href="hr_store_put.html">hr_store_put()</a></code>). It has three
 fields more: <code>store_uid</code>, <code>replayable</code> and <code>parent_uid</code>. <code>masked_at_save</code>
 is the run's <code>masked</code> count. Keys inside its settings, steps and meta
-come back in sorted order, as the store wrote them.</p></li>
+come back in sorted order, as the store wrote them. A run from a store
+created with <code>content = "none"</code> comes back without its text, with a
+field <code>content</code> set to <code>"none"</code>, and is not replayable.</p></li>
 <li><p>A benchmark comes back as <code><a href="hr_store_bench.html">hr_store_bench()</a></code> gives it.</p></li>
 <li><p>A judge validation record comes back with <code>origin = "file"</code> and its
 <code>record_sha256</code> checked, as from <code><a href="hr_judge_validation_save.html">hr_judge_validation_read()</a></code>, so

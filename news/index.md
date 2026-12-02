@@ -86,8 +86,33 @@
   runs. It catches accidents; it is not a security boundary.
   [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md),
   section “Saving and sharing runs”, shows the store.
-- `content = "none"`, a store without prompts and replies, is not built
-  yet: `hr_store(content = "none")` is refused with `hr_store_not_yet`.
+- **`hr_store(content = "none")` keeps the numbers of runs and
+  benchmarks without their text**, so you can share run statistics over
+  personal data. It writes a field only when the field is on a fixed
+  list, kept in one place with the reason each field is safe: counts,
+  tokens, times, models, `ok`, `finish_reason`, request settings that
+  are numbers or names, and costs. Prompts and replies, error messages,
+  the run’s `meta`, document paths, actor fields, step labels,
+  conversation notes, other settings, replay keys and every hash of
+  content are dropped, and a benchmark’s text columns such as `outcome`
+  are written as NA. An arm’s version, the scorer’s name and row names
+  are dropped too. Item, cluster and arm names, run ids, and the `name`
+  and `tags` given to
+  [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
+  are written as given, so keep personal data out of them. The readers
+  give the counts, tokens, costs and times a full store gives, and
+  [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+  works on a benchmark rebuilt from it. Its runs are
+  `replayable = FALSE`:
+  [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+  refuses them with `hr_store_unreplayable`, and
+  [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md)
+  with `hr_trace_no_content`. A run or benchmark read from such a store
+  stays text-free and unreplayable when you put it into a full store.
+  Records, and a heldout store with `content = "none"`, are refused with
+  `hr_store_content_none`. The numbers are kept exactly, so the store is
+  not anonymous. `content = "hashed"` is reserved and refused with
+  `hr_store_not_yet`.
 
 ### Conversations
 

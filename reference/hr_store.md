@@ -31,8 +31,9 @@ print(x, ...)
 
 - content:
 
-  `"full"`, the only content mode built so far. `"none"` is refused with
-  `hr_store_not_yet`.
+  `"full"` to keep prompts and replies, or `"none"` to keep counts,
+  tokens, times, models and costs without text (see the section on it
+  below).
 
 - mask:
 
@@ -106,13 +107,85 @@ records is split: see
 `content = "full"` keeps every prompt and reply, so a stored run replays
 through
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md).
-`content = "none"`, a store of counts, times and models without text, is
-not built yet and is refused with an error of class `hr_store_not_yet`.
 A full store over personal data is personal data itself. Erasing a run
 means deleting the two files of every snapshot and every copy of it, and
 erasing a benchmark's run means erasing the whole benchmark: see
 "Erasing a run" in
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md).
+`content = "hashed"` is reserved for keyed hashes with a key you can
+erase, and is refused with an error of class `hr_store_not_yet`.
+
+## A store with content = "none"
+
+`content = "none"` keeps the structure of each run and benchmark and
+drops its text, so you can share run statistics over personal data. It
+writes a field only when the field is on a fixed list, so a field a
+later version adds is dropped until it is listed.
+
+It keeps the run's id, start time and offset from UTC; the counters
+(calls, cached calls, tokens in, out, reasoning, cached and embedding,
+errors and steps); the run's cost and the cost a replay counted; whether
+a limit stopped the run and which; the governor's limits; and a fixed
+list of settings: the models, the API name, the token counter, the
+limits, retries and timeouts, temperature and the flags. For each step
+it keeps the number, kind, times, seconds, attempts, model asked for and
+model that answered, `ok`, `cached`, `finish_reason`, the token counts
+and their provenance, the cost it counted, the run it came from in a
+benchmark, and the request settings that are numbers or names of a
+model, an API or an effort level. A local step keeps only the numbers
+and flags of its detail, under a fixed list of keys. An error keeps the
+number of the step that failed.
+
+It drops prompts and replies, error messages, the run's `meta` (where a
+question, a document's name or a path is kept) apart from the harnessr
+version, a step's `source` and `recipe`, the five actor fields, step
+labels, the text of conversation and ledger notes, every other setting
+(`api_base`, `cache_dir` and the header names among them), replay keys,
+provider response ids and every hash of content: a request's schema
+hash, the reference hash and the arms' hashes of a benchmark.
+
+A benchmark keeps its numeric and logical columns and the columns
+`cluster`, `item`, `arm`, `split`, `failure_kind`, `usd_provenance`,
+`ledger_id` and `as_of`. Every other text column, `outcome` (what the
+scorer saw) among them, is written as NA, and row names you set are
+dropped. Its attributes keep `runs`, `split`, `seed` and each arm's
+name, and an arm's parent arm when it is another arm of the table;
+`reference_hash` is NA. An arm's version and the scorer's name are
+dropped. Item, cluster and arm names and run ids are kept as the keys of
+the tables, so do not put personal data in them. The `name` and `tags`
+you pass to
+[`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
+are written as you give them.
+
+A run from such a store is marked `replayable = FALSE`.
+[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+refuses it with an error of class `hr_store_unreplayable` (and
+`hr_trace_no_content`), and
+[`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md)
+refuses a benchmark rebuilt from it with `hr_trace_no_content`.
+[`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md),
+[`hr_store_steps()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md),
+[`hr_store_scores()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+and
+[`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md)
+give the counts, tokens, costs and times a full store gives. A run or
+benchmark read from such a store and put into a store with
+`content = "full"` is written there as `content = "none"` too.
+
+Records are refused with an error of class `hr_store_content_none`: a
+rubric, a contrast registration, a report from
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+and an
+[`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md)
+result each hold text, ids or a hash of their content, and a store
+writes a record whole or not at all. A heldout store holds only records
+(human scores hold rater ids, validation records hold labels, hashes and
+the judge's prompt), so `holds = "heldout"` with `content = "none"` is
+refused with the same class.
+
+This is not anonymisation of the numbers. Token counts, times and costs
+are kept exactly, and a count can tell someone who knows the prompts
+which run is which.
 
 With `mask = TRUE`, every string of a run and a benchmark written to the
 store has its key-shaped parts replaced with `<masked>`, as
@@ -152,7 +225,7 @@ Other store:
 s <- hr_store(file.path(tempdir(), "store-example"))
 s
 #> <hr_store> runs side, content full, not masked
-#>   /tmp/Rtmplblxl5/store-example
+#>   /tmp/RtmpyvOPxF/store-example
 #>   0 run(s), 0 benchmark(s), 0 other object(s)
 
 cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
@@ -161,7 +234,7 @@ invisible(hr_call(cl, "What was revenue?", trace = tr))
 uid <- hr_store_put(s, tr)
 hr_store_runs(s)[, c("run_id", "calls", "tokens_in", "spent_usd")]
 #>                          run_id calls tokens_in spent_usd
-#> 1 run_20261202080522.332_f2a2b5     1         7         0
+#> 1 run_20261202101228.097_390a60     1         7         0
 
 # A heldout store holds what the runs are scored against.
 held <- hr_store(file.path(tempdir(), "heldout-example"), holds = "heldout")

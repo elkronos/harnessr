@@ -173,7 +173,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-12-02T08:12:26.688Z"
+#>  $ started_utc: chr "2026-12-02T10:16:34.656Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -260,10 +260,10 @@ out the values of `api_headers`, since they can hold credentials.
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261202081227.299_ade95b>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261202101634.962_2bac09>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-12-02T08:12:27.300Z
+#>   started: 2026-12-02T10:16:34.962Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```
@@ -807,7 +807,7 @@ store <- hr_store(file.path(tempdir(), "harnessr-runs-store"))
 uid <- hr_store_put(store, first$trace, name = "revenue, thorough")
 hr_store_runs(store)[, c("run_id", "name", "calls", "cached", "spent_usd")]
 #>                          run_id              name calls cached spent_usd
-#> 1 run_20261202081228.000_70ac27 revenue, thorough     1      0  0.001318
+#> 1 run_20261202101635.311_5bd77d revenue, thorough     1      0  0.001318
 ```
 
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
@@ -903,7 +903,7 @@ heldout <- hr_store(file.path(tempdir(), "harnessr-heldout-store"), holds = "hel
 ref_uid <- hr_store_put(heldout, capitals)
 hr_store_objects(heldout)[, c("kind", "stored_utc")]
 #>        kind          stored_utc
-#> 1 reference 2026-12-02 08:12:30
+#> 1 reference 2026-12-02 10:16:36
 tryCatch(hr_store_put(store, capitals),
          hr_store_wrong_side = function(e) "refused: a reference belongs on the heldout side")
 #> [1] "refused: a reference belongs on the heldout side"
@@ -944,17 +944,63 @@ refuses it. A record such as a validation record is written unchanged,
 since masking would change what its hash covers, and a masked store
 refuses one that holds a key.
 
-A store with `content = "full"`, the only mode so far, keeps every
-prompt and reply. A store of runs over personal data is personal data
-too. To erase a run, delete `runs/<uid>.json` and `steps/<uid>.json` for
-every snapshot and every copy of it. Each snapshot is a full copy, and
-so is the same trace put under another `name` or `tags`, which is a run
-of its own with no `supersedes`. All of them share the run’s `run_id`,
-so `hr_store_runs(store, all = TRUE, run_id = id)` lists them. A
-benchmark cannot lose one run:
+A store with `content = "full"`, the default, keeps every prompt and
+reply. A store of runs over personal data is personal data too. To erase
+a run, delete `runs/<uid>.json` and `steps/<uid>.json` for every
+snapshot and every copy of it. Each snapshot is a full copy, and so is
+the same trace put under another `name` or `tags`, which is a run of its
+own with no `supersedes`. All of them share the run’s `run_id`, so
+`hr_store_runs(store, all = TRUE, run_id = id)` lists them. A benchmark
+cannot lose one run:
 [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md)
 then refuses it as corrupt. Erase the whole benchmark instead, its
 `benches/<uid>.json` and every run whose `parent_uid` is its uid.
+
+### Sharing statistics without text
+
+A store created with `content = "none"` keeps the numbers of each run
+and drops its text. It writes a field only when the field is on a fixed
+list: counts, tokens, times, models, `ok`, `finish_reason`, the request
+settings that are numbers or names of a model, an API or an effort
+level, and costs. Prompts and replies, error messages, the run’s `meta`,
+document paths, actor names, step labels, conversation notes, replay
+keys and every hash of content stay out.
+[`?hr_store`](https://elkronos.github.io/harnessr/reference/hr_store.md)
+lists what it keeps and drops.
+
+``` r
+
+counts_only <- hr_store(file.path(tempdir(), "harnessr-counts-store"), content = "none")
+quiz_uid <- hr_store_put(counts_only, quiz)
+hr_store_runs(counts_only)[1:3, c("calls", "tokens_in", "spent_usd", "replayable")]
+#>   calls tokens_in spent_usd replayable
+#> 1     1         8         0      FALSE
+#> 2     1         8         0      FALSE
+#> 3     1         8         0      FALSE
+hr_report(hr_store_bench(counts_only, quiz_uid))$accuracy[, c("arm", "estimate")]
+#>   arm estimate
+#> 1 ask     0.75
+tryCatch(hr_bench_outputs(hr_store_bench(counts_only, quiz_uid)),
+         hr_trace_no_content = function(e) "refused: the store keeps no replies")
+#> [1] "refused: the store keeps no replies"
+```
+
+The readers give the counts, tokens, costs and times a full store gives,
+and
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+works on a benchmark rebuilt from it. A run from it cannot be replayed:
+[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+refuses it, and so does
+[`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md).
+Item, cluster and arm names, run ids, and the `name` and `tags` you pass
+to
+[`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
+are written as you give them, so keep personal data out of them. An
+arm’s version, the scorer’s name and row names you set are dropped.
+Records (rubrics, registrations, reports and every heldout record) are
+refused, since each holds text, ids or a hash of its content. The
+numbers are kept exactly, so the store is not anonymous: a token count
+can still tell someone who knows the prompts which run is which.
 
 ### What the writer guard does
 

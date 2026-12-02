@@ -40,7 +40,9 @@ The object.
   It has three fields more: `store_uid`, `replayable` and `parent_uid`.
   `masked_at_save` is the run's `masked` count. Keys inside its
   settings, steps and meta come back in sorted order, as the store wrote
-  them.
+  them. A run from a store created with `content = "none"` comes back
+  without its text, with a field `content` set to `"none"`, and is not
+  replayable.
 
 - A benchmark comes back as
   [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md)

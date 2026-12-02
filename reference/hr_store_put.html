@@ -134,7 +134,11 @@ survive the store. The others are written with the type of every value
 and come back <code><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical()</a></code>.</p></dd>
 
 
-</dl><p>Anything else is refused with an error of class <code>hr_store_unknown_kind</code>,
+</dl><p>In a store created with <code>content = "none"</code>, a trace and a benchmark are
+written without their text, and records are refused with an error of
+class <code>hr_store_content_none</code>: see <code><a href="hr_store.html">hr_store()</a></code> for what such a store
+keeps.</p>
+<p>Anything else is refused with an error of class <code>hr_store_unknown_kind</code>,
 and an object that holds a function, an environment or another value a
 file has no type for with <code>hr_store_unsupported</code>.</p>
 <p>A rubric belongs on the runs side and its validation records on the

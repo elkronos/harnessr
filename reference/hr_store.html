@@ -99,8 +99,9 @@ to a store unless you call <code><a href="hr_store_put.html">hr_store_put()</a><
 
 
 <dt id="arg-content">content<a class="anchor" aria-label="anchor" href="#arg-content"></a></dt>
-<dd><p><code>"full"</code>, the only content mode built so far. <code>"none"</code> is
-refused with <code>hr_store_not_yet</code>.</p></dd>
+<dd><p><code>"full"</code> to keep prompts and replies, or <code>"none"</code> to keep
+counts, tokens, times, models and costs without text (see the section
+on it below).</p></dd>
 
 
 <dt id="arg-mask">mask<a class="anchor" aria-label="anchor" href="#arg-mask"></a></dt>
@@ -164,12 +165,70 @@ records is split: see <code><a href="hr_store_put.html">hr_store_put()</a></code
 
 
 <p><code>content = "full"</code> keeps every prompt and reply, so a stored run replays
-through <code><a href="hr_replay_client.html">hr_replay_client()</a></code>. <code>content = "none"</code>, a store of counts, times
-and models without text, is not built yet and is refused with an error of
-class <code>hr_store_not_yet</code>. A full store over personal data is personal data
-itself. Erasing a run means deleting the two files of every snapshot and
-every copy of it, and erasing a benchmark's run means erasing the whole benchmark: see
-"Erasing a run" in <code><a href="hr_store_put.html">hr_store_put()</a></code>.</p>
+through <code><a href="hr_replay_client.html">hr_replay_client()</a></code>. A full store over personal data is personal
+data itself. Erasing a run means deleting the two files of every snapshot
+and every copy of it, and erasing a benchmark's run means erasing the whole
+benchmark: see "Erasing a run" in <code><a href="hr_store_put.html">hr_store_put()</a></code>. <code>content = "hashed"</code>
+is reserved for keyed hashes with a key you can erase, and is refused with
+an error of class <code>hr_store_not_yet</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="a-store-with-content-none-">A store with content = "none"<a class="anchor" aria-label="anchor" href="#a-store-with-content-none-"></a></h2>
+
+
+<p><code>content = "none"</code> keeps the structure of each run and benchmark and
+drops its text, so you can share run statistics over personal data. It
+writes a field only when the field is on a fixed list, so a field a later
+version adds is dropped until it is listed.</p>
+<p>It keeps the run's id, start time and offset from UTC; the counters
+(calls, cached calls, tokens in, out, reasoning, cached and embedding,
+errors and steps); the run's cost and the cost a replay counted; whether a
+limit stopped the run and which; the governor's limits; and a fixed list
+of settings: the models, the API name, the token counter, the limits,
+retries and timeouts, temperature and the flags. For each step it keeps
+the number, kind, times, seconds, attempts, model asked for and model
+that answered, <code>ok</code>, <code>cached</code>, <code>finish_reason</code>, the token counts and their
+provenance, the cost it counted, the run it came from in a benchmark, and
+the request settings that are numbers or names of a model, an API or an
+effort level. A local step keeps only the numbers and flags of its detail,
+under a fixed list of keys. An error keeps the number of the step that
+failed.</p>
+<p>It drops prompts and replies, error messages, the run's <code>meta</code> (where a
+question, a document's name or a path is kept) apart from the harnessr
+version, a step's <code>source</code> and <code>recipe</code>, the five actor fields, step
+labels, the text of conversation and ledger notes, every other setting
+(<code>api_base</code>, <code>cache_dir</code> and the header names among them), replay keys,
+provider response ids and every hash of content: a request's schema hash,
+the reference hash and the arms' hashes of a benchmark.</p>
+<p>A benchmark keeps its numeric and logical columns and the columns
+<code>cluster</code>, <code>item</code>, <code>arm</code>, <code>split</code>, <code>failure_kind</code>, <code>usd_provenance</code>,
+<code>ledger_id</code> and <code>as_of</code>. Every other text column, <code>outcome</code> (what the
+scorer saw) among them, is written as NA, and row names you set are
+dropped. Its attributes keep <code>runs</code>, <code>split</code>, <code>seed</code> and each arm's name,
+and an arm's parent arm when it is another arm of the table;
+<code>reference_hash</code> is NA. An arm's version and the scorer's name are
+dropped. Item, cluster and arm names and run ids are kept as the keys of
+the tables, so do not put personal data in them. The <code>name</code> and <code>tags</code>
+you pass to <code><a href="hr_store_put.html">hr_store_put()</a></code> are written as you give them.</p>
+<p>A run from such a store is marked <code>replayable = FALSE</code>.
+<code><a href="hr_replay_client.html">hr_replay_client()</a></code> refuses it with an error of class
+<code>hr_store_unreplayable</code> (and <code>hr_trace_no_content</code>), and
+<code><a href="hr_bench_outputs.html">hr_bench_outputs()</a></code> refuses a benchmark rebuilt from it with
+<code>hr_trace_no_content</code>. <code><a href="hr_store_runs.html">hr_store_runs()</a></code>, <code><a href="hr_store_runs.html">hr_store_steps()</a></code>,
+<code><a href="hr_store_runs.html">hr_store_scores()</a></code> and <code><a href="hr_store_bench.html">hr_store_bench()</a></code> give the counts, tokens, costs
+and times a full store gives. A run or benchmark read from such a store
+and put into a store with <code>content = "full"</code> is written there as
+<code>content = "none"</code> too.</p>
+<p>Records are refused with an error of class <code>hr_store_content_none</code>: a
+rubric, a contrast registration, a report from <code><a href="hr_report.html">hr_report()</a></code> and an
+<code><a href="hr_agreement.html">hr_agreement()</a></code> result each hold text, ids or a hash of their content,
+and a store writes a record whole or not at all. A heldout store holds
+only records (human scores hold rater ids, validation records hold labels,
+hashes and the judge's prompt), so <code>holds = "heldout"</code> with
+<code>content = "none"</code> is refused with the same class.</p>
+<p>This is not anonymisation of the numbers. Token counts, times and costs
+are kept exactly, and a count can tell someone who knows the prompts
+which run is which.</p>
 <p>With <code>mask = TRUE</code>, every string of a run and a benchmark written to the
 store has its key-shaped parts replaced with <code>&lt;masked&gt;</code>, as
 <code><a href="hr_trace_save.html">hr_trace_save()</a></code> masks a trace under <code>hr_options(mask_secrets = TRUE)</code>,
@@ -205,7 +264,7 @@ content.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu">hr_store</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"store-example"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">s</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_store&gt; runs side, content full, not masked</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   /tmp/Rtmplblxl5/store-example</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   /tmp/RtmpyvOPxF/store-example</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   0 run(s), 0 benchmark(s), 0 other object(s)</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">cl</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">m</span>, <span class="va">p</span><span class="op">)</span> <span class="st">"Revenue was 45.2 million dollars."</span><span class="op">)</span></span></span>
@@ -214,7 +273,7 @@ content.</p>
 <span class="r-in"><span><span class="va">uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">s</span>, <span class="va">tr</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">s</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"run_id"</span>, <span class="st">"calls"</span>, <span class="st">"tokens_in"</span>, <span class="st">"spent_usd"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                          run_id calls tokens_in spent_usd</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 run_20261202080522.332_f2a2b5     1         7         0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 run_20261202101228.097_390a60     1         7         0</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A heldout store holds what the runs are scored against.</span></span></span>
 <span class="r-in"><span><span class="va">held</span> <span class="op">&lt;-</span> <span class="fu">hr_store</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"heldout-example"</span><span class="op">)</span>, holds <span class="op">=</span> <span class="st">"heldout"</span><span class="op">)</span></span></span>

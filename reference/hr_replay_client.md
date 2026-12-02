@@ -51,7 +51,10 @@ An object of class `gr_replay_client`, usable anywhere a
 is. It also carries `$stats()` and `$missed()`. A run read from a masked
 store with `replayable = FALSE` (see
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md))
-is refused with an error of class `hr_store_unreplayable`.
+is refused with an error of class `hr_store_unreplayable`, and so is a
+run read from a store created with `content = "none"` (see
+[`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md)),
+whose error also has class `hr_trace_no_content`.
 
 ## Details
 

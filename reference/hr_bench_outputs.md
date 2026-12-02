@@ -38,9 +38,11 @@ A data frame with one row per chosen row of `x` and the columns `row`,
 
 ## Details
 
-A trace that keeps no content (one marked `content = "none"`, or whose
-requests have no reply recorded), a run whose trace is missing and a
-benchmark with no traces all stop with an error of class
+A trace that keeps no content (one marked `content = "none"`, such as a
+run read from a store created with that setting by
+[`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md),
+or one whose requests have no reply recorded), a run whose trace is
+missing and a benchmark with no traces all stop with an error of class
 `hr_trace_no_content` that names the run. The function never falls back
 to the benchmark's `outcome` column: that is what the scorer saw, which
 can differ from what the model said.
@@ -87,8 +89,8 @@ bench <- hr_benchmark(ask, ref, runs = 5, client = cl)
 s <- hr_review_sample(bench, 4, unit = "run", seed = 1)
 hr_bench_outputs(bench, s)
 #>   row item arm run                       ledger_id output
-#> 1   1   q1 ask   1 run_20261202080447.242_e897ed:1  Paris
-#> 2   4   q1 ask   4 run_20261202080447.242_e897ed:4  Paris
-#> 3   7   q2 ask   2 run_20261202080447.242_e897ed:7   Lima
-#> 4   9   q2 ask   4 run_20261202080447.242_e897ed:9   Lima
+#> 1   1   q1 ask   1 run_20261202101206.064_33de66:1  Paris
+#> 2   4   q1 ask   4 run_20261202101206.064_33de66:4  Paris
+#> 3   7   q2 ask   2 run_20261202101206.064_33de66:7   Lima
+#> 4   9   q2 ask   4 run_20261202101206.064_33de66:9   Lima
 ```

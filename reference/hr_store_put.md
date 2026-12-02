@@ -90,6 +90,12 @@ heldout store, the uids of its validation records.
   type of every value and come back
   [`identical()`](https://rdrr.io/r/base/identical.html).
 
+In a store created with `content = "none"`, a trace and a benchmark are
+written without their text, and records are refused with an error of
+class `hr_store_content_none`: see
+[`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md)
+for what such a store keeps.
+
 Anything else is refused with an error of class `hr_store_unknown_kind`,
 and an object that holds a function, an environment or another value a
 file has no type for with `hr_store_unsupported`.
