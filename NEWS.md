@@ -75,6 +75,21 @@
   store with `content = "none"`, are refused with `hr_store_content_none`.
   The numbers are kept exactly, so the store is not anonymous.
   `content = "hashed"` is reserved and refused with `hr_store_not_yet`.
+* **`hr_register_store_kind()` adds a kind of object to the store.** It is
+  for package authors, called once from `.onLoad()`: give a class, a
+  `to_record()` function that returns the object's rows as a data frame, an
+  optional `from_record()` that rebuilds the object from them, a side and a
+  name. The rows are written with the type of every column under
+  `objects/<name>/` and checked by their hash like any record. A name or a
+  class registered twice, and any attempt to replace one of the store's own
+  kinds, is refused with `hr_store_kind_exists`.
+* **Corpus summaries and label sheets go into a store.** The document
+  layer registers two kinds when the package loads. A `gr_read_many()`
+  result is stored on the runs side as its summary rows only, kind
+  `"corpus_summary"`; the corpus store the run wrote keeps its format and
+  keys. A sheet from `gr_label_sheet()` or `gr_read_labels()` is stored
+  whole on the heldout side, kind `"label_sheet"`, and a runs store refuses
+  it with `hr_store_wrong_side`.
 
 ## Conversations
 
