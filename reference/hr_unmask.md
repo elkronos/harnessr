@@ -48,6 +48,7 @@ a `"conversation.summary_drop"` step. See "Summarising old turns" in
 
 Other conversation functions:
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),
+[`hr_chat_turn()`](https://elkronos.github.io/harnessr/reference/hr_chat_turn.md),
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
 [`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md),
 [`hr_ledger_add()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md),

@@ -840,11 +840,11 @@ trace leaves them out, since it lists requests only:
 ``` r
 
 tr
-#> <gr_trace run_20261201222302.486_56f9a8>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261202005038.407_000403>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   steps: truncate x1 
 #>   cost: no cost recorded
 #>   time: 0.00 s (requests 0%, local 0%, overhead 100%)
-#>   started: 2026-12-01T22:23:02.486Z
+#>   started: 2026-12-02T00:50:38.408Z
 ```
 
 Two other parts of the core read or write these steps.
@@ -1099,6 +1099,64 @@ an
 pays for each turn once and an
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
 plays a saved conversation back offline.
+
+### One turn at a time
+
+A chat window shows one exchange at a time.
+[`hr_chat_turn()`](https://elkronos.github.io/harnessr/reference/hr_chat_turn.md)
+sends your turn through
+[`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
+and returns the rows the exchange added to `as.data.frame(conv)`: your
+turn and the reply, with the same columns. The conversation is an
+environment, so the call updates `conv` in place and you keep using the
+same object. Here a script client plays the model and gives its canned
+replies in order, so the exchange runs offline:
+
+``` r
+
+desk <- hr_script_client(list(
+  "Noted: every figure in euros.",
+  "Revenue was 4.2 million euros in 2024."
+))
+chat <- hr_conversation(desk)
+hr_chat_turn(chat, "Report every figure in euros.")[, c("id", "role", "sent", "text")]
+#>   id      role  sent                          text
+#> 1  1      user  TRUE Report every figure in euros.
+#> 2  2 assistant FALSE Noted: every figure in euros.
+hr_chat_turn(chat, "What was revenue?")[, c("id", "role", "sent", "text")]
+#>   id      role  sent                                   text
+#> 1  3      user  TRUE                      What was revenue?
+#> 2  4 assistant FALSE Revenue was 4.2 million euros in 2024.
+```
+
+`sent` describes the last request only. Your turn went out in it; the
+reply came back from it, so its `sent` is `FALSE` until the next request
+carries it. Read `as.data.frame(chat)` again for the state after a later
+turn.
+
+Each turn sends one request. The defaults of
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
+keep it that way: `condense = "none"`, `ledger = FALSE` and no
+summariser. A conversation that summarises old turns or has the model
+propose ledger changes adds requests of its own, so
+[`hr_chat_turn()`](https://elkronos.github.io/harnessr/reference/hr_chat_turn.md)
+refuses it; use
+[`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
+there. A request that fails or that the governor refuses stops with an
+error of class `hr_chat_turn_failed`, and your turn is taken out of the
+history again, so the next turn carries on from the last reply.
+
+To save the chat, write its report. With the default `text = "none"` the
+page lists the turns and what each request carried, without their text,
+and with no ledger it has no ledger table:
+
+``` r
+
+page <- hr_trace_html(chat$trace, path = file.path(tempdir(), "chat.html"),
+                      conversation = chat)
+basename(page)
+#> [1] "chat.html"
+```
 
 ### Masking old turns
 

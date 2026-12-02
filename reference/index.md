@@ -121,6 +121,9 @@ what each way of condensing loses. See
 - [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
   : Send the next user turn of a conversation
 
+- [`hr_chat_turn()`](https://elkronos.github.io/harnessr/reference/hr_chat_turn.md)
+  : Send one user turn and return the rows it added
+
 - [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md)
   : Add a turn to a conversation without sending it
 

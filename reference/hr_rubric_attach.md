@@ -107,7 +107,7 @@ hr_rubric_save(shared, path)
 back <- hr_rubric_read(path)
 back$validations[[1]]
 #> <hr_judge_validation> config 1cd1336f69cd (grade, mock-model)
-#>   origin: file, record_sha256 51eb991949f4
+#>   origin: file, record_sha256 24b28b5c991c
 #>   task: not given, labels_sha256 136262ce7a9c
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.867 [0.766, 0.950]

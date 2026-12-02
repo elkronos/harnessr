@@ -113,6 +113,7 @@ proposal may not (see
 
 Other conversation functions:
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),
+[`hr_chat_turn()`](https://elkronos.github.io/harnessr/reference/hr_chat_turn.md),
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
 [`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md),
 [`hr_ledger_propose()`](https://elkronos.github.io/harnessr/reference/hr_ledger_propose.md),

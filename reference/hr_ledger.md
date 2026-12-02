@@ -48,6 +48,7 @@ rejected, or `NA`), `turns` (the turn ids it cites, comma separated) and
 
 Other conversation functions:
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),
+[`hr_chat_turn()`](https://elkronos.github.io/harnessr/reference/hr_chat_turn.md),
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
 [`hr_ledger_add()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md),
 [`hr_ledger_propose()`](https://elkronos.github.io/harnessr/reference/hr_ledger_propose.md),
