@@ -35,7 +35,8 @@
   `hr_store_objects()` list a store as tables**, with fixed column types and
   filters on columns and the start time. Costs are the runs' own: a price
   registered later does not change them. `hr_store_runs()` read 10,000 runs
-  in about 13 seconds on the development machine; the tests hold it under 60.
+  in about 15 seconds on the development machine (`dev/bench-store.R`); the
+  tests hold it under 60.
 * **A masked store** (`hr_store(mask = TRUE)`) masks every string of a run
   and a benchmark and records the count. Replay keys are never computed again
   from masked text. A run with a step recorded before replay keys existed,
