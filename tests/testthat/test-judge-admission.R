@@ -560,7 +560,7 @@ test_that("registrations and admissions round trip on the held-out side of a sto
   expect_error(hr_store_get(held, uid2), class = "hr_file_corrupt")
   expect_error(hr_store_get(held, uid2), class = "hr_store_corrupt")
   expect_error(hr_store_put(held, data.frame(x = 1)), class = "hr_store_unknown_kind")
-  expect_error(hr_store(withr::local_tempdir(), holds = "elsewhere"), "runs.+heldout")
+  expect_error(hr_store(withr::local_tempdir(), holds = "elsewhere"), class = "gr_bad_setting")
 })
 
 test_that("an ordinal rubric validates on the collapse to its pass levels, and says so", {

@@ -100,7 +100,9 @@ hr_store <- function(path, content = c("full", "none"), mask = hr_options("mask_
   }
   given <- list(content = !missing(content), mask = !missing(mask), holds = !missing(holds))
   content <- match.arg(content)
-  holds <- match.arg(holds)
+  holds <- tryCatch(match.arg(holds), error = function(e) {
+    gr_abort("`holds` must be \"runs\" or \"heldout\".", class = "gr_bad_setting")
+  })
   if (!is.logical(mask) || length(mask) != 1L || is.na(mask)) {
     gr_abort("`mask` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
