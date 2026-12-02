@@ -18,8 +18,9 @@ hr_store(
 \arguments{
 \item{path}{The store's directory. Required: there is no default place.}
 
-\item{content}{\code{"full"}, the only content mode built so far. \code{"none"} is
-refused with \code{hr_store_not_yet}.}
+\item{content}{\code{"full"} to keep prompts and replies, or \code{"none"} to keep
+counts, tokens, times, models and costs without text (see the section
+on it below).}
 
 \item{mask}{\code{TRUE} to mask key-shaped strings in what the store writes.
 Defaults to \code{hr_options("mask_secrets")}.}
@@ -73,12 +74,72 @@ records is split: see \code{\link[=hr_store_put]{hr_store_put()}}.
 \section{Content and masking}{
 
 \code{content = "full"} keeps every prompt and reply, so a stored run replays
-through \code{\link[=hr_replay_client]{hr_replay_client()}}. \code{content = "none"}, a store of counts, times
-and models without text, is not built yet and is refused with an error of
-class \code{hr_store_not_yet}. A full store over personal data is personal data
-itself. Erasing a run means deleting the two files of every snapshot and
-every copy of it, and erasing a benchmark's run means erasing the whole benchmark: see
-"Erasing a run" in \code{\link[=hr_store_put]{hr_store_put()}}.
+through \code{\link[=hr_replay_client]{hr_replay_client()}}. A full store over personal data is personal
+data itself. Erasing a run means deleting the two files of every snapshot
+and every copy of it, and erasing a benchmark's run means erasing the whole
+benchmark: see "Erasing a run" in \code{\link[=hr_store_put]{hr_store_put()}}. \code{content = "hashed"}
+is reserved for keyed hashes with a key you can erase, and is refused with
+an error of class \code{hr_store_not_yet}.
+}
+
+\section{A store with content = "none"}{
+
+\code{content = "none"} keeps the structure of each run and benchmark and
+drops its text, so you can share run statistics over personal data. It
+writes a field only when the field is on a fixed list, so a field a later
+version adds is dropped until it is listed.
+
+It keeps the run's id, start time and offset from UTC; the counters
+(calls, cached calls, tokens in, out, reasoning, cached and embedding,
+errors and steps); the run's cost and the cost a replay counted; whether a
+limit stopped the run and which; the governor's limits; and a fixed list
+of settings: the models, the API name, the token counter, the limits,
+retries and timeouts, temperature and the flags. For each step it keeps
+the number, kind, times, seconds, attempts, model asked for and model
+that answered, \code{ok}, \code{cached}, \code{finish_reason}, the token counts and their
+provenance, the cost it counted, the run it came from in a benchmark, and
+the request settings that are numbers or names of a model, an API or an
+effort level. A local step keeps only the numbers and flags of its detail,
+under a fixed list of keys. An error keeps the number of the step that
+failed.
+
+It drops prompts and replies, error messages, the run's \code{meta} (where a
+question, a document's name or a path is kept) apart from the harnessr
+version, a step's \code{source} and \code{recipe}, the five actor fields, step
+labels, the text of conversation and ledger notes, every other setting
+(\code{api_base}, \code{cache_dir} and the header names among them), replay keys,
+provider response ids and every hash of content: a request's schema hash,
+the reference hash and the arms' hashes of a benchmark.
+
+A benchmark keeps its numeric and logical columns and the columns
+\code{cluster}, \code{item}, \code{arm}, \code{split}, \code{failure_kind}, \code{usd_provenance},
+\code{ledger_id} and \code{as_of}. Every other text column, \code{outcome} (what the
+scorer saw) among them, is written as NA. Its attributes keep \code{runs},
+\code{split}, \code{seed}, \code{scorer} and each arm's name, version and parent arm;
+\code{reference_hash} is NA. Item, cluster and arm names and run ids are kept
+as the keys of the tables, so do not put personal data in them. The
+\code{name} and \code{tags} you pass to \code{\link[=hr_store_put]{hr_store_put()}} are written as you give
+them.
+
+A run from such a store is marked \code{replayable = FALSE}.
+\code{\link[=hr_replay_client]{hr_replay_client()}} refuses it with an error of class
+\code{hr_store_unreplayable} (and \code{hr_trace_no_content}), and
+\code{\link[=hr_bench_outputs]{hr_bench_outputs()}} refuses a benchmark rebuilt from it with
+\code{hr_trace_no_content}. \code{\link[=hr_store_runs]{hr_store_runs()}}, \code{\link[=hr_store_steps]{hr_store_steps()}},
+\code{\link[=hr_store_scores]{hr_store_scores()}} and \code{\link[=hr_store_bench]{hr_store_bench()}} give the counts, tokens, costs
+and times a full store gives.
+
+Records are refused with an error of class \code{hr_store_content_none}: a
+rubric, a contrast registration, a report from \code{\link[=hr_report]{hr_report()}} and an
+\code{\link[=hr_agreement]{hr_agreement()}} result each hold text, ids or a hash of their content,
+and a store writes a record whole or not at all. A heldout store holds
+only records (human scores hold rater ids, validation records hold labels,
+hashes and the judge's prompt), so \code{holds = "heldout"} with
+\code{content = "none"} is refused with the same class.
+
+This is not anonymisation of the numbers. Token counts, times and costs
+are kept exactly, and a count can tell someone who knows the prompts
+which run is which.
 
 With \code{mask = TRUE}, every string of a run and a benchmark written to the
 store has its key-shaped parts replaced with \verb{<masked>}, as

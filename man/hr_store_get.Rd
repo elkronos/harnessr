@@ -26,7 +26,9 @@ no new requests. It replays through \code{\link[=hr_replay_client]{hr_replay_cli
 stored with \code{replayable = FALSE} (see \code{\link[=hr_store_put]{hr_store_put()}}). It has three
 fields more: \code{store_uid}, \code{replayable} and \code{parent_uid}. \code{masked_at_save}
 is the run's \code{masked} count. Keys inside its settings, steps and meta
-come back in sorted order, as the store wrote them.
+come back in sorted order, as the store wrote them. A run from a store
+created with \code{content = "none"} comes back without its text, with a
+field \code{content} set to \code{"none"}, and is not replayable.
 \item A benchmark comes back as \code{\link[=hr_store_bench]{hr_store_bench()}} gives it.
 \item A judge validation record comes back with \code{origin = "file"} and its
 \code{record_sha256} checked, as from \code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}}, so

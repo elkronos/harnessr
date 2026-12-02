@@ -37,12 +37,70 @@
 #'
 #' @section Content and masking:
 #' `content = "full"` keeps every prompt and reply, so a stored run replays
-#' through [hr_replay_client()]. `content = "none"`, a store of counts, times
-#' and models without text, is not built yet and is refused with an error of
-#' class `hr_store_not_yet`. A full store over personal data is personal data
-#' itself. Erasing a run means deleting the two files of every snapshot and
-#' every copy of it, and erasing a benchmark's run means erasing the whole benchmark: see
-#' "Erasing a run" in [hr_store_put()].
+#' through [hr_replay_client()]. A full store over personal data is personal
+#' data itself. Erasing a run means deleting the two files of every snapshot
+#' and every copy of it, and erasing a benchmark's run means erasing the whole
+#' benchmark: see "Erasing a run" in [hr_store_put()]. `content = "hashed"`
+#' is reserved for keyed hashes with a key you can erase, and is refused with
+#' an error of class `hr_store_not_yet`.
+#'
+#' @section A store with content = "none":
+#' `content = "none"` keeps the structure of each run and benchmark and
+#' drops its text, so you can share run statistics over personal data. It
+#' writes a field only when the field is on a fixed list, so a field a later
+#' version adds is dropped until it is listed.
+#'
+#' It keeps the run's id, start time and offset from UTC; the counters
+#' (calls, cached calls, tokens in, out, reasoning, cached and embedding,
+#' errors and steps); the run's cost and the cost a replay counted; whether a
+#' limit stopped the run and which; the governor's limits; and a fixed list
+#' of settings: the models, the API name, the token counter, the limits,
+#' retries and timeouts, temperature and the flags. For each step it keeps
+#' the number, kind, times, seconds, attempts, model asked for and model
+#' that answered, `ok`, `cached`, `finish_reason`, the token counts and their
+#' provenance, the cost it counted, the run it came from in a benchmark, and
+#' the request settings that are numbers or names of a model, an API or an
+#' effort level. A local step keeps only the numbers and flags of its detail,
+#' under a fixed list of keys. An error keeps the number of the step that
+#' failed.
+#'
+#' It drops prompts and replies, error messages, the run's `meta` (where a
+#' question, a document's name or a path is kept) apart from the harnessr
+#' version, a step's `source` and `recipe`, the five actor fields, step
+#' labels, the text of conversation and ledger notes, every other setting
+#' (`api_base`, `cache_dir` and the header names among them), replay keys,
+#' provider response ids and every hash of content: a request's schema hash,
+#' the reference hash and the arms' hashes of a benchmark.
+#'
+#' A benchmark keeps its numeric and logical columns and the columns
+#' `cluster`, `item`, `arm`, `split`, `failure_kind`, `usd_provenance`,
+#' `ledger_id` and `as_of`. Every other text column, `outcome` (what the
+#' scorer saw) among them, is written as NA. Its attributes keep `runs`,
+#' `split`, `seed`, `scorer` and each arm's name, version and parent arm;
+#' `reference_hash` is NA. Item, cluster and arm names and run ids are kept
+#' as the keys of the tables, so do not put personal data in them. The
+#' `name` and `tags` you pass to [hr_store_put()] are written as you give
+#' them.
+#'
+#' A run from such a store is marked `replayable = FALSE`.
+#' [hr_replay_client()] refuses it with an error of class
+#' `hr_store_unreplayable` (and `hr_trace_no_content`), and
+#' [hr_bench_outputs()] refuses a benchmark rebuilt from it with
+#' `hr_trace_no_content`. [hr_store_runs()], [hr_store_steps()],
+#' [hr_store_scores()] and [hr_store_bench()] give the counts, tokens, costs
+#' and times a full store gives.
+#'
+#' Records are refused with an error of class `hr_store_content_none`: a
+#' rubric, a contrast registration, a report from [hr_report()] and an
+#' [hr_agreement()] result each hold text, ids or a hash of their content,
+#' and a store writes a record whole or not at all. A heldout store holds
+#' only records (human scores hold rater ids, validation records hold labels,
+#' hashes and the judge's prompt), so `holds = "heldout"` with
+#' `content = "none"` is refused with the same class.
+#'
+#' This is not anonymisation of the numbers. Token counts, times and costs
+#' are kept exactly, and a count can tell someone who knows the prompts
+#' which run is which.
 #'
 #' With `mask = TRUE`, every string of a run and a benchmark written to the
 #' store has its key-shaped parts replaced with `<masked>`, as
@@ -62,8 +120,9 @@
 #' content.
 #'
 #' @param path The store's directory. Required: there is no default place.
-#' @param content `"full"`, the only content mode built so far. `"none"` is
-#'   refused with `hr_store_not_yet`.
+#' @param content `"full"` to keep prompts and replies, or `"none"` to keep
+#'   counts, tokens, times, models and costs without text (see the section
+#'   on it below).
 #' @param mask `TRUE` to mask key-shaped strings in what the store writes.
 #'   Defaults to `hr_options("mask_secrets")`.
 #' @param holds `"runs"` or `"heldout"`: which side the store holds.
@@ -99,7 +158,14 @@ hr_store <- function(path, content = c("full", "none"), mask = hr_options("mask_
     gr_abort("`path` must be one directory name.", class = "gr_bad_setting")
   }
   given <- list(content = !missing(content), mask = !missing(mask), holds = !missing(holds))
-  content <- match.arg(content)
+  if (identical(content, "hashed")) {
+    gr_abort(paste0("content = \"hashed\" is reserved: it needs keyed hashes with a key you can ",
+                    "erase, which harnessr does not build yet. Use content = \"full\" or \"none\"."),
+             class = "hr_store_not_yet")
+  }
+  content <- tryCatch(match.arg(content), error = function(e) {
+    gr_abort("`content` must be \"full\" or \"none\".", class = "gr_bad_setting")
+  })
   holds <- tryCatch(match.arg(holds), error = function(e) {
     gr_abort("`holds` must be \"runs\" or \"heldout\".", class = "gr_bad_setting")
   })
@@ -109,10 +175,12 @@ hr_store <- function(path, content = c("full", "none"), mask = hr_options("mask_
   if (!is.logical(create) || length(create) != 1L || is.na(create)) {
     gr_abort("`create` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
-  if (identical(content, "none")) {
-    gr_abort(paste0("content = \"none\", a store of counts, times and models without prompts or ",
-                    "replies, is not built yet. Use content = \"full\"."),
-             class = "hr_store_not_yet")
+  if (identical(content, "none") && identical(holds, "heldout")) {
+    gr_abort(paste0("A heldout store cannot keep content = \"none\": every record it holds ",
+                    "(validation records, registrations, admissions, human scores, review ",
+                    "samples, references and calibrations) holds text, ids or a hash of its ",
+                    "content. Use content = \"full\"."),
+             class = "hr_store_content_none")
   }
   meta <- file.path(path, "store.json")
   if (file.exists(meta)) {
@@ -164,7 +232,8 @@ store_meta_read <- function(path) {
                     setdiff(class(e), c("gr_error", "error", "condition")))
     })
   ok <- identical(obj$holds, "runs") || identical(obj$holds, "heldout")
-  ok <- ok && identical(obj$content, "full") && is.logical(obj$mask) && length(obj$mask) == 1L
+  ok <- ok && (identical(obj$content, "full") || identical(obj$content, "none")) &&
+    is.logical(obj$mask) && length(obj$mask) == 1L
   if (!ok) {
     store_corrupt("store.json", "`holds`, `content` or `mask` is not a value this version knows",
                   file.path(path, "store.json"))
@@ -287,6 +356,11 @@ store_side_check <- function(store, kind) {
 #'     survive the store. The others are written with the type of every value
 #'     and come back [identical()].}
 #' }
+#' In a store created with `content = "none"`, a trace and a benchmark are
+#' written without their text, and records are refused with an error of
+#' class `hr_store_content_none`: see [hr_store()] for what such a store
+#' keeps.
+#'
 #' Anything else is refused with an error of class `hr_store_unknown_kind`,
 #' and an object that holds a function, an environment or another value a
 #' file has no type for with `hr_store_unsupported`.
@@ -442,6 +516,13 @@ store_run_parts <- function(store, trace, name = NULL, tags = NULL) {
   masked_head <- 0L
   masked_steps <- 0L
   replayable <- TRUE
+  if (identical(store$content, "none")) {
+    # The allowlist of core-store-none.R: structure kept, text dropped. A run
+    # without its prompts cannot be replayed.
+    obj <- store_none_trace(obj)
+    steps <- lapply(steps, store_none_step)
+    replayable <- FALSE
+  }
   if (isTRUE(store$mask)) {
     # A step without a replay key is found at replay by its prompt, so a
     # prompt masking changed cannot be found again.
@@ -570,6 +651,7 @@ store_put_bench <- function(store, bench, name, tags) {
   if (!is.data.frame(bench)) {
     gr_abort("`x` must be an hr_benchmark() result.", class = "hr_bad_bench")
   }
+  if (identical(store$content, "none")) bench <- store_none_bench(bench)
   head <- bench_file_head(bench)
   traces <- attr(bench, "traces")
   parent <- attr(bench, "trace")
@@ -689,6 +771,7 @@ store_container_steps <- function(child_steps, child_heads) {
 #' @noRd
 store_put_rubric <- function(store, rubric, name, tags) {
   rubric <- check_rubric(rubric, "x")
+  if (identical(store$content, "none")) store_none_refuse("rubric")
   recs <- rubric$validations
   if (identical(store$holds, "heldout")) {
     if (!length(recs)) store_side_check(store, "rubric")
@@ -754,6 +837,7 @@ store_object_body <- function(kind, x) {
 #' @noRd
 store_put_object <- function(store, kind, x, name, tags) {
   store_side_check(store, kind)
+  if (identical(store$content, "none")) store_none_refuse(kind)
   body <- store_object_body(kind, x)
   if (isTRUE(store$mask) && mask_secrets_walk(body)$n > 0L) {
     gr_abort(sprintf(paste0("This %s holds a key-shaped string, and the store masks. A record is ",
@@ -805,7 +889,9 @@ registration_record_sha256 <- function(reg) registration_envelope(reg)[["record_
 #'   stored with `replayable = FALSE` (see [hr_store_put()]). It has three
 #'   fields more: `store_uid`, `replayable` and `parent_uid`. `masked_at_save`
 #'   is the run's `masked` count. Keys inside its settings, steps and meta
-#'   come back in sorted order, as the store wrote them.
+#'   come back in sorted order, as the store wrote them. A run from a store
+#'   created with `content = "none"` comes back without its text, with a
+#'   field `content` set to `"none"`, and is not replayable.
 #' - A benchmark comes back as [hr_store_bench()] gives it.
 #' - A judge validation record comes back with `origin = "file"` and its
 #'   `record_sha256` checked, as from [hr_judge_validation_read()], so
@@ -913,6 +999,9 @@ store_trace <- function(head, steps, uid) {
   tr$store_uid <- uid
   tr$replayable <- !identical(head$replayable, FALSE)
   tr$parent_uid <- as_chr1(head$parent_uid, NA_character_)
+  # A run from a content = "none" store: hr_bench_outputs() and
+  # hr_replay_client() read this mark and refuse it.
+  if (identical(head$content, "none")) tr$content <- "none"
   tr
 }
 
