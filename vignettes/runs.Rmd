@@ -853,7 +853,9 @@ DBI::dbGetQuery(con, "
 ```
 
 `runs`, `steps`, `scores` and `objects` have the columns of the matching
-readers. `runs` holds every snapshot, as `hr_store_runs(all = TRUE)` returns
+readers. A corpus summary or a label sheet, and any kind a package adds with
+`hr_register_store_kind()`, is an `objects` row whose `json` holds its rows;
+`hr_store_get()` on the `hr_store_db()` returns it as the directory does. `runs` holds every snapshot, as `hr_store_runs(all = TRUE)` returns
 them: a trace you put again after more calls has a row for each put, and
 `steps` repeats the earlier steps under the later uid. A `SUM()` over all of
 `runs` counts that run once per put. The query above keeps the latest

@@ -53,6 +53,13 @@ into it is refused with an error of class \code{hr_store_settings_differ}, so
 one database holds one side, as one directory does. A store created with
 \code{content = "none"} writes no text into its files, so its import holds
 none either.
+
+A kind added with \code{\link[=hr_register_store_kind]{hr_register_store_kind()}}, such as a corpus summary or
+a label sheet, is copied as the store's own records are, and
+\code{\link[=hr_store_db]{hr_store_db()}} reads it back as the directory does. The session must
+have the kind registered: load the package that registers it. A store
+holding a kind no one registered is refused with an error of class
+\code{hr_store_unknown_kind} before anything is written.
 }
 
 \section{The tables}{
@@ -84,7 +91,9 @@ request settings.}
 and its score rows with the columns of \code{\link[=hr_store_scores]{hr_store_scores()}}, keyed by
 \code{bench_uid} and \code{row_index} (the row's position in the benchmark).}
 \item{\code{objects}}{One row per record, with the columns of
-\code{\link[=hr_store_objects]{hr_store_objects()}}.}
+\code{\link[=hr_store_objects]{hr_store_objects()}}. A kind registered with
+\code{\link[=hr_register_store_kind]{hr_register_store_kind()}} has its row here too, its rows in \code{json}
+as the store file holds them, with the type of every column.}
 \item{\code{signals}}{The \code{\link[=hr_signals]{hr_signals()}} rows of each run, with the run's
 \code{uid}; \code{index} is \code{signal_index}.}
 \item{\code{human_score_rows} and the view \code{human_scores}}{The rows of each
@@ -92,7 +101,9 @@ and its score rows with the columns of \code{\link[=hr_store_scores]{hr_store_sc
 (as text), \code{value_num} (a number, or NULL for a text scale), \code{status},
 \code{started_utc}, \code{completed_utc}, \code{seconds}, \code{rubric_sha256},
 \code{source_sha256}, \code{object_uid} and \code{source_row}.}
-\item{\code{doc_rows}}{Empty in this version.}
+\item{\code{doc_rows}}{Empty in this version. The rows of a registered
+kind stay in the \code{json} of its \code{objects} row, the one copy the
+readers check by its hash.}
 }
 The keys of \code{steps}, \code{scores}, \code{doc_rows} and \code{human_score_rows} are
 positions in the file: \code{seq}, \code{row_index} and \code{source_row}. The store's

@@ -53,6 +53,13 @@
 #' `content = "none"` writes no text into its files, so its import holds
 #' none either.
 #'
+#' A kind added with [hr_register_store_kind()], such as a corpus summary or
+#' a label sheet, is copied as the store's own records are, and
+#' [hr_store_db()] reads it back as the directory does. The session must
+#' have the kind registered: load the package that registers it. A store
+#' holding a kind no one registered is refused with an error of class
+#' `hr_store_unknown_kind` before anything is written.
+#'
 #' @section The tables:
 #' The first import creates schema version 1 from the package's
 #' `store/sql/001.sql`, inside a transaction; a later version of harnessr adds
@@ -81,7 +88,9 @@
 #'     and its score rows with the columns of [hr_store_scores()], keyed by
 #'     `bench_uid` and `row_index` (the row's position in the benchmark).}
 #'   \item{`objects`}{One row per record, with the columns of
-#'     [hr_store_objects()].}
+#'     [hr_store_objects()]. A kind registered with
+#'     [hr_register_store_kind()] has its row here too, its rows in `json`
+#'     as the store file holds them, with the type of every column.}
 #'   \item{`signals`}{The [hr_signals()] rows of each run, with the run's
 #'     `uid`; `index` is `signal_index`.}
 #'   \item{`human_score_rows` and the view `human_scores`}{The rows of each
@@ -89,7 +98,9 @@
 #'     (as text), `value_num` (a number, or NULL for a text scale), `status`,
 #'     `started_utc`, `completed_utc`, `seconds`, `rubric_sha256`,
 #'     `source_sha256`, `object_uid` and `source_row`.}
-#'   \item{`doc_rows`}{Empty in this version.}
+#'   \item{`doc_rows`}{Empty in this version. The rows of a registered
+#'     kind stay in the `json` of its `objects` row, the one copy the
+#'     readers check by its hash.}
 #' }
 #' The keys of `steps`, `scores`, `doc_rows` and `human_score_rows` are
 #' positions in the file: `seq`, `row_index` and `source_row`. The store's
@@ -165,14 +176,12 @@ hr_store_import <- function(store, con, uids = NULL, local = FALSE) {
   store_db_migrate(con)
   store_db_bind(con, store)
 
+  # A kind registered with hr_register_store_kind() is imported as the
+  # store's own records are. One no one registered in this session stops the
+  # import before anything is written, since its rows cannot be checked.
   kinds <- store_object_kinds(store)
-  known <- setdiff(names(.hr_store_kinds), c("run", "bench"))
-  odd <- setdiff(kinds, known)
-  if (length(odd)) {
-    gr_abort(sprintf(paste0("The store holds objects of kind '%s', which this version of harnessr ",
-                            "does not know. Update harnessr to read them."), odd[1]),
-             class = "hr_store_unknown_kind")
-  }
+  odd <- setdiff(kinds, setdiff(names(store_kinds()), c("run", "bench")))
+  if (length(odd)) store_unknown_kind(odd[1])
   benches <- store_uids(store, "bench")
   runs <- store_uids(store, "run")
   records <- lapply(kinds, function(k) store_uids(store, "object", k))

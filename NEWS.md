@@ -121,7 +121,10 @@
   rolled back whole, with an error of class `hr_store_import_failed`. A
   database keeps the side, `content` and `mask` of the first store imported
   and refuses a store with others (`hr_store_settings_differ`); a
-  `content = "none"` store imports no text. Every value goes in as a
+  `content = "none"` store imports no text. Kinds added with
+  `hr_register_store_kind()`, such as a corpus summary or a label sheet, go
+  into `objects` with their rows in its `json` column, and `doc_rows` stays
+  empty; importing them needs the kind registered, as reading them does. Every value goes in as a
   parameter. On SQLite the import sets `synchronous = NORMAL` and a busy
   timeout, and write-ahead logging only with `local = TRUE`.
   `hr_store_runs()`, `hr_store_steps()`, `hr_store_scores()`,
