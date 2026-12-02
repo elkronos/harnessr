@@ -46,26 +46,25 @@ error of class `hr_unknown_setting` (also `hr_unknown_param` and
 steps of the chain. A setting the schema does not name, which a step
 built with `build` keeps as a fixed extra, is refused the same way.
 
-The new values are checked by
 [`hr_validate()`](https://elkronos.github.io/harnessr/reference/hr_validate.md)
-as when the step was built, so a number outside its range is moved to
-the nearest bound with a warning of class `hr_param_clamped` (also
-`gr_clamped`), and a value the step's constructor refuses, such as an
-unknown reader, is an error. Each step that changed is built again from
-its settings, through its `build` function when it has one, so a setting
-its constructor checks is checked here, and keeps its class: a
+checks the new values as it did when the step was built, so a number
+outside its range is moved to the nearest bound with a warning of class
+`hr_param_clamped` (also `gr_clamped`), and a value the step's
+constructor refuses, such as an unknown reader, is an error. Each step
+that changed is built again from its settings, through its `build`
+function when it has one, so a setting its constructor checks is checked
+here, and keeps its class: a
 [`gr_step()`](https://elkronos.github.io/harnessr/reference/gr_step.md)
 stays a `gr_step`.
 
-The chain is then built again by
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md)
-under its own name and version, with the changed steps in place, so its
-hash and configuration are those of the new settings. A setting changed
-to its default gives the configuration of the chain with that setting
-left out.
+then builds the chain again under its own name and version, with the
+changed steps in place, so its hash and configuration are those of the
+new settings. A setting changed to its default gives the configuration
+of the chain with that setting left out. Given a chain,
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md)
-calls `hr_set()` for each row of its grid when given a chain, which is
-how a chain is swept by name.
+calls `hr_set()` for each row of its grid, so you can sweep a chain's
+settings by name.
 
 ## See also
 

@@ -1,11 +1,11 @@
 # Read chunks and answer a question
 
-The third axis. Reading is a separate decision from segmentation because
-the call pattern (which chunks reach the model, in how many requests,
-and whether anything flows between them) is where both cost and answer
-quality are actually decided. The same chunk set can be read many ways;
+Reading is the third axis, kept apart from segmentation because the call
+pattern (which chunks reach the model, in how many requests, and whether
+anything flows between them) sets both the cost and the quality of the
+answer. You can read one chunk set many ways;
 [`gr_readers()`](https://elkronos.github.io/harnessr/reference/gr_readers.md)
-lists them with what each costs.
+lists the readers and what each costs.
 
 ## Usage
 
@@ -68,7 +68,7 @@ ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 120))
 #> Using cached ingestion for this document + settings.
 #> Segmenting with 'sentence' (cap 120 tokens, overlap 0).
 
-# The same chunks, two strategies, two very different call patterns. Each gets
+# The same chunks read two ways, with different call patterns. Each gets
 # its own client and trace, so the call counts are comparable.
 run <- function(reader, ...) {
   cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")

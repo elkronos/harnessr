@@ -1,10 +1,9 @@
 # List registered segmentation strategies
 
-The catalogue for axis 2. Use it to see which strategies are free, which
-spend an embedding pass or a model call, and which need a client at all.
-The last is checkable here rather than only in prose, because a
-segmenter that needs a client and does not get one falls back to a
-different strategy.
+Lists the segmenters of axis 2: which are free, which spend an embedding
+pass or a model call, and which need a client. Check `needs_client`
+before a run, because a segmenter that needs a client and does not get
+one falls back to a different strategy.
 
 ## Usage
 
@@ -84,7 +83,7 @@ gr_segmenters()
 #> 9                         <NA>      0.2
 #> 10                        <NA>      0.2
 
-# The ones that cost money, and the ones that need a client to work at all.
+# The segmenters that cost money, and those that need a client.
 subset(gr_segmenters(), cost != "free" | needs_client == "TRUE")[, 1:3]
 #>          name      cost needs_client
 #> 6 proposition       llm         TRUE

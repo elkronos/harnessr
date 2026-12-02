@@ -3,11 +3,11 @@
 `hr_script_client()` answers the requests it is sent with the replies of
 `script`, in order: the first request gets the first turn's reply, the
 second the second's. Each turn can also say what its request must hold.
-When a request breaks a turn's expectations, the client stops the run
-with an error of class `hr_script_mismatch` that names the turn, or with
-`on_mismatch = "collect"` records the problem in `$expect_failures()`
-and answers as scripted. Use it to test a multi-turn exchange, such as
-an
+A request that breaks a turn's expectations stops the run with an error
+of class `hr_script_mismatch` that names the turn, or, with
+`on_mismatch = "collect"`, the client records the problem in
+`$expect_failures()` and answers as scripted. Use it to test a
+multi-turn exchange, such as an
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
 offline: that the third request still carries the pinned requirement, or
 that a masked turn is not in it.

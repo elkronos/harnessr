@@ -19,15 +19,18 @@
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -40,8 +43,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -92,7 +93,7 @@ what <code><a href="gr_clean.html">gr_clean()</a></code> was given, and <code>.b
 <dt id="arg-stage">stage<a class="anchor" aria-label="anchor" href="#arg-stage"></a></dt>
 <dd><p><code>"early"</code> (structure-preserving, e.g. boilerplate removal) or
 <code>"late"</code> (destructive normalisation, e.g. digit stripping). Early steps
-always run before late steps regardless of the order the user lists them.</p></dd>
+always run before late steps, whatever order you list them in.</p></dd>
 
 
 <dt id="arg-description">description<a class="anchor" aria-label="anchor" href="#arg-description"></a></dt>
@@ -106,11 +107,11 @@ always run before late steps regardless of the order the user lists them.</p></d
 <dt id="arg-scope">scope<a class="anchor" aria-label="anchor" href="#arg-scope"></a></dt>
 <dd><p><code>"block"</code> (default) applies the step to each text block
 independently. <code>"document"</code> applies it once to all blocks joined together,
-which is required for anything that reasons about position or repetition
-across the whole document (dropping a trailing bibliography, or detecting
-a running head by how often a line recurs). A document-scoped step that was
-applied per block would simply never fire. Its result is matched back to
-the blocks line by line, so such a step should remove whole lines, or cut
+which a step needs when it works from position or repetition across the
+whole document (dropping a trailing bibliography, or detecting a running
+head by how often a line recurs). Applied per block, a document-scoped
+step would never fire. harnessr matches its result back to the blocks
+line by line, so such a step should remove whole lines, or cut
 the text short (at the start of a line or inside one), and leave the
 lines it keeps as they were: each block then keeps whichever of its lines
 survived. A step that rewrites text inside lines is matched line for line

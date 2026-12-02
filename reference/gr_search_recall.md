@@ -123,9 +123,9 @@ the search in `held_out`. They are left out of the figure and listed in
 A seed is matched exactly as
 [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md)
 merges duplicates (see its `dedupe` argument, `"doi+title"`): by DOI, or
-by title and year with the first author or the venue agreeing. Where
-those rules refuse a match, the seed counts as not found, and `$missed`
-says why in `reason`:
+by title and year with the first author or the venue agreeing. If those
+rules refuse a match, the seed counts as not found, and `$missed` says
+why in `reason`:
 
 - `"short_title"`:
 

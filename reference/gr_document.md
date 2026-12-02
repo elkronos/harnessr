@@ -44,9 +44,9 @@ Returned by
 
 - `warnings`:
 
-  Character. What harnessr warned about while extracting and cleaning,
-  named by the warning's class. Kept with the document, so a copy served
-  from the ingestion cache still carries them.
+  Character. The warnings harnessr raised while extracting and cleaning,
+  named by class. Kept with the document, so a copy served from the
+  ingestion cache still carries them.
 
 ## Methods
 

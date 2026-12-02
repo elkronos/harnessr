@@ -96,7 +96,7 @@ A trace is kept as text so that it reads back exactly as
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
 reads the file
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
-writes, with its fields in their order; another program parses the
+writes, with its fields in their order. Another program parses the
 string as a second JSON document. The traces are read back with the
 reader behind
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md),

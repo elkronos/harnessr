@@ -20,12 +20,13 @@ and filled for one registered with
 
 ## Details
 
-Two steps can only judge by what the document shows them. `hyphenation`
-cannot tell a word split at a line end from a compound broken at its own
-hyphen ("placebo-" / "controlled"); it keeps the hyphen when the
-document writes the compound whole somewhere, and otherwise joins the
-two halves. `headers_footers` finds running heads by where they stand on
-their pages (a PDF's, form feeds in text, or `.pages` given to
+Two steps work only from what the document itself contains.
+`hyphenation` cannot tell a word split at a line end from a compound
+broken at its own hyphen ("placebo-" / "controlled"); it keeps the
+hyphen when the document writes the compound whole somewhere, and
+otherwise joins the two halves. `headers_footers` finds running heads by
+where they stand on their pages (a PDF's, form feeds in text, or
+`.pages` given to
 [`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md));
 without pages it takes a short line with a letter in it repeated at the
 edge of its block, so a label that is a block of its own and recurs can

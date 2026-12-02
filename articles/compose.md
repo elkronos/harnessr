@@ -27,8 +27,8 @@ and
 
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md)
 passes each step’s output to the next step. A step’s settings come from
-its schema and reach it as `ctx$step_params`. No step that is not held
-may follow a held command step:
+its schema and reach it as `ctx$step_params`. Only held steps may follow
+a held command step:
 
 ![hr_chain() runs ingest (document in, doc out), segment (doc in, chunks
 out), retrieve (chunks in, chunks out) and read (chunks in, answer out),
@@ -155,7 +155,7 @@ head(hr_signals(bench, "judged")[, c("arm", "run", "item", "value")], 3)
 #> 3 checked   3 revenue  pass
 ```
 
-### What a chain checks when it is built
+### Checks when a chain is built
 
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md)
 warns with class `hr_chain_gap` when a step takes chunks and no step
@@ -181,7 +181,7 @@ try(hr_chain(segment = gr_step("segment"), read = gr_step("read", reader = "stuf
 Step names cannot repeat, and they cannot contain a dot, because
 settings are named `"step.setting"`.
 
-### When two chains are the same
+### Chains with the same configuration
 
 A chain’s configuration is a hash of its steps’ code, the values that
 code reads, and their resolved settings. Two chains with the same
@@ -372,10 +372,10 @@ takes a chain and a grid whose columns are paths, and builds one chain
 per row with
 [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md).
 Each arm records its settings, so you can group the benchmark by its
-`param.retrieve.top_k` column. When a row builds the configuration of an
-earlier row,
+`param.retrieve.top_k` column.
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md)
-drops it with a message of class `hr_sweep_collapsed`.
+drops a row that builds the configuration of an earlier row, with a
+message of class `hr_sweep_collapsed`.
 
 ``` r
 
@@ -507,7 +507,7 @@ The skill’s hash covers its header, instructions, references and every
 byte of its scripts. The hash is part of the step’s fingerprint, so the
 two chains have different configurations. The chain records the skill as
 the setting `answer.skill`, and a benchmark shows it as
-`param.answer.skill`. When the skill has a version, the step takes that
+`param.answer.skill`. A skill with a version gives the step that
 version.
 
 To test whether a skill does what it says, compare the chain with and
@@ -685,7 +685,7 @@ unlink(work, recursive = TRUE)
 
 The two arms are not matched in cost. The chain sends a second request
 whenever the first draft fails, and no arm spends that request on a
-fresh draft instead, so the table cannot say whether revising beats
+fresh draft instead, so the table does not show whether revising beats
 drawing again. The example shows how to wire a chain arm beside a
 first-draft arm. A fair test also needs an arm that spends the extra
 request on a fresh draft.
@@ -712,8 +712,8 @@ to the next.
 The draft runs inside the program that reports its result, so it can
 make a check read `"passed"` (“A check the code under test can forge” in
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
-shows how). Two guards need no change to harnessr. Neither closes the
-gap.
+shows how). Two guards need no change to harnessr, and neither closes
+the gap.
 
 A static pre-check step reads the draft before any check runs and lists
 the calls that could end the program early or rewrite what it prints:
@@ -901,7 +901,9 @@ held check last.
   comparing arms, sweeping a setting over its values, and reading the
   report.
 - [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md):
-  references, scorers, judges and signals.
+  references, scorers and signals.
+- [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):
+  a model judge as a scorer, and the people who check it.
 - [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
   the calls a step makes, and the trace that records them.
 - [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md):

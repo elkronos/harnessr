@@ -44,10 +44,10 @@ no output tokens). harnessr ships no prices: set them with
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
 or
 [`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md).
-Treat the figure as an estimate. When the model's prices are older than
-`hr_options("price_max_age_days")` (120 days by default, counted from
-the first day of their `as_of` month), the first figure computed from
-them in a session warns with class `hr_stale_price`.
+If the model's prices are older than `hr_options("price_max_age_days")`
+(120 days by default, counted from the first day of their `as_of`
+month), the first figure computed from them in a session warns with
+class `hr_stale_price`.
 
 With `detail = TRUE`, a one-row data frame instead: `model`, `usd` (the
 same figure), `priced` (whether the model has a price), `as_of` (the
@@ -80,7 +80,7 @@ Other cost and token functions:
 
 ``` r
 # harnessr ships no prices, so a built-in model's cost is NA until you set
-# them. Not 0: nothing says the run is free.
+# them; harnessr does not report an unpriced run as free.
 hr_estimate_cost("gpt-4o", input_tokens = 120000, output_tokens = 4000)
 #> [1] NA
 
@@ -90,7 +90,7 @@ hr_register_model("gpt-4o", input_usd = 2.50, output_usd = 10)
 hr_estimate_cost("gpt-4o", input_tokens = 120000, output_tokens = 4000)
 #> [1] 0.34
 
-# Where the figure's prices came from.
+# The source and month of the figure's prices.
 hr_estimate_cost("gpt-4o", 120000, 4000, detail = TRUE)
 #>    model  usd priced   as_of certain
 #> 1 gpt-4o 0.34   TRUE 2026-12    TRUE

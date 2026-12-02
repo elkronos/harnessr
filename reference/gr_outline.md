@@ -2,12 +2,11 @@
 
 [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
 takes an `outline` fixed before the reading, which makes the review's
-structure the author's hypothesis rather than a finding. It is often the
-strongest thing a review has to say: that a literature splits into three
-incompatible operationalisations, say, and that the argument about
-effect size is really an argument about measurement. This derives the
-structure from the claims instead, and hands it back for you to accept
-or replace.
+structure your hypothesis. The structure can be a review's main finding:
+a literature that splits into three incompatible operationalisations,
+say, so that the argument about effect size is an argument about
+measurement. `gr_outline()` derives the structure from the claims and
+hands it back for you to accept or replace.
 
 ## Usage
 
@@ -115,7 +114,7 @@ With `alternatives` above 1 it also carries `attr(, "comparison")`,
 one) and `attr(, "alternative")`, which says which outline of the
 comparison it is.
 
-## What is verified
+## Checks on the outline
 
 Every claim is assigned to exactly one section. A claim number that does
 not exist is dropped; a claim assigned twice keeps its first section; a
@@ -131,35 +130,35 @@ writes and gaps are not claims.
 The grouping is the review's argument, and one proposal gives nothing to
 weigh it against. With `alternatives` above 1, each further outline is a
 request of its own, shown the groupings proposed before it and asked to
-group the claims by a different organising principle. Asking the same
-question again would not do: the default model takes no temperature, and
-the response cache answers an identical request with the reply it
-stored. The first request is the one `alternatives = 1` sends, so the
-first outline is the same whatever `alternatives` says, and a run
-recorded without alternatives still replays. The others are labelled
-`outline.derive.alt2` onwards in the trace, which also records which
-were kept (`outline.compare`).
+group the claims by a different organising principle. Sending the same
+request again would return the same outline: the default model takes no
+temperature, and the response cache answers an identical request with
+the reply it stored. The first request is the one `alternatives = 1`
+sends, so the first outline is the same whatever `alternatives` says,
+and a run recorded without alternatives still replays. The others are
+labelled `outline.derive.alt2` onwards in the trace, which also records
+which were kept (`outline.compare`).
 
-Each alternative is verified exactly as the first is. How far apart two
-outlines are is then counted, not asked: the fraction of pairs of claims
-that one puts in the same section and the other does not, 0 for the same
-grouping under other headings and 1 for groupings that agree about no
-pair. An alternative at 0 from an earlier one is dropped. So is one
-whose call failed or was cut off, or none of whose sections held a claim
-once verified, rather than replaced by a single section the way a failed
-first outline is. None is requested when the first outline is such a
-single section, or once the run reaches its call or cost limit. A
-warning (`gr_outline_alternatives_short`) says when fewer outlines came
-back distinct than were asked for, and why.
+Each alternative is verified exactly as the first is. The distance
+between two outlines is counted in R, with no model call: the fraction
+of pairs of claims that one puts in the same section and the other does
+not, 0 for the same grouping under other headings and 1 for groupings
+that agree about no pair. `gr_outline()` drops an alternative at 0 from
+an earlier one. It also drops one whose call failed or was cut off, or
+none of whose sections held a claim once verified; a failed first
+outline is replaced by a single section instead. None is requested when
+the first outline is such a single section, or once the run reaches its
+call or cost limit. A warning (`gr_outline_alternatives_short`) says
+when fewer outlines came back distinct than were asked for, and why.
 
-Nothing ranks them, and no model is asked which is best. The first
-proposal is returned as it would be alone, carrying
-`attr(, "comparison")`, one row per outline asked for: `alternative`,
-`sections`, `claims_per_section` and `contested_per_section` (claims
-with a contradicting study, per section, in heading order), `distance`
-from the first, `nearest` (the distance to the closest earlier outline
-kept), `kept`, a `note` saying why one was not kept, and the `headings`.
-The kept alternatives are in `attr(, "alternatives")`. Choose one with
+Nothing ranks the outlines, neither a model nor R. The first proposal is
+returned as it would be alone, carrying `attr(, "comparison")`, one row
+per outline asked for: `alternative`, `sections`, `claims_per_section`
+and `contested_per_section` (claims with a contradicting study, per
+section, in heading order), `distance` from the first, `nearest` (the
+distance to the closest earlier outline kept), `kept`, a `note` saying
+why one was not kept, and the `headings`. The kept alternatives are in
+`attr(, "alternatives")`. Choose one with
 [`gr_outline_pick()`](https://elkronos.github.io/harnessr/reference/gr_outline_pick.md),
 which keeps its headings and its claim assignment together.
 
@@ -205,12 +204,12 @@ o
 #> attr(,"claims_fingerprint")
 #> [1] "28ca983a36369f10"
 #> attr(,"trace")
-#> <gr_trace run_20261202140114.160_3c2a77>  1 steps, 1 model calls, 240 in / 72 out tokens, 0 error(s)
+#> <gr_trace run_20261202163834.738_23035a>  1 steps, 1 model calls, 240 in / 72 out tokens, 0 error(s)
 #>   steps: outline.derive x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.00 s (requests 25%, local 0%, overhead 75%)
+#>   time: 0.01 s (requests 16%, local 0%, overhead 84%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-02T14:01:14.160Z 
+#>   started: 2026-12-02T16:38:34.738Z 
 attr(o, "claims")
 #>         section claim_id
 #> 1 What it finds        1

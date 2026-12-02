@@ -38,11 +38,10 @@ estimates the model calls alone at one model's prices.
 or a
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md).
 Their tokens are still counted in `tokens_in` and `tokens_out`, because
-that is how large the prompts and replies were; they were simply not
-paid for again. A run with `cached == calls` cost nothing, so feeding
-its token counts to
+that is how large the prompts and replies were; the run did not pay for
+them again. A run with `cached == calls` cost nothing, and
 [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)
-gives you what the run *would* have cost, not what it did.
+on its token counts gives the cost of the same run with no cache.
 
 `errors` counts every failed request, including any the run recovered
 from (see `errors` in
@@ -50,10 +49,10 @@ from (see `errors` in
 
 `tokens_reasoning` and `tokens_cached_in` are the reasoning tokens and
 cached input tokens the provider reported for the model calls, 0 where
-it reported none. They are parts of `tokens_out` and `tokens_in`, not
-additions to them. `usage_estimated` is the share of requests whose
-token counts were estimated locally because the provider reported none
-(see `tokens` under "Steps" in
+it reported none. Both are counted inside `tokens_out` and `tokens_in`.
+`usage_estimated` is the share of requests whose token counts were
+estimated locally because the provider reported none (see `tokens` under
+"Steps" in
 [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)),
 from 0 to 1, or `NA` when no request says. The share of input tokens the
 provider served from its cache is `tokens_cached_in / tokens_in`; the
@@ -100,13 +99,13 @@ ans <- answer_document(gr_example(), "What was revenue?", "thorough", client = c
 #> Reading with 'map_reduce' (all|N+logN|tree) over 1 chunk(s).
 hr_trace_summary(ans$trace)
 #>                          run_id calls cached steps tokens_in tokens_out errors
-#> 1 run_20261202140202.506_7ae525     1      0     4       607         10      0
+#> 1 run_20261202163939.693_9a2d76     1      0     4       607         10      0
 #>   elapsed_s embed_calls embed_tokens tokens_reasoning tokens_cached_in
-#> 1      0.02           0            0                0                0
+#> 1      0.03           0            0                0                0
 #>   usage_estimated request_s local_s overhead_s request_share local_share
-#> 1               1         0       0       0.02        0.0474           0
+#> 1               1         0       0       0.03        0.0363           0
 #>   overhead_share
-#> 1         0.9526
+#> 1         0.9637
 
 # What the run cost, each request priced at its own model (nothing, for a
 # mock), and what its model calls would cost at another model's prices.

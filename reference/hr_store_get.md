@@ -93,16 +93,16 @@ The object.
   [`identical()`](https://rdrr.io/r/base/identical.html) to what was
   put.
 
-Every file read has its hash computed again. A file changed after it was
-written is refused with an error of class `hr_store_corrupt`, a run,
-benchmark or record of the other side, copied into the directory by
-hand, with `hr_store_wrong_side`, a file from a newer harnessr with
-`hr_store_newer`, and a file of a kind not registered in this session
-with `hr_store_unknown_kind`: load the package that registered the kind
-with
+`hr_store_get()` computes the hash of every file it reads again. A file
+changed after it was written is refused with an error of class
+`hr_store_corrupt`, a run, benchmark or record of the other side, copied
+into the directory by hand, with `hr_store_wrong_side`, a file from a
+newer harnessr with `hr_store_newer`, and a file of a kind not
+registered in this session with `hr_store_unknown_kind`: load the
+package that registered the kind with
 [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
-or, for a store a newer harnessr wrote, update harnessr. Only JSON is
-read: an R serialisation in a store file is refused with
+or, for a store a newer harnessr wrote, update harnessr. It reads JSON
+only: an R serialisation in a store file is refused with
 `hr_store_corrupt` and `hr_file_rds`. A uid the store does not hold is
 an error of class `hr_store_missing`.
 

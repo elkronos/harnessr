@@ -26,8 +26,8 @@ invisibly.
 
 ## Details
 
-Options are read at *call* time, never captured at load time, so
-changing an option mid-session affects subsequent runs.
+harnessr reads each option when a function runs, so a change mid-session
+applies to the next run.
 
 ## Options
 
@@ -39,8 +39,8 @@ changing an option mid-session affects subsequent runs.
 
 - `model` ("gpt-5.6-terra"):
 
-  Default chat model. Note the default is a reasoning model, which does
-  not accept `temperature`.
+  Default chat model. The default is a reasoning model, which does not
+  accept `temperature`.
 
 - `embedding_model` ("text-embedding-3-small"):
 
@@ -72,8 +72,8 @@ changing an option mid-session affects subsequent runs.
 
 - `temperature` (NULL):
 
-  Default sampling temperature. `NULL` omits the field. Dropped
-  automatically for models that reject it. Untested: `NULL` sends no
+  Default sampling temperature. `NULL` omits the field. A request leaves
+  it out for a model that rejects it. Untested: `NULL` sends no
   temperature, so the model decides.
 
 - `max_retries` (4):
@@ -102,7 +102,7 @@ changing an option mid-session affects subsequent runs.
 
   Floor on the completion room
   [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
-  reserves *when `reserve_output` is not given explicitly*. An explicit
+  reserves when no `reserve_output` is given. An explicit
   `reserve_output` is used between 1 token and the model's `max_output`,
   unless it leaves no input room; then it drops to this floor, as the
   default reserve does. Untested: set as a floor for a short reply.
@@ -122,9 +122,10 @@ changing an option mid-session affects subsequent runs.
   carries, if any, and otherwise `"api"`. Naming one here overrides
   both. See
   [`gr_embedders()`](https://elkronos.github.io/harnessr/reference/gr_embedders.md);
-  recording a run with a *deterministic* embedder is what lets an
+  an
   [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
-  reproduce its chunk ranking.
+  reproduces a run's chunk ranking only when the run recorded a
+  deterministic embedder.
 
 - `cache_dir` (NULL):
 
@@ -182,8 +183,8 @@ changing an option mid-session affects subsequent runs.
   Most tokens one run may use: the prompt and reply tokens of every
   call, cache hits included, and the text sent to be embedded. A request
   is refused when what the run has used plus its prompt and its reply at
-  the cap would pass it. The limit that still bounds a run on a model
-  with no price. `NULL` for no limit.
+  the cap would pass it. It still bounds a run on a model with no price.
+  `NULL` for no limit.
 
 - `max_output_tokens` (NULL):
 
@@ -422,28 +423,29 @@ The settings listed last above were constants in the code until they
 were options; each keeps the constant's value. A trace records them, and
 `price_max_age_days`, `reserve_calls`, `reserve_usd`, `on_overflow`,
 `command_hide_env`, `command_env_keep`, `command_temp_home`,
-`command_hide_url_credentials` and `mask_secrets`, (in its options
+`command_hide_url_credentials` and `mask_secrets` (in its options
 snapshot) only when one is not its default, so a trace made at the
-defaults reads as it did before they existed. A function given as
-`on_overflow` is recorded as `"<function>"`. Each tuning setting's entry
-above (`temperature`, `max_retries`, `retry_pause_base`,
-`request_timeout`, `safety_margin`, `min_output_tokens`, `workers`,
-`price_max_age_days` and the settings listed last) says where its
-default came from, as do those of `allow_unpriced`, the reserves,
-`on_overflow` and the five credential settings; "untested" means no
-measurement backs the value. The other entries are switches, limits and
-names, which are choices rather than tuned values.
+defaults holds none of them. A function given as `on_overflow` is
+recorded as `"<function>"`. Each tuning setting's entry above
+(`temperature`, `max_retries`, `retry_pause_base`, `request_timeout`,
+`safety_margin`, `min_output_tokens`, `workers`, `price_max_age_days`
+and the settings listed last) says where its default came from, as do
+those of `allow_unpriced`, the reserves, `on_overflow` and the five
+credential settings; "untested" means no measurement backs the value.
+The other entries are switches, limits and names, which are choices
+rather than tuned values.
 
 ## Checked values
 
-Numeric options are checked when they are set, and the two kinds are
-treated differently because a wrong value costs different things.
+`hr_options()` checks numeric options when you set them, and treats
+ceilings and tuning settings differently because a wrong value costs
+something different in each.
 
 The ceilings, `max_cost_usd`, `max_calls`, `max_tokens_total` and
 `max_output_tokens`, refuse anything that is not a single number of zero
 or more (one or more for `max_output_tokens`), with an error of class
-`gr_bad_option`: a limit that cannot be compared is not a limit, and
-ignoring it spends money. `NULL` and `Inf` both mean "no limit".
+`gr_bad_option`, since ignoring a limit it cannot compare would leave
+the run's spending unbounded. `NULL` and `Inf` both mean "no limit".
 `allowed_models` must be `NULL` or a character vector of ids, and
 `allow_unpriced` `TRUE` or `FALSE`. The reserves, `reserve_calls` and
 `reserve_usd`, must be a single finite number of 0 or more, and are

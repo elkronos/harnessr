@@ -125,7 +125,7 @@ as_json(x, pretty = TRUE, ...)
 
 - pretty:
 
-  Whether to indent the JSON.
+  `TRUE` to indent the JSON.
 
 ## Value
 
@@ -221,9 +221,9 @@ An object of class `hr_bench_report`, a list with
 
 - `notes`:
 
-  What the reader should know. Among them: how many runs were graded by
-  a judge on the arm's own model, when the benchmark's `self_judged`
-  column has any (see
+  Remarks on the report, among them the number of runs graded by a judge
+  on the arm's own model when the benchmark's `self_judged` column has
+  any (see
   [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)).
 
 ## Details
@@ -291,12 +291,12 @@ clusters and N items (Cochran 1977, chapter 6; Cameron and Miller 2015).
   misses but undercovered (91.7% to 92.0%), and a prior uniform on
   log((1 - rho) / rho) covered 94.5% to 94.8% with misses still lopsided
   (3.2% to 3.5% below, 2.0% above); counting items instead of runs as
-  trials made it more conservative (98.0% to 98.2% over 2000
-  replicates), not less lopsided. A prior chosen to hit 95% in one
-  design would not carry to others, so the model is kept as it was, as
-  an option, and a note gives its calibration when it is used. Note that
-  mu is the mean of cluster accuracies, each cluster weighted alike,
-  while the estimate printed beside it weights clusters by their items.
+  trials made it more conservative (98.0% to 98.2% over 2000 replicates)
+  and left its misses lopsided. A prior chosen to hit 95% in one design
+  would not carry to others, so the model is kept as it was, as an
+  option, and a note gives its calibration when it is used. Here mu is
+  the mean of cluster accuracies, each cluster weighted alike, while the
+  estimate printed beside it weights clusters by their items.
 
 No interval treats items or runs as independent trials (the Wald
 interval on n items). `method = "bootstrap"` or `"cluster_t"` forces
@@ -313,19 +313,19 @@ method for accuracy (Cameron and Miller 2015), cut to \[-1, 1\] as the
 accuracy intervals are cut to \[0, 1\] (with few clusters the t quantile
 can reach past either end). It covered 94.7% (40 clusters) and 95.7% (10
 clusters) in the coverage simulation, where the BCa cluster bootstrap it
-replaces covered 92.9% and 89.2%. When every cluster gives the same mean
-difference per item, V_d is 0 and the t interval is not defined. That is
-a property of the items, not evidence that the difference is known, so
-the interval then takes the items, not the clusters, as the sampling
-units: Tango's (1998) score interval for paired proportions with the
-discordant shares q10 and q01 described under non-inferiority below, on
-n_eff = I x (z\_(1 - a) / t\_(C - 1, 1 - a))^2 pairs for one-sided level
-a = (1 - conf) / 2, the I items scaled for the C - 1 degrees of freedom
-as Korn and Graubard's effective size is. Its `method` is
-`"tango_items"`, and a note says so.
+replaces covered 92.9% and 89.2%. If every cluster gives the same mean
+difference per item, V_d is 0 and the t interval is not defined. A zero
+cluster variance comes from the items and does not show that the
+difference is known. The interval then takes items as the sampling units
+instead of clusters: Tango's (1998) score interval for paired
+proportions with the discordant shares q10 and q01 described under
+non-inferiority below, on n_eff = I x (z\_(1 - a) / t\_(C - 1, 1 - a))^2
+pairs for one-sided level a = (1 - conf) / 2, the I items scaled for the
+C - 1 degrees of freedom as Korn and Graubard's effective size is. Its
+`method` is `"tango_items"`, and a note says so.
 
-**Rankings.** No leaderboard by point estimate: arms are listed in the
-order of the benchmark. Simultaneous intervals over all pairwise
+**Rankings.** The report lists arms in benchmark order and does not rank
+them by point estimate. Simultaneous intervals over all pairwise
 differences use the single-step max-t method (Hothorn, Bretz and
 Westfall 2008) on the same cluster-robust t statistics: the critical
 value is the `conf` quantile of the largest absolute value of a
@@ -347,8 +347,7 @@ most accurate).
 whose correctness differs across runs; TARa is the share of items whose
 scored output (`outcome`, or the failure kind when there is none) is the
 same on every run; the run-level SD is the standard deviation over runs
-of each run's accuracy. Agreement of one arm with itself is stability,
-not accuracy.
+of each run's accuracy.
 
 **Reliability**: pass^k (Yao et al. 2024), the chance that k runs drawn
 without replacement from an item's runs are all correct, estimated
@@ -364,8 +363,8 @@ estimated token counts for more than 5% of its spend is flagged.
 
 **Frontier**: the Pareto set on dollars per item and accuracy, and for
 each arm the share of bootstrap resamples in which it is on the
-frontier. The share is an extension of Kapoor et al., not a published
-standard.
+frontier. The share extends Kapoor et al.; no published standard defines
+it.
 
 **Failures**: counts by failure kind. Every failure counts as wrong in
 the accuracy above; a sensitivity line gives accuracy with parse
@@ -374,8 +373,8 @@ failures and refusals left out instead.
 **Variance components**, on the probability scale. With p_ia the
 accuracy of item i under arm a over runs, the within-item run variance
 is the mean of p_ia (1 - p_ia) over item-arm cells, and the between-item
-variance is the variance of p_ia over items, averaged over arms. When
-the within share exceeds 10%, runs = 10 is recommended.
+variance is the variance of p_ia over items, averaged over arms. Above a
+within share of 10%, the report recommends runs = 10.
 
 **Non-inferiority.** With a `registration` from
 [`hr_register_contrasts()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
@@ -402,11 +401,11 @@ power)) x SE, with SE = sqrt(V_d) the linearised standard error of the
 paired difference (the
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
 formula with p_disc / n_eff taken from the data) and alpha' = alpha /
-(number of confirmatory contrasts), or alpha for an exploratory one; it
-is `NA` when V_d is 0, since the data then give no variance to base it
-on. A verdict that passed its registered test is shown as passed even
-when the achieved MDD exceeds the margin; a note says so. As a
-cross-check, Tango's (1998) score interval for paired proportions is
+(number of confirmatory contrasts), or alpha for an exploratory one. The
+achieved MDD is `NA` when V_d is 0, since the data then give no variance
+to base it on. A verdict that passed its registered test is shown as
+passed even when the achieved MDD exceeds the margin; a note says so. As
+a cross-check, Tango's (1998) score interval for paired proportions is
 computed on effective counts. The discordant shares are the means over
 items of the chance that a run of the new arm is right and a run of the
 reference wrong (q10), and the reverse (q01). The effective number of

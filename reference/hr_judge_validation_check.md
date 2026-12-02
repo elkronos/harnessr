@@ -30,8 +30,8 @@ print(x, ...)
 
 - tolerance:
 
-  How far each end of the kappa interval may move, since a bootstrap can
-  differ between R versions. 0.01 by default.
+  The distance each end of the kappa interval may move, since a
+  bootstrap can differ between R versions. 0.01 by default.
 
 - x:
 

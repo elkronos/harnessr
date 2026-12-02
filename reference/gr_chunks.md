@@ -67,8 +67,9 @@ Summarise with
   it recorded into, holding the requests the segmenter made (embeddings
   for `semantic`, model calls for `proposition` and for `contextual`
   with `context_source = "llm"`), which were held to
-  `hr_options(max_calls =, max_cost_usd =)`. When a `trace` is passed
-  they are recorded there instead, and this field is absent.
+  `hr_options(max_calls =, max_cost_usd =)`. If you pass a `trace`,
+  [`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md)
+  records them there instead, and this field is absent.
 
 ## Methods
 

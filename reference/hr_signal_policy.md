@@ -1,4 +1,4 @@
-# What a signal may do, and what happens when it may not
+# Set the action a signal may gate, and its fallback
 
 A policy names a signal, the action it would gate and where an item goes
 when the signal cannot gate it. `hr_apply_signal()` applies it.
@@ -28,8 +28,8 @@ hr_apply_signal(sig, policy, cal = NULL, key = NULL)
 
 - on_fail:
 
-  Where an item goes when the signal does not gate it: `"route_check"`
-  (an outside check, the default), `"route_person"` or `"ignore"`.
+  The route for an item the signal does not gate: `"route_check"` (an
+  outside check, the default), `"route_person"` or `"ignore"`.
 
 - sig:
 
@@ -73,7 +73,7 @@ matches the run's `key`
 its status is `"gating"`, and its gate was set for the policy's action.
 Otherwise the signal is advisory: `gated` is `FALSE`, the action is not
 taken, the item is routed by `on_fail`, and `reason` says which
-condition failed. When the signal does gate, the action is taken for a
+condition failed. If the signal does gate, the action is taken for a
 value whose mapped probability is at or above the gate's threshold, and
 a value below it is routed by `on_fail`. No reader calls this yet, so
 nothing in the package gates on a signal.

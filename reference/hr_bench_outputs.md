@@ -26,8 +26,8 @@ hr_bench_outputs(x, rows = NULL)
 
 - rows:
 
-  Which rows of `x`: `NULL` for every row, row numbers, a logical vector
-  with one value per row, or an
+  The rows of `x` to read: `NULL` for every row, row numbers, a logical
+  vector with one value per row, or an
   [`hr_review_sample()`](https://elkronos.github.io/harnessr/reference/hr_review_sample.md)
   of `x`.
 
@@ -89,8 +89,8 @@ bench <- hr_benchmark(ask, ref, runs = 5, client = cl)
 s <- hr_review_sample(bench, 4, unit = "run", seed = 1)
 hr_bench_outputs(bench, s)
 #>   row item arm run                       ledger_id output
-#> 1   1   q1 ask   1 run_20261202140127.345_baf585:1  Paris
-#> 2   4   q1 ask   4 run_20261202140127.345_baf585:4  Paris
-#> 3   7   q2 ask   2 run_20261202140127.345_baf585:7   Lima
-#> 4   9   q2 ask   4 run_20261202140127.345_baf585:9   Lima
+#> 1   1   q1 ask   1 run_20261202163852.193_e9a812:1  Paris
+#> 2   4   q1 ask   4 run_20261202163852.193_e9a812:4  Paris
+#> 3   7   q2 ask   2 run_20261202163852.193_e9a812:7   Lima
+#> 4   9   q2 ask   4 run_20261202163852.193_e9a812:9   Lima
 ```

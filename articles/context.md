@@ -1,8 +1,8 @@
 # Context: budgets, fitting and cutting
 
 A model reads the prompt and writes the reply inside one context window.
-When the text you want to send is longer than the window allows,
-harnessr gives you three tools to keep the request inside it:
+If the text you want to send is longer than the window allows, harnessr
+gives you three tools to keep the request inside it:
 
 - [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
   works out how many tokens the prompt may hold.
@@ -14,8 +14,11 @@ harnessr gives you three tools to keep the request inside it:
   [`hr_truncate_tokens()`](https://elkronos.github.io/harnessr/reference/hr_truncate_tokens.md)
   cut one piece to a number of tokens, keeping the part you choose.
 
-Every cut can be written to the trace, so the trace records what a run
-left out.
+Give
+[`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md)
+or
+[`hr_truncate()`](https://elkronos.github.io/harnessr/reference/hr_truncate.md)
+a trace and it records each cut, so you can see what a run left out.
 
 Each
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
@@ -61,7 +64,7 @@ hr_register_model("small-reader", context_window = 300, max_output = 100,
                   input_usd = 0.5, output_usd = 1.5)
 ```
 
-## What a call does with a long prompt
+## A long prompt in one call
 
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
 does not cut a prompt. It counts the prompt’s tokens and holds the
@@ -81,9 +84,9 @@ hr_call(cap_seen, long_prompt, model = "small-reader")$text
 A 198-token prompt leaves 300 less 198 less 32, so 70 tokens for the
 reply, not the model’s 100.
 
-When the prompt leaves no room at all,
+A prompt that leaves no room at all makes
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-sends nothing. The result has `ok = FALSE`, `status` 0 and an error that
+send nothing. The result has `ok = FALSE`, `status` 0 and an error that
 gives the counts:
 
 ``` r
@@ -165,7 +168,7 @@ promises three things:
 - `input` is always a positive whole number.
 - `input + output + overhead` never exceeds the usable window,
   `context_window * (1 - safety_margin)`.
-- When no positive budget exists, it stops with an error of class
+- If no positive budget exists, it stops with an error of class
   `gr_budget_error` that names what to change. It never returns a
   negative number for code downstream to loop on.
 
@@ -216,8 +219,8 @@ what the margin is for.
 
 ## Fitting pieces into a budget: `hr_context_fit()`
 
-A prompt is usually built from parts: instructions, a question, notes
-from an earlier step, an excerpt of a document.
+You build most prompts from parts: instructions, a question, notes from
+an earlier step, an excerpt of a document.
 [`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md)
 takes them as a named character vector, in the order the prompt carries
 them, and cuts them until their total fits the budget.
@@ -312,9 +315,9 @@ hr_count_tokens(prompt)
 #> [1] 155
 ```
 
-### When the pinned pieces alone do not fit
+### Pinned pieces larger than the budget
 
-A pinned piece is never cut. When the pinned pieces are larger than the
+A pinned piece is never cut. If the pinned pieces are larger than the
 budget,
 [`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md)
 cuts every other piece to `""` and reports `fits = FALSE`:
@@ -333,9 +336,9 @@ tight[c("fits", "tokens", "cut")]
 #> [1] "excerpt" "notes"
 ```
 
-It does not raise an error, and it does not cut a pinned piece to make
-room. The decision is yours: stop, send the request with a smaller reply
-reserve, or move to a model with a larger window.
+It returns without an error and leaves every pinned piece whole. You
+then stop, send the request with a smaller reply reserve, or move to a
+model with a larger window.
 
 [`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md)
 also takes the pieces as a named list of single strings, and reads an
@@ -505,8 +508,8 @@ cat(fits$both$pieces[["excerpt"]])
 
 - `scored` keeps the paragraphs with the highest scores that fit, in
   their original order. The two revenue paragraphs score 1 and the rest
-  0; tied paragraphs fill the room left, earliest first. The cut is only
-  as good as the scores.
+  0; tied paragraphs fill the room left, earliest first. A poor ranking
+  keeps the wrong paragraphs.
 
 ``` r
 
@@ -524,11 +527,11 @@ cat(fits$scored$pieces[["excerpt"]])
 #> ...[truncated]
 ```
 
-No rule is right for every prompt. Keep the head when the start of a
-piece matters most (a draft, a document’s opening), the tail when the
-latest text matters most (a running log), both ends for a long document
-whose summary and conclusion carry the most, and scores when you have a
-ranking you trust.
+Pick the rule by where a piece carries its key text. Keep the head when
+the start of a piece matters most (a draft, a document’s opening), the
+tail when the latest text matters most (a running log), both ends for a
+long document whose summary and conclusion carry the most, and scores
+when you have a ranking you trust.
 
 ## Cutting one piece
 
@@ -620,8 +623,8 @@ missing. The rules:
 - `"head"` appends the marker as given. `"tail"`, `"both"` and
   `"scored"` trim its spaces and place it at the front, between the
   ends, or after the last unit.
-- The marker counts against `n`. When it would cost half the budget or
-  more, it is dropped and the whole budget goes to text.
+- The marker counts against `n`. A marker that would cost half the
+  budget or more is dropped, and the whole budget goes to text.
 - `marker = ""` turns it off, and the whole budget goes to text.
 - With `"both"`, when the end has no room the start alone is kept, as
   `"head"` keeps it; when no word of the start fits, the end alone is
@@ -760,7 +763,7 @@ The list goes in the fit’s `notice`, which you place in the request; the
 pieces stay where they were. Room for the notice is set aside before
 anything is cut, so the pieces and the notice together fit the budget.
 Stubs that do not fit under `stub_tokens` are counted in a last line,
-`"- and N more"`. When `stub_tokens` cannot hold even one stub, the list
+`"- and N more"`. If `stub_tokens` cannot hold even one stub, the list
 is the header and that last line alone. Only unpinned pieces cut away
 entirely are listed; a piece cut in part carries the marker instead.
 
@@ -781,7 +784,7 @@ cat(shown$notice)
 
 `{total}` counts the unpinned pieces that had text, and `{shown}` those
 that still have some. With both settings the line comes first and the
-stubs follow. When nothing is cut away the notice is `""`. The room set
+stubs follow. If nothing is cut away, the notice is `""`. The room set
 aside is at most half the budget, so with a very small budget the notice
 is `""` as well: a fit never goes over the budget to name what it left
 out.
@@ -840,11 +843,11 @@ trace leaves them out, since it lists requests only:
 ``` r
 
 tr
-#> <gr_trace run_20261202140432.328_c4c9ce>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261202164304.879_2a14af>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   steps: truncate x1 
 #>   cost: no cost recorded
-#>   time: 0.00 s (requests 0%, local 0%, overhead 100%)
-#>   started: 2026-12-02T14:04:32.329Z
+#>   time: 0.01 s (requests 0%, local 0%, overhead 100%)
+#>   started: 2026-12-02T16:43:04.879Z
 ```
 
 Two other parts of the core read or write these steps.
@@ -863,10 +866,10 @@ Outside a conversation’s summary mode, the core does not ask a model to
 shorten a prompt for you. Each call is one request, and the only way the
 core makes text shorter is a cut you can see in the trace. (The
 `hierarchical` reader of the document layer summarises chunks as its way
-of reading; each summary is a request of its own in the trace.) When you
-want a summary in place of a cut, such as a long set of notes condensed
-before the next request, make it a step of its own: a call whose reply
-becomes a piece of the next prompt.
+of reading; each summary is a request of its own in the trace.) To use a
+summary in place of a cut, such as a long set of notes condensed before
+the next request, make it a step of its own: a call whose reply becomes
+a piece of the next prompt.
 
 ``` r
 
@@ -895,7 +898,7 @@ compare answers with and without the step, as
 [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
 shows for chains of steps.
 
-## When the provider says the prompt is too long
+## A provider that refuses a long prompt
 
 The local count can come in under the provider’s, and the provider then
 refuses the request. Most providers answer with a 400 whose body names
@@ -932,9 +935,9 @@ str(tr$steps[[1]]$overflow)
 #>  $ status         : int 400
 ```
 
-harnessr does not shorten the prompt for you. If you want one more try,
-give `on_overflow` a function of your own that returns a smaller prompt.
-It is called with the messages sent and what the refusal said, and its
+harnessr leaves the prompt as it is. For one more try, give
+`on_overflow` a function of your own that returns a smaller prompt. It
+is called with the messages sent and what the refusal said, and its
 messages go out once as a new request, which the governor checks and the
 trace records:
 
@@ -1328,7 +1331,7 @@ the conversation an itemised ledger of what it has settled:
 requirements, decisions, facts and open questions. Each item has an id,
 its text, a status, the ids of the turns it rests on, and optionally a
 reason and an option the conversation rejected. Each request carries the
-active items and open questions as one message just before your new
+active items and open questions as one message right before your new
 turn.
 
 You change the ledger one delta at a time.
@@ -1383,7 +1386,7 @@ hr_ledger(deal, "deltas")[, c("seq", "by", "op", "id", "new_id", "applied")]
 ```
 
 The ledger is not a turn, and the history never stores it. Each request
-carries it once, just before your newest turn, and leaves out the copy
+carries it once, right before your newest turn, and leaves out the copy
 the previous request carried. A provider’s prompt cache therefore
 matches only up to where the previous request put the ledger: your
 previous turn, its reply and the ledger are billed uncached on every
@@ -1391,7 +1394,7 @@ request. With a ledger on, a request no longer starts with the messages
 of the one before it. Under masking its tokens count toward the trigger,
 and it is never masked.
 
-#### The model proposes; code decides
+#### Proposals from the model
 
 [`hr_ledger_propose()`](https://elkronos.github.io/harnessr/reference/hr_ledger_propose.md)
 sends one request that asks the model for deltas in a fixed JSON form,
@@ -1405,8 +1408,8 @@ already superseded, touches an item you locked, or changes a pinned
 requirement. A pinned requirement is an item that rests on a pinned turn
 you wrote. The model may cite more turns for it, but may not change its
 text or status or supersede it, even when it cites a later turn of
-yours: code cannot tell whether that turn changes the requirement. When
-you change one, change the item yourself with
+yours: code cannot tell whether that turn changes the requirement. To
+change one, edit the item yourself with
 [`hr_ledger_edit()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md)
 or
 [`hr_ledger_supersede()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md).
@@ -1542,7 +1545,7 @@ turns; the restart is that joined message.
 Your turns are chosen newest first within `restart_chars` characters
 (8,000 by default). Each turn that fits goes in whole, and the first
 that does not ends the choice, so an older turn never comes without the
-newer ones that may correct it. When the newest alone is over the limit
+newer ones that may correct it. If the newest alone is over the limit,
 it is cut at a word and marked, but only when the cut keeps at least 400
 characters; otherwise, as for a long turn with no space in that room, it
 is left out, since a fragment can reverse the meaning of the whole. A
@@ -1730,11 +1733,11 @@ every later request until you drop the summary. Your own turns stay
 pinned and whole either way; tag a turn `"verbatim"` or `"refetchable"`
 if you want it folded.
 
-### What is and is not condensed
+### Rewording under each mode
 
-Masking leaves a turn out whole and says so; it never rewords a turn,
-and no model chooses what goes. The numbers you set and the tags decide.
-The stored history never changes, so
+Masking leaves a turn out whole and says so. The numbers you set and the
+tags pick the turns, and no turn is reworded. The stored history never
+changes, so
 [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) and
 [`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md)
 show every turn as it was added. The ledger adds a message and leaves
@@ -1748,7 +1751,7 @@ see. Pinned turns, your own words by default, are never sent to the
 summariser and never summarised. In one study (Chen 2026), requirements
 kept outside the compacted text were no longer broken after compaction.
 
-### What each mode costs
+### The cost of each mode
 
 Each mode trades the tokens a request carries against extra requests and
 breaks in the provider’s prompt cache. A cache matches a request up to
@@ -1760,7 +1763,7 @@ and adds to the end is billed mostly at the cached rate.
 | `"none"` | none | the whole history, growing each turn | matches, since each request extends the one before |
 | `"mask"` | none | a stub of a few tokens in place of each masked turn | breaks once per mask or unmask |
 | `"summary"` | one per segment, at the summariser’s price, cached so a segment is summarised once | one summary per segment | breaks once per new or dropped summary |
-| ledger | none; one per turn with `ledger_propose = TRUE` | the active items, just before your turn | matches up to where the previous request put the ledger, so the previous turn, its reply and the ledger are uncached |
+| ledger | none; one per turn with `ledger_propose = TRUE` | the active items, right before your turn | matches up to where the previous request put the ledger, so the previous turn, its reply and the ledger are uncached |
 | restart | none | the restart message in place of the turns it covers | breaks once per restart |
 
 The trace holds the figures for your own run:
@@ -1775,20 +1778,20 @@ then for each request the turns it sent whole, as a stub, inside a
 summary or quoted in a restart’s message, and the ledger when the
 conversation keeps one. Turn text appears only with
 `text = "collapsed"`. “A report of a run” in
-[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
 describes the page.
 
 ### Checking what condensing loses
 
 A cheaper request is worth having only if the reply still holds what the
-earlier turns settled. The plan behind the package treats every
+earlier turns settled. harnessr’s development plan treats every
 condensing step as lossy until a check outside the model shows
 otherwise: in one study masking old tool output matched model-written
 summaries, with cost cuts of 41% to 57% (Lindenbauer et al. 2025); every
 compressor raised hallucination in another (Zhang, Z. et al. 2025); and
 no model judge agreed well with people on whether a summary was faithful
-(FABLES, Kim et al. 2024). So the check plants values it can find again
-by exact match.
+(FABLES, Kim et al. 2024). The check therefore plants values it can find
+again by exact match.
 
 [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md)
 builds that check for a conversation. It scripts one dialogue: a rule in
@@ -1892,9 +1895,9 @@ To get Claude Code-style compaction into the comparison, add
 replies too. To compare a ledger the model keeps, add
 `ledger = TRUE, ledger_propose = TRUE`.
 
-With a stand-in, the numbers show only that the arms work. The real
-check runs against your model, with your key, at five runs or more. The
-package ships a script for it, outside the package’s runtime:
+The stand-in numbers prove only that the arms run. Run the check against
+your own model, with your key, at five runs or more. The package ships a
+script for it, outside the package’s runtime:
 
     Rscript dev/run-dialogue-check.R --model=claude-haiku-5-5 --out=~/harnessr-runs/dialogue \
       --runs=5 --max-calls=6000
@@ -1910,9 +1913,9 @@ options, such as `--summary-model`. Read the arms against the ceiling
 and against each other. The plan’s rule for adopting a condensing mode
 as a default asks for a lower bound on fact recall of at least 0.90, an
 upper bound on lure intrusion of at most 0.05 and a lower bound on
-correction uptake of at least 0.80. Those thresholds are the plan’s
-choice, not published values, and every mode stays off until a result
-meets them.
+correction uptake of at least 0.80. The plan chose those thresholds, and
+no published study sets them. Every mode stays off until a result meets
+them.
 
 ## Choosing the settings
 
@@ -1920,9 +1923,7 @@ Four options decide how much room
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
 leaves for a prompt and what happens when a provider refuses one. Five
 more walkthroughs cover a conversation: the tags of its turns, masking,
-summaries, the decisions ledger and restarts. Each walkthrough says what
-the setting controls, the signs that point to changing it, where its
-default came from, and how to test a change.
+summaries, the decisions ledger and restarts.
 
 ### The margin: `safety_margin`
 
@@ -1942,9 +1943,9 @@ the margin: raise it, or plug in a tokenizer that matches the model (see
 With an exact tokenizer, a smaller margin gives more of the window to
 text.
 
-**Where the default came from.** A tenth of the window was set to absorb
-the error of counting tokens locally, and was not measured against it.
-`gr_settings_table("options")` lists it as untested.
+**Where the default came from.** harnessr sets a tenth of the window to
+absorb the error of counting tokens locally; nobody has measured that
+error against it. `gr_settings_table("options")` lists it as untested.
 
 **How to test it.** Compare the input room at each margin you consider,
 and the local count of your prompts with the prompt tokens your provider
@@ -1973,17 +1974,18 @@ floor. The readers of the document layer give an explicit reserve, their
 you compute without one, while `min_output_tokens` still sets the floor
 theirs drops to.
 
-**Signs they need changing.** The reserve is room, not the reply’s cap:
+**Signs they need changing.** The reserve is room set aside in the
+window;
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-caps a reply at its own `max_output`. When you send the reserve as that
+caps a reply at its own `max_output`. If you send the reserve as that
 cap, as the readers do, replies cut off at it (`finish_reason`
 `"length"`) point to a larger reserve. A prompt cut while the replies
 use a small part of their reserve points to a smaller share, which gives
 the prompt the difference.
 
 **Where the defaults came from.** A quarter of the window and a floor of
-256 tokens were set as room for a short reply and not measured.
-`gr_settings_table("options")` lists both as untested.
+256 tokens are a guess at the room a short reply needs. Nobody has
+measured them. `gr_settings_table("options")` lists both as untested.
 
 **How to test them.** See how the input room moves with the share, on
 the model you use:
@@ -2008,11 +2010,11 @@ and the reply’s token counts in the trace.
 
 ### A refused long prompt: `on_overflow`
 
-**What it controls.** What
+**What it controls.** The action
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-does after a provider refuses a prompt as longer than the window (see
-[When the provider says the prompt is too long](#overflow)). `"error"`,
-the default, returns the failed result. A function of `(messages, info)`
+takes after a provider refuses a prompt as longer than the window (see
+[A provider that refuses a long prompt](#overflow)). `"error"`, the
+default, returns the failed result. A function of `(messages, info)`
 returns a smaller prompt, which is sent once more.
 
 **Signs it needs changing.** Steps whose `overflow` field is set, or
@@ -2216,7 +2218,7 @@ try other values. The `"conversation.restart"` steps show what each
 restart carried and left out, and the `tokens_in` of the requests after
 it give the saving.
 
-## Where the document layer builds on this
+## The document layer builds on this
 
 The readers size their prompts with
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md).

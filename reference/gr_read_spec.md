@@ -107,8 +107,8 @@ gr_read_spec(
   `mmr * relevance - (1 - mmr) * similarity to what is already picked`,
   so three chunks saying the same thing do not all get in and pay for
   each other. Costs nothing: the vectors are already computed. `0.7` is
-  a reasonable place to start; `0` selects for novelty alone and will
-  happily pick irrelevant chunks because they are different.
+  a reasonable place to start; `0` selects for novelty alone and picks
+  irrelevant chunks because they differ.
 
 - context_order:
 
@@ -153,11 +153,9 @@ gr_read_spec(
   For `preview`: the cap on the outline the planner sees. The outline is
   built from section labels, sizes and short excerpts (never the full
   text), and per-section excerpts shrink until the whole thing fits, so
-  every section stays visible to the planner rather than the outline
-  being truncated and some sections never being offered to it at all.
-  The planner is an LLM call about a long document and so prone to
-  exactly the degradation this package manages; keeping its input small
-  is the mitigation.
+  the planner sees every section; a truncated outline would hide the
+  last ones. The planner is itself a model call about a long document,
+  and a small outline keeps it short enough to read well.
 
 - restate:
 
@@ -167,10 +165,10 @@ gr_read_spec(
   the length the model attends to reliably, its effective window; no
   model's effective window is measured yet, so it repeats the question
   before excerpts longer than 50,000 tokens and warns
-  (`gr_window_unmeasured`). A setting rather than a rule, because
-  whether it helps is a question about your corpus and your model. Point
+  (`gr_window_unmeasured`). It is a setting because the benefit depends
+  on your corpus and your model: run
   [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
-  at two recipes differing only in this and find out.
+  on two recipes that differ only in `restate`.
 
 - members:
 
@@ -200,8 +198,8 @@ gr_read_spec(
 
   The trace is complete either way: workers keep their own and the
   parent absorbs them, in input order, so a parallel run reports the
-  same calls, tokens and cost as the same run made sequentially. So is
-  what the client keeps: a mock's or backend's `$calls()` and
+  same calls, tokens and cost as the same run made sequentially. The
+  client's records match too: a mock's or backend's `$calls()` and
   `$embeds()`, and the hit, miss and write counts of an attached cache,
   include the calls made in workers, added back in input order. A replay
   client always runs one request at a time, since it hands out its
@@ -210,14 +208,14 @@ gr_read_spec(
   Two things do not cross the process boundary. The limits in
   [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
   are checked before a batch is sent and not inside it, since a worker
-  cannot see what the others spend. So the pre-flight check, which runs
-  in the parent, holds a parallel run to its worst case, every reply at
-  its cap and as many merge or summary levels as replies that size need,
-  against both `max_calls` and `max_cost_usd`; and each batch goes to
-  the workers only when it fits what the run has left at its own worst
-  case, and otherwise runs one request at a time, each checked. And a
-  handler that records calls in variables of its own (a closure passed
-  to
+  cannot see what the others spend. The pre-flight check therefore runs
+  in the parent and holds a parallel run to its worst case, every reply
+  at its cap and as many merge or summary levels as replies that size
+  need, against both `max_calls` and `max_cost_usd`; and each batch goes
+  to the workers only when it fits what the run has left at its own
+  worst case, and otherwise runs one request at a time, each checked.
+  And a handler that records calls in variables of its own (a closure
+  passed to
   [`hr_backend_client()`](https://elkronos.github.io/harnessr/reference/hr_backend_client.md)
   or
   [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md))
@@ -582,13 +580,12 @@ run with it. The other readers send exactly what they sent before.
 
 ## Out-of-range values
 
-Numeric arguments are clamped into a usable range and the change is
-warned about, never applied silently: `top_k` \[1, 1e4\], `fan_in` \[2,
-32\], `max_levels` \[1, 12\], `max_rounds` \[1, 20\],
-`rerank_candidates` \[1, 1e4\], `rerank_min_score` \[0, 10\],
-`preview_tokens` \[100, 1e5\], `delay_between_calls` \[0, 600\], token
-caps \[16, 1e6\]. The ranges of the settings added later are given with
-each argument.
+`gr_read_spec()` clamps numeric arguments into a usable range and warns
+about every change: `top_k` \[1, 1e4\], `fan_in` \[2, 32\], `max_levels`
+\[1, 12\], `max_rounds` \[1, 20\], `rerank_candidates` \[1, 1e4\],
+`rerank_min_score` \[0, 10\], `preview_tokens` \[100, 1e5\],
+`delay_between_calls` \[0, 600\], token caps \[16, 1e6\]. The ranges of
+the settings added later are given with each argument.
 
 ## Where the defaults come from
 
@@ -807,8 +804,8 @@ and
 more than one level labels the levels below its final merge `.level1`,
 `.level2` and so on, which its own name covers.
 
-A starting point, not a default: low for the many mechanical calls and
-high for the few that judge.
+A map to start from, which no setting applies for you: low for the many
+mechanical calls and high for the few that judge.
 
     effort = c("extract.chunk" = "low", "skim.extract" = "low",
                "rerank.score" = "low", segment = "low", "map.answer" = "low",
@@ -851,7 +848,7 @@ Other reading functions:
 gr_read_spec("retrieve", top_k = 8)$top_k
 #> [1] 8
 
-# Out-of-range settings are corrected loudly, not quietly.
+# An out-of-range setting is clamped, with a warning.
 suppressWarnings(gr_read_spec("hierarchical", fan_in = 999)$fan_in)
 #> [1] 32
 

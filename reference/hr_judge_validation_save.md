@@ -30,7 +30,7 @@ as_json(x, pretty = TRUE, ...)
 
 - path:
 
-  Where to write the file.
+  The file to write.
 
 - pretty:
 
@@ -58,7 +58,7 @@ returns the file's JSON as a `json`-classed string.
 
 The file is one JSON object in canonical form (keys sorted, no spaces
 outside strings) with a final newline, in the envelope
-[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
 describes under "Files harnessr writes": `format`, `hr_schema_version`
 (1) and `harnessr` (the version that wrote it). It is written under a
 temporary name and then renamed, so a reader never sees half a file.
@@ -92,12 +92,12 @@ setting holds for that configuration only.
 
 A SHA-256 shows that a file was not changed after it was written. It
 does not show who wrote it, that a judge gave those verdicts or that
-people made the labels. So
+people made the labels. For that reason
 [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
 refuses a record read from a file unless you pass `trust = TRUE` or run
 the judge again with
 [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md).
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md),
 section "Sharing a validation record", sets out the routes.
 
 The reader parses the JSON as plain data and nothing else: it runs no
@@ -113,7 +113,7 @@ written back.
   JSON, another format's file, an `hr_schema_version` newer than 1, or a
   field outside `extra` that the format does not define, with the
   classes
-  [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
+  [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
   lists under "Files harnessr writes";
 
 - a missing field, or a field of the wrong type, with `hr_file_invalid`;
@@ -173,7 +173,7 @@ hr_judge_validation_save(v, path)
 back <- hr_judge_validation_read(path)
 back
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: file, record_sha256 8ab0757795ef
+#>   origin: file, record_sha256 fa2971e9356b
 #>   task: revenue questions, labels_sha256 bab2912e0127
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.867 [0.766, 0.950]

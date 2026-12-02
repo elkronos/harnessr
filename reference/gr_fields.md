@@ -1,7 +1,7 @@
 # Build an extraction schema
 
-A goal, expressed as the fields you want filled. Each argument is either
-a description (a string field) or a
+Describe a goal as the fields you want filled. Each argument is either a
+description (a string field) or a
 [`gr_field()`](https://elkronos.github.io/harnessr/reference/gr_field.md).
 
 ## Usage
@@ -24,9 +24,8 @@ A `gr_fields` object.
 ## Naming the fields
 
 The names become column names, so keep them short and syntactic. The
-*descriptions* carry the instruction, and they are worth writing
-carefully: most extraction disagreements come from an ambiguous field
-description rather than from the model.
+*descriptions* carry the instruction: an ambiguous description produces
+disagreements that look like model errors.
 
 ## See also
 

@@ -33,15 +33,18 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><hr class="dropdown-divider"></li>
+<li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -54,8 +57,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -94,8 +95,8 @@ few chunks most like the question and ignore the rest. harnessr calls
 these strategies <em>readers</em>. The reader sets most of a run’s cost
 and much of its answer’s quality: the same chunks read two ways can take
 one request or dozens, and can find a fact or miss it.</p>
-<p>This guide explains each reader, runs them all on one document, and
-gives you a way to choose.</p>
+<p>Below, every reader runs on one document, and a table matches readers
+to questions.</p>
 <p>The readers build on three pieces of the core. Each one sizes its
 prompts to the model’s window with <code><a href="../reference/hr_budget.html">hr_budget()</a></code> (“How much
 room a prompt has: <code><a href="../reference/hr_budget.html">hr_budget()</a></code>” in
@@ -618,10 +619,9 @@ yours.</p>
 harnessr asks the model provider for them, which costs a little and
 needs an internet connection.
 <code>hr_options(embedder = "lexical")</code> computes word-matching
-vectors on your machine instead. They are free, offline and exactly
-repeatable, but they match words and not meaning, so “turnover” will not
-find “revenue”. Use lexical vectors for practice and testing, and real
-embeddings for real work.</p>
+vectors on your machine instead. They are free and exactly repeatable,
+but they match words, so “turnover” will not find “revenue”. Use lexical
+vectors for practice and testing, and real embeddings for real work.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_embedders.html">gr_embedders</a></span><span class="op">(</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"deterministic"</span>, <span class="st">"description"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;      name deterministic</span></span>
@@ -748,11 +748,10 @@ have no <code>effort</code> column. A request at <code>"high"</code> can
 spend the whole output cap reasoning and come back cut off, so give it
 room with <code>max_answer_tokens</code>. <code><a href="../reference/gr_compare.html">gr_compare()</a></code>
 (below) counts recipes that differ only in effort as different, so you
-can test what a lower effort costs. <code><a href="../articles/effort.html">vignette("effort")</a></code>
-covers effort in the core: its cost, the cache, the trace and raising it
-when a stage goes wrong. Its “Where the document layer builds on this”
-covers effort across a literature review, and its
-<code>effort_mode</code> walkthrough raises the effort of a read.</p>
+can test what a lower effort costs. “The document layer builds on this”
+in <code><a href="../articles/effort.html">vignette("effort")</a></code> covers effort across a literature
+review, and its <code>effort_mode</code> walkthrough raises the effort
+of a read.</p>
 </div>
 <div class="section level2">
 <h2 id="asking-for-citations">Asking for citations<a class="anchor" aria-label="anchor" href="#asking-for-citations"></a>
@@ -822,9 +821,8 @@ against the chunk it came from:</p>
 <span><span class="fu"><a href="../reference/gr_verify_evidence.html">gr_verify_evidence</a></span><span class="op">(</span><span class="va">skimmed</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"chunk_id"</span>, <span class="st">"verified"</span>, <span class="st">"match"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   chunk_id verified match</span></span>
 <span><span class="co">#&gt; 1        2     TRUE     1</span></span></code></pre></div>
-<p>The model below invents one. Its passage is fluent, on topic and
-attributed to a real chunk, yet the document does not contain it, and
-you could not catch it by eye:</p>
+<p>The model below invents one. Its passage is on topic and names a real
+chunk, but the document does not contain it:</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">memo</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_segment.html">gr_segment</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_ingest.html">gr_ingest</a></span><span class="op">(</span><span class="st">"Revenue rose to 45.2 million dollars.\n\nHeadcount grew to 1,204."</span><span class="op">)</span>,</span>
 <span>                   <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"paragraph"</span>, max_tokens <span class="op">=</span> <span class="fl">40</span><span class="op">)</span><span class="op">)</span></span>
@@ -913,8 +911,8 @@ reader tells the model to say so in one sentence when the excerpts state
 the opposite of something the question assumes, and to give what they
 state instead. That sentence is <code>ans$answer</code> and
 <code>ans$premise</code>, and <code><a href="../reference/is_not_found.html">is_not_found()</a></code> is
-<code>FALSE</code> for it. Excerpts that are merely silent still count
-as not found.</p>
+<code>FALSE</code> for it. Excerpts that say nothing on the point still
+count as not found.</p>
 <p>A reader that answers in one request (<code>stuff</code>,
 <code>retrieve</code>, <code>rerank</code>, <code>skim</code>,
 <code>hierarchical</code>, <code>preview</code>) gives that request’s
@@ -975,8 +973,8 @@ configurations that cut them the same way:</p>
 <span><span class="co">#&gt; 3    all map_reduce          max_tokens=120           8     FALSE   FALSE</span></span></code></pre></div>
 <p><code>settings</code> names whatever each configuration changed from
 the defaults, so you can tell apart rows that differ only in a number.
-<code><a href="../reference/gr_compare.html">gr_compare()</a></code> runs two configurations that would do exactly
-the same work once, with a warning, so you do not pay twice.</p>
+<code><a href="../reference/gr_compare.html">gr_compare()</a></code> runs two configurations that would do the same
+work only once, with a warning, so you do not pay twice.</p>
 </div>
 <div class="section level2">
 <h2 id="when-a-provider-cannot-do-structured-replies">When a provider cannot do structured replies<a class="anchor" aria-label="anchor" href="#when-a-provider-cannot-do-structured-replies"></a>
@@ -1133,11 +1131,10 @@ set to an amount you would not mind paying by accident.</p>
 <div class="section level2">
 <h2 id="choosing-the-settings">Choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
 </h2>
-<p>Each walkthrough below covers one reading setting or group in four
-parts: what it controls and trades off, the signs in your results that
-point to changing it, where its default came from, and how to test a
-change. <code><a href="../articles/settings.html">vignette("settings")</a></code> lists every reading setting
-with its default, and <code>gr_settings("read")</code> gives each one’s
+<p>Each walkthrough gives what a reading setting controls, the signs
+that point to changing it, where its default came from and how to test
+it. <code><a href="../articles/settings.html">vignette("settings")</a></code> lists every reading setting with
+its default, and <code>gr_settings("read")</code> gives each one’s
 evidence.</p>
 <p>The tests use <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code>, which builds one arm per value
 of a setting, and <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code>, which runs the arms on a
@@ -1232,7 +1229,7 @@ answer at rank 5 when <code>top_k</code> is 4. An answer built from
 several unrelated chunks, or a cost per question far above what one fact
 needs, points to a smaller one.</p>
 <p><strong>Where the default came from.</strong> The default of 6 is a
-common starting value for retrieval, not tuned here
+common starting value for retrieval; harnessr has not tuned it
 (<code>untested</code>). <code>"needle"</code> uses 8.</p>
 <p><strong>How to test it.</strong></p>
 <div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
@@ -1475,8 +1472,7 @@ request and looks for <code>NOT_IN_DOCUMENT</code> in the reply.
 <code>answer</code> and <code>outcome</code>. A reply such as “The
 excerpt does not mention revenue” then counts as a not-found when the
 model says so in <code>outcome</code>. A forced schema costs a few
-prompt tokens and needs a provider that supports structured output;
-published comparisons disagree on whether it changes answer quality.</p>
+prompt tokens and needs a provider that supports structured output.</p>
 <p><strong>Signs it needs changing.</strong> Answers that say in words
 that the document is silent, counted as answers because they lack the
 sentinel, point to <code>"schema"</code>. Replies that fail to parse
@@ -1735,7 +1731,7 @@ the sections it adds.</li>
 <code>NOT_IN_DOCUMENT</code> with one more request over the sections not
 read in full, trading at most one request for a second look.</li>
 </ul>
-<p>Whatever the settings, the trace records every skip as a
+<p>Under any settings, the trace records every skip as a
 <code>preview.skip</code> step with its score.</p>
 <p><strong>Signs they need changing.</strong>
 <code>NOT_IN_DOCUMENT</code> from <code>preview</code> for a fact you
@@ -1794,8 +1790,8 @@ candidate the model scores below <code>rerank_min_score</code> (4 of
 returns <code>NOT_IN_DOCUMENT</code> with
 <code>notes$retrieval_low_score = TRUE</code>. <code>"read_top_k"</code>
 sends the 5 best-scored candidates to the answer request anyway: one
-request more on those questions, in exchange for not trusting the
-scorer’s pessimism. A not-found from that request carries
+request more on those questions, in exchange for a second look when the
+model scores every candidate low. A not-found from that request carries
 <code>retrieval_low_score</code> too, and any answer from it carries
 <code>read_below_min_score</code>.</p>
 <p><strong>Signs it needs changing.</strong>

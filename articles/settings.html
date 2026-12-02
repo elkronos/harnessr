@@ -33,15 +33,18 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><hr class="dropdown-divider"></li>
+<li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -54,8 +57,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -90,8 +91,8 @@
 <p>This page lists every setting in harnessr: the core’s first, then the
 document layer’s, stage by stage, and last the building blocks the
 document settings choose between. harnessr builds the tables from
-<code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> and the registries when the page is
-built, so they match the installed code.</p>
+<code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> and the registries at knit time, so
+they match the installed code.</p>
 <p>A setting with a walkthrough links to it. The walkthrough is a
 section of a guide that covers what the setting trades off, the signs
 that you should change it, where its default came from and how to test a
@@ -132,21 +133,21 @@ change, <code>advanced</code> for the rest.</li>
 <li>
 <code>status</code>: where the default came from.
 <code>measured</code> means a measurement backs it, <code>cited</code>
-means a published source gives it, and <code>untested</code> means it
-was chosen and nothing has measured it. A blank means nothing is
+means a published source gives it, and <code>untested</code> means no
+measurement or published source backs it. A blank means nothing is
 declared, as for switches, limits and most function arguments.</li>
 </ul>
 <p><code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> also returns the <code>source</code>
 behind each status. For the full help, see <code><a href="../reference/gr_read_spec.html">?gr_read_spec</a></code>,
 <code><a href="../reference/gr_segment_spec.html">?gr_segment_spec</a></code>, <code><a href="../reference/gr_ingest_spec.html">?gr_ingest_spec</a></code> and
 <code><a href="../reference/hr_options.html">?hr_options</a></code>.</p>
-<p>You give a setting where its stage takes it. You set options for the
-session with <code><a href="../reference/hr_options.html">hr_options()</a></code>, and evaluation settings are
-arguments of their functions. Ingest, segment and read settings go in a
-spec (<code>gr_read_spec(top_k = 4)</code>), in a recipe, or by name to
-<code><a href="../reference/answer_document.html">answer_document()</a></code>, <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> and
-<code><a href="../reference/gr_arm.html">gr_arm()</a></code>, which put each on the step it belongs to. Review
-settings are arguments of their functions.</p>
+<p>Each stage takes its settings in one place. You set options for the
+session with <code><a href="../reference/hr_options.html">hr_options()</a></code>. Ingest, segment and read
+settings go in a spec (<code>gr_read_spec(top_k = 4)</code>), in a
+recipe, or by name to <code><a href="../reference/answer_document.html">answer_document()</a></code>,
+<code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> and <code><a href="../reference/gr_arm.html">gr_arm()</a></code>, which put each on
+the step it belongs to. Evaluation and review settings are arguments of
+their functions.</p>
 <p>To find out whether a value works better on your documents, build one
 arm per value with <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code> and compare the arms with
 <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> and <code><a href="../reference/hr_report.html">hr_report()</a></code>, as
@@ -317,7 +318,7 @@ tokenizer error.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
 <td align="left">Floor on the completion room hr_budget() reserves when
-reserve_output is not given explicitly.</td>
+no reserve_output is given.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>cache_documents</code></td>
@@ -609,12 +610,12 @@ near_verbatim (see gr_verify_evidence()).</td>
 <p>The arguments of <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code>,
 <code><a href="../reference/hr_report.html">hr_report()</a></code>, <code><a href="../reference/hr_judge.html">hr_judge()</a></code>,
 <code><a href="../reference/gr_compare.html">gr_compare()</a></code>, <code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code> and
-<code><a href="../reference/hr_step_command.html">hr_step_command()</a></code>. <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> and
-<code><a href="../articles/compare.html">vignette("compare")</a></code> cover them, and “The governor of a
-benchmark or a batch” in <code><a href="../articles/runs.html">vignette("runs")</a></code> covers the
-<code>governor</code> a benchmark is held to. <code><a href="../reference/gr_compare.html">gr_compare()</a></code>
-belongs to the document layer and is listed here with the other
-comparisons.</p>
+<code><a href="../reference/hr_step_command.html">hr_step_command()</a></code>. <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>,
+<code><a href="../articles/judges.html">vignette("judges")</a></code> and <code><a href="../articles/compare.html">vignette("compare")</a></code>
+cover them, and “The governor of a benchmark or a batch” in
+<code><a href="../articles/runs.html">vignette("runs")</a></code> covers the <code>governor</code> a
+benchmark is held to. <code><a href="../reference/gr_compare.html">gr_compare()</a></code> belongs to the document
+layer, and this table lists it with the other comparisons.</p>
 <table class="table">
 <colgroup>
 <col width="7%">
@@ -639,7 +640,7 @@ comparisons.</p>
 <td align="left"><code>5</code></td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">How many times each arm runs on each item: a whole
+<td align="left">The number of times each arm runs on each item: a whole
 number, at least 1.</td>
 </tr>
 <tr class="even">
@@ -839,7 +840,7 @@ unique(bench$item).</td>
 <td align="left"><code>3</code></td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">How many difficulty strata, when strata is NULL: a
+<td align="left">The number of difficulty strata, when strata is NULL: a
 whole number from 1 to 10, default 3.</td>
 </tr>
 <tr class="odd">
@@ -848,8 +849,8 @@ whole number from 1 to 10, default 3.</td>
 <td align="left"><code>10</code></td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">How many items every arm got wrong to sample for a hand
-check: a whole number, 0 or more, default 10.</td>
+<td align="left">The number of items every arm got wrong to sample for a
+hand check: a whole number, 0 or more, default 10.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="evaluate.html#set-errcorr"><code>held_out</code></a></td>
@@ -875,7 +876,8 @@ drawn with; the caller’s random state is left as it was.</td>
 <td align="left"><code>exit</code></td>
 <td align="left">basic</td>
 <td align="left">untested</td>
-<td align="left">How the result is read: “exit” or “testthat”.</td>
+<td align="left">How the step reads the result: “exit” or
+“testthat”.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="evaluate.html#set-command-timeout"><code>timeout</code></a></td>
@@ -2521,12 +2523,12 @@ value.</td>
 <code><a href="../reference/gr_gaps.html">gr_gaps()</a></code> and <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code>.</p>
 <table class="table">
 <colgroup>
+<col width="4%">
 <col width="3%">
-<col width="2%">
-<col width="7%">
+<col width="8%">
 <col width="1%">
 <col width="1%">
-<col width="83%">
+<col width="79%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
@@ -2732,7 +2734,7 @@ three, FALSE for none, or any of “structure” (reorder and merge), “cut”
 <td align="left">advanced</td>
 <td align="left"></td>
 <td align="left">Append a ## References section built from the studies
-the finished text actually cites.</td>
+the finished text cites.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>effort</code></td>
@@ -2772,14 +2774,8 @@ above that “more than 1,000” covers) and under (the share below that
 <td align="left"><code>c(top = 1/3, middle = 1/3)</code></td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">How much of the writing prompt’s sentence budget the
-claims of a section get, by rank: c(top = , middle = ), the shares of a
-section’s claims (ranked by the sign test of their direction tally,
-lowest p first, with a claim more of whose studies contradict it than
-support it last, then by the weight of the studies behind them; see
-gr_claims(), “Direction of effect”) asked for “two or three sentences”
-and “one or two sentences”; the rest get “one sentence”, and a section
-of three claims or fewer gives each “two or three”.</td>
+<td align="left">How much of the writing prompt’s sentence budget each
+claim of a section gets, by rank: c(top = , middle = ).</td>
 </tr>
 <tr class="even">
 <td align="left"><code>study_weights</code></td>
@@ -2820,9 +2816,9 @@ does not fit: the gaps, and batch drafts too long for a merge.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
 <td align="left">Where a section’s claims sit in its prompt, with
-claims: “relevance” (the default) in their rank, as before; “document”
-by claim number; “edges” with the highest ranked at the start and the
-next at the end, the lowest in the middle.</td>
+claims: “relevance” (the default) in their rank; “document” by claim
+number; “edges” with the highest ranked at the start and the next at the
+end, the lowest in the middle.</td>
 </tr>
 </tbody>
 </table>
@@ -3457,8 +3453,8 @@ can override any of them by name.</p>
 <code><a href="../articles/harnessr.html">vignette("harnessr")</a></code>: the basic settings of each stage,
 and when to change each.</li>
 <li>
-<code><a href="../articles/core.html">vignette("core")</a></code>: the core guides, and what a call does
-with the options above.</li>
+<code><a href="../articles/core.html">vignette("core")</a></code>: what a call does with the options
+above.</li>
 <li>
 <code><a href="../articles/compare.html">vignette("compare")</a></code>: how to test a setting on a
 reference with dev and test splits, and read the result with

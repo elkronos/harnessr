@@ -25,15 +25,18 @@ its configuration and hr_judge_valid() says it still holds."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -46,8 +49,6 @@ its configuration and hr_judge_valid() says it still holds."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -124,7 +125,7 @@ judgement's outcome; <code>"unresolved"</code> marks an inconsistent item and
 in <code>judge</code> is taken as inconsistent.</p></dd>
 
 <dt><code>config_hash</code></dt>
-<dd><p>Optional. When given, every row must carry the
+<dd><p>Optional. If given, every row must carry the
 configuration's hash: labels on another configuration's outputs are
 refused.</p></dd>
 
@@ -185,7 +186,7 @@ ceiling".</p></dd>
 <dd><p>Optional. The <code><a href="hr_judge_registration.html">hr_judge_registration()</a></code> made before
 the labelling. Its <code>record_sha256</code> is stored in the record as
 <code>registration_sha256</code>, so <code><a href="hr_judge_admit.html">hr_judge_admit()</a></code> can tell whether it is
-given the registration the record was made under. When <code>labels</code>
+given the registration the record was made under. If <code>labels</code>
 carries the import time of its scores, as <code><a href="hr_scores_judge_labels.html">hr_scores_judge_labels()</a></code>
 gives it, the record keeps it too, as <code>labels_imported_utc</code>, so
 admission can tell whether the registration came first. Without
@@ -274,9 +275,8 @@ validated on the collapse of its levels to positive (the rubric's
 and <code>config$pass_levels</code> name the positive levels, and the print says
 the scale was collapsed. Agreement on the full ordinal scale is not
 measured.</p>
-<p>Whether the agreement is good enough for a given use is a decision to
-register before labelling with <code><a href="hr_judge_registration.html">hr_judge_registration()</a></code>, for example
-lower bounds on sensitivity and specificity and a swap-inconsistency rate
+<p>Register the agreement a given use needs before labelling, with
+<code><a href="hr_judge_registration.html">hr_judge_registration()</a></code>: for example lower bounds on sensitivity and specificity and a swap-inconsistency rate
 of at most 10%. This function measures; <code><a href="hr_judge_admit.html">hr_judge_admit()</a></code> reads the
 record against the registration and says whether the judge is admitted.</p>
     </div>
@@ -285,7 +285,7 @@ record against the registration and says whether the judge is admitted.</p>
 
 
 <p><code>labels_sha256</code> is the SHA-256 of the label table as canonical JSON (see
-"Files harnessr writes" in <code><a href="../articles/runs.html">vignette("runs")</a></code>): one object holding each of
+"Files harnessr writes" in <code><a href="../articles/sharing.html">vignette("sharing")</a></code>): one object holding each of
 the columns <code>judge</code>, <code>human</code>, <code>consistent</code>, <code>outcome</code> and <code>config_hash</code>
 that <code>labels</code> has, each as an array of its values in row order, rows
 without a human label included. Other columns are left out. A factor is
@@ -327,7 +327,7 @@ one binary scale. The two kappas still use different labels and items: the
 judge's <code>kappa</code> is against the <code>human</code> column over every labelled item,
 often a consensus or adjudicated label, and the human kappa is one rater
 against the other on the double-labelled items. Agreement with a cleaned
-consensus label tends to run higher than agreement between two people.</p><ul><li><p>When one fixed pair of raters scored every double-labelled item, the
+consensus label is usually higher than agreement between two people.</p><ul><li><p>When one fixed pair of raters scored every double-labelled item, the
 record gains <code>human_kappa</code>, Cohen's kappa between the two with a
 bootstrap interval under <code>B</code>, <code>conf</code> and <code>seed</code>, from <code><a href="hr_agreement.html">hr_agreement()</a></code>.</p></li>
 <li><p>When the raters rotate (a different pair on some items, or three or more
@@ -392,7 +392,7 @@ Arena. <em>Advances in Neural Information Processing Systems</em> 36.</p>
 <span class="r-in"><span><span class="va">v</span> <span class="op">&lt;-</span> <span class="fu">hr_judge_validate</span><span class="op">(</span><span class="va">cfg</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="va">judge</span>, human <span class="op">=</span> <span class="va">human</span><span class="op">)</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">v</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_validation&gt; config 76e45eaf9cc6 (grade, mock-model)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 e308abd1a369</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 d00e2bda0869</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: not given, labels_sha256 882720647ca0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   kappa:       0.850 [0.750, 0.950]</span>

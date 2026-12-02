@@ -1,6 +1,6 @@
 # Rebuild a stored benchmark
 
-Reads a benchmark
+`hr_store_bench()` reads a benchmark
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
 wrote and rebuilds it as an `hr_bench` that
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),

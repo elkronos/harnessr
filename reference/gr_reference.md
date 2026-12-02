@@ -3,9 +3,10 @@
 Picks documents out of a
 [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
 run for a person to judge without seeing what the model said, and writes
-them to a CSV to fill in. Feeding the completed file back to
+them to a CSV to fill in.
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
-is what turns "we used an LLM" into a claim with a number attached.
+reads the completed file and reports the screener's performance as
+figures with intervals.
 
 ## Usage
 
@@ -55,10 +56,10 @@ gr_reference(
 - blind:
 
   Leave the model's decision and reason out of the file. On by default:
-  a person shown the answer agrees with it, and the resulting figure
-  measures nothing. A blind sheet does not name its frame either, since
-  "excluded" on every row says what the model decided: `sampled_from`
-  holds an opaque key that
+  a person shown the model's answer tends to agree with it, which biases
+  the figure toward the model. A blind sheet does not name its frame
+  either, since "excluded" on every row says what the model decided:
+  `sampled_from` holds an opaque key that
   [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
   reads back as the frame and its size. With `blind = FALSE` the file
   has `model_decision`, `model_reason`, and the frame in plain words
@@ -88,23 +89,21 @@ A data frame of class `gr_reference_frame`, invisibly when written. The
 `exclude` (with several reviewers, each `human_decision_<reviewer>`
 column is).
 
-## Which rows to sample
+## Choosing the rows to sample
 
-`of = "excluded"` is usually the right answer and is not the obvious
-one. Sensitivity failures hide among the exclusions: a study the
-screener threw away is gone, and nothing downstream will ever mention
-it, while the records it kept are going to be read by a person anyway.
-Sampling everything at a realistic inclusion rate spends most of the
-sample confirming exclusions that were never in doubt, and leaves two or
-three positives to estimate sensitivity from, which is no estimate at
-all.
+Sample `of = "excluded"` in most reviews. Sensitivity failures hide
+among the exclusions: a study the screener threw away is gone, and no
+later stage sees it, while the records it kept are going to be read by a
+person anyway. Sampling everything at a realistic inclusion rate spends
+most of the sample confirming exclusions that were never in doubt, and
+leaves two or three positives to estimate sensitivity from, too few for
+an estimate.
 
-The design that matches how people actually work is to judge *every*
-record the screener kept, plus a sample of what it discarded.
-`of = "stacked"` draws exactly that in one sheet: every kept record, and
-`n` of the excluded ones. Each row records its stratum and its inclusion
-probability (1 for a kept record, `n` / N for an excluded one, N being
-the number excluded), and
+A common design judges *every* record the screener kept, plus a sample
+of what it discarded. `of = "stacked"` draws exactly that in one sheet:
+every kept record, and `n` of the excluded ones. Each row records its
+stratum and its inclusion probability (1 for a kept record, `n` / N for
+an excluded one, N being the number excluded), and
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
 weights each stratum by it to estimate recall. Drawn as two sheets
 (`of = "kept"` with `n = Inf`, and `of = "excluded"`) and stacked by

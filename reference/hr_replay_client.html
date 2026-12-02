@@ -25,15 +25,18 @@ no network and no spend."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -46,8 +49,6 @@ no network and no spend."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -93,9 +94,9 @@ replay needs, and is refused with a message that says so.</p></dd>
 
 <dt id="arg-strict">strict<a class="anchor" aria-label="anchor" href="#arg-strict"></a></dt>
 <dd><p>If <code>TRUE</code> (default), a prompt with no recorded response raises
-a <code>gr_replay_miss</code> error. That is usually what you want: a miss means the
-replay has diverged from the recording, and continuing would produce a
-result that looks like the original but is not. With <code>FALSE</code> a miss returns
+a <code>gr_replay_miss</code> error. A miss means the replay has diverged from the
+recording, and continuing would produce a result that looks like the
+original and differs from it. With <code>FALSE</code> a miss returns
 a failed <a href="gr_result.html">gr_result</a> instead, so a partially recorded trace still runs.</p></dd>
 
 
@@ -119,10 +120,9 @@ whose error also has class <code>hr_trace_no_content</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>This is what makes a published result checkable. Ship the trace next to the
-paper and a reader can reproduce the run rather than take it on trust. It is
-also the cheapest possible bug report: a trace file is a re-runnable
-recording of exactly what went wrong.</p>
+    <p>Publish the trace with a paper and readers can reproduce the run
+themselves. A trace file also makes a bug report someone else can re-run:
+it records each request and reply of the run that went wrong.</p>
     </div>
     <div class="section level2">
     <h2 id="matching">Matching<a class="anchor" aria-label="anchor" href="#matching"></a></h2>
@@ -134,16 +134,15 @@ call asked for, the reasoning effort it was sent with when it had one
 the session default was filled in (none for a model that takes none), the
 output cap it asked for, and its JSON schema. These make up the key
 <code>harnessr-replay-v2</code>, which each step of a trace records as <code>replay_key</code>.
-So a replay under another effort, temperature, cap or schema misses rather
-than passing for the recording. A replay under the same effort
+A replay under another effort, temperature, cap or schema therefore misses
+instead of passing for the recording. A replay under the same effort
 matches even where this session's registry does not list a model as a
 reasoning model and the recording session's did (a gateway model
 registered with <code><a href="hr_register_model.html">hr_register_model()</a></code> there and not here), and a call
 through an ellmer chat, which sends no effort, is matched on the one it
-asked for. The model id can differ from the
-model the trace records as
-answering: an <code><a href="hr_ellmer_client.html">hr_ellmer_client()</a></code> answers with its chat's model whatever the
-recipe asked for, and its runs replay all the same.</p>
+asked for. The model id can differ from the model the trace records as
+answering. An <code><a href="hr_ellmer_client.html">hr_ellmer_client()</a></code> answers with its chat's model whatever
+the recipe asked for, and its runs still replay.</p>
 <p>A step recorded before <code>replay_key</code> existed (readgpt 0.6.0, and harnessr
 before this key) is matched on the old key, <code>readgpt-replay-v1</code>: the
 messages, the model and the effort only. A call that finds nothing under the
@@ -151,7 +150,7 @@ new key is looked up there, and a reply found that way is used, with an
 <code>hr_legacy_key</code> warning once per recording in a session, since the replay
 cannot then show that the temperature, cap and schema were the recorded
 ones. <code>$stats()$legacy_hits</code> counts these replies.</p>
-<p>The replay client's own model, which a read that names none asks for, is
+<p>A read that names no model asks for the replay client's own model, which is
 the model the recorded reads asked for. One trace can hold reads through
 clients built for different models, and a recording made by readgpt 0.5.0
 asked for <code>hr_options("model")</code> on a read and for the client's model
@@ -165,9 +164,9 @@ misses.</p>
     <h2 id="repeated-calls-and-draws">Repeated calls and draws<a class="anchor" aria-label="anchor" href="#repeated-calls-and-draws"></a></h2>
 
 
-<p>When a run issued the same request more than once (which happens at a
-temperature above zero, and in readers that revisit a chunk), the recorded
-responses are returned in the order they were produced. A call with a
+<p>A run can send the same request more than once, at a temperature above zero
+or in a reader that revisits a chunk. The replay returns those recorded
+responses in the order the run received them. A call with a
 <code>draw_index</code> above 0 (see <code><a href="hr_call.html">hr_call()</a></code>) is answered with the reply recorded
 for that draw; in a recording that holds no draw indexes, draw k is the
 k-th reply recorded for the request. In a recording of <code><a href="hr_benchmark.html">hr_benchmark()</a></code>
@@ -189,9 +188,9 @@ requests with. A run that embedded (the <code>semantic</code> segmenter, the
 nothing, and so the <code>"needle"</code> recipe) therefore replays only when the
 recording used a <strong>deterministic</strong> embedder and the replay uses the
 <strong>same</strong> one: the vectors are then computed again, exactly. Both
-conditions, because replaying an API-embedded run with a deterministic
-local embedder would compute vectors the original never saw while looking
-exact. Anything else, including a run recorded with the default <code>"api"</code>
+conditions matter: replaying an API-embedded run with a deterministic local
+embedder would compute vectors the original never saw, and the result would
+still look exact. Anything else, including a run recorded with the default <code>"api"</code>
 embedder (or an <code><a href="hr_mock_client.html">hr_mock_client()</a></code>'s embed handler), warns with class
 <code>gr_replay_no_embeddings</code> and falls back to hashed lexical vectors. Those
 place semantic cuts and rank chunks differently, so such a replay usually
@@ -208,7 +207,7 @@ with your own embedder registered as <code>deterministic = TRUE</code>.</p>
 <p>A saved trace says whether a limit cut the run short (<code>budget_stop</code>,
 <code>stop_reason</code>), and a replay of such a run stops where it stopped when it
 runs under the limits it was recorded with. Replayed calls count against
-<code>max_calls</code> as they did when recorded. When the spending limit stopped the
+<code>max_calls</code> as they did when recorded. If the spending limit stopped the
 recorded run, each replayed call also counts what it cost when recorded
 against <code>max_cost_usd</code> (in the trace's <code>replayed_usd</code>; nothing is spent);
 for any other run it counts nothing, so a replay of an expensive run is not
@@ -223,14 +222,14 @@ run would have been.</p>
 
 <p>A recording of <code><a href="answer_document.html">answer_document()</a></code> with <code>recipe = "auto"</code> holds the recipe
 the choice picked for each document and question, and a replay of the same
-document and question repeats that choice rather than making it again. What
-the choice rests on (the token count, the registered models, the client's
-model) can differ between the session that recorded a run and the one
-replaying it, and a different choice would send prompts the recording does
+document and question repeats that choice rather than making it again. The
+inputs to the choice (the token count, the registered models, the client's
+model) can differ between the recording session and the replaying one,
+and a different choice would send prompts the recording does
 not have.</p>
     </div>
     <div class="section level2">
-    <h2 id="what-does-not-replay">What does not replay<a class="anchor" aria-label="anchor" href="#what-does-not-replay"></a></h2>
+    <h2 id="schemas-in-a-recording">Schemas in a recording<a class="anchor" aria-label="anchor" href="#schemas-in-a-recording"></a></h2>
 
 
 <p>Traces do not store the JSON schema a call requested, only a hash of it in

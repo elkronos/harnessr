@@ -1,8 +1,8 @@
 # Protocols that ship with the package, and any you have registered
 
-Four starting points. They are **templates, not standards**: the package
-knows the shape a protocol has, not what your criteria should be, and
-every field of a built-in is meant to be edited before it is used.
+Four starting points. They are templates: harnessr supplies the shape of
+a protocol, and you supply the criteria. Edit every field of a built-in
+before you use it.
 
 ## Usage
 
@@ -44,14 +44,13 @@ and filled for one registered with
   The same ground as `evidence_table`, coded so studies can be compared
   mechanically rather than only read: `design` and `finding` are enums,
   each paired with the paper's own wording or figures so the coding can
-  be checked. `finding` is relative to *your* question, so this template
-  means nothing until you replace it.
+  be checked. `finding` is relative to *your* question, so replace it
+  before you use the template.
 
 - `systematic_review`:
 
   Criteria, a schema and a write-up outline, in the shape a report
-  following a standard like PRISMA expects. Filling it in is your work,
-  not the package's.
+  following a standard like PRISMA expects. You fill it in.
 
 ## See also
 

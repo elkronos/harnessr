@@ -11,8 +11,8 @@ gr_embedders()
 ## Value
 
 A data frame with one row per embedder: `name`, `deterministic`
-(`"TRUE"`/`"FALSE"`) and `description`. `deterministic` is the column
-that matters for reproducibility: only a deterministic embedder lets a
+(`"TRUE"`/`"FALSE"`) and `description`. Check `deterministic` for
+reproducibility: only a deterministic embedder lets a
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
 reproduce a run's chunk ranking. The last two columns are `version` and
 `contract`, `NA` for an embedder registered with

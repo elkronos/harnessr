@@ -1,11 +1,11 @@
 # Subsetting a reference frame gives a plain data frame.
 
-`[` on an object whose class extends `data.frame` keeps the CLASS and
-drops every other attribute, so `ref[, cols]` came back still claiming
-to be a `gr_reference_frame` while `of`, `frame_n`, `screened_n` and
-`seed` were gone, and gr_calibrate() then computed the corpus-wide
-metric set from a stratified sample. The same trap, and the same fix, as
-`[.gr_gaps`.
+The default `[` on a data frame subclass keeps the class and drops every
+other attribute, so a subset would claim to be a `gr_reference_frame`
+without its `of`, `frame_n`, `screened_n` and `seed`. This method
+returns a plain data frame, so
+[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
+cannot mistake a subset for a full reference frame.
 
 ## Usage
 

@@ -8,14 +8,17 @@ configuration, run all the arms on the same labelled questions several
 times, and read the report with its intervals.
 
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
-explains the parts: references and splits, arms, scorers, benchmarks,
-reports and judges. This guide uses them for five comparisons: readers,
-segmenters and chunk sizes, one setting swept over its values, screening
-settings, and a judge against people’s labels. Each runs offline on a
-stand-in model and ends in a report, with what that report shows and
-what it leaves open. The last section repeats the steps on your own
-documents. Four of the five compare settings of the document layer. The
-same steps apply to any arm, a chain of your own included
+explains the parts: references and splits, arms, scorers, benchmarks and
+reports.
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md)
+covers judges and the human review behind them. This guide uses them for
+five comparisons: readers, segmenters and chunk sizes, one setting swept
+over its values, screening settings, and a judge against people’s
+labels. Each runs offline on a stand-in model and ends in a report, with
+what that report shows and what it leaves open. The last section repeats
+the steps on your own documents. Four of the five compare settings of
+the document layer. The same steps apply to any arm, a chain of your own
+included
 ([`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)).
 
 ## Setting up
@@ -118,7 +121,7 @@ reader <- hr_mock_client(function(messages, params) {
 })
 ```
 
-## Which settings there are
+## The settings you can compare
 
 A schema declares every setting a reader, segmenter or ingest step
 takes, with its type, default, range, tier and the evidence behind its
@@ -299,9 +302,9 @@ r_read$cost[, c("arm", "usd_per_item", "tokens_per_item")]
 it is more accurate than either.
 
 `contrasts` gives each pair its own 95% interval. For `stuff` against
-`map_reduce` that interval, -0.114 to -0.005, narrowly excludes 0. But
-three pairs were compared, and with three intervals at 95% each, the
-chance that at least one excludes 0 by luck is higher than 5%.
+`map_reduce` that interval, -0.114 to -0.005, narrowly excludes 0. This
+benchmark compared three pairs, and with three intervals at 95% each,
+the chance that at least one excludes 0 by luck is higher than 5%.
 
 `simultaneous` gives intervals that hold for all three pairs at once
 (max-t). Its `critical` column is the multiplier of the standard error,
@@ -314,16 +317,14 @@ pair before the run, read `simultaneous`.
 `map_reduce` against `retrieve` is 0.013, from -0.091 to 0.116 at once,
 so no difference is shown. The minimum detectable difference is 25.5
 points: this design would show a true difference of that size 80% of the
-time. It would show a true difference of 1 point much less often, though
-not never, so this result does not say the two readers are equally
-accurate.
+time. It would show a true difference of 1 point far less often, so this
+result does not say the two readers are equally accurate.
 
 The cost gap is large. `map_reduce` sends 588 tokens per question
 against 178 for `retrieve`, and costs 3.5 times as much. You decide
-whether an unproven point is worth that; the report informs the decision
-and does not make it. The stand-in is built to miss more in long
-prompts, so these figures say nothing about any real model. They show
-how to read the report.
+whether an unproven point is worth that. The stand-in is built to miss
+more in long prompts, so these figures say nothing about any real model.
+They show how to read the report.
 
 ## Segmenters and chunk sizes
 
@@ -378,9 +379,9 @@ fixed windows (0.444), which ignore the text.
 The two measures differ only for `paragraph_40` (0.194 and 0.222),
 because WindowDiff also counts a window in which both have a boundary
 but not the same number. Both measure where chunk edges fall. Neither
-tells you whether a reader will find the answer.
+shows whether a reader will find the answer.
 
-### Whether the answer is in the chunks retrieved
+### Recall of the answer in retrieved chunks
 
 [`gr_seg_recall()`](https://elkronos.github.io/harnessr/reference/gr_seg_recall.md)
 ranks each segmentation’s chunks for each question the way the
@@ -469,7 +470,7 @@ This benchmark also runs 10 times, since at 5 runs its notes put
 run-to-run variance at 15% of the total. On test, `paragraph_40` scores
 0.834 and `paragraph_80` 0.703. The difference of 0.131 has an interval
 from 0.013 to 0.249, which excludes 0. You can report it because it is
-one contrast, and both arms were chosen on dev before anyone saw their
+one contrast, and you chose both arms on dev before anyone saw their
 test results. The interval still has the width that 8 reports allow: the
 gain could be anything from 1 to 25 points.
 
@@ -528,11 +529,10 @@ The difference is far below the 25.5-point minimum detectable difference
 above, and the interval still excludes 0. The two figures do not
 contradict each other. The 25.5 points is the true difference this
 design would detect 80% of the time, on an assumed disagreement of 15%
-and a correlation of 0.1. It is neither the width of an interval nor a
-floor under what can be shown: a smaller true difference is detected
-less often, not never. The interval rests on what these two arms did.
-Plan with values measured in a pilot on dev, and read the result from
-the report.
+and a correlation of 0.1. It is a planning figure: this design detects a
+smaller true difference less often, and here it detected one. The
+interval rests on what these two arms did. Plan with values measured in
+a pilot on dev, and read the result from the report.
 
 ## Screening settings
 
@@ -740,7 +740,7 @@ v_pair <- hr_judge_validate(cfg_pair, data.frame(judge = verdicts, human = label
                             positive = "A", B = 200)
 v_pair
 #> <hr_judge_validation> config 9c12c6f5550d (pairwise, mock-judge)
-#>   origin: session, record_sha256 33018486fe62
+#>   origin: session, record_sha256 2f0b34a48193
 #>   task: not given, labels_sha256 53c4d3bb8dc5
 #>   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped
 #>   kappa:       0.814 [0.719, 0.897]
@@ -759,7 +759,7 @@ model before you use its scores. With `positive = "A"` a tie is
 negative, so a judge that calls a tie where people preferred A has
 missed it.
 
-### When the judge is the model it grades
+### A judge that grades its own model
 
 A model grading its own answers can favour them.
 [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
@@ -770,7 +770,7 @@ marks each run whose requests went to that same model in `self_judged`.
 It refuses no run, and the report says so. Here the grade judge runs on
 `mock-model`, the model the arm reads with. Its validation record is
 simulated, as in
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md):
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):
 
 ``` r
 
@@ -808,7 +808,7 @@ cat(hr_report(judged, B = 200)$notes, sep = "\n")
 The warning comes once per session: this judge scorer has no admission,
 so its rows count as accuracy only because the default keeps them
 reportable. “From a review sample to a corrected estimate” in
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md)
 admits a judge with
 [`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
 and passes it as `admission`.
@@ -823,10 +823,9 @@ with no model request is `NA`. The match is exact: if the provider names
 its model differently from the one you asked for, give the served model
 id.
 
-## Reading a comparison honestly
+## Limits every comparison shares
 
-Each of the five comparisons above ends in a report, and the reports
-share the same limits.
+The five reports above share these limits.
 
 - **Read the interval of the difference, not the two accuracies.** A
   contrast whose interval covers 0 has not shown a difference. With more
@@ -847,8 +846,9 @@ share the same limits.
   for the reader, segmenter, `top_k` and judge benchmarks on test all
   said so (81%, 15%, 79% and 82%), so those benchmarks run 10 times.
 - **Size the governor for the whole benchmark** and compare its limit
-  with the calls the trace records. A run stopped by a limit is counted
-  wrong.
+  with the calls the trace records.
+  [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+  counts a run stopped by a limit as wrong.
 - **Treat the free measures as clues.** Pk, WindowDiff and recall at k
   suggest why an arm may do well. Only the benchmark shows whether it
   does.
@@ -859,10 +859,10 @@ share the same limits.
 
 ## On your own documents
 
-Here are the same steps on real documents with a real model. Nothing in
-this section runs when the guide is built. Results go to a directory you
-name. This example uses the per-user data directory, never the package’s
-own folder:
+The code below runs the same steps on real documents with a real model.
+Nothing in this section runs when the guide is built. Results go to a
+directory you name. This example uses the per-user data directory, never
+the package’s own folder:
 
 ``` r
 
@@ -942,14 +942,17 @@ judge_scores <- gr_labels_scores(graded)
 attr(judge_scores, "rubric_sha256") == rubric$rubric_sha256
 ```
 
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
-runs the same steps offline under “Human scores”.
+“Human scores” in
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md)
+runs the same steps offline.
 
 ## Next
 
 - [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md):
-  references, scorers, intervals, non-inferiority, judges and the
-  statistics underneath.
+  references, scorers, intervals, non-inferiority and the statistics
+  underneath.
+- [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):
+  validating a judge, rubrics, human scores and admitting a judge.
 - [`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md):
   the segmenters and their settings.
 - [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md):

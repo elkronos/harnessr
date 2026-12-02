@@ -25,15 +25,18 @@ and sends nothing."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -46,8 +49,6 @@ and sends nothing."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -100,13 +101,13 @@ vector named by item, or one value per item in the order of
 
 
 <dt id="arg-n-strata">n_strata<a class="anchor" aria-label="anchor" href="#arg-n-strata"></a></dt>
-<dd><p>How many difficulty strata, when <code>strata</code> is <code>NULL</code>: a
+<dd><p>The number of difficulty strata, when <code>strata</code> is <code>NULL</code>: a
 whole number from 1 to 10, default 3. Fewer are made when the items take
 fewer distinct difficulties.</p></dd>
 
 
 <dt id="arg-n-check">n_check<a class="anchor" aria-label="anchor" href="#arg-n-check"></a></dt>
-<dd><p>How many items every arm got wrong to sample for a hand
+<dd><p>The number of items every arm got wrong to sample for a hand
 check: a whole number, 0 or more, default 10.</p></dd>
 
 
@@ -136,19 +137,19 @@ where both gave an outcome), <code>same_wrong</code> and <code>same_wrong_rate</
 holding its wrong outcome.</p></dd>
 
 <dt><code>all_wrong</code></dt>
-<dd><p>How many items every arm got wrong.</p></dd>
+<dd><p>The number of items every arm got wrong.</p></dd>
 
 <dt><code>strata</code></dt>
 <dd><p>Each item's stratum, named by item.</p></dd>
 
 <dt><code>q3</code></dt>
-<dd><p>Why Yen's Q3 is not given.</p></dd>
+<dd><p>The reason Yen's Q3 is not given.</p></dd>
 
 
 </dl></div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Each arm is reduced to one result per item: an error when it was wrong on
+    <p>The function reduces each arm to one result per item: an error when it was wrong on
 more than half of its scored runs of the item. Items with no label (every
 <code>correct</code> <code>NA</code>) are left out.</p>
 <dl><dt>Phi within difficulty strata</dt>
@@ -156,14 +157,15 @@ more than half of its scored runs of the item. Items with no label (every
 coefficient (the correlation of two 0/1 error indicators over the
 items) within each stratum of item difficulty. Two arms both wrong on
 the hard items are correlated for that reason alone; within a stratum
-of items of like difficulty, what is left is the shared blind spot.
+of items of like difficulty, the correlation that remains measures
+errors the two arms share beyond difficulty.
 Difficulty is the share of all the arms' scored runs on an item that
 were wrong, cut into <code>n_strata</code> groups at its quantiles, unless
 <code>strata</code> gives each item's stratum (as <code><a href="hr_reference.html">hr_reference()</a></code>'s <code>strata</code>
 do). <code>phi_pooled</code> is the mean of the strata's phi weighted by their
 items, over strata where phi is defined (both arms right on some items
 and wrong on others). Because difficulty is read from the same runs,
-the strata are a coarse adjustment, not an independent one.</p></dd>
+the strata give only a coarse adjustment.</p></dd>
 
 <dt>Same wrong answer</dt>
 <dd><p>For each pair, of the items both got wrong
@@ -176,8 +178,7 @@ this rate for models that share a provider or architecture.</p></dd>
 <dt>Hand-check sample</dt>
 <dd><p>Up to <code>n_check</code> items every arm got wrong,
 drawn at random with <code>seed</code>, with each arm's wrong outcome, for a
-person to read. Unanimous errors are where a label can be the thing
-that is wrong.</p></dd>
+person to read. An item every arm got wrong may have a wrong label.</p></dd>
 
 
 </dl><p>Yen's Q3, the residual correlation of a one-parameter item response model

@@ -1,6 +1,6 @@
 # Validate and resolve settings against a schema
 
-Applies each parameter's rule (see
+`hr_validate()` applies each parameter's rule (see
 [`hr_param()`](https://elkronos.github.io/harnessr/reference/hr_param.md))
 to the value given for it, or to its default when none is given, in
 schema order.

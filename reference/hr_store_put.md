@@ -1,9 +1,10 @@
 # Put a run, a benchmark or a record into a store
 
-Writes `x` to the store and returns its uid. Putting the same object
-again writes nothing and returns the same uid. Call it after a run
-returns: a store takes no part in a run, and `hr_store_put()` refuses to
-run inside a module's or step's function (see "The writer guard").
+`hr_store_put()` writes `x` to the store and returns its uid. Putting
+the same object again writes nothing and returns the same uid. Call it
+after a run returns: a store takes no part in a run, and
+`hr_store_put()` refuses to run inside a module's or step's function
+(see "The writer guard").
 
 ## Usage
 
@@ -208,9 +209,9 @@ in
 a step, a reader, segmenter, extractor, cleaner or embedder, or a module
 [`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)
 runs. It looks for a marker those places leave on the call stack, and
-for a registered module's function on the stack. This guards against
-code that couples a run to the records it is scored against by accident.
-It is not a security boundary: work sent to a parallel worker and a
+for a registered module's function on the stack. The guard catches code
+that couples a run, by accident, to the records it is scored against. It
+is not a security boundary: work sent to a parallel worker and a
 callback run later have no marker above them, and nothing in R stops a
 process from opening both directories. To keep the heldout side from a
 run, give the two stores to different users with file permissions, and

@@ -5,14 +5,14 @@ new user turn with the history before it.
 [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
 adds a turn, sends the request through
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-and records the reply. The history is always kept whole; what a request
-sends is a view of it, built anew for each request. By default that view
-is the whole history in order, the same messages you would send by
-building the list by hand, so the request, its cache key and its replay
-key are the same as for that list. With `condense = "mask"`, old turns
-go out as ID stubs; see "Masking old turns" below. With
-`condense = "summary"` or `"mask_then_summary"`, runs of old turns go
-out as summaries a model writes; see "Summarising old turns".
+and records the reply. The history is always kept whole; each request
+sends a view of it, built anew. By default that view is the whole
+history in order, the same messages you would send by building the list
+by hand, so the request, its cache key and its replay key are the same
+as for that list. With `condense = "mask"`, old turns go out as ID
+stubs; see "Masking old turns" below. With `condense = "summary"` or
+`"mask_then_summary"`, runs of old turns go out as summaries a model
+writes; see "Summarising old turns".
 
 ## Usage
 
@@ -256,8 +256,30 @@ Every turn carries a tag that says what a condensing step may do to it:
   [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md).
 
 Each turn also records its origin: `"system"`, `"user"`, `"assistant"`,
-`"tool"` or `"harness"`. The tag says how a turn may be condensed; the
-origin says who wrote it.
+`"tool"` or `"harness"`. The tag sets how a turn may be condensed; the
+origin records who wrote it.
+
+A conversation has one trace and one governor. Every request is an
+ordinary
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+recorded in `trace` under `label`, so the governor's limits and
+reserves, an
+[`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)
+and an
+[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+apply to each turn as to any other call. With `trace = NULL` the
+conversation starts its own, as `hr_trace(governor = governor)`. Given a
+trace with no governor and a `governor`, `hr_conversation()` attaches
+the governor to that trace. A trace that already has a different
+governor is an error.
+
+The conversation is an environment:
+[`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
+and
+[`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md)
+change it in place.
+[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) lists its
+turns, and `$trace` is its trace.
 
 ## Masking old turns
 
@@ -285,8 +307,8 @@ that got a reply (the newest batch: the reply to it, turns added with
 and the user's new turn), the newest `mask_recent` turns, and any turn
 the new user turn names as "turn 7" or in a list such as "turns 3 and
 7". A masked turn the new user turn names is sent whole again from that
-request on. A turn is masked only when its stub is shorter. No model
-takes part in any of this: the numbers you set and the tags decide.
+request on. A turn is masked only when its stub is shorter. Masking
+calls no model: it follows only the numbers you set and the tags.
 
 Masking changes a request only at two points: when the history passes
 the trigger, and when a turn is unmasked. A masked turn stays masked in
@@ -318,10 +340,10 @@ first, each with one summary, until the history is at or under
 `summary_keep` of the budget. With `condense = "mask_then_summary"`,
 masking runs first, under the `mask_` settings, and summaries follow
 only when the history is still over `summary_trigger`. The budget is the
-one masking uses. This is the one mode in which a model decides what a
-request keeps, and it is off by default: a summary is lossy, and in the
-study the package's plan cites, masking old tool output matched
-summaries at a lower cost (Lindenbauer et al. 2025).
+one masking uses. In this mode alone a model decides what a request
+keeps, so it is off by default: a summary loses detail, and Lindenbauer
+et al. (2025) found that masking old tool output matched summaries at a
+lower cost.
 
 A segment is a run of consecutive turns that may be summarised: tagged
 in `summary_tags`, not masked, and not kept by the rules below. A pinned
@@ -340,12 +362,12 @@ pinned turns (the system prompt included), turns tagged outside
 that got a reply, the newest `summary_recent` turns, and any turn the
 new user turn names as "turn 7". With the default
 `summary_tags = "refetchable"` only content you could supply again is
-summarised. Add `"verbatim"` to fold the model's replies too, which is
-how to get the compaction Claude Code applies to a long chat: replies
-lose their exact wording, and a figure or quote the summariser leaves
-out is gone from every later request until you drop the summary.
+summarised. Add `"verbatim"` to fold the model's replies too, as Claude
+Code compacts a long chat: replies lose their exact wording, and a
+figure or quote the summariser leaves out is gone from every later
+request until you drop the summary.
 
-The summariser is chosen apart from the conversation: `summary_client`
+You choose the summariser apart from the conversation: `summary_client`
 (any client: another provider, an
 [`hr_backend_client()`](https://elkronos.github.io/harnessr/reference/hr_backend_client.md),
 an agent) and `summary_model` (a model id on that client, or on the
@@ -416,9 +438,9 @@ asks the model for deltas after each reply, one more request per turn.
 
 Each request carries the active items and open questions as one user
 message just before the new user turn, headed "Decisions ledger:", with
-each item's id, text, turns, reason and rejected option. Superseded and
-dropped items are left out of it, not annotated. A ledger with no active
-item and no open question sends nothing. The ledger is not a turn: the
+each item's id, text, turns, reason and rejected option. The block
+leaves out superseded and dropped items. A ledger with no active item
+and no open question sends nothing. The ledger is not a turn: the
 history never stores it, and a request leaves out the copy the previous
 request carried. A provider's prompt cache therefore matches only up to
 where the previous request put the ledger, so the previous user turn,
@@ -443,27 +465,6 @@ the budget, and a restart made this way counts only once the request
 gets a reply. The stored history never changes, and each restart is a
 `"conversation.restart"` step in the trace. See
 [`hr_restart()`](https://elkronos.github.io/harnessr/reference/hr_restart.md).
-
-A conversation has one trace and one governor. Every request is an
-ordinary
-[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-recorded in `trace` under `label`, so the governor's limits and
-reserves, an
-[`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)
-and an
-[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
-apply to each turn as to any other call. With `trace = NULL` the
-conversation starts its own, as `hr_trace(governor = governor)`. Given a
-trace with no governor and a `governor`, the governor is attached to
-that trace. A trace that already has a different governor is an error.
-
-The conversation is an environment:
-[`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
-and
-[`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md)
-change it in place.
-[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) lists its
-turns, and `$trace` is its trace.
 
 ## See also
 

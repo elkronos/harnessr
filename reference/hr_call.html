@@ -19,15 +19,18 @@
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -40,8 +43,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -103,18 +104,18 @@ which is wrapped as one user message. <code>role</code> may be <code>"system"</c
 
 <dt id="arg-max-output">max_output<a class="anchor" aria-label="anchor" href="#arg-max-output"></a></dt>
 <dd><p>Maximum completion tokens. Clamped to the model's limit
-and to what the context window actually leaves after the prompt. A value
+and to what the context window leaves after the prompt. A value
 that is not a single number (<code>NA</code>, text) warns and uses the model's limit,
 as <code>NULL</code> does. For a reasoning model (see <code><a href="hr_model_info.html">hr_model_info()</a></code>) the cap an
 API request carries also bounds the model's hidden reasoning, so a small
 cap is sent as at least 2048 tokens (within the model's limit and the
 context window); otherwise the reasoning can use all of it and the reply
-come back empty. The reply is then no longer held to the smaller cap by the
-API, and the extra tokens are billed if the model uses them.</p></dd>
+come back empty. The API then no longer holds the reply to the smaller
+cap, and the provider bills the extra tokens if the model uses them.</p></dd>
 
 
 <dt id="arg-temperature">temperature<a class="anchor" aria-label="anchor" href="#arg-temperature"></a></dt>
-<dd><p>Sampling temperature; dropped automatically for reasoning
+<dd><p>Sampling temperature. <code>hr_call()</code> drops it for reasoning
 models that reject it.</p></dd>
 
 
@@ -147,7 +148,7 @@ an <code><a href="hr_mock_client.html">hr_mock_client()</a></code> or <code><a h
 <code>params$effort</code>. Must be named in full, since it follows <code>...</code>. It may
 also be an <code><a href="hr_effort_escalate.html">hr_effort_escalate()</a></code> policy, which sends the call at its
 base effort, or raised when a trigger fired in the stage before this
-call's; the trace carries the policy's state, so give one.</p></dd>
+call's; the trace carries the policy's state, so pass <code>trace</code> as well.</p></dd>
 
 
 <dt id="arg-draw-index">draw_index<a class="anchor" aria-label="anchor" href="#arg-draw-index"></a></dt>
@@ -167,9 +168,9 @@ Must be named in full, since it follows <code>...</code>.</p></dd>
 answer after rounds of reading, which may spend the calls and dollars a
 governor holds back with <code>reserve_calls</code> and <code>reserve_usd</code> (see
 <code><a href="hr_governor.html">hr_governor()</a></code>). <code>FALSE</code> (the default) for any other request, which is
-refused once it would reach into them. It changes nothing else: not the
-request, the trace, or a cache or replay key. Must be named in full,
-since it follows <code>...</code>.</p></dd>
+refused once it would reach into them. The request, the trace and the
+cache and replay keys stay as they are. Must be named in full, since it
+follows <code>...</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -188,11 +189,11 @@ reply is not written to an <code><a href="hr_cache.html">hr_cache()</a></code>.
 said about its reply (<code>NA</code> where it said nothing; <code>$model</code> stays the model
 asked for), and <code>$attempts</code> is how many requests were sent for it,
 retries included, 0 for a reply from a cache or a recording.
-A request that would pass one of the run's limits (see <code><a href="hr_governor.html">hr_governor()</a></code>)
-is not sent: it comes back with <code>ok = FALSE</code>, <code>$refused = TRUE</code>, an
-<code>$error</code> naming the limit and the condition in <code>$refusal</code>, after a
-condition of class <code>hr_budget_refused</code> is signalled. It is not recorded
-as a step of the trace.</p>
+<code>hr_call()</code> does not send a request that would pass one of the run's
+limits (see <code><a href="hr_governor.html">hr_governor()</a></code>). It signals a condition of class
+<code>hr_budget_refused</code> and returns <code>ok = FALSE</code>, <code>$refused = TRUE</code>, an
+<code>$error</code> naming the limit and the condition in <code>$refusal</code>. The trace
+gets no step for it.</p>
 <p>A request the provider refuses because its prompt is longer than the
 model's context window (a 400 or 413 whose error body says so in one of
 the phrasings providers use, such as <code>context_length_exceeded</code>, "maximum
@@ -202,9 +203,9 @@ with the same error text and <code>$error_class = "hr_context_overflow"</code>, 
 <code>context_window</code>, the window registered for the model, and the HTTP
 <code>status</code>. The trace step
 records the same in its <code>overflow</code> field, and a condition of class
-<code>hr_context_overflow</code> is signalled. A refusal that reaches <code>hr_call()</code> as
-an error raised through <code><a href="hr_ellmer_client.html">hr_ellmer_client()</a></code> or <code><a href="hr_backend_client.html">hr_backend_client()</a></code> is
-named the same way when its message carries httr2's "HTTP 400" or "HTTP
+<code>hr_context_overflow</code> is signalled. <code>hr_call()</code> names a refusal the same
+way when it arrives as an error from <code><a href="hr_ellmer_client.html">hr_ellmer_client()</a></code> or
+<code><a href="hr_backend_client.html">hr_backend_client()</a></code> whose message carries httr2's "HTTP 400" or "HTTP
 413" and one of those phrasings. A 400 with any other body is left as
 it was. <code>hr_options(on_overflow =)</code> can retry such a request once with a
 smaller prompt your own function makes; see <code><a href="hr_options.html">hr_options()</a></code>. A replay

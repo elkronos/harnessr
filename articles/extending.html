@@ -33,15 +33,18 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><hr class="dropdown-divider"></li>
+<li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -54,8 +57,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -90,19 +91,11 @@
 <p>Each axis of harnessr is a registry: extractors and cleaners for
 ingest, segmenters, readers, embedders, and models. You can list each
 registry, swap one entry for another, and add your own.</p>
-<p>harnessr treats your addition exactly as it treats a built-in. Your
-module gets the same token caps, provenance and reporting, and it runs
-under the same call and spending limits. You can name it in a recipe,
-put it in an <code>ensemble</code>, and compare it against a built-in
-with <code><a href="../reference/gr_compare.html">gr_compare()</a></code>.</p>
-<p>This guide covers four tasks:</p>
-<ul>
-<li>registering each kind of module;</li>
-<li>declaring the calls and the cost of a module that calls the
-model;</li>
-<li>stating the parameters of a spec;</li>
-<li>checking your module against the contract the built-ins follow.</li>
-</ul>
+<p>harnessr treats your addition as it treats a built-in. Your module
+gets the same token caps, provenance and reporting, and it runs under
+the same call and spending limits. You can name it in a recipe, put it
+in an <code>ensemble</code>, and compare it against a built-in with
+<code><a href="../reference/gr_compare.html">gr_compare()</a></code>.</p>
 <p>A module that calls the model builds on the core. It sends each
 request with <code><a href="../reference/hr_call.html">hr_call()</a></code> and records it in the run’s trace
 (“The trace” in <code><a href="../articles/core.html">vignette("core")</a></code>), the run’s limits can
@@ -135,8 +128,8 @@ offline too.</p>
 <p>An extractor turns a file into text blocks. It is a function of
 <code>(path, opts)</code> that returns a data frame with a
 <code>text</code> column, and optionally <code>page</code>,
-<code>section</code> and <code>kind</code>. When you register it with
-<code><a href="../reference/gr_register_extractor.html">gr_register_extractor()</a></code>, you name the file extensions it
+<code>section</code> and <code>kind</code>.
+<code><a href="../reference/gr_register_extractor.html">gr_register_extractor()</a></code> takes the file extensions it
 claims.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_register_extractor.html">gr_register_extractor</a></span><span class="op">(</span><span class="st">"tsv"</span>, <span class="st">"tsv"</span>, description <span class="op">=</span> <span class="st">"TSV, one block per row"</span>,</span>
@@ -222,9 +215,9 @@ the segmenter spends:</p>
 or <code>"llm"</code>, so a UI can warn before anything is spent.</li>
 <li>
 <code>needs_client = TRUE</code> marks a segmenter that cannot work
-without a client. When there is no client, <code><a href="../reference/gr_segment.html">gr_segment()</a></code>
-warns with class <code>gr_segment_fallback</code>. Your segmenter should
-then record what it fell back to in its <code>method</code>
+without a client. Without a client, <code><a href="../reference/gr_segment.html">gr_segment()</a></code> warns with
+class <code>gr_segment_fallback</code>. Your segmenter should then
+record what it fell back to in its <code>method</code>
 (<code>"mine-&gt;paragraph"</code>), so the downgrade shows in
 <code><a href="../reference/gr_chunk_stats.html">gr_chunk_stats()</a></code>.</li>
 <li>
@@ -263,7 +256,7 @@ answers from the longest chunk only:</p>
 <p>Inside the function, <code>chunks$chunks</code> is the data frame of
 chunks (<code>chunk_id</code>, <code>text</code>, <code>tokens</code>,
 <code>chars</code>, <code>page</code>, <code>section</code>,
-<code>block_id</code>). When you write the function:</p>
+<code>block_id</code>). Your function must follow four rules:</p>
 <ul>
 <li>Send every request through <code><a href="../reference/hr_call.html">hr_call()</a></code> with the client
 you were given, never one you construct, and pass it the

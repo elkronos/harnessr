@@ -1,13 +1,14 @@
 # Change a conversation's decisions ledger
 
-These functions are how you write the decisions ledger of a conversation
-started with `hr_conversation(ledger = TRUE)`. Each change is one delta:
-`hr_ledger_add()` adds an item, `hr_ledger_edit()` changes one, and
-`hr_ledger_supersede()` replaces one with a new item and marks the old
-one `"superseded"`. Nothing is deleted. Every item cites the turns it
-rests on, by id. Each change is recorded in `hr_ledger(conv, "deltas")`
-and as a `"conversation.ledger"` step in the trace, and the next request
-carries the ledger as it then stands. See "Decisions ledger" in
+You write the decisions ledger of a conversation started with
+`hr_conversation(ledger = TRUE)` with these functions. Each change is
+one delta: `hr_ledger_add()` adds an item, `hr_ledger_edit()` changes
+one, and `hr_ledger_supersede()` replaces one with a new item and marks
+the old one `"superseded"`. Nothing is deleted. Every item cites the
+turns it rests on, by id. Each change is recorded in
+`hr_ledger(conv, "deltas")` and as a `"conversation.ledger"` step in the
+trace, and the next request carries the ledger as it then stands. See
+"Decisions ledger" in
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md).
 
 ## Usage

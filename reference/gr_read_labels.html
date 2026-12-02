@@ -10,9 +10,9 @@ beside a pairwise judge's verdicts and validated with
 hr_judge_validate(positive = &quot;A&quot;), where a tie counts as negative. A calibration sheet written
 with blind = FALSE gives a graded set hr_calibrate_signal() takes,
 with or without items: without them, the sheet's model_score column
-is read back as the number score. A blind one gives reference answers,
-and the model's answers must be scored against them to make the correct
-column it needs."><meta property="og:description" content="Reads one or more sheets written by gr_label_sheet(), checks every
+is read back as the number score. A blind one gives reference answers;
+score the model's answers against them to make the correct column it
+needs."><meta property="og:description" content="Reads one or more sheets written by gr_label_sheet(), checks every
 value and id, and returns the labels in the form the package's
 comparisons take: a screening reference for gr_calibrate(), a table for
 gr_extract_agreement(), calibration labels, or labels to compare a
@@ -23,9 +23,9 @@ beside a pairwise judge's verdicts and validated with
 hr_judge_validate(positive = &quot;A&quot;), where a tie counts as negative. A calibration sheet written
 with blind = FALSE gives a graded set hr_calibrate_signal() takes,
 with or without items: without them, the sheet's model_score column
-is read back as the number score. A blind one gives reference answers,
-and the model's answers must be scored against them to make the correct
-column it needs."></head><body>
+is read back as the number score. A blind one gives reference answers;
+score the model's answers against them to make the correct column it
+needs."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -45,15 +45,18 @@ column it needs."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -66,8 +69,6 @@ column it needs."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -98,9 +99,9 @@ beside a pairwise judge's verdicts and validated with
 <code>hr_judge_validate(positive = "A")</code>, where a tie counts as negative. A calibration sheet written
 with <code>blind = FALSE</code> gives a graded set <code><a href="hr_calibrate_signal.html">hr_calibrate_signal()</a></code> takes,
 with or without <code>items</code>: without them, the sheet's <code>model_score</code> column
-is read back as the number <code>score</code>. A blind one gives reference answers,
-and the model's answers must be scored against them to make the <code>correct</code>
-column it needs.</p>
+is read back as the number <code>score</code>. A blind one gives reference answers;
+score the model's answers against them to make the <code>correct</code> column it
+needs.</p>
     </div>
 
     <div class="section level2">
@@ -251,7 +252,7 @@ is returned with its decisions <code>NA</code>, and counted.</p>
 <span class="r-in"><span>                              <span class="st">"When did the trial start?"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"qa-read.csv"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="gr_label_sheet.html">gr_label_sheet</a></span><span class="op">(</span><span class="st">"qa"</span>, <span class="va">qa</span>, path <span class="op">=</span> <span class="va">path</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Wrote 3 item(s) to '/tmp/RtmpynmHdR/qa-read.csv', with instructions in '/tmp/RtmpynmHdR/qa-read_instructions.txt'. Read the filled sheet back with gr_read_labels().</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Wrote 3 item(s) to '/tmp/RtmpOU1MqJ/qa-read.csv', with instructions in '/tmp/RtmpOU1MqJ/qa-read_instructions.txt'. Read the filled sheet back with gr_read_labels().</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A person fills it in; here the filling is simulated.</span></span></span>
 <span class="r-in"><span><span class="va">sheet</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="va">path</span>, fileEncoding <span class="op">=</span> <span class="st">"UTF-8-BOM"</span><span class="op">)</span></span></span>

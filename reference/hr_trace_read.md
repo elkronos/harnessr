@@ -1,6 +1,6 @@
 # Read a saved trace
 
-Reads a trace written by
+`hr_trace_read()` reads a trace written by
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
 (or the JSON
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
@@ -42,8 +42,8 @@ trace format exists yet.
 
 ## Details
 
-The trace read back is a record of a run that has ended, so nothing can
-be added to it:
+The trace read back is a record of a run that has ended, so you cannot
+add to it:
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
 [`hr_embed()`](https://elkronos.github.io/harnessr/reference/hr_embed.md),
@@ -59,10 +59,10 @@ Record new requests on a trace from
 can save it again, to mask a copy for example; the copy keeps the run's
 `run_id`.
 
-Only JSON is read. A `gr_trace` saved with
-[`saveRDS()`](https://rdrr.io/r/base/readRDS.html) is not: reading an
-`.rds` file safely needs a reader that rebuilds the trace from plain
-fields, which a later version will add. Until 1.0.0,
+`hr_trace_read()` reads JSON only, not a `gr_trace` saved with
+[`saveRDS()`](https://rdrr.io/r/base/readRDS.html): reading an `.rds`
+file safely needs a reader that rebuilds the trace from plain fields,
+which a later version will add. Until 1.0.0,
 [`print()`](https://rdrr.io/r/base/print.html) and
 [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) keep
 working on such a trace once you have loaded it with
@@ -169,7 +169,7 @@ hr_trace_summary(back)[, c("calls", "tokens_in", "tokens_out")]
 #>   calls tokens_in tokens_out
 #> 1     1         7         13
 back$source
-#> [1] "file1b51504d367e.json"
+#> [1] "file1c07e1645b8.json"
 
 # A record: nothing more can be recorded on it.
 tryCatch(hr_call(cl, "And costs?", trace = back),

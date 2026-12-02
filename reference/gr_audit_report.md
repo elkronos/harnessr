@@ -3,8 +3,8 @@
 One self-contained HTML file holding everything a reader needs to check
 the work without running it: the protocol that was fixed in advance,
 what happened to every document, every extracted value with the sentence
-and page it came from, whether that sentence is really there, what was
-written and which rows each claim rests on, and what the run cost.
+and page it came from, whether that sentence is in the document, what
+was written and which rows each claim rests on, and what the run cost.
 
 ## Usage
 
@@ -47,12 +47,12 @@ gr_audit_report(
   carry its pieces: the criteria as *written* are what a reader checks
   the decisions against. The report compares it with what each stage
   recorded using (the screening's question and criteria, the
-  extraction's schema, the write-up's question and outline). Where they
-  differ, as they do for a protocol edited after the run, it says so at
-  the top of the protocol section and shows what each stage actually
-  used, rather than presenting the edited criteria as the ones fixed in
-  advance. Where no stage recorded anything to compare it with, it says
-  that too.
+  extraction's schema, the write-up's question and outline). If they
+  differ, as they do for a protocol edited after the run, the report
+  says so at the top of the protocol section and shows what each stage
+  used, so edited criteria do not appear as the ones fixed in advance.
+  If no stage recorded anything to compare it with, the report says that
+  too.
 
 - title:
 
@@ -62,9 +62,9 @@ gr_audit_report(
 
   A
   [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md)
-  result, or `NULL` to take the one the synthesis carries. It adds the
-  link the rest of the report cannot make: the claim a sentence is
-  making, back to the studies meant to support it.
+  result, or `NULL` to take the one the synthesis carries. It links the
+  claim each sentence makes back to the studies meant to support it. No
+  other section of the report makes that link.
 
 - records:
 
@@ -72,8 +72,8 @@ gr_audit_report(
   [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md).
   Adds the search itself to the report (which sources, with what query,
   on what date) and starts the flow counts at identification. Without
-  one the report says so, because a missing search is a defect in the
-  review rather than in the report.
+  one the report states that no search was recorded, because a review
+  has to report its search.
 
 - calibration:
 
@@ -81,8 +81,8 @@ gr_audit_report(
   [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
   result, to add a section saying how good the screening is:
   sensitivity, specificity, kappa, and how many eligible studies the
-  screener threw away. Without it the report says what the run did and
-  nothing about whether it did it well.
+  screener threw away. Without it the report describes the run but not
+  how well the screener performed.
 
 - answer:
 
@@ -109,7 +109,8 @@ gr_audit_report(
   [`gr_search_recall()`](https://elkronos.github.io/harnessr/reference/gr_search_recall.md)
   result, to add how many of a set of papers already known to be
   relevant the search found, as relative recall with its interval, and
-  which seeds it missed. Last, so every existing call keeps its meaning.
+  which seeds it missed. It is the last argument, so calls that pass
+  arguments by position keep working.
 
 ## Value
 
@@ -117,39 +118,39 @@ gr_audit_report(
 
 ## Details
 
-Pass whichever stages you ran. Nothing is required, and anything omitted
-is simply absent from the report.
+Pass the stages you ran. Every argument is optional, and the report
+leaves out what you omit.
 
-## What the report is for
+## Readers of the report
 
-Not for the person who ran it, who can index into `$evidence`. For the
-reviewer, co-author or regulator who did not, and whose question is "how
-do you know?" The chain it lays out is: a claim cites a study, the study
-is a row, the row's values each cite a sentence, and each sentence was
-checked against the page it was attributed to.
+The report is for a reviewer, co-author or regulator who did not run the
+work and asks how you know each value. You ran it, so you can index into
+`$evidence` yourself. The report lays out this chain: a claim cites a
+study, the study is a row, the row's values each cite a sentence, and
+each sentence was checked against the page it was attributed to.
 
-## What it does not tell you
+## Limits of verification
 
-Verification means a quoted sentence really occurs in the chunk it was
-credited to. It does not mean the sentence supports the value extracted
-from it, and it does not mean the value is right. A verified quote and a
-wrong reading of it look identical here; what the check rules out is the
-quote having been invented. The report says so, in the report, because a
-column a reader over-reads is worse than no column.
+Verification means a quoted sentence occurs in the chunk it was credited
+to. It does not show that the sentence supports the value extracted from
+it, or that the value is right. A verified quote and a wrong reading of
+it look identical here; the check rules out only an invented quote. The
+report states this limit beside the column, so a reader does not take
+"verified" to mean "correct".
 
 A page is given to a span found on one page of the document. A span
 found on several pages, or not found at all, keeps the page of the chunk
 it was credited to, so an unverified quote shown with a page was not
 found on it.
 
-## It does not flatter the run
+## Failures come first
 
-Unverified quotes, documents that could not be read, screening calls the
-model declined to make, fields nothing supported and citations pointing
-at rows that do not exist are all counted near the top. An audit that
-showed only what worked would look like diligence and be the opposite.
+The report counts unverified quotes, documents that could not be read,
+screening calls the model declined to make, fields nothing supported and
+citations pointing at rows that do not exist near the top, before the
+results.
 
-## When each stage ran
+## Stage times and versions
 
 Under the title, the report gives the time it was written and the
 harnessr version that wrote it, and then, for each stage passed, when
@@ -159,7 +160,7 @@ them how long after the run the report was written. Only the version is
 checked: a stage whose version differs from the report's is flagged. A
 stage saved without that record says "not recorded".
 
-## What each check looks at
+## The checks behind "verified"
 
 "What this report does not establish" says what each check behind a
 "verified" or a count of failures looks at: the quote check (the quoted
@@ -171,7 +172,7 @@ confirms a value or a sentence is right.
 
 ## Files and their records
 
-When the screening, the extraction or a `gr_corpus` was read from a
+If the screening, the extraction or a `gr_corpus` was read from a
 [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md),
 a section says how many files name their record's title or DOI in their
 opening text and lists those that do not (the `identity` column of
@@ -190,9 +191,10 @@ chunk number:
   it and flagged.
 
 - A chunk a reader sent whole (`stuff`, `retrieve`, `rerank`) is shown
-  with the numbers from the answer highlighted where they occur. That
-  shows where to look, not that the chunk supports the answer. A chunk
-  the answer cites as `[chunk n]` is marked as cited.
+  with the numbers from the answer highlighted where they occur. The
+  highlights show where to look; they do not show that the chunk
+  supports the answer. A chunk the answer cites as `[chunk n]` is marked
+  as cited.
 
 - `map_reduce` answers each chunk and then combines the answers. Its
   answer from each chunk is shown as such: the model's words, not the
@@ -205,20 +207,20 @@ shown as "\[...\]". Last comes one row per request, from
 [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) on the
 answer's trace (see
 [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)),
-without the prompts and replies. Where the answer records which steps of
-a trace shared with other runs are its own, the requests, the rows and
-the cost are those steps only.
+without the prompts and replies. If the answer records which steps of a
+trace shared with other runs are its own, the report limits the
+requests, the rows and the cost to those steps.
 
 A `gr_corpus` gives one row per document, then each document's answer
 and passages. Answers are there only if the run kept them
 (`keep_answers`).
 
-"Not partial" is said only when the reader did not mark the answer
-partial and no request on its trace failed. A failed request is flagged
-even when the reader did not count it; a trace shared with other runs
-flags their failures too, because an error cannot always be put in one
-run. An answer that is "not found" because the request that would have
-given it failed is shown as no answer, not as a finding about the
+The report says "not partial" only when the reader did not mark the
+answer partial and no request on its trace failed. A failed request is
+flagged even when the reader did not count it; a trace shared with other
+runs flags their failures too, because an error cannot always be put in
+one run. An answer that is "not found" because the request that would
+have given it failed is shown as no answer, not as a finding about the
 document.
 
 ## Web addresses
@@ -234,12 +236,12 @@ objects themselves hold.
 ## Claims and the write-up
 
 The claims table has a `section` column only when the synthesis recorded
-which section each claim was given to. When a revision pass
-(`coherence`) was kept, "What was written" shows the published text and
-the studies each of its headings cites, then the sections as first
-drafted, with their checks, under "Draft before revision", and the
-passes that ran, with the words of prose each was given and gave back.
-When the outline was one of several
+which section each claim was given to. If a revision pass (`coherence`)
+was kept, "What was written" shows the published text and the studies
+each of its headings cites, then the sections as first drafted, with
+their checks, under "Draft before revision", and the passes that ran,
+with the words of prose each was given and gave back. If the outline was
+one of several
 [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md)
 compared and chosen with
 [`gr_outline_pick()`](https://elkronos.github.io/harnessr/reference/gr_outline_pick.md),
@@ -248,7 +250,7 @@ claims lies from the first proposal's. The cost table includes the calls
 [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md)
 made and, when the write-up's outline came from it, those
 [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md)
-made. When any request was sent with a reasoning effort (`effort` in
+made. If any request was sent with a reasoning effort (`effort` in
 [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)),
 the cost table says which efforts each stage's requests carried, and the
 table of requests has an `effort` column.
@@ -272,14 +274,14 @@ cl <- hr_mock_client(function(messages, params) {
 })
 f <- tempfile(fileext = ".txt"); writeLines("We ran a randomised trial.", f)
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1b517c58f959.txt
-#> Extracting 'file1b517c58f959.txt' with the 'txt' extractor.
+#> [1/1] file1c076d9a46a7.txt
+#> Extracting 'file1c076d9a46a7.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~10 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).
 
 out <- gr_audit_report(tempfile(fileext = ".html"), extraction = x, open = FALSE)
-#> Audit report written to /tmp/RtmpynmHdR/file1b51aa3f7aa.html
+#> Audit report written to /tmp/RtmpOU1MqJ/file1c075f1961a6.html
 file.exists(out)
 #> [1] TRUE
 
@@ -290,5 +292,5 @@ ans <- answer_document(gr_example(), "What was revenue?", "fast", client = cl2)
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
 page <- gr_audit_report(tempfile(fileext = ".html"), answer = ans, open = FALSE)
-#> Audit report written to /tmp/RtmpynmHdR/file1b5140f9788e.html
+#> Audit report written to /tmp/RtmpOU1MqJ/file1c0777c0a1eb.html
 ```

@@ -44,7 +44,7 @@ hr_ppi(
 
 - tune:
 
-  Whether to tune lambda (PPI++). `FALSE` fixes it at 1.
+  `TRUE` to tune lambda (PPI++). `FALSE` fixes it at 1.
 
 ## Value
 
@@ -72,10 +72,10 @@ clipped to `[0, 1]`. lambda = 0 is the mean of the labelled units alone
 and lambda = 1 the untuned estimator, so tuning never does worse than
 either in large samples: poor predictions get little weight.
 
-When `pi` is given and varies, the labelled units were drawn with
-unequal probabilities from the whole set (U and L together, N + n
-units), and the rectifier is inverse-probability weighted as in
-design-based supervised learning (Egami et al. 2023). Each unit gets the
+If `pi` is given and varies, the labelled units were drawn with unequal
+probabilities from the whole set (U and L together, N + n units), and
+the rectifier is inverse-probability weighted as in design-based
+supervised learning (Egami et al. 2023). Each unit gets the
 pseudo-outcome
 
     ytilde_i = lambda * yhat_i + R_i * (y_i - lambda * yhat_i) / pi_i

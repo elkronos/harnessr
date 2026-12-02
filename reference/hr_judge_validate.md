@@ -65,8 +65,8 @@ print(x, ...)
 
   `config_hash`
 
-  :   Optional. When given, every row must carry the configuration's
-      hash: labels on another configuration's outputs are refused.
+  :   Optional. If given, every row must carry the configuration's hash:
+      labels on another configuration's outputs are refused.
 
   Columns are matched by their exact names, and other columns are
   ignored: a column named `consistently_long` is not read as
@@ -131,7 +131,7 @@ print(x, ...)
   as `registration_sha256`, so
   [`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
   can tell whether it is given the registration the record was made
-  under. When `labels` carries the import time of its scores, as
+  under. If `labels` carries the import time of its scores, as
   [`hr_scores_judge_labels()`](https://elkronos.github.io/harnessr/reference/hr_scores_judge_labels.md)
   gives it, the record keeps it too, as `labels_imported_utc`, so
   admission can tell whether the registration came first. Without
@@ -234,9 +234,8 @@ and `config$pass_levels` name the positive levels, and the print says
 the scale was collapsed. Agreement on the full ordinal scale is not
 measured.
 
-Whether the agreement is good enough for a given use is a decision to
-register before labelling with
-[`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md),
+Register the agreement a given use needs before labelling, with
+[`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md):
 for example lower bounds on sensitivity and specificity and a
 swap-inconsistency rate of at most 10%. This function measures;
 [`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
@@ -247,7 +246,7 @@ admitted.
 
 `labels_sha256` is the SHA-256 of the label table as canonical JSON (see
 "Files harnessr writes" in
-[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)):
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)):
 one object holding each of the columns `judge`, `human`, `consistent`,
 `outcome` and `config_hash` that `labels` has, each as an array of its
 values in row order, rows without a human label included. Other columns
@@ -290,8 +289,8 @@ judge's kappa are on one binary scale. The two kappas still use
 different labels and items: the judge's `kappa` is against the `human`
 column over every labelled item, often a consensus or adjudicated label,
 and the human kappa is one rater against the other on the
-double-labelled items. Agreement with a cleaned consensus label tends to
-run higher than agreement between two people.
+double-labelled items. Agreement with a cleaned consensus label is
+usually higher than agreement between two people.
 
 - When one fixed pair of raters scored every double-labelled item, the
   record gains `human_kappa`, Cohen's kappa between the two with a
@@ -366,7 +365,7 @@ judge[c(5, 70)] <- NA   # two items unresolved
 v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200)
 v
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 e308abd1a369
+#>   origin: session, record_sha256 d00e2bda0869
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]

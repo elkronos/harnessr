@@ -33,15 +33,18 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><hr class="dropdown-divider"></li>
+<li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -54,8 +57,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -93,12 +94,12 @@ which size every prompt, and the prices you set, which turn the tokens a
 request used into dollars and let <code>max_cost_usd</code> hold. The
 tokens come from a token counter, the same one that measures a prompt
 before it goes out.</p>
-<p>The sections below show what the registry knows about a model and how
-sure it is, how to add a model and set the prices you pay, what a cost
-estimate says and when it is <code>NA</code>, and how harnessr counts
-tokens. Every example runs offline with no API key. The prices in it are
-illustrative: use your provider’s current prices, in US dollars per
-million tokens.</p>
+<p>You can read what the registry knows about a model and how sure it
+is, add a model, set the prices you pay, read a cost estimate and see
+when it is <code>NA</code>, and change how harnessr counts tokens. Every
+example runs offline with no API key. The prices in it are illustrative:
+use your provider’s current prices, in US dollars per million
+tokens.</p>
 <div class="section level2">
 <h2 id="setting-up">Setting up<a class="anchor" aria-label="anchor" href="#setting-up"></a>
 </h2>
@@ -111,7 +112,7 @@ last chunk of this guide puts them back with
 session and changes nothing on disk.</p>
 </div>
 <div class="section level2">
-<h2 id="what-harnessr-knows-about-a-model">What harnessr knows about a model<a class="anchor" aria-label="anchor" href="#what-harnessr-knows-about-a-model"></a>
+<h2 id="what-harnessr-knows-about-a-model">The registry’s entry for a model<a class="anchor" aria-label="anchor" href="#what-harnessr-knows-about-a-model"></a>
 </h2>
 <p><code><a href="../reference/hr_models.html">hr_models()</a></code> lists the registry, one row per model, chat
 models first:</p>
@@ -312,9 +313,9 @@ through the same lookup, so an unknown id warns here too.</p>
 <div class="section level2">
 <h2 id="adding-a-model-or-changing-one">Adding a model or changing one<a class="anchor" aria-label="anchor" href="#adding-a-model-or-changing-one"></a>
 </h2>
-<p><code><a href="../reference/hr_register_model.html">hr_register_model()</a></code> adds an entry or changes one. It
-does not check the figures with the provider: what you give is what
-harnessr uses.</p>
+<p><code><a href="../reference/hr_register_model.html">hr_register_model()</a></code> adds an entry or changes one.
+harnessr uses the figures you give as they stand and does not check them
+with the provider.</p>
 <div class="section level3">
 <h3 id="a-model-harnessr-does-not-know">A model harnessr does not know<a class="anchor" aria-label="anchor" href="#a-model-harnessr-does-not-know"></a>
 </h3>
@@ -378,14 +379,15 @@ its target named:</p>
 <h2 id="models-prices">Prices<a class="anchor" aria-label="anchor" href="#models-prices"></a>
 </h2>
 <div class="section level3">
-<h3 id="why-harnessr-ships-none">Why harnessr ships none<a class="anchor" aria-label="anchor" href="#why-harnessr-ships-none"></a>
+<h3 id="why-harnessr-ships-none">No shipped prices<a class="anchor" aria-label="anchor" href="#why-harnessr-ships-none"></a>
 </h3>
 <p>Providers change prices more often than harnessr is released. A price
 list in the package would be wrong for most of its life, and a wrong
 price moves the point where <code>max_cost_usd</code> stops a run. A
-missing price shows: the cost comes out <code>NA</code>. A wrong one
-gives a figure that looks right. So harnessr ships limits, which change
-rarely, and you set the prices you pay.</p>
+missing price makes the cost <code>NA</code>, which you notice. A wrong
+price gives a figure that looks right, which you do not. harnessr
+therefore ships limits, which change rarely, and you set the prices you
+pay.</p>
 </div>
 <div class="section level3">
 <h3 id="setting-one-models-prices">Setting one model’s prices<a class="anchor" aria-label="anchor" href="#setting-one-models-prices"></a>
@@ -418,9 +420,9 @@ other input, which never undercounts.</li>
 <li>A local model costs nothing: give it <code>input_usd = 0</code> and
 <code>output_usd = 0</code>. Its cost is then 0, not <code>NA</code>,
 and the spending limit counts it at zero with no warning.</li>
-<li>When you change a priced entry, a price you leave out keeps its
-value. If the change sets only some of the prices, the entry keeps the
-older month, because the prices you left out are as old as before.</li>
+<li>If you change a priced entry, a price you leave out keeps its value.
+If the change sets only some of the prices, the entry keeps the older
+month, because the prices you left out are as old as before.</li>
 </ul>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"gpt-4.1-mini"</span>, input_usd <span class="op">=</span> <span class="fl">0.40</span><span class="op">)</span>, error <span class="op">=</span> <span class="va">conditionMessage</span><span class="op">)</span></span>
@@ -539,7 +541,7 @@ was:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id,input_usd,output_usd"</span>, <span class="st">"gpt-4.1,2,8"</span>, <span class="st">"gpt-4.1-mini,two,1.6"</span><span class="op">)</span>, <span class="va">bad</span><span class="op">)</span></span>
 <span><span class="va">err</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_load_models.html">hr_load_models</a></span><span class="op">(</span><span class="va">bad</span><span class="op">)</span>, hr_bad_models_file <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="va">e</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">err</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "Models file '/tmp/RtmpsS0nqv/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."</span></span>
+<span><span class="co">#&gt; [1] "Models file '/tmp/RtmpqtB6cE/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>row <span class="op">=</span> <span class="va">err</span><span class="op">$</span><span class="va">row</span>, column <span class="op">=</span> <span class="va">err</span><span class="op">$</span><span class="va">column</span><span class="op">)</span></span>
 <span><span class="co">#&gt;         row      column </span></span>
 <span><span class="co">#&gt;         "2" "input_usd"</span></span>
@@ -557,16 +559,16 @@ session.</p>
 <h3 id="keeping-your-prices-current">Keeping your prices current<a class="anchor" aria-label="anchor" href="#keeping-your-prices-current"></a>
 </h3>
 <p>A registration lasts for the R session. One file of prices per
-project sets the same prices in every session, keeps every script on the
-same figures and puts a date on each:</p>
+project keeps every session and script on the same prices and puts a
+date on each:</p>
 <ol style="list-style-type: decimal">
 <li>Keep <code>prices.csv</code> beside your scripts, under version
 control, with an <code>as_of</code> column holding the month you checked
 each row.</li>
 <li>Load it at the top of each script, or in the project’s
 <code>.Rprofile</code>, before anything reports a cost.</li>
-<li>When your provider changes a price, or the stale warning (below)
-appears, look up the current prices, change the row and its
+<li>After your provider changes a price, or once the stale warning
+(below) appears, look up the current prices, change the row and its
 <code>as_of</code>, and load the file again.</li>
 </ol>
 <div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
@@ -577,7 +579,7 @@ cost used.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="what-a-cost-estimate-says-hr_estimate_cost">What a cost estimate says: <code>hr_estimate_cost()</code><a class="anchor" aria-label="anchor" href="#what-a-cost-estimate-says-hr_estimate_cost"></a>
+<h2 id="what-a-cost-estimate-says-hr_estimate_cost">Reading a cost estimate: <code>hr_estimate_cost()</code><a class="anchor" aria-label="anchor" href="#what-a-cost-estimate-says-hr_estimate_cost"></a>
 </h2>
 <p><code><a href="../reference/hr_estimate_cost.html">hr_estimate_cost()</a></code> turns token counts into dollars at
 the model’s prices:</p>
@@ -691,7 +693,7 @@ limit. “Connecting to a model” in <code><a href="../articles/harnessr.html">
 registers a hosted model at its prices and a local one at zero.</p>
 </div>
 <div class="section level2">
-<h2 id="when-prices-go-stale">When prices go stale<a class="anchor" aria-label="anchor" href="#when-prices-go-stale"></a>
+<h2 id="when-prices-go-stale">Stale prices<a class="anchor" aria-label="anchor" href="#when-prices-go-stale"></a>
 </h2>
 <p>The prices you set go out of date too. A cost computed from prices
 older than <code>price_max_age_days</code> (120 days by default) warns
@@ -740,7 +742,7 @@ the provider did not report. All three use
 <p>It returns one whole number per string, with blank and
 <code>NA</code> strings at 0.</p>
 <div class="section level3">
-<h3 id="how-exact-the-default-count-is">How exact the default count is<a class="anchor" aria-label="anchor" href="#how-exact-the-default-count-is"></a>
+<h3 id="how-exact-the-default-count-is">Accuracy of the default count<a class="anchor" aria-label="anchor" href="#how-exact-the-default-count-is"></a>
 </h3>
 <p><code><a href="../reference/hr_tokenizer.html">hr_tokenizer()</a></code> names the counter in use:</p>
 <div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
@@ -802,8 +804,8 @@ use (<code>cl100k_base</code> and <code>o200k_base</code>) and keeps the
 larger. For a model from another provider the count is an estimate with
 none of the heuristic’s padding. Without reticulate or
 <code>tiktoken</code>, <code>hr_set_tokenizer("tiktoken")</code> stops
-with an error and the tokenizer stays as it was: a silent fallback would
-change every budget without a word.</p>
+with an error and the tokenizer stays as it was, because a silent
+fallback would change every budget unannounced.</p>
 <p>For any other model, register a counter of your own: a function that
 takes a character vector and returns one count per element. A provider’s
 tokenizer wrapped in R goes here. This one stands in for it with a rule
@@ -829,7 +831,7 @@ the rest of the guide:</p>
 <span><span class="co">#&gt; [1] "heuristic"</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="where-a-count-shows-up">Where a count shows up<a class="anchor" aria-label="anchor" href="#where-a-count-shows-up"></a>
+<h3 id="where-a-count-shows-up">Places a count shows up<a class="anchor" aria-label="anchor" href="#where-a-count-shows-up"></a>
 </h3>
 <p>A result’s <code>usage</code> says where its token counts came from.
 A backend that returns plain text reports none, so harnessr counted the
@@ -845,23 +847,20 @@ prompt and the reply itself:</p>
 gave the figures, <code>"counted"</code> when harnessr counted them with
 <code>tiktoken</code>, and <code>"estimated"</code> with any other
 counter, such as the heuristic that counted the prompt here as 7 tokens
-and the reply as 13. A count made with a crude counter can undercount a
-request’s cost, so an estimated usage is worth checking against the
-provider’s bill on a real run.</p>
+and the reply as 13. A crude counter can undercount a request’s cost, so
+check an estimated usage against the provider’s bill on a real run.</p>
 </div>
 </div>
 <div class="section level2">
 <h2 id="choosing-the-settings">Choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
 </h2>
-<p>Four options decide how the registry and the counter behave. Each
-walkthrough says what the option controls, the signs that point to
-changing it, where its default came from, and how to test a change.</p>
+<p>Four options decide how the registry and the counter behave.</p>
 <div class="section level3">
 <h3 id="set-unknown-model">Unknown models: <code>unknown_model_action</code><a class="anchor" aria-label="anchor" href="#set-unknown-model"></a>
 </h3>
-<p><strong>What it controls.</strong> What a lookup does when the
-registry does not hold the id: <code>"warn"</code> (the default) guesses
-from a family pattern or the default profile and warns with class
+<p><strong>What it controls.</strong> A lookup’s action if the registry
+does not hold the id: <code>"warn"</code> (the default) guesses from a
+family pattern or the default profile and warns with class
 <code>gr_unknown_model</code>; <code>"error"</code> stops with an error
 of that class, so no request goes out with guessed limits.</p>
 <p><strong>Signs it needs changing.</strong> A
@@ -915,7 +914,7 @@ a price before you send anything:</p>
 <span><span class="co">#&gt; 3 unpriced-model  NA  FALSE    &lt;NA&gt;    TRUE</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="set-price-age">How old a price may be: <code>price_max_age_days</code><a class="anchor" aria-label="anchor" href="#set-price-age"></a>
+<h3 id="set-price-age">The oldest price allowed: <code>price_max_age_days</code><a class="anchor" aria-label="anchor" href="#set-price-age"></a>
 </h3>
 <p><strong>What it controls.</strong> The age in days, counted from the
 first day of a price’s <code>as_of</code> month, past which a cost
@@ -972,7 +971,7 @@ off.</p>
 <div class="section level3">
 <h3 id="set-tokenizer">The token counter: <code>tokenizer</code><a class="anchor" aria-label="anchor" href="#set-tokenizer"></a>
 </h3>
-<p><strong>What it controls.</strong> Which counter
+<p><strong>What it controls.</strong> The counter
 <code><a href="../reference/hr_count_tokens.html">hr_count_tokens()</a></code> uses, and so every budget, every cut to a
 number of tokens and every usage figure the provider did not report. Set
 it with <code><a href="../reference/hr_set_tokenizer.html">hr_set_tokenizer()</a></code>, which checks the name and, for
@@ -1002,12 +1001,12 @@ your provider reports for the same text:</p>
 <span><span class="fu"><a href="../reference/hr_set_tokenizer.html">hr_set_tokenizer</a></span><span class="op">(</span><span class="va">prev_tok</span><span class="op">)</span></span></code></pre></div>
 <p>The heuristic counts both texts highest, 22 and 27, since it is built
 to come out high; <code>"words"</code> and <code>"chars"</code> give 10
-to 14. The counter whose figures sit closest above your provider’s
-reported prompt tokens is the one to keep.</p>
+to 14. Keep the counter whose figures sit closest above your provider’s
+reported prompt tokens.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="where-the-document-layer-builds-on-this">Where the document layer builds on this<a class="anchor" aria-label="anchor" href="#where-the-document-layer-builds-on-this"></a>
+<h2 id="where-the-document-layer-builds-on-this">The document layer builds on this<a class="anchor" aria-label="anchor" href="#where-the-document-layer-builds-on-this"></a>
 </h2>
 <p>The segmenters size chunks with <code><a href="../reference/hr_count_tokens.html">hr_count_tokens()</a></code>, the
 readers fit each prompt to the model’s window from

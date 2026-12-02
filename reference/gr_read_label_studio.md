@@ -192,7 +192,7 @@ s
 #> <hr_scores> 1 score from 1 rater on 1 item
 #>   scale: none given, any filled value
 #>   status: column `was_cancelled`, kept submitted; dropped 1 (cancelled 1)
-#>   source: "/tmp/RtmpynmHdR/file1b516dce3ccb.json", source_sha256 e2c21342b941
+#>   source: "/tmp/RtmpOU1MqJ/file1c0763084386.json", source_sha256 e2c21342b941
 #>  item_id rater_id value    status started_utc       completed_utc seconds row
 #>        1       10  pass submitted        <NA> 2026-12-01 10:00:00     6.5   1
 #>  annotation_id

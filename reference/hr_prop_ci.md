@@ -45,7 +45,7 @@ A data frame with one row per element: `x`, `n`, `est` (x / n), `lower`,
 
 ## Details
 
-Which method to use:
+Choose the method by purpose:
 
 - **Wilson** (the default) for descriptive rates: a sensitivity, a share
   of records kept, an error rate reported alongside an estimate. It is
@@ -58,8 +58,8 @@ Which method to use:
   is 0 to 3 (Brown, Cai and DasGupta 2001).
 
 - **Jeffreys**, the equal-tailed interval of the Beta(x + 1/2, n - x +
-  1/2) posterior, as a middle ground when a one-number comparison with
-  other Bayesian summaries is wanted.
+  1/2) posterior, as a middle ground for comparison with other Bayesian
+  summaries.
 
 Wilson here has no continuity correction, so the two-sided interval is
 the one `prop.test(x, n, correct = FALSE)` reports, with the lower bound

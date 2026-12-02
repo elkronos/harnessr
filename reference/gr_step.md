@@ -4,12 +4,12 @@
 `(input, ctx)` that ingests, segments or reads. `gr_step_retrieve()`
 builds a step that ranks the chunks against the question and keeps the
 best, as the `retrieve` reader does, without the answer request. The
-settings are checked when the step is built, by the spec constructors
+spec constructors
 ([`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md),
 [`gr_segment_spec()`](https://elkronos.github.io/harnessr/reference/gr_segment_spec.md),
-[`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)),
-so a misspelt or out-of-range setting fails there and not on the
-hundredth run of a benchmark.
+[`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md))
+check the settings when the step is built, so a misspelt or out-of-range
+setting fails there and not on the hundredth run of a benchmark.
 
 ## Usage
 
@@ -79,8 +79,8 @@ runs steps in order as one arm; by hand, the same is a fold:
 Each step is an
 [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md)
 with class `gr_step` added and the attributes `kind` and `spec`, which
-[`print()`](https://rdrr.io/r/base/print.html) shows. Its settings are
-checked against the stage's schema:
+[`print()`](https://rdrr.io/r/base/print.html) shows. The step checks
+its settings against the stage's schema:
 [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)'s,
 [`gr_segment_spec()`](https://elkronos.github.io/harnessr/reference/gr_segment_spec.md)'s
 or
@@ -98,9 +98,9 @@ chunks and returns the answer.
 
 These steps take no skill
 ([`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md)):
-their requests are built by the stage, not sent through `ctx$call()`, so
-a skill would not reach them. Passing `skill` is an error of class
-`hr_bad_skill`.
+the stage builds their requests itself and never sends them through
+`ctx$call()`, so a skill would not reach them. Passing `skill` is an
+error of class `hr_bad_skill`.
 
 ## See also
 

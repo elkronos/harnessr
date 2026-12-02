@@ -1,11 +1,11 @@
 # Register a reading strategy
 
-Axis 3 is a registry, so how the model is made to *read* a chunk set is
-yours to define. A registered reader is a first-class one: it appears in
+Axis 3 is a registry: you define how the model *reads* a chunk set. A
+registered reader appears in
 [`gr_readers()`](https://elkronos.github.io/harnessr/reference/gr_readers.md),
 can be named in a
 [`gr_recipe()`](https://elkronos.github.io/harnessr/reference/gr_recipe.md)
-or an `ensemble`, and is subject to the same call and spending limits as
+or an `ensemble`, and runs under the same call and spending limits as
 the built-ins.
 
 ## Usage

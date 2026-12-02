@@ -1,11 +1,11 @@
 # Fit named pieces of text into a token budget under a context policy
 
-When the pieces together are longer than `budget` tokens, cuts them
-under `policy`
-([`hr_context_policy()`](https://elkronos.github.io/harnessr/reference/hr_context_policy.md)):
-pinned pieces are never cut; the pieces in `cut_order` are cut first, in
-order, and then the others, the last piece first. Each piece is cut only
-as far as the total needs, by
+`hr_context_fit()` cuts the pieces under `policy`
+([`hr_context_policy()`](https://elkronos.github.io/harnessr/reference/hr_context_policy.md))
+when together they are longer than `budget` tokens: pinned pieces are
+never cut; the pieces in `cut_order` are cut first, in order, and then
+the others, the last piece first. Each piece is cut only as far as the
+total needs, by
 [`hr_truncate()`](https://elkronos.github.io/harnessr/reference/hr_truncate.md)
 with the piece's keep rule and the policy's `marker`, and a piece that
 must go entirely becomes `""`. Each cut is written to `trace` as a
@@ -81,7 +81,7 @@ cannot hold one stub, the stubs shrink to the header and
 `"- and N more"`. The room set aside is at most half of `budget`, so the
 notice is `""` when nothing was cut away, when the policy asks for
 neither, or when that room cannot hold the subset line or that shortest
-list; placing it in the request is the caller's job.
+list; the caller places it in the request.
 
 ## See also
 

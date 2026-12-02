@@ -77,7 +77,7 @@ invisibly.
 Conditions, by claim:
 
 - `sensitivity` and `specificity`: the lower end of the interval must
-  reach `sens_min` and `spec_min`. When the record holds design-weighted
+  reach `sens_min` and `spec_min`. If the record holds design-weighted
   rates (`inclusion_prob` in
   [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)),
   their bootstrap intervals are read in place of the Wilson intervals,
@@ -111,15 +111,15 @@ tested does not pass.
 
 Thresholds come from `registration`, or from `...` when there is none.
 Thresholds given in `...` are labelled post hoc, since they were chosen
-with the record at hand. So is a registration made after the scores were
-imported (the record's `labels_imported_utc`) or after the record was
-made (`validated_at`), and one other than the registration the record
-was made under (`registration_sha256`). The record keeps the import time
-only when
+with the record at hand. The same label goes on a registration made
+after the scores were imported (the record's `labels_imported_utc`) or
+after the record was made (`validated_at`), and one other than the
+registration the record was made under (`registration_sha256`). The
+record keeps the import time only when
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
 was given the registration; a registration given only here is compared
-with `validated_at` alone. The label shows order; it cannot stop a user
-who registers after looking.
+with `validated_at` alone. The label records which came first; it cannot
+stop a user who registers after looking at the labels.
 
 ## Errors
 
@@ -171,8 +171,8 @@ v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200,
                        registration = reg)
 hr_judge_admit(v, reg)
 #> <hr_judge_admission> admitted for a scoring claim
-#>   thresholds: registered (from the registration); the registration was made at 2026-12-02T14:01:39.816Z, before the record (2026-12-02T14:01:39.833Z); the record has no import time for its scores, so its order against labelling is not shown
-#>   record: config 76e45eaf9cc6, record_sha256 15cd51fa5457
+#>   thresholds: registered (from the registration); the registration was made at 2026-12-02T16:39:08.941Z, before the record (2026-12-02T16:39:08.964Z); the record has no import time for its scores, so its order against labelling is not shown
+#>   record: config 76e45eaf9cc6, record_sha256 bd109bb51e4a
 #>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75
 #>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10
@@ -184,7 +184,7 @@ hr_judge_admit(v, reg)
 hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70)
 #> <hr_judge_admission> admitted for a scoring claim
 #>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand
-#>   record: config 76e45eaf9cc6, record_sha256 15cd51fa5457
+#>   record: config 76e45eaf9cc6, record_sha256 bd109bb51e4a
 #>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75
 #>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10
@@ -196,7 +196,7 @@ hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70)
 hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70, claim = "replacement")
 #> <hr_judge_admission> not admitted for a replacement claim by the ceiling route
 #>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand
-#>   record: config 76e45eaf9cc6, record_sha256 15cd51fa5457
+#>   record: config 76e45eaf9cc6, record_sha256 bd109bb51e4a
 #>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75
 #>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10

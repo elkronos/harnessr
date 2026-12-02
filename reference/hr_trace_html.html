@@ -25,15 +25,18 @@ does not use R."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -46,8 +49,6 @@ does not use R."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -144,13 +145,13 @@ the file it was read from and two masking counts; a summary table; the
 cost by model; the refusals, budget stop and errors, when the run had any;
 each request in a disclosure you open with a click; the events of
 <code><a href="hr_trace_events.html">hr_trace_events()</a></code>; and a conversation section when there is one (see
-"Conversation" below). Costs are priced with the prices registered in your
-session when you write the report, as <code><a href="hr_trace_cost.html">hr_trace_cost()</a></code> prices them. A
+"Conversation" below). The report prices costs with the prices registered
+in your session when you write it, as <code><a href="hr_trace_cost.html">hr_trace_cost()</a></code> does. A
 signal is listed only as an event, with its advisory note: the page holds
 no accuracy figure and no judge column.</p>
-<p>Key-shaped strings are masked in every report, whatever
-<code>hr_options("mask_secrets")</code> says, and before the text is escaped for
-HTML, so a key next to a character such as <code>&amp;</code> is still found. The header
+<p>Every report masks key-shaped strings, whatever
+<code>hr_options("mask_secrets")</code> says, and masks them before it escapes the
+text for HTML, so a key next to a character such as <code>&amp;</code> is still found. The header
 of each trace gives two counts: the strings masked when the file was
 saved, and the strings masked in this report. The conversation section
 gives its own count.</p>
@@ -171,8 +172,8 @@ sections, and its own trace, <code>attr(x, "trace")</code>, which holds the
 requests of every run, as a header, summary and cost of the whole
 benchmark. The page holds no score.</p>
 <p>Each heading names the trace's number and the arm, item and run it
-recorded (<code>meta$recipe</code>, <code>meta$item</code>, <code>meta$run</code>). The names of a list
-are not used: a trace that recorded no arm goes under "No arm recorded"
+recorded (<code>meta$recipe</code>, <code>meta$item</code>, <code>meta$run</code>). The report ignores the
+names of a list: a trace that recorded no arm goes under "No arm recorded"
 whatever its name in the list. A run that used a model with no price
 registered shows a dash for its cost in the table of runs, with a note
 under the table; that run's own cost section names the model.</p>

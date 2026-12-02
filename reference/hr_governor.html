@@ -29,15 +29,18 @@ holds whether or not the code that makes the call looks at it."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -50,8 +53,6 @@ holds whether or not the code that makes the call looks at it."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -146,14 +147,14 @@ requests, 0 or more, at most <code>max_cost_usd</code>. 0 holds none back.</p></
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>A request is checked against its worst case: the most prompt tokens it can
+    <p>The governor checks a request against its worst case: the most prompt tokens it can
 be billed for at the model's input price, plus its output cap as sent (for a
 reasoning model the raised cap; see <code><a href="hr_call.html">hr_call()</a></code>) at the output price. The
 prompt is counted as the trace counts it, with the JSON schema and extra
 body fields the request carries, a few tokens for each message's framing,
-and <code>safety_margin</code> (see <code><a href="hr_options.html">hr_options()</a></code>) on top. One that would take the run
-past <code>max_cost_usd</code> is refused, so a run ends at or under the limit rather
-than one request over it. That bound rests on two things the governor
+and <code>safety_margin</code> (see <code><a href="hr_options.html">hr_options()</a></code>) on top. It refuses one that would
+take the run past <code>max_cost_usd</code>, so a run ends at or under the limit. That
+bound rests on two things the governor
 cannot see: that a provider stops a reply at its cap (a
 <code><a href="hr_mock_client.html">hr_mock_client()</a></code> or <code><a href="hr_backend_client.html">hr_backend_client()</a></code> handler that returns more is
 charged for what it returned), and that the provider counts the prompt
@@ -165,8 +166,8 @@ it still has headroom that a smaller cap would have used.</p>
 <p>A refused request is not sent and is not a call: it adds nothing to the
 trace's <code>calls</code>, steps or spend. It comes back from <code><a href="hr_call.html">hr_call()</a></code> as a
 failed <a href="gr_result.html">gr_result</a> with <code>refused = TRUE</code> and an error that names the limit,
-and a condition of class <code>hr_budget_refused</code> is signalled, which a caller
-can catch with <code><a href="https://rdrr.io/r/base/conditions.html" class="external-link">withCallingHandlers()</a></code> or <code><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch()</a></code> to stop instead. The
+and <code><a href="hr_call.html">hr_call()</a></code> signals a condition of class <code>hr_budget_refused</code>, which a
+caller can catch with <code><a href="https://rdrr.io/r/base/conditions.html" class="external-link">withCallingHandlers()</a></code> or <code><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch()</a></code> to stop instead. The
 trace records the refusal in <code>refusals</code>, sets <code>budget_stop</code> and names the
 limit in <code>stop_reason</code>: <code>"calls"</code>, <code>"cost"</code>, <code>"tokens"</code> (the token
 ceiling), <code>"output"</code> (the per-call ceiling), <code>"model"</code> (not an allowed
@@ -193,7 +194,7 @@ and is checked only against <code>max_calls</code>, <code>max_output_tokens</cod
 tokens of every call the trace records, cache hits included, and the text
 sent to be embedded. A request is refused when what the run has used plus
 its own worst case (prompt as above, reply at its cap) would pass it.</p>
-<p>A governor is attached to a run with <code>hr_trace(governor = )</code>, and then
+<p>You attach a governor to a run with <code>hr_trace(governor = )</code>; it then
 governs the requests recorded into that trace. A stage that keeps a trace
 of its own and folds it into the one it is given (<code><a href="gr_read_many.html">gr_read_many()</a></code>,
 <code><a href="gr_claims.html">gr_claims()</a></code>, <code><a href="gr_outline.html">gr_outline()</a></code> and <code><a href="gr_synthesise.html">gr_synthesise()</a></code>) holds its requests to
@@ -218,7 +219,7 @@ request is refused once it would reach into the reserve: with
 <code>max_calls = 10</code> and <code>reserve_calls = 1</code>, ordinary requests stop at 9
 calls. A request marked as closing may spend the reserve, up to the limit
 itself.</p>
-<p>A request is marked closing by the code that sends it, with
+<p>The code that sends a request marks it closing with
 <code>hr_call(closing = TRUE)</code>. The readers mark their final request: the
 <code>iterative</code> reader's final answer (<code>iterative.final</code>), the <code>map_reduce</code>
 reader's last merge (<code>reduce</code>), the answer request of the
@@ -231,7 +232,7 @@ request may spend the reserve too, so hold back one call per member and
 one for the adjudication. You set the reserve; nothing a model returns
 changes it or marks a request.</p>
 <p>Both reserves default to 0, which holds nothing back: requests, refusals
-and cache keys are then what they were before the reserve existed. A
+and cache keys are then the same as with no reserve. A
 reserve larger than its limit is refused with an error of class
 <code>hr_bad_reserve</code>. A reserve with no limit to hold back from (<code>max_calls</code>
 or <code>max_cost_usd</code> <code>NULL</code>) has no effect. The requests of a parallel batch

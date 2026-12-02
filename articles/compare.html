@@ -33,15 +33,18 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><hr class="dropdown-divider"></li>
+<li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -54,8 +57,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -95,14 +96,16 @@ way. Build one arm per configuration, run all the arms on the same
 labelled questions several times, and read the report with its
 intervals.</p>
 <p><code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> explains the parts: references and
-splits, arms, scorers, benchmarks, reports and judges. This guide uses
-them for five comparisons: readers, segmenters and chunk sizes, one
-setting swept over its values, screening settings, and a judge against
-people’s labels. Each runs offline on a stand-in model and ends in a
-report, with what that report shows and what it leaves open. The last
-section repeats the steps on your own documents. Four of the five
-compare settings of the document layer. The same steps apply to any arm,
-a chain of your own included (<code><a href="../articles/compose.html">vignette("compose")</a></code>).</p>
+splits, arms, scorers, benchmarks and reports.
+<code><a href="../articles/judges.html">vignette("judges")</a></code> covers judges and the human review
+behind them. This guide uses them for five comparisons: readers,
+segmenters and chunk sizes, one setting swept over its values, screening
+settings, and a judge against people’s labels. Each runs offline on a
+stand-in model and ends in a report, with what that report shows and
+what it leaves open. The last section repeats the steps on your own
+documents. Four of the five compare settings of the document layer. The
+same steps apply to any arm, a chain of your own included
+(<code><a href="../articles/compose.html">vignette("compose")</a></code>).</p>
 <div class="section level2">
 <h2 id="setting-up">Setting up<a class="anchor" aria-label="anchor" href="#setting-up"></a>
 </h2>
@@ -194,7 +197,7 @@ length in characters over 6000.</p>
 <span><span class="op">}</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="which-settings-there-are">Which settings there are<a class="anchor" aria-label="anchor" href="#which-settings-there-are"></a>
+<h2 id="which-settings-there-are">The settings you can compare<a class="anchor" aria-label="anchor" href="#which-settings-there-are"></a>
 </h2>
 <p>A schema declares every setting a reader, segmenter or ingest step
 takes, with its type, default, range, tier and the evidence behind its
@@ -358,9 +361,9 @@ short, and the trace records 1,920 calls.</p>
 intervals below do not show that it is more accurate than either.</p>
 <p><code>contrasts</code> gives each pair its own 95% interval. For
 <code>stuff</code> against <code>map_reduce</code> that interval, -0.114
-to -0.005, narrowly excludes 0. But three pairs were compared, and with
-three intervals at 95% each, the chance that at least one excludes 0 by
-luck is higher than 5%.</p>
+to -0.005, narrowly excludes 0. This benchmark compared three pairs, and
+with three intervals at 95% each, the chance that at least one excludes
+0 by luck is higher than 5%.</p>
 <p><code>simultaneous</code> gives intervals that hold for all three
 pairs at once (max-t). Its <code>critical</code> column is the
 multiplier of the standard error, 2.92 here. A single pair’s interval
@@ -373,14 +376,13 @@ more than two arms and named no one pair before the run, read
 -0.091 to 0.116 at once, so no difference is shown. The minimum
 detectable difference is 25.5 points: this design would show a true
 difference of that size 80% of the time. It would show a true difference
-of 1 point much less often, though not never, so this result does not
-say the two readers are equally accurate.</p>
+of 1 point far less often, so this result does not say the two readers
+are equally accurate.</p>
 <p>The cost gap is large. <code>map_reduce</code> sends 588 tokens per
 question against 178 for <code>retrieve</code>, and costs 3.5 times as
-much. You decide whether an unproven point is worth that; the report
-informs the decision and does not make it. The stand-in is built to miss
-more in long prompts, so these figures say nothing about any real model.
-They show how to read the report.</p>
+much. You decide whether an unproven point is worth that. The stand-in
+is built to miss more in long prompts, so these figures say nothing
+about any real model. They show how to read the report.</p>
 </div>
 <div class="section level2">
 <h2 id="segmenters-and-chunk-sizes">Segmenters and chunk sizes<a class="anchor" aria-label="anchor" href="#segmenters-and-chunk-sizes"></a>
@@ -427,10 +429,10 @@ fixed windows (0.444), which ignore the text.</p>
 <p>The two measures differ only for <code>paragraph_40</code> (0.194 and
 0.222), because WindowDiff also counts a window in which both have a
 boundary but not the same number. Both measure where chunk edges fall.
-Neither tells you whether a reader will find the answer.</p>
+Neither shows whether a reader will find the answer.</p>
 </div>
 <div class="section level3">
-<h3 id="whether-the-answer-is-in-the-chunks-retrieved">Whether the answer is in the chunks retrieved<a class="anchor" aria-label="anchor" href="#whether-the-answer-is-in-the-chunks-retrieved"></a>
+<h3 id="whether-the-answer-is-in-the-chunks-retrieved">Recall of the answer in retrieved chunks<a class="anchor" aria-label="anchor" href="#whether-the-answer-is-in-the-chunks-retrieved"></a>
 </h3>
 <p><code><a href="../reference/gr_seg_recall.html">gr_seg_recall()</a></code> ranks each segmentation’s chunks for
 each question the way the <code>retrieve</code> reader does, then counts
@@ -509,8 +511,8 @@ segmenter at 80 tokens, the other size of the same segmenter:</p>
 run-to-run variance at 15% of the total. On test,
 <code>paragraph_40</code> scores 0.834 and <code>paragraph_80</code>
 0.703. The difference of 0.131 has an interval from 0.013 to 0.249,
-which excludes 0. You can report it because it is one contrast, and both
-arms were chosen on dev before anyone saw their test results. The
+which excludes 0. You can report it because it is one contrast, and you
+chose both arms on dev before anyone saw their test results. The
 interval still has the width that 8 reports allow: the gain could be
 anything from 1 to 25 points.</p>
 </div>
@@ -564,11 +566,10 @@ of 213.</p>
 difference above, and the interval still excludes 0. The two figures do
 not contradict each other. The 25.5 points is the true difference this
 design would detect 80% of the time, on an assumed disagreement of 15%
-and a correlation of 0.1. It is neither the width of an interval nor a
-floor under what can be shown: a smaller true difference is detected
-less often, not never. The interval rests on what these two arms did.
-Plan with values measured in a pilot on dev, and read the result from
-the report.</p>
+and a correlation of 0.1. It is a planning figure: this design detects a
+smaller true difference less often, and here it detected one. The
+interval rests on what these two arms did. Plan with values measured in
+a pilot on dev, and read the result from the report.</p>
 </div>
 <div class="section level2">
 <h2 id="screening-settings">Screening settings<a class="anchor" aria-label="anchor" href="#screening-settings"></a>
@@ -752,7 +753,7 @@ negative:</p>
 <span>                            positive <span class="op">=</span> <span class="st">"A"</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="va">v_pair</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config 9c12c6f5550d (pairwise, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 33018486fe62</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 2f0b34a48193</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 53c4d3bb8dc5</span></span>
 <span><span class="co">#&gt;   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   kappa:       0.814 [0.719, 0.897]</span></span>
@@ -769,7 +770,7 @@ model before you use its scores. With <code>positive = "A"</code> a tie
 is negative, so a judge that calls a tie where people preferred A has
 missed it.</p>
 <div class="section level3">
-<h3 id="when-the-judge-is-the-model-it-grades">When the judge is the model it grades<a class="anchor" aria-label="anchor" href="#when-the-judge-is-the-model-it-grades"></a>
+<h3 id="when-the-judge-is-the-model-it-grades">A judge that grades its own model<a class="anchor" aria-label="anchor" href="#when-the-judge-is-the-model-it-grades"></a>
 </h3>
 <p>A model grading its own answers can favour them.
 <code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</a></code> takes the judge’s model in
@@ -778,7 +779,7 @@ missed it.</p>
 same model in <code>self_judged</code>. It refuses no run, and the
 report says so. Here the grade judge runs on <code>mock-model</code>,
 the model the arm reads with. Its validation record is simulated, as in
-<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>:</p>
+<code><a href="../articles/judges.html">vignette("judges")</a></code>:</p>
 <div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cfg_grade</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_config.html">hr_judge_config</a></span><span class="op">(</span><span class="st">"mock-model"</span>, <span class="st">"Does the response give the reference's answer?"</span>,</span>
 <span>                             mode <span class="op">=</span> <span class="st">"grade"</span><span class="op">)</span></span>
@@ -812,7 +813,7 @@ the model the arm reads with. Its validation record is simulated, as in
 <p>The warning comes once per session: this judge scorer has no
 admission, so its rows count as accuracy only because the default keeps
 them reportable. “From a review sample to a corrected estimate” in
-<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> admits a judge with
+<code><a href="../articles/judges.html">vignette("judges")</a></code> admits a judge with
 <code><a href="../reference/hr_judge_admit.html">hr_judge_admit()</a></code> and passes it as
 <code>admission</code>.</p>
 <p>All 320 runs (32 questions times 10) are marked
@@ -827,10 +828,9 @@ you asked for, give the served model id.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="reading-a-comparison-honestly">Reading a comparison honestly<a class="anchor" aria-label="anchor" href="#reading-a-comparison-honestly"></a>
+<h2 id="reading-a-comparison-honestly">Limits every comparison shares<a class="anchor" aria-label="anchor" href="#reading-a-comparison-honestly"></a>
 </h2>
-<p>Each of the five comparisons above ends in a report, and the reports
-share the same limits.</p>
+<p>The five reports above share these limits.</p>
 <ul>
 <li>
 <strong>Read the interval of the difference, not the two
@@ -857,8 +857,9 @@ on test all said so (81%, 15%, 79% and 82%), so those benchmarks run 10
 times.</li>
 <li>
 <strong>Size the governor for the whole benchmark</strong> and
-compare its limit with the calls the trace records. A run stopped by a
-limit is counted wrong.</li>
+compare its limit with the calls the trace records.
+<code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> counts a run stopped by a limit as
+wrong.</li>
 <li>
 <strong>Treat the free measures as clues.</strong> Pk, WindowDiff
 and recall at k suggest why an arm may do well. Only the benchmark shows
@@ -873,10 +874,10 @@ it graded its own model, and correct judge-scored accuracy with
 <div class="section level2">
 <h2 id="on-your-own-documents">On your own documents<a class="anchor" aria-label="anchor" href="#on-your-own-documents"></a>
 </h2>
-<p>Here are the same steps on real documents with a real model. Nothing
-in this section runs when the guide is built. Results go to a directory
-you name. This example uses the per-user data directory, never the
-package’s own folder:</p>
+<p>The code below runs the same steps on real documents with a real
+model. Nothing in this section runs when the guide is built. Results go
+to a directory you name. This example uses the per-user data directory,
+never the package’s own folder:</p>
 <div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">out</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu">tools</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/tools/userdir.html" class="external-link">R_user_dir</a></span><span class="op">(</span><span class="st">"harnessr"</span>, <span class="st">"data"</span><span class="op">)</span>, <span class="st">"compare"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">out</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span>, showWarnings <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
@@ -948,8 +949,8 @@ to each person:</p>
 <span>                         <span class="st">"judge"</span>, rubric <span class="op">=</span> <span class="va">rubric</span><span class="op">)</span></span>
 <span><span class="va">judge_scores</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_labels_scores.html">gr_labels_scores</a></span><span class="op">(</span><span class="va">graded</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">judge_scores</span>, <span class="st">"rubric_sha256"</span><span class="op">)</span> <span class="op">==</span> <span class="va">rubric</span><span class="op">$</span><span class="va">rubric_sha256</span></span></code></pre></div>
-<p><code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> runs the same steps offline under
-“Human scores”.</p>
+<p>“Human scores” in <code><a href="../articles/judges.html">vignette("judges")</a></code> runs the same steps
+offline.</p>
 </div>
 <div class="section level2">
 <h2 id="next">Next<a class="anchor" aria-label="anchor" href="#next"></a>
@@ -957,7 +958,10 @@ to each person:</p>
 <ul>
 <li>
 <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>: references, scorers, intervals,
-non-inferiority, judges and the statistics underneath.</li>
+non-inferiority and the statistics underneath.</li>
+<li>
+<code><a href="../articles/judges.html">vignette("judges")</a></code>: validating a judge, rubrics, human
+scores and admitting a judge.</li>
 <li>
 <code><a href="../articles/segment.html">vignette("segment")</a></code>: the segmenters and their
 settings.</li>

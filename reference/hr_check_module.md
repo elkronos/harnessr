@@ -1,7 +1,7 @@
 # Check a module against a set of rules
 
-Runs a module once and reports which of a list of rules it breaks. It is
-a report and nothing more: registering a module does not run it, and a
+`hr_check_module()` runs a module once and reports which of a list of
+rules it breaks. Registering a module does not run this check, and a
 module that breaks a rule is still registered and still runs.
 [`gr_check_reader()`](https://elkronos.github.io/harnessr/reference/gr_check_reader.md)
 and

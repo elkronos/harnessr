@@ -68,7 +68,7 @@ A
 
 ## Details
 
-The token cap is NOT enforced here.
+`new_chunks()` does not enforce the token cap.
 [`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md)
 checks it after your function returns and re-splits anything oversized,
 so a segmenter that ignores `spec$max_tokens` produces a warning and

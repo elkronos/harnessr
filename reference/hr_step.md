@@ -103,17 +103,16 @@ Give exactly one of `fn` and `build`:
 - `build`:
 
   A function of one argument, the step's settings as a named list, that
-  returns such a function. It is called here, so a setting it checks is
-  checked when the step is built, not on the first run of a benchmark.
+  returns such a function. `hr_step()` calls it at once, so it checks a
+  setting when you build the step, before any benchmark runs.
 
 With a `schema` (an
 [`hr_schema()`](https://elkronos.github.io/harnessr/reference/hr_schema.md)),
-the settings in `params` that the schema names are checked and resolved
-by
-[`hr_validate()`](https://elkronos.github.io/harnessr/reference/hr_validate.md),
-and every setting the schema has is filled from its default. A setting
-the schema does not name is an error of class `hr_unknown_param` for a
-step given `fn`. A step given `build` keeps it as a fixed extra setting,
+[`hr_validate()`](https://elkronos.github.io/harnessr/reference/hr_validate.md)
+checks and resolves the settings in `params` that the schema names and
+fills every other setting of the schema from its default. A setting the
+schema does not name is an error of class `hr_unknown_param` for a step
+given `fn`. A step given `build` keeps it as a fixed extra setting,
 which reaches `build` but is not part of the schema. Without a schema,
 `params` is kept as given.
 

@@ -1,11 +1,11 @@
 # List the registered modules of every kind
 
-One table across the kinds of module: each registered extractor,
-cleaner, segmenter, reader, embedder, protocol and step, with its
-description, the call stems it declares, its version and the contract it
-was registered under. Ask for one kind to add the columns only that kind
-has, such as a reader's `signature` or an extractor's `extensions`. The
-kind's own listing, such as
+`hr_modules()` returns one table across the kinds of module: each
+registered extractor, cleaner, segmenter, reader, embedder, protocol and
+step, with its description, the call stems it declares, its version and
+the contract it was registered under. Ask for one kind to add the
+columns only that kind has, such as a reader's `signature` or an
+extractor's `extensions`. The kind's own listing, such as
 [`gr_readers()`](https://elkronos.github.io/harnessr/reference/gr_readers.md),
 keeps its columns and adds `version` and `contract` as its last two.
 

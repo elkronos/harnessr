@@ -29,8 +29,8 @@ gr_extract_agreement(
   The two tables:
   [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
   results, or data frames with a `by` column and one column per field.
-  Which is the reference does not matter, since alpha and percent
-  agreement are symmetric.
+  Either table can be the reference: alpha and percent agreement are
+  symmetric.
 
 - fields:
 
@@ -118,7 +118,7 @@ result when the document was not read in full: a `"failed"` or
 duplicates another document is left out, so no document counts twice. A
 data frame with a `status` column is read the same way.
 
-## How values are compared
+## Comparing values
 
 A `string` value is compared after folding case, quote marks, spaces and
 a trailing full stop, as
@@ -141,8 +141,8 @@ bootstrap over documents (Hayes and Krippendorff 2007). Alpha is
 reported only when at least 30 documents are compared and the field is
 not constant; otherwise it is `NA`, `note` says why, and percent
 agreement is the figure to read. Agreement between a model and a person
-measures how far the model's table could stand in for a person's, not
-which of the two is right.
+measures how far the model's table could stand in for a person's. It
+does not say which of the two is right.
 
 ## References
 

@@ -1,13 +1,13 @@
 # Remove a kind added with hr_register_store_kind()
 
-Removes a kind
+`hr_unregister_store_kind()` removes a kind
 [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md)
 added, so the same name and class can be registered again. Call it from
 your package's `.onUnload()`, with the name your `.onLoad()` registered:
 without it, the next load of your package is refused with
 `hr_store_kind_exists`, since harnessr keeps the registration after your
-package unloads. The files a store holds are not touched. Until the kind
-is registered again,
+package unloads. It leaves the files a store holds as they are. Until
+the kind is registered again,
 [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md)
 refuses them and
 [`hr_store_objects()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)

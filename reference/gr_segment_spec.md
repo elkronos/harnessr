@@ -40,10 +40,9 @@ gr_segment_spec(
 - max_tokens:
 
   Hard cap on chunk size, in tokens. Always enforced: a segmenter cannot
-  emit an oversized chunk, which the old `chunk_text_semantic()`
-  routinely did. An oversized chunk is re-split, down to single
-  characters if it has to be; if the active tokenizer counts even one
-  character as more than the cap,
+  emit an oversized chunk. An oversized chunk is re-split, down to
+  single characters if it has to be; if the active tokenizer counts even
+  one character as more than the cap,
   [`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md)
   stops with an error of class `"gr_cap_unenforceable"` rather than pass
   the chunk on.
@@ -51,14 +50,13 @@ gr_segment_spec(
 - overlap_tokens:
 
   Tokens of trailing context copied into the start of the next chunk.
-  Overlap is what stops an answer straddling a boundary from being lost
-  by both chunks. Honoured by every segmenter except `page` (a page is
-  the unit) and `proposition` (propositions are already self-contained).
-  It is cut at sentences, then words; text written without spaces
-  (Chinese, Japanese, Thai) is cut by characters. A chunk's page,
-  section and block count the overlap it opens with, so one that carries
-  a sentence from the page before reports `NA` rather than the page it
-  goes on to.
+  Overlap keeps an answer that straddles a boundary from being lost to
+  both chunks. Honoured by every segmenter except `page` (a page is the
+  unit) and `proposition` (propositions are already self-contained). It
+  is cut at sentences, then words; text written without spaces (Chinese,
+  Japanese, Thai) is cut by characters. A chunk's page, section and
+  block count the overlap it opens with, so one that carries a sentence
+  from the page before reports `NA` rather than the page it goes on to.
 
 - min_tokens:
 
@@ -216,11 +214,11 @@ A list of class `gr_segment_spec`.
 
 ## Out-of-range values
 
-Arguments are clamped into a usable range and the change is warned
-about, never applied silently: `max_tokens` \[32, 1e6\],
-`overlap_tokens` \[0, max_tokens - 1\], `min_tokens` \[0, max_tokens\],
-`semantic_window` \[1, 10\], `semantic_percentile` \[50, 99.5\],
-`proposition_batch_tokens` \[200, 4000\].
+`gr_segment_spec()` clamps arguments into a usable range and warns about
+every change: `max_tokens` \[32, 1e6\], `overlap_tokens` \[0,
+max_tokens - 1\], `min_tokens` \[0, max_tokens\], `semantic_window` \[1,
+10\], `semantic_percentile` \[50, 99.5\], `proposition_batch_tokens`
+\[200, 4000\].
 
 ## Where the defaults come from
 
@@ -320,7 +318,7 @@ Other segmentation functions:
 gr_segment_spec("semantic", max_tokens = 800, overlap_tokens = 80)$overlap_tokens
 #> [1] 80
 
-# An impossible setting is corrected loudly.
+# An impossible setting is clamped, with a warning.
 suppressWarnings(gr_segment_spec("paragraph", max_tokens = 100,
                                  overlap_tokens = 500)$overlap_tokens)
 #> [1] 99

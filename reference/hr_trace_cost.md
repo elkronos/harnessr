@@ -1,11 +1,11 @@
-# What a run actually cost
+# The cost of a run, priced per step
 
-Costs a trace using each step's own model and counting only the calls
-that were issued: a call served from an
+`hr_trace_cost()` prices each step of a trace at that step's own model
+and counts only the calls that went out. A call that an
 [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
-or a
+or an
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
-spent nothing, however many tokens its prompt contained.
+answered cost nothing, however many tokens its prompt held.
 
 ## Usage
 
@@ -29,10 +29,10 @@ are the reasoning and cached input tokens the provider reported among
 input rate where
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
 gave it one. A model with no registered price contributes `NA`, so a
-total that silently omitted an unpriced model is impossible. The
-exception is a model whose every request failed without sending a token
-(an embeddings request to an endpoint that has none, say): that cost
-nothing, priced or not, so it contributes 0.
+total never leaves out an unpriced model. The exception is a model whose
+every request failed without sending a token (an embeddings request to
+an endpoint that has none, say): that cost nothing, priced or not, so it
+contributes 0.
 
 Three more columns say where each row's prices came from: `priced`
 (whether the model has a price), `as_of` (the month of its prices, `NA`
@@ -46,11 +46,11 @@ some have no price says it covers only the priced ones.
 
 ## Details
 
-This is why the token totals on
+The token totals of
 [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md)
-are not a bill. They report how large the prompts and replies were,
-which is the right measure of a run's *shape*; a fully cached re-run has
-the same shape as the original and cost nothing at all.
+measure how large the prompts and replies were. A fully cached re-run
+has the same totals as the run that filled the cache and costs nothing,
+so read the bill from this function.
 
 ## See also
 

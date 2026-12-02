@@ -2,10 +2,9 @@
 
 A recipe is the unit
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
-treats as one experiment. Fixing two axes and varying the third is what
-makes a difference in the answer attributable to the change you made.
-That is exactly what the previous release could not do, because its
-modes shared one chunk object.
+treats as one experiment. Fix two axes and vary the third, and any
+difference in the answer comes from the change you made. The previous
+release could not do this: its modes shared one chunk object.
 
 ## Usage
 

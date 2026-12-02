@@ -1,4 +1,4 @@
-# Is a calibration record valid for a run?
+# Check a calibration record against a run
 
 A record holds only for the served model, model version, task, format,
 prompt hash, effort, module and contract version it was measured on.

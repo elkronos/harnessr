@@ -7,7 +7,7 @@ how much of it to do: `"low"` for a quick answer, `"high"` for a request
 that needs more thought.
 
 harnessr sends no effort unless you ask for one, and each request then
-goes out at the provider’s default. This guide covers how to ask:
+goes out at the provider’s default. Asking for one involves:
 
 - which models take an effort, and what happens with one that does not;
 - one effort for every call, or one per stage of your code;
@@ -47,7 +47,7 @@ hr_register_model("reasoner", context_window = 32000, max_output = 8000,
                   input_usd = 1, output_usd = 4, reasoning = TRUE)
 ```
 
-## Which models take an effort
+## Models that take an effort
 
 harnessr sends an effort only to a model whose registry entry says it
 reasons.
@@ -112,12 +112,12 @@ suppressWarnings(c(new_gpt5 = hr_model_info("gpt-5.9-preview")$reasoning,
 ### The levels
 
 harnessr knows six levels: `"none"`, `"minimal"`, `"low"`, `"medium"`,
-`"high"` and `"xhigh"`. Which of them a model accepts is the provider’s
-rule. `"none"` is a level the request carries, asking for no reasoning;
-leaving `effort` unset sends no level at all.
+`"high"` and `"xhigh"`. The provider decides which of them a model
+accepts. `"none"` is a level the request carries, asking for no
+reasoning; leaving `effort` unset sends no level at all.
 
 A level harnessr does not know is sent as given, since providers add
-levels, with a warning of class `gr_effort_unknown`. When the level is
+levels, with a warning of class `gr_effort_unknown`. If the level is
 close to a known one, the warning names it, because the provider would
 refuse every request a typo goes out with:
 
@@ -150,7 +150,7 @@ tryCatch(hr_call(effort_seen, "hi", model = "reasoner", effort = c("low", "high"
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
 so name it in full.
 
-## Where the effort goes in a request
+## The effort’s place in a request
 
 An
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
@@ -207,8 +207,8 @@ level. harnessr has no session-wide effort option in
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md):
 the effort is a setting of each call. To keep one effort across your
 code, hold it in one place and pass it to each call, for example as an
-arm’s setting that each call reads (see [Does more effort
-pay?](#check)), or as a client’s `extra_body`.
+arm’s setting that each call reads (see [Testing whether more effort
+pays](#check)), or as a client’s `extra_body`.
 
 Calls in a run differ. A run that reads forty chunks and then writes one
 answer makes forty small requests and one that judges. Name each call
@@ -232,9 +232,8 @@ The rules the output follows:
 
 - A name covers a label equal to it, or one that starts with it and a
   dot. `extract` covers `extract.chunk` but not `extractor`.
-- When several names cover a label, the longest wins:
-  `synthesise.section` goes out at `"high"` and the merge under
-  `synthesise` at `"medium"`.
+- If several names cover a label, the longest wins: `synthesise.section`
+  goes out at `"high"` and the merge under `synthesise` at `"medium"`.
 - An unnamed value, or one named `"default"`, covers every label no name
   covers. With none, as here, such a call is sent no effort: `outline`
   and `extractor` went out at the provider’s default.
@@ -259,10 +258,10 @@ hr_call(effort_seen, "hi", model = "reasoner", label = "extract.chunk",
 ```
 
 Check the trace’s `effort` column after a first run. The document layer
-checks its own maps against the labels its readers declare (see [Where
-the document layer builds on this](#document-layer)).
+checks its own maps against the labels its readers declare (see [The
+document layer builds on this](#document-layer)).
 
-## What effort costs
+## The cost of effort
 
 Reasoning is output. The provider counts the reasoning tokens inside the
 reply’s `output` tokens and bills them at the output price, so a higher
@@ -299,8 +298,8 @@ as.data.frame(tr)[, c("stage", "effort", "tokens_out", "tokens_reasoning", "usd"
 
 The reply is nine tokens each time, and the cost follows the reasoning.
 Unset, the request went out at the provider’s default, which this
-stand-in puts between medium and high. A real provider’s default is its
-own, so measure it rather than assume it is cheap. The figures in
+stand-in puts between medium and high. Each provider sets its own
+default, so measure its cost before you count on it. The figures in
 `tokens_reasoning` and `usd` come from what the provider reports;
 [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)
 prices any count you give it, reasoning included in `output_tokens`:
@@ -527,7 +526,7 @@ as.data.frame(tr)[, c("step", "stage", "effort", "reply")]
 ```
 
 Stage `find.part1` went out low, and its only request replied
-`NOT FOUND`. When `find.part2` started, the policy saw the trigger and
+`NOT FOUND`. At the start of `find.part2` the policy saw the trigger and
 sent that stage high, where it found the figure. With one raise allowed
 and used, `check` and `answer` went back to low. The step numbers skip 2
 and 4: those are the policy’s own steps.
@@ -661,19 +660,18 @@ found it was not JSON, and the code reported `"parse_failure"`, which
 printed `TRUE`. The next stage went out at high and returned JSON, so
 the raise resolved.
 
-### What escalation does not do
+### Limits of escalation
 
-- It does not send a stage again. The stage that fired a trigger keeps
-  its replies; the raise applies to the stage after it. To retry a
-  request at a higher effort, call again with that effort yourself.
-- It does not change the effort part way through a stage.
-- It does not raise more often than `max_escalations` allows, and a
-  run’s state lives on its trace, so two runs on two traces raise
-  separately.
-- It has not been shown to keep accuracy. Measure that on your own task,
-  as the next section does.
+- The stage that fired a trigger keeps its replies; the raise applies to
+  the stage after it. To retry a request at a higher effort, call again
+  with that effort yourself.
+- The effort holds for the whole of a stage.
+- Raises stop at `max_escalations`, and a run’s state lives on its
+  trace, so two runs on two traces raise separately.
+- Nobody has shown that it keeps accuracy. Measure that on your own
+  task, as the next section does.
 
-## Does more effort pay? `hr_effort_check()`
+## Testing whether more effort pays: `hr_effort_check()`
 
 A policy that starts low pays off if it answers as well as a fixed
 effort and costs less.
@@ -787,8 +785,8 @@ With one comparison, Holm’s procedure has nothing to adjust, and the
 verdict follows the accuracy test.
 
 The header says “post hoc”: the margin was chosen after the benchmark
-was scored, so the result is evidence for running a registered
-comparison, not a verdict. Register the contrasts and margin with
+was scored, so read the result as a reason to run a registered
+comparison. Register the contrasts and margin with
 [`hr_register_contrasts()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md)
 before the benchmark runs and pass them as `registration`, as
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
@@ -803,9 +801,7 @@ before you change a default.
 ## Choosing the settings
 
 Two settings belong to effort: the option `reasoning_floor`, and
-`effort_mode`, a setting of a document read. Each walkthrough says what
-the setting controls, the signs that point to changing it, where its
-default came from and how to test a change.
+`effort_mode`, a setting of a document read.
 
 ### The output cap floor: `reasoning_floor`
 
@@ -828,8 +824,8 @@ requests checked at the raised cap.
 
 **Where the default came from.** The constant the code had before the
 option existed, from the observation that a reasoning model can spend a
-few hundred to a couple of thousand tokens before it replies. It was not
-measured, and `gr_settings_table("options")` lists it as untested.
+few hundred to a couple of thousand tokens before it replies. Nobody has
+measured it, and `gr_settings_table("options")` lists it as untested.
 
 **How to test it.** A value other than the default joins the response
 cache key, so replies cached at one floor are not reused at another:
@@ -894,9 +890,9 @@ shows which trigger fired and whether the raised stage fired it again.
 **Where the default came from.** `"static"` sends the effort `effort`
 names, as harnessr did before the setting existed; the settings table
 marks it `untested`. No one has compared escalation with a fixed effort
-here, and
+in harnessr;
 [`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md)
-makes that comparison.
+makes that comparison on your task.
 
 **How to test it.** `qa` below holds one question about the example
 report. `refine` reads the report with a stand-in reasoning model that,
@@ -959,9 +955,9 @@ draft is one request. On a reader whose first stage is many requests
 [`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md)
 reads a benchmark of such arms with the non-inferiority test of
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
-as [Does more effort pay?](#check) shows. That test needs a reference
-with a test split and enough items and runs for intervals, which `qa`
-lacks, so run the check on a benchmark of your own:
+as [Testing whether more effort pays](#check) shows. That test needs a
+reference with a test split and enough items and runs for intervals,
+which `qa` lacks, so run the check on a benchmark of your own:
 
 ``` r
 
@@ -975,7 +971,7 @@ Register the margin with
 before the benchmark runs and pass it as `registration`; without one,
 the result is marked post hoc.
 
-## Where the document layer builds on this
+## The document layer builds on this
 
 A read takes an effort map as the `effort` setting of
 [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md),

@@ -62,8 +62,8 @@ new_answer(
 - partial:
 
   `TRUE` if anything degraded: a failed call, a dropped chunk, a
-  truncated prompt. Callers are told to check this before trusting
-  `$answer`, so setting it honestly matters more than it looks.
+  truncated prompt. The help pages tell callers to check this before
+  trusting `$answer`, so set it whenever anything degraded.
 
 - notes:
 
@@ -71,11 +71,11 @@ new_answer(
 
 - chunks_sent:
 
-  Chunk ids the reader actually put in front of the model, when that is
-  more than `chunks_used`. Used only to tell a fabricated citation from
-  a faithful one: a per-chunk reader drops the chunks that answered "not
-  in this excerpt", and citing one of those is not an invention.
-  Defaults to `chunks_used`.
+  Chunk ids the reader put in front of the model, when that is more than
+  `chunks_used`. Used only to tell a fabricated citation from a faithful
+  one: a per-chunk reader drops the chunks that answered "not in this
+  excerpt", and citing one of those is not an invention. Defaults to
+  `chunks_used`.
 
 - premise:
 

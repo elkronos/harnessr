@@ -55,14 +55,15 @@ returns it.
 
 When the request fails or the governor refuses it (`ok = FALSE`), or
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-throws an error, the user's turn is taken out of the history again and
-no reply is added. The masks, the epoch and the trace steps masking
-would have made are left out too, so calling `hr_say()` again with the
-same text sends the same request. A reply cut off at the output cap has
-`ok = TRUE` and is kept, with `finish_reason = "length"` on the result.
+throws an error, `hr_say()` takes the user's turn out of the history
+again and adds no reply. The masks, the epoch and the trace steps
+masking would have made are left out too, so calling `hr_say()` again
+with the same text sends the same request. A reply cut off at the output
+cap has `ok = TRUE` and is kept, with `finish_reason = "length"` on the
+result.
 
-With `hr_conversation(restart_trigger = )`, a request over that share of
-the budget is first rebuilt from a restart (see
+With `hr_conversation(restart_trigger = )`, `hr_say()` first rebuilds a
+request over that share of the budget from a restart (see
 [`hr_restart()`](https://elkronos.github.io/harnessr/reference/hr_restart.md)),
 which counts only once the request gets a reply.
 

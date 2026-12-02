@@ -35,14 +35,14 @@ hr_error_correlation(
 
 - n_strata:
 
-  How many difficulty strata, when `strata` is `NULL`: a whole number
-  from 1 to 10, default 3. Fewer are made when the items take fewer
-  distinct difficulties.
+  The number of difficulty strata, when `strata` is `NULL`: a whole
+  number from 1 to 10, default 3. Fewer are made when the items take
+  fewer distinct difficulties.
 
 - n_check:
 
-  How many items every arm got wrong to sample for a hand check: a whole
-  number, 0 or more, default 10.
+  The number of items every arm got wrong to sample for a hand check: a
+  whole number, 0 or more, default 10.
 
 - held_out:
 
@@ -76,7 +76,7 @@ A list of class `hr_error_correlation`:
 
 - `all_wrong`:
 
-  How many items every arm got wrong.
+  The number of items every arm got wrong.
 
 - `strata`:
 
@@ -84,28 +84,29 @@ A list of class `hr_error_correlation`:
 
 - `q3`:
 
-  Why Yen's Q3 is not given.
+  The reason Yen's Q3 is not given.
 
 ## Details
 
-Each arm is reduced to one result per item: an error when it was wrong
-on more than half of its scored runs of the item. Items with no label
-(every `correct` `NA`) are left out.
+The function reduces each arm to one result per item: an error when it
+was wrong on more than half of its scored runs of the item. Items with
+no label (every `correct` `NA`) are left out.
 
 - Phi within difficulty strata:
 
   For each pair of arms, the phi coefficient (the correlation of two 0/1
   error indicators over the items) within each stratum of item
   difficulty. Two arms both wrong on the hard items are correlated for
-  that reason alone; within a stratum of items of like difficulty, what
-  is left is the shared blind spot. Difficulty is the share of all the
-  arms' scored runs on an item that were wrong, cut into `n_strata`
-  groups at its quantiles, unless `strata` gives each item's stratum (as
+  that reason alone; within a stratum of items of like difficulty, the
+  correlation that remains measures errors the two arms share beyond
+  difficulty. Difficulty is the share of all the arms' scored runs on an
+  item that were wrong, cut into `n_strata` groups at its quantiles,
+  unless `strata` gives each item's stratum (as
   [`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md)'s
   `strata` do). `phi_pooled` is the mean of the strata's phi weighted by
   their items, over strata where phi is defined (both arms right on some
   items and wrong on others). Because difficulty is read from the same
-  runs, the strata are a coarse adjustment, not an independent one.
+  runs, the strata give only a coarse adjustment.
 
 - Same wrong answer:
 
@@ -119,8 +120,8 @@ on more than half of its scored runs of the item. Items with no label
 - Hand-check sample:
 
   Up to `n_check` items every arm got wrong, drawn at random with
-  `seed`, with each arm's wrong outcome, for a person to read. Unanimous
-  errors are where a label can be the thing that is wrong.
+  `seed`, with each arm's wrong outcome, for a person to read. An item
+  every arm got wrong may have a wrong label.
 
 Yen's Q3, the residual correlation of a one-parameter item response
 model fitted as a mixed model, is not computed: it would need a

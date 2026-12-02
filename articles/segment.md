@@ -1,11 +1,11 @@
 # Cutting documents into chunks
 
-A model reads a long document in pieces, called *chunks*, and the
-chunking decides what it sees together. Put a figure in one chunk and
-the sentence that explains it in the next, and the model may never read
-them side by side. This guide covers the nine ways harnessr cuts a
-document, the settings all nine share, and how to compare chunkings
-before you pay for any reading.
+A model reads a long document in pieces, called *chunks*, and where you
+cut sets what it sees together. Put a figure in one chunk and the
+sentence that explains it in the next, and the model may never read them
+side by side. harnessr has nine ways to cut a document. They share one
+set of size settings, and you can compare chunkings before you pay for
+any reading.
 
 Six of the nine segmenters make no model calls. A seventh makes none by
 default. At their defaults, you can try all seven for nothing.
@@ -162,10 +162,9 @@ By default the cascade runs from blank lines to line breaks, then
 sentence ends, semicolons, commas and spaces. Set your own cascade,
 strongest first, with `separators`.
 
-By design, `fixed` and `recursive` work on the whole document joined
-into one string, so their chunks carry no page or section. That is the
-cost of ignoring structure. harnessr reports it as `NA` instead of
-guessing:
+`fixed` and `recursive` work on the whole document joined into one
+string, so their chunks carry no page or section. harnessr reports these
+as `NA` instead of guessing:
 
 ``` r
 
@@ -177,9 +176,9 @@ fx$chunks[1:3, c("chunk_id", "page", "section", "block_id")]
 #> 3        3   NA    <NA>       NA
 ```
 
-The sections below cover the last three segmenters, `semantic`,
-`contextual` and `proposition`, with the settings and model calls they
-add.
+`semantic`, `contextual` and `proposition` add settings and model calls
+of their own; “Context lines” and “Segmenters that call a model” cover
+them.
 
 ## When a segmenter cannot run as asked
 
@@ -362,7 +361,8 @@ is:
 - for `"metadata"`, the longest header the document could need;
 - in both cases, never more than half of `max_tokens`.
 
-A line that still does not fit is shortened. The document text is not.
+If a line still does not fit, harnessr shortens the line and leaves the
+document text whole.
 
 If a context call fails or is refused at the run’s limits (“Limits and
 refusals” in
@@ -386,7 +386,7 @@ unlist(ctx_llm$extra$cost)
 
 ## Segmenters that call a model
 
-Three segmenters spend something, and each takes a `client`:
+Three segmenters make model calls, and each takes a `client`:
 
 - `semantic` embeds the text a few sentences at a time
   (`semantic_window`, default 2) and cuts where two neighbouring windows
@@ -510,13 +510,9 @@ cmp$summary[, c("recipe", "segmenter", "chunks", "reader", "chunks_used")]
 
 ## Choosing the settings
 
-Each walkthrough below takes one segmentation setting or group of
-settings and covers four things:
-
-- what it controls and what it trades off;
-- the signs in your results that point to changing it;
-- where its default came from;
-- how to test a change.
+Each walkthrough gives what a segmentation setting controls, the signs
+that point to changing it, where its default came from and how to test
+it.
 
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
 lists every segmentation setting with its default.
@@ -558,10 +554,9 @@ sweep <- function(arms) {
 
 **What it controls.** `method` sets where the cuts fall: on a ruler
 (`fixed`), at the author’s paragraphs, sentences or headings, at pages,
-or where the embeddings shift (`semantic`). Each is a guess about where
-meaning breaks. A cut through the middle of a table or an argument
-separates parts a model needs together. Chunks that keep whole sections
-are larger and fewer.
+or where the embeddings shift (`semantic`). A cut through the middle of
+a table or an argument separates parts a model needs together. Chunks
+that keep whole sections are larger and fewer.
 
 **Signs it needs changing.** Suspect cuts in the wrong places when an
 answer gives half a figure or a quotation stops mid-sentence. Look at
@@ -675,7 +670,7 @@ sentences, pieces) are packed into chunks under the cap.
 - `packing = "greedy"` fills each chunk to `max_tokens` and leaves the
   remainder in the last chunk. `"balanced"` keeps the same number of
   chunks and evens their sizes. It cuts at the unit boundaries nearest
-  to each equal share of the tokens. When that leaves a chunk over
+  to each equal share of the tokens. If that leaves a chunk over
   `max_tokens`, it takes the cuts that keep the largest chunk smallest,
   if their sizes are closer together than the greedy chunks’. No unit is
   split for it: when a unit is longer than `max_tokens`, the greedy
@@ -873,8 +868,8 @@ rewrite the text into standalone statements, one request per
 `proposition_batch_tokens` of text.
 
 Both help a chunk retrieved on its own to make sense. Both also put
-words in the chunk that are not the document’s, which is why harnessr
-checks quotations against `source_text`.
+words in the chunk that are not the document’s, so harnessr checks
+quotations against `source_text`.
 
 **Signs they are needed.** Two signs point to `contextual`: answers that
 confuse two sections that say similar things (“revenue rose” in the 2023
@@ -982,7 +977,7 @@ and
 “Download report” saves the page
 [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
 writes, which leaves out prompts and replies; “Download trace JSON”
-saves the whole trace. When the trace cannot be read, or a helper fails,
+saves the whole trace. If the trace cannot be read, or a helper fails,
 the app shows the error where the result would be.
 
 ## Your own segmenter

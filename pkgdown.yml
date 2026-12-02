@@ -2,6 +2,7 @@ pandoc: 3.8.3
 pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
+  articles: articles.html
   compare: compare.html
   compose: compose.html
   context: context.html
@@ -11,6 +12,7 @@ articles:
   extending: extending.html
   harnessr: harnessr.html
   ingest: ingest.html
+  judges: judges.html
   migrate: migrate.html
   models: models.html
   readers: readers.html
@@ -18,7 +20,8 @@ articles:
   runs: runs.html
   segment: segment.html
   settings: settings.html
-last_built: 2026-12-02T14:01Z
+  sharing: sharing.html
+last_built: 2026-12-02T16:38Z
 urls:
   reference: https://elkronos.github.io/harnessr/reference
   article: https://elkronos.github.io/harnessr/articles

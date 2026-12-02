@@ -38,9 +38,9 @@ An `hr_conformance` data frame; see
 The document is cut with `list(method = "paragraph", max_tokens = 150)`
 and read on a fresh
 [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md).
-Readers that need more than a question are given what they need:
-`extract` one field, `screen` one inclusion criterion, and `ensemble`
-the members `"stuff"` and `"retrieve"`.
+`gr_check_reader()` gives readers that need more than a question what
+they need: `extract` one field, `screen` one inclusion criterion, and
+`ensemble` the members `"stuff"` and `"retrieve"`.
 
 ## Rules
 

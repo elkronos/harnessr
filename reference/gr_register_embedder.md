@@ -24,8 +24,8 @@ gr_register_embedder(name, fn, description = "", deterministic = FALSE)
   per input. `params` carries `client`, `model`, `batch_size`, `cache`
   and `trace`. Rows should be L2-normalised: everything downstream
   treats the cross-product as cosine similarity. Signal failure by
-  raising; the caller applies its own `fallback` policy, which is not
-  the embedder's business.
+  raising; the caller applies its own `fallback` policy, so the embedder
+  need not.
 
 - description:
 
@@ -35,11 +35,11 @@ gr_register_embedder(name, fn, description = "", deterministic = FALSE)
 - deterministic:
 
   `TRUE` if the same text always gives the same vector in any session on
-  any machine. **Say so only if it is true.** It is what lets a
+  any machine. Set it only when that holds. A
   [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
-  reproduce a run's chunk ranking instead of degrading to lexical
-  vectors, and claiming it wrongly turns a replay from a recording into
-  a plausible-looking fiction.
+  then reproduces a run's chunk ranking instead of falling back to
+  lexical vectors; a wrong `TRUE` gives a replay that looks faithful but
+  ranks chunks differently from the recorded run.
 
 ## Value
 
@@ -57,7 +57,7 @@ to supply an embedder alongside a transport
 ## Examples
 
 ``` r
-# A local model, a company service, anything: it is a function of texts.
+# Any function of texts can embed, such as a local model or a company service.
 gr_register_embedder("first-letters",
   fn = function(texts, params) {
     m <- t(vapply(texts, function(tx) {

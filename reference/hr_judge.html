@@ -35,15 +35,18 @@ kind is common in model judges (Zheng et al. 2023; Wang et al. 2024)."></head><b
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -56,8 +59,6 @@ kind is common in model judges (Zheng et al. 2023; Wang et al. 2024)."></head><b
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -141,7 +142,7 @@ reference answer. Required for <code>"grade"</code>.</p></dd>
 
 
 <dt id="arg-rubric">rubric<a class="anchor" aria-label="anchor" href="#arg-rubric"></a></dt>
-<dd><p>What the judge decides, in words, or an <code><a href="hr_rubric.html">hr_rubric()</a></code> for
+<dd><p>The judge's question in words, or an <code><a href="hr_rubric.html">hr_rubric()</a></code> for
 mode <code>"grade"</code> (see <code><a href="hr_judge_config.html">hr_judge_config()</a></code>).</p></dd>
 
 
@@ -203,8 +204,8 @@ in <code><a href="hr_trace_cost.html">hr_trace_cost()</a></code>, over the judge
 models priced.</p></dd>
 
 <dt><code>mode</code>, <code>model</code>, <code>candidates</code> (the ids), <code>config_hash</code></dt>
-<dd><p>What was
-judged and under which configuration.</p></dd>
+<dd><p>The judged
+candidates and the configuration used.</p></dd>
 
 <dt><code>trace</code></dt>
 <dd><p>The judge's own <code>gr_trace</code>.</p></dd>
@@ -218,7 +219,7 @@ before it is sent, an <code><a href="hr_cache.html">hr_cache()</a></code> keys i
 trace records it, under the label <code>judge.&lt;mode&gt;.o&lt;k&gt;</code> for order k. The
 requests are recorded in a trace of the judge's own (<code>$trace</code>), and their
 cost is reported in <code>$judge_cost</code>.</p>
-<p>When <code>trace</code> is given, the judge is a step of the run that trace records,
+<p>With <code>trace</code>, the judge is a step of the run that trace records,
 as a judge called inside an <code><a href="hr_arm.html">hr_arm()</a></code> with <code>trace = ctx$trace</code> is. It is
 held to what that run's governor has left (calls, dollars and tokens),
 and to <code>governor</code> as well when one is given: each limit is the lower of
@@ -227,8 +228,8 @@ both allow it. Its requests are sent at the trace's
 draw index and under its draw scope, as a stage's are, so each run of a
 benchmark is judged in its own draw and a cache does not hand every run
 the first run's verdict. A <code>draw_index</code> above 0 is used instead of the
-trace's. When the judgement ends, the judge's trace is folded into
-<code>trace</code>: its requests count against the run's governor and are part of
+trace's. At the end of the judgement, <code>hr_judge()</code> folds the judge's
+trace into <code>trace</code>: its requests count against the run's governor and are part of
 every cost read from that trace, such as the run's <code>usd</code> in
 <code><a href="hr_benchmark.html">hr_benchmark()</a></code>. Each folded request names the judge's configuration
 hash in its <code>judge</code> field, so <code><a href="hr_benchmark.html">hr_benchmark()</a></code> leaves it out when it

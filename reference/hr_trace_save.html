@@ -5,17 +5,17 @@ session's offset from UTC in seconds, which places a local step's at time
 when the file is read back in another time zone (see hr_trace_read()).
 effort_state, written only when an hr_effort_escalate() policy sent a
 request on the trace, is the policy's state at the end of the run, from
-which hr_effort_log() lists the raises of a trace read back. The file is
-everything hr_replay_client() needs, so this is how a run leaves the
-session it happened in."><meta property="og:description" content="Writes the trace as JSON, in the form as_json() produces, plus two
+which hr_effort_log() lists the raises of a trace read back. The file
+holds everything hr_replay_client() needs, so save a trace to take a run
+out of the session that recorded it."><meta property="og:description" content="Writes the trace as JSON, in the form as_json() produces, plus two
 top-level fields as_json() leaves out. utc_offset is the recording
 session's offset from UTC in seconds, which places a local step's at time
 when the file is read back in another time zone (see hr_trace_read()).
 effort_state, written only when an hr_effort_escalate() policy sent a
 request on the trace, is the policy's state at the end of the run, from
-which hr_effort_log() lists the raises of a trace read back. The file is
-everything hr_replay_client() needs, so this is how a run leaves the
-session it happened in."></head><body>
+which hr_effort_log() lists the raises of a trace read back. The file
+holds everything hr_replay_client() needs, so save a trace to take a run
+out of the session that recorded it."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -35,15 +35,18 @@ session it happened in."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -56,8 +59,6 @@ session it happened in."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -83,9 +84,9 @@ session's offset from UTC in seconds, which places a local step's <code>at</code
 when the file is read back in another time zone (see <code><a href="hr_trace_read.html">hr_trace_read()</a></code>).
 <code>effort_state</code>, written only when an <code><a href="hr_effort_escalate.html">hr_effort_escalate()</a></code> policy sent a
 request on the trace, is the policy's state at the end of the run, from
-which <code><a href="hr_effort_log.html">hr_effort_log()</a></code> lists the raises of a trace read back. The file is
-everything <code><a href="hr_replay_client.html">hr_replay_client()</a></code> needs, so this is how a run leaves the
-session it happened in.</p>
+which <code><a href="hr_effort_log.html">hr_effort_log()</a></code> lists the raises of a trace read back. The file
+holds everything <code><a href="hr_replay_client.html">hr_replay_client()</a></code> needs, so save a trace to take a run
+out of the session that recorded it.</p>
     </div>
 
     <div class="section level2">
@@ -112,12 +113,12 @@ session it happened in.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The JSON goes to a temporary file in the same directory, which is then
-renamed to <code>path</code>, as <code><a href="hr_cache.html">hr_cache()</a></code> writes its entries. An error or an
+    <p><code>hr_trace_save()</code> writes the JSON to a temporary file in the same directory
+and then renames it to <code>path</code>, as <code><a href="hr_cache.html">hr_cache()</a></code> writes its entries. An error or an
 interrupt during the write leaves any file already at <code>path</code> as it was and
 never leaves half a file there, and the temporary file is removed. A file
 already at <code>path</code> keeps its permissions, so a file you restricted to your
-own user stays that way. When <code>path</code> is a symbolic link, the file it points
+own user stays that way. If <code>path</code> is a symbolic link, the file it points
 to gets the new content and the link stays.</p>
 <p>With <code>hr_options(mask_secrets = TRUE)</code> key-shaped strings in the file
 (an API key echoed in an error, a token in a prompt) are replaced with

@@ -48,7 +48,7 @@ hr_call(cl, "What is the answer?")$text   # served from the cache
 calls                                     # the handler ran once
 #> [1] 1
 
-# A cache hit is marked, so a trace can tell spending from replay.
+# hr_call() marks a cache hit, so you can tell spending from replay in a trace.
 hr_call(cl, "What is the answer?")$cached
 #> [1] TRUE
 ```

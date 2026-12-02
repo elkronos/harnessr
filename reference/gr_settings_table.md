@@ -36,8 +36,8 @@ id), or `NA`.
 
 ## Details
 
-The table is built when it is asked for, from what declares each
-setting, so it says what the installed code does:
+`gr_settings_table()` builds the table when you call it, from the code
+that declares each setting, so it matches the installed version:
 
 - `ingest`, `segment`, `read`:
 

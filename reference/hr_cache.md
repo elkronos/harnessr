@@ -4,9 +4,9 @@ Wrap a client with
 [`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)
 and every successful model call is written to disk, keyed on the exact
 request. Re-issuing the same request returns the stored response without
-touching the network: free, instant, and byte-identical even at a
-temperature above zero. A failed call is never written, and neither is a
-reply cut off at the output cap, so re-running asks again. A structured
+a network request, at no cost and byte-identical even at a temperature
+above zero. A failed call is never written, and neither is a reply cut
+off at the output cap, so re-running asks again. A structured
 (JSON-schema) reply that does not parse is not written either when the
 package's own structured calls make the request (the readers,
 `ctx$call_json()` in an
@@ -33,8 +33,8 @@ hr_cache(dir = NULL, read = TRUE, write = TRUE)
   set either. Created on first write, not here. An empty string or `NA`
   is an error rather than a directory: it is what
   [`Sys.getenv()`](https://rdrr.io/r/base/Sys.getenv.html) returns for a
-  variable that is not set, and taken as a path it pointed the cache at
-  the root of the filesystem.
+  variable that is not set, and taken as a path it would point the cache
+  at the root of the filesystem.
 
 - read, write:
 
@@ -51,16 +51,15 @@ environment, so copies of it share the same statistics.
 
 The default location is under
 [`tempdir()`](https://rdrr.io/r/base/tempfile.html), so a cache costs
-nothing and disappears with the session. That is the right default for a
-package (it writes nothing to your filesystem you did not ask for), but
-it is not what you want for a long experiment. Pass a real directory, or
-`tools::R_user_dir("harnessr", "cache")`, to keep entries across
-sessions and make a run resumable after a crash. With that directory,
-entries that readgpt stored in `tools::R_user_dir("readgpt", "cache")`
-are read too, after it; new entries go only to the harnessr directory,
-and the old one is never cleared.
+nothing and disappears with the session. For a long experiment, pass a
+real directory, or `tools::R_user_dir("harnessr", "cache")`, to keep
+entries across sessions and make a run resumable after a crash. With
+that directory, entries that readgpt stored in
+`tools::R_user_dir("readgpt", "cache")` are read too, after it; new
+entries go only to the harnessr directory, and the old one is never
+cleared.
 
-Cross-session reuse needs a client that can say what it is.
+Cross-session reuse needs a client with a stable identity.
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
 and
 [`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
@@ -71,7 +70,7 @@ cannot, because what answers is an R closure, so by default it gets a
 fresh identity per object and its entries are session-scoped. Give it a
 stable `id` to opt in.
 
-## What is stored
+## Stored entries
 
 One small RDS file per entry, sharded into subdirectories by the first
 two characters of the key. Each file holds the
@@ -81,20 +80,21 @@ response dropped, because nothing downstream reads it and keeping it
 multiplied the cache size for no benefit. The prompt is **not** stored,
 only its hash, so a cache directory does not accumulate copies of your
 documents. The response itself is stored in full, and a model response
-can of course quote the document it read.
+can quote the document it read.
 
 An entry is used only if the file holds plain data (lists, strings and
 numbers) in the shape this cache writes, and the response is rebuilt
-from those fields; anything else is a miss. So reading a cache directory
-someone else wrote cannot run code. It can still hold any answer its
-author chose, so treat a shared cache as you would its author's results.
+from those fields; anything else is a miss. Reading a cache directory
+someone else wrote therefore cannot run code. It can still hold any
+answer its author chose, so treat a shared cache as you would its
+author's results.
 
 ## Caching a stochastic call
 
-At a temperature above zero a cache hit replays one sample rather than
-drawing a new one. That is the point: it is what makes a run
-reproducible. But it means N identical calls are one draw N times. To
-keep N draws, give each call its own `draw_index` (see
+At a temperature above zero a cache hit replays one sample instead of
+drawing a new one. That replay makes a run reproducible, and it also
+makes N identical calls one draw repeated N times. To keep N draws, give
+each call its own `draw_index` (see
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)):
 it is part of the key when it is above 0, so draws 1 to N are N entries,
 and a rerun gets the same N replies back in the same order. A call with
@@ -130,7 +130,7 @@ for reproducing a recorded run
 ``` r
 cache <- hr_cache(dir = file.path(tempdir(), "harnessr-example-cache"))
 cache
-#> <gr_cache> /tmp/RtmpynmHdR/harnessr-example-cache
+#> <gr_cache> /tmp/RtmpOU1MqJ/harnessr-example-cache
 #>   0 entries, 0.0 B on disk; 0 hit(s), 0 miss(es), 0 write(s)
 
 # Nothing is written until a call is cached.

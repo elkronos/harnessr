@@ -1,8 +1,8 @@
 # Segment a document into chunks
 
-Segmentation is deliberately separate from ingestion: one extraction can
-feed many different segmentations, so comparing chunking strategies
-costs one file read, not one per strategy.
+Segmentation is separate from ingestion: one extraction can feed many
+different segmentations, so comparing chunking strategies costs one file
+read, not one per strategy.
 
 ## Usage
 

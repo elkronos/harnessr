@@ -200,8 +200,8 @@ names a person: use a code, and keep the list of who is who elsewhere.
 
 ## How many items each set needs
 
-These are the sizes harnessr's development plan budgets for its own
-evaluation, given here as a starting point, not as rules.
+harnessr's development plan budgets these sizes for its own evaluation;
+treat them as a starting point.
 
 - QA:
 
@@ -280,7 +280,7 @@ gr_label_sheet("qa", qa)
 
 path <- file.path(tempdir(), "qa-labels.csv")
 gr_label_sheet("qa", qa, path = path)
-#> Wrote 3 item(s) to '/tmp/RtmpynmHdR/qa-labels.csv', with instructions in '/tmp/RtmpynmHdR/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().
+#> Wrote 3 item(s) to '/tmp/RtmpOU1MqJ/qa-labels.csv', with instructions in '/tmp/RtmpOU1MqJ/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().
 readLines(sub("[.]csv$", "_instructions.txt", path))
 #>  [1] "Labelling instructions: qa sheet"                                             
 #>  [2] ""                                                                             

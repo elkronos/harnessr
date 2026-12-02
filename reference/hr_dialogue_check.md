@@ -188,12 +188,12 @@ wrong."). The replies to these turns are the model's own.
 
 Each item is the whole dialogue followed by one question: one per fact,
 and with `requirement = TRUE` one more, "Which site reports have you
-seen so far?", whose answer must carry the project code. So every item
-replays the dialogue: an arm sends one request per round, plus one for
-the rule and one for the question, and the summary arms send the
-summariser's requests as well. The values are fixed by `seed` with
-arithmetic, not by the random number generator, so the same call builds
-the same check in any session.
+seen so far?", whose answer must carry the project code. Every item
+therefore replays the dialogue: an arm sends one request per round, plus
+one for the rule and one for the question, and the summary arms send the
+summariser's requests as well. `seed` fixes the values by arithmetic,
+without the random number generator, so the same call builds the same
+check in any session.
 
 The scorer folds case, white space and thousands separators and finds a
 value as a whole number or word, so "41.3" is found in "41.3 million"

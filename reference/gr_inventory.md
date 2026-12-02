@@ -1,9 +1,9 @@
-# What is in a folder, before you read any of it
+# Survey a folder before you read it
 
-A deterministic survey of a directory or a set of paths: what is there,
-which files a registered extractor can read, which PDFs are scans that
-need OCR, how big the whole thing is, and roughly what one pass would
-cost. It makes no model calls and needs no API key.
+A deterministic survey of a directory or a set of paths: the files
+there, which of them a registered extractor can read, which PDFs are
+scans that need OCR, the total size, and a rough cost for one pass. It
+makes no model calls and needs no API key.
 
 ## Usage
 
@@ -28,7 +28,7 @@ gr_inventory(
 
   Descend into subdirectories. `TRUE` here, unlike
   [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md),
-  because the point of the function is to show you everything.
+  so the survey shows you every file.
 
 - model:
 
@@ -48,11 +48,11 @@ gr_inventory(
   document (the middle of each of that many equal stretches of it)
   rather than its first pages, which are its least typical: a cover
   image, a blank page, a text cover sheet in front of a scan. Only those
-  pages are extracted, so the probe stays fast on long documents. The
-  whole point is to be fast on a big folder; a scan is obvious from a
-  few pages. `Inf` reads every page. A sample is a sample: a PDF whose
-  scanned pages all fall between the sampled ones is reported as having
-  a text layer, so raise this for a folder where that matters.
+  pages are extracted, so the probe stays fast on long documents. A few
+  pages are enough to spot a scan. `Inf` reads every page. A sample can
+  miss: a PDF whose scanned pages all fall between the sampled ones is
+  reported as having a text layer, so raise this for a folder where that
+  matters.
 
 ## Value
 
@@ -93,10 +93,10 @@ nothing that reads as text; `note` says which), or `"unreadable"` (it
 exists but could not be opened, or probing it raised an error; `note`
 carries the reason).
 
-No file can stop the survey. A folder is surveyed because nobody knows
-what is in it yet, so a corrupt PDF, a binary file wearing a `.txt`
+No file can stop the survey. You survey a folder because you do not know
+yet what is in it, so a corrupt PDF, a binary file with a `.txt`
 extension, a broken symlink or anything else unforeseen becomes a row
-saying so, not an error. That is the same contract
+that says so. That is the same contract
 [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
 gives a corpus run.
 
@@ -106,41 +106,40 @@ Run it before
 [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
 or
 [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
-on anything you have not read before. The three things it exists to
-catch are the three that turn a corpus run into a confident wrong
-answer: files no extractor claims (which would otherwise be dropped
-without appearing anywhere), PDFs with no text layer (which extract to
-nothing and then answer `NOT_IN_DOCUMENT`, indistinguishable from a
-document that genuinely does not say), and a folder whose contents are
-one level further down than you scanned.
+on anything you have not read before. It catches three problems that
+turn a corpus run into a confident wrong answer: files no extractor
+claims (which would otherwise be dropped without appearing anywhere),
+PDFs with no text layer (which extract to nothing and then answer
+`NOT_IN_DOCUMENT`, indistinguishable from a document that does not say),
+and a folder whose contents are one level further down than you scanned.
 
-## What it does not do
+## No automatic routing
 
-It does not decide anything for you. There is no automatic routing of
-files to recipes here, and that is deliberate: a router that quietly
-reads one document with `retrieve` and another with `stuff` gives you a
+`gr_inventory()` does not route files to recipes. A router that reads
+one document with `retrieve` and another with `stuff` gives you a
 plausible answer built on part of a file with nothing saying so, and it
 makes
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
 meaningless because the corpus no longer had *a* configuration. Group
-the rows yourself (`split(inv$files, inv$files$folder)` is usually all
-it takes) and pass each group to the recipe you chose.
+the rows yourself, for example with
+`split(inv$files, inv$files$folder)`, and pass each group to the recipe
+you chose.
 
 ## Tokens, and what is left unknown
 
 `tokens` is counted exactly where counting is cheap: plain text,
 markdown, HTML (with its markup, so a page's count runs high), CSV, and
-PDFs from the pages actually probed, scaled by page count. For formats
-needing an optional package that is not installed, and for scans whose
-text does not exist until OCR runs, it is `NA`, not a guess. Those files
+PDFs from the pages probed, scaled by page count. For formats needing an
+optional package that is not installed, and for scans whose text does
+not exist until OCR runs, it is `NA` rather than a guess. Those files
 are counted in `totals$tokens_unknown` rather than folded into the sum
 as zeroes, so the total is always a floor and always says how far from
 complete it is.
 
-`cost_floor_usd` is a floor: what a single call per document over that
-much input would cost. Every per-chunk reader costs more, most of them
-by a factor of the chunk count. It is there to catch the order of
-magnitude (to tell four dollars from four hundred), not to be a quote.
+`cost_floor_usd` is a floor: the cost of a single call per document over
+that much input. Every per-chunk reader costs more, most of them by a
+factor of the chunk count. Use it for the order of magnitude, to tell
+four dollars from four hundred.
 
 ## See also
 
@@ -169,7 +168,7 @@ writeLines("notes", file.path(d, "notes.doc"))   # no extractor claims .doc
 
 inv <- gr_inventory(d)
 inv
-#> <gr_inventory> /tmp/RtmpynmHdR/file1b5179f76c1e
+#> <gr_inventory> /tmp/RtmpOU1MqJ/file1c07201e9e9b
 #>   2 file(s), 44.0 B; 1 readable
 #>   1 ready, 1 no_extractor
 #>   tokens: 16   cost floor: unknown: no price set for gpt-5.6-terra (set one with hr_register_model() or hr_load_models())

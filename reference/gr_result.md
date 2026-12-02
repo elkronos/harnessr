@@ -2,8 +2,8 @@
 
 Returned by
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md).
-Designed so a caller can never be handed `NULL` or `character(0)` where
-a string is expected.
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+never hands you `NULL` or `character(0)` where a string is expected.
 [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
 shows each field on a worked call.
 
@@ -22,7 +22,7 @@ shows each field on a worked call.
 
 - `error`:
 
-  Character or `NULL`. What went wrong, including the HTTP body for
+  Character or `NULL`. The error message, with the HTTP body for
   API-side errors.
 
 - `usage`:
@@ -51,7 +51,7 @@ shows each field on a worked call.
 
 - `served_model`, `response_id`, `fingerprint`:
 
-  What the provider said about its reply: the model that answered, its
+  The provider's report on its reply: the model that answered, its
   response id and its system fingerprint. `NA` where it said nothing.
 
 - `attempts`:

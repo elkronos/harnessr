@@ -33,15 +33,18 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><hr class="dropdown-divider"></li>
+<li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -54,8 +57,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -88,11 +89,11 @@
     
     
 <p>A model reads a long document in pieces, called <em>chunks</em>, and
-the chunking decides what it sees together. Put a figure in one chunk
-and the sentence that explains it in the next, and the model may never
-read them side by side. This guide covers the nine ways harnessr cuts a
-document, the settings all nine share, and how to compare chunkings
-before you pay for any reading.</p>
+where you cut sets what it sees together. Put a figure in one chunk and
+the sentence that explains it in the next, and the model may never read
+them side by side. harnessr has nine ways to cut a document. They share
+one set of size settings, and you can compare chunkings before you pay
+for any reading.</p>
 <p>Six of the nine segmenters make no model calls. A seventh makes none
 by default. At their defaults, you can try all seven for nothing.</p>
 <p>Segmenting builds on the core in two ways. Every chunk size is a
@@ -289,10 +290,10 @@ ignores its structure, so it serves as the baseline for the others.
 gives pieces under the cap. By default the cascade runs from blank lines
 to line breaks, then sentence ends, semicolons, commas and spaces. Set
 your own cascade, strongest first, with <code>separators</code>.</p>
-<p>By design, <code>fixed</code> and <code>recursive</code> work on the
-whole document joined into one string, so their chunks carry no page or
-section. That is the cost of ignoring structure. harnessr reports it as
-<code>NA</code> instead of guessing:</p>
+<p><code>fixed</code> and <code>recursive</code> work on the whole
+document joined into one string, so their chunks carry no page or
+section. harnessr reports these as <code>NA</code> instead of
+guessing:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fx</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_segment.html">gr_segment</a></span><span class="op">(</span><span class="va">doc</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"fixed"</span>, max_tokens <span class="op">=</span> <span class="fl">120</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">fx</span><span class="op">$</span><span class="va">chunks</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"chunk_id"</span>, <span class="st">"page"</span>, <span class="st">"section"</span>, <span class="st">"block_id"</span><span class="op">)</span><span class="op">]</span></span>
@@ -300,10 +301,9 @@ section. That is the cost of ignoring structure. harnessr reports it as
 <span><span class="co">#&gt; 1        1   NA    &lt;NA&gt;       NA</span></span>
 <span><span class="co">#&gt; 2        2   NA    &lt;NA&gt;       NA</span></span>
 <span><span class="co">#&gt; 3        3   NA    &lt;NA&gt;       NA</span></span></code></pre></div>
-<p>The sections below cover the last three segmenters,
-<code>semantic</code>, <code>contextual</code> and
-<code>proposition</code>, with the settings and model calls they
-add.</p>
+<p><code>semantic</code>, <code>contextual</code> and
+<code>proposition</code> add settings and model calls of their own;
+“Context lines” and “Segmenters that call a model” cover them.</p>
 </div>
 <div class="section level2">
 <h2 id="when-a-segmenter-cannot-run-as-asked">When a segmenter cannot run as asked<a class="anchor" aria-label="anchor" href="#when-a-segmenter-cannot-run-as-asked"></a>
@@ -468,8 +468,8 @@ default);</li>
 need;</li>
 <li>in both cases, never more than half of <code>max_tokens</code>.</li>
 </ul>
-<p>A line that still does not fit is shortened. The document text is
-not.</p>
+<p>If a line still does not fit, harnessr shortens the line and leaves
+the document text whole.</p>
 <p>If a context call fails or is refused at the run’s limits (“Limits
 and refusals” in <code><a href="../articles/core.html">vignette("core")</a></code>), the chunk keeps its
 text without a line. <code>$extra$blurbs_missing</code> counts those
@@ -488,7 +488,7 @@ chunk against that column, never against the line:</p>
 <div class="section level2">
 <h2 id="segmenters-that-call-a-model">Segmenters that call a model<a class="anchor" aria-label="anchor" href="#segmenters-that-call-a-model"></a>
 </h2>
-<p>Three segmenters spend something, and each takes a
+<p>Three segmenters make model calls, and each takes a
 <code>client</code>:</p>
 <ul>
 <li>
@@ -606,14 +606,9 @@ match, so you pay more than once only for the reading:</p>
 <div class="section level2">
 <h2 id="choosing-the-settings">Choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
 </h2>
-<p>Each walkthrough below takes one segmentation setting or group of
-settings and covers four things:</p>
-<ul>
-<li>what it controls and what it trades off;</li>
-<li>the signs in your results that point to changing it;</li>
-<li>where its default came from;</li>
-<li>how to test a change.</li>
-</ul>
+<p>Each walkthrough gives what a segmentation setting controls, the
+signs that point to changing it, where its default came from and how to
+test it.</p>
 <p><code><a href="../articles/settings.html">vignette("settings")</a></code> lists every segmentation setting
 with its default.</p>
 <p>Test a chunking first with the free statistics:
@@ -642,10 +637,9 @@ sizes on dev, then compares one choice on test with intervals.</p>
 <p><strong>What it controls.</strong> <code>method</code> sets where the
 cuts fall: on a ruler (<code>fixed</code>), at the author’s paragraphs,
 sentences or headings, at pages, or where the embeddings shift
-(<code>semantic</code>). Each is a guess about where meaning breaks. A
-cut through the middle of a table or an argument separates parts a model
-needs together. Chunks that keep whole sections are larger and
-fewer.</p>
+(<code>semantic</code>). A cut through the middle of a table or an
+argument separates parts a model needs together. Chunks that keep whole
+sections are larger and fewer.</p>
 <p><strong>Signs it needs changing.</strong> Suspect cuts in the wrong
 places when an answer gives half a figure or a quotation stops
 mid-sentence. Look at the chunks around it with
@@ -752,7 +746,7 @@ cap.</p>
 <code>max_tokens</code> and leaves the remainder in the last chunk.
 <code>"balanced"</code> keeps the same number of chunks and evens their
 sizes. It cuts at the unit boundaries nearest to each equal share of the
-tokens. When that leaves a chunk over <code>max_tokens</code>, it takes
+tokens. If that leaves a chunk over <code>max_tokens</code>, it takes
 the cuts that keep the largest chunk smallest, if their sizes are closer
 together than the greedy chunks’. No unit is split for it: when a unit
 is longer than <code>max_tokens</code>, the greedy chunks are kept.
@@ -944,8 +938,8 @@ chunk, capped at <code>context_reply_tokens</code>, from the first
 statements, one request per <code>proposition_batch_tokens</code> of
 text.</p>
 <p>Both help a chunk retrieved on its own to make sense. Both also put
-words in the chunk that are not the document’s, which is why harnessr
-checks quotations against <code>source_text</code>.</p>
+words in the chunk that are not the document’s, so harnessr checks
+quotations against <code>source_text</code>.</p>
 <p><strong>Signs they are needed.</strong> Two signs point to
 <code>contextual</code>: answers that confuse two sections that say
 similar things (“revenue rose” in the 2023 and the 2024 section), and
@@ -1038,7 +1032,7 @@ it does not lift the limit.</p>
 <code><a href="../reference/hr_trace_summary.html">hr_trace_summary()</a></code>, <code><a href="../reference/hr_trace_cost.html">hr_trace_cost()</a></code> and
 <code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code>. “Download report” saves the page
 <code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code> writes, which leaves out prompts and
-replies; “Download trace JSON” saves the whole trace. When the trace
+replies; “Download trace JSON” saves the whole trace. If the trace
 cannot be read, or a helper fails, the app shows the error where the
 result would be.</p>
 </div>

@@ -18,9 +18,9 @@ hr_model_limits(model = NULL)
 ## Value
 
 A list with exactly two elements: `context_window` and `output_tokens`.
-(Note the second name differs from
+The second name differs from
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md)'s
-`max_output`.)
+`max_output`.
 
 ## See also
 

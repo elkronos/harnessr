@@ -67,7 +67,7 @@ An object of class `hr_effort_escalate`.
 
 ## Details
 
-The triggers the core sees for itself are `"truncated"` (a `"truncate"`
+harnessr detects three triggers itself: `"truncated"` (a `"truncate"`
 step of the trace, or a reply cut off at its output cap; a cut made
 while a stage packs its requests belongs to that stage, including one
 made before its first request), `"parse_failure"` (a reply to one of
@@ -86,11 +86,11 @@ every request of the stage replied with it. Other triggers
 own) fire when the caller reports them with
 [`hr_effort_event()`](https://elkronos.github.io/harnessr/reference/hr_effort_event.md).
 
-The state lives on the run's trace, so a call without a trace is sent at
-`base`. Each raise writes an `"effort.escalate"` step naming the
-triggers, the stage they fired in and the stage raised; when the raised
-stage ends, an `"effort.resolve"` step says whether it fired the same
-triggers again.
+The policy keeps its state on the run's trace, so a call without a trace
+goes out at `base`. Each raise writes an `"effort.escalate"` step naming
+the triggers, the stage they fired in and the stage raised; when the
+raised stage ends, an `"effort.resolve"` step records whether it fired
+the same triggers again.
 [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md)
 returns both as a table.
 

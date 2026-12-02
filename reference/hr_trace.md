@@ -74,7 +74,8 @@ the same trace to several calls and they all record into it. Fields:
 options in force when the trace was made
 ([`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md),
 with the values of `api_headers` left out, since they can hold
-credentials) and the R version, so a saved trace says what it ran under.
+credentials) and the R version, so a saved trace records the settings it
+ran under.
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
 writes `started` in UTC, as ISO 8601 with a trailing `Z`. `utc_offset`
 is the recording session's offset from UTC in seconds, which places a
@@ -178,9 +179,9 @@ and the model it asked for (`model`), a step records:
 - `tokens`:
 
   `input` and `output`, plus `reasoning` and `cached_input` when the
-  provider reported them (they are parts of `output` and `input`, not
-  additions), and `provenance`: `"reported"` when the provider gave the
-  counts, `"counted"` when they were counted here with the `"tiktoken"`
+  provider reported them (both are counted inside `output` and `input`),
+  and `provenance`: `"reported"` when the provider gave the counts,
+  `"counted"` when they were counted here with the `"tiktoken"`
   tokenizer, `"estimated"` when they were estimated with another one,
   and `NA` for a reply cached or recorded before provenance was kept.
 
@@ -307,12 +308,12 @@ ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 150))
 invisible(gr_read(ch, "What was revenue?", cl, "map_reduce", trace = tr))
 #> Reading with 'map_reduce' (all|N+logN|tree) over 5 chunk(s).
 print(tr)
-#> <gr_trace run_20261202140200.922_a10686>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
+#> <gr_trace run_20261202163937.505_f29f5a>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
 #>   steps: map.answer x5, preflight x1, reduce x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.05 s (requests 12%, local 0%, overhead 88%)
+#>   time: 0.07 s (requests 9%, local 0%, overhead 91%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-02T14:02:00.922Z 
+#>   started: 2026-12-02T16:39:37.505Z 
 
 # One row per request, with what each cost and how long it took.
 reqs <- as.data.frame(tr)

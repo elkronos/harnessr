@@ -150,8 +150,8 @@ step's detail as JSON text). Missing values are NA.
 `as_of` (character). The settings columns (`param.*`) stay with each
 benchmark; read it with
 [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md).
-These are rows, not accuracy: to estimate accuracy, rebuild one
-benchmark and pass it to
+To estimate accuracy from these rows, rebuild one benchmark and pass it
+to
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md).
 
 ## hr_store_objects() columns

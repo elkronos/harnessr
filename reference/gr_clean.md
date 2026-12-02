@@ -1,11 +1,10 @@
 # Run the cleaning pipeline over a character vector
 
-Exposed separately from
+Call it apart from
 [`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
-so you can see exactly what a cleaning configuration does to your own
-text before committing a run to it. Cleaning is destructive and
-irreversible from the model's point of view: whatever is removed here,
-no reading strategy can recover.
+to see what a cleaning configuration does to your own text before you
+commit a run to it. No reading strategy can recover text that cleaning
+removed.
 
 ## Usage
 
@@ -21,14 +20,14 @@ gr_clean(text, steps = NULL, opts = list())
 
 - steps:
 
-  Character vector of cleaner **names** (see
+  Character vector of cleaner names (see
   [`gr_cleaners()`](https://elkronos.github.io/harnessr/reference/gr_cleaners.md)),
   or `NULL` for the `default_on` set. Unlike
   [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)'s
-  `clean` argument this does **not** accept preset names. Steps are
-  reordered so every `"early"` cleaner runs before every `"late"` one,
-  regardless of the order given. This is what stops digit removal from
-  running before the page and figure filters that need digits to match.
+  `clean` argument this does not accept preset names. `gr_clean()`
+  reorders the steps so every `"early"` cleaner runs before every
+  `"late"` one. The reordering keeps digit removal from running before
+  the page and figure filters that need digits to match.
 
 - opts:
 
@@ -74,8 +73,8 @@ Other ingest functions:
 ## Examples
 
 ``` r
-# Listed late-then-early, but page_numbers still runs FIRST; otherwise
-# remove_numbers eats the "1" and "Page" survives as body text.
+# Listed late-then-early, but page_numbers still runs first; otherwise
+# remove_numbers would remove the "1" and leave "Page" as body text.
 out <- gr_clean(c("Page 1", "Revenue rose to 45.2 million in 2024."),
                 steps = c("remove_numbers", "page_numbers"))
 out[]

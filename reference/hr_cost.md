@@ -1,4 +1,4 @@
-# What one run of a module can cost
+# The cost of one run of a module
 
 The return value of a module's `cost(input_stats, params)` function.
 Counts are upper bounds for one run over the given input, except
@@ -51,8 +51,9 @@ hr_cost(
 
   Input every run must send, as a list of `list(tokens =, model =)`: a
   reader that sends every chunk sends at least their tokens to the model
-  that reads them. Priced to refuse a run that cannot finish under the
-  spending limit before it starts. `NULL` is the same as none.
+  that reads them. The pre-flight check prices it to refuse, before it
+  starts, a run that cannot finish under the spending limit. `NULL` is
+  the same as none.
 
 - batched:
 

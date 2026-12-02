@@ -1,4 +1,4 @@
-# Agreement between raters, with every measure that should go with it
+# Agreement between raters, with the measures kappa needs beside it
 
 One call for agreement between two raters on nominal labels, or among
 any number of coders at a declared level of measurement.
@@ -120,8 +120,8 @@ print method always shows the table and the full set together.
 
 `paradox_flag` is TRUE when abs(PI) \> 0.8, or when po \>= 0.8 and kappa
 \<= 0.4. Either marks a table where kappa should not be compared with a
-kappa from another sample. Both thresholds are heuristics, not cited
-cut-offs.
+kappa from another sample. Both thresholds are heuristics; no published
+source sets them.
 
 **Several coders** (a matrix or data frame in `coders`, or in `x` with
 `y` left out; items in rows, coders in columns, `NA` where a coder did
@@ -147,7 +147,7 @@ handful of items is too unstable to be read (Hayes and Krippendorff
 2007).
 
 Ordinal levels follow the factor levels when the labels are a factor,
-and sorted order otherwise. When coders' factors carry different level
+and sorted order otherwise. If coders' factors carry different level
 sets (one coder never used "mid" and its factor has only low and high),
 the levels are merged keeping each coder's order, so low, high and low,
 mid, high give low, mid, high. Levels that conflict, or that leave the

@@ -1,7 +1,7 @@
 # Judge-scored accuracy corrected with human labels
 
-A judge's accuracy figures are biased by its own errors. Given the
-judge's score on every item and human labels on a sample of them, this
+A judge's own errors bias its accuracy figures. Given the judge's score
+on every item and human labels on a sample of them, `hr_judge_ppi()`
 returns the prediction-powered estimate of the human-scored mean
 (Angelopoulos et al. 2023), through
 [`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md):
@@ -46,7 +46,7 @@ hr_judge_ppi(
 
 - tune:
 
-  Whether to tune lambda (PPI++); see
+  `TRUE` to tune lambda (PPI++); see
   [`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md).
 
 ## Value
@@ -57,7 +57,7 @@ with `judge_mean`, the uncorrected mean of `judge_scores`, added.
 
 ## Details
 
-When `inclusion_prob` varies, the labelled items were drawn with unequal
+If `inclusion_prob` varies, the labelled items were drawn with unequal
 probabilities and the correction is inverse-probability weighted, the
 design-based supervised learning form (Egami et al. 2023):
 

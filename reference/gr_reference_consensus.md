@@ -47,9 +47,9 @@ which are left alone, so give any other column of notes a name that does
 not start with `human_decision_`. A long sheet with one row per document
 per reviewer, a `reviewer` column and `human_decision`, is read too.
 
-Where the reviewers who judged a record agree, that is its decision,
-under every rule; a record only one reviewer judged takes theirs. Where
-they disagree:
+If the reviewers who judged a record agree, their decision stands under
+every rule; a record only one reviewer judged takes theirs. If they
+disagree:
 
 - `"majority"`: the decision of more than half of them. A tie is settled
   by the `consensus` column where it is filled, and otherwise as

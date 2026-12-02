@@ -19,15 +19,18 @@
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -40,8 +43,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -116,10 +117,10 @@ embedded, on word overlap, so nothing was left unread.</p></dd>
 <dt id="arg-fallback">fallback<a class="anchor" aria-label="anchor" href="#arg-fallback"></a></dt>
 <dd><p>What to do when the embedding request fails. <strong>Defaults to
 <code>"lexical"</code></strong>: hashed bag-of-words vectors that measure word overlap, not
-meaning, so <code>semantic</code> segmentation and <code>retrieve</code> ranking become markedly
-less accurate. The fallback runs the embedder registered as <code>"lexical"</code>;
-if you replaced it and your function fails, the built-in one runs. The substitution warns and is recorded, but the run
-continues. Use <code>"error"</code> to fail fast, or <code>"none"</code> to get an empty matrix.
+meaning, so <code>semantic</code> segmentation and <code>retrieve</code> ranking become less
+accurate. The fallback runs the embedder registered as <code>"lexical"</code>;
+if you replaced it and your function fails, the built-in one runs. harnessr warns about the substitution and records it,
+and the run continues. Use <code>"error"</code> to fail fast, or <code>"none"</code> to get an empty matrix.
 An embedder fails when it raises, or returns the wrong number of rows,
 vectors with no dimensions, or missing or non-finite values. The built-in
 <code>"api"</code> embedder also fails on a reply that leaves a text without a usable
@@ -135,12 +136,12 @@ allowed to chat and not to embed; a missing key stops the run.</p></dd>
 
 <dt id="arg-embedder">embedder<a class="anchor" aria-label="anchor" href="#arg-embedder"></a></dt>
 <dd><p>A registered embedder name (see <code><a href="gr_embedders.html">gr_embedders()</a></code>), or a
-function of <code>(texts, params)</code>. When it is <code>NULL</code> the first of these is
-used: <code>hr_options("embedder")</code> when it names one, then the embed function
+function of <code>(texts, params)</code>. If it is <code>NULL</code>, <code>hr_embed()</code> uses the
+first of these: <code>hr_options("embedder")</code> when it names one, then the embed function
 supplied with the client (an <code><a href="hr_mock_client.html">hr_mock_client()</a></code>'s <code>embed_handler</code>, or the
 <code>embed</code> given to <code><a href="hr_backend_client.html">hr_backend_client()</a></code> or <code><a href="hr_ellmer_client.html">hr_ellmer_client()</a></code>), then the
-built-in <code>"api"</code>. So an embedder named in <code><a href="hr_options.html">hr_options()</a></code> wins over the
-client's own embed function.</p></dd>
+built-in <code>"api"</code>. An embedder named in <code><a href="hr_options.html">hr_options()</a></code> therefore wins over
+the client's own embed function.</p></dd>
 
 </dl></div>
     <div class="section level2">

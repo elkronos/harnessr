@@ -4,7 +4,7 @@ harnessr has two layers.
 
 ## Details
 
-The general core sends model calls and keeps them under control: clients
+The general core sends model calls and limits what they spend: clients
 for an API, a local backend or [ellmer](https://ellmer.tidyverse.org)
 (see
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md),
@@ -22,8 +22,8 @@ and a trace of every call
 ([`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)).
 
 The document layer, built on that core, controls how a model reads a
-document. The three decisions that drive answer quality are pulled apart
-into independent, swappable axes:
+document. It splits the three decisions that most affect answer quality
+into separate axes you can swap:
 
 - **ingest**:
 
@@ -61,8 +61,8 @@ extracts fields
 and synthesises what was found
 ([`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)).
 
-harnessr was called readgpt up to version 0.6.0. Requests, cache keys
-and recordings are unchanged by the rename.
+harnessr was called readgpt up to version 0.6.0. The rename changed no
+request, cache key or recording.
 
 Any ingest x any segmenter x any reader composes.
 [`gr_recipe()`](https://elkronos.github.io/harnessr/reference/gr_recipe.md)
@@ -76,7 +76,7 @@ runs several over one document and reports how they differ.
 
     Sys.setenv(OPENAI_API_KEY = "sk-...")
 
-    # No key yet? Everything below works offline against hr_mock_client() and the
+    # Without a key, everything below works offline against hr_mock_client() and the
     # bundled document at gr_example().
 
     # One question, one pipeline.
@@ -84,7 +84,7 @@ runs several over one document and reports how they differ.
     ans$answer
     ans$partial          # TRUE means something degraded; check this first
 
-    # Which pipeline suits this document? Compare, then commit.
+    # Compare pipelines on this document before you choose one.
     cmp <- gr_compare("report.pdf", "What was Q3 revenue?",
                       c("fast", "needle", "thorough"))
     cmp$summary
@@ -105,12 +105,12 @@ runs several over one document and reports how they differ.
 | short, and you want every sentence weighed | `"precise"`    |
 
 `"legacy"` is the tenth: it reproduces the previous release's ingestion
-and chunking deliberately, so a change in behaviour can be measured
-against old results rather than assumed.
+and chunking, so you can measure a change in behaviour against old
+results.
 
 See
 [`gr_recipes()`](https://elkronos.github.io/harnessr/reference/gr_recipes.md)
-for what each one actually configures. When in doubt,
+for what each one configures. If you are unsure,
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
 two or three on your own document and read `cmp$summary`.
 
@@ -124,8 +124,8 @@ would need more calls than `max_calls`, or when its reader sends every
 chunk and sending them would cost more than `max_cost_usd`. Both are
 checked again before every request, so a run that reaches either one
 stops and returns a `partial` answer rather than continuing to spend. A
-parallel read that sends batches, which cannot be stopped part way, is
-held to its worst case instead; see
+batch cannot stop part way, so harnessr holds a parallel read that sends
+batches to its worst case instead; see
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md).
 
 Preview segmentation for free before committing to a reader:
@@ -135,12 +135,12 @@ Preview segmentation for free before committing to a reader:
 
 ## Diagnosing an answer
 
-Every degradation is recorded, never silent. See
+harnessr records every degradation in the answer. See
 [gr_answer](https://elkronos.github.io/harnessr/reference/gr_answer.md)
-for the full object, and `vignette`-free quick reference:
+for the full object:
 
-    ans$partial     # did anything degrade?
-    ans$notes       # what: dropped_chunks, failed_calls, error, degraded_to_bm25
+    ans$partial     # whether anything degraded
+    ans$notes       # the reasons: dropped_chunks, failed_calls, error, degraded_to_bm25
     print(ans$trace)          # calls, tokens, first error
     as_json(ans)              # every prompt and response from this one run
 

@@ -5,8 +5,8 @@ with `alternatives` above 1 returns its first proposal and attaches the
 others it kept. This hands back the one you choose, with its own claim
 assignment, rationale and closing section, so the headings, the claims
 placed under each and the claims they were derived from stay one
-consistent object. Copying `attr(, "claims")` from one outline onto
-another's headings is what this avoids:
+consistent object. Do not copy `attr(, "claims")` from one outline onto
+another's headings:
 [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
 refuses a claim placed under a heading the outline does not have.
 
@@ -37,11 +37,11 @@ result, without the alternatives and comparison attached.
 
 ## Details
 
-Nothing here ranks the outlines. `attr(outline, "comparison")` lays them
-side by side: how many sections each has, how many claims and how many
-contested claims each section holds, and how far each lies from the
-first proposal. Which grouping makes the review's argument is the
-author's call.
+`gr_outline_pick()` does not rank the outlines.
+`attr(outline, "comparison")` lays them side by side: how many sections
+each has, how many claims and how many contested claims each section
+holds, and how far each lies from the first proposal. You decide which
+grouping makes the review's argument.
 
 The outline returned carries `attr(, "alternative")`, which says which
 one it is.

@@ -114,9 +114,9 @@ removes it, whether or not the package that made it is still loaded.
 
 ## Reading the kind back
 
-A store keeps the rows, not the functions that read them. To list or
-read objects of the kind, the session must have the kind registered:
-load the package that registers it. Without it,
+A store keeps only the rows. To list or read objects of the kind, the
+session must have the kind registered: load the package that registers
+it. Without it,
 [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md)
 on such an object and
 [`hr_store_objects()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)

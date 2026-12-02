@@ -91,23 +91,23 @@ defaults.
 
 ## Details
 
-Three settings make a cut say what it removed. `marker` replaces the
-text that marks a cut piece, and may hold `{tokens_dropped}` and
-`{units_dropped}` (see
+Three settings report in the request what a cut removed. `marker`
+replaces the text that marks a cut piece, and may hold
+`{tokens_dropped}` and `{units_dropped}` (see
 [`hr_truncate()`](https://elkronos.github.io/harnessr/reference/hr_truncate.md)).
 `overflow = "stubs"` lists the pieces cut away entirely by name, with
 the titles the caller gives
 [`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md),
 in at most `stub_tokens` tokens, or as a count alone when that cannot
-hold one; fetching one by its name is left to the caller.
+hold one; the caller fetches one by its name if it needs it.
 `disclose_subset` adds one line when pieces were cut away, such as "12
 of 40 studies shown; do not state totals": `TRUE` writes "`{shown}` of
 `{total}` items shown; do not state totals.", and a string is used as
 the template.
 [`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md)
 returns the list and the line as its `notice`, for the caller to place
-in the request. A policy that leaves these three at their defaults is
-the same object it was before they existed.
+in the request. A policy that leaves these three at their defaults has
+no `marker`, `overflow`, `stub_tokens` or `disclose_subset` field.
 
 A pinned piece is never cut by the policy. When the pinned pieces alone
 do not fit,

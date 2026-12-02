@@ -44,7 +44,7 @@ print(x, n = 6L, ...)
 
 - scale:
 
-  What a value may be. An
+  The allowed values. An
   [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md):
   a value must be one of its levels, and `rubric_sha256` is recorded. A
   character vector of allowed values (whole numbers are taken as
@@ -141,11 +141,11 @@ Attributes:
 
 ## Details
 
-The checks are strict. Every problem in the rows that count is
-collected, and then one error of class `hr_bad_scores` lists them all,
-each once. Its `problems` field is a data frame with columns `row`,
-`item`, `rater`, `value` and `reason`. A value outside the scale is an
-error and is never changed to fit.
+`hr_scores()` collects every problem in the rows that count, then raises
+one error of class `hr_bad_scores` that lists them all, each once. Its
+`problems` field is a data frame with columns `row`, `item`, `rater`,
+`value` and `reason`. A value outside the scale is an error and is never
+changed to fit.
 
 - With a `status` column, only rows whose status is one of `keep_status`
   become scores. The match ignores case and outer spaces. Other rows,
@@ -185,7 +185,7 @@ id against it.
 
 Every column not named in `item`, `rater`, `value`, `status`, `started`,
 `completed` or `seconds` is dropped unless it is listed in `keep`. Free
-text, such as a rater's comment, leaves only when you ask for it.
+text, such as a rater's comment, stays out unless you list it in `keep`.
 
 ## Errors
 

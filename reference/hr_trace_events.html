@@ -25,15 +25,18 @@ cover the run."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -46,8 +49,6 @@ cover the run."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -101,12 +102,12 @@ with no events gives zero rows with the same columns and types.</p>
 <code>conversation.mask</code>, <code>conversation.ledger</code> and <code>conversation.restart</code>, a
 <code>signal</code>, <code>effort.escalate</code>, <code>bench.error</code>, <code>embed</code>, or a label the
 document layer or your own code wrote, such as <code>segment</code> or <code>preflight</code>.
-The function reads the label as it is and does not interpret it.</p>
+<code>hr_trace_events()</code> reports each label as written.</p>
 <p>An error sits at the step of the request that failed. A refusal has no
 time and no step of its own. It records how many steps the trace held when
-the request was refused, so its row follows the last of them, also for a
-refusal folded in from a benchmark, a batch or another stage, whose count
-moves with the steps it came with. A trace saved by harnessr 0.7.0 records
+the request was refused, and its row follows the last of them. The same
+holds for a refusal folded in from a benchmark, a batch or another stage:
+its count moves with the steps it came with. A trace saved by harnessr 0.7.0 records
 only how many requests had been made: the row then follows that request (or
 comes first, when it was refused before any request), a local step
 recorded between that request and the refusal is listed after it, and a

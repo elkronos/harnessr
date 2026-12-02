@@ -73,7 +73,7 @@ print(x, ...)
 
 - path:
 
-  Where to write the file.
+  The file to write.
 
 - pretty:
 
@@ -128,7 +128,7 @@ compares them.
 
 `hr_judge_registration_save()` writes a `"harnessr-judge-registration"`
 file in the envelope
-[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
 describes under "Files harnessr writes", and
 `hr_judge_registration_read()` reads one back with `origin = "file"`.
 The reader computes `record_sha256` again and refuses a file whose
@@ -182,7 +182,7 @@ reg <- hr_judge_registration(sens_min = 0.80, spec_min = 0.80,
                              task = "revenue questions")
 reg
 #> <hr_judge_registration> scoring claim
-#>   origin: session, record_sha256 f9603d540ec2, created 2026-12-02T14:01:41.132Z
+#>   origin: session, record_sha256 f0e0b11edb2b, created 2026-12-02T16:39:10.634Z
 #>   task: revenue questions
 #>   sensitivity lower bound >= 0.80, specificity lower bound >= 0.80
 #>   swap inconsistency <= 0.10
@@ -190,7 +190,7 @@ reg
 # A replacement claim adds a route.
 hr_judge_registration(0.85, 0.85, claim = "replacement", route = "ceiling")
 #> <hr_judge_registration> replacement claim, route ceiling
-#>   origin: session, record_sha256 3d7e4d828646, created 2026-12-02T14:01:41.135Z
+#>   origin: session, record_sha256 59cdec4485b6, created 2026-12-02T16:39:10.639Z
 #>   sensitivity lower bound >= 0.85, specificity lower bound >= 0.85
 #>   swap inconsistency <= 0.10
 #>   judge kappa within 0.10 of the human kappa (one fixed pair)

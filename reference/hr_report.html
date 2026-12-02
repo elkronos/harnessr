@@ -37,15 +37,18 @@ are triage rows; dev rows are reported first."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -58,8 +61,6 @@ are triage rows; dev rows are reported first."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -197,7 +198,7 @@ default 5, untested: no simulation backs that number.</p></dd>
 
 
 <dt id="arg-pretty">pretty<a class="anchor" aria-label="anchor" href="#arg-pretty"></a></dt>
-<dd><p>Whether to indent the JSON.</p></dd>
+<dd><p><code>TRUE</code> to indent the JSON.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -279,8 +280,8 @@ floor. <code>NULL</code> without one.</p></dd>
 hash, or <code>NULL</code>.</p></dd>
 
 <dt><code>notes</code></dt>
-<dd><p>What the reader should know. Among them: how many runs
-were graded by a judge on the arm's own model, when the benchmark's
+<dd><p>Remarks on the report, among them the number of runs
+graded by a judge on the arm's own model when the benchmark's
 <code>self_judged</code> column has any (see <code><a href="hr_scorer_judge.html">hr_scorer_judge()</a></code>).</p></dd>
 
 
@@ -345,9 +346,9 @@ balanced the misses but undercovered (91.7% to 92.0%), and a prior
 uniform on log((1 - rho) / rho) covered 94.5% to 94.8% with misses still
 lopsided (3.2% to 3.5% below, 2.0% above); counting items instead of
 runs as trials made it more conservative (98.0% to 98.2% over 2000
-replicates), not less lopsided. A prior chosen to hit 95% in one design
+replicates) and left its misses lopsided. A prior chosen to hit 95% in one design
 would not carry to others, so the model is kept as it was, as an
-option, and a note gives its calibration when it is used. Note that mu
+option, and a note gives its calibration when it is used. Here mu
 is the mean of cluster accuracies, each cluster weighted alike, while
 the estimate printed beside it weights clusters by their items.</p></li>
 </ul><p>No interval treats items or runs as independent trials (the Wald interval
@@ -364,18 +365,18 @@ for accuracy (Cameron and Miller 2015), cut to [-1, 1] as the accuracy
 intervals are cut to [0, 1] (with few clusters the t quantile can reach
 past either end). It covered 94.7% (40 clusters) and
 95.7% (10 clusters) in the coverage simulation, where the BCa cluster
-bootstrap it replaces covered 92.9% and 89.2%. When every cluster gives
+bootstrap it replaces covered 92.9% and 89.2%. If every cluster gives
 the same mean difference per item, V_d is 0 and the t interval is not
-defined. That is a property of the items, not evidence that the
-difference is known, so the interval then takes the items, not the
-clusters, as the sampling units: Tango's (1998) score interval for paired
+defined. A zero cluster variance comes from the items and does not show
+that the difference is known. The interval then takes items as the
+sampling units instead of clusters: Tango's (1998) score interval for paired
 proportions with the discordant shares q10 and q01 described under
 non-inferiority below, on n_eff = I x (z_(1 - a) / t_(C - 1, 1 - a))^2
 pairs for one-sided level a = (1 - conf) / 2, the I items scaled for the
 C - 1 degrees of freedom as Korn and Graubard's effective size is. Its
 <code>method</code> is <code>"tango_items"</code>, and a note says so.</p>
-<p><strong>Rankings.</strong> No leaderboard by point estimate: arms are listed in the
-order of the benchmark. Simultaneous intervals over all pairwise
+<p><strong>Rankings.</strong> The report lists arms in benchmark order and does not rank
+them by point estimate. Simultaneous intervals over all pairwise
 differences use the single-step max-t method (Hothorn, Bretz and Westfall
 2008) on the same cluster-robust t statistics: the critical value is the
 <code>conf</code> quantile of the largest absolute value of a multivariate t with
@@ -396,8 +397,7 @@ accurate).</p>
 whose correctness differs across runs; TARa is the share of items whose
 scored output (<code>outcome</code>, or the failure kind when there is none) is the
 same on every run; the run-level SD is the standard deviation over runs
-of each run's accuracy. Agreement of one arm with itself is stability, not
-accuracy.</p>
+of each run's accuracy.</p>
 <p><strong>Reliability</strong>: pass^k (Yao et al. 2024), the chance that k runs drawn
 without replacement from an item's runs are all correct, estimated without
 bias as the mean over items of choose(c_i, k) / choose(R, k), with c_i the
@@ -410,15 +410,15 @@ runs divided by the correct runs. An arm whose dollars rest on estimated
 token counts for more than 5% of its spend is flagged.</p>
 <p><strong>Frontier</strong>: the Pareto set on dollars per item and accuracy, and for each
 arm the share of bootstrap resamples in which it is on the frontier. The
-share is an extension of Kapoor et al., not a published standard.</p>
+share extends Kapoor et al.; no published standard defines it.</p>
 <p><strong>Failures</strong>: counts by failure kind. Every failure counts as wrong in the
 accuracy above; a sensitivity line gives accuracy with parse failures and
 refusals left out instead.</p>
 <p><strong>Variance components</strong>, on the probability scale. With p_ia the accuracy
 of item i under arm a over runs, the within-item run variance is the mean
 of p_ia (1 - p_ia) over item-arm cells, and the between-item variance is
-the variance of p_ia over items, averaged over arms. When the within share
-exceeds 10%, runs = 10 is recommended.</p>
+the variance of p_ia over items, averaged over arms. Above a within share
+of 10%, the report recommends runs = 10.</p>
 <p><strong>Non-inferiority.</strong> With a <code>registration</code> from <code><a href="hr_contrast.html">hr_register_contrasts()</a></code>,
 each registered contrast is tested. The verdict holds only if (1) the
 one-sided lower bound of the accuracy difference (new minus reference) is
@@ -443,8 +443,8 @@ achieved MDD,
 linearised standard error of the paired difference (the <code><a href="hr_mdd.html">hr_mdd()</a></code>
 formula with p_disc / n_eff taken from the data) and
 alpha' = alpha / (number of confirmatory contrasts), or alpha for an
-exploratory one; it is <code>NA</code> when V_d is 0, since the data then give no
-variance to base it on. A verdict that passed its registered test
+exploratory one. The achieved MDD is <code>NA</code> when V_d is 0, since the data
+then give no variance to base it on. A verdict that passed its registered test
 is shown as passed even when the achieved MDD exceeds the margin; a note
 says so. As a cross-check, Tango's (1998) score interval for paired
 proportions is computed on effective counts. The discordant shares are

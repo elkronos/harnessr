@@ -51,8 +51,7 @@ gr_calibrate(
 
   For an `"all"` sample: below this many eligible studies the
   sensitivity estimate is reported but marked inadequate. A sample of
-  one stratum is judged by its interval instead; see "What a small
-  sample cannot do".
+  one stratum is judged by its interval instead; see "Small samples".
 
 - of:
 
@@ -203,25 +202,26 @@ An object of class `gr_calibration`:
 
 ## Two sensitivities, and the gap between them
 
-`"unclear"` is a deferral, not a miss. A record the screener could not
-settle goes to a person, so it is not lost, and counting it as a failure
-would punish the screener for the one behaviour that makes it safe.
+An `"unclear"` decision defers the record to a person, so the record is
+not lost. Counting it as a failure would penalise the screener for
+deferring.
 
-So two figures are reported. **Sensitivity as deployed** asks what
-fraction of the eligible studies survived: kept, whether by `"include"`
-or by `"unclear"`. That is the number that matters, because it is the
-one where a shortfall is permanent. **Strict sensitivity** asks what
-fraction were actively included. The gap between them is the reading a
-person still has to do, and reporting only the first would flatter a
-screener that defers everything.
+`gr_calibrate()` reports two figures. **Sensitivity as deployed** asks
+what fraction of the eligible studies survived: kept, whether by
+`"include"` or by `"unclear"`. It is the headline figure, because an
+eligible study lost there does not come back. **Strict sensitivity**
+asks what fraction were actively included. The gap between them is the
+reading a person still has to do, and reporting only the first would
+flatter a screener that defers everything.
 
-## Why accuracy is not reported
+## Accuracy is not reported
 
 Inclusion rates run at a few per cent, so a screener that excluded every
 record would score around 95% accurate and find nothing.
-Chance-corrected agreement is reported instead, and never as one number.
+`gr_calibrate()` reports chance-corrected agreement instead, and never
+as one number.
 
-## Agreement, on the decision that matters
+## Agreement on kept against excluded
 
 The primary agreement table is the one sensitivity uses: kept
 (`"include"` or `"unclear"`) against excluded, by the person's eligible
@@ -247,14 +247,14 @@ The kappa interval is a percentile bootstrap that resamples documents, B
 stream is left as it was). The AC1 interval uses the variance of Gwet
 (2008), as the irrCAC package does, with a t quantile on n - 1 degrees
 of freedom. The PABAK interval is the Wilson interval on the observed
-agreement, mapped onto the same scale. Where the two raters agree on
-every record, disagree on every record, or the sample has fewer than 10
+agreement, mapped onto the same scale. If the two raters agree on every
+record, disagree on every record, or the sample has fewer than 10
 records, the kappa and AC1 intervals would be a point or close to one,
 so they are left empty and `$agreement$kept$note` says why.
 
-0.6.0 computed kappa on the screener's three labels against the person's
-two, so every `"unclear"` counted as a disagreement. That figure is no
-longer reported; it is not the screener's agreement with a person.
+`gr_calibrate()` does not report kappa on the screener's three labels
+against the person's two: that kappa counts every `"unclear"` as a
+disagreement.
 
 The rate of `"unclear"` decisions is the metric
 `"deferred to a person"`, with its interval, and the 3x2 counts behind
@@ -265,7 +265,7 @@ A decision a person settled with
 is not the screener's, so the comparison uses the screener's own
 decision, from `screener_decision`, wherever the table has one.
 
-## What a small sample cannot do
+## Small samples
 
 Sensitivity is estimated from the eligible studies in the sample and
 from nothing else. Twelve hand-screened records containing two eligible
@@ -275,20 +275,20 @@ which stay sensible at zero and one where the textbook interval
 collapses to a point, and `$adequate` says whether there was enough to
 support a claim at all.
 
-What "enough" means depends on the frame, because what the headline rate
-rests on does. In an `"all"` sample it is sensitivity, estimated from
-the eligible studies alone, so the sample needs `min_positives` of them.
-In an `"excluded"` or `"kept"` sample the headline rate ("eligible among
+The bar for "enough" depends on the frame, because the headline rate
+does. In an `"all"` sample it is sensitivity, estimated from the
+eligible studies alone, so the sample needs `min_positives` of them. In
+an `"excluded"` or `"kept"` sample the headline rate ("eligible among
 the excluded", "eligible among those kept") is taken over every row
 sampled, so a sample of 500 clean exclusions is a good one, not one
 resting on no observations. There the sample is adequate when that
 rate's interval is at most 10 percentage points wide (`max_width`), or
 when every record in the stratum was judged (nothing is left to sample,
-and the rate is a count for this run). The bar is a floor, not a
-verdict: 10 points is wide for an omission rate near zero across a large
-pile of exclusions, and the projected count of lost studies, printed
-with its interval, is the figure to judge that by. `$adequacy$note` says
-in a sentence why a sample fell short.
+and the rate is a count for this run). The bar is a minimum: 10 points
+is wide for an omission rate near zero across a large pile of
+exclusions, and the projected count of lost studies, printed with its
+interval, is the figure to judge that by. `$adequacy$note` says in a
+sentence why a sample fell short.
 
 ## Recall against a target
 
@@ -316,7 +316,7 @@ resample also gives M = 0, and the interval would be `[1, 1]`.
 On a sample of everything screened (`"all"`) the eligible records in the
 sample are a random sample of all of them, and recall is the share kept
 with a Clopper-Pearson bound (Lewis, Yang and Frieder 2021). That bound
-treats the frame as infinite. When the sample is every screened record
+treats the frame as infinite. If the sample is every screened record
 (`gr_reference(n = Inf)`) recall is known exactly, and the estimate is
 also both ends of the interval and the bound (`method = "census"`). A
 sample of the exclusions alone bounds M and the false-exclusion rate but
@@ -332,9 +332,9 @@ Weights come from the run: N is the number of records the screening
 excluded (or kept), and n the rows of that stratum with a human
 decision. On a complete sheet that is the inclusion probability the
 sheet records; a sheet whose recorded probabilities disagree is weighted
-by the run, with a warning. Agreement statistics are not computed on a
-stacked reference, since unweighted they are distorted in the same
-direction as unweighted sensitivity.
+by the run, with a warning. `gr_calibrate()` does not compute agreement
+statistics on a stacked reference, since unweighted they are distorted
+in the same direction as unweighted sensitivity.
 
 ## One row per document
 
@@ -348,13 +348,12 @@ agree, with a warning, and is refused when they disagree.
 
 A sheet with one `human_decision_<reviewer>` column per reviewer (from
 `gr_reference(reviewers = k)`), or a long sheet with a `reviewer`
-column, is compared on the reviewers' consensus. Where it has been
-formed with
+column, is compared on the reviewers' consensus. A consensus formed with
 [`gr_reference_consensus()`](https://elkronos.github.io/harnessr/reference/gr_reference_consensus.md)
-that is used; otherwise records the reviewers agreed on take their
-decision, records they disagreed on take the `consensus` column, and the
-calibration stops if any disagreement has none, saying how many there
-were.
+is used as it stands; otherwise records the reviewers agreed on take
+their decision, records they disagreed on take the `consensus` column,
+and the calibration stops if any disagreement has none, saying how many
+there were.
 
 `$reviewers` then reports how far the people agree with each other, the
 yardstick for the screener's agreement with them, with
@@ -366,9 +365,9 @@ them. It also reports each reviewer's sensitivity and specificity
 against the consensus, the share of consensus-eligible records they
 included and of consensus-ineligible records they excluded, which says
 what one person screening alone would have missed. A reviewer is scored
-on the records they judged. Note that a reviewer is part of the
-consensus they are scored against, so these figures are higher than
-against an independent reference, and more so with fewer reviewers.
+on the records they judged. A reviewer is part of the consensus they are
+scored against, so these figures are higher than against an independent
+reference, and more so with fewer reviewers.
 
 On a stacked reference both are weighted the way recall is, each record
 by N_h / n_h for its stratum h (the screener's kept or excluded

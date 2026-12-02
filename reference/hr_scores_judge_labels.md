@@ -147,7 +147,7 @@ head(labels)
 #> 6 bd2ffa89bd05307a0465e7b7e877543eed62106cfdb36822392db4f1fd135c80
 hr_judge_validate(cfg, labels, B = 200)
 #> <hr_judge_validation> config bd2ffa89bd05 (grade, mock-judge)
-#>   origin: session, record_sha256 01701e319f28
+#>   origin: session, record_sha256 62aa91a83b6d
 #>   task: not given, labels_sha256 a0ce1ac43c1b
 #>   items: 113 labelled (57 positive, 56 negative), 0 unresolved, 7 dropped
 #>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative

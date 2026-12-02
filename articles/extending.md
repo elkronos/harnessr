@@ -4,18 +4,11 @@ Each axis of harnessr is a registry: extractors and cleaners for ingest,
 segmenters, readers, embedders, and models. You can list each registry,
 swap one entry for another, and add your own.
 
-harnessr treats your addition exactly as it treats a built-in. Your
-module gets the same token caps, provenance and reporting, and it runs
-under the same call and spending limits. You can name it in a recipe,
-put it in an `ensemble`, and compare it against a built-in with
+harnessr treats your addition as it treats a built-in. Your module gets
+the same token caps, provenance and reporting, and it runs under the
+same call and spending limits. You can name it in a recipe, put it in an
+`ensemble`, and compare it against a built-in with
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md).
-
-This guide covers four tasks:
-
-- registering each kind of module;
-- declaring the calls and the cost of a module that calls the model;
-- stating the parameters of a spec;
-- checking your module against the contract the built-ins follow.
 
 A module that calls the model builds on the core. It sends each request
 with
@@ -61,9 +54,9 @@ cl <- hr_mock_client(function(messages, params) "Revenue was 45.2 million dollar
 
 An extractor turns a file into text blocks. It is a function of
 `(path, opts)` that returns a data frame with a `text` column, and
-optionally `page`, `section` and `kind`. When you register it with
-[`gr_register_extractor()`](https://elkronos.github.io/harnessr/reference/gr_register_extractor.md),
-you name the file extensions it claims.
+optionally `page`, `section` and `kind`.
+[`gr_register_extractor()`](https://elkronos.github.io/harnessr/reference/gr_register_extractor.md)
+takes the file extensions it claims.
 
 ``` r
 
@@ -161,7 +154,7 @@ describe what the segmenter spends:
 - `cost` is `"free"`, `"embedding"` or `"llm"`, so a UI can warn before
   anything is spent.
 - `needs_client = TRUE` marks a segmenter that cannot work without a
-  client. When there is no client,
+  client. Without a client,
   [`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md)
   warns with class `gr_segment_fallback`. Your segmenter should then
   record what it fell back to in its `method` (`"mine->paragraph"`), so
@@ -204,7 +197,7 @@ gr_read(ch, "What was revenue?", cl, "longest")$answer
 
 Inside the function, `chunks$chunks` is the data frame of chunks
 (`chunk_id`, `text`, `tokens`, `chars`, `page`, `section`, `block_id`).
-When you write the function:
+Your function must follow four rules:
 
 - Send every request through
   [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)

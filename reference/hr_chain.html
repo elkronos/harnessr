@@ -29,15 +29,18 @@ arm's params."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -50,8 +53,6 @@ arm's params."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -114,8 +115,8 @@ contain a dot (a setting is named <code>"step.setting"</code>) and must not be
 <code>name</code> or <code>version</code>.</p>
 <p>Given a chain first, <code>hr_chain()</code> derives a new chain from it: <code>x = NULL</code>
 drops step <code>x</code>, <code>x = step</code> replaces step <code>x</code> where it stands, and a step
-under a new name is added at the end. So <code>hr_chain(checked, judge = NULL, name = "nojudge")</code> is <code>checked</code> without its judge.</p>
-<p>The order is checked when the chain is built, from what each step
+under a new name is added at the end. For example, <code>hr_chain(checked, judge = NULL, name = "nojudge")</code> is <code>checked</code> without its judge.</p>
+<p><code>hr_chain()</code> checks the order as it builds the chain, from what each step
 declares it takes and returns. A step that takes <code>"chunks"</code> when no step
 before it returns chunks warns with class <code>hr_chain_gap</code>: a <code><a href="gr_step.html">gr_step()</a></code>
 read step would cut the document at the default settings without saying

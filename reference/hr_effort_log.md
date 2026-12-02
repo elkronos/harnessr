@@ -5,8 +5,8 @@ One row per raise an
 policy made on a trace: `after` (the stage the triggers fired in),
 `stage` (the stage sent raised), `triggers`, `to` (the raised effort),
 `calls` (the requests the raised stage sent) and `resolved` (whether the
-raised stage fired none of the same triggers). A raise whose stage is
-the last of the run is settled from the trace as it is now.
+raised stage fired none of the same triggers). `hr_effort_log()` settles
+a raise in the run's last stage from the trace as it stands now.
 
 ## Usage
 

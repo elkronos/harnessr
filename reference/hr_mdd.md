@@ -94,7 +94,7 @@ print(x, ...)
 
 - holm:
 
-  Whether to adjust alpha for Holm over `n_contrasts`.
+  `TRUE` to adjust alpha for Holm over `n_contrasts`.
 
 - delta:
 
@@ -155,15 +155,15 @@ n_contrasts, the level Holm's procedure tests its first contrast at: the
 worst case, since later steps test at larger levels. With
 `holm = FALSE`, alpha' = alpha.
 
-The closed form is a first estimate. Power for a study is better planned
-by simulation from a pilot fitted on the dev split. Set against the
-report's cluster-robust t bound (`dev/sim-power.R`, 2000 replicates,
-seed 1), the MDD at 80% power was 0.16 and 0.17 points below the
-simulated one at 80 equal clusters (one and nine contrasts; simulated
-power at the formula's MDD 78.55% and 78.30%) and 0.25 points above it
-at 40 unequal clusters (81.60%). Normal quantiles in place of the t
-quantiles were 0.26 and 0.41 points below at 80 clusters (77.20% and
-76.05%) and 0.04 points below at 40 (79.85%).
+The closed form is a first estimate. Plan a study's power by simulation
+from a pilot fitted on the dev split. Set against the report's
+cluster-robust t bound (`dev/sim-power.R`, 2000 replicates, seed 1), the
+MDD at 80% power was 0.16 and 0.17 points below the simulated one at 80
+equal clusters (one and nine contrasts; simulated power at the formula's
+MDD 78.55% and 78.30%) and 0.25 points above it at 40 unequal clusters
+(81.60%). Normal quantiles in place of the t quantiles were 0.26 and
+0.41 points below at 80 clusters (77.20% and 76.05%) and 0.04 points
+below at 40 (79.85%).
 
 ## References
 

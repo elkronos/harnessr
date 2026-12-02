@@ -55,8 +55,8 @@ print(x, ...)
 
 - cost_test:
 
-  Whether a verdict also needs `candidate` to be cheaper (for contrasts
-  built here).
+  `TRUE` if a verdict also needs `candidate` to be cheaper (for
+  contrasts built here).
 
 - B, seed:
 
@@ -119,9 +119,8 @@ confirmatory. Without one, the contrasts are built here from
 `candidate`, `comparators` and `margin`, all confirmatory so Holm's
 procedure covers them, and the result is marked post hoc
 (`post_hoc = TRUE`): the margin was stated after the benchmark was
-scored, so it is evidence for a decision to run a registered comparison,
-not a verdict. Either way the benchmark's rows must be on the test or
-final split, as
+scored, so treat it as grounds to run a registered comparison. Either
+way the benchmark's rows must be on the test or final split, as
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
 requires for a test.
 

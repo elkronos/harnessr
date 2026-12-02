@@ -1,10 +1,10 @@
-# Check that quoted evidence really is in the document
+# Check that quoted evidence is in the document
 
 `ans$evidence` says what an answer rests on. For most readers those
 spans are verbatim chunk text and are true by construction. For `skim`
 they are what the model chose to write when asked to extract the
-relevant passages. They are *presented* as quotations, and this is what
-checks that they are.
+relevant passages. The answer presents them as quotations, and
+`gr_verify_evidence()` checks that they are.
 
 ## Usage
 
@@ -32,12 +32,11 @@ gr_verify_evidence(answer, chunks = NULL)
   `ensemble` needs it for the rows its verbatim members contributed,
   even though its `skim` rows do not.
 
-  Pass the chunks the answer was actually read from. Chunk ids are
-  positional, so a *different* chunk set of the same size will match on
-  id and compare each span against unrelated text, reporting
-  `verified = FALSE` for evidence that is perfectly sound. An id the
-  chunk set does not contain reports `NA`, because there was nothing to
-  compare against.
+  Pass the chunks the answer was read from. Chunk ids are positional, so
+  a *different* chunk set of the same size will match on id and compare
+  each span against unrelated text, reporting `verified = FALSE` for
+  evidence that is sound. An id the chunk set does not contain reports
+  `NA`, because there was nothing to compare against.
 
 ## Value
 
@@ -46,14 +45,14 @@ A data frame with one row per evidence span: `chunk_id`, `kind`
 mixes them in one table, and the same value appears as the `kind` column
 on `ans$evidence` itself), `verified`, `match` and `span` (the first 60
 characters). `verified` is `NA` where the question does not apply: a
-`map_reduce` evidence row is a per-chunk *answer*, not a quotation, and
-asking whether it appears in the chunk is a category error.
+`map_reduce` evidence row is a per-chunk *answer*, not a quotation, so
+the chunk check does not apply to it.
 
 For an `extract` answer, a quote has to carry the value it is cited for
 as well as appear in the chunk, and only the reader can check the first:
 it knows the value. A row the reader marked `verified = FALSE` for that
 reason stays `FALSE` here, with a `match` of 1 when the sentence itself
-is in the document. It is there, and it does not say this.
+is in the document: the sentence is there but does not state the value.
 
 The `quote_*` columns come from a second matcher, recorded beside
 `verified` and `match` and deciding nothing yet; see "The edit-distance
@@ -61,10 +60,9 @@ score" below.
 
 ## Details
 
-A fabricated citation is more convincing than a fabricated answer,
-because it looks like the thing that would let you check. Verification
-is a string operation on text you already have, so it costs nothing and
-there is no reason not to do it.
+A fabricated citation misleads more than a fabricated answer because it
+looks checkable. The check is a string operation on text you already
+have, so it makes no request and costs nothing.
 
 ## What the numbers mean
 
@@ -117,15 +115,14 @@ fraction of the span's words carried by its longest consecutive **run**
 in the source, for the passage that matches worst; in a script written
 without spaces, the fraction of its characters.
 
-Read that number with its shape in mind. Because it measures a run,
-*where* the change falls matters as much as how much changed: altering
-the last word of a ten-word span leaves a run of nine and scores 0.9,
-while altering a word in the middle splits the span and scores about
-0.5. So a mid-sentence change (a swapped figure, the case this exists to
-catch) lands near 0.5, not near 0.9. Below roughly 0.3 there is no
-quotation left at all, only shared vocabulary. A run measure is still
-the right one: word overlap cannot tell a quotation from a paraphrase
-assembled out of the same words.
+Because the number measures a run, *where* a change falls matters as
+much as how much changed: altering the last word of a ten-word span
+leaves a run of nine and scores 0.9, while altering a word in the middle
+splits the span and scores about 0.5. A mid-sentence change (a swapped
+figure, the case this check exists to catch) therefore lands near 0.5,
+not near 0.9. Below about 0.3 no quotation is left, only shared
+vocabulary. A run measure is still the right one: word overlap cannot
+tell a quotation from a paraphrase assembled out of the same words.
 
 ## The edit-distance score
 
@@ -199,8 +196,8 @@ gr_verify_evidence(ans)
 #>   quote_edits quote_critical_ok                                  span
 #> 1           0              TRUE Revenue rose to 45.2 million dollars.
 
-# A model that invents one. The span is fluent, plausible, and not in the
-# document. That is exactly the case a reader cannot catch by eye.
+# A model that invents one. The span reads well but is not in the
+# document, and a reader cannot catch that by eye.
 liar <- hr_mock_client(function(messages, params) {
   if (grepl("You extract evidence", messages[[1]]$content, fixed = TRUE)) {
     return("Revenue rose to 88.9 billion dollars on record demand.")

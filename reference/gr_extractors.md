@@ -60,7 +60,7 @@ gr_extractors()
 #> docx       xml2      TRUE    <NA>     <NA>
 #> image tesseract      TRUE    <NA>     <NA>
 
-# What this installation can read right now.
+# The formats this installation can read now.
 gr_extractors()[, c("name", "needs", "available")]
 #>        name     needs available
 #> txt     txt                TRUE

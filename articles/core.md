@@ -7,11 +7,8 @@ them, and every request it makes goes through the core. You can use the
 core on its own, with no document at all: to send a prompt, check the
 reply, count what it cost and reproduce it later.
 
-The sections below start from one call and work outwards: what a call
-returns, the clients that answer it, the trace that records it,
-structured replies, checks on a reply, signals, and the classes of the
-errors and warnings. Every example runs offline with no API key. The
-calls that would reach a real provider are shown but not run.
+Every example runs offline with no API key. The calls that would reach a
+real provider are shown but not run.
 
 ## Setting up
 
@@ -136,7 +133,7 @@ hr_call(effort_seen, "What was revenue?", model = "gpt-4o", effort = "low")$text
 covers effort in full: the levels, an effort per stage, what it costs,
 and effort that rises only when a stage goes wrong.
 
-## What a result holds
+## The result
 
 A call returns a `gr_result`, a list with the same fields every time,
 whichever client answered:
@@ -182,7 +179,7 @@ str(unclass(res), give.attr = FALSE)
 A request the run’s limits stopped also has `refused = TRUE` and the
 condition in `refusal`.
 
-### When a call fails
+### Failed calls
 
 A failed call returns a result too. It does not stop your script, so a
 loop over many prompts keeps going when one request fails. A handler
@@ -259,12 +256,12 @@ timeouts](#set-retries)).
 
 ## Clients
 
-A client is an R object you pass to each call. It is not a global
-setting, so two clients with two keys can work side by side in one R
-session. Each client is traced, held to the run’s limits, and can be
-cached and replayed; the sections below say where one kind differs. Four
-kinds of client send the request to a model or a function, one answers
-from a recording, and a cache can be attached to any of them.
+A client is an R object you pass to each call, with its own key and
+settings, so two clients with two keys can work side by side in one R
+session. Every client works with a trace, the run’s limits, a cache and
+a replay; the sections below say where one kind differs. Four kinds of
+client send the request to a model or a function, one answers from a
+recording, and a cache can be attached to any of them.
 
 ### A stand-in: `hr_mock_client()`
 
@@ -338,7 +335,7 @@ hr_call(bk, "What was revenue in 2024?", max_output = 100)
 
 `params` carries `model`, `max_output`, `temperature`, `schema`,
 `schema_name` and `prompt_tokens`, and `effort` and `draw_index` when
-the call has them. What the handler does with them is up to it.
+the call has them. The handler can use or ignore any of them.
 
 A handler that returns a string gets its token counts estimated. One
 that knows the real counts can return a `gr_result`-shaped list instead,
@@ -370,7 +367,7 @@ only for a handler that answers the same way every time.
 ### An HTTP provider: `hr_client()`
 
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
-talks to an OpenAI-compatible endpoint, on the Responses API
+sends requests to an OpenAI-compatible endpoint, on the Responses API
 (`api = "responses"`, the default) or Chat Completions (`api = "chat"`).
 Building one sends nothing and needs no key yet, and printing one hides
 the key:
@@ -426,10 +423,10 @@ hr_call(claude, "What was revenue in 2024?")$text
 
 Each call runs on a fresh copy of your chat with its turns cleared, so
 no history passes from one call to the next and your chat object is left
-as it was. Three settings belong to the chat and not to the call: the
-temperature and the reasoning effort are those the chat was built with
-(a call that asks for another warns once), and the output cap carries
-over only with ellmer 0.5.0 or later.
+as it was. The chat fixes three settings for every call: the temperature
+and the reasoning effort are those the chat was built with (a call that
+asks for another warns once), and the output cap carries over only with
+ellmer 0.5.0 or later.
 [`?hr_ellmer_client`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
 lists what carries over. A `temperature` in a document read spec is
 ignored the same way, with a warning.
@@ -577,13 +574,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261202140440.958_b0615a>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261202164316.097_0256bd>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-12
-#>   time: 0.00 s (requests 54%, local 0%, overhead 46%)
+#>   time: 0.01 s (requests 34%, local 0%, overhead 66%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-12-02T14:04:40.958Z
+#>   started: 2026-12-02T16:43:16.098Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -664,7 +661,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1         0         0       0          0        0.5366         0.4634
+#> 1      0.01         0       0          0        0.3447         0.6553
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,
@@ -684,80 +681,16 @@ by the share of input tokens the provider served from its cache when it
 served any.
 
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
-writes the trace as JSON, the form
-[`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
-returns, and
-[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
-reads that file. The file holds every prompt and reply, so treat it as
-you would the documents the run read. It also holds `utc_offset`, the
-offset from UTC of the session that recorded the run, which
-[`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
-leaves out. The write goes to a temporary file that is then renamed, so
-an interrupted save never leaves half a file.
-
-### Reading a saved trace
-
+writes the trace to a JSON file, and
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
-turns the file back into a trace.
-[`print()`](https://rdrr.io/r/base/print.html),
-[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html),
-[`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
-[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
-and
-[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
-work on it as on the trace of a run in your session:
+reads it back as a record you can print, summarise and price but not
+record on.
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+writes a trace as an HTML page anyone can read without R.
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
+covers all three, under “Trace files” and “A report of a run”.
 
-``` r
-
-saved <- hr_trace()
-invisible(hr_call(cl, "What was revenue in 2024?", trace = saved))
-f <- tempfile(fileext = ".json")
-hr_trace_save(saved, f)
-
-back <- hr_trace_read(f)
-class(back)
-#> [1] "hr_trace_saved" "gr_trace"
-hr_trace_summary(back)[, c("calls", "tokens_in", "tokens_out")]
-#>   calls tokens_in tokens_out
-#> 1     1        12         13
-```
-
-The counters come from the summary the file holds, so they match the
-live trace, and `elapsed_s` matches it to 0.01 seconds. A trace read
-back is the record of a run that has ended. Anything that would record
-on it, such as
-[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-or
-[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
-stops with an error of class `gr_trace_readonly` before it sends a
-request:
-
-``` r
-
-tryCatch(hr_call(cl, "And costs?", trace = back),
-         gr_trace_readonly = function(e) "refused")
-#> [1] "refused"
-```
-
-[`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
-can save it again, to mask a copy with
-`hr_options(mask_secrets = TRUE)`; the copy keeps its `run_id`. A file
-written before `utc_offset` was saved has its local steps placed by the
-offset its requests show; with no request, they cannot be placed, and
-`elapsed_s` is the time the requests and local steps measured. `back$tz`
-says which applies.
-
-Only JSON is read. A trace saved with
-[`saveRDS()`](https://rdrr.io/r/base/readRDS.html) is not, since reading
-an `.rds` file safely needs a reader that rebuilds the trace from plain
-fields, which a later version will add. Until 1.0.0,
-[`print()`](https://rdrr.io/r/base/print.html) and
-[`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) keep
-working on such a trace once you have loaded it with
-[`readRDS()`](https://rdrr.io/r/base/readRDS.html) from a file you
-trust.
-
-### Who a run is for
+### The actor fields
 
 A trace records five fields about who ran it and why: `system`, `owner`,
 `run_by`, `purpose` and `approved_by`. Give them to
@@ -861,76 +794,6 @@ function also takes a saved file, or anything else
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
 reads.
 
-### A report of a run
-
-[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
-writes a trace as one HTML file that any browser opens, with no R,
-server or key needed to read it:
-
-``` r
-
-report <- hr_trace_html(small, path = tempfile(fileext = ".html"))
-file.exists(report)
-#> [1] TRUE
-```
-
-The page starts with the run’s id, start time, models and the version
-that recorded it, then the summary, the cost by model, any refusals,
-budget stop and errors, one closed disclosure per request and the events
-table above. The file holds no JavaScript, images or remote resources.
-Key-shaped strings are masked in every report, whatever
-`hr_options("mask_secrets")` says.
-
-By default the report leaves out every prompt, reply and event detail,
-the actor names, and the paths and addresses the run was configured
-with. Errors and refusal reasons are kept as recorded, with those names,
-paths and addresses replaced, and a provider’s error body can quote the
-request: read the errors before you hand the file on. With
-`text = "collapsed"` each prompt and reply sits in a closed disclosure,
-and the file then holds all of them; share it as you would the prompts.
-The function returns the path and opens nothing; open the file with
-`utils::browseURL(report)`.
-
-Give it several traces and the page starts with a table of runs, one row
-per trace, grouped by the arm each trace recorded in `meta$recipe`, then
-a section for each trace. `x` can be a vector of paths, an unnamed list
-of traces or paths, or a benchmark from
-[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
-or
-[`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
-whose runs’ traces it reads. A parsed trace is a named list, so it
-counts as one trace:
-
-``` r
-
-other <- hr_trace()
-invisible(hr_call(cl, "What were costs?", trace = other, label = "ask"))
-both <- hr_trace_html(list(small, other), path = tempfile(fileext = ".html"))
-sum(grepl("<section>", readLines(both, encoding = "UTF-8"), fixed = TRUE))
-#> [1] 2
-```
-
-A conversation gets a section of its own when you pass it as
-`conversation`. The section lists the turns with their tags and tokens,
-a column “in the last request”, and what each request carried: whole, as
-a masked stub, inside a summary or quoted in a restart’s message. A
-request sent before a restart keeps the masks it had then. A
-conversation that keeps a ledger adds its items, with every status
-written out. Turn and ledger text appear only with `text = "collapsed"`,
-and writing the section sends nothing:
-
-``` r
-
-chat <- hr_conversation(cl, system = "Answer in one line.")
-invisible(hr_say(chat, "What was revenue?"))
-invisible(hr_say(chat, "And in 2023?"))
-chat_page <- hr_trace_html(chat$trace, path = tempfile(fileext = ".html"),
-                           conversation = chat)
-any(grepl("Turns carried by request 2", readLines(chat_page, encoding = "UTF-8"),
-          fixed = TRUE))
-#> [1] TRUE
-```
-
 ## Structured replies
 
 To get data back rather than prose, pass `schema`, a JSON Schema written
@@ -978,7 +841,8 @@ tryCatch(jsonlite::fromJSON(res$text), error = function(e) "does not parse")
 #> [1] "does not parse"
 ```
 
-The call succeeded, so `ok` is `TRUE`; the text is the problem. Since
+The call succeeded, so `ok` is `TRUE`, and the text does not parse.
+Since
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
 does not parse the reply, an
 [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
@@ -993,7 +857,7 @@ in the prompt instead, with a warning of class `gr_ellmer_schema`.
 
 ### Checking settings: `hr_param()`, `hr_schema()` and `hr_validate()`
 
-A second kind of schema checks settings, not replies.
+A second kind of schema checks settings.
 [`hr_param()`](https://elkronos.github.io/harnessr/reference/hr_param.md)
 declares one setting,
 [`hr_schema()`](https://elkronos.github.io/harnessr/reference/hr_schema.md)
@@ -1102,7 +966,8 @@ The other fields describe the parameter and do not check it:
 - `tier`: `"basic"` or `"advanced"`, for grouping in a user interface.
 - `evidence`, `depends_on` and `since`.
 
-These fields let a later UI or command line be built from the same list.
+A later interface or command line can build its controls from these
+fields.
 
 ## Checking a reply
 
@@ -1152,14 +1017,14 @@ cat(wrong$check$stderr)
 #> Execution halted
 ```
 
-The result holds more than the status and the output. `failures` has one
-row per testthat failure or error the run printed, with the test, its
-location and the first line of the message; it is empty under
-`parse = "exit"`. `fingerprint` is a hash of the status with the counts
-and the failing tests’ names, or with the exit code, so two runs that
-fail the same way share it even when their timings differ. `stderr_hash`
-is a hash of stderr before any masking. Both hashes are of output that
-can hold a secret, so keep them out of prompts.
+The result also holds `failures`, one row per testthat failure or error
+the run printed, with the test, its location and the first line of the
+message; it is empty under `parse = "exit"`. `fingerprint` is a hash of
+the status with the counts and the failing tests’ names, or with the
+exit code, so two runs that fail the same way share it even when their
+timings differ. `stderr_hash` is a hash of stderr before any masking.
+Both hashes are of output that can hold a secret, so keep them out of
+prompts.
 
 To send a result to a model, as a revise step does, use
 [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md).
@@ -1238,8 +1103,8 @@ and any other file you can read, by their full path.
 only the variables you keep, and every other one is unset for the call
 and put back after it. Each entry is a regular expression matched
 against the whole name, with regard to case except on Windows, so
-`"PATH"` keeps `PATH` alone and `"LC_.*"` keeps every `LC_` variable. A
-good start is `PATH`, `R_HOME`, `R_LIBS.*`, `LANG`, `LC_.*`, `TMPDIR`,
+`"PATH"` keeps `PATH` alone and `"LC_.*"` keeps every `LC_` variable.
+Start with `PATH`, `R_HOME`, `R_LIBS.*`, `LANG`, `LC_.*`, `TMPDIR`,
 `TEMP`, `TMP` and `SystemRoot`. R finds a user library through `HOME` or
 `R_LIBS_USER`, so keep one of them when the program loads packages from
 there. With `command_temp_home = TRUE` the program also gets `HOME` (and
@@ -1345,11 +1210,10 @@ hr_signals(tr3)[, c("step", "signal", "type", "item_id", "value", "score")]
 `score` is the value as a number: 1 or 0 for a logical, the number
 itself for a numeric value, and `NA` for text. A value may be logical,
 numeric or text, and one call can record several values. A signal is a
-local step of the trace: it is not a request, so it adds no call and no
-cost and changes no cache key. Recording is all it does. No signal
-changes what harnessr does unless you calibrate it against labelled
-answers and set a threshold, which “Signals, calibration and gate
-thresholds” in
+local step of the trace that sends no request, so it adds no call and no
+cost and changes no cache key. No signal changes what harnessr does
+unless you calibrate it against labelled answers and set a threshold,
+which “Signals, calibration and gate thresholds” in
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
 covers.
 [`hr_signals()`](https://elkronos.github.io/harnessr/reference/hr_signal.md)
@@ -1368,7 +1232,7 @@ tryCatch(hr_call(cl, "What was revenue?", draw_index = -1),
 #> [1] "gr_bad_setting" "gr_error"       "error"          "condition"
 ```
 
-A failed request is not an error: it comes back as a result with
+A failed request raises no error: it comes back as a result with
 `ok = FALSE`. The classes below are the ones raised by the functions
 this guide covers: a call, its clients, a trace, a schema and a check.
 Benchmarks, chains and skills raise classes of their own, such as
@@ -1501,11 +1365,9 @@ lists every setting with its default and where the default came from.
 
 ## Choosing the settings
 
-Four walkthroughs cover the options a call reads: which model and
-endpoint it goes to, how it retries, its temperature, and who a trace
-says the run is for. Each says what the option controls, the signs that
-point to changing it, where its default came from, and how to test a
-change.
+Each option a call reads has four parts below: what it controls, the
+signs that point to changing it, where its default came from, and how to
+test a change.
 
 ### Model and endpoint: `model`, `api`, `api_base`, `api_headers` and `embedding_model`
 
@@ -1515,8 +1377,8 @@ takes when you build a client without naming them: `model` the chat
 model, `embedding_model` the embedding model, `api` the request shape
 (`"responses"` or `"chat"`), `api_base` the address requests go to, and
 `api_headers` extra HTTP headers. A call that names a `model` overrides
-the client’s. The model also decides the limits a call is held to, from
-the model registry:
+the client’s. The model registry gives each model the limits a call is
+held to:
 
 ``` r
 
@@ -1533,8 +1395,8 @@ register the model with
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md).
 An error reply with status 404 can mean the endpoint does not serve the
 request shape `api` names; an endpoint that offers only Chat Completions
-needs `api = "chat"`. A 401 or 403 from a gateway can mean it wants its
-own headers in `api_headers`.
+needs `api = "chat"`. A 401 or 403 from a gateway can mean the gateway
+requires its own headers in `api_headers`.
 
 **Where the defaults came from.** `"gpt-5.6-terra"`, the Responses API
 and OpenAI’s address are the package’s choice of a default provider. No
@@ -1643,9 +1505,9 @@ in the trace’s steps mean the run spends much of its time waiting on
 rate limits. A request that fails with a transport error after
 `request_timeout` seconds, on a long reply, needs a larger timeout.
 
-**Where the defaults came from.** They were set when the HTTP client was
-written and have not been tuned; `gr_settings_table("options")` lists
-them as untested.
+**Where the defaults came from.** The package set them when it gained
+its HTTP client and has not tuned them since;
+`gr_settings_table("options")` lists them as untested.
 
 **How to test them.** The mock reproduces a sequence of statuses, so you
 can check how your code handles a failure without waiting on a provider.
@@ -1707,10 +1569,10 @@ vapply(1:3, function(i) hr_call(sampler, "Pick a number.", temperature = 0.7,
 #> [3] "draw 3 at temperature 0.7"
 ```
 
-The second line came from the cache. A real model’s draws differ only as
-much as its temperature lets them.
+The second line came from the cache. A real model’s draws differ more at
+a higher temperature.
 
-### Who a run is for: `actor`
+### The run’s actor: `actor`
 
 **What it controls.** The five fields every new trace records unless
 [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)
@@ -1765,12 +1627,16 @@ starts there.
 - [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md):
   limits, the governor, caching across sessions, and replaying a whole
   run.
+- [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md):
+  trace files, the HTML report of a run, and a store that keeps many
+  runs.
 - [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md):
   steps and chains built from calls like these, and a draft, check and
   revise chain for code a model writes.
 - [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md):
-  benchmarks, judges, checks that run a program, and calibrating
-  signals.
+  benchmarks, checks that run a program, and calibrating signals.
+- [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):
+  a model judge, its rubric, and the people who check it.
 - [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md):
   registering your own modules and checking them against the contract.
 - [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md):

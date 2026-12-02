@@ -85,7 +85,7 @@ relevant, m drawn),
 
 which is `phyper(k, K - r + k, N - t + m - (K - r + k), m)`. The p-value
 after t records is the smallest p(m) over m = 1, ..., t, as in the
-authors' treatment of already screened records as a sample. When fewer
+authors' treatment of already screened records as a sample. If fewer
 than K - r records are left unscreened, the null cannot hold and p is 0.
 
 **Caveats.** The ranked records are not a random draw. A working ranker

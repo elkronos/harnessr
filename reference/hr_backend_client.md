@@ -8,7 +8,7 @@ provenance, the run trace,
 [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md),
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md),
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md))
-works exactly as it does for the built-in HTTP client.
+works as it does for the built-in HTTP client.
 
 ## Usage
 
@@ -63,7 +63,7 @@ hr_backend_client(
   [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
   and by
   [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)'s
-  `store`. **Read this before setting up a durable cache.**
+  `store`.
 
   For
   [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
@@ -72,16 +72,16 @@ hr_backend_client(
   the same three give the same answers today and next month, which is
   what makes a cache safe to keep on disk. A backend has none of that
   (every one of them is `api = "backend"`, `base_url = "backend://"`),
-  and the thing that actually answers is an R closure, whose behaviour
-  this package cannot inspect.
+  and the answer comes from an R closure, whose behaviour this package
+  cannot inspect.
 
-  So the default is a fresh id per client object, which is *safe*: two
-  different handlers can never trade answers. It is also
-  *session-scoped*, so a cache or store will not be reused by a later
-  session. Pass a stable `id` to get cross-session reuse. Pass one
-  **only** when the handler does answer the same way every time, because
-  that is the assertion you are making. Hashing the closure would not
-  do: two handlers can share a body and differ in what they captured.
+  The default is therefore a fresh id per client object, which is safe:
+  two different handlers can never trade answers. It is also
+  session-scoped, so a later session will not reuse the cache or store.
+  Pass a stable `id` to get cross-session reuse. Pass one only when the
+  handler answers the same way every time: a stable `id` asserts that it
+  does. Hashing the closure would not do: two handlers can share a body
+  and differ in what they captured.
 
 - max_retries, timeout:
 
@@ -102,7 +102,7 @@ proxy, a local model, or another R package's client.
 [`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
 is this function with an `ellmer` chat object plugged in.
 
-## Failure is data, not an exception
+## Failures come back as results
 
 A handler that raises is caught and reported as a failed
 [gr_result](https://elkronos.github.io/harnessr/reference/gr_result.md),
@@ -137,7 +137,7 @@ cl <- hr_backend_client(function(messages, params) {
 hr_call(cl, "What was revenue?", max_output = 128L)$text
 #> [1] "I was asked 1 thing(s) with a 128-token cap."
 
-# It composes with everything else: caching, tracing, cost accounting.
+# Tracing and cost accounting work on it as on any client.
 tr <- hr_trace()
 invisible(hr_call(cl, "again", trace = tr))
 hr_trace_summary(tr)[c("calls", "tokens_in", "tokens_out")]

@@ -21,15 +21,18 @@ same length; blank and NA entries count as 0."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -42,8 +45,6 @@ same length; blank and NA entries count as 0."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -88,13 +89,13 @@ encoding-specific (e.g. <code>"tiktoken"</code>).</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>Integer vector of token counts: under the default tokenizer, an
-estimate built to err high (see above for the one kind of text where it
+estimate built to err high (Details names the one kind of text where it
 can fall short).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The default <code>"heuristic"</code> tokenizer is a deliberate <strong>over-estimate</strong>, not an
-exact count: it classifies each word, sums the per-script contributions, and
+    <p>The default <code>"heuristic"</code> tokenizer over-estimates on purpose: it classifies
+each word, sums the per-script contributions, and
 adds a small per-message framing allowance. For numbers, tables, code and
 short lines it also counts the pieces a BPE tokenizer splits text into first
 (digit groups, punctuation runs, line breaks, indentation) and keeps the
@@ -103,8 +104,8 @@ undercounting produces a hard API failure after you have paid for the
 request. Rare long words (technical and medical vocabulary) can still come in
 under the real count, by about a tenth for a table of medical terms; that is
 what the <code>safety_margin</code> of <code><a href="hr_budget.html">hr_budget()</a></code> is for.</p>
-<p>For counts from OpenAI's own tokenizer install reticulate plus Python
-<code>tiktoken</code> and call <code>hr_set_tokenizer("tiktoken")</code>. Given <code>model</code>, it counts
+<p>For counts from OpenAI's own tokenizer, install reticulate and the Python
+package <code>tiktoken</code>, and call <code>hr_set_tokenizer("tiktoken")</code>. Given <code>model</code>, it counts
 in that model's encoding. Without one, which is how the package's own budgets
 call it, it counts in both encodings current OpenAI models use (<code>cl100k_base</code>
 and <code>o200k_base</code>) and keeps the larger, so the count holds for any of them.

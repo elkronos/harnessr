@@ -1,8 +1,8 @@
 # Count what happened to every document
 
-The numbers a flow diagram is made of, from what a run already recorded.
-Every source is accounted for at every stage it reached, so the
-arithmetic closes: nothing leaves the count without a row saying why.
+The counts for a flow diagram, taken from what a run already recorded.
+Every source appears at each stage it reached, and a source that leaves
+the count gets a row saying why, so the stages add up.
 
 ## Usage
 
@@ -30,8 +30,8 @@ gr_flow(screening = NULL, extraction = NULL, records = NULL, claims = NULL)
   [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md),
   so the counts begin where the search did: records identified,
   duplicates removed, reports sought and reports never retrieved.
-  Without one the diagram starts at "sources given", which is already
-  past the step that decides whether the review can be repeated.
+  Without one the diagram starts at "sources given" and leaves out the
+  search, which a reader needs in order to repeat the review.
 
 - claims:
 
@@ -69,8 +69,8 @@ cl <- hr_mock_client(function(messages, params) {
 f <- tempfile(fileext = ".txt"); writeLines("Revenue was 45.2 million.", f)
 s <- gr_screen(f, question = "What was revenue?",
                include = "Reports a revenue figure", client = cl)
-#> [1/1] file1b5158956cb0.txt
-#> Extracting 'file1b5158956cb0.txt' with the 'txt' extractor.
+#> [1/1] file1c07718fcc6d.txt
+#> Extracting 'file1c07718fcc6d.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'screen' (head|1|none) over 1 chunk(s).

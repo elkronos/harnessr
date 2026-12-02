@@ -35,15 +35,18 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><hr class="dropdown-divider"></li>
+<li><a class="dropdown-item" href="articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -56,8 +59,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
@@ -79,11 +80,11 @@
 </h1></div>
 <p><a href="https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check.yaml" class="external-link"><img src="https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check.yaml/badge.svg" alt="R-CMD-check"></a> <a href="https://github.com/elkronos/harnessr/actions/workflows/tests.yaml" class="external-link"><img src="https://github.com/elkronos/harnessr/actions/workflows/tests.yaml/badge.svg" alt="tests"></a></p>
 <p>harnessr is a harness for calls to large language models. It composes calls into steps and chains, checks spending limits before each request, can cache replies so a repeated request is paid for once, records every call in a trace you can save and replay offline, and checks what came back. Any client goes through it: an OpenAI-compatible endpoint, any provider ellmer supports, a function of your own, or an offline stand-in.</p>
-<p>A document layer is built on that core. For one document, <code><a href="reference/answer_document.html">answer_document()</a></code> picks an ingest, a segmentation and a reading strategy, and returns an answer with the trace of everything it did. For a folder, <code><a href="reference/gr_screen.html">gr_screen()</a></code> decides which documents count, <code><a href="reference/gr_extract.html">gr_extract()</a></code> fills a typed schema across all of them, and <code><a href="reference/gr_synthesise.html">gr_synthesise()</a></code> writes the result up, citing the rows each section rests on and flagging any sentence that cites none.</p>
+<p>The document layer sits on that core. For one document, <code><a href="reference/answer_document.html">answer_document()</a></code> picks an ingest, a segmentation and a reading strategy, and returns an answer with the trace of everything it did. For a folder, <code><a href="reference/gr_screen.html">gr_screen()</a></code> decides which documents count, <code><a href="reference/gr_extract.html">gr_extract()</a></code> fills a typed schema across all of them, and <code><a href="reference/gr_synthesise.html">gr_synthesise()</a></code> writes the result up, citing the rows each section rests on and flagging any sentence that cites none.</p>
 <div class="float">
 <img src="reference/figures/layers.svg" alt="Two stacked layers. The core (hr_ functions for calls and clients, the trace, models and prices, context, effort, limits, cache and replay, composing, evaluating, and the registry and modules) sends every request to a model provider over HTTP or through ellmer, your own function, a mock or a recording. The document layer (gr_ functions for ingest, segment, read, screen, extract, claims, synthesis and review) sits above it and calls the core. Your code calls either layer, and the core never calls the document layer."><div class="figcaption">Two stacked layers. The core (hr_ functions for calls and clients, the trace, models and prices, context, effort, limits, cache and replay, composing, evaluating, and the registry and modules) sends every request to a model provider over HTTP or through ellmer, your own function, a mock or a recording. The document layer (gr_ functions for ingest, segment, read, screen, extract, claims, synthesis and review) sits above it and calls the core. Your code calls either layer, and the core never calls the document layer.</div>
 </div>
-<p>Your code can call either layer: the document functions (<code>gr_</code>) build on the core functions (<code>hr_</code>), and the core never calls the document layer.</p>
+<p>The document functions (<code>gr_</code>) build on the core functions (<code>hr_</code>), and the core never calls the document layer.</p>
 <p>harnessr was called readgpt up to version 0.6.0. If you have code written for readgpt, <code><a href="articles/migrate.html">vignette("migrate")</a></code> lists the old names and what replaced them.</p>
 <div class="section level2">
 <h2 id="install">Install<a class="anchor" aria-label="anchor" href="#install"></a>
@@ -96,12 +97,12 @@
 <span><span class="co"># The development version, which the website documents</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"elkronos/harnessr"</span>, build_vignettes <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p><code>build_vignettes = TRUE</code> installs the guides, so <code><a href="articles/harnessr.html">vignette("harnessr")</a></code> works. Building them needs <code>knitr</code>, <code>rmarkdown</code> and Pandoc. Pandoc comes with RStudio; without RStudio, install it from <a href="https://pandoc.org/installing.html" class="external-link uri">https://pandoc.org/installing.html</a> first, or leave out <code>build_vignettes = TRUE</code>. From a local checkout, <code>remotes::install_local("path/to/harnessr")</code> does the same.</p>
-<p>Some features need an optional package: <code>pdftools</code> to read PDFs, <code>ellmer</code> for providers other than OpenAI, and a few more. harnessr checks for one when a feature needs it, and a missing one is an error naming it, unless harnessr can carry on without it. <code><a href="articles/harnessr.html">vignette("harnessr")</a></code> lists each package with the feature that needs it.</p>
+<p>Some features need an optional package: <code>pdftools</code> to read PDFs, <code>ellmer</code> for providers other than OpenAI, and a few more. harnessr checks for one when a feature needs it and stops with an error that names a missing one, unless it can carry on without it. <code><a href="articles/harnessr.html">vignette("harnessr")</a></code> lists each package with the feature that needs it.</p>
 </div>
 <div class="section level2">
 <h2 id="a-first-call">A first call<a class="anchor" aria-label="anchor" href="#a-first-call"></a>
 </h2>
-<p>One call through the core, with <code><a href="reference/hr_mock_client.html">hr_mock_client()</a></code> standing in for a model so it runs without a key. The trace records the request, its tokens and its cost:</p>
+<p>This call goes through the core, with <code><a href="reference/hr_mock_client.html">hr_mock_client()</a></code> standing in for a model so it runs without a key. The trace records the request, its tokens and its cost:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/elkronos/harnessr" class="external-link">harnessr</a></span><span class="op">)</span></span>
 <span></span>
@@ -147,6 +148,8 @@
 <ul>
 <li>
 <a href="https://elkronos.github.io/harnessr/articles/harnessr.html">Get started</a> (<code>harnessr</code>): the ideas, installing, connecting, the core in brief (a call, its trace, prices and limits, context, effort), then a first question about a document checked from start to finish, cost, a glossary.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/articles.html">All articles</a> (<code>articles</code>): one paragraph per guide saying what it covers and which functions it shows.</li>
 </ul>
 </div>
 <div class="section level3">
@@ -164,9 +167,13 @@
 <li>
 <a href="https://elkronos.github.io/harnessr/articles/runs.html">Limits, caching and replay</a> (<code>runs</code>): what a document run records, spending limits and the governor, parallel batches, paying once with a cache, repeated draws, replaying a run, and what recipes cost.</li>
 <li>
+<a href="https://elkronos.github.io/harnessr/articles/sharing.html">Saving and sharing runs</a> (<code>sharing</code>): trace files, the HTML report of a run, benchmark, rubric, validation and registration files, a run store and its two sides, a store without text, copying a store into a database, and the rules every newer file format follows.</li>
+<li>
 <a href="https://elkronos.github.io/harnessr/articles/compose.html">Composing steps into chains</a> (<code>compose</code>): steps of your own and the built-in ones, chains run as one arm, registering a step and checking a module, deriving a chain by dropping or replacing a step, settings and sweeps by path, skills, and a draft, check and revise chain for code.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/evaluate.html">Measuring and comparing configurations</a> (<code>evaluate</code>): reference sets and label sheets, benchmarks and their intervals, non-inferiority, judges, checks that run a program, baselines, drift, signals.</li>
+<a href="https://elkronos.github.io/harnessr/articles/evaluate.html">Measuring and comparing configurations</a> (<code>evaluate</code>): reference sets and label sheets, benchmarks and their intervals, non-inferiority, checks that run a program, baselines, drift, signals.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/judges.html">Judges and human review</a> (<code>judges</code>): a model judge and its validation against people, scoring with a judge and correcting its accuracy, review samples, rubrics, sharing a validation record, human scores and Label Studio, review sheets, and admitting a judge.</li>
 <li>
 <a href="https://elkronos.github.io/harnessr/articles/compare.html">Comparing methods and settings</a> (<code>compare</code>): worked comparisons of readers, segmenters and chunk sizes, one setting over its values, screening settings and a judge against labels, and how to read each report.</li>
 <li>

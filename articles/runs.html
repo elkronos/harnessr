@@ -33,15 +33,18 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><hr class="dropdown-divider"></li>
+<li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -54,8 +57,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -87,25 +88,22 @@
 
     
     
-<p>Every stage of harnessr except one is a pure function of its input.
-Extraction, cleaning, segmentation, ranking and merging give the same
-result every time. The model call is the exception. It is the only step
-that costs money and the only one that can die halfway through a long
-run. Above a temperature of zero, it is also the only step whose reply
-can differ from one call to the next.</p>
-<p>This guide covers how harnessr handles that step: the record each run
-keeps, the limits every request is checked against before it is sent, a
-cache that makes a repeat free, and a replay that reproduces a run from
-its trace with no key and no spend. “Saving and sharing runs” keeps many
-runs in a store you can list, replay and query with SQL. “Files harnessr
-writes” gives the rules that harnessr’s newer file formats follow.
-harnessr ships no model prices: “Prices” in
-<code><a href="../articles/models.html">vignette("models")</a></code> shows how to set the prices you pay and
-keep them current, with the model registry and token counts. How much a
-reasoning model reasons, and effort that rises only when a stage needs
-it (<code>effort_mode</code>), are in <code><a href="../articles/effort.html">vignette("effort")</a></code>.
-<code><a href="../articles/harnessr.html">vignette("harnessr")</a></code> introduces the package and its
-ideas.</p>
+<p>Extraction, cleaning, segmentation, ranking and merging give the same
+result for the same input. The model call does not: it costs money, it
+can fail halfway through a long run, and above a temperature of zero its
+reply can differ from one call to the next.</p>
+<p>harnessr gives that step a record of each run, limits it checks every
+request against before sending it, a cache that makes a repeat free, and
+a replay that reproduces a run from its trace with no key and no spend.
+<code><a href="../articles/sharing.html">vignette("sharing")</a></code> keeps runs past the session: trace and
+benchmark files, a store of many runs you can list, replay and query
+with SQL, and the rules harnessr’s newer file formats follow. harnessr
+ships no model prices: “Prices” in <code><a href="../articles/models.html">vignette("models")</a></code> shows
+how to set the prices you pay and keep them current, with the model
+registry and token counts. <code><a href="../articles/effort.html">vignette("effort")</a></code> covers how
+much a reasoning model reasons, and effort that rises only when a stage
+needs it (<code>effort_mode</code>). <code><a href="../articles/harnessr.html">vignette("harnessr")</a></code>
+introduces the package and its ideas.</p>
 <div class="section level2">
 <h2 id="setting-up">Setting up<a class="anchor" aria-label="anchor" href="#setting-up"></a>
 </h2>
@@ -133,9 +131,8 @@ rates, and most runs below do.</p>
 <div class="section level2">
 <h2 id="what-a-run-records">What a run records<a class="anchor" aria-label="anchor" href="#what-a-run-records"></a>
 </h2>
-<p>The answer carries everything in this section, and
-<code>print(ans)</code> sums it up: the cost, where the evidence came
-from and, for a partial answer, why.</p>
+<p><code>print(ans)</code> sums up the record an answer carries: the
+cost, where the evidence came from and, for a partial answer, why.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ans</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/answer_document.html">answer_document</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"What was revenue?"</span>, <span class="st">"thorough"</span>,</span>
 <span>                       client <span class="op">=</span> <span class="va">cl</span>, model <span class="op">=</span> <span class="st">"priced-mock"</span>, max_tokens <span class="op">=</span> <span class="fl">150</span><span class="op">)</span></span>
@@ -204,7 +201,7 @@ three columns:</p>
 <span><span class="co">#&gt;         model   usd priced   as_of certain</span></span>
 <span><span class="co">#&gt; 1 priced-mock 0.272   TRUE 2026-12    TRUE</span></span></code></pre></div>
 <div class="section level3">
-<h3 id="what-each-request-records">What each request records<a class="anchor" aria-label="anchor" href="#what-each-request-records"></a>
+<h3 id="what-each-request-records">The record of each request<a class="anchor" aria-label="anchor" href="#what-each-request-records"></a>
 </h3>
 <p>Each request is one entry in <code>trace$steps</code>. Besides its
 label, prompt, reply and the model requested, a step records:</p>
@@ -242,7 +239,7 @@ are kept as <code>tokens$reasoning</code> and
 <span><span class="co">#&gt; List of 4</span></span>
 <span><span class="co">#&gt;  $ label      : chr "reduce"</span></span>
 <span><span class="co">#&gt;  $ attempts   : int 1</span></span>
-<span><span class="co">#&gt;  $ started_utc: chr "2026-12-02T14:07:17.549Z"</span></span>
+<span><span class="co">#&gt;  $ started_utc: chr "2026-12-02T16:46:36.301Z"</span></span>
 <span><span class="co">#&gt;  $ tokens     :List of 3</span></span>
 <span><span class="co">#&gt;   ..$ input     : int 296</span></span>
 <span><span class="co">#&gt;   ..$ output    : int 13</span></span>
@@ -322,17 +319,17 @@ values of <code>api_headers</code>, since they can hold credentials.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span>owner <span class="op">=</span> <span class="st">"finance team"</span>, run_by <span class="op">=</span> <span class="st">"ana"</span>, purpose <span class="op">=</span> <span class="st">"Q3 check"</span><span class="op">)</span></span>
 <span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261202140717.967_03f2c4&gt;  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261202164636.877_d82acf&gt;  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   cost: no cost recorded</span></span>
 <span><span class="co">#&gt;   actor: owner = finance team, run_by = ana, purpose = Q3 check </span></span>
-<span><span class="co">#&gt;   started: 2026-12-02T14:07:17.967Z</span></span>
+<span><span class="co">#&gt;   started: 2026-12-02T16:46:36.877Z</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">tr</span><span class="op">$</span><span class="va">config</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "options"   "r_version"</span></span></code></pre></div>
 <p><code>as_json(ans)</code> writes the answer with every prompt and
 response of its run. <code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code> writes the trace
 alone, and a replay reads that file. <code><a href="../reference/hr_trace_read.html">hr_trace_read()</a></code> reads
 it back as a trace you can print, summarise and price but not record on
-(see “Reading a saved trace” in <code><a href="../articles/core.html">vignette("core")</a></code>).</p>
+(see “Trace files” in <code><a href="../articles/sharing.html">vignette("sharing")</a></code>).</p>
 </div>
 <div class="section level3">
 <h3 id="errors-and-warnings-by-class">Errors and warnings by class<a class="anchor" aria-label="anchor" href="#errors-and-warnings-by-class"></a>
@@ -419,17 +416,17 @@ more than <code>max_cost_usd</code>.</li>
 <span>  gr_call_cap <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "Reader 'map_reduce' over 5 chunks would need about 6 more model calls (0 already made this run), above the 3-call cap. Use a larger `max_tokens` when segmenting (fewer chunks), pick a top-k reader, or raise hr_options(max_calls = ...)."</span></span></code></pre></div>
 <div class="section level3">
-<h3 id="every-request-is-checked-before-it-is-sent">Every request is checked before it is sent<a class="anchor" aria-label="anchor" href="#every-request-is-checked-before-it-is-sent"></a>
+<h3 id="every-request-is-checked-before-it-is-sent">The governor checks every request<a class="anchor" aria-label="anchor" href="#every-request-is-checked-before-it-is-sent"></a>
 </h3>
 <p>The second check runs on every request before it goes out. It
 compares the limit with what the run has spent plus the most the request
 could cost: its prompt at the input price and its output cap at the
 output price. The prompt count includes the JSON schema and extra body
 fields the request carries and a few tokens of framing per message,
-since the provider bills for all of that. That count is then raised by
-<code>safety_margin</code>. A request that could take the run past a
-limit is not sent, so a run ends at or under its limit rather than one
-request over it.</p>
+since the provider bills for all of that. harnessr then raises that
+count by <code>safety_margin</code>. A request that could take the run
+past a limit is not sent, so a run ends at or under its limit rather
+than one request over it.</p>
 <p>Under a limit of one cent, the five chunk requests below go out and
 the merge does not. The merge’s reply cap is 1500 tokens, which at $8
 per million could cost more than the run has left, so the answer comes
@@ -444,9 +441,9 @@ back partial:</p>
 <span><span class="co">#&gt; 1     5  0.002428        cost</span></span>
 <span><span class="va">tr</span><span class="op">$</span><span class="va">refusals</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">message</span></span>
 <span><span class="co">#&gt; [1] "spending limit reached: the 'reduce' request could cost up to $0.01 (up to 232 prompt tokens, and 1500 reply tokens at its cap), and the run has spent $0.0024 of its $0.01 limit, so it was not sent; raise hr_options(max_cost_usd =) or ask for a smaller max_output"</span></span></code></pre></div>
-<p>The bound assumes two things harnessr cannot see. The provider must
-stop each reply at its cap, and its count of the prompt must fall within
-<code>safety_margin</code> of the local tokenizer’s.</p>
+<p>The bound holds only when the provider stops each reply at its cap
+and counts the prompt within <code>safety_margin</code> of the local
+tokenizer. harnessr cannot check either.</p>
 <p>A run that leaves its output caps at the model’s limit stops while it
 still has headroom that a smaller cap would have used. With the merge’s
 reply held to 500 tokens, the same run fits:</p>
@@ -461,10 +458,10 @@ reply held to 500 tokens, the same run fits:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>calls <span class="op">=</span> <span class="va">tr</span><span class="op">$</span><span class="va">calls</span>, spent_usd <span class="op">=</span> <span class="va">tr</span><span class="op">$</span><span class="va">spent_usd</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   calls spent_usd</span></span>
 <span><span class="co">#&gt; 1     6  0.002922</span></span></code></pre></div>
-<p>A refused request is not a call, and it adds nothing to the trace’s
-calls, steps or spend. <code><a href="../reference/hr_call.html">hr_call()</a></code> first signals a condition
-of class <code>hr_budget_refused</code>, which you can catch to stop the
-run there. Otherwise it returns the request as a failed result with
+<p>A refused request adds nothing to the trace’s calls, steps or spend.
+<code><a href="../reference/hr_call.html">hr_call()</a></code> first signals a condition of class
+<code>hr_budget_refused</code>, which you can catch to stop the run
+there. Otherwise it returns the request as a failed result with
 <code>refused = TRUE</code> and an error naming the limit. The trace
 lists the request in <code>refusals</code>, sets
 <code>budget_stop</code> and names the limit in
@@ -649,24 +646,23 @@ bill.</p>
 the model, the resolved output cap, the temperature, the reasoning
 effort, the JSON schema, any extra body fields, the API shape and the
 base URL. It leaves out the API key, the headers, the timeout and the
-retry policy, since the model sees none of them. If a header changes
+retry policy, since none of them reaches the model. If a header changes
 which model answers, give that client its own <code>base_url</code> or
-<code>model</code> so the cache can tell the two apart.</p>
+<code>model</code> so the two clients get different keys.</p>
 <p>These replies are never cached, so running again asks again:</p>
 <ul>
-<li>failures: a rate limit or a refusal belongs to the moment, and
-storing one would make a blip permanent;</li>
+<li>failures, such as a rate limit or a refusal, so a later run can ask
+again and succeed;</li>
 <li>a reply cut off at its output cap;</li>
 <li>a structured reply that does not fit its schema, when the readers or
 <code>ctx$call_json()</code> in a benchmark arm make the request.
 <code><a href="../reference/hr_call.html">hr_call()</a></code> does not parse a reply, so it caches a reply to a
 schema call like any other (see <code><a href="../articles/core.html">vignette("core")</a></code>).</li>
 </ul>
-<p>The default directory is under <code><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir()</a></code>, so a cache
-costs nothing and vanishes with the session. For a long run, point it at
-a lasting directory to make the run resumable. After a crash, a restart
-gets every completed call from the cache instead of paying for it
-again:</p>
+<p>The default directory is under <code><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir()</a></code>, so R deletes
+the cache when the session ends. For a long run, point it at a lasting
+directory to make the run resumable. After a crash, a restart gets every
+completed call from the cache instead of paying for it again:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>cache_dir <span class="op">=</span> <span class="fu">tools</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/tools/userdir.html" class="external-link">R_user_dir</a></span><span class="op">(</span><span class="st">"harnessr"</span>, <span class="st">"cache"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><code><a href="../reference/hr_cache_stats.html">hr_cache_stats()</a></code> reports entries, bytes, hits, misses
@@ -678,11 +674,11 @@ and writes, and <code><a href="../reference/hr_cache_clear.html">hr_cache_clear(
 </h3>
 <p>At a temperature above zero, a cache hit replays one sample instead
 of drawing a new one. That makes a run reproducible. It also turns N
-identical calls into one draw repeated N times, so any check that
-compares them sees perfect agreement. To keep N draws, give each call
-its own <code>draw_index</code>. An index above 0 is part of the key, so
-draws 1 to N are N entries, and a rerun gets the same N replies back in
-the same order:</p>
+identical calls into one draw repeated N times, so a check that compares
+them finds perfect agreement. To keep N draws, give each call its own
+<code>draw_index</code>. An index above 0 is part of the key, so draws 1
+to N are N entries, and a rerun gets the same N replies back in the same
+order:</p>
 <div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">0</span></span>
 <span><span class="va">sampler</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span> <span class="va">n</span> <span class="op">&lt;&lt;-</span> <span class="va">n</span> <span class="op">+</span> <span class="fl">1</span>; <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"draw"</span>, <span class="va">n</span><span class="op">)</span> <span class="op">}</span><span class="op">)</span></span>
@@ -740,13 +736,12 @@ report you can run again, since it records exactly what went wrong.</p>
 <li>its temperature, once the session default is filled in;</li>
 <li>the output cap asked for, and its JSON schema.</li>
 </ul>
-<p>A prompt with no recorded reply raises <code>gr_replay_miss</code>
-rather than getting an invented answer. A miss means the replay has
-diverged from the recording, and a result that looks like the original
-but differs from it is worse than no replay at all. If the prompt was
-recorded under other settings, the error message names the recorded
-temperature, cap or schema next to the ones asked for. Pass
-<code>strict = FALSE</code> to run a partial recording anyway.</p>
+<p>A prompt with no recorded reply raises <code>gr_replay_miss</code>:
+the replay has diverged from the recording, and a made-up reply would
+pass for the original. If the prompt was recorded under other settings,
+the error message names the recorded temperature, cap or schema next to
+the ones asked for. Pass <code>strict = FALSE</code> to run a partial
+recording anyway.</p>
 <p>Asking a replay for more replies than were recorded is an error too,
 of class <code>hr_replay_exhausted</code>. Draw k of a request gets the
 reply recorded for that draw:</p>
@@ -777,7 +772,8 @@ keep the vectors that came back. A replay reproduces a run’s chunk
 ranking exactly only when the recording used a deterministic embedder
 and the replay uses the same one. Both conditions must hold: a replay of
 an API-embedded run with a deterministic local embedder would compute
-vectors the original never saw, and the result would look exact.</p>
+vectors the original run never used, and the result would look
+exact.</p>
 <p>In any other case the replay warns
 (<code>gr_replay_no_embeddings</code>) and falls back to lexical
 vectors. Lexical vectors place semantic cuts and rank chunks
@@ -858,745 +854,16 @@ as if it ran alone, so the <code>usd</code> column can add up to more
 than <code>hr_trace_cost(cmp$trace)</code>.</p>
 </div>
 <div class="section level2">
-<h2 id="store">Saving and sharing runs<a class="anchor" aria-label="anchor" href="#store"></a>
-</h2>
-<p>A trace file keeps one run. A run store keeps many: a directory of
-JSON files that you list as tables, read back, and replay in a later
-session or on another machine. Nothing writes to a store until you call
-<code><a href="../reference/hr_store_put.html">hr_store_put()</a></code>, and no run function takes a store, so a
-store cannot change a request.</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">store</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store.html">hr_store</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"harnessr-runs-store"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">first</span><span class="op">$</span><span class="va">trace</span>, name <span class="op">=</span> <span class="st">"revenue, thorough"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">store</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"run_id"</span>, <span class="st">"name"</span>, <span class="st">"calls"</span>, <span class="st">"cached"</span>, <span class="st">"spent_usd"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;                          run_id              name calls cached spent_usd</span></span>
-<span><span class="co">#&gt; 1 run_20261202140718.460_a24b80 revenue, thorough     1      0  0.001318</span></span></code></pre></div>
-<p><code><a href="../reference/hr_store_put.html">hr_store_put()</a></code> returns the run’s uid, the SHA-256 of
-what it wrote. Put the same trace again and nothing is written: you get
-the same uid back. A trace put again after more requests were recorded
-on it is a new snapshot, and its row names the one it continues in
-<code>supersedes</code>. <code><a href="../reference/hr_store_runs.html">hr_store_runs()</a></code> lists the latest
-snapshot of each run; <code>all = TRUE</code> lists every one. Filter
-with column values and a start time, for example
-<code>hr_store_runs(store, name = "revenue, thorough", since = "2026-11-30")</code>.
-A <code>tags</code> filter matches each tag on its own, so
-<code>tags = "nightly"</code> finds a run put with
-<code>tags = c("nightly", "gpt-4o")</code>.</p>
-<div class="section level3">
-<h3 id="reading-a-run-back">Reading a run back<a class="anchor" aria-label="anchor" href="#reading-a-run-back"></a>
-</h3>
-<p><code><a href="../reference/hr_store_get.html">hr_store_get()</a></code> rebuilds a run as a trace that takes no
-new requests, as <code><a href="../reference/hr_trace_read.html">hr_trace_read()</a></code> reads a trace file. It
-replays with no client and no key:</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">back</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_get.html">hr_store_get</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">uid</span><span class="op">)</span></span>
-<span><span class="va">again</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/answer_document.html">answer_document</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"What was revenue?"</span>, <span class="st">"thorough"</span>,</span>
-<span>                         client <span class="op">=</span> <span class="fu"><a href="../reference/hr_replay_client.html">hr_replay_client</a></span><span class="op">(</span><span class="va">back</span><span class="op">)</span>, model <span class="op">=</span> <span class="st">"priced-mock"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">again</span><span class="op">$</span><span class="va">answer</span>, <span class="va">first</span><span class="op">$</span><span class="va">answer</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_steps</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">uid</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"label"</span>, <span class="st">"cached"</span>, <span class="st">"tokens_in"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   step      label cached tokens_in</span></span>
-<span><span class="co">#&gt; 1    4 map.answer  FALSE       607</span></span></code></pre></div>
-<p><code>spent_usd</code> and each step’s <code>budget_usd</code> are
-what the run counted when it ran. The store never prices a run again, so
-a price you register later leaves them as they were.
-<code><a href="../reference/hr_trace_cost.html">hr_trace_cost()</a></code> on the trace read back prices it at today’s
-registered prices.</p>
-</div>
-<div class="section level3">
-<h3 id="benchmarks">Benchmarks<a class="anchor" aria-label="anchor" href="#benchmarks"></a>
-</h3>
-<p>A benchmark goes in whole. Each run becomes a row with
-<code>parent_uid</code> set to the benchmark’s uid, and
-<code><a href="../reference/hr_store_bench.html">hr_store_bench()</a></code> rebuilds the benchmark for
-<code><a href="../reference/hr_report.html">hr_report()</a></code>:</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">capitals</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_reference.html">hr_reference</a></span><span class="op">(</span></span>
-<span>  items <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>q1 <span class="op">=</span> <span class="st">"France"</span>, q2 <span class="op">=</span> <span class="st">"Peru"</span>, q3 <span class="op">=</span> <span class="st">"Chad"</span>, q4 <span class="op">=</span> <span class="st">"Fiji"</span><span class="op">)</span>,</span>
-<span>  labels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Paris"</span>, <span class="st">"Lima"</span>, <span class="st">"N'Djamena"</span>, <span class="st">"Suva"</span><span class="op">)</span>,</span>
-<span>  cluster <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"a"</span>, <span class="st">"a"</span>, <span class="st">"b"</span>, <span class="st">"b"</span><span class="op">)</span>, split <span class="op">=</span> <span class="st">"test"</span><span class="op">)</span></span>
-<span><span class="va">answers</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>France <span class="op">=</span> <span class="st">"Paris"</span>, Peru <span class="op">=</span> <span class="st">"Lima"</span>, Chad <span class="op">=</span> <span class="st">"Ndjamena"</span>, Fiji <span class="op">=</span> <span class="st">"Suva"</span><span class="op">)</span></span>
-<span><span class="va">atlas</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">answers</span><span class="op">[[</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">"Capital of "</span>, <span class="st">""</span>, <span class="va">messages</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span><span class="op">)</span><span class="op">]</span><span class="op">]</span></span>
-<span><span class="op">}</span><span class="op">)</span></span>
-<span><span class="va">ask</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_arm.html">hr_arm</a></span><span class="op">(</span><span class="st">"ask"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">item</span>, <span class="va">ctx</span><span class="op">)</span> <span class="va">ctx</span><span class="op">$</span><span class="fu">call</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"Capital of "</span>, <span class="va">item</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">text</span><span class="op">)</span></span>
-<span><span class="va">quiz</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="va">ask</span>, <span class="va">capitals</span>, runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="va">atlas</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">bench_uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">quiz</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">store</span>, parent_uid <span class="op">=</span> <span class="va">bench_uid</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 20</span></span>
-<span><span class="va">rebuilt</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_bench.html">hr_store_bench</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">bench_uid</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">rebuilt</span><span class="op">$</span><span class="va">correct</span>, <span class="va">quiz</span><span class="op">$</span><span class="va">correct</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span>
-<span><span class="fu"><a href="../reference/hr_report.html">hr_report</a></span><span class="op">(</span><span class="va">rebuilt</span><span class="op">)</span><span class="op">$</span><span class="va">accuracy</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"arm"</span>, <span class="st">"estimate"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;   arm estimate</span></span>
-<span><span class="co">#&gt; 1 ask     0.75</span></span></code></pre></div>
-<p>The benchmark’s own trace is not a row: its counters are its runs’
-counters added up, so <code>sum(hr_store_runs(store)$spent_usd)</code>
-counts each run once. <code><a href="../reference/hr_store_runs.html">hr_store_scores()</a></code> lists the score
-rows of every stored benchmark with the benchmark’s uid and scorer. It
-returns rows, never accuracy: accuracy comes from
-<code><a href="../reference/hr_report.html">hr_report()</a></code> on one benchmark at a time.</p>
-</div>
-<div class="section level3">
-<h3 id="two-sides">Two sides<a class="anchor" aria-label="anchor" href="#two-sides"></a>
-</h3>
-<p>A store holds one of two sides, chosen when you create it. The runs
-side holds traces, benchmarks, rubrics, contrast registrations, reports
-and agreement results. The heldout side holds what a run is scored
-against: judge validation records, judge registrations and admissions,
-human scores, review samples, references and signal calibrations. Each
-side refuses the other’s objects:</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">heldout</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store.html">hr_store</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"harnessr-heldout-store"</span><span class="op">)</span>, holds <span class="op">=</span> <span class="st">"heldout"</span><span class="op">)</span></span>
-<span><span class="va">ref_uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">heldout</span>, <span class="va">capitals</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_objects</a></span><span class="op">(</span><span class="va">heldout</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kind"</span>, <span class="st">"stored_utc"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;        kind          stored_utc</span></span>
-<span><span class="co">#&gt; 1 reference 2026-12-02 14:07:20</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">capitals</span><span class="op">)</span>,</span>
-<span>         hr_store_wrong_side <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="st">"refused: a reference belongs on the heldout side"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "refused: a reference belongs on the heldout side"</span></span></code></pre></div>
-<p>Keep the two directories apart and give the step that scores the
-paths of both. A rubric that carries judge validation records is split:
-put it in a runs store and the rubric is written without them, with a
-warning; put it in a heldout store and each record is written there,
-linked to the rubric by <code>rubric_sha256</code>. A validation record,
-a judge registration, an admission or a contrast registration read back
-has <code>origin = "file"</code> and the <code>record_sha256</code> it
-was put with. A judge registration read back goes to
-<code><a href="../reference/hr_judge_validate.html">hr_judge_validate()</a></code> and <code><a href="../reference/hr_judge_admit.html">hr_judge_admit()</a></code> as
-<code>registration</code>. A validation record read back is checked by
-<code><a href="../reference/hr_judge_validate.html">hr_judge_valid()</a></code> by its <code>record_sha256</code>, and
-<code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</a></code> refuses it unless you pass
-<code>trust = TRUE</code> or run the judge again with
-<code><a href="../reference/hr_judge_revalidate.html">hr_judge_revalidate()</a></code>, as for a record shared as a
-file.</p>
-</div>
-<div class="section level3">
-<h3 id="document-objects">Document objects<a class="anchor" aria-label="anchor" href="#document-objects"></a>
-</h3>
-<p>Objects from the document layer go into a store the same way. A
-<code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> result belongs on the runs side, and the
-store keeps its summary rows, one per document. Each row carries the
-document’s name, the answer text (and the premise, when the recipe
-checks premises), the status, counts and cost, so a store you share
-holds the model’s answers. The answer objects with their sources, the
-traces and the document text stay out, and the corpus store the run
-wrote keeps its own files and keys. A label sheet from
-<code><a href="../reference/gr_label_sheet.html">gr_label_sheet()</a></code> or <code><a href="../reference/gr_read_labels.html">gr_read_labels()</a></code> belongs
-on the heldout side and is kept whole, with its attributes.
-<code><a href="../reference/hr_store_get.html">hr_store_get()</a></code> gives back the summary rows or the
-sheet:</p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">sheet</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_label_sheet.html">gr_label_sheet</a></span><span class="op">(</span><span class="st">"qa"</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>question <span class="op">=</span> <span class="st">"What was revenue?"</span>,</span>
-<span>                                         answer <span class="op">=</span> <span class="st">"45.2 million dollars"</span>,</span>
-<span>                                         document <span class="op">=</span> <span class="st">"report.txt"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">sheet_uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">heldout</span>, <span class="va">sheet</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_get.html">hr_store_get</a></span><span class="op">(</span><span class="va">heldout</span>, <span class="va">sheet_uid</span><span class="op">)</span>, <span class="va">sheet</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
-<p>A package adds its own objects to the store with
-<code><a href="../reference/hr_register_store_kind.html">hr_register_store_kind()</a></code>.</p>
-</div>
-<div class="section level3">
-<h3 id="masking">Masking<a class="anchor" aria-label="anchor" href="#masking"></a>
-</h3>
-<p><code>hr_store(mask = TRUE)</code> masks key-shaped strings in every
-run and benchmark the store writes, as <code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code> does
-under <code>hr_options(mask_secrets = TRUE)</code>, and records the
-count in <code>masked</code>. The default is
-<code>hr_options("mask_secrets")</code>, which is <code>FALSE</code>.
-Each step keeps the replay key it recorded from the prompt as it was
-sent, so a masked run still replays. A step recorded before replay keys
-existed is looked up by its prompt; when masking changed such a prompt,
-the run is stored with <code>replayable = FALSE</code> and
-<code><a href="../reference/hr_replay_client.html">hr_replay_client()</a></code> refuses it. A record such as a
-validation record is written unchanged, since masking would change what
-its hash covers, and a masked store refuses one that holds a key.</p>
-<p>A store with <code>content = "full"</code>, the default, keeps every
-prompt and reply. A store of runs over personal data is personal data
-too. To erase a run, delete <code>runs/&lt;uid&gt;.json</code> and
-<code>steps/&lt;uid&gt;.json</code> for every snapshot and every copy of
-it. Each snapshot is a full copy, and so is the same trace put under
-another <code>name</code> or <code>tags</code>, which is a run of its
-own with no <code>supersedes</code>. All of them share the run’s
-<code>run_id</code>, so
-<code>hr_store_runs(store, all = TRUE, run_id = id)</code> lists them. A
-benchmark cannot lose one run: <code><a href="../reference/hr_store_bench.html">hr_store_bench()</a></code> then
-refuses it as corrupt. Erase the whole benchmark instead, its
-<code>benches/&lt;uid&gt;.json</code> and every run whose
-<code>parent_uid</code> is its uid.</p>
-</div>
-<div class="section level3">
-<h3 id="sharing-statistics-without-text">Sharing statistics without text<a class="anchor" aria-label="anchor" href="#sharing-statistics-without-text"></a>
-</h3>
-<p>A store created with <code>content = "none"</code> keeps the numbers
-of each run and drops its text. It writes a field only when the field is
-on a fixed list: counts, tokens, times, models, <code>ok</code>,
-<code>finish_reason</code>, the request settings that are numbers or
-names of a model, an API or an effort level, and costs. Prompts and
-replies, error messages, the run’s <code>meta</code>, document paths,
-actor names, step labels, conversation notes, replay keys and every hash
-of content stay out. <code><a href="../reference/hr_store.html">?hr_store</a></code> lists what it keeps and
-drops.</p>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">counts_only</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store.html">hr_store</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"harnessr-counts-store"</span><span class="op">)</span>, content <span class="op">=</span> <span class="st">"none"</span><span class="op">)</span></span>
-<span><span class="va">quiz_uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">counts_only</span>, <span class="va">quiz</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">counts_only</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"calls"</span>, <span class="st">"tokens_in"</span>, <span class="st">"spent_usd"</span>, <span class="st">"replayable"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;   calls tokens_in spent_usd replayable</span></span>
-<span><span class="co">#&gt; 1     1         8         0      FALSE</span></span>
-<span><span class="co">#&gt; 2     1         8         0      FALSE</span></span>
-<span><span class="co">#&gt; 3     1         8         0      FALSE</span></span>
-<span><span class="fu"><a href="../reference/hr_report.html">hr_report</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_bench.html">hr_store_bench</a></span><span class="op">(</span><span class="va">counts_only</span>, <span class="va">quiz_uid</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">accuracy</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"arm"</span>, <span class="st">"estimate"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;   arm estimate</span></span>
-<span><span class="co">#&gt; 1 ask     0.75</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_bench_outputs.html">hr_bench_outputs</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_bench.html">hr_store_bench</a></span><span class="op">(</span><span class="va">counts_only</span>, <span class="va">quiz_uid</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>         hr_trace_no_content <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="st">"refused: the store keeps no replies"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "refused: the store keeps no replies"</span></span></code></pre></div>
-<p>The readers give the counts, tokens, costs and times a full store
-gives, and <code><a href="../reference/hr_report.html">hr_report()</a></code> works on a benchmark rebuilt from
-it. A run from it cannot be replayed: <code><a href="../reference/hr_replay_client.html">hr_replay_client()</a></code>
-refuses it, and so does <code><a href="../reference/hr_bench_outputs.html">hr_bench_outputs()</a></code>. Item, cluster
-and arm names, run ids, and the <code>name</code> and <code>tags</code>
-you pass to <code><a href="../reference/hr_store_put.html">hr_store_put()</a></code> are written as you give them, so
-keep personal data out of them. An arm’s version, the scorer’s name and
-row names you set are dropped. Records (rubrics, registrations, reports
-and every heldout record) are refused, since each holds text, ids or a
-hash of its content. The numbers are kept exactly, so the store is not
-anonymous: a token count can still tell someone who knows the prompts
-which run is which.</p>
-</div>
-<div class="section level3">
-<h3 id="what-the-writer-guard-does">What the writer guard does<a class="anchor" aria-label="anchor" href="#what-the-writer-guard-does"></a>
-</h3>
-<p><code><a href="../reference/hr_store_put.html">hr_store_put()</a></code> refuses to run inside a module’s or
-step’s function: an arm or a chain in <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code>, a
-reader, segmenter, extractor, cleaner or embedder, or a module
-<code><a href="../reference/hr_check_module.html">hr_check_module()</a></code> runs. It looks for a marker those places
-leave on the call stack, and for a registered module’s function there.
-The guard catches code that writes to the heldout side from inside a run
-by accident.</p>
-<p>It is not a security boundary. Work sent to a parallel worker and a
-callback run after the module returned have no marker above them, and
-nothing in R stops a process from opening both directories. To keep the
-heldout side from a run, give the two stores to different users with
-file permissions, and run the scoring step as a user who can read
-both.</p>
-</div>
-<div class="section level3">
-<h3 id="the-stores-files">The store’s files<a class="anchor" aria-label="anchor" href="#the-stores-files"></a>
-</h3>
-<p><code>store.json</code> holds the store’s side, content mode and mask
-setting in the envelope “Files harnessr writes” describes, with
-<code>format</code> <code>"harnessr-store"</code>. Each object is one
-canonical JSON file named by its uid: <code>runs/&lt;uid&gt;.json</code>
-(a run’s fields, actor, settings, counters and cost),
-<code>steps/&lt;uid&gt;.json</code> (its steps),
-<code>benches/&lt;uid&gt;.json</code> and
-<code>objects/&lt;kind&gt;/&lt;uid&gt;.json</code>, each with
-<code>format</code> <code>"harnessr-store-object"</code>. A uid is the
-SHA-256 of the file without <code>uid</code>, <code>stored_utc</code>
-and <code>harnessr</code>. A run header holds <code>steps_sha256</code>,
-the hash of its steps file, so a run’s uid covers its steps. A steps
-file’s hash leaves out that field, and a benchmark’s uid leaves out
-<code>child_uids</code>, its runs’ uids. Every reader computes it again,
-so a file changed after it was written is refused with an error of class
-<code>hr_store_corrupt</code>. A file from a newer harnessr is refused
-with <code>hr_store_newer</code>. Every write goes to a temporary file
-that is then renamed, so several processes can write to one store at
-once and a reader never sees half a file.</p>
-</div>
-<div class="section level3">
-<h3 id="querying-a-store-with-sql">Querying a store with SQL<a class="anchor" aria-label="anchor" href="#querying-a-store-with-sql"></a>
-</h3>
-<p>The directory stays the record. To query it with SQL, copy it into a
-database with <code><a href="../reference/hr_store_import.html">hr_store_import()</a></code>, which takes a DBI
-connection. The tests use SQLite, and the schema also runs on
-PostgreSQL; MySQL, MariaDB and SQL Server refuse its keys on text
-columns. The first import creates the tables. Each run, benchmark or
-record then goes in its own transaction, so an import that fails partway
-keeps the objects before the failure and nothing of the one that failed.
-An object the database already holds is skipped: import again after each
-<code><a href="../reference/hr_store_put.html">hr_store_put()</a></code> and only the new objects go in. harnessr’s
-tests use SQLite through the RSQLite package.</p>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">con</span> <span class="op">&lt;-</span> <span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbConnect.html" class="external-link">dbConnect</a></span><span class="op">(</span><span class="fu">RSQLite</span><span class="fu">::</span><span class="fu"><a href="https://rsqlite.r-dbi.org/reference/SQLite.html" class="external-link">SQLite</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">":memory:"</span><span class="op">)</span></span>
-<span><span class="va">added</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_import.html">hr_store_import</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">con</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">added</span><span class="op">$</span><span class="va">kind</span><span class="op">)</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; bench   run </span></span>
-<span><span class="co">#&gt;     1    21</span></span>
-<span><span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbGetQuery.html" class="external-link">dbGetQuery</a></span><span class="op">(</span><span class="va">con</span>, <span class="st">"</span></span>
-<span><span class="st">  SELECT parent_uid IS NULL AS standalone, COUNT(*) AS runs,</span></span>
-<span><span class="st">         SUM(calls) AS calls, SUM(tokens_in) AS tokens_in</span></span>
-<span><span class="st">  FROM runs</span></span>
-<span><span class="st">  WHERE uid NOT IN (SELECT supersedes FROM runs WHERE supersedes IS NOT NULL)</span></span>
-<span><span class="st">  GROUP BY parent_uid IS NULL"</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   standalone runs calls tokens_in</span></span>
-<span><span class="co">#&gt; 1          0   20    20       145</span></span>
-<span><span class="co">#&gt; 2          1    1     1       607</span></span>
-<span><span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbGetQuery.html" class="external-link">dbGetQuery</a></span><span class="op">(</span><span class="va">con</span>, <span class="st">"</span></span>
-<span><span class="st">  SELECT arm, COUNT(*) AS score_rows, SUM(tokens_out) AS tokens_out</span></span>
-<span><span class="st">  FROM scores WHERE reportable = 1 GROUP BY arm"</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   arm score_rows tokens_out</span></span>
-<span><span class="co">#&gt; 1 ask         20         90</span></span></code></pre></div>
-<p><code>runs</code>, <code>steps</code>, <code>scores</code> and
-<code>objects</code> have the columns of the matching readers. A corpus
-summary or a label sheet, and any kind a package adds with
-<code><a href="../reference/hr_register_store_kind.html">hr_register_store_kind()</a></code>, is an <code>objects</code> row
-whose <code>json</code> holds its rows; <code><a href="../reference/hr_store_get.html">hr_store_get()</a></code> on
-the <code><a href="../reference/hr_store_db.html">hr_store_db()</a></code> returns it as the directory does.
-<code>runs</code> holds every snapshot, as
-<code>hr_store_runs(all = TRUE)</code> returns them: a trace you put
-again after more calls has a row for each put, and <code>steps</code>
-repeats the earlier steps under the later uid. A <code>SUM()</code> over
-all of <code>runs</code> counts that run once per put. The query above
-keeps the latest snapshot of each run, as <code><a href="../reference/hr_store_runs.html">hr_store_runs()</a></code>
-does, and a month’s spend needs the same filter:</p>
-<div class="sourceCode" id="cb30"><pre class="sourceCode sql"><code class="sourceCode sql"><span id="cb30-1"><a href="#cb30-1" tabindex="-1"></a><span class="kw">SELECT</span> <span class="fu">SUM</span>(calls) <span class="kw">AS</span> calls, <span class="fu">SUM</span>(spent_usd) <span class="kw">AS</span> spent_usd</span>
-<span id="cb30-2"><a href="#cb30-2" tabindex="-1"></a><span class="kw">FROM</span> runs</span>
-<span id="cb30-3"><a href="#cb30-3" tabindex="-1"></a><span class="kw">WHERE</span> <span class="fu">uid</span> <span class="kw">NOT</span> <span class="kw">IN</span> (<span class="kw">SELECT</span> supersedes <span class="kw">FROM</span> runs <span class="kw">WHERE</span> supersedes <span class="kw">IS</span> <span class="kw">NOT</span> <span class="kw">NULL</span>)</span>
-<span id="cb30-4"><a href="#cb30-4" tabindex="-1"></a>  <span class="kw">AND</span> started_utc <span class="op">&gt;=</span> <span class="st">'2026-11-01'</span> <span class="kw">AND</span> started_utc <span class="op">&lt;</span> <span class="st">'2026-12-01'</span></span></code></pre></div>
-<p><code>benches</code>, <code>arms</code> and <code>signals</code> hold
-a benchmark’s attributes, its arms and the signals of each run. Times
-are UTC text and flags are 0 or 1. A heldout store’s human scores fill
-the view <code>human_scores</code>, one row per item and rater.
-<code><a href="../reference/hr_store_import.html">?hr_store_import</a></code> lists every table.</p>
-<p><code><a href="../reference/hr_store_db.html">hr_store_db()</a></code> hands the database back to the readers.
-They give the data frames they give from the directory and check each
-file’s hash as they do there, so a row changed in the database is
-refused as corrupt:</p>
-<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">db</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_db.html">hr_store_db</a></span><span class="op">(</span><span class="va">con</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">db</span><span class="op">)</span>, <span class="fu"><a href="../reference/hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">store</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span>
-<span><span class="fu"><a href="../reference/hr_report.html">hr_report</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_bench.html">hr_store_bench</a></span><span class="op">(</span><span class="va">db</span>, <span class="va">bench_uid</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">accuracy</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"arm"</span>, <span class="st">"estimate"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;   arm estimate</span></span>
-<span><span class="co">#&gt; 1 ask     0.75</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">db</span>, <span class="va">first</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span>,</span>
-<span>         hr_store_read_only <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="st">"refused: put into the directory, then import"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "refused: put into the directory, then import"</span></span>
-<span><span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbDisconnect.html" class="external-link">dbDisconnect</a></span><span class="op">(</span><span class="va">con</span><span class="op">)</span></span></code></pre></div>
-<p>A database holds one side, as a directory does: an import into a
-database that holds the other side, or another <code>content</code> or
-<code>mask</code> setting, is refused. A database whose schema is newer
-than your harnessr is refused with <code>hr_store_newer</code>.</p>
-<p>On a SQLite connection the import sets
-<code>synchronous = NORMAL</code> and a busy timeout of 10 seconds, so a
-second process waits for a lock. Pass <code>local = TRUE</code> when the
-file is on a local disk to turn on write-ahead logging, which lets you
-read while an import writes. Leave it off for a file on a network drive,
-where SQLite’s locks are not reliable.</p>
-<p>In PostgreSQL, roles can keep the database copy of the heldout side
-from a run. They protect only that copy: the import reads the heldout
-store’s directory, which stays the record, so it still needs the file
-permissions “What the writer guard does” describes. Put each side in its
-own schema, let one role import each, and let the scoring step read
-both:</p>
-<div class="sourceCode" id="cb32"><pre class="sourceCode sql"><code class="sourceCode sql"><span id="cb32-1"><a href="#cb32-1" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">SCHEMA</span> runs_side;</span>
-<span id="cb32-2"><a href="#cb32-2" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">SCHEMA</span> heldout_side;</span>
-<span id="cb32-3"><a href="#cb32-3" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">ROLE</span> runs_import LOGIN;</span>
-<span id="cb32-4"><a href="#cb32-4" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">ROLE</span> heldout_import LOGIN;</span>
-<span id="cb32-5"><a href="#cb32-5" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">ROLE</span> scoring LOGIN;</span>
-<span id="cb32-6"><a href="#cb32-6" tabindex="-1"></a><span class="kw">GRANT</span> <span class="kw">USAGE</span>, <span class="kw">CREATE</span> <span class="kw">ON</span> <span class="kw">SCHEMA</span> runs_side <span class="kw">TO</span> runs_import;</span>
-<span id="cb32-7"><a href="#cb32-7" tabindex="-1"></a><span class="kw">GRANT</span> <span class="kw">USAGE</span>, <span class="kw">CREATE</span> <span class="kw">ON</span> <span class="kw">SCHEMA</span> heldout_side <span class="kw">TO</span> heldout_import;</span>
-<span id="cb32-8"><a href="#cb32-8" tabindex="-1"></a><span class="kw">GRANT</span> <span class="kw">USAGE</span> <span class="kw">ON</span> <span class="kw">SCHEMA</span> runs_side, heldout_side <span class="kw">TO</span> scoring;</span>
-<span id="cb32-9"><a href="#cb32-9" tabindex="-1"></a><span class="kw">ALTER</span> <span class="kw">DEFAULT</span> <span class="kw">PRIVILEGES</span> <span class="cf">FOR</span> <span class="kw">ROLE</span> runs_import <span class="kw">IN</span> <span class="kw">SCHEMA</span> runs_side</span>
-<span id="cb32-10"><a href="#cb32-10" tabindex="-1"></a>  <span class="kw">GRANT</span> <span class="kw">SELECT</span> <span class="kw">ON</span> <span class="kw">TABLES</span> <span class="kw">TO</span> scoring;</span>
-<span id="cb32-11"><a href="#cb32-11" tabindex="-1"></a><span class="kw">ALTER</span> <span class="kw">DEFAULT</span> <span class="kw">PRIVILEGES</span> <span class="cf">FOR</span> <span class="kw">ROLE</span> heldout_import <span class="kw">IN</span> <span class="kw">SCHEMA</span> heldout_side</span>
-<span id="cb32-12"><a href="#cb32-12" tabindex="-1"></a>  <span class="kw">GRANT</span> <span class="kw">SELECT</span> <span class="kw">ON</span> <span class="kw">TABLES</span> <span class="kw">TO</span> scoring;</span></code></pre></div>
-<p>Run each import as its role, with the schema first on the search
-path. The runs import can run where the benchmarks run. Run the heldout
-import as <code>heldout_import</code> on the machine that holds the
-heldout directory, and the scoring step as <code>scoring</code>, with
-one connection per side:</p>
-<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Where the benchmarks run:</span></span>
-<span><span class="va">runs_con</span> <span class="op">&lt;-</span> <span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbConnect.html" class="external-link">dbConnect</a></span><span class="op">(</span><span class="fu">RPostgres</span><span class="fu">::</span><span class="fu">Postgres</span><span class="op">(</span><span class="op">)</span>, dbname <span class="op">=</span> <span class="st">"evals"</span>, user <span class="op">=</span> <span class="st">"runs_import"</span><span class="op">)</span></span>
-<span><span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbExecute.html" class="external-link">dbExecute</a></span><span class="op">(</span><span class="va">runs_con</span>, <span class="st">"SET search_path TO runs_side"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_store_import.html">hr_store_import</a></span><span class="op">(</span><span class="st">"runs-store"</span>, <span class="va">runs_con</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># On the machine that holds the heldout directory:</span></span>
-<span><span class="va">held_import_con</span> <span class="op">&lt;-</span> <span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbConnect.html" class="external-link">dbConnect</a></span><span class="op">(</span><span class="fu">RPostgres</span><span class="fu">::</span><span class="fu">Postgres</span><span class="op">(</span><span class="op">)</span>, dbname <span class="op">=</span> <span class="st">"evals"</span>,</span>
-<span>                                  user <span class="op">=</span> <span class="st">"heldout_import"</span><span class="op">)</span></span>
-<span><span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbExecute.html" class="external-link">dbExecute</a></span><span class="op">(</span><span class="va">held_import_con</span>, <span class="st">"SET search_path TO heldout_side"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_store_import.html">hr_store_import</a></span><span class="op">(</span><span class="st">"heldout-store"</span>, <span class="va">held_import_con</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># The scoring step:</span></span>
-<span><span class="va">score_con</span> <span class="op">&lt;-</span> <span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbConnect.html" class="external-link">dbConnect</a></span><span class="op">(</span><span class="fu">RPostgres</span><span class="fu">::</span><span class="fu">Postgres</span><span class="op">(</span><span class="op">)</span>, dbname <span class="op">=</span> <span class="st">"evals"</span>, user <span class="op">=</span> <span class="st">"scoring"</span><span class="op">)</span></span>
-<span><span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbExecute.html" class="external-link">dbExecute</a></span><span class="op">(</span><span class="va">score_con</span>, <span class="st">"SET search_path TO heldout_side"</span><span class="op">)</span></span>
-<span><span class="va">heldout_db</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_db.html">hr_store_db</a></span><span class="op">(</span><span class="va">score_con</span><span class="op">)</span></span></code></pre></div>
-<p>Machines that run benchmarks get the <code>runs_import</code> login
-only, so nothing they run can read <code>heldout_side</code> in the
-database. Keep the heldout directory off those machines, or behind file
-permissions their user lacks. harnessr does not install RPostgres; its
-PostgreSQL test runs only when the environment variable
-<code>HARNESSR_TEST_POSTGRES</code> names a test database.</p>
-</div>
-</div>
-<div class="section level2">
-<h2 id="files">Files harnessr writes<a class="anchor" aria-label="anchor" href="#files"></a>
-</h2>
-<p>A trace saved with <code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code> and a cache entry
-keep the formats this guide has shown so far. File formats added after
-0.7.0 share two things instead: one way of writing JSON, and one
-envelope around the content. This section gives the rules and a set of
-test vectors, so a program in another language can write the same bytes
-and check a file’s SHA-256. The rubric file
-(<code>"harnessr-rubric"</code>) is the first of these formats.
-<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> describes it under “Rubrics”, with a
-test vector of its own. The benchmark file
-(<code>"harnessr-bench"</code>), the judge validation file
-(<code>"harnessr-judge-validation"</code>) and the judge registration
-file (<code>"harnessr-judge-registration"</code>) are described
-below.</p>
-<div class="section level3">
-<h3 id="canonical-json">Canonical JSON<a class="anchor" aria-label="anchor" href="#canonical-json"></a>
-</h3>
-<p>Every portable hash is the SHA-256 of a value written as canonical
-JSON:</p>
-<ul>
-<li>Object keys are sorted by their UTF-8 bytes, the C locale order, at
-every level: <code>"B"</code> before <code>"Z"</code> before
-<code>"a"</code> before <code>"a b"</code> before <code>"é"</code>.</li>
-<li>A field that a format declares as an array stays an array at every
-length, <code>["only"]</code> for one element and <code>[]</code> for
-none. Any other single value is a scalar.</li>
-<li>No whitespace outside strings.</li>
-<li>A number is written by its value, whatever type your language gives
-it: as C’s <code>printf("%.15g")</code> writes it, or with
-<code>%.16g</code> or <code>%.17g</code> when 15 significant digits do
-not read back as the same double, as <code><a href="../reference/as_json.html">as_json()</a></code> writes
-numbers. So <code>3</code>, <code>0.1</code>,
-<code>0.3333333333333333</code>, <code>1e+15</code> and
-<code>1e-07</code>. A whole number below 1e15 in size comes out in full,
-with no decimal point. From 1e15 up it can take an exponent: Python’s
-integer <code>10**15</code> is written <code>1e+15</code>, and
-<code>10**15 + 1</code> is written <code>1000000000000001</code>. Minus
-zero is <code>0</code>. <code>NaN</code> and infinite numbers have no
-canonical form.</li>
-<li>Strings are UTF-8, with each CRLF changed to LF. <code>"</code> is
-written <code>\"</code>, <code>\</code> is <code>\\</code>, backspace,
-form feed, line feed, carriage return and tab are <code>\b</code>,
-<code>\f</code>, <code>\n</code>, <code>\r</code> and <code>\t</code>,
-and the other control characters below U+0020 are <code>\u00XX</code>
-with lowercase hex. Every other character, <code>/</code> and non-ASCII
-text included, is written as its UTF-8 bytes, unescaped.</li>
-<li>
-<code>true</code>, <code>false</code> and <code>null</code>. A
-missing value is <code>null</code>, unless a format says a missing
-string is written as <code>""</code>.</li>
-</ul>
-<p>A format that trims text, such as the outer whitespace of a rubric’s
-descriptions, trims it before the value is written.</p>
-<p>A <code>*_sha256</code> field holds that SHA-256 as 64 lowercase hex
-digits with no prefix, over canonical JSON or over a file’s bytes. A
-<code>*_hash</code> field, such as a trace’s <code>config_hash</code>,
-holds harnessr’s own hash of an R value: it is the same in every R
-session, but another language cannot rebuild it.</p>
-</div>
-<div class="section level3">
-<h3 id="the-envelope">The envelope<a class="anchor" aria-label="anchor" href="#the-envelope"></a>
-</h3>
-<p>Each file of a new format is one JSON object, written as canonical
-JSON with a final newline. Beside the format’s own fields it
-carries:</p>
-<ul>
-<li>
-<code>format</code>, the format’s name, such as
-<code>"harnessr-rubric"</code>;</li>
-<li>
-<code>hr_schema_version</code>, a whole number from 1 to 2147483647
-that rises when the format changes;</li>
-<li>
-<code>harnessr</code>, the version of the package that wrote the
-file.</li>
-</ul>
-<p>Fields of your own go under a top-level <code>"extra"</code> object,
-which harnessr keeps and does not read. A stored SHA-256 leaves out the
-<code>harnessr</code> field, so a file written by another version of the
-package keeps its hash.</p>
-<p>harnessr reads these files as plain JSON data and nothing else. It
-refuses, each with an error class you can catch:</p>
-<ul>
-<li>a file over the format’s size limit (5 MB unless the format says
-otherwise), with <code>hr_file_too_large</code>;</li>
-<li>an R serialisation, such as an <code>.rds</code> or
-<code>.RData</code> file, with <code>hr_file_rds</code>;</li>
-<li>a URL, with <code>hr_file_url</code>, since it reads only local
-files and fetches nothing;</li>
-<li>text that is not UTF-8 JSON, or holds a NUL byte, with
-<code>hr_file_unreadable</code>;</li>
-<li>a value that is not plain data, such as a function, with
-<code>hr_file_not_plain</code>;</li>
-<li>a file that is not one JSON object, an object that holds one key
-twice, an <code>hr_schema_version</code> that is not a whole number from
-1 to 2147483647, a <code>harnessr</code> field that is not one string,
-an <code>"extra"</code> that is not an object, a stored SHA-256 that is
-missing or not 64 lowercase hex digits, or a value under that SHA-256
-with no canonical form, such as <code>1e400</code> or an empty key, with
-<code>hr_file_invalid</code>;</li>
-<li>another format’s file, with <code>hr_file_wrong_format</code>;</li>
-<li>an <code>hr_schema_version</code> newer than the installed harnessr
-knows, with <code>hr_file_newer</code>: update harnessr to read it;</li>
-<li>a field the format does not define outside <code>"extra"</code>,
-with <code>hr_file_unknown_field</code>;</li>
-<li>a stored SHA-256 that no longer matches the content, with
-<code>hr_file_corrupt</code>.</li>
-</ul>
-<p>Each of these classes also has the class <code>hr_file_error</code>.
-harnessr never runs code from a file and never follows a path written
-inside one.</p>
-</div>
-<div class="section level3">
-<h3 id="the-benchmark-file">The benchmark file<a class="anchor" aria-label="anchor" href="#the-benchmark-file"></a>
-</h3>
-<p><code><a href="../reference/hr_bench_save.html">hr_bench_save()</a></code> writes a benchmark in the envelope with
-<code>format</code> <code>"harnessr-bench"</code> and
-<code>hr_schema_version</code> 1, and <code><a href="../reference/hr_bench_save.html">hr_bench_read()</a></code> reads
-it back. Its size limit is 256 MB, since the file holds every run’s
-trace. The fields beside the envelope’s:</p>
-<ul>
-<li>
-<code>class</code>: the benchmark’s class,
-<code>["hr_bench","data.frame"]</code>.</li>
-<li>
-<code>attribute_order</code>: the names of its attributes in their
-order.</li>
-<li>
-<code>rows</code>: <code>n</code>, <code>row_names</code>
-(<code>null</code> for 1 to <code>n</code>) and <code>columns</code>,
-one entry per column in order. Each entry has <code>name</code>,
-<code>type</code> and <code>values</code>; <code>type</code> is
-<code>"logical"</code>, <code>"integer"</code>, <code>"double"</code>,
-<code>"character"</code> or <code>"factor"</code>, and a factor adds its
-<code>levels</code>. <code>NA</code> is <code>null</code>, and a double
-that is not finite is the string <code>"NaN"</code>, <code>"Inf"</code>
-or <code>"-Inf"</code>.</li>
-<li>
-<code>attributes</code>: each other attribute as <code>name</code>
-and <code>value</code>, the value typed as a column is, or as
-<code>"list"</code>, <code>"data.frame"</code> or
-<code>"null"</code>.</li>
-<li>
-<code>trace</code>: the benchmark’s trace, and <code>traces</code>:
-the run ids in <code>names</code> and each run’s trace in
-<code>values</code>. Each trace is one string holding the JSON text
-<code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code> writes, so a reader in another language
-parses it as a second document.</li>
-</ul>
-<p>A file for one run of one arm on one item, with three of its columns
-and the trace text cut short:</p>
-<div class="sourceCode" id="cb34"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb34-1"><a href="#cb34-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"attribute_order"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"names"</span><span class="ot">,</span><span class="st">"row.names"</span><span class="ot">,</span><span class="st">"class"</span><span class="ot">,</span><span class="st">"arms"</span><span class="ot">,</span><span class="st">"reference_hash"</span><span class="ot">,</span><span class="st">"runs"</span><span class="ot">,</span><span class="st">"split"</span><span class="ot">,</span><span class="st">"seed"</span><span class="ot">,</span><span class="st">"scorer"</span><span class="ot">,</span><span class="st">"trace"</span><span class="ot">,</span><span class="st">"traces"</span><span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb34-2"><a href="#cb34-2" tabindex="-1"></a> <span class="dt">"attributes"</span><span class="fu">:</span><span class="ot">[</span><span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"runs"</span><span class="fu">,</span><span class="dt">"value"</span><span class="fu">:{</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"integer"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">1</span><span class="ot">]</span><span class="fu">}}</span><span class="ot">,</span></span>
-<span id="cb34-3"><a href="#cb34-3" tabindex="-1"></a>               <span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"seed"</span><span class="fu">,</span><span class="dt">"value"</span><span class="fu">:{</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"double"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">1</span><span class="ot">]</span><span class="fu">}}</span><span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb34-4"><a href="#cb34-4" tabindex="-1"></a> <span class="dt">"class"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"hr_bench"</span><span class="ot">,</span><span class="st">"data.frame"</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"format"</span><span class="fu">:</span><span class="st">"harnessr-bench"</span><span class="fu">,</span><span class="dt">"harnessr"</span><span class="fu">:</span><span class="st">"0.7.0.9000"</span><span class="fu">,</span></span>
-<span id="cb34-5"><a href="#cb34-5" tabindex="-1"></a> <span class="dt">"hr_schema_version"</span><span class="fu">:</span><span class="dv">1</span><span class="fu">,</span></span>
-<span id="cb34-6"><a href="#cb34-6" tabindex="-1"></a> <span class="dt">"rows"</span><span class="fu">:{</span><span class="dt">"columns"</span><span class="fu">:</span><span class="ot">[</span><span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"run"</span><span class="fu">,</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"integer"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">1</span><span class="ot">]</span><span class="fu">}</span><span class="ot">,</span></span>
-<span id="cb34-7"><a href="#cb34-7" tabindex="-1"></a>                    <span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"failure_kind"</span><span class="fu">,</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"character"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="kw">null</span><span class="ot">]</span><span class="fu">}</span><span class="ot">,</span></span>
-<span id="cb34-8"><a href="#cb34-8" tabindex="-1"></a>                    <span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"usd"</span><span class="fu">,</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"double"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">0</span><span class="ot">]</span><span class="fu">}</span><span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb34-9"><a href="#cb34-9" tabindex="-1"></a>         <span class="dt">"n"</span><span class="fu">:</span><span class="dv">1</span><span class="fu">,</span><span class="dt">"row_names"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">},</span></span>
-<span id="cb34-10"><a href="#cb34-10" tabindex="-1"></a> <span class="dt">"trace"</span><span class="fu">:</span><span class="st">"{</span><span class="ch">\"</span><span class="st">run_id</span><span class="ch">\"</span><span class="st">:</span><span class="ch">\"</span><span class="st">run_20261130...</span><span class="ch">\"</span><span class="st">,...}"</span><span class="fu">,</span></span>
-<span id="cb34-11"><a href="#cb34-11" tabindex="-1"></a> <span class="dt">"traces"</span><span class="fu">:{</span><span class="dt">"names"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"run_20261130...:1"</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"{</span><span class="ch">\"</span><span class="st">run_id</span><span class="ch">\"</span><span class="st">:...}"</span><span class="ot">]</span><span class="fu">}}</span></span></code></pre></div>
-<p>The file itself is written as canonical JSON on one line; the line
-breaks here are for reading, and the other attributes
-(<code>arms</code>, <code>reference_hash</code>, <code>split</code>,
-<code>scorer</code>) are left out.</p>
-</div>
-<div class="section level3">
-<h3 id="the-judge-validation-file">The judge validation file<a class="anchor" aria-label="anchor" href="#the-judge-validation-file"></a>
-</h3>
-<p><code><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_save()</a></code> writes a judge validation
-record in the envelope with <code>format</code>
-<code>"harnessr-judge-validation"</code> and
-<code>hr_schema_version</code> 1, and
-<code><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_read()</a></code> reads it back as a record with
-<code>origin = "file"</code>. Its size limit is 5 MB. The fields beside
-the envelope’s:</p>
-<ul>
-<li>
-<code>config_hash</code> and <code>hash</code>: harnessr’s hashes of
-the configuration and of the record, as strings. The reader does not
-compute them again.</li>
-<li>
-<code>config</code>: the configuration’s keyed parts
-(<code>model</code>, <code>mode</code>, <code>rubric</code>,
-<code>prompt</code>, <code>schema</code>, <code>orders</code>,
-<code>aggregation</code>, <code>positive</code> and, with a rubric
-object, <code>rubric_sha256</code> and the <code>pass_levels</code>
-array).</li>
-<li>
-<code>n</code>, <code>n_pos</code>, <code>n_neg</code>,
-<code>n_unresolved</code> and <code>n_dropped</code>: counts.</li>
-<li>
-<code>kappa</code> (<code>estimate</code>, <code>lower</code>,
-<code>upper</code>), <code>sensitivity</code> and
-<code>specificity</code> (those and <code>n</code>),
-<code>swap_inconsistency</code> (<code>x</code>, <code>n</code>,
-<code>estimate</code>, <code>lower</code>, <code>upper</code>) and
-<code>sens_halfwidth</code>.</li>
-<li>
-<code>agreement</code>: <code>kappa</code>, <code>lower</code>,
-<code>upper</code>, <code>n</code> and <code>paradox_flag</code>, in
-place of the whole agreement object.</li>
-<li>
-<code>conf</code>, <code>validated_at</code>, <code>B</code>,
-<code>seed</code>, <code>n_pos_min</code> and
-<code>n_neg_min</code>.</li>
-<li>
-<code>positive</code>: an array of the values counted as
-positive.</li>
-<li>
-<code>labels_sha256</code>: the SHA-256 of the label table,
-below.</li>
-<li>
-<code>task</code>: the task the labels came from, when given.</li>
-<li>
-<code>sensitivity_weighted</code> and
-<code>specificity_weighted</code> (<code>estimate</code>,
-<code>lower</code>, <code>upper</code>, <code>n</code>): only when the
-validation had varying inclusion probabilities.</li>
-<li>
-<code>ceiling_design</code> (<code>"fixed pair"</code> or
-<code>"rotating"</code>), <code>n_ceiling</code>,
-<code>ceiling_raters</code> (an array) and <code>human_kappa</code> or
-<code>human_alpha</code> (<code>estimate</code>, <code>lower</code>,
-<code>upper</code>): only when the validation had a human ceiling.</li>
-<li>
-<code>registration_sha256</code>: only when the validation named a
-registration.</li>
-<li>
-<code>labels_imported_utc</code>: only when the validation named a
-registration and the labels came from imported scores.</li>
-<li>
-<code>record_sha256</code>: the SHA-256 of the whole object without
-<code>record_sha256</code> and <code>harnessr</code>.</li>
-</ul>
-<p>A missing value is <code>null</code>. A field marked “only when” is
-left out otherwise, so a record made with the default settings has the
-file it had before those fields existed. A rubric file’s
-<code>validations</code> array holds records in the same form, each with
-its own envelope fields and <code>record_sha256</code>.</p>
-<p>The label table is an object with one array per column the validation
-read, from <code>judge</code>, <code>human</code>,
-<code>consistent</code>, <code>outcome</code> and
-<code>config_hash</code>, each holding the column’s values in row order.
-Other columns are left out, and a factor is written as its text. This
-table, as <code><a href="../reference/hr_judge_validate.html">hr_judge_validate()</a></code> gets it,</p>
-<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="cn">NA</span>, <span class="cn">FALSE</span>, <span class="cn">TRUE</span><span class="op">)</span>, human <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="cn">FALSE</span>, <span class="cn">FALSE</span>, <span class="cn">FALSE</span><span class="op">)</span>,</span>
-<span>           outcome <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"answered"</span>, <span class="st">"unresolved"</span>, <span class="st">"answered"</span>, <span class="st">"answered"</span><span class="op">)</span>,</span>
-<span>           note <span class="op">=</span> <span class="st">"left out"</span><span class="op">)</span></span></code></pre></div>
-<p>is written</p>
-<div class="sourceCode" id="cb36"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb36-1"><a href="#cb36-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"human"</span><span class="fu">:</span><span class="ot">[</span><span class="kw">true</span><span class="ot">,</span><span class="kw">false</span><span class="ot">,</span><span class="kw">false</span><span class="ot">,</span><span class="kw">false</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"judge"</span><span class="fu">:</span><span class="ot">[</span><span class="kw">true</span><span class="ot">,</span><span class="kw">null</span><span class="ot">,</span><span class="kw">false</span><span class="ot">,</span><span class="kw">true</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"outcome"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"answered"</span><span class="ot">,</span><span class="st">"unresolved"</span><span class="ot">,</span><span class="st">"answered"</span><span class="ot">,</span><span class="st">"answered"</span><span class="ot">]</span><span class="fu">}</span></span></code></pre></div>
-<p>and its <code>labels_sha256</code> is
-<code>fe8b3b7640b16bbdda6961daabb16844f1f9eb290a7d818c68334e7b07cf7fff</code>.
-The hash was computed apart from harnessr, with <code>sha256sum</code>
-on the text and with Python’s
-<code>json.dumps(table, sort_keys=True, separators=(",", ":"))</code>
-and <code>hashlib.sha256</code>, and the package’s tests check the same
-vector.</p>
-</div>
-<div class="section level3">
-<h3 id="the-judge-registration-file">The judge registration file<a class="anchor" aria-label="anchor" href="#the-judge-registration-file"></a>
-</h3>
-<p><code><a href="../reference/hr_judge_registration.html">hr_judge_registration_save()</a></code> writes a judge registration
-in the envelope with <code>format</code>
-<code>"harnessr-judge-registration"</code> and
-<code>hr_schema_version</code> 1, and
-<code><a href="../reference/hr_judge_registration.html">hr_judge_registration_read()</a></code> reads it back with
-<code>origin = "file"</code>. Its size limit is 1 MB. The fields beside
-the envelope’s:</p>
-<ul>
-<li>
-<code>sens_min</code>, <code>spec_min</code>, <code>swap_max</code>
-and <code>kappa_margin</code>: numbers from 0 to 1.</li>
-<li>
-<code>claim</code>: <code>"scoring"</code> or
-<code>"replacement"</code>.</li>
-<li>
-<code>route</code>: <code>"ceiling"</code> or
-<code>"alt_test"</code>, for a replacement claim only.</li>
-<li>
-<code>task</code>: when given.</li>
-<li>
-<code>created_utc</code>: when the registration was made, UTC.</li>
-<li>
-<code>record_sha256</code>: the SHA-256 of the whole object without
-<code>record_sha256</code> and <code>harnessr</code>. A validation made
-under the registration stores this value as
-<code>registration_sha256</code>.</li>
-</ul>
-</div>
-<div class="section level3">
-<h3 id="test-vectors">Test vectors<a class="anchor" aria-label="anchor" href="#test-vectors"></a>
-</h3>
-<p>Each vector gives an R value, its canonical JSON and the SHA-256 of
-that text. The hashes were computed apart from harnessr, with
-<code>sha256sum</code> on the text, and the package’s tests check the
-same vectors.</p>
-<p>Nested objects:</p>
-<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>z <span class="op">=</span> <span class="cn">TRUE</span>, y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fl">1L</span>, <span class="st">"two"</span><span class="op">)</span><span class="op">)</span>, a <span class="op">=</span> <span class="st">"x"</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb38"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb38-1"><a href="#cb38-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"a"</span><span class="fu">:</span><span class="st">"x"</span><span class="fu">,</span><span class="dt">"b"</span><span class="fu">:{</span><span class="dt">"y"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">1</span><span class="ot">,</span><span class="st">"two"</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"z"</span><span class="fu">:</span><span class="kw">true</span><span class="fu">}}</span></span></code></pre></div>
-<p>SHA-256:
-<code>2f9f93ece8a24b44224a0c7a4bc55a52b17c6f9469d44051fc2e4b7c5bf0f364</code></p>
-<p>One-element arrays, marked with <code><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I()</a></code> in R:</p>
-<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>tags <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="st">"only"</span><span class="op">)</span>, ids <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fl">7L</span><span class="op">)</span>, none <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>, scalar <span class="op">=</span> <span class="st">"only"</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb40"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb40-1"><a href="#cb40-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"ids"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">7</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"none"</span><span class="fu">:</span><span class="ot">[]</span><span class="fu">,</span><span class="dt">"scalar"</span><span class="fu">:</span><span class="st">"only"</span><span class="fu">,</span><span class="dt">"tags"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"only"</span><span class="ot">]</span><span class="fu">}</span></span></code></pre></div>
-<p>SHA-256:
-<code>e41a830c6f955e535d8021d30aa533013aef0ba5a847325271489efe258502e4</code></p>
-<p>Integers, whole doubles and minus zero:</p>
-<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>count <span class="op">=</span> <span class="fl">42L</span>, neg <span class="op">=</span> <span class="op">-</span><span class="fl">7L</span>, whole <span class="op">=</span> <span class="fl">3</span>, zero <span class="op">=</span> <span class="op">-</span><span class="fl">0</span>, big <span class="op">=</span> <span class="fl">2</span><span class="op">^</span><span class="fl">53</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb42"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb42-1"><a href="#cb42-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"big"</span><span class="fu">:</span><span class="dv">9007199254740992</span><span class="fu">,</span><span class="dt">"count"</span><span class="fu">:</span><span class="dv">42</span><span class="fu">,</span><span class="dt">"neg"</span><span class="fu">:</span><span class="dv">-7</span><span class="fu">,</span><span class="dt">"whole"</span><span class="fu">:</span><span class="dv">3</span><span class="fu">,</span><span class="dt">"zero"</span><span class="fu">:</span><span class="dv">0</span><span class="fu">}</span></span></code></pre></div>
-<p>SHA-256:
-<code>4722b928eb89c377055a75d02d098584a2ffa5b735bebd3ec52eb94515d4e3f9</code></p>
-<p>Numbers that are not whole, and an exponent:</p>
-<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>p <span class="op">=</span> <span class="fl">0.1</span>, third <span class="op">=</span> <span class="fl">1</span><span class="op">/</span><span class="fl">3</span>, small <span class="op">=</span> <span class="fl">1e-7</span>, mean <span class="op">=</span> <span class="fl">2.5</span>, large <span class="op">=</span> <span class="fl">1e15</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb44"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb44-1"><a href="#cb44-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"large"</span><span class="fu">:</span><span class="dv">1e+15</span><span class="fu">,</span><span class="dt">"mean"</span><span class="fu">:</span><span class="fl">2.5</span><span class="fu">,</span><span class="dt">"p"</span><span class="fu">:</span><span class="fl">0.1</span><span class="fu">,</span><span class="dt">"small"</span><span class="fu">:</span><span class="dv">1e-07</span><span class="fu">,</span><span class="dt">"third"</span><span class="fu">:</span><span class="fl">0.3333333333333333</span><span class="fu">}</span></span></code></pre></div>
-<p>SHA-256:
-<code>c7e572cd9cb67b1e812a32f6d0ca1135b031e9b477aa85f2828380e47001d931</code></p>
-<p>Non-ASCII text, escaped characters and a CRLF:</p>
-<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>text <span class="op">=</span> <span class="st">"café 日本"</span>, quote <span class="op">=</span> <span class="st">"say \"hi\" \\ /"</span>, ctl <span class="op">=</span> <span class="st">"tab\there\r\nline\u0001"</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb46"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb46-1"><a href="#cb46-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"ctl"</span><span class="fu">:</span><span class="st">"tab</span><span class="ch">\t</span><span class="st">here</span><span class="ch">\n</span><span class="st">line</span><span class="ch">\u0001</span><span class="st">"</span><span class="fu">,</span><span class="dt">"quote"</span><span class="fu">:</span><span class="st">"say </span><span class="ch">\"</span><span class="st">hi</span><span class="ch">\"</span><span class="st"> </span><span class="ch">\\</span><span class="st"> /"</span><span class="fu">,</span><span class="dt">"text"</span><span class="fu">:</span><span class="st">"café 日本"</span><span class="fu">}</span></span></code></pre></div>
-<p>SHA-256:
-<code>ed70aa8f526b44eb9c6a5777bff14b157341b21c74d42d7e68f58da0a8b85116</code></p>
-<p>Key order by bytes:</p>
-<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b <span class="op">=</span> <span class="fl">1L</span>, a <span class="op">=</span> <span class="fl">2L</span>, B <span class="op">=</span> <span class="fl">3L</span>, <span class="st">"é"</span> <span class="op">=</span> <span class="fl">4L</span>, Z <span class="op">=</span> <span class="fl">5L</span>, <span class="st">"a b"</span> <span class="op">=</span> <span class="fl">6L</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb48"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb48-1"><a href="#cb48-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"B"</span><span class="fu">:</span><span class="dv">3</span><span class="fu">,</span><span class="dt">"Z"</span><span class="fu">:</span><span class="dv">5</span><span class="fu">,</span><span class="dt">"a"</span><span class="fu">:</span><span class="dv">2</span><span class="fu">,</span><span class="dt">"a b"</span><span class="fu">:</span><span class="dv">6</span><span class="fu">,</span><span class="dt">"b"</span><span class="fu">:</span><span class="dv">1</span><span class="fu">,</span><span class="dt">"é"</span><span class="fu">:</span><span class="dv">4</span><span class="fu">}</span></span></code></pre></div>
-<p>SHA-256:
-<code>c3ea39e19a92cc01c94c5ed1bf004ee41c38cb4878225082d5c87988364e19e7</code></p>
-<p>Missing values and empty containers:</p>
-<div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>missing <span class="op">=</span> <span class="cn">NA</span>, none <span class="op">=</span> <span class="cn">NULL</span>, empty <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, obj <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb50"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb50-1"><a href="#cb50-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"empty"</span><span class="fu">:</span><span class="ot">[]</span><span class="fu">,</span><span class="dt">"missing"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"none"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"obj"</span><span class="fu">:{}}</span></span></code></pre></div>
-<p>SHA-256:
-<code>c1aacb504100f4547f348a663b1908dd8736f1464c4c4e2a9da52d8e220d6682</code></p>
-<p>Whole numbers by value. An integer and a double of the same value are
-written alike, and a JSON integer such as <code>1000000000000000</code>
-from another writer is written <code>1e+15</code>:</p>
-<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>int <span class="op">=</span> <span class="fl">7L</span>, dbl <span class="op">=</span> <span class="fl">7</span>, max_int <span class="op">=</span> <span class="fl">2147483647L</span>, e15 <span class="op">=</span> <span class="fl">1000000000000000</span>, e15_plus_1 <span class="op">=</span> <span class="fl">1000000000000001</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb52"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb52-1"><a href="#cb52-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"dbl"</span><span class="fu">:</span><span class="dv">7</span><span class="fu">,</span><span class="dt">"e15"</span><span class="fu">:</span><span class="dv">1e+15</span><span class="fu">,</span><span class="dt">"e15_plus_1"</span><span class="fu">:</span><span class="dv">1000000000000001</span><span class="fu">,</span><span class="dt">"int"</span><span class="fu">:</span><span class="dv">7</span><span class="fu">,</span><span class="dt">"max_int"</span><span class="fu">:</span><span class="dv">2147483647</span><span class="fu">}</span></span></code></pre></div>
-<p>SHA-256:
-<code>9878408c5aa86562a27ec9c63c5e0fac2172466e9ccb731478e2e24c685763a9</code></p>
-</div>
-</div>
-<div class="section level2">
 <h2 id="choosing-the-settings">Choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
 </h2>
-<p>Two walkthroughs cover the settings that hold a run in: the limits
-every run has, and the governor a benchmark or a batch shares. Each
-gives what the setting controls and what it trades off, the signs in
-your results that point to changing it, where its default came from, and
-how to test a change. <code>effort_mode</code>, effort that rises only
-when a stage needs it, has its walkthrough in
-<code><a href="../articles/effort.html">vignette("effort")</a></code>. <code><a href="../articles/settings.html">vignette("settings")</a></code> lists
-every option with its default.</p>
+<p>The limits every run has and the governor a benchmark or a batch
+shares each have four parts below: what the setting controls and what it
+trades off, the signs in your results that point to changing it, where
+its default came from, and how to test a change.
+<code>effort_mode</code>, effort that rises only when a stage needs it,
+has its walkthrough in <code><a href="../articles/effort.html">vignette("effort")</a></code>.
+<code><a href="../articles/settings.html">vignette("settings")</a></code> lists every option with its
+default.</p>
 <div class="section level3">
 <h3 id="set-limits">The global limits<a class="anchor" aria-label="anchor" href="#set-limits"></a>
 </h3>
@@ -1622,8 +889,8 @@ notes;</li>
 </ul>
 <p>Raise the limit only after checking that the run should cost that
 much. <code><a href="../reference/hr_estimate_cost.html">hr_estimate_cost()</a></code> and <code><a href="../reference/gr_chunk_stats.html">gr_chunk_stats()</a></code>
-tell you before anything is sent. If a run spends far less than its
-limit every time, you can lower the limit to catch the run that does
+give that cost before you send anything. If a run spends far less than
+its limit every time, you can lower the limit to catch the run that does
 not. A refusal with <code>stop_reason = "output"</code> means a
 request’s output cap was larger than <code>max_output_tokens</code>
 allows. Lower the reader’s caps (<code>max_answer_tokens</code>,
@@ -1636,14 +903,14 @@ evidence for them. The other limits are off by default.
 no prices: <code>FALSE</code> would refuse every request to a built-in
 model until you set its prices. Set it to <code>FALSE</code> when every
 request must count against the spending limit. The reserves are 0, so
-nothing is held back unless you ask; untested, a choice rather than a
-tuned value. Set <code>reserve_calls = 1</code> when a run that works in
-rounds ends with no answer and <code>stop_reason</code> set.</p>
-<p><strong>How to test them.</strong> A limit belongs to the run, not to
-an arm, so a sweep can only test which settings fit under it. A reader’s
-output caps decide how much of the limit each request reserves, so sweep
-the merge’s cap and hold each arm’s five runs to the same $0.02:</p>
-<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
+nothing is held back unless you ask. No test backs that default. Set
+<code>reserve_calls = 1</code> when a run that works in rounds ends with
+no answer and <code>stop_reason</code> set.</p>
+<p><strong>How to test them.</strong> A limit applies to the whole run,
+so a sweep can only test which settings fit under it. A reader’s output
+caps set how much of the limit each request reserves, so sweep the
+merge’s cap and hold each arm’s five runs to the same $0.02:</p>
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">qa</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_qa_reference.html">gr_qa_reference</a></span><span class="op">(</span>questions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>revenue <span class="op">=</span> <span class="st">"What was revenue in 2024?"</span><span class="op">)</span>,</span>
 <span>                      documents <span class="op">=</span> <span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, answers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"45.2 million"</span><span class="op">)</span>,</span>
 <span>                      split <span class="op">=</span> <span class="st">"dev"</span><span class="op">)</span></span>
@@ -1689,7 +956,7 @@ runs needs several thousand. Size the governor for the benchmark: arms x
 items x runs x requests per run.</p>
 <p><strong>How to test it.</strong> Count the requests one run makes,
 multiply, and check how much of the governor was used:</p>
-<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">per_run</span> <span class="op">&lt;-</span> <span class="fl">6</span>  <span class="co"># map_reduce over five chunks: five chunk requests and a merge</span></span>
 <span><span class="va">needed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">arms</span><span class="op">)</span> <span class="op">*</span> <span class="fl">1</span> <span class="op">*</span> <span class="fl">5</span> <span class="op">*</span> <span class="va">per_run</span></span>
 <span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="va">arms</span>, <span class="va">qa</span>, runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="va">cl</span>, split <span class="op">=</span> <span class="st">"dev"</span>,</span>
@@ -1714,6 +981,9 @@ prices the limits count, and token counts.</li>
 <code><a href="../articles/effort.html">vignette("effort")</a></code>: how much a reasoning model reasons,
 and effort that rises only when a stage needs it.</li>
 <li>
+<code><a href="../articles/sharing.html">vignette("sharing")</a></code>: trace and benchmark files, a store
+of many runs, and querying it with SQL.</li>
+<li>
 <code><a href="../articles/readers.html">vignette("readers")</a></code>: how each reader spends its calls,
 and choosing one.</li>
 <li>
@@ -1724,9 +994,8 @@ documents and a literature review.</li>
 its <code>cost</code> function, so the check before the first request
 counts it correctly.</li>
 <li>
-<code><a href="../reference/hr_governor.html">?hr_governor</a></code>, <code><a href="../reference/hr_cache.html">?hr_cache</a></code>,
-<code><a href="../reference/hr_replay_client.html">?hr_replay_client</a></code> and <code><a href="../reference/hr_store_put.html">?hr_store_put</a></code>: the full
-rules.</li>
+<code><a href="../reference/hr_governor.html">?hr_governor</a></code>, <code><a href="../reference/hr_cache.html">?hr_cache</a></code> and
+<code><a href="../reference/hr_replay_client.html">?hr_replay_client</a></code>: the full rules.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

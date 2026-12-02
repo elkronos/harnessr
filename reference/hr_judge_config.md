@@ -34,7 +34,7 @@ print(x, ...)
 
 - rubric:
 
-  What the judge is to decide: one string in words, or, for mode
+  The question the judge decides: one string in words, or, for mode
   `"grade"`, an
   [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md).
 
@@ -45,7 +45,7 @@ print(x, ...)
 
 - orders:
 
-  How many presentation orders each item is judged in.
+  The number of presentation orders the judge sees each item in.
 
 - schema:
 
@@ -105,7 +105,7 @@ fixed layout: the criterion, then the anchors in level order (under
 example with its input, output, grade and why. Empty example fields are
 left out, and so are the anchor and example blocks when the rubric has
 none. The rubric from
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md),
 section "Rubrics", reads:
 
     Does the response give the reference's answer?

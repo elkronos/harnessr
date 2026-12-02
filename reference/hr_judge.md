@@ -67,7 +67,7 @@ print(x, ...)
 
 - rubric:
 
-  What the judge decides, in words, or an
+  The judge's question in words, or an
   [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
   for mode `"grade"` (see
   [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md)).
@@ -142,7 +142,7 @@ An object of class `hr_judgement`, a list with
 
 - `mode`, `model`, `candidates` (the ids), `config_hash`:
 
-  What was judged and under which configuration.
+  The judged candidates and the configuration used.
 
 - `trace`:
 
@@ -158,8 +158,8 @@ keys it with its draw index, and the trace records it, under the label
 `judge.<mode>.o<k>` for order k. The requests are recorded in a trace of
 the judge's own (`$trace`), and their cost is reported in `$judge_cost`.
 
-When `trace` is given, the judge is a step of the run that trace
-records, as a judge called inside an
+With `trace`, the judge is a step of the run that trace records, as a
+judge called inside an
 [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md)
 with `trace = ctx$trace` is. It is held to what that run's governor has
 left (calls, dollars and tokens), and to `governor` as well when one is
@@ -168,10 +168,10 @@ both, and an unpriced model only when both allow it. Its requests are
 sent at the trace's draw index and under its draw scope, as a stage's
 are, so each run of a benchmark is judged in its own draw and a cache
 does not hand every run the first run's verdict. A `draw_index` above 0
-is used instead of the trace's. When the judgement ends, the judge's
-trace is folded into `trace`: its requests count against the run's
-governor and are part of every cost read from that trace, such as the
-run's `usd` in
+is used instead of the trace's. At the end of the judgement,
+`hr_judge()` folds the judge's trace into `trace`: its requests count
+against the run's governor and are part of every cost read from that
+trace, such as the run's `usd` in
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md).
 Each folded request names the judge's configuration hash in its `judge`
 field, so

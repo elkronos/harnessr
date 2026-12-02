@@ -27,15 +27,18 @@ to a store unless you call hr_store_put(); no run function takes a store."></hea
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -48,8 +51,6 @@ to a store unless you call hr_store_put(); no run function takes a store."></hea
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -230,7 +231,7 @@ and a store writes a record whole or not at all. A heldout store holds
 only records (human scores hold rater ids, validation records hold labels,
 hashes and the judge's prompt), so <code>holds = "heldout"</code> with
 <code>content = "none"</code> is refused with the same class.</p>
-<p>This is not anonymisation of the numbers. Token counts, times and costs
+<p><code>content = "none"</code> does not anonymise the numbers. Token counts, times and costs
 are kept exactly, and a count can tell someone who knows the prompts
 which run is which.</p>
 <p>With <code>mask = TRUE</code>, every string of a run and a benchmark written to the
@@ -272,7 +273,7 @@ content.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu">hr_store</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"store-example"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">s</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_store&gt; runs side, content full, not masked</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   /tmp/RtmpynmHdR/store-example</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   /tmp/RtmpOU1MqJ/store-example</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   0 run(s), 0 benchmark(s), 0 other object(s)</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">cl</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">m</span>, <span class="va">p</span><span class="op">)</span> <span class="st">"Revenue was 45.2 million dollars."</span><span class="op">)</span></span></span>
@@ -281,7 +282,7 @@ content.</p>
 <span class="r-in"><span><span class="va">uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">s</span>, <span class="va">tr</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">s</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"run_id"</span>, <span class="st">"calls"</span>, <span class="st">"tokens_in"</span>, <span class="st">"spent_usd"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                          run_id calls tokens_in spent_usd</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 run_20261202140155.168_5f9305     1         7         0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 run_20261202163929.329_40d84f     1         7         0</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A heldout store holds what the runs are scored against.</span></span></span>
 <span class="r-in"><span><span class="va">held</span> <span class="op">&lt;-</span> <span class="fu">hr_store</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"heldout-example"</span><span class="op">)</span>, holds <span class="op">=</span> <span class="st">"heldout"</span><span class="op">)</span></span></span>

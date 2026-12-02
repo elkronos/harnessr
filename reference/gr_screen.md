@@ -2,8 +2,8 @@
 
 The stage before
 [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md).
-One model call per document, a decision and a reason for every one, and
-nothing dropped on the way.
+It makes one model call per document and records a decision and a reason
+for each, without dropping any document.
 
 ## Usage
 
@@ -63,15 +63,14 @@ gr_screen(
 
   Cap what the model is shown, in tokens, counted from the start of the
   document. Leaving it unset shows as much as the model's context
-  allows. Setting it to a few hundred is title-and-abstract screening,
-  done deliberately: cheaper, and closer to what a human screener sees
-  at this stage. The opening is whole chunks while they fit; when the
-  first chunk is longer than the cap on its own (a structural chunk of
-  title, abstract and introduction can be), it is cut to the cap and
-  that is what is screened. A cap too small to show any of the document
-  at all fails the document, with an `error` naming `screen_tokens`.
-  Either way the `truncated` and `seen_tokens` columns say what was
-  actually read.
+  allows. Setting it to a few hundred gives title-and-abstract
+  screening: cheaper, and closer to what a human screener sees at this
+  stage. The opening is whole chunks while they fit; when the first
+  chunk is longer than the cap on its own (a structural chunk of title,
+  abstract and introduction can be), it is cut to the cap and that is
+  what is screened. A cap too small to show any of the document at all
+  fails the document, with an `error` naming `screen_tokens`. Either way
+  the `truncated` and `seen_tokens` columns say what the model read.
 
 - max_total_calls, trace:
 
@@ -87,7 +86,7 @@ gr_screen(
 - criteria_schema:
 
   What each screening reply holds. `"decision"` (the default) asks for a
-  decision, a reason, the deciding criterion and a quote, as before.
+  decision, a reason, the deciding criterion and a quote.
   `"per_criterion"` also asks, for every criterion, whether the excerpt
   shows it `"met"`, `"not_met"` or `"not_reported"`, and adds a
   `criteria_status` column to the table (`"criterion: status"` pairs,
@@ -101,12 +100,12 @@ gr_screen(
 - samples:
 
   How many times each document's screening request is sent, from 1
-  to 20. At 1 (the default) it is sent once, as before. Above 1 it is
-  sent that many times, each a separate draw (a cache keeps each), and
-  the draws are combined by `sample_rule`; the table gains
-  `sample_decisions` (each draw's decision, `"none"` for one not read)
-  and `include_share` (the share of draws read that included). It
-  multiplies the screening requests by `samples`. In run r of
+  to 20. At 1 (the default) it is sent once. Above 1 it is sent that
+  many times, each a separate draw (a cache keeps each), and the draws
+  are combined by `sample_rule`; the table gains `sample_decisions`
+  (each draw's decision, `"none"` for one not read) and `include_share`
+  (the share of draws read that included). It multiplies the screening
+  requests by `samples`. In run r of
   [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
   the draws are numbered (r - 1) \* samples + 1 to r \* samples, so each
   run sends its own draws. Untested.
@@ -195,22 +194,19 @@ An object of class `gr_screening`:
   As
   [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md).
 
-## Three decisions, not two
+## Three decisions
 
-`decision` is `"include"`, `"exclude"` or `"unclear"`. The third is not
-a failure mode; it is the answer when the excerpt does not settle the
-question, and it is what stops an uncertain call from being recorded as
-a confident one. Those documents are for a person to look at. Every
-published evaluation of automated screening reaches the same conclusion:
-reliable on the easy calls, not yet trustworthy alone on the hard ones.
+`decision` is `"include"`, `"exclude"` or `"unclear"`. `"unclear"` is
+the answer when the excerpt does not settle the question, and it keeps
+an uncertain call from being recorded as a confident one. Those
+documents are for a person to look at.
 
 A document that could not be read at all gets `status = "failed"` and no
-decision. It is not excluded, and it is not silently absent: it is an
-outstanding job. A review whose denominator is unknown is not a review.
-The same goes for a document whose screening request failed, or whose
-reply was not the JSON asked for: no model judged it, so it is not
-"unclear" either. `error` says what happened, and with a `store` the
-next run screens it again.
+decision. It stays in the table as outstanding work, so the review's
+denominator stays known. The same goes for a document whose screening
+request failed, or whose reply was not the JSON asked for: no model
+judged it, so it is not "unclear" either. `error` says what happened,
+and with a `store` the next run screens it again.
 
 ## The criterion is checked
 
@@ -261,12 +257,12 @@ writeLines("We randomly assigned participants to two groups.", f)
 
 s <- gr_screen(f, question = "Does the treatment work?",
                include = "Reports a randomised comparison", client = cl)
-#> [1/1] file1b514cf601f.txt
-#> Extracting 'file1b514cf601f.txt' with the 'txt' extractor.
+#> [1/1] file1c076fd5f4a1.txt
+#> Extracting 'file1c076fd5f4a1.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~15 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'screen' (head|1|none) over 1 chunk(s).
 s$table[, c("document", "decision", "reason")]
-#>              document decision                           reason
-#> 1 file1b514cf601f.txt  include Reports a randomised comparison.
+#>               document decision                           reason
+#> 1 file1c076fd5f4a1.txt  include Reports a randomised comparison.
 ```

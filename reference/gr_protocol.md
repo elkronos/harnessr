@@ -1,8 +1,8 @@
 # Write down what a review is looking for
 
-A protocol fixes the three decisions that must not be made while
-reading: which documents count, what to collect from them, and what the
-write-up has to cover. Pass one to
+A protocol fixes three decisions before you start reading: which
+documents count, what to collect from them, and what the write-up has to
+cover. Pass one to
 [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
 in place of a schema.
 
@@ -31,7 +31,7 @@ gr_protocol(
 - question:
 
   The review question, in one sentence. Required. It has a default only
-  so that omitting it produces the explanation below rather than R's
+  so that leaving it out gives harnessr's explanation in place of R's
   "argument is missing".
 
 - include, exclude:
@@ -73,7 +73,7 @@ gr_protocol(
 
 A `gr_protocol`.
 
-## Criteria are not free text
+## Inclusion and exclusion stay apart
 
 `include` and `exclude` are separate, and both are kept, because a
 document can meet an inclusion criterion and still be excluded, and a

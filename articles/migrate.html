@@ -33,15 +33,18 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><hr class="dropdown-divider"></li>
+<li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -54,8 +57,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -95,9 +96,9 @@ an alias: calling an old function stops with “could not find function”.
 One section has no table: from 0.7.0 built-in models carry no prices, so
 you set the prices you pay. <code>NEWS.md</code> lists every change
 release by release.</p>
-<p>The files listed under “What still loads”, at the end of this page,
-still load. A response cache written by readgpt 0.5.1 or earlier is not
-read.</p>
+<p>“What still loads”, at the end of this page, lists the old files
+harnessr still reads. harnessr does not read a response cache that
+readgpt 0.5.1 or earlier wrote.</p>
 <div class="section level2">
 <h2 id="from-readgpt-0-6-0-core-functions-now-start-with-hr_">From readgpt 0.6.0: core functions now start with hr_<a class="anchor" aria-label="anchor" href="#from-readgpt-0-6-0-core-functions-now-start-with-hr_"></a>
 </h2>
@@ -339,9 +340,8 @@ there is not found.</td>
 <h2 id="from-readgpt-0-6-0-models-carry-no-prices">From readgpt 0.6.0: models carry no prices<a class="anchor" aria-label="anchor" href="#from-readgpt-0-6-0-models-carry-no-prices"></a>
 </h2>
 <p>readgpt 0.6.0 shipped a price for each built-in model. harnessr 0.7.0
-ships their limits and no prices, because providers change prices more
-often than the package is released. Three things change for code written
-for 0.6.0:</p>
+ships their limits and no prices, because providers change prices
+between releases. Three things change for code written for 0.6.0:</p>
 <ul>
 <li>A cost for a built-in model is <code>NA</code> until you set its
 prices. That holds for <code><a href="../reference/hr_estimate_cost.html">hr_estimate_cost()</a></code>,
@@ -369,8 +369,8 @@ built-in model keeps its limits when you give only its prices:</p>
 <span><span class="co">#&gt; [1] 0.34</span></span></code></pre></div>
 <p>To refuse unpriced requests instead, set the new option
 <code>hr_options(allow_unpriced = FALSE)</code>. “Prices” in
-<code><a href="../articles/models.html">vignette("models")</a></code> walks through setting prices from a
-file, checking them and keeping them current.</p>
+<code><a href="../articles/models.html">vignette("models")</a></code> covers setting prices from a file,
+checking them and keeping them current.</p>
 </div>
 <div class="section level2">
 <h2 id="from-v1">From v1<a class="anchor" aria-label="anchor" href="#from-v1"></a>
@@ -434,13 +434,14 @@ paragraphs.</td>
 </tr>
 </tbody>
 </table>
-<p>Three behaviour changes from v1 are deliberate and will alter your
+<p>Three changes from v1 were made on purpose, and each changes your
 results:</p>
 <ol style="list-style-type: decimal">
 <li>
 <strong><code>mode</code> no longer defaults to all five
 modes.</strong> <code>answer_question(f, q)</code> in v1 ran every mode:
-41 API calls on an 8-paragraph document, where one was expected.</li>
+41 API calls on an 8-paragraph document, where you would expect
+one.</li>
 <li>
 <strong>Modes no longer contaminate each other.</strong> In v1,
 <code>mode = c("Chunked", "Semantic")</code> changed Chunked’s chunking,
@@ -449,16 +450,16 @@ alone.</li>
 <li>
 <strong>Digits are no longer stripped by default.</strong> v1’s
 <code>remove_numbers = TRUE</code> default was unreachable from
-<code>answer_question()</code>, so every figure, date and percentage was
-deleted before the model saw the document.</li>
+<code>answer_question()</code>, so v1 deleted every figure, date and
+percentage before the model saw the document.</li>
 </ol>
 <p>For v1’s <code>refine = TRUE</code>, ask for citations with
 <code>cite = TRUE</code> in <code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code>. Its
 verification pass has no replacement because it could not run: it called
 a <code>search_text()</code> function that the repository never
 defined.</p>
-<p>The v1 source is kept under <code>legacy/</code> in the repository
-for reference and A/B comparison. The package does not load it. To
+<p>The repository keeps the v1 source under <code>legacy/</code> for
+reference and A/B comparison, and the package does not load it. To
 reproduce its ingestion and chunking under the current code, use the
 <code>legacy</code> recipe. It strips digits, as v1 did, and cuts
 3000-token paragraph chunks with no overlap:</p>
@@ -492,21 +493,21 @@ test in <code>tests/testthat/</code> that loads such a file.</p>
 <li>
 <strong>Response caches.</strong> A cache written by readgpt 0.6.0,
 or by an earlier build of harnessr, answers every call it holds through
-the old key <code>readgpt-cache-v2</code>, and nothing is sent. The
-warning comes once per cache in a session. A call with a draw index does
-not read the old keys. readgpt 0.5.1 and earlier wrote the key
-<code>readgpt-cache-v1</code>, which harnessr does not read, so the
-calls in such a cache are sent again. Tests: “an old cache answers every
-call through the old key, each hit warning” and “an old cache is not
-read for a draw”, in <code>test-compat-legacy-keys.R</code>.</li>
+the old key <code>readgpt-cache-v2</code>, and harnessr sends nothing.
+The warning comes once per cache in a session. A call with a draw index
+does not read the old keys. readgpt 0.5.1 and earlier wrote the key
+<code>readgpt-cache-v1</code>, which harnessr does not read, so harnessr
+sends the calls in such a cache again. Tests: “an old cache answers
+every call through the old key, each hit warning” and “an old cache is
+not read for a draw”, in <code>test-compat-legacy-keys.R</code>.</li>
 <li>
 <strong>readgpt’s cache directory.</strong> When your cache
 directory is <code>tools::R_user_dir("harnessr", "cache")</code>,
 entries readgpt kept in
-<code>tools::R_user_dir("readgpt", "cache")</code> answer too, after it.
-harnessr never writes to or clears the old directory. Test: “entries
-readgpt kept in its documented cache directory still answer”, in
-<code>test-compat-legacy-keys.R</code>.</li>
+<code>tools::R_user_dir("readgpt", "cache")</code> answer too, checked
+after the new directory. harnessr never writes to or clears the old
+directory. Test: “entries readgpt kept in its documented cache directory
+still answer”, in <code>test-compat-legacy-keys.R</code>.</li>
 <li>
 <strong>Traces and replay recordings (cassettes).</strong> A trace
 saved by <code>gr_trace_save()</code> in 0.6.0 replays with

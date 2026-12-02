@@ -1,9 +1,9 @@
 # Get a turn of a conversation by id
 
 `hr_turn()` returns the stored text of one turn. A turn that masking or
-a summary left out of the requests is stored whole, so this is how you
-read what a stub or a summary stands for. See "Masking old turns" and
-"Summarising old turns" in
+a summary left out of the requests is stored whole, and `hr_turn()`
+returns the text a stub or a summary stands for. See "Masking old turns"
+and "Summarising old turns" in
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md).
 
 ## Usage

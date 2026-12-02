@@ -3,18 +3,22 @@
 ### Get started
 
 The ideas, installing, connecting a model, the core in brief, and a
-first question about a document checked from start to finish.
+first question about a document checked from start to finish. “All
+articles” says what every guide covers and where each feature lives.
 
 - [Get started with
   harnessr](https://elkronos.github.io/harnessr/articles/harnessr.md):
+- [All
+  articles](https://elkronos.github.io/harnessr/articles/articles.md):
 
 ### Core
 
 Model calls with or without a document. What a call returns and the
 trace that records it; the model registry, the prices you set and token
 counts; keeping a prompt inside the context window; how hard a reasoning
-model reasons; spending limits, the cache and replay; composing steps
-into chains; measuring and comparing configurations; and every setting
+model reasons; spending limits, the cache and replay; saving and sharing
+runs; composing steps into chains; measuring and comparing
+configurations; judges and the people who check them; and every setting
 with its default.
 
 - [The core: calls, clients and
@@ -27,10 +31,14 @@ with its default.
   reasons](https://elkronos.github.io/harnessr/articles/effort.md):
 - [Limits, caching and
   replay](https://elkronos.github.io/harnessr/articles/runs.md):
+- [Saving and sharing
+  runs](https://elkronos.github.io/harnessr/articles/sharing.md):
 - [Composing steps into
   chains](https://elkronos.github.io/harnessr/articles/compose.md):
 - [Measuring and comparing
   configurations](https://elkronos.github.io/harnessr/articles/evaluate.md):
+- [Judges and human
+  review](https://elkronos.github.io/harnessr/articles/judges.md):
 - [Comparing methods and
   settings](https://elkronos.github.io/harnessr/articles/compare.md):
 - [Settings

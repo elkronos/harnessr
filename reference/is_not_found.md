@@ -1,15 +1,15 @@
 # Did the model report that the document does not contain the answer?
 
-Every reader is instructed to reply with exactly `"NOT_IN_DOCUMENT"`
-when the excerpts do not answer the question. Use this rather than
-`grepl("NOT_IN_DOCUMENT", ans$answer)`: a real answer can quote the
-sentinel ("the log said NOT_IN_DOCUMENT, but revenue was 45.2 million"),
-and models do not reproduce the token byte-exactly. They wrap it in
-quotes, bold it, or add a full stop, in the punctuation of the language
-they are writing: Japanese corner brackets, an ideographic full stop,
-French guillemets. This matches the sentinel alone, modulo that
-decoration (any punctuation, symbol or space around it), and treats a
-blank answer as not-found too.
+Every reader's prompt tells the model to reply with exactly
+`"NOT_IN_DOCUMENT"` when the excerpts do not answer the question. Use
+this rather than `grepl("NOT_IN_DOCUMENT", ans$answer)`: a real answer
+can quote the sentinel ("the log said NOT_IN_DOCUMENT, but revenue was
+45.2 million"), and models do not reproduce the token byte-exactly. They
+wrap it in quotes, bold it, or add a full stop, in the punctuation of
+the language they are writing: Japanese corner brackets, an ideographic
+full stop, French guillemets. This matches the sentinel alone, modulo
+that decoration (any punctuation, symbol or space around it), and treats
+a blank answer as not-found too.
 
 ## Usage
 
@@ -47,8 +47,8 @@ that goes on ("NOT_IN_DOCUMENT is what the log printed"), is part of a
 real answer.
 
 The v1 test was `grepl("not found|no information|not applicable", ...)`
-over the whole response, which threw away every answer that happened to
-contain one of those phrases.
+over the whole response, which threw away every answer that contained
+one of those phrases.
 
 Given a
 [gr_answer](https://elkronos.github.io/harnessr/reference/gr_answer.md)

@@ -33,15 +33,18 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><hr class="dropdown-divider"></li>
+<li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -54,8 +57,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -88,11 +89,10 @@
     
     
 <p>Before a model can read a document, harnessr has to get the text out
-of the file. That step, <em>ingestion</em>, is easy to overlook and hard
-to undo. Text lost here, or damaged by too much clean-up, stays lost or
-damaged: no later step restores it. This guide covers what harnessr can
-read, what it keeps and removes, and how to check a folder before you
-spend anything on it.</p>
+of the file. This step is <em>ingestion</em>. Text that ingestion loses,
+or that a cleaner removes, is gone: no later step restores it. Below are
+the formats harnessr reads, what it keeps and removes, and how to check
+a folder before you spend anything on it.</p>
 <p>Ingestion makes no model calls, so it rests on only two pieces of the
 core. The token counts in <code>doc$stats</code> and in
 <code><a href="../reference/gr_inventory.html">gr_inventory()</a></code> come from the counter that “Counting tokens”
@@ -294,8 +294,7 @@ headings, so its blocks have no section.</p>
 <h2 id="pdfs">PDFs<a class="anchor" aria-label="anchor" href="#pdfs"></a>
 </h2>
 <p>harnessr reads a PDF page by page, and every block carries its page
-number, so you can trace a quotation to “page 12” rather than to
-“somewhere in the file”.</p>
+number, so you can trace a quotation to “page 12”.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pdf_file</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".pdf"</span><span class="op">)</span></span>
 <span><span class="fu">grDevices</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/grDevices/pdf.html" class="external-link">pdf</a></span><span class="op">(</span><span class="va">pdf_file</span>, width <span class="op">=</span> <span class="fl">8.5</span>, height <span class="op">=</span> <span class="fl">11</span><span class="op">)</span></span>
@@ -362,10 +361,9 @@ and harnessr warns (<code>gr_ocr_unavailable</code>). The document lists
 those pages in <code>doc$stats$unread_pages</code>, and harnessr marks
 an answer drawn from it as partial. The same holds with
 <code>ocr = "never"</code>: harnessr lists a page with no text, or only
-a stamp or a running head, as unread. A document with too little text
-left is refused outright, as “When too little text is left” below shows.
-The <code>"scanned"</code> recipe is set up for this kind of
-document.</p>
+a stamp or a running head, as unread. harnessr refuses a document with
+too little text left, as “When too little text is left” below shows. The
+<code>"scanned"</code> recipe is set up for this kind of document.</p>
 </div>
 <div class="section level2">
 <h2 id="cleaning">Cleaning<a class="anchor" aria-label="anchor" href="#cleaning"></a>
@@ -392,8 +390,7 @@ Each does one job, and you can turn each on or off:</p>
 <span><span class="co">#&gt; 13      remove_numbers  late      FALSE</span></span>
 <span><span class="co">#&gt; 14  remove_punctuation  late      FALSE</span></span></code></pre></div>
 <p>The five marked <code>default_on</code> run unless you turn them off.
-The others are off by default. The ones below are off for these
-reasons:</p>
+The others are off by default, and these cost the most when on:</p>
 <ul>
 <li>
 <code>remove_numbers</code> replaces every digit with a space, which
@@ -405,7 +402,7 @@ captions, which destroys documents made mostly of tables.</li>
 <code>urls</code> and <code>emails</code> remove links and
 addresses, which are sometimes the answer.</li>
 <li>
-<code>references</code> cuts everything from a line reading just
+<code>references</code> cuts everything from a line reading only
 “References”, “Bibliography” or “Works cited” to the end of the
 document. It cuts only when that line starts at or after 40% of the
 text, so a table of contents near the start does not cut the document.
@@ -415,8 +412,8 @@ References”); a line inside a fenced code block is not a heading.
 a number from 0 to 1. If your question is about the sources, the cut
 loses the reference list you need.</li>
 </ul>
-<p>No reader can recover what a cleaner removes, so know what each
-choice costs before you make it.</p>
+<p>Check <code>doc$stats$clean_log</code> (below) after turning any of
+these on.</p>
 <div class="section level3">
 <h3 id="presets">Presets<a class="anchor" aria-label="anchor" href="#presets"></a>
 </h3>
@@ -508,7 +505,7 @@ default.</p>
 <p>harnessr refuses a document with almost no text after cleaning (a
 scan read without OCR, an empty file, a PDF of images) instead of
 sending it to the model. A model shown nothing would answer “not in the
-document” for a document that may well contain the answer:</p>
+document” for a document that may contain the answer:</p>
 <div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_ingest.html">gr_ingest</a></span><span class="op">(</span><span class="st">"Tiny."</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;"> in `gr_ingest()`:</span></span></span>
@@ -527,7 +524,10 @@ ingestion setting, so harnessr reads the file again when any of them
 changes. The cache holds about 256 MB of documents; past that, harnessr
 drops the ones used least recently and reads them again when next asked
 for. Turn the cache off with
-<code>hr_options(cache_documents = FALSE)</code>.</p>
+<code>hr_options(cache_documents = FALSE)</code>, or empty it with
+<code><a href="../reference/gr_flush_caches.html">gr_flush_caches()</a></code>, which also empties the cache of
+embedding vectors; the next ingestion of each file reads and cleans it
+again.</p>
 </div>
 <div class="section level2">
 <h2 id="before-reading-a-whole-folder">Before reading a whole folder<a class="anchor" aria-label="anchor" href="#before-reading-a-whole-folder"></a>
@@ -555,7 +555,7 @@ your model’s price, which harnessr does not ship (“Prices” in
 <span></span>
 <span><span class="va">inv</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_inventory.html">gr_inventory</a></span><span class="op">(</span><span class="va">inbox</span><span class="op">)</span></span>
 <span><span class="va">inv</span></span>
-<span><span class="co">#&gt; &lt;gr_inventory&gt; /tmp/Rtmpy6JXf8/inbox</span></span>
+<span><span class="co">#&gt; &lt;gr_inventory&gt; /tmp/Rtmp0S7OK4/inbox</span></span>
 <span><span class="co">#&gt;   4 file(s), 1.9 KB; 2 readable</span></span>
 <span><span class="co">#&gt;   2 ready, 1 no_extractor, 1 empty</span></span>
 <span><span class="co">#&gt;   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12</span></span>
@@ -650,12 +650,12 @@ reading a whole folder.</p>
 readable file with your model: the file’s tokens in, and an assumed
 500-token answer out. <code><a href="../reference/hr_estimate_cost.html">hr_estimate_cost()</a></code> gives the figure
 and its <code>priced</code>, <code>as_of</code> and <code>certain</code>
-columns (“What a cost estimate says: <code><a href="../reference/hr_estimate_cost.html">hr_estimate_cost()</a></code>” in
-<code><a href="../articles/models.html">vignette("models")</a></code>). Treat <code>cost_floor_usd</code> as a
-rough guide, not a bound. Reading strategies that make several requests
-per document cost more, and short answers cost less. The total leaves
-out files whose size is unknown until OCR reads them;
-<code>tokens_unknown</code> counts those.</p>
+columns (“Reading a cost estimate: <code><a href="../reference/hr_estimate_cost.html">hr_estimate_cost()</a></code>” in
+<code><a href="../articles/models.html">vignette("models")</a></code>). <code>cost_floor_usd</code> is a rough
+guide: the real cost can be higher or lower. Reading strategies that
+make several requests per document cost more, and short answers cost
+less. The total leaves out files whose size is unknown until OCR reads
+them; <code>tokens_unknown</code> counts those.</p>
 <div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">inv</span><span class="op">$</span><span class="va">totals</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"readable"</span>, <span class="st">"tokens"</span>, <span class="st">"cost_floor_usd"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt;       readable         tokens cost_floor_usd </span></span>
@@ -665,13 +665,9 @@ out files whose size is unknown until OCR reads them;
 <h2 id="choosing-the-settings">Choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
 </h2>
 <p>Two groups of ingest settings change what the model gets: cleaning
-and OCR. Each walkthrough below covers:</p>
-<ul>
-<li>what the setting controls and what it trades off;</li>
-<li>the signs in your results that point to changing it;</li>
-<li>where its default came from;</li>
-<li>how to test a change.</li>
-</ul>
+and OCR. Each walkthrough gives what the setting controls, the signs
+that point to changing it, where its default came from and how to test
+it.</p>
 <p><code><a href="../articles/settings.html">vignette("settings")</a></code> lists every ingest setting with its
 default.</p>
 <p>The tests use <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code>, which builds one arm per value
@@ -695,8 +691,7 @@ cleaners that run on the extracted text, by preset or by name (see
 <code>cleaner_opts = list(references_after = )</code> sets where the
 <code>references</code> cleaner may cut. Cleaning trades noise against
 loss. Page numbers, running heads and captions cost tokens and can
-mislead retrieval, but text an overeager cleaner removes is gone for
-good, and no later setting brings it back.</p>
+mislead retrieval, but text a cleaner removes is gone.</p>
 <p><strong>Signs it needs changing.</strong> An answer of
 <code>NOT_IN_DOCUMENT</code> for a fact you can see in the file, or a
 quotation that fails verification, can mean a cleaner removed the text.
@@ -842,8 +837,8 @@ second pass; wrap each <code><a href="../reference/gr_ingest.html">gr_ingest()</
 <h2 id="adding-your-own">Adding your own<a class="anchor" aria-label="anchor" href="#adding-your-own"></a>
 </h2>
 <p>You can add a format harnessr does not know, or a clean-up step your
-documents need, and then use it exactly like a built-in one. This
-cleaner drops lines marked “CONFIDENTIAL”:</p>
+documents need, and then use it like a built-in one. This cleaner drops
+lines marked “CONFIDENTIAL”:</p>
 <div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_register_cleaner.html">gr_register_cleaner</a></span><span class="op">(</span><span class="st">"drop_confidential"</span>, stage <span class="op">=</span> <span class="st">"early"</span>,</span>
 <span>  fn <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">opts</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">gsub</a></span><span class="op">(</span><span class="st">"(?mi)^\\s*CONFIDENTIAL.*$"</span>, <span class="st">""</span>, <span class="va">x</span>, perl <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>,</span>

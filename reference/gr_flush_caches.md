@@ -36,9 +36,8 @@ dropped, so a long session or a Shiny server does not need this to stay
 within memory. It is for starting again from nothing: to give the memory
 back at once, or to time or test a run as a fresh session would see it.
 
-Not to be confused with
-[`hr_cache_clear()`](https://elkronos.github.io/harnessr/reference/hr_cache_clear.md),
-which deletes the model *responses* an
+[`hr_cache_clear()`](https://elkronos.github.io/harnessr/reference/hr_cache_clear.md)
+does something else: it deletes the model *responses* an
 [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
 keeps in a directory on disk. Neither touches the other's cache: this
 leaves every stored response in place, and

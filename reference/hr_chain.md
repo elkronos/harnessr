@@ -47,13 +47,13 @@ contain a dot (a setting is named `"step.setting"`) and must not be
 
 Given a chain first, `hr_chain()` derives a new chain from it:
 `x = NULL` drops step `x`, `x = step` replaces step `x` where it stands,
-and a step under a new name is added at the end. So
+and a step under a new name is added at the end. For example,
 `hr_chain(checked, judge = NULL, name = "nojudge")` is `checked` without
 its judge.
 
-The order is checked when the chain is built, from what each step
-declares it takes and returns. A step that takes `"chunks"` when no step
-before it returns chunks warns with class `hr_chain_gap`: a
+`hr_chain()` checks the order as it builds the chain, from what each
+step declares it takes and returns. A step that takes `"chunks"` when no
+step before it returns chunks warns with class `hr_chain_gap`: a
 [`gr_step()`](https://elkronos.github.io/harnessr/reference/gr_step.md)
 read step would cut the document at the default settings without saying
 so. A step that takes `"doc"` with no step before it returning one does

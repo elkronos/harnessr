@@ -33,15 +33,18 @@ were imported, as post hoc."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -54,8 +57,6 @@ were imported, as post hoc."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -146,7 +147,7 @@ registration file, or its JSON as one string.</p></dd>
 
 
 <dt id="arg-path">path<a class="anchor" aria-label="anchor" href="#arg-path"></a></dt>
-<dd><p>Where to write the file.</p></dd>
+<dd><p>The file to write.</p></dd>
 
 
 <dt id="arg-pretty">pretty<a class="anchor" aria-label="anchor" href="#arg-pretty"></a></dt>
@@ -187,7 +188,7 @@ annotators with 30 or more items each.</p></li>
 the validation record when you pass the registration, and
 <code><a href="hr_judge_admit.html">hr_judge_admit()</a></code> compares them.</p>
 <p><code>hr_judge_registration_save()</code> writes a <code>"harnessr-judge-registration"</code>
-file in the envelope <code><a href="../articles/runs.html">vignette("runs")</a></code> describes under "Files harnessr
+file in the envelope <code><a href="../articles/sharing.html">vignette("sharing")</a></code> describes under "Files harnessr
 writes", and <code>hr_judge_registration_read()</code> reads one back with <code>origin = "file"</code>. The reader computes <code>record_sha256</code> again and refuses a file whose
 content no longer matches. A hash shows that the file was not changed. It
 does not show when the registration was made: anyone can write an earlier
@@ -238,7 +239,7 @@ registration changed after it was made stops with
 <span class="r-in"><span>                             task <span class="op">=</span> <span class="st">"revenue questions"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">reg</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_registration&gt; scoring claim</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 f9603d540ec2, created 2026-12-02T14:01:41.132Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 f0e0b11edb2b, created 2026-12-02T16:39:10.634Z</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: revenue questions</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity lower bound &gt;= 0.80, specificity lower bound &gt;= 0.80</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   swap inconsistency &lt;= 0.10</span>
@@ -246,7 +247,7 @@ registration changed after it was made stops with
 <span class="r-in"><span><span class="co"># A replacement claim adds a route.</span></span></span>
 <span class="r-in"><span><span class="fu">hr_judge_registration</span><span class="op">(</span><span class="fl">0.85</span>, <span class="fl">0.85</span>, claim <span class="op">=</span> <span class="st">"replacement"</span>, route <span class="op">=</span> <span class="st">"ceiling"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_registration&gt; replacement claim, route ceiling</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 3d7e4d828646, created 2026-12-02T14:01:41.135Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 59cdec4485b6, created 2026-12-02T16:39:10.639Z</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity lower bound &gt;= 0.85, specificity lower bound &gt;= 0.85</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   swap inconsistency &lt;= 0.10</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   judge kappa within 0.10 of the human kappa (one fixed pair)</span>

@@ -1,6 +1,6 @@
 # Record how the search was run
 
-The part of a review that no tool can infer and every review must state:
+Every review must state how its search ran, and no tool can infer it:
 which databases were searched, with what query, on what date, and what
 limits were applied. PRISMA items 6 and 7 ask for it, and item 7 asks
 for the full strategy for at least one database *so that it could be
@@ -24,13 +24,14 @@ gr_search(
 - databases:
 
   Named character vector or list: name of each source, value the query
-  string run against it. The query is the point; a review reporting "we
+  string run against it. The query matters most; a review reporting "we
   searched PubMed" without it cannot be repeated.
 
 - dates:
 
   When each search was run, as `YYYY-MM-DD`. One value, or one per
-  database. Searches drift: a review is a statement about a date.
+  database. A database returns different records over time, so a review
+  reports the date.
 
 - limits:
 
@@ -57,8 +58,8 @@ An object of class `gr_search`.
 
 ## Details
 
-This function computes nothing. It exists so the answer travels with the
-run instead of living in a lab notebook. It reaches
+`gr_search()` computes nothing. It keeps the search record with the run.
+It reaches
 [`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md)
 and the audit report, and, given to
 [`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md)

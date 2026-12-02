@@ -27,7 +27,7 @@ hr_rubric_read(x)
 
 - path:
 
-  Where to write the file.
+  The file to write.
 
 - x:
 
@@ -59,7 +59,7 @@ and the reader reads it with
 its `record_sha256` is checked and it comes back with `origin = "file"`.
 `rubric_sha256` does not cover them. Fields of your own go under a
 top-level `extra` object, which is kept as read.
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md),
 section "Rubrics", shows a file and a test vector.
 
 ## Errors
@@ -69,7 +69,7 @@ section "Rubrics", shows a file and a test vector.
 - a file over 5 MB, an R serialisation, a URL, text that is not UTF-8
   JSON, another format's file, or an `hr_schema_version` newer than 1,
   with the classes
-  [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
+  [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
   lists under "Files harnessr writes";
 
 - a field outside `extra` that the format does not define, at the top

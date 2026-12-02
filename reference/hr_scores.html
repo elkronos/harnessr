@@ -27,15 +27,18 @@ derived from it."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -48,8 +51,6 @@ derived from it."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -113,7 +114,7 @@ the rater id and the score.</p></dd>
 
 
 <dt id="arg-scale">scale<a class="anchor" aria-label="anchor" href="#arg-scale"></a></dt>
-<dd><p>What a value may be. An <code><a href="hr_rubric.html">hr_rubric()</a></code>: a value must be one of
+<dd><p>The allowed values. An <code><a href="hr_rubric.html">hr_rubric()</a></code>: a value must be one of
 its levels, and <code>rubric_sha256</code> is recorded. A character vector of
 allowed values (whole numbers are taken as strings, so <code>1:5</code> allows
 <code>"1"</code> to <code>"5"</code>). <code>"numeric"</code>: a value must be a number and is stored as
@@ -199,8 +200,8 @@ statuses, <code>NULL</code> without a status column;</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The checks are strict. Every problem in the rows that count is collected,
-and then one error of class <code>hr_bad_scores</code> lists them all, each once. Its
+    <p><code>hr_scores()</code> collects every problem in the rows that count, then raises
+one error of class <code>hr_bad_scores</code> that lists them all, each once. Its
 <code>problems</code> field is a data frame with columns <code>row</code>, <code>item</code>, <code>rater</code>,
 <code>value</code> and <code>reason</code>. A value outside the scale is an error and is never
 changed to fit.</p><ul><li><p>With a <code>status</code> column, only rows whose status is one of <code>keep_status</code>
@@ -233,7 +234,7 @@ file's bytes, which hold the original ids: someone who can rebuild the
 whole file, every row and column, can test a guessed id against it.</p>
 <p>Every column not named in <code>item</code>, <code>rater</code>, <code>value</code>, <code>status</code>, <code>started</code>,
 <code>completed</code> or <code>seconds</code> is dropped unless it is listed in <code>keep</code>. Free
-text, such as a rater's comment, leaves only when you ask for it.</p>
+text, such as a rater's comment, stays out unless you list it in <code>keep</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="errors">Errors<a class="anchor" aria-label="anchor" href="#errors"></a></h2>

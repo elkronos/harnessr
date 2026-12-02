@@ -2,8 +2,7 @@
 
 `hr_ledger_propose()` sends one request that asks the conversation's
 model for deltas to its decisions ledger, then checks each delta in code
-and applies the ones that pass, in the order the reply lists them. The
-model proposes; the checks decide. With
+and applies the ones that pass, in the order the reply lists them. With
 `hr_conversation(ledger_propose = TRUE)`,
 [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
 calls it after each reply.
@@ -62,23 +61,23 @@ reply, each with its id, role, origin and tag:
     verbatim. Do not add an item the ledger already holds. Do not change an
     item marked locked. Reply {"deltas": []} when nothing changed.
 
-A delta is rejected, and recorded with the reason, when it cites no turn
-or a turn the conversation does not have, names an item that does not
-exist or is already superseded, touches an item you locked, sets a
-status its op may not set, or changes a pinned requirement. A pinned
-requirement is an item that rests on a pinned turn you wrote. The model
-may cite more turns for it or give a reason, but may not change its text
-or status or supersede it, even when it cites a later turn of yours:
-code cannot tell whether that turn changes the requirement. When you
-change a requirement, change the item with
+`hr_ledger_propose()` rejects a delta, and records the reason, when it
+cites no turn or a turn the conversation does not have, names an item
+that does not exist or is already superseded, touches an item you
+locked, sets a status its op may not set, or changes a pinned
+requirement. A pinned requirement is an item that rests on a pinned turn
+you wrote. The model may cite more turns for it or give a reason, but
+may not change its text or status or supersede it, even when it cites a
+later turn of yours: code cannot tell whether that turn changes the
+requirement. When you change a requirement, change the item with
 [`hr_ledger_edit()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md)
 or
 [`hr_ledger_supersede()`](https://elkronos.github.io/harnessr/reference/hr_ledger_add.md).
 
 A request that is refused or fails, or a reply that is not the JSON
-asked for, changes nothing. It is recorded as one rejected row with op
-`"proposal"` and the reason, and the next proposal shows the same turns
-again.
+asked for, changes nothing. `hr_ledger_propose()` records it as one
+rejected row with op `"proposal"` and the reason, and the next proposal
+shows the same turns again.
 
 ## See also
 

@@ -41,20 +41,20 @@ hr_call(
 - max_output:
 
   Maximum completion tokens. Clamped to the model's limit and to what
-  the context window actually leaves after the prompt. A value that is
-  not a single number (`NA`, text) warns and uses the model's limit, as
-  `NULL` does. For a reasoning model (see
+  the context window leaves after the prompt. A value that is not a
+  single number (`NA`, text) warns and uses the model's limit, as `NULL`
+  does. For a reasoning model (see
   [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md))
   the cap an API request carries also bounds the model's hidden
   reasoning, so a small cap is sent as at least 2048 tokens (within the
   model's limit and the context window); otherwise the reasoning can use
-  all of it and the reply come back empty. The reply is then no longer
-  held to the smaller cap by the API, and the extra tokens are billed if
-  the model uses them.
+  all of it and the reply come back empty. The API then no longer holds
+  the reply to the smaller cap, and the provider bills the extra tokens
+  if the model uses them.
 
 - temperature:
 
-  Sampling temperature; dropped automatically for reasoning models that
+  Sampling temperature. `hr_call()` drops it for reasoning models that
   reject it.
 
 - schema:
@@ -95,7 +95,7 @@ hr_call(
   [`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md)
   policy, which sends the call at its base effort, or raised when a
   trigger fired in the stage before this call's; the trace carries the
-  policy's state, so give one.
+  policy's state, so pass `trace` as well.
 
 - draw_index:
 
@@ -121,9 +121,8 @@ hr_call(
   holds back with `reserve_calls` and `reserve_usd` (see
   [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)).
   `FALSE` (the default) for any other request, which is refused once it
-  would reach into them. It changes nothing else: not the request, the
-  trace, or a cache or replay key. Must be named in full, since it
-  follows `...`.
+  would reach into them. The request, the trace and the cache and replay
+  keys stay as they are. Must be named in full, since it follows `...`.
 
 ## Value
 
@@ -147,13 +146,12 @@ reply is not written to an
 `$served_model`, `$response_id` and `$fingerprint` are what the provider
 said about its reply (`NA` where it said nothing; `$model` stays the
 model asked for), and `$attempts` is how many requests were sent for it,
-retries included, 0 for a reply from a cache or a recording. A request
-that would pass one of the run's limits (see
-[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md))
-is not sent: it comes back with `ok = FALSE`, `$refused = TRUE`, an
-`$error` naming the limit and the condition in `$refusal`, after a
-condition of class `hr_budget_refused` is signalled. It is not recorded
-as a step of the trace.
+retries included, 0 for a reply from a cache or a recording. `hr_call()`
+does not send a request that would pass one of the run's limits (see
+[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)).
+It signals a condition of class `hr_budget_refused` and returns
+`ok = FALSE`, `$refused = TRUE`, an `$error` naming the limit and the
+condition in `$refusal`. The trace gets no step for it.
 
 A request the provider refuses because its prompt is longer than the
 model's context window (a 400 or 413 whose error body says so in one of
@@ -163,15 +161,15 @@ with the same error text and `$error_class = "hr_context_overflow"`, and
 `$overflow` holds `estimate_tokens`, the local count of the prompt,
 `context_window`, the window registered for the model, and the HTTP
 `status`. The trace step records the same in its `overflow` field, and a
-condition of class `hr_context_overflow` is signalled. A refusal that
-reaches `hr_call()` as an error raised through
+condition of class `hr_context_overflow` is signalled. `hr_call()` names
+a refusal the same way when it arrives as an error from
 [`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
 or
 [`hr_backend_client()`](https://elkronos.github.io/harnessr/reference/hr_backend_client.md)
-is named the same way when its message carries httr2's "HTTP 400" or
-"HTTP 413" and one of those phrasings. A 400 with any other body is left
-as it was. `hr_options(on_overflow =)` can retry such a request once
-with a smaller prompt your own function makes; see
+whose message carries httr2's "HTTP 400" or "HTTP 413" and one of those
+phrasings. A 400 with any other body is left as it was.
+`hr_options(on_overflow =)` can retry such a request once with a smaller
+prompt your own function makes; see
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md).
 A replay retries a recorded refusal only where the recorded run did.
 

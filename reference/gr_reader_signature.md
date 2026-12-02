@@ -1,7 +1,7 @@
 # The traversal signature of a reader
 
-The signature is how the package tells two reading *methodologies* apart
-from two names for the same thing. It encodes which chunks reach the
+harnessr uses the signature to tell two reading *methodologies* apart
+from two names for one methodology. It encodes which chunks reach the
 model (`select`), the call pattern (`calls`), and whether information
 flows between calls (`state`).
 
@@ -21,8 +21,9 @@ gr_reader_signature(reader)
 
 A single string `"select|calls|state"`, e.g. `"topk|1|none"`. For
 `ensemble` the member list is appended in braces
-(`"ensemble|sum+1|none{map_reduce+retrieve}"`), so two ensembles with
-different members are correctly seen as different experiments.
+(`"ensemble|sum+1|none{map_reduce+retrieve}"`), so
+[`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
+treats two ensembles with different members as different experiments.
 
 ## See also
 

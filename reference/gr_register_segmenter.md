@@ -1,8 +1,7 @@
 # Register a segmentation strategy
 
-Axis 2 is a registry, so "where does meaning break in this document?" is
-a question you can answer for your own material rather than choosing
-from a fixed list. A registered segmenter is a first-class one: it
+Axis 2 is a registry: you decide where your own material breaks into
+chunks instead of choosing from a fixed list. A registered segmenter
 appears in
 [`gr_segmenters()`](https://elkronos.github.io/harnessr/reference/gr_segmenters.md),
 can be named in a

@@ -1,16 +1,16 @@
 # Compute a usable input-token budget for one model call
 
-This is the single arithmetic chokepoint that every prompt-building path
-in the package must go through. It has three guarantees:
+Every harnessr function that builds a prompt takes its input budget from
+`hr_budget()`. The result keeps three guarantees:
 
-- the returned `input` budget is always **strictly positive**;
+- the returned `input` budget is always strictly positive;
 
 - `input + output + overhead <= context_window * (1 - safety_margin)`;
 
-- if no positive budget exists, it raises a `gr_budget_error` naming the
-  parameter to change, rather than returning a negative number that
-  silently corrupts every downstream
-  [`split()`](https://rdrr.io/r/base/split.html) and `while` loop.
+- when no positive budget exists, it raises a `gr_budget_error` that
+  names the setting to change. A negative budget would break the
+  [`split()`](https://rdrr.io/r/base/split.html) calls and `while` loops
+  that use it.
 
 ## Usage
 
@@ -44,8 +44,8 @@ hr_budget(
 
 - overhead:
 
-  Tokens consumed by system prompts, question text and message framing
-  that are not part of the document payload.
+  Tokens that system prompts, question text and message framing take,
+  outside the document text.
 
 - safety_margin:
 
@@ -89,14 +89,14 @@ unlist(hr_budget("gpt-4o", reserve_output = 1024, overhead = 200))
 #>        certain 
 #>            1.0 
 
-# The same question leaves very different room on different models.
+# The same question leaves each model a different amount of room.
 vapply(c("gpt-4", "gpt-4o", "gpt-5.6-terra"),
        function(m) hr_budget(m)$input, numeric(1))
 #>         gpt-4        gpt-4o gpt-5.6-terra 
 #>          5529         98816        817000 
 
-# No positive budget is an error naming what to change, never a negative
-# number that silently reverses the document downstream.
+# With no positive budget, hr_budget() raises an error that names the
+# setting to change.
 tryCatch(hr_budget("gpt-4", overhead = 9000),
          gr_budget_error = function(e) conditionMessage(e))
 #> [1] "No positive input budget for model 'gpt-4': context 8192, usable after a 10% safety margin 7372, output reserve 256, fixed overhead 9000. Reduce `reserve_output`, shorten the question/system prompt, or use a model with a larger context window."

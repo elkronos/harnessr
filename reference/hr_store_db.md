@@ -63,7 +63,7 @@ give each role access to one: the role a run uses reads the runs schema,
 and the scoring step uses a role that reads both. The roles cover only
 the database: the heldout store's directory still needs file permissions
 that keep it from a run.
-[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md),
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md),
 in "Querying a store with SQL", shows the statements.
 
 ## See also

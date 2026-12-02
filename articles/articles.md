@@ -1,0 +1,274 @@
+# All articles
+
+harnessr has two layers. The core, the `hr_` functions, sends requests
+to a model, holds them to limits and keeps the record of each one. The
+document layer, the `gr_` functions, reads files, cuts them into chunks
+and asks questions of them through the core. Each paragraph below names
+one guide and the functions it shows. Every guide runs offline with no
+API key, and once the package is installed each one is also in R as
+`vignette("name")`. This page describes the version below:
+
+``` r
+
+packageVersion("harnessr")
+#> [1] '0.7.0.9000'
+```
+
+## Get started
+
+**Get started with harnessr**,
+[`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md).
+Start here. It gives the four ideas behind the package, then installing
+it, connecting to a model and practising offline with
+[`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md).
+After the core in brief comes a first question about a document with
+[`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md),
+checked from start to finish: what the answer rests on, what it cost and
+which recipe to choose. A glossary closes it.
+
+## Core
+
+**The core: calls, clients and results**,
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md).
+One call to a model with
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+and what its result holds, every kind of client
+([`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md),
+[`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md),
+[`hr_backend_client()`](https://elkronos.github.io/harnessr/reference/hr_backend_client.md),
+[`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md))
+and the trace that records a run
+([`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md),
+[`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
+[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md),
+[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)).
+Later sections cover structured replies and the schemas that check
+settings, running a program to check a reply and the credentials that
+program cannot see, signals, and errors by class.
+
+**Models, prices and tokens**,
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md).
+The model registry
+([`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md),
+[`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md)),
+adding a model with
+[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
+or
+[`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md),
+setting the prices you pay, cost estimates with
+[`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md),
+models with no price or old prices, and counting tokens with
+[`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md)
+and a tokenizer of your choice.
+
+**Context: budgets, fitting and cutting**,
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md).
+The room a prompt has
+([`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)),
+fitting its pieces into that room
+([`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md),
+[`hr_context_policy()`](https://elkronos.github.io/harnessr/reference/hr_context_policy.md)),
+cutting one piece
+([`hr_truncate()`](https://elkronos.github.io/harnessr/reference/hr_truncate.md)),
+and what the provider does with a prompt that is too long. Conversations
+([`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
+[`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md))
+keep, mask or summarise their history, keep a decisions ledger and
+restart from one message.
+
+**Effort: how hard the model reasons**,
+[`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md).
+The models that take a reasoning effort, setting it per call or per
+stage, and its effect on cost and the cache. Effort can also rise only
+when a stage goes wrong
+([`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md)),
+and
+[`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md)
+tests whether that pays.
+
+**Limits, caching and replay**,
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md).
+The record a document run keeps, the spending limits harnessr checks
+every request against, a governor for a benchmark or a batch
+([`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)),
+paying once with a cache
+([`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md),
+[`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)),
+repeated draws, replaying a run from its trace with
+[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md),
+and what each recipe costs.
+
+**Saving and sharing runs**,
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md).
+Keeping runs past the session and handing them on. Trace files
+([`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md),
+[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)),
+the HTML report of a run or a benchmark
+([`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)),
+a methods paragraph for a paper
+([`gr_methods_text()`](https://elkronos.github.io/harnessr/reference/gr_methods_text.md)),
+the benchmark file
+([`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
+[`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md))
+and the rubric, validation and registration files a judge needs. A run
+store
+([`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md),
+[`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md),
+[`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md))
+keeps runs on one side and what they are scored against on the other,
+can keep numbers without text (`content = "none"`), and
+[`hr_store_import()`](https://elkronos.github.io/harnessr/reference/hr_store_import.md)
+copies it into a database. The last section gives the rules every newer
+file format follows, with test vectors.
+
+**Composing steps into chains**,
+[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md).
+Steps of your own and the built-in ones
+([`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md),
+[`gr_step()`](https://elkronos.github.io/harnessr/reference/gr_step.md)),
+chains run as one arm
+([`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md)),
+registering a step and checking a module, and deriving a chain by
+dropping or replacing a step. It also lists and sweeps settings by path
+([`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md),
+[`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
+[`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md)),
+defines skills
+([`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md))
+and builds a draft, check and revise chain for code a model writes.
+
+**Measuring and comparing configurations**,
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md).
+Reference sets and their splits
+([`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md),
+[`gr_qa_reference()`](https://elkronos.github.io/harnessr/reference/gr_qa_reference.md),
+[`hr_assign_splits()`](https://elkronos.github.io/harnessr/reference/hr_assign_splits.md)),
+label sheets
+([`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md)),
+arms and scorers, and a benchmark run under one spending limit
+([`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)).
+Then the report and its intervals
+([`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)),
+errors the arms share, and planning the size of a comparison and testing
+non-inferiority
+([`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+[`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md)).
+The rest covers checks that run a program
+([`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md))
+and how the code under test can forge them, baselines that use no model,
+drift
+([`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md)),
+calibrating signals and gate thresholds, and the statistics underneath.
+
+**Judges and human review**,
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md).
+A model judge
+([`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
+[`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md)),
+validating it against blind human labels
+([`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)),
+scoring a benchmark with it
+([`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md))
+and correcting its accuracy with people’s grades
+([`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)).
+On the human side, it covers choosing the outputs people label
+([`hr_review_sample()`](https://elkronos.github.io/harnessr/reference/hr_review_sample.md)),
+rubrics
+([`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)),
+sharing and checking a validation record, and human scores read from a
+table, a CSV, a label sheet or Label Studio
+([`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md),
+[`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md)),
+with their consensus and agreement. It ends with blind review sheets
+([`gr_review_sheet()`](https://elkronos.github.io/harnessr/reference/gr_review_sheet.md))
+and with registering a claim and admitting a judge
+([`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md),
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)).
+
+**Comparing methods and settings**,
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md).
+Worked comparisons built from the evaluate and judges guides: readers on
+the same questions, segmenters and chunk sizes, one setting swept over
+its values, screening settings, and a judge against people’s labels,
+each with its report, and a closing list of the limits those reports
+share.
+
+**Settings reference**,
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
+Every setting of every stage in one table
+([`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)),
+with its default and where the default came from, and the extractors,
+cleaners, segmenters, readers, embedders and recipes. A setting with a
+walkthrough links to the guide section that tests it.
+
+## Documents
+
+**Getting text out of files**,
+[`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md).
+The files
+[`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
+reads: PDFs, Word files, web pages and scans with OCR; sections and
+headings; every cleaner
+([`gr_cleaners()`](https://elkronos.github.io/harnessr/reference/gr_cleaners.md),
+[`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md));
+and surveying a folder with
+[`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md)
+before you spend anything.
+
+**Cutting documents into chunks**,
+[`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md).
+The segmenters
+([`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md),
+[`gr_segmenters()`](https://elkronos.github.io/harnessr/reference/gr_segmenters.md)),
+chunk size, overlap, minimum size and context lines, segmenters that
+call a model, and comparing chunkings with
+[`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md),
+[`gr_seg_pk()`](https://elkronos.github.io/harnessr/reference/gr_seg_pk.md)
+and
+[`gr_seg_recall()`](https://elkronos.github.io/harnessr/reference/gr_seg_recall.md).
+
+**Choosing how the model reads**,
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md).
+The reading strategies
+([`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md),
+[`gr_readers()`](https://elkronos.github.io/harnessr/reference/gr_readers.md))
+and the recipes built on them, what each costs, choosing and placing
+chunks, embeddings, citations and checking the evidence an answer quotes
+([`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md)),
+questions that assume something false, and the first checks to make when
+an answer surprises you.
+
+**Many documents and literature reviews**,
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md).
+One question over many documents
+([`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)),
+and a review from a search export to an audit report: the protocol,
+screening
+([`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md))
+with calibration and recall against a hand-screened sample, several
+reviewers, extraction
+([`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)),
+claims, synthesis
+([`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md))
+and the audit report
+([`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md)).
+
+**Extending harnessr**,
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md).
+Registering your own extractors, cleaners, segmenters, readers and
+embedders
+([`gr_register_reader()`](https://elkronos.github.io/harnessr/reference/gr_register_reader.md)
+and the others), declaring their calls and cost
+([`hr_cost()`](https://elkronos.github.io/harnessr/reference/hr_cost.md)),
+registering a module of any kind with
+[`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md),
+and checking it against the contract
+([`gr_check_reader()`](https://elkronos.github.io/harnessr/reference/gr_check_reader.md),
+[`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)).
+
+## Upgrade
+
+**Upgrading from older versions**,
+[`vignette("migrate")`](https://elkronos.github.io/harnessr/articles/migrate.md).
+The old names from readgpt and v1, the names that replace them, and the
+behaviour that changed.

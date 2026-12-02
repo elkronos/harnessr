@@ -15,7 +15,8 @@ A data frame with `id`, `kind`, `context_window`, `max_output`,
 `cached_input_usd_per_1m`. Built-in models have no prices, so their
 price columns are `NA` until you set them. `as_of` is the month a
 built-in model's limits were last checked, or the month a registered
-entry was recorded; a stale date is a prompt to verify.
+entry was recorded; check an entry with an old date against the
+provider's figures.
 
 ## See also
 

@@ -33,15 +33,18 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><hr class="dropdown-divider"></li>
+<li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -54,8 +57,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -93,8 +94,7 @@ counts it inside the reply’s output cap. The reasoning effort tells the
 model how much of it to do: <code>"low"</code> for a quick answer,
 <code>"high"</code> for a request that needs more thought.</p>
 <p>harnessr sends no effort unless you ask for one, and each request
-then goes out at the provider’s default. This guide covers how to
-ask:</p>
+then goes out at the provider’s default. Asking for one involves:</p>
 <ul>
 <li>which models take an effort, and what happens with one that does
 not;</li>
@@ -126,7 +126,7 @@ use your provider’s current prices for a real model:</p>
 <span>                  input_usd <span class="op">=</span> <span class="fl">1</span>, output_usd <span class="op">=</span> <span class="fl">4</span>, reasoning <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="which-models-take-an-effort">Which models take an effort<a class="anchor" aria-label="anchor" href="#which-models-take-an-effort"></a>
+<h2 id="which-models-take-an-effort">Models that take an effort<a class="anchor" aria-label="anchor" href="#which-models-take-an-effort"></a>
 </h2>
 <p>harnessr sends an effort only to a model whose registry entry says it
 reasons. <code><a href="../reference/hr_models.html">hr_models()</a></code> has a <code>reasoning</code> column,
@@ -175,12 +175,12 @@ it:</p>
 </h3>
 <p>harnessr knows six levels: <code>"none"</code>,
 <code>"minimal"</code>, <code>"low"</code>, <code>"medium"</code>,
-<code>"high"</code> and <code>"xhigh"</code>. Which of them a model
-accepts is the provider’s rule. <code>"none"</code> is a level the
-request carries, asking for no reasoning; leaving <code>effort</code>
-unset sends no level at all.</p>
+<code>"high"</code> and <code>"xhigh"</code>. The provider decides which
+of them a model accepts. <code>"none"</code> is a level the request
+carries, asking for no reasoning; leaving <code>effort</code> unset
+sends no level at all.</p>
 <p>A level harnessr does not know is sent as given, since providers add
-levels, with a warning of class <code>gr_effort_unknown</code>. When the
+levels, with a warning of class <code>gr_effort_unknown</code>. If the
 level is close to a known one, the warning names it, because the
 provider would refuse every request a typo goes out with:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
@@ -206,7 +206,7 @@ name given twice.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="where-the-effort-goes-in-a-request">Where the effort goes in a request<a class="anchor" aria-label="anchor" href="#where-the-effort-goes-in-a-request"></a>
+<h2 id="where-the-effort-goes-in-a-request">The effort’s place in a request<a class="anchor" aria-label="anchor" href="#where-the-effort-goes-in-a-request"></a>
 </h2>
 <p>An <code><a href="../reference/hr_client.html">hr_client()</a></code> puts the effort in the field its API
 reads: <code>reasoning = list(effort = ...)</code> on the Responses API,
@@ -252,7 +252,7 @@ the trace does not claim an effort the request never carried.</p>
 goes out at that level. harnessr has no session-wide effort option in
 <code><a href="../reference/hr_options.html">hr_options()</a></code>: the effort is a setting of each call. To keep
 one effort across your code, hold it in one place and pass it to each
-call, for example as an arm’s setting that each call reads (see <a href="#check">Does more effort pay?</a>), or as a client’s
+call, for example as an arm’s setting that each call reads (see <a href="#check">Testing whether more effort pays</a>), or as a client’s
 <code>extra_body</code>.</p>
 <p>Calls in a run differ. A run that reads forty chunks and then writes
 one answer makes forty small requests and one that judges. Name each
@@ -274,7 +274,7 @@ vector named by label:</p>
 <li>A name covers a label equal to it, or one that starts with it and a
 dot. <code>extract</code> covers <code>extract.chunk</code> but not
 <code>extractor</code>.</li>
-<li>When several names cover a label, the longest wins:
+<li>If several names cover a label, the longest wins:
 <code>synthesise.section</code> goes out at <code>"high"</code> and the
 merge under <code>synthesise</code> at <code>"medium"</code>.</li>
 <li>An unnamed value, or one named <code>"default"</code>, covers every
@@ -295,11 +295,11 @@ default with nothing said:</p>
 <span><span class="co">#&gt; [1] "effort: none"</span></span></code></pre></div>
 <p>Check the trace’s <code>effort</code> column after a first run. The
 document layer checks its own maps against the labels its readers
-declare (see <a href="#document-layer">Where the document layer builds
-on this</a>).</p>
+declare (see <a href="#document-layer">The document layer builds on
+this</a>).</p>
 </div>
 <div class="section level2">
-<h2 id="what-effort-costs">What effort costs<a class="anchor" aria-label="anchor" href="#what-effort-costs"></a>
+<h2 id="what-effort-costs">The cost of effort<a class="anchor" aria-label="anchor" href="#what-effort-costs"></a>
 </h2>
 <p>Reasoning is output. The provider counts the reasoning tokens inside
 the reply’s <code>output</code> tokens and bills them at the output
@@ -332,8 +332,8 @@ effort and reports what it spent:</p>
 <span><span class="co">#&gt; 4  ask.unset   &lt;NA&gt;       1509             1500 0.006156</span></span></code></pre></div>
 <p>The reply is nine tokens each time, and the cost follows the
 reasoning. Unset, the request went out at the provider’s default, which
-this stand-in puts between medium and high. A real provider’s default is
-its own, so measure it rather than assume it is cheap. The figures in
+this stand-in puts between medium and high. Each provider sets its own
+default, so measure its cost before you count on it. The figures in
 <code>tokens_reasoning</code> and <code>usd</code> come from what the
 provider reports; <code><a href="../reference/hr_estimate_cost.html">hr_estimate_cost()</a></code> prices any count you
 give it, reasoning included in <code>output_tokens</code>:</p>
@@ -550,7 +550,7 @@ something, and answers at any other effort:</p>
 <span><span class="co">#&gt; 3    5      check    low  answered at low</span></span>
 <span><span class="co">#&gt; 4    6     answer    low  answered at low</span></span></code></pre></div>
 <p>Stage <code>find.part1</code> went out low, and its only request
-replied <code>NOT FOUND</code>. When <code>find.part2</code> started,
+replied <code>NOT FOUND</code>. At the start of <code>find.part2</code>
 the policy saw the trigger and sent that stage high, where it found the
 figure. With one raise allowed and used, <code>check</code> and
 <code>answer</code> went back to low. The step numbers skip 2 and 4:
@@ -668,23 +668,23 @@ found it was not JSON, and the code reported
 stage went out at high and returned JSON, so the raise resolved.</p>
 </div>
 <div class="section level3">
-<h3 id="what-escalation-does-not-do">What escalation does not do<a class="anchor" aria-label="anchor" href="#what-escalation-does-not-do"></a>
+<h3 id="what-escalation-does-not-do">Limits of escalation<a class="anchor" aria-label="anchor" href="#what-escalation-does-not-do"></a>
 </h3>
 <ul>
-<li>It does not send a stage again. The stage that fired a trigger keeps
-its replies; the raise applies to the stage after it. To retry a request
-at a higher effort, call again with that effort yourself.</li>
-<li>It does not change the effort part way through a stage.</li>
-<li>It does not raise more often than <code>max_escalations</code>
-allows, and a run’s state lives on its trace, so two runs on two traces
-raise separately.</li>
-<li>It has not been shown to keep accuracy. Measure that on your own
+<li>The stage that fired a trigger keeps its replies; the raise applies
+to the stage after it. To retry a request at a higher effort, call again
+with that effort yourself.</li>
+<li>The effort holds for the whole of a stage.</li>
+<li>Raises stop at <code>max_escalations</code>, and a run’s state lives
+on its trace, so two runs on two traces raise separately.</li>
+<li>Nobody has shown that it keeps accuracy. Measure that on your own
 task, as the next section does.</li>
 </ul>
 </div>
 </div>
 <div class="section level2">
-<h2 id="check">Does more effort pay? <code>hr_effort_check()</code><a class="anchor" aria-label="anchor" href="#check"></a>
+<h2 id="check">Testing whether more effort pays:
+<code>hr_effort_check()</code><a class="anchor" aria-label="anchor" href="#check"></a>
 </h2>
 <p>A policy that starts low pays off if it answers as well as a fixed
 effort and costs less. <code><a href="../reference/hr_effort_check.html">hr_effort_check()</a></code> tests the first
@@ -785,8 +785,8 @@ alone. Here it is run against <code>"high"</code> alone, through
 <p>With one comparison, Holm’s procedure has nothing to adjust, and the
 verdict follows the accuracy test.</p>
 <p>The header says “post hoc”: the margin was chosen after the benchmark
-was scored, so the result is evidence for running a registered
-comparison, not a verdict. Register the contrasts and margin with
+was scored, so read the result as a reason to run a registered
+comparison. Register the contrasts and margin with
 <code><a href="../reference/hr_contrast.html">hr_register_contrasts()</a></code> before the benchmark runs and pass
 them as <code>registration</code>, as <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>
 shows; the check then tests those contrasts at their registered margins.
@@ -800,9 +800,7 @@ so run the check on your own task before you change a default.</p>
 </h2>
 <p>Two settings belong to effort: the option
 <code>reasoning_floor</code>, and <code>effort_mode</code>, a setting of
-a document read. Each walkthrough says what the setting controls, the
-signs that point to changing it, where its default came from and how to
-test a change.</p>
+a document read.</p>
 <div class="section level3">
 <h3 id="set-reasoning-floor">The output cap floor: <code>reasoning_floor</code><a class="anchor" aria-label="anchor" href="#set-reasoning-floor"></a>
 </h3>
@@ -825,7 +823,7 @@ limits refuse requests checked at the raised cap.</p>
 <p><strong>Where the default came from.</strong> The constant the code
 had before the option existed, from the observation that a reasoning
 model can spend a few hundred to a couple of thousand tokens before it
-replies. It was not measured, and
+replies. Nobody has measured it, and
 <code>gr_settings_table("options")</code> lists it as untested.</p>
 <p><strong>How to test it.</strong> A value other than the default joins
 the response cache key, so replies cached at one floor are not reused at
@@ -887,8 +885,8 @@ raised stage fired it again.</p>
 <p><strong>Where the default came from.</strong> <code>"static"</code>
 sends the effort <code>effort</code> names, as harnessr did before the
 setting existed; the settings table marks it <code>untested</code>. No
-one has compared escalation with a fixed effort here, and
-<code><a href="../reference/hr_effort_check.html">hr_effort_check()</a></code> makes that comparison.</p>
+one has compared escalation with a fixed effort in harnessr;
+<code><a href="../reference/hr_effort_check.html">hr_effort_check()</a></code> makes that comparison on your task.</p>
 <p><strong>How to test it.</strong> <code>qa</code> below holds one
 question about the example report. <code>refine</code> reads the report
 with a stand-in reasoning model that, at low effort, finds nothing in
@@ -944,10 +942,10 @@ the draft is one request. On a reader whose first stage is many requests
 (<code>map_reduce</code>’s chunks), the raised stage is the smaller
 share.</p>
 <p><code><a href="../reference/hr_effort_check.html">hr_effort_check()</a></code> reads a benchmark of such arms with
-the non-inferiority test of <code><a href="../reference/hr_report.html">hr_report()</a></code>, as <a href="#check">Does more effort pay?</a> shows. That test needs a
-reference with a test split and enough items and runs for intervals,
-which <code>qa</code> lacks, so run the check on a benchmark of your
-own:</p>
+the non-inferiority test of <code><a href="../reference/hr_report.html">hr_report()</a></code>, as <a href="#check">Testing whether more effort pays</a> shows. That test
+needs a reference with a test split and enough items and runs for
+intervals, which <code>qa</code> lacks, so run the check on a benchmark
+of your own:</p>
 <div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">chk</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_effort_check.html">hr_effort_check</a></span><span class="op">(</span><span class="va">your_bench</span>, candidate <span class="op">=</span> <span class="st">"thorough:effort=escalate"</span>, margin <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span></span>
 <span><span class="va">chk</span><span class="op">$</span><span class="va">contrasts</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"reference"</span>, <span class="st">"estimate"</span>, <span class="st">"lower"</span>, <span class="st">"verdict"</span><span class="op">)</span><span class="op">]</span></span>
@@ -958,7 +956,7 @@ one, the result is marked post hoc.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="document-layer">Where the document layer builds on this<a class="anchor" aria-label="anchor" href="#document-layer"></a>
+<h2 id="document-layer">The document layer builds on this<a class="anchor" aria-label="anchor" href="#document-layer"></a>
 </h2>
 <p>A read takes an effort map as the <code>effort</code> setting of
 <code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code>, and its

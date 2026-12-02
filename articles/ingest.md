@@ -1,11 +1,10 @@
 # Getting text out of files
 
 Before a model can read a document, harnessr has to get the text out of
-the file. That step, *ingestion*, is easy to overlook and hard to undo.
-Text lost here, or damaged by too much clean-up, stays lost or damaged:
-no later step restores it. This guide covers what harnessr can read,
-what it keeps and removes, and how to check a folder before you spend
-anything on it.
+the file. This step is *ingestion*. Text that ingestion loses, or that a
+cleaner removes, is gone: no later step restores it. Below are the
+formats harnessr reads, what it keeps and removes, and how to check a
+folder before you spend anything on it.
 
 Ingestion makes no model calls, so it rests on only two pieces of the
 core. The token counts in `doc$stats` and in
@@ -211,8 +210,7 @@ A plain text file has no headings, so its blocks have no section.
 ## PDFs
 
 harnessr reads a PDF page by page, and every block carries its page
-number, so you can trace a quotation to “page 12” rather than to
-“somewhere in the file”.
+number, so you can trace a quotation to “page 12”.
 
 ``` r
 
@@ -283,8 +281,8 @@ page comes back nearly empty and harnessr warns (`gr_ocr_unavailable`).
 The document lists those pages in `doc$stats$unread_pages`, and harnessr
 marks an answer drawn from it as partial. The same holds with
 `ocr = "never"`: harnessr lists a page with no text, or only a stamp or
-a running head, as unread. A document with too little text left is
-refused outright, as “When too little text is left” below shows. The
+a running head, as unread. harnessr refuses a document with too little
+text left, as “When too little text is left” below shows. The
 `"scanned"` recipe is set up for this kind of document.
 
 ## Cleaning
@@ -315,7 +313,7 @@ gr_cleaners()[, c("name", "stage", "default_on")]
 ```
 
 The five marked `default_on` run unless you turn them off. The others
-are off by default. The ones below are off for these reasons:
+are off by default, and these cost the most when on:
 
 - `remove_numbers` replaces every digit with a space, which makes any
   question about a figure, date or percentage unanswerable.
@@ -323,7 +321,7 @@ are off by default. The ones below are off for these reasons:
   which destroys documents made mostly of tables.
 - `urls` and `emails` remove links and addresses, which are sometimes
   the answer.
-- `references` cuts everything from a line reading just “References”,
+- `references` cuts everything from a line reading only “References”,
   “Bibliography” or “Works cited” to the end of the document. It cuts
   only when that line starts at or after 40% of the text, so a table of
   contents near the start does not cut the document. The line may be
@@ -333,8 +331,7 @@ are off by default. The ones below are off for these reasons:
   from 0 to 1. If your question is about the sources, the cut loses the
   reference list you need.
 
-No reader can recover what a cleaner removes, so know what each choice
-costs before you make it.
+Check `doc$stats$clean_log` (below) after turning any of these on.
 
 ### Presets
 
@@ -409,7 +406,7 @@ The second line shows why `remove_numbers` is off by default.
 harnessr refuses a document with almost no text after cleaning (a scan
 read without OCR, an empty file, a PDF of images) instead of sending it
 to the model. A model shown nothing would answer “not in the document”
-for a document that may well contain the answer:
+for a document that may contain the answer:
 
 ``` r
 
@@ -431,7 +428,11 @@ cache key holds the file’s size and modification time and every
 ingestion setting, so harnessr reads the file again when any of them
 changes. The cache holds about 256 MB of documents; past that, harnessr
 drops the ones used least recently and reads them again when next asked
-for. Turn the cache off with `hr_options(cache_documents = FALSE)`.
+for. Turn the cache off with `hr_options(cache_documents = FALSE)`, or
+empty it with
+[`gr_flush_caches()`](https://elkronos.github.io/harnessr/reference/gr_flush_caches.md),
+which also empties the cache of embedding vectors; the next ingestion of
+each file reads and cleans it again.
 
 ## Before reading a whole folder
 
@@ -462,7 +463,7 @@ invisible(file.create(file.path(inbox, "empty.txt")))
 
 inv <- gr_inventory(inbox)
 inv
-#> <gr_inventory> /tmp/Rtmpy6JXf8/inbox
+#> <gr_inventory> /tmp/Rtmp0S7OK4/inbox
 #>   4 file(s), 1.9 KB; 2 readable
 #>   2 ready, 1 no_extractor, 1 empty
 #>   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12
@@ -518,15 +519,15 @@ covers reading a whole folder.
 with your model: the file’s tokens in, and an assumed 500-token answer
 out.
 [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)
-gives the figure and its `priced`, `as_of` and `certain` columns (“What
-a cost estimate says:
+gives the figure and its `priced`, `as_of` and `certain` columns
+(“Reading a cost estimate:
 [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)”
 in
 [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)).
-Treat `cost_floor_usd` as a rough guide, not a bound. Reading strategies
-that make several requests per document cost more, and short answers
-cost less. The total leaves out files whose size is unknown until OCR
-reads them; `tokens_unknown` counts those.
+`cost_floor_usd` is a rough guide: the real cost can be higher or lower.
+Reading strategies that make several requests per document cost more,
+and short answers cost less. The total leaves out files whose size is
+unknown until OCR reads them; `tokens_unknown` counts those.
 
 ``` r
 
@@ -538,12 +539,8 @@ unlist(inv$totals[c("readable", "tokens", "cost_floor_usd")])
 ## Choosing the settings
 
 Two groups of ingest settings change what the model gets: cleaning and
-OCR. Each walkthrough below covers:
-
-- what the setting controls and what it trades off;
-- the signs in your results that point to changing it;
-- where its default came from;
-- how to test a change.
+OCR. Each walkthrough gives what the setting controls, the signs that
+point to changing it, where its default came from and how to test it.
 
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
 lists every ingest setting with its default.
@@ -575,8 +572,7 @@ extracted text, by preset or by name (see “Presets” above), and
 `cleaner_opts = list(references_after = )` sets where the `references`
 cleaner may cut. Cleaning trades noise against loss. Page numbers,
 running heads and captions cost tokens and can mislead retrieval, but
-text an overeager cleaner removes is gone for good, and no later setting
-brings it back.
+text a cleaner removes is gone.
 
 **Signs it needs changing.** An answer of `NOT_IN_DOCUMENT` for a fact
 you can see in the file, or a quotation that fails verification, can
@@ -737,8 +733,8 @@ arms <- hr_sweep(gr_arm("scanned"), list(ocr_confidence = c(FALSE, TRUE)))
 ## Adding your own
 
 You can add a format harnessr does not know, or a clean-up step your
-documents need, and then use it exactly like a built-in one. This
-cleaner drops lines marked “CONFIDENTIAL”:
+documents need, and then use it like a built-in one. This cleaner drops
+lines marked “CONFIDENTIAL”:
 
 ``` r
 

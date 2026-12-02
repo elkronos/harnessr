@@ -8,9 +8,9 @@ calling an old function stops with “could not find function”. One
 section has no table: from 0.7.0 built-in models carry no prices, so you
 set the prices you pay. `NEWS.md` lists every change release by release.
 
-The files listed under “What still loads”, at the end of this page,
-still load. A response cache written by readgpt 0.5.1 or earlier is not
-read.
+“What still loads”, at the end of this page, lists the old files
+harnessr still reads. harnessr does not read a response cache that
+readgpt 0.5.1 or earlier wrote.
 
 ## From readgpt 0.6.0: core functions now start with hr\_
 
@@ -108,9 +108,8 @@ found.
 ## From readgpt 0.6.0: models carry no prices
 
 readgpt 0.6.0 shipped a price for each built-in model. harnessr 0.7.0
-ships their limits and no prices, because providers change prices more
-often than the package is released. Three things change for code written
-for 0.6.0:
+ships their limits and no prices, because providers change prices
+between releases. Three things change for code written for 0.6.0:
 
 - A cost for a built-in model is `NA` until you set its prices. That
   holds for
@@ -145,7 +144,7 @@ hr_estimate_cost("gpt-4o", input_tokens = 120000, output_tokens = 4000)
 To refuse unpriced requests instead, set the new option
 `hr_options(allow_unpriced = FALSE)`. “Prices” in
 [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)
-walks through setting prices from a file, checking them and keeping them
+covers setting prices from a file, checking them and keeping them
 current.
 
 ## From v1
@@ -162,30 +161,29 @@ replaced and later versions removed. Each has a replacement:
 | `gpt_read_hierarchical()` | [`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md) | Segment first, then call `gr_read(chunks, q, cl, "hierarchical")`. |
 | `gpt_read_multipass()` | [`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md) | Segment first, then call `gr_read(chunks, q, cl, "ensemble")`. |
 
-Three behaviour changes from v1 are deliberate and will alter your
+Three changes from v1 were made on purpose, and each changes your
 results:
 
 1.  **`mode` no longer defaults to all five modes.**
     `answer_question(f, q)` in v1 ran every mode: 41 API calls on an
-    8-paragraph document, where one was expected.
+    8-paragraph document, where you would expect one.
 2.  **Modes no longer contaminate each other.** In v1,
     `mode = c("Chunked", "Semantic")` changed Chunked’s chunking, its
     cost, and its answer relative to `mode = "Chunked"` alone.
 3.  **Digits are no longer stripped by default.** v1’s
     `remove_numbers = TRUE` default was unreachable from
-    `answer_question()`, so every figure, date and percentage was
-    deleted before the model saw the document.
+    `answer_question()`, so v1 deleted every figure, date and percentage
+    before the model saw the document.
 
 For v1’s `refine = TRUE`, ask for citations with `cite = TRUE` in
 [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md).
 Its verification pass has no replacement because it could not run: it
 called a `search_text()` function that the repository never defined.
 
-The v1 source is kept under `legacy/` in the repository for reference
-and A/B comparison. The package does not load it. To reproduce its
-ingestion and chunking under the current code, use the `legacy` recipe.
-It strips digits, as v1 did, and cuts 3000-token paragraph chunks with
-no overlap:
+The repository keeps the v1 source under `legacy/` for reference and A/B
+comparison, and the package does not load it. To reproduce its ingestion
+and chunking under the current code, use the `legacy` recipe. It strips
+digits, as v1 did, and cuts 3000-token paragraph chunks with no overlap:
 
 ``` r
 
@@ -215,19 +213,19 @@ names the test in `tests/testthat/` that loads such a file.
 
 - **Response caches.** A cache written by readgpt 0.6.0, or by an
   earlier build of harnessr, answers every call it holds through the old
-  key `readgpt-cache-v2`, and nothing is sent. The warning comes once
-  per cache in a session. A call with a draw index does not read the old
-  keys. readgpt 0.5.1 and earlier wrote the key `readgpt-cache-v1`,
-  which harnessr does not read, so the calls in such a cache are sent
-  again. Tests: “an old cache answers every call through the old key,
-  each hit warning” and “an old cache is not read for a draw”, in
-  `test-compat-legacy-keys.R`.
+  key `readgpt-cache-v2`, and harnessr sends nothing. The warning comes
+  once per cache in a session. A call with a draw index does not read
+  the old keys. readgpt 0.5.1 and earlier wrote the key
+  `readgpt-cache-v1`, which harnessr does not read, so harnessr sends
+  the calls in such a cache again. Tests: “an old cache answers every
+  call through the old key, each hit warning” and “an old cache is not
+  read for a draw”, in `test-compat-legacy-keys.R`.
 - **readgpt’s cache directory.** When your cache directory is
   `tools::R_user_dir("harnessr", "cache")`, entries readgpt kept in
-  `tools::R_user_dir("readgpt", "cache")` answer too, after it. harnessr
-  never writes to or clears the old directory. Test: “entries readgpt
-  kept in its documented cache directory still answer”, in
-  `test-compat-legacy-keys.R`.
+  `tools::R_user_dir("readgpt", "cache")` answer too, checked after the
+  new directory. harnessr never writes to or clears the old directory.
+  Test: “entries readgpt kept in its documented cache directory still
+  answer”, in `test-compat-legacy-keys.R`.
 - **Traces and replay recordings (cassettes).** A trace saved by
   `gr_trace_save()` in 0.6.0 replays with
   [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md),

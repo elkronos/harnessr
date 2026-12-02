@@ -2,8 +2,8 @@
 
 Measures how well a signal predicts that an item came out right, on a
 graded set, and fits a map from the signal to a probability. The result
-is a calibration record: it says how good the signal is, and it is the
-only thing
+is a calibration record: it measures the signal, and it is the only
+thing
 [`hr_gate_threshold()`](https://elkronos.github.io/harnessr/reference/hr_gate_threshold.md)
 and
 [`hr_apply_signal()`](https://elkronos.github.io/harnessr/reference/hr_signal_policy.md)
@@ -128,13 +128,13 @@ One row per item, with these columns:
 
 - `correct`:
 
-  Whether the item came out right (logical, or 1 and 0). For an action
-  such as "stop reading" or "accept", right means acting on the item was
-  right.
+  `TRUE` (or 1) when the item came out right, `FALSE` (or 0) otherwise.
+  For an action such as "stop reading" or "accept", right means acting
+  on the item was right.
 
 - `answerable`:
 
-  Whether the item has an answer in its source. The set must include
+  `TRUE` when the item has an answer in its source. The set must include
   unanswerable items: a signal calibrated only on answerable questions
   has never been asked about the case where saying "I can answer" is
   most often wrong.
@@ -146,7 +146,7 @@ One row per item, with these columns:
 
 - `item_id`, `signal`:
 
-  Optional. When `signal` is present only the rows for this signal are
+  Optional. With a `signal` column, only the rows for this signal are
   used.
 
 - `split`:
@@ -155,7 +155,7 @@ One row per item, with these columns:
   [`hr_assign_splits()`](https://elkronos.github.io/harnessr/reference/hr_assign_splits.md)
   and
   [`gr_read_labels()`](https://elkronos.github.io/harnessr/reference/gr_read_labels.md)
-  give it. When present only the rows in the `calibration` split are
+  give it. If present, only the rows in the `calibration` split are
   used: dev items were tuned on, and test items must stay unseen until
   they are scored. The rows left out are counted in `notes` and in a
   message, and a set with no calibration row stops with
@@ -190,12 +190,12 @@ was fitted to.
 - **`"none"`** takes the score as the probability, so it must lie in
   \[0, 1\]. It is the comparison that shows what fitting a map gained.
 
-On the calibration half, with `p` the mapped probability and `y` 1 for a
-right item. The Brier score, its decomposition and the ECE judge `p`;
-AUROC2 and AURC judge the signal's own score, so they describe the
-signal and not the map. A Platt slope is free to be negative, and a map
-fitted to a signal that points the wrong way would otherwise rank well
-and hide it.
+The metrics below use the calibration half, with `p` the mapped
+probability and `y` 1 for a right item. The Brier score, its
+decomposition and the ECE judge `p`; AUROC2 and AURC judge the signal's
+own score, so they describe the signal and not the map. A Platt slope is
+free to be negative, and a map fitted to a signal that points the wrong
+way would otherwise rank well and hide it.
 
 - **Brier score** `mean((p - y)^2)`, with its decomposition over bins of
   `p` (Murphy 1973; the two within-bin terms of Stephenson et al. 2008):
@@ -204,7 +204,7 @@ and hide it.
   `resolution` the weighted mean of `(mean y in bin - mean y)^2`,
   `uncertainty` is `mean(y) * (1 - mean(y))`, and `within_var` and
   `within_cov` are the weighted within-bin variance of `p` and
-  covariance of `p` and `y`. When `p` takes no more distinct values than
+  covariance of `p` and `y`. If `p` takes no more distinct values than
   `bins`, each value is its own bin, both within-bin terms are 0, and
   this is Murphy's three-part decomposition exactly.
 
@@ -232,9 +232,9 @@ and hide it.
   decomposition use the same bins, and items with the same `p` always
   share one: when `p` takes no more distinct values than `bins`, each
   value is its own bin, and otherwise an item's bin follows the average
-  rank of its `p`. So the ECE does not depend on the order of the rows,
-  and a signal with two values (a logical one, or any map of it) is
-  measured over 2 bins. The record's `bins` is the number of bins
+  rank of its `p`. The ECE therefore does not depend on the order of the
+  rows, and a signal with two values (a logical one, or any map of it)
+  is measured over 2 bins. The record's `bins` is the number of bins
   formed, and `reasons` says so when it is below 5.
 
 Intervals are 95 percent percentile intervals from a bootstrap that

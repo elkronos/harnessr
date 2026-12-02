@@ -2,9 +2,8 @@
 
 `hr_signal()` writes a value the package produced about its own work
 into a run's trace, and `hr_signals()` reads every recorded signal back
-as one table. Recording is all that happens: no signal changes what a
-reader does unless a calibration record and a passing threshold allow it
-(see
+as one table. Neither function changes what a reader does: a signal acts
+only when a calibration record and a passing threshold allow it (see
 [`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md),
 [`hr_gate_threshold()`](https://elkronos.github.io/harnessr/reference/hr_gate_threshold.md)
 and
@@ -86,7 +85,7 @@ value, item and references in its `detail`. A local step is not a
 request, so it is not a row of `as.data.frame(trace)`, is not counted in
 `trace$calls`, and changes no request or cache key.
 
-Three signals are recorded by the readers:
+The readers record three signals:
 
 - `gr.iterative.can_answer`:
 
@@ -101,7 +100,7 @@ Three signals are recorded by the readers:
 
 - `gr.ensemble.adjudicate`:
 
-  How the `ensemble` reader settled its members: `"model"` when the
+  The way the `ensemble` reader settled its members: `"model"` when the
   adjudication request answered, `"concatenated"` when it failed and the
   findings were joined, or `"single member"` when only one member
   answered.
@@ -125,9 +124,9 @@ hr_signal("demo.confident", TRUE, tr, item_id = "q1")
 hr_signal("demo.confident", c(0.9, 0.2), tr, item_id = c("q2", "q3"))
 hr_signals(tr)
 #>                          run_id step source recipe         signal    type
-#> 1 run_20261202140152.431_fde25e    1   <NA>   <NA> demo.confident logical
-#> 2 run_20261202140152.431_fde25e    2   <NA>   <NA> demo.confident numeric
-#> 3 run_20261202140152.431_fde25e    2   <NA>   <NA> demo.confident numeric
+#> 1 run_20261202163925.877_64e85f    1   <NA>   <NA> demo.confident logical
+#> 2 run_20261202163925.877_64e85f    2   <NA>   <NA> demo.confident numeric
+#> 3 run_20261202163925.877_64e85f    2   <NA>   <NA> demo.confident numeric
 #>   item_id index value score refs
 #> 1      q1     1  TRUE   1.0 <NA>
 #> 2      q2     1   0.9   0.9 <NA>
@@ -144,7 +143,7 @@ ans <- gr_read(ch, "What was revenue?", cl, "iterative")
 #> Reading with 'iterative' (topk|rounds*2|forward) over 5 chunk(s).
 hr_signals(ans)
 #>                          run_id step source recipe                  signal
-#> 1 run_20261202140152.479_63a540    5   <NA>   <NA> gr.iterative.can_answer
+#> 1 run_20261202163925.925_7d2f5a    5   <NA>   <NA> gr.iterative.can_answer
 #>      type item_id index value score        refs
 #> 1 logical    <NA>     1  TRUE     1 {"round":1}
 

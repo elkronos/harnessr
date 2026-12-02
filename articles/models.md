@@ -6,11 +6,11 @@ every prompt, and the prices you set, which turn the tokens a request
 used into dollars and let `max_cost_usd` hold. The tokens come from a
 token counter, the same one that measures a prompt before it goes out.
 
-The sections below show what the registry knows about a model and how
-sure it is, how to add a model and set the prices you pay, what a cost
-estimate says and when it is `NA`, and how harnessr counts tokens. Every
-example runs offline with no API key. The prices in it are illustrative:
-use your provider’s current prices, in US dollars per million tokens.
+You can read what the registry knows about a model and how sure it is,
+add a model, set the prices you pay, read a cost estimate and see when
+it is `NA`, and change how harnessr counts tokens. Every example runs
+offline with no API key. The prices in it are illustrative: use your
+provider’s current prices, in US dollars per million tokens.
 
 ## Setting up
 
@@ -25,7 +25,7 @@ returns the values it replaced, and the last chunk of this guide puts
 them back with `hr_options(old)`. Every registration below lasts for the
 R session and changes nothing on disk.
 
-## What harnessr knows about a model
+## The registry’s entry for a model
 
 [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md)
 lists the registry, one row per model, chat models first:
@@ -224,8 +224,8 @@ It goes through the same lookup, so an unknown id warns here too.
 ## Adding a model or changing one
 
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
-adds an entry or changes one. It does not check the figures with the
-provider: what you give is what harnessr uses.
+adds an entry or changes one. harnessr uses the figures you give as they
+stand and does not check them with the provider.
 
 ### A model harnessr does not know
 
@@ -307,14 +307,14 @@ tryCatch(hr_register_model("chatgpt-4o-latest", input_usd = 2.5, output_usd = 10
 
 ## Prices
 
-### Why harnessr ships none
+### No shipped prices
 
 Providers change prices more often than harnessr is released. A price
 list in the package would be wrong for most of its life, and a wrong
 price moves the point where `max_cost_usd` stops a run. A missing price
-shows: the cost comes out `NA`. A wrong one gives a figure that looks
-right. So harnessr ships limits, which change rarely, and you set the
-prices you pay.
+makes the cost `NA`, which you notice. A wrong price gives a figure that
+looks right, which you do not. harnessr therefore ships limits, which
+change rarely, and you set the prices you pay.
 
 ### Setting one model’s prices
 
@@ -349,7 +349,7 @@ month. Four rules hold for every price:
 - A local model costs nothing: give it `input_usd = 0` and
   `output_usd = 0`. Its cost is then 0, not `NA`, and the spending limit
   counts it at zero with no warning.
-- When you change a priced entry, a price you leave out keeps its value.
+- If you change a priced entry, a price you leave out keeps its value.
   If the change sets only some of the prices, the entry keeps the older
   month, because the prices you left out are as old as before.
 
@@ -434,7 +434,7 @@ bad <- file.path(tempdir(), "models-guide-bad.csv")
 writeLines(c("id,input_usd,output_usd", "gpt-4.1,2,8", "gpt-4.1-mini,two,1.6"), bad)
 err <- tryCatch(hr_load_models(bad), hr_bad_models_file = function(e) e)
 conditionMessage(err)
-#> [1] "Models file '/tmp/RtmpsS0nqv/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
+#> [1] "Models file '/tmp/RtmpqtB6cE/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
 c(row = err$row, column = err$column)
 #>         row      column 
 #>         "2" "input_usd"
@@ -454,16 +454,16 @@ both limits, or start a new session.
 ### Keeping your prices current
 
 A registration lasts for the R session. One file of prices per project
-sets the same prices in every session, keeps every script on the same
-figures and puts a date on each:
+keeps every session and script on the same prices and puts a date on
+each:
 
 1.  Keep `prices.csv` beside your scripts, under version control, with
     an `as_of` column holding the month you checked each row.
 2.  Load it at the top of each script, or in the project’s `.Rprofile`,
     before anything reports a cost.
-3.  When your provider changes a price, or the stale warning (below)
-    appears, look up the current prices, change the row and its `as_of`,
-    and load the file again.
+3.  After your provider changes a price, or once the stale warning
+    (below) appears, look up the current prices, change the row and its
+    `as_of`, and load the file again.
 
 ``` r
 
@@ -473,7 +473,7 @@ harnessr::hr_load_models("prices.csv")
 The file’s commit history records when each price changed, and the
 `as_of` column of a cost report says which month’s prices the cost used.
 
-## What a cost estimate says: `hr_estimate_cost()`
+## Reading a cost estimate: `hr_estimate_cost()`
 
 [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)
 turns token counts into dollars at the model’s prices:
@@ -618,7 +618,7 @@ no price runs outside the spending limit. “Connecting to a model” in
 [`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md)
 registers a hosted model at its prices and a local one at zero.
 
-## When prices go stale
+## Stale prices
 
 The prices you set go out of date too. A cost computed from prices older
 than `price_max_age_days` (120 days by default) warns with class
@@ -675,7 +675,7 @@ hr_count_tokens(txt)
 It returns one whole number per string, with blank and `NA` strings at
 0.
 
-### How exact the default count is
+### Accuracy of the default count
 
 [`hr_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_tokenizer.md)
 names the counter in use:
@@ -749,8 +749,8 @@ counts in both encodings current OpenAI models use (`cl100k_base` and
 `o200k_base`) and keeps the larger. For a model from another provider
 the count is an estimate with none of the heuristic’s padding. Without
 reticulate or `tiktoken`, `hr_set_tokenizer("tiktoken")` stops with an
-error and the tokenizer stays as it was: a silent fallback would change
-every budget without a word.
+error and the tokenizer stays as it was, because a silent fallback would
+change every budget unannounced.
 
 For any other model, register a counter of your own: a function that
 takes a character vector and returns one count per element. A provider’s
@@ -784,7 +784,7 @@ hr_tokenizer()
 #> [1] "heuristic"
 ```
 
-### Where a count shows up
+### Places a count shows up
 
 A result’s `usage` says where its token counts came from. A backend that
 returns plain text reports none, so harnessr counted the prompt and the
@@ -803,19 +803,17 @@ str(res$usage)
 `provenance` is `"reported"` when the provider gave the figures,
 `"counted"` when harnessr counted them with `tiktoken`, and
 `"estimated"` with any other counter, such as the heuristic that counted
-the prompt here as 7 tokens and the reply as 13. A count made with a
-crude counter can undercount a request’s cost, so an estimated usage is
-worth checking against the provider’s bill on a real run.
+the prompt here as 7 tokens and the reply as 13. A crude counter can
+undercount a request’s cost, so check an estimated usage against the
+provider’s bill on a real run.
 
 ## Choosing the settings
 
-Four options decide how the registry and the counter behave. Each
-walkthrough says what the option controls, the signs that point to
-changing it, where its default came from, and how to test a change.
+Four options decide how the registry and the counter behave.
 
 ### Unknown models: `unknown_model_action`
 
-**What it controls.** What a lookup does when the registry does not hold
+**What it controls.** A lookup’s action if the registry does not hold
 the id: `"warn"` (the default) guesses from a family pattern or the
 default profile and warns with class `gr_unknown_model`; `"error"` stops
 with an error of that class, so no request goes out with guessed limits.
@@ -874,7 +872,7 @@ do.call(rbind, lapply(run_models, hr_estimate_cost, input_tokens = 0, detail = T
 #> 3 unpriced-model  NA  FALSE    <NA>    TRUE
 ```
 
-### How old a price may be: `price_max_age_days`
+### The oldest price allowed: `price_max_age_days`
 
 **What it controls.** The age in days, counted from the first day of a
 price’s `as_of` month, past which a cost computed from the price warns
@@ -940,7 +938,7 @@ off.
 
 ### The token counter: `tokenizer`
 
-**What it controls.** Which counter
+**What it controls.** The counter
 [`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md)
 uses, and so every budget, every cut to a number of tokens and every
 usage figure the provider did not report. Set it with
@@ -976,11 +974,10 @@ hr_set_tokenizer(prev_tok)
 ```
 
 The heuristic counts both texts highest, 22 and 27, since it is built to
-come out high; `"words"` and `"chars"` give 10 to 14. The counter whose
-figures sit closest above your provider’s reported prompt tokens is the
-one to keep.
+come out high; `"words"` and `"chars"` give 10 to 14. Keep the counter
+whose figures sit closest above your provider’s reported prompt tokens.
 
-## Where the document layer builds on this
+## The document layer builds on this
 
 The segmenters size chunks with
 [`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md),

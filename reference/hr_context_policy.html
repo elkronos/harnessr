@@ -37,15 +37,18 @@ gr_read_spec() for which packers those are."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -58,8 +61,6 @@ gr_read_spec() for which packers those are."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -170,19 +171,19 @@ their defaults.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Three settings make a cut say what it removed. <code>marker</code> replaces the text
-that marks a cut piece, and may hold <code>{tokens_dropped}</code> and
-<code>{units_dropped}</code> (see <code><a href="hr_truncate.html">hr_truncate()</a></code>). <code>overflow = "stubs"</code> lists the
-pieces cut away entirely by name, with the titles the caller gives
+    <p>Three settings report in the request what a cut removed. <code>marker</code>
+replaces the text that marks a cut piece, and may hold
+<code>{tokens_dropped}</code> and <code>{units_dropped}</code> (see <code><a href="hr_truncate.html">hr_truncate()</a></code>).
+<code>overflow = "stubs"</code> lists the pieces cut away entirely by name, with the titles the caller gives
 <code><a href="hr_context_fit.html">hr_context_fit()</a></code>, in at most <code>stub_tokens</code> tokens, or as a count alone
-when that cannot hold one; fetching one by its name is left to the
-caller. <code>disclose_subset</code> adds one line when pieces
+when that cannot hold one; the caller fetches one by its name if it
+needs it. <code>disclose_subset</code> adds one line when pieces
 were cut away, such as "12 of 40 studies shown; do not state totals":
 <code>TRUE</code> writes "<code>{shown}</code> of <code>{total}</code> items shown; do not state totals.",
 and a string is used as the template. <code><a href="hr_context_fit.html">hr_context_fit()</a></code> returns the
 list and the line as its <code>notice</code>, for the caller to place in the
-request. A policy that leaves these three at their defaults is the same
-object it was before they existed.</p>
+request. A policy that leaves these three at their defaults has no
+<code>marker</code>, <code>overflow</code>, <code>stub_tokens</code> or <code>disclose_subset</code> field.</p>
 <p>A pinned piece is never cut by the policy. When the pinned pieces alone
 do not fit, <code><a href="hr_context_fit.html">hr_context_fit()</a></code> says so (<code>fits = FALSE</code>) and leaves the
 decision to its caller.</p>

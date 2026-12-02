@@ -1,12 +1,11 @@
-# What a body of work does not cover
+# Find what a body of work does not cover
 
-Reviews are read for the gap, and a gap a model was asked to notice is
-an impression. This computes them instead, in R, from the extraction
-table and the claims: a declared category nobody studied, a dimension
-with no variation, an empty cell in a crosstab, a claim resting on one
-study that nobody has tried to replicate, a disagreement nothing in the
-table explains. Every row is a fact about the corpus that can be checked
-by counting.
+A model asked to notice gaps reports an impression. `gr_gaps()` computes
+gaps in R from the extraction table and the claims: a declared category
+nobody studied, a dimension with no variation, an empty cell in a
+crosstab, a claim resting on one study that nobody has tried to
+replicate, a disagreement nothing in the table explains. You can check
+every row by counting.
 
 ## Usage
 
@@ -66,8 +65,8 @@ A data frame of class `gr_gaps`: `kind`, `dimension`, `detail`, `n`.
 No model is called.
 [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
 takes the result as `gaps =` and hands it to the closing section with an
-instruction to state these and no others, which is what keeps the
-written gap list attached to the table.
+instruction to state these and no others, so the written list of gaps
+matches the table.
 
 ## See also
 

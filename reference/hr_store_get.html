@@ -21,15 +21,18 @@ records and rebuilds the object."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -42,8 +45,6 @@ records and rebuilds the object."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -121,14 +122,14 @@ back as its <code>from_record()</code> makes it from the stored rows, or as the
 rows when it has none: the summary rows of a <code><a href="gr_read_many.html">gr_read_many()</a></code> result,
 and a label sheet <code><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical()</a></code> to what was put.</p></li>
 <li><p>Every other record comes back <code><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical()</a></code> to what was put.</p></li>
-</ul><p>Every file read has its hash computed again. A file changed after it was
+</ul><p><code>hr_store_get()</code> computes the hash of every file it reads again. A file changed after it was
 written is refused with an error of class <code>hr_store_corrupt</code>, a run,
 benchmark or record of the other side, copied into the directory by hand,
 with <code>hr_store_wrong_side</code>, a file from a newer harnessr with
 <code>hr_store_newer</code>, and a file of a kind not registered in this session with
 <code>hr_store_unknown_kind</code>: load the package that registered the kind with
 <code><a href="hr_register_store_kind.html">hr_register_store_kind()</a></code>, or, for a store a newer harnessr wrote, update
-harnessr. Only JSON is read: an R
+harnessr. It reads JSON only: an R
 serialisation in a store file is refused with <code>hr_store_corrupt</code> and
 <code>hr_file_rds</code>. A uid the store does not hold is an error of class
 <code>hr_store_missing</code>.</p>

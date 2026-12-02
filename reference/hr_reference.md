@@ -57,8 +57,8 @@ hr_reference_add(
 - split:
 
   The split of each item, one per item, or one value for all: `"dev"`,
-  `"exploratory"`, `"calibration"`, `"test"` or `"final"`. When `split`
-  is not given, every item goes in `"dev"`.
+  `"exploratory"`, `"calibration"`, `"test"` or `"final"`. Without
+  `split`, every item goes in `"dev"`.
 
 - inclusion_prob:
 

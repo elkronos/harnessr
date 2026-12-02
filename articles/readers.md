@@ -8,8 +8,8 @@ strategies *readers*. The reader sets most of a run’s cost and much of
 its answer’s quality: the same chunks read two ways can take one request
 or dozens, and can find a fact or miss it.
 
-This guide explains each reader, runs them all on one document, and
-gives you a way to choose.
+Below, every reader runs on one document, and a table matches readers to
+questions.
 
 The readers build on three pieces of the core. Each one sizes its
 prompts to the model’s window with
@@ -467,10 +467,9 @@ and not on others, so test them on yours.
 need *embeddings*. By default harnessr asks the model provider for them,
 which costs a little and needs an internet connection.
 `hr_options(embedder = "lexical")` computes word-matching vectors on
-your machine instead. They are free, offline and exactly repeatable, but
-they match words and not meaning, so “turnover” will not find “revenue”.
-Use lexical vectors for practice and testing, and real embeddings for
-real work.
+your machine instead. They are free and exactly repeatable, but they
+match words, so “turnover” will not find “revenue”. Use lexical vectors
+for practice and testing, and real embeddings for real work.
 
 ``` r
 
@@ -544,10 +543,9 @@ reasoning and come back cut off, so give it room with
 `max_answer_tokens`.
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
 (below) counts recipes that differ only in effort as different, so you
-can test what a lower effort costs.
+can test what a lower effort costs. “The document layer builds on this”
+in
 [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md)
-covers effort in the core: its cost, the cache, the trace and raising it
-when a stage goes wrong. Its “Where the document layer builds on this”
 covers effort across a literature review, and its `effort_mode`
 walkthrough raises the effort of a read.
 
@@ -599,9 +597,8 @@ gr_verify_evidence(skimmed)[, c("chunk_id", "verified", "match")]
 #> 1        2     TRUE     1
 ```
 
-The model below invents one. Its passage is fluent, on topic and
-attributed to a real chunk, yet the document does not contain it, and
-you could not catch it by eye:
+The model below invents one. Its passage is on topic and names a real
+chunk, but the document does not contain it:
 
 ``` r
 
@@ -696,8 +693,8 @@ the reader tells the model to say so in one sentence when the excerpts
 state the opposite of something the question assumes, and to give what
 they state instead. That sentence is `ans$answer` and `ans$premise`, and
 [`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
-is `FALSE` for it. Excerpts that are merely silent still count as not
-found.
+is `FALSE` for it. Excerpts that say nothing on the point still count as
+not found.
 
 A reader that answers in one request (`stuff`, `retrieve`, `rerank`,
 `skim`, `hierarchical`, `preview`) gives that request’s verdict.
@@ -767,7 +764,7 @@ cmp$summary[, c("recipe", "reader", "settings", "chunks_used", "not_found", "par
 `settings` names whatever each configuration changed from the defaults,
 so you can tell apart rows that differ only in a number.
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
-runs two configurations that would do exactly the same work once, with a
+runs two configurations that would do the same work only once, with a
 warning, so you do not pay twice.
 
 ## When a provider cannot do structured replies
@@ -824,10 +821,8 @@ to an amount you would not mind paying by accident.
 
 ## Choosing the settings
 
-Each walkthrough below covers one reading setting or group in four
-parts: what it controls and trades off, the signs in your results that
-point to changing it, where its default came from, and how to test a
-change.
+Each walkthrough gives what a reading setting controls, the signs that
+point to changing it, where its default came from and how to test it.
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
 lists every reading setting with its default, and `gr_settings("read")`
 gives each one’s evidence.
@@ -934,7 +929,8 @@ several unrelated chunks, or a cost per question far above what one fact
 needs, points to a smaller one.
 
 **Where the default came from.** The default of 6 is a common starting
-value for retrieval, not tuned here (`untested`). `"needle"` uses 8.
+value for retrieval; harnessr has not tuned it (`untested`). `"needle"`
+uses 8.
 
 **How to test it.**
 
@@ -1185,8 +1181,7 @@ not-found part. `"parsed"` sends the free-text request and looks for
 schema holding `answer` and `outcome`. A reply such as “The excerpt does
 not mention revenue” then counts as a not-found when the model says so
 in `outcome`. A forced schema costs a few prompt tokens and needs a
-provider that supports structured output; published comparisons disagree
-on whether it changes answer quality.
+provider that supports structured output.
 
 **Signs it needs changing.** Answers that say in words that the document
 is silent, counted as answers because they lack the sentinel, point to
@@ -1465,7 +1460,7 @@ against a bad plan:
   one more request over the sections not read in full, trading at most
   one request for a second look.
 
-Whatever the settings, the trace records every skip as a `preview.skip`
+Under any settings, the trace records every skip as a `preview.skip`
 step with its score.
 
 **Signs they need changing.** `NOT_IN_DOCUMENT` from `preview` for a
@@ -1525,10 +1520,10 @@ below `rerank_min_score` (4 of 10). If that drops all of them, the
 default (`low_score = "not_found"`) makes no answer request and returns
 `NOT_IN_DOCUMENT` with `notes$retrieval_low_score = TRUE`.
 `"read_top_k"` sends the 5 best-scored candidates to the answer request
-anyway: one request more on those questions, in exchange for not
-trusting the scorer’s pessimism. A not-found from that request carries
-`retrieval_low_score` too, and any answer from it carries
-`read_below_min_score`.
+anyway: one request more on those questions, in exchange for a second
+look when the model scores every candidate low. A not-found from that
+request carries `retrieval_low_score` too, and any answer from it
+carries `read_below_min_score`.
 
 **Signs it needs changing.** `NOT_IN_DOCUMENT` with
 `retrieval_low_score` on questions the document answers, where the

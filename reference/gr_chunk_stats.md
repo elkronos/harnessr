@@ -1,6 +1,6 @@
 # Summary statistics for a chunk set
 
-Useful for comparing segmentation strategies before spending any API
+Use it to compare segmentation strategies before you spend any API
 budget.
 
 ## Usage
@@ -22,7 +22,7 @@ gr_chunk_stats(chunks)
 A one-row data frame: `method`, `n`, `total_tokens`, `min`, `median`,
 `mean`, `max`, `over_cap`. `method` reports any fallback that occurred.
 `total_tokens` exceeds the document's own token count when overlap is
-on; that difference is the duplication overlap buys you.
+on; the difference is the text overlap repeats.
 
 ## See also
 
@@ -47,7 +47,7 @@ Other segmentation functions:
 doc <- gr_ingest(gr_example())
 #> Using cached ingestion for this document + settings.
 
-# What overlap actually costs, before any model call.
+# The tokens overlap adds, before any model call.
 do.call(rbind, lapply(c(0, 30, 60), function(ov)
   gr_chunk_stats(gr_segment(doc, list(method = "sentence", max_tokens = 120,
                                       overlap_tokens = ov)))))

@@ -38,8 +38,8 @@ characters or more, each line of 8 characters or more of a value that
 spans lines, and the key shapes
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 lists are replaced with `<masked>` before anything is cut, so a cut
-never leaves part of a secret behind. When a step kept only the last 64
-KB of a stream, the digest drops that stream's first line, which the cut
+never leaves part of a secret behind. If a step kept only the last 64 KB
+of a stream, the digest drops that stream's first line, which the cut
 may have split. The values are read from the session's environment
 variables when the digest is made, so make it in the session that ran
 the step.

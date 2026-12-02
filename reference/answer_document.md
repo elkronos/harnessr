@@ -1,8 +1,8 @@
 # Answer a question about a document
 
-One recipe, one pipeline: ingest, segment, read. The answer and its full
-trace come from a single run, so the trace always explains the answer
-you got.
+Runs one recipe through ingest, segment and read. The answer and its
+full trace come from a single run, so the trace always explains the
+answer you got.
 
 ## Usage
 
@@ -64,14 +64,15 @@ trusting `$answer`.
 
 ## Choosing the recipe
 
-With `recipe = "auto"` the document is ingested first, and its length
-decides how it is read. `"fast"` sends the whole document in one
-request. It is used for a document of at most 50,000 tokens that also
-fills no more than half of the room one request leaves for the document,
-which is less on a model with a small context window. Anything longer is
-read with `"thorough"`: one request per chunk, then the requests that
-combine their answers. Both send every chunk, so the choice changes the
-number of requests and the cost, not how much of the document is read.
+With `recipe = "auto"`, `answer_document()` ingests the document first
+and picks the recipe from its length. `"fast"` sends the whole document
+in one request. It is used for a document of at most 50,000 tokens that
+also fills no more than half of the room one request leaves for the
+document, which is less on a model with a small context window. Anything
+longer is read with `"thorough"`: one request per chunk, then the
+requests that combine their answers. Both send every chunk, so the
+choice changes the number of requests and the cost, not how much of the
+document is read.
 
 The room is measured for the model that answers: the one passed as
 `model` in `...`, or else the client's. A model whose limits harnessr

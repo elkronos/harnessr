@@ -39,7 +39,7 @@ as_json(x, pretty = TRUE, ...)
 
 - criterion:
 
-  What is judged, one non-blank string.
+  The criterion the judge applies, one non-blank string.
 
 - levels:
 
@@ -133,8 +133,8 @@ normalised:
 - each example has all four fields, with `NA` or a missing `input`,
   `output` or `why` written as `""`.
 
-The rubric's prompt text comes from a person, and a shared rubric from
-someone else. Printing a rubric shows its criterion, anchors and
+A person writes a rubric's prompt text, and someone other than you wrote
+a shared rubric. Printing a rubric shows its criterion, anchors and
 examples in full, with control characters and the marks that reorder
 text written as visible escape codes, so a terminal cannot hide any of
 it. Print a rubric you were sent and read all three before you use it.

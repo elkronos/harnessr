@@ -6,9 +6,8 @@ end of a word where the text has whitespace. When the next unit is too
 long to be a word (a CJK run, base64, a data URI, minified JSON, a long
 URL: anything that alone would cost more than 16 tokens) the cut goes
 inside it at a character, so a long unbroken run fills the budget
-instead of being dropped whole; otherwise the cap would be
-unenforceable, or nearly all of it wasted, for exactly the inputs that
-most need it. Returns `""` for empty input and never returns `NA`.
+instead of being dropped whole. Returns `""` for empty input and never
+returns `NA`.
 
 ## Usage
 
@@ -33,8 +32,8 @@ hr_truncate_tokens(text, n, marker = " ...[truncated]")
 
 ## Value
 
-A single string. `""` when `n <= 0` or the input is blank. This is not
-treated as an error.
+A single string: `""` when `n <= 0` or the input is blank, with no
+error.
 
 ## See also
 

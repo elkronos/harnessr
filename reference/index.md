@@ -15,7 +15,10 @@ it. Clients for OpenAI-compatible endpoints, any provider ellmer
 supports, any function you write, and an offline stand-in for practice
 and tests. Signals a run records about its own work, and the schemas
 that check settings. See
-[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md).
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+and
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
+for trace files and the HTML report.
 
 - [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
   : Call a model
@@ -39,7 +42,7 @@ that check settings. See
 - [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md)
   : Summarise a trace
 - [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
-  : What a run actually cost
+  : The cost of a run, priced per step
 - [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
   : Save a trace to a file
 - [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
@@ -200,7 +203,7 @@ Keep runs, benchmarks and the records they are scored against in a
 directory of JSON files, list them as tables, and read them back to
 report on or replay. Copy a store into a database to query it with SQL.
 See
-[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md).
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md).
 
 - [`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md)
   [`print(`*`<hr_store>`*`)`](https://elkronos.github.io/harnessr/reference/hr_store.md)
@@ -268,7 +271,7 @@ with a reader.
 - [`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)
   : Check a module against a set of rules
 - [`hr_cost()`](https://elkronos.github.io/harnessr/reference/hr_cost.md)
-  : What one run of a module can cost
+  : The cost of one run of a module
 
 ### Benchmarks
 
@@ -278,7 +281,10 @@ one spending limit, and a file that keeps a benchmark with its traces.
 See
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
 and
-[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md).
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md),
+and
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
+for the benchmark file.
 
 - [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
   [`print(`*`<hr_bench>`*`)`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
@@ -328,8 +334,10 @@ before it scores, with its accuracy corrected by those labels. A rubric
 file with a SHA-256 lets people share what the judge grades, human
 scores are read into one checked table, with a consensus, rater
 agreement and judge labels built from it, and a review sample chooses
-the outputs people label. See
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md).
+the outputs people label. A registration fixes the bounds a judge must
+meet before anyone grades, and an admission decides whether its scores
+count as accuracy. See
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md).
 
 - [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md)
   [`print(`*`<hr_judgement>`*`)`](https://elkronos.github.io/harnessr/reference/hr_judge.md)
@@ -419,12 +427,12 @@ gate an action. Nothing gates by default. See
 - [`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md)
   : Calibrate a self-signal against graded items
 - [`hr_calibration_valid()`](https://elkronos.github.io/harnessr/reference/hr_calibration_valid.md)
-  : Is a calibration record valid for a run?
+  : Check a calibration record against a run
 - [`hr_gate_threshold()`](https://elkronos.github.io/harnessr/reference/hr_gate_threshold.md)
   : Choose a gate threshold by Learn-then-Test
 - [`hr_signal_policy()`](https://elkronos.github.io/harnessr/reference/hr_signal_policy.md)
   [`hr_apply_signal()`](https://elkronos.github.io/harnessr/reference/hr_signal_policy.md)
-  : What a signal may do, and what happens when it may not
+  : Set the action a signal may gate, and its fallback
 
 ### Statistics
 
@@ -436,7 +444,7 @@ model’s labels can stand in for people’s. See
 - [`hr_prop_ci()`](https://elkronos.github.io/harnessr/reference/hr_prop_ci.md)
   : Confidence intervals for binomial proportions
 - [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md)
-  : Agreement between raters, with every measure that should go with it
+  : Agreement between raters, with the measures kappa needs beside it
 - [`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md)
   : Design-weighted estimates from a probability sample
 - [`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md)
@@ -495,7 +503,7 @@ See
 - [`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md)
   : Run the cleaning pipeline over a character vector
 - [`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md)
-  : What is in a folder, before you read any of it
+  : Survey a folder before you read it
 - [`gr_flush_caches()`](https://elkronos.github.io/harnessr/reference/gr_flush_caches.md)
   : Clear the session's document and embedding caches
 
@@ -544,7 +552,7 @@ embedders that rank them, and the check on quoted evidence. See
 - [`gr_embedders()`](https://elkronos.github.io/harnessr/reference/gr_embedders.md)
   : List registered embedding backends
 - [`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md)
-  : Check that quoted evidence really is in the document
+  : Check that quoted evidence is in the document
 
 ### Many documents and literature reviews
 
@@ -580,7 +588,7 @@ stopping test for prioritised screening. See
 - [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
   : Measure the screener against a hand-screened sample
 - [`gr_screen_sample_size()`](https://elkronos.github.io/harnessr/reference/gr_screen_sample_size.md)
-  : How many records to judge by hand to show a recall target
+  : Size a hand-screened sample for a recall target
 - [`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
   [`print(`*`<gr_stop_test>`*`)`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
   : Hypergeometric stopping test for prioritised screening
@@ -603,7 +611,7 @@ stopping test for prioritised screening. See
 - [`gr_outline_pick()`](https://elkronos.github.io/harnessr/reference/gr_outline_pick.md)
   : Choose one of the outlines gr_outline() compared
 - [`gr_gaps()`](https://elkronos.github.io/harnessr/reference/gr_gaps.md)
-  : What a body of work does not cover
+  : Find what a body of work does not cover
 - [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
   : Write a review from an extraction table
 - [`gr_recheck()`](https://elkronos.github.io/harnessr/reference/gr_recheck.md)
@@ -618,7 +626,8 @@ stopping test for prioritised screening. See
 Document arms and steps for the core benchmarks and chains, question-
 answer references, label sheets, blind review sheets for a review
 sample, Label Studio exports, and the checks on what a reader keeps. See
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md)
 and
 [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md).
 

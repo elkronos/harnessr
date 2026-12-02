@@ -13,9 +13,10 @@ back in another time zone (see
 policy sent a request on the trace, is the policy's state at the end of
 the run, from which
 [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md)
-lists the raises of a trace read back. The file is everything
+lists the raises of a trace read back. The file holds everything
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
-needs, so this is how a run leaves the session it happened in.
+needs, so save a trace to take a run out of the session that recorded
+it.
 
 ## Usage
 
@@ -40,15 +41,15 @@ hr_trace_save(trace, path)
 
 ## Details
 
-The JSON goes to a temporary file in the same directory, which is then
-renamed to `path`, as
+`hr_trace_save()` writes the JSON to a temporary file in the same
+directory and then renames it to `path`, as
 [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
 writes its entries. An error or an interrupt during the write leaves any
 file already at `path` as it was and never leaves half a file there, and
 the temporary file is removed. A file already at `path` keeps its
 permissions, so a file you restricted to your own user stays that way.
-When `path` is a symbolic link, the file it points to gets the new
-content and the link stays.
+If `path` is a symbolic link, the file it points to gets the new content
+and the link stays.
 
 With `hr_options(mask_secrets = TRUE)` key-shaped strings in the file
 (an API key echoed in an error, a token in a prompt) are replaced with

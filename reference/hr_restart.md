@@ -77,14 +77,13 @@ line "Did not complete: turn K, a reply cut off at the output cap."
 The stored history never changes: `as.data.frame(conv)` lists every turn
 and
 [`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md)
-returns any of them. A later restart is built from the whole stored
-history again, not from the message before it. Each restart starts a new
-epoch and is recorded in the trace as a `"conversation.restart"` step
-with the turns it carried, cut and left out. In a conversation that
-keeps a ledger, the request after a restart does not repeat the ledger
-before the new turn; once the ledger changes, each request carries it
-there again, as it then stands, while the restart message keeps the
-ledger of its time until the next restart.
+returns any of them. Each later restart is built again from the whole
+stored history. Each restart starts a new epoch and is recorded in the
+trace as a `"conversation.restart"` step with the turns it carried, cut
+and left out. In a conversation that keeps a ledger, the request after a
+restart does not repeat the ledger before the new turn; once the ledger
+changes, each request carries it there again, as it then stands, while
+the restart message keeps the ledger of its time until the next restart.
 
 ## See also
 

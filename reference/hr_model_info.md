@@ -3,7 +3,8 @@
 Resolution order: user-registered exact id, built-in exact id, alias,
 family regex, then a conservative default. The returned list always
 carries `certain`, which is `FALSE` when the answer came from a regex or
-the default. Treat that as "verify before trusting for cost control".
+the default. Verify such an entry before you rely on it for cost
+control.
 
 ## Usage
 
@@ -24,9 +25,7 @@ A named list: `id`, `context_window`, `max_output`, `input_usd`,
 [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)),
 `reasoning`, `supports_temperature`, `kind`, `dimensions`, `as_of`,
 `certain`, and `source` (`"registered"`, `"builtin"`, `"alias"`,
-`"pattern:..."` or `"default"`). `certain` is `FALSE` when the answer
-came from a family regex or the fallback; verify before relying on it
-for cost control.
+`"pattern:..."` or `"default"`).
 
 ## Details
 

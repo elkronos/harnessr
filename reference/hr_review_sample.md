@@ -33,8 +33,8 @@ print(x, ...)
 
 - n:
 
-  How many units to draw: a whole number from 1 to the number of units
-  in the population.
+  The number of units to draw: a whole number from 1 to the number of
+  units in the population.
 
 - strata:
 
@@ -113,9 +113,9 @@ Every row has `inclusion_prob = NA`, and the sample carries
 and
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
 refuse an `NA` probability, so a triage sample cannot become an estimate
-through them. Nothing stops you from passing `NULL` or a constant of
-your own as the probabilities of those functions instead; the figure is
-then yours to defend.
+through them. You can still pass `NULL` or a constant of your own as the
+probabilities of those functions; the package then cannot check the
+figure.
 
 A unit is one run (`unit = "run"`, one row of the benchmark) or one item
 (`unit = "item"`): a drawn item brings every arm and run on it, and each
@@ -183,13 +183,14 @@ enough to bias the plain rates of
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
 naming rounding as the cause under proportional allocation. It ends with
 the admission route the design supports for a claim that a judge stands
-in for people. Admission is that claim checked against people, which
+in for people.
 [`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
-makes from a validation record; the print says which evidence the sample
-can hold. The ceiling route compares the judge's agreement with people
-(Cohen's kappa) with the kappa between one fixed pair of people on the
-double-labelled units, and needs at least 30 of them; under 50 the kappa
-interval is about plus or minus 0.2. The alternative annotator test
+checks that claim against a validation record; the print says which
+route the sample's design supports. The ceiling route compares the
+judge's agreement with people (Cohen's kappa) with the kappa between one
+fixed pair of people on the double-labelled units, and needs at least 30
+of them; under 50 the kappa interval is about plus or minus 0.2. The
+alternative annotator test
 ([`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md))
 needs 3 or more annotators with 30 or more items each. A triage sample
 prints that it is not for estimates.

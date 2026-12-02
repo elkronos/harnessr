@@ -33,15 +33,18 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><hr class="dropdown-divider"></li>
+<li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -54,8 +57,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -106,8 +107,8 @@ cache apply to them as to any call (<code><a href="../articles/core.html">vignet
 <code><a href="../articles/runs.html">vignette("runs")</a></code>).</p>
 <p><code><a href="../reference/hr_chain.html">hr_chain()</a></code> passes each step’s output to the next step. A
 step’s settings come from its schema and reach it as
-<code>ctx$step_params</code>. No step that is not held may follow a held
-command step:</p>
+<code>ctx$step_params</code>. Only held steps may follow a held command
+step:</p>
 <p><img src="../reference/figures/composition.svg" class="r-plt" alt="hr_chain() runs ingest (document in, doc out), segment (doc in, chunks out), retrieve (chunks in, chunks out) and read (chunks in, answer out), each step handing its output to the next. Settings declared with hr_param() and hr_schema() pass through hr_step() and hr_validate() to ctx$step_params; hr_settings() lists them by path, hr_set() changes them and hr_sweep() makes one arm per row. A draft, check and revise chain runs draft, visible check, revise and held check, and the held command step comes last." width="100%"></p>
 <p>Everything here runs offline on a stand-in model.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
@@ -206,7 +207,7 @@ to the next (“Repeated draws” in <code><a href="../articles/runs.html">vigne
 <span><span class="co">#&gt; 2 checked   2 revenue  pass</span></span>
 <span><span class="co">#&gt; 3 checked   3 revenue  pass</span></span></code></pre></div>
 <div class="section level3">
-<h3 id="what-a-chain-checks-when-it-is-built">What a chain checks when it is built<a class="anchor" aria-label="anchor" href="#what-a-chain-checks-when-it-is-built"></a>
+<h3 id="what-a-chain-checks-when-it-is-built">Checks when a chain is built<a class="anchor" aria-label="anchor" href="#what-a-chain-checks-when-it-is-built"></a>
 </h3>
 <p><code><a href="../reference/hr_chain.html">hr_chain()</a></code> warns with class <code>hr_chain_gap</code>
 when a step takes chunks and no step before it returns them. Without the
@@ -229,7 +230,7 @@ follow.</p>
 settings are named <code>"step.setting"</code>.</p>
 </div>
 <div class="section level3">
-<h3 id="when-two-chains-are-the-same">When two chains are the same<a class="anchor" aria-label="anchor" href="#when-two-chains-are-the-same"></a>
+<h3 id="when-two-chains-are-the-same">Chains with the same configuration<a class="anchor" aria-label="anchor" href="#when-two-chains-are-the-same"></a>
 </h3>
 <p>A chain’s configuration is a hash of its steps’ code, the values that
 code reads, and their resolved settings. Two chains with the same
@@ -382,9 +383,9 @@ the step again and replace it with <code><a href="../reference/hr_chain.html">hr
 <p><code><a href="../reference/hr_sweep.html">hr_sweep()</a></code> takes a chain and a grid whose columns are
 paths, and builds one chain per row with <code><a href="../reference/hr_set.html">hr_set()</a></code>. Each arm
 records its settings, so you can group the benchmark by its
-<code>param.retrieve.top_k</code> column. When a row builds the
-configuration of an earlier row, <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code> drops it with a
-message of class <code>hr_sweep_collapsed</code>.</p>
+<code>param.retrieve.top_k</code> column. <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code> drops
+a row that builds the configuration of an earlier row, with a message of
+class <code>hr_sweep_collapsed</code>.</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="va">nojudge</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>retrieve.top_k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">8</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">arms</span><span class="op">)</span></span>
@@ -494,8 +495,8 @@ instructions reach it:</p>
 every byte of its scripts. The hash is part of the step’s fingerprint,
 so the two chains have different configurations. The chain records the
 skill as the setting <code>answer.skill</code>, and a benchmark shows it
-as <code>param.answer.skill</code>. When the skill has a version, the
-step takes that version.</p>
+as <code>param.answer.skill</code>. A skill with a version gives the
+step that version.</p>
 <p>To test whether a skill does what it says, compare the chain with and
 without it on the same questions, using a scorer that checks the skill’s
 rule. The scorer here checks that the answer names the currency:</p>
@@ -643,8 +644,8 @@ draft. The chain passes on every run:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">work</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p>The two arms are not matched in cost. The chain sends a second
 request whenever the first draft fails, and no arm spends that request
-on a fresh draft instead, so the table cannot say whether revising beats
-drawing again. The example shows how to wire a chain arm beside a
+on a fresh draft instead, so the table does not show whether revising
+beats drawing again. The example shows how to wire a chain arm beside a
 first-draft arm. A fair test also needs an arm that spends the extra
 request on a fresh draft.</p>
 <p>For a testthat file, give the check <code>parse = "testthat"</code>.
@@ -670,7 +671,7 @@ one run to the next.</p>
 <p>The draft runs inside the program that reports its result, so it can
 make a check read <code>"passed"</code> (“A check the code under test
 can forge” in <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> shows how). Two guards
-need no change to harnessr. Neither closes the gap.</p>
+need no change to harnessr, and neither closes the gap.</p>
 <p>A static pre-check step reads the draft before any check runs and
 lists the calls that could end the program early or rewrite what it
 prints:</p>
@@ -844,8 +845,11 @@ held check last.</p>
 <code><a href="../articles/compare.html">vignette("compare")</a></code>: comparing arms, sweeping a setting
 over its values, and reading the report.</li>
 <li>
-<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>: references, scorers, judges and
+<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>: references, scorers and
 signals.</li>
+<li>
+<code><a href="../articles/judges.html">vignette("judges")</a></code>: a model judge as a scorer, and the
+people who check it.</li>
 <li>
 <code><a href="../articles/core.html">vignette("core")</a></code>: the calls a step makes, and the trace
 that records them.</li>

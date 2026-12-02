@@ -1,10 +1,11 @@
 # Assign reference items to splits by cluster
 
-Puts every item of a cluster (a document, usually) in the same split, so
-that no document has items on both sides of a tuning and a scoring
-split. The assignment is worked out from the seed and the cluster ids
-alone: the order of the rows, the session's random state and the other
-clusters in the set do not change it (with `method = "stable"`).
+`hr_assign_splits()` puts every item of a cluster (usually a document)
+in the same split, so that no document has items on both sides of a
+tuning and a scoring split. It works out the assignment from the seed
+and the cluster ids alone: the order of the rows, the session's random
+state and the other clusters in the set do not change it (with
+`method = "stable"`).
 
 ## Usage
 
@@ -92,7 +93,7 @@ It has a [`print()`](https://rdrr.io/r/base/print.html) method.
   [`hr_gate_threshold()`](https://elkronos.github.io/harnessr/reference/hr_gate_threshold.md)),
   kept apart from both tuning and testing.
 
-- `test` is what reported comparisons are scored on.
+- `test` holds the items that reported comparisons are scored on.
 
 - `final` is an optional held-back set, run once per release.
 
@@ -119,8 +120,8 @@ an integer (`as.character(100000)` would give `"1e+05"`).
   its share of the clusters, rounded by largest remainders (Hamilton's
   method), in the order `props` is given. The number of clusters per
   split is then as close to `props` as whole clusters allow, but a
-  cluster added later can shift others across a boundary, so the
-  assignment should be drawn once and stored.
+  cluster added later can shift others across a boundary, so draw the
+  assignment once and store it.
 
 Shares are shares of clusters. Item counts follow from cluster sizes and
 are reported beside them.

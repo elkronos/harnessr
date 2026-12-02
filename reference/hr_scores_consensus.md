@@ -4,7 +4,7 @@
 [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md)
 table into one value per item. An item one rater scored takes that
 score, and an item whose raters agree takes the value they gave, under
-every rule. Where raters disagree:
+every rule. On a disagreement, each rule gives:
 
 ## Usage
 
@@ -29,7 +29,7 @@ print(x, n = 6L, ...)
 
 - rule:
 
-  How a disagreement is settled: `"majority"`, `"unanimous"` or
+  The rule that settles a disagreement: `"majority"`, `"unanimous"` or
   `"adjudicated"`.
 
 - adjudication:
@@ -78,14 +78,14 @@ disagreed and the rule left `value` `NA`). Attributes: `rule`,
   value on an item they agreed on.
 
 An item left `NA` has `conflict = TRUE`, and the `conflicts` attribute
-counts such items. Nothing is refused for being unsettled: settle them
-in `adjudication`, or leave them out of what you build from the result.
+counts such items. An unsettled item is not an error: settle them in
+`adjudication`, or leave them out of what you build from the result.
 
 The document layer's
 [`gr_reference_consensus()`](https://elkronos.github.io/harnessr/reference/gr_reference_consensus.md)
-settles screening decisions differently on purpose. It knows the two
-levels `"include"` and `"exclude"`, settles a tie as `"include"` so that
-a reference never drops a record half its reviewers kept, and stops on a
+settles screening decisions differently. It knows the two levels
+`"include"` and `"exclude"`, settles a tie as `"include"` so that a
+reference never drops a record half its reviewers kept, and stops on a
 disagreement no adjudicator settled. Scores here can be on any scale,
 and no level of an arbitrary scale is a safe answer to a tie, so a tie
 stays `NA` and is counted.

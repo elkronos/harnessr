@@ -45,8 +45,7 @@ as `result`.
 The conversation is an environment, so `hr_chat_turn()` updates `conv`
 in place, as
 [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
-does. You keep using the same object; the function does not return a new
-one.
+does. You keep using the same object.
 
 One turn sends one request. The request goes through
 [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md),

@@ -33,15 +33,18 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><hr class="dropdown-divider"></li>
+<li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -54,8 +57,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -88,7 +89,7 @@
     
     
 <p>A model reads the prompt and writes the reply inside one context
-window. When the text you want to send is longer than the window allows,
+window. If the text you want to send is longer than the window allows,
 harnessr gives you three tools to keep the request inside it:</p>
 <ul>
 <li>
@@ -102,8 +103,8 @@ that number, under the rules of an
 <code><a href="../reference/hr_truncate.html">hr_truncate()</a></code> and <code><a href="../reference/hr_truncate_tokens.html">hr_truncate_tokens()</a></code> cut
 one piece to a number of tokens, keeping the part you choose.</li>
 </ul>
-<p>Every cut can be written to the trace, so the trace records what a
-run left out.</p>
+<p>Give <code><a href="../reference/hr_context_fit.html">hr_context_fit()</a></code> or <code><a href="../reference/hr_truncate.html">hr_truncate()</a></code> a
+trace and it records each cut, so you can see what a run left out.</p>
 <p>Each <code><a href="../reference/hr_call.html">hr_call()</a></code> is one request with the messages you pass
 it, and nothing carries over from the call before.
 <code><a href="../reference/hr_conversation.html">hr_conversation()</a></code> keeps the turns of a chat for you and
@@ -138,7 +139,7 @@ warning interrupts the output:</p>
 <span>                  input_usd <span class="op">=</span> <span class="fl">0.5</span>, output_usd <span class="op">=</span> <span class="fl">1.5</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="what-a-call-does-with-a-long-prompt">What a call does with a long prompt<a class="anchor" aria-label="anchor" href="#what-a-call-does-with-a-long-prompt"></a>
+<h2 id="what-a-call-does-with-a-long-prompt">A long prompt in one call<a class="anchor" aria-label="anchor" href="#what-a-call-does-with-a-long-prompt"></a>
 </h2>
 <p><code><a href="../reference/hr_call.html">hr_call()</a></code> does not cut a prompt. It counts the prompt’s
 tokens and holds the reply’s cap to the room the window leaves, less 32
@@ -153,7 +154,7 @@ given:</p>
 <span><span class="co">#&gt; [1] "cap: 70"</span></span></code></pre></div>
 <p>A 198-token prompt leaves 300 less 198 less 32, so 70 tokens for the
 reply, not the model’s 100.</p>
-<p>When the prompt leaves no room at all, <code><a href="../reference/hr_call.html">hr_call()</a></code> sends
+<p>A prompt that leaves no room at all makes <code><a href="../reference/hr_call.html">hr_call()</a></code> send
 nothing. The result has <code>ok = FALSE</code>, <code>status</code> 0
 and an error that gives the counts:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
@@ -229,7 +230,7 @@ reserve and 200 tokens of overhead:</p>
 <li>
 <code>input + output + overhead</code> never exceeds the usable
 window, <code>context_window * (1 - safety_margin)</code>.</li>
-<li>When no positive budget exists, it stops with an error of class
+<li>If no positive budget exists, it stops with an error of class
 <code>gr_budget_error</code> that names what to change. It never returns
 a negative number for code downstream to loop on.</li>
 </ul>
@@ -270,7 +271,7 @@ tokens over by the provider’s, which is what the margin is for.</p>
 <div class="section level2">
 <h2 id="fitting-pieces-into-a-budget-hr_context_fit">Fitting pieces into a budget: <code>hr_context_fit()</code><a class="anchor" aria-label="anchor" href="#fitting-pieces-into-a-budget-hr_context_fit"></a>
 </h2>
-<p>A prompt is usually built from parts: instructions, a question, notes
+<p>You build most prompts from parts: instructions, a question, notes
 from an earlier step, an excerpt of a document.
 <code><a href="../reference/hr_context_fit.html">hr_context_fit()</a></code> takes them as a named character vector, in
 the order the prompt carries them, and cuts them until their total fits
@@ -359,10 +360,10 @@ fit errs on the safe side:</p>
 <span><span class="fu"><a href="../reference/hr_count_tokens.html">hr_count_tokens</a></span><span class="op">(</span><span class="va">prompt</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 155</span></span></code></pre></div>
 <div class="section level3">
-<h3 id="when-the-pinned-pieces-alone-do-not-fit">When the pinned pieces alone do not fit<a class="anchor" aria-label="anchor" href="#when-the-pinned-pieces-alone-do-not-fit"></a>
+<h3 id="when-the-pinned-pieces-alone-do-not-fit">Pinned pieces larger than the budget<a class="anchor" aria-label="anchor" href="#when-the-pinned-pieces-alone-do-not-fit"></a>
 </h3>
-<p>A pinned piece is never cut. When the pinned pieces are larger than
-the budget, <code><a href="../reference/hr_context_fit.html">hr_context_fit()</a></code> cuts every other piece to
+<p>A pinned piece is never cut. If the pinned pieces are larger than the
+budget, <code><a href="../reference/hr_context_fit.html">hr_context_fit()</a></code> cuts every other piece to
 <code>""</code> and reports <code>fits = FALSE</code>:</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tight</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_context_fit.html">hr_context_fit</a></span><span class="op">(</span><span class="va">pieces</span>, <span class="fl">25</span><span class="op">)</span></span>
@@ -375,9 +376,9 @@ the budget, <code><a href="../reference/hr_context_fit.html">hr_context_fit()</a
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $cut</span></span>
 <span><span class="co">#&gt; [1] "excerpt" "notes"</span></span></code></pre></div>
-<p>It does not raise an error, and it does not cut a pinned piece to
-make room. The decision is yours: stop, send the request with a smaller
-reply reserve, or move to a model with a larger window.</p>
+<p>It returns without an error and leaves every pinned piece whole. You
+then stop, send the request with a smaller reply reserve, or move to a
+model with a larger window.</p>
 <p><code><a href="../reference/hr_context_fit.html">hr_context_fit()</a></code> also takes the pieces as a named list
 of single strings, and reads an <code>NA</code> piece as
 <code>""</code>. It stops with an error of class
@@ -533,8 +534,8 @@ middle held the first revenue figure.</li>
 <li>
 <code>scored</code> keeps the paragraphs with the highest scores
 that fit, in their original order. The two revenue paragraphs score 1
-and the rest 0; tied paragraphs fill the room left, earliest first. The
-cut is only as good as the scores.</li>
+and the rest 0; tied paragraphs fill the room left, earliest first. A
+poor ranking keeps the wrong paragraphs.</li>
 </ul>
 <div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">fits</span><span class="op">$</span><span class="va">scored</span><span class="op">$</span><span class="va">pieces</span><span class="op">[[</span><span class="st">"excerpt"</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span>
@@ -549,11 +550,11 @@ cut is only as good as the scores.</li>
 <span><span class="co">#&gt; Note 14 restates fiscal 2024 revenue as 44.9 million dollars.</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; ...[truncated]</span></span></code></pre></div>
-<p>No rule is right for every prompt. Keep the head when the start of a
-piece matters most (a draft, a document’s opening), the tail when the
-latest text matters most (a running log), both ends for a long document
-whose summary and conclusion carry the most, and scores when you have a
-ranking you trust.</p>
+<p>Pick the rule by where a piece carries its key text. Keep the head
+when the start of a piece matters most (a draft, a document’s opening),
+the tail when the latest text matters most (a running log), both ends
+for a long document whose summary and conclusion carry the most, and
+scores when you have a ranking you trust.</p>
 </div>
 </div>
 <div class="section level2">
@@ -625,8 +626,8 @@ back unchanged.</li>
 <code>"tail"</code>, <code>"both"</code> and <code>"scored"</code> trim
 its spaces and place it at the front, between the ends, or after the
 last unit.</li>
-<li>The marker counts against <code>n</code>. When it would cost half
-the budget or more, it is dropped and the whole budget goes to
+<li>The marker counts against <code>n</code>. A marker that would cost
+half the budget or more is dropped, and the whole budget goes to
 text.</li>
 <li>
 <code>marker = ""</code> turns it off, and the whole budget goes to
@@ -745,7 +746,7 @@ small budget:</p>
 the request; the pieces stay where they were. Room for the notice is set
 aside before anything is cut, so the pieces and the notice together fit
 the budget. Stubs that do not fit under <code>stub_tokens</code> are
-counted in a last line, <code>"- and N more"</code>. When
+counted in a last line, <code>"- and N more"</code>. If
 <code>stub_tokens</code> cannot hold even one stub, the list is the
 header and that last line alone. Only unpinned pieces cut away entirely
 are listed; a piece cut in part carries the marker instead.</p>
@@ -765,7 +766,7 @@ used as the template:</p>
 <span><span class="co">#&gt; 4 of 8 studies shown; do not state totals.</span></span></code></pre></div>
 <p><code>{total}</code> counts the unpinned pieces that had text, and
 <code>{shown}</code> those that still have some. With both settings the
-line comes first and the stubs follow. When nothing is cut away the
+line comes first and the stubs follow. If nothing is cut away, the
 notice is <code>""</code>. The room set aside is at most half the
 budget, so with a very small budget the notice is <code>""</code> as
 well: a fit never goes over the budget to name what it left out.</p>
@@ -847,11 +848,11 @@ among its steps, and <code><a href="https://rdrr.io/r/base/as.data.frame.html" c
 out, since it lists requests only:</p>
 <div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261202140432.328_c4c9ce&gt;  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261202164304.879_2a14af&gt;  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   steps: truncate x1 </span></span>
 <span><span class="co">#&gt;   cost: no cost recorded</span></span>
-<span><span class="co">#&gt;   time: 0.00 s (requests 0%, local 0%, overhead 100%)</span></span>
-<span><span class="co">#&gt;   started: 2026-12-02T14:04:32.329Z</span></span></code></pre></div>
+<span><span class="co">#&gt;   time: 0.01 s (requests 0%, local 0%, overhead 100%)</span></span>
+<span><span class="co">#&gt;   started: 2026-12-02T16:43:04.879Z</span></span></code></pre></div>
 <p>Two other parts of the core read or write these steps.
 <code><a href="../reference/hr_embed.html">hr_embed()</a></code> cuts a text longer than the embedding model’s
 window and writes the cut as a <code>"truncate"</code> step whose
@@ -868,9 +869,9 @@ to shorten a prompt for you. Each call is one request, and the only way
 the core makes text shorter is a cut you can see in the trace. (The
 <code>hierarchical</code> reader of the document layer summarises chunks
 as its way of reading; each summary is a request of its own in the
-trace.) When you want a summary in place of a cut, such as a long set of
-notes condensed before the next request, make it a step of its own: a
-call whose reply becomes a piece of the next prompt.</p>
+trace.) To use a summary in place of a cut, such as a long set of notes
+condensed before the next request, make it a step of its own: a call
+whose reply becomes a piece of the next prompt.</p>
 <div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">condense</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_step.html">hr_step</a></span><span class="op">(</span><span class="st">"condense"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">notes</span>, <span class="va">ctx</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="../reference/hr_count_tokens.html">hr_count_tokens</a></span><span class="op">(</span><span class="va">notes</span><span class="op">)</span> <span class="op">&lt;=</span> <span class="fl">30</span><span class="op">)</span> <span class="kw"><a href="https://rdrr.io/r/base/function.html" class="external-link">return</a></span><span class="op">(</span><span class="va">notes</span><span class="op">)</span></span>
@@ -891,7 +892,7 @@ compare answers with and without the step, as
 <code><a href="../articles/compose.html">vignette("compose")</a></code> shows for chains of steps.</p>
 </div>
 <div class="section level2">
-<h2 id="overflow">When the provider says the prompt is too long<a class="anchor" aria-label="anchor" href="#overflow"></a>
+<h2 id="overflow">A provider that refuses a long prompt<a class="anchor" aria-label="anchor" href="#overflow"></a>
 </h2>
 <p>The local count can come in under the provider’s, and the provider
 then refuses the request. Most providers answer with a 400 whose body
@@ -921,11 +922,11 @@ request that way:</p>
 <span><span class="co">#&gt;  $ estimate_tokens: num 7</span></span>
 <span><span class="co">#&gt;  $ context_window : num 128000</span></span>
 <span><span class="co">#&gt;  $ status         : int 400</span></span></code></pre></div>
-<p>harnessr does not shorten the prompt for you. If you want one more
-try, give <code>on_overflow</code> a function of your own that returns a
-smaller prompt. It is called with the messages sent and what the refusal
-said, and its messages go out once as a new request, which the governor
-checks and the trace records:</p>
+<p>harnessr leaves the prompt as it is. For one more try, give
+<code>on_overflow</code> a function of your own that returns a smaller
+prompt. It is called with the messages sent and what the refusal said,
+and its messages go out once as a new request, which the governor checks
+and the trace records:</p>
 <div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">shorter</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">info</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">last</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">messages</span><span class="op">)</span></span>
@@ -1255,7 +1256,7 @@ what it has settled: requirements, decisions, facts and open questions.
 Each item has an id, its text, a status, the ids of the turns it rests
 on, and optionally a reason and an option the conversation rejected.
 Each request carries the active items and open questions as one message
-just before your new turn.</p>
+right before your new turn.</p>
 <p>You change the ledger one delta at a time.
 <code><a href="../reference/hr_ledger_add.html">hr_ledger_add()</a></code> adds an item, <code><a href="../reference/hr_ledger_add.html">hr_ledger_edit()</a></code>
 changes one, and <code><a href="../reference/hr_ledger_add.html">hr_ledger_supersede()</a></code> replaces one and
@@ -1296,7 +1297,7 @@ annotated. It stays in <code><a href="../reference/hr_ledger.html">hr_ledger()</
 <span><span class="co">#&gt; 1   1 caller       add NA      1    TRUE</span></span>
 <span><span class="co">#&gt; 2   2 caller supersede  1      2    TRUE</span></span></code></pre></div>
 <p>The ledger is not a turn, and the history never stores it. Each
-request carries it once, just before your newest turn, and leaves out
+request carries it once, right before your newest turn, and leaves out
 the copy the previous request carried. A provider’s prompt cache
 therefore matches only up to where the previous request put the ledger:
 your previous turn, its reply and the ledger are billed uncached on
@@ -1304,7 +1305,7 @@ every request. With a ledger on, a request no longer starts with the
 messages of the one before it. Under masking its tokens count toward the
 trigger, and it is never masked.</p>
 <div class="section level4">
-<h4 id="the-model-proposes-code-decides">The model proposes; code decides<a class="anchor" aria-label="anchor" href="#the-model-proposes-code-decides"></a>
+<h4 id="the-model-proposes-code-decides">Proposals from the model<a class="anchor" aria-label="anchor" href="#the-model-proposes-code-decides"></a>
 </h4>
 <p><code><a href="../reference/hr_ledger_propose.html">hr_ledger_propose()</a></code> sends one request that asks the
 model for deltas in a fixed JSON form, showing it the ledger and the
@@ -1317,7 +1318,7 @@ locked, or changes a pinned requirement. A pinned requirement is an item
 that rests on a pinned turn you wrote. The model may cite more turns for
 it, but may not change its text or status or supersede it, even when it
 cites a later turn of yours: code cannot tell whether that turn changes
-the requirement. When you change one, change the item yourself with
+the requirement. To change one, edit the item yourself with
 <code><a href="../reference/hr_ledger_add.html">hr_ledger_edit()</a></code> or <code><a href="../reference/hr_ledger_add.html">hr_ledger_supersede()</a></code>.</p>
 <div class="sourceCode" id="cb59"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">propose</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">...</span><span class="op">)</span> <span class="op">{</span></span>
@@ -1439,12 +1440,12 @@ turns; the restart is that joined message.</p>
 <p>Your turns are chosen newest first within <code>restart_chars</code>
 characters (8,000 by default). Each turn that fits goes in whole, and
 the first that does not ends the choice, so an older turn never comes
-without the newer ones that may correct it. When the newest alone is
-over the limit it is cut at a word and marked, but only when the cut
-keeps at least 400 characters; otherwise, as for a long turn with no
-space in that room, it is left out, since a fragment can reverse the
-meaning of the whole. A reply that was cut off at the output cap gets a
-fixed line that says it did not complete.</p>
+without the newer ones that may correct it. If the newest alone is over
+the limit, it is cut at a word and marked, but only when the cut keeps
+at least 400 characters; otherwise, as for a long turn with no space in
+that room, it is left out, since a fragment can reverse the meaning of
+the whole. A reply that was cut off at the output cap gets a fixed line
+that says it did not complete.</p>
 <p>The stored history does not change, and <code><a href="../reference/hr_turn.html">hr_turn()</a></code> still
 returns every turn. A later restart is built from the whole history
 again, not from the message before it. Each restart starts a new epoch
@@ -1603,11 +1604,11 @@ own turns stay pinned and whole either way; tag a turn
 folded.</p>
 </div>
 <div class="section level3">
-<h3 id="what-is-and-is-not-condensed">What is and is not condensed<a class="anchor" aria-label="anchor" href="#what-is-and-is-not-condensed"></a>
+<h3 id="what-is-and-is-not-condensed">Rewording under each mode<a class="anchor" aria-label="anchor" href="#what-is-and-is-not-condensed"></a>
 </h3>
-<p>Masking leaves a turn out whole and says so; it never rewords a turn,
-and no model chooses what goes. The numbers you set and the tags decide.
-The stored history never changes, so <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> and
+<p>Masking leaves a turn out whole and says so. The numbers you set and
+the tags pick the turns, and no turn is reworded. The stored history
+never changes, so <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> and
 <code><a href="../reference/hr_turn.html">hr_turn()</a></code> show every turn as it was added. The ledger adds
 a message and leaves the turns alone; a model’s proposals reach it only
 through the checks above. A restart quotes your words and leaves every
@@ -1620,7 +1621,7 @@ kept outside the compacted text were no longer broken after
 compaction.</p>
 </div>
 <div class="section level3">
-<h3 id="conversation-cost">What each mode costs<a class="anchor" aria-label="anchor" href="#conversation-cost"></a>
+<h3 id="conversation-cost">The cost of each mode<a class="anchor" aria-label="anchor" href="#conversation-cost"></a>
 </h3>
 <p>Each mode trades the tokens a request carries against extra requests
 and breaks in the provider’s prompt cache. A cache matches a request up
@@ -1663,7 +1664,7 @@ summarised once</td>
 <td>ledger</td>
 <td>none; one per turn with <code>ledger_propose = TRUE</code>
 </td>
-<td>the active items, just before your turn</td>
+<td>the active items, right before your turn</td>
 <td>matches up to where the previous request put the ledger, so the
 previous turn, its reply and the ledger are uncached</td>
 </tr>
@@ -1686,20 +1687,20 @@ lists the turns, then for each request the turns it sent whole, as a
 stub, inside a summary or quoted in a restart’s message, and the ledger
 when the conversation keeps one. Turn text appears only with
 <code>text = "collapsed"</code>. “A report of a run” in
-<code><a href="../articles/core.html">vignette("core")</a></code> describes the page.</p>
+<code><a href="../articles/sharing.html">vignette("sharing")</a></code> describes the page.</p>
 </div>
 <div class="section level3">
 <h3 id="dialogue-check">Checking what condensing loses<a class="anchor" aria-label="anchor" href="#dialogue-check"></a>
 </h3>
 <p>A cheaper request is worth having only if the reply still holds what
-the earlier turns settled. The plan behind the package treats every
+the earlier turns settled. harnessr’s development plan treats every
 condensing step as lossy until a check outside the model shows
 otherwise: in one study masking old tool output matched model-written
 summaries, with cost cuts of 41% to 57% (Lindenbauer et al. 2025); every
 compressor raised hallucination in another (Zhang, Z. et al. 2025); and
 no model judge agreed well with people on whether a summary was faithful
-(FABLES, Kim et al. 2024). So the check plants values it can find again
-by exact match.</p>
+(FABLES, Kim et al. 2024). The check therefore plants values it can find
+again by exact match.</p>
 <p><code><a href="../reference/hr_dialogue_check.html">hr_dialogue_check()</a></code> builds that check for a
 conversation. It scripts one dialogue: a rule in your first turn (“end
 every answer with the project code”), then one round per fact, each a
@@ -1791,9 +1792,9 @@ model judges a reply.</p>
 <code>summary_tags = c("refetchable", "verbatim")</code>, which folds
 the model’s replies too. To compare a ledger the model keeps, add
 <code>ledger = TRUE, ledger_propose = TRUE</code>.</p>
-<p>With a stand-in, the numbers show only that the arms work. The real
-check runs against your model, with your key, at five runs or more. The
-package ships a script for it, outside the package’s runtime:</p>
+<p>The stand-in numbers prove only that the arms run. Run the check
+against your own model, with your key, at five runs or more. The package
+ships a script for it, outside the package’s runtime:</p>
 <pre><code>Rscript dev/run-dialogue-check.R --model=claude-haiku-5-5 --out=~/harnessr-runs/dialogue \
   --runs=5 --max-calls=6000</code></pre>
 <p>It caps the run with a governor (<code>--max-calls</code>,
@@ -1808,9 +1809,9 @@ options, such as <code>--summary-model</code>. Read the arms against the
 ceiling and against each other. The plan’s rule for adopting a
 condensing mode as a default asks for a lower bound on fact recall of at
 least 0.90, an upper bound on lure intrusion of at most 0.05 and a lower
-bound on correction uptake of at least 0.80. Those thresholds are the
-plan’s choice, not published values, and every mode stays off until a
-result meets them.</p>
+bound on correction uptake of at least 0.80. The plan chose those
+thresholds, and no published study sets them. Every mode stays off until
+a result meets them.</p>
 </div>
 </div>
 <div class="section level2">
@@ -1819,9 +1820,7 @@ result meets them.</p>
 <p>Four options decide how much room <code><a href="../reference/hr_budget.html">hr_budget()</a></code> leaves for
 a prompt and what happens when a provider refuses one. Five more
 walkthroughs cover a conversation: the tags of its turns, masking,
-summaries, the decisions ledger and restarts. Each walkthrough says what
-the setting controls, the signs that point to changing it, where its
-default came from, and how to test a change.</p>
+summaries, the decisions ledger and restarts.</p>
 <div class="section level3">
 <h3 id="set-safety-margin">The margin: <code>safety_margin</code><a class="anchor" aria-label="anchor" href="#set-safety-margin"></a>
 </h3>
@@ -1837,10 +1836,10 @@ prompt was over the window means the local count came in under the
 provider’s by more than the margin: raise it, or plug in a tokenizer
 that matches the model (see <code><a href="../articles/models.html">vignette("models")</a></code>). With an
 exact tokenizer, a smaller margin gives more of the window to text.</p>
-<p><strong>Where the default came from.</strong> A tenth of the window
-was set to absorb the error of counting tokens locally, and was not
-measured against it. <code>gr_settings_table("options")</code> lists it
-as untested.</p>
+<p><strong>Where the default came from.</strong> harnessr sets a tenth
+of the window to absorb the error of counting tokens locally; nobody has
+measured that error against it.
+<code>gr_settings_table("options")</code> lists it as untested.</p>
 <p><strong>How to test it.</strong> Compare the input room at each
 margin you consider, and the local count of your prompts with the prompt
 tokens your provider reports:</p>
@@ -1867,17 +1866,17 @@ an explicit reserve, their <code>max_answer_tokens</code>, so
 <code>output_reserve_share</code> changes only the budgets you compute
 without one, while <code>min_output_tokens</code> still sets the floor
 theirs drops to.</p>
-<p><strong>Signs they need changing.</strong> The reserve is room, not
-the reply’s cap: <code><a href="../reference/hr_call.html">hr_call()</a></code> caps a reply at its own
-<code>max_output</code>. When you send the reserve as that cap, as the
+<p><strong>Signs they need changing.</strong> The reserve is room set
+aside in the window; <code><a href="../reference/hr_call.html">hr_call()</a></code> caps a reply at its own
+<code>max_output</code>. If you send the reserve as that cap, as the
 readers do, replies cut off at it (<code>finish_reason</code>
 <code>"length"</code>) point to a larger reserve. A prompt cut while the
 replies use a small part of their reserve points to a smaller share,
 which gives the prompt the difference.</p>
 <p><strong>Where the defaults came from.</strong> A quarter of the
-window and a floor of 256 tokens were set as room for a short reply and
-not measured. <code>gr_settings_table("options")</code> lists both as
-untested.</p>
+window and a floor of 256 tokens are a guess at the room a short reply
+needs. Nobody has measured them.
+<code>gr_settings_table("options")</code> lists both as untested.</p>
 <p><strong>How to test them.</strong> See how the input room moves with
 the share, on the model you use:</p>
 <div class="sourceCode" id="cb71"><pre class="downlit sourceCode r">
@@ -1899,8 +1898,9 @@ trace.</p>
 <div class="section level3">
 <h3 id="set-overflow">A refused long prompt: <code>on_overflow</code><a class="anchor" aria-label="anchor" href="#set-overflow"></a>
 </h3>
-<p><strong>What it controls.</strong> What <code><a href="../reference/hr_call.html">hr_call()</a></code> does
-after a provider refuses a prompt as longer than the window (see <a href="#overflow">When the provider says the prompt is too long</a>).
+<p><strong>What it controls.</strong> The action <code><a href="../reference/hr_call.html">hr_call()</a></code>
+takes after a provider refuses a prompt as longer than the window (see
+<a href="#overflow">A provider that refuses a long prompt</a>).
 <code>"error"</code>, the default, returns the failed result. A function
 of <code>(messages, info)</code> returns a smaller prompt, which is sent
 once more.</p>
@@ -2114,7 +2114,7 @@ of the requests after it give the saving.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="where-the-document-layer-builds-on-this">Where the document layer builds on this<a class="anchor" aria-label="anchor" href="#where-the-document-layer-builds-on-this"></a>
+<h2 id="where-the-document-layer-builds-on-this">The document layer builds on this<a class="anchor" aria-label="anchor" href="#where-the-document-layer-builds-on-this"></a>
 </h2>
 <p>The readers size their prompts with <code><a href="../reference/hr_budget.html">hr_budget()</a></code>. A read
 takes a policy as the <code>context_policy</code> setting of

@@ -8,12 +8,10 @@ on the core. It asks a model questions about your documents (a report, a
 contract, a folder of research papers) and returns the answer with a
 record of how it was reached: which parts of the document the model saw,
 what it was asked, what it said, and what that cost. You need no
-previous experience with language models. This guide covers the few
-ideas you need, installing and connecting, the core in brief, and then a
-first question about a document from start to finish.
+experience with language models.
 
-Everything below runs without an account or an internet connection, so
-you can follow along for free.
+Every example below runs offline on a stand-in model, so it needs no
+account and costs nothing.
 
 ## A few ideas first
 
@@ -45,15 +43,15 @@ it can work out what a request will cost before sending it.
 **A model can only take in so much at once.** The most text a model
 accepts in a single request is its *context window*. A long report may
 not fit, and even when it does, models tend to overlook details in the
-middle of a very long prompt. harnessr therefore cuts documents into
-smaller pieces, called *chunks*, and puts the question to the chunks in
-some order.
+middle of a long prompt. harnessr cuts documents into smaller pieces,
+called *chunks*, and puts the question to them in the order a reading
+strategy sets.
 
 **Models can make things up.** A model may state something the document
 never says, and it can do so fluently. harnessr cannot prevent that. It
 records which text each answer rests on, checks quotations against the
-document, and tells you when anything went wrong. The first question
-about a document below shows where to look.
+document, and tells you when anything went wrong. “Checking the answer”
+below shows where to look.
 
 ## Installing
 
@@ -141,8 +139,8 @@ If the key is missing,
 and
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
 stop before they read your document, with a `gr_auth_error` that gives
-the same explanation. A missing key therefore does not cost you an OCR
-pass over a long scan first.
+the same explanation. You learn of a missing key before harnessr spends
+an OCR pass on a long scan.
 
 Behind a company gateway, pass the headers the gateway wants, such as
 Azure’s `api-key`, to `hr_client(headers = )`:
@@ -206,11 +204,10 @@ because harnessr sizes each prompt from it.
 
 ## Practising without a key
 
-You do not need a real model to learn.
 [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md)
-builds a stand-in that replies with whatever an R function returns, and
-you can use it anywhere a real model goes. This one always gives the
-same answer, which is enough to see how everything else works:
+builds a stand-in model that replies with whatever an R function
+returns, and you can use it anywhere a real model goes. This one gives
+the same answer to every question, which is all the examples below need:
 
 ``` r
 
@@ -233,8 +230,8 @@ Every chat request harnessr makes goes through
 and every embedding request through
 [`hr_embed()`](https://elkronos.github.io/harnessr/reference/hr_embed.md),
 whether a document reader sends it or your own code does. You can use
-the core with no document at all. The parts below each link to the core
-guide that covers them in depth.
+the core with no document at all. Each part below ends with the core
+guide that covers it.
 
 ### A call
 
@@ -283,9 +280,9 @@ covers replay.
 `usd` comes from the prices in harnessr’s model registry
 ([`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md)).
 The mock costs nothing. For a real model, harnessr knows the limits but
-ships no prices, because providers change prices more often than the
-package is released. You set the price you pay, in US dollars per
-million tokens. Until you do, the model’s cost is `NA`, never 0.
+ships no prices, because providers change prices between releases. You
+set the price you pay, in US dollars per million tokens. Until you do,
+the model’s cost is `NA`, never 0.
 
 Set the default model’s price, then estimate before sending anything.
 Here is a 120,000-token document with a 4,000-token answer:
@@ -337,9 +334,9 @@ unlist(hr_budget(hr_options("model"))[c("context_window", "input", "output")])
 #>        1050000         817000         128000
 ```
 
-A tenth of the window is held back for error in the local token count,
-and the reply gets a reserve, here the model’s output cap. The prompt
-gets the rest.
+harnessr holds back a tenth of the window for error in its local token
+count and gives the reply a reserve, here the model’s output cap. The
+prompt gets the rest.
 [`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md)
 fits the pieces of a prompt into that room and records in the trace what
 it cut. The document readers size their prompts the same way.
@@ -349,12 +346,12 @@ covers budgets, fitting and cutting.
 ### Effort
 
 The default models also *reason* before they answer: they work through
-the question in text you never see, and it is charged as text the model
-writes back. `effort` sets how much, for example `"low"` or `"high"`.
-Unless you set it, harnessr sends no effort and the provider’s default
-applies. harnessr sends it only to a model it knows reasons. The mock is
-not one, so the call below gives it the default model’s name to stand in
-for that model:
+the question in text you never see, and the provider charges for it as
+text the model writes back. `effort` sets how much, for example `"low"`
+or `"high"`. Unless you set it, harnessr sends no effort and the
+provider’s default applies. harnessr sends it only to a model it knows
+reasons. The mock is not one, so the call below gives it the default
+model’s name to stand in for that model:
 
 ``` r
 
@@ -391,9 +388,8 @@ which check them against the same limits and record them in a trace of
 the same kind, returned in `ans$trace`.
 
 A long document does not fit in one request, so the document layer cuts
-it into chunks. Asking a question of a document **takes three
-decisions**, and harnessr keeps them separate so you can see and change
-each one:
+it into chunks. Asking a question of a document takes three decisions,
+and harnessr keeps them separate so you can see and change each one:
 
 1.  **Ingest**: get the text out of the file and tidy it.
 2.  **Segment**: cut the text into chunks.
@@ -406,7 +402,7 @@ A fourth choice, which model answers, is independent of all three.
 [`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md)
 and
 [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
-cover the three steps in depth.
+cover one step each.
 
 Each step is a registry you can extend without editing the package
 ([`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)).
@@ -476,8 +472,8 @@ file, the address for a download, `<inline text>` for a string.
 
 ## Checking the answer
 
-`ans` holds much more than the answer. Look at three things before
-relying on it.
+Besides the answer, `ans` holds three things to check before you rely on
+it.
 
 **`partial` says whether anything went wrong.** It is `TRUE` if:
 
@@ -494,9 +490,8 @@ ans$partial
 #> [1] FALSE
 ```
 
-When it is `TRUE`, printing the answer says why, and `ans$notes` holds
-the details. Here is a “model” that fails every request, as a network
-outage would:
+Printing a partial answer says why, and `ans$notes` holds the details.
+Here is a “model” that fails every request, as a network outage would:
 
 ``` r
 
@@ -513,10 +508,10 @@ bad
 #>   Partial because: first error: no connection
 ```
 
-The run did not stop with an error. It finished, and the failure is
-recorded on the result, so check `partial` every time. harnessr also
-keeps any warnings raised along the way in `ans$warnings` as well as
-printing them, so you can read them after the console has scrolled past.
+The run finished and recorded the failure on the result, so check
+`partial` after every run. harnessr also keeps any warnings raised along
+the way in `ans$warnings` as well as printing them, so you can read them
+after the console has scrolled past.
 
 **[`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
 says whether the document had the answer at all.** Every reading
@@ -532,8 +527,8 @@ is_not_found(bad$answer)
 #> [1] TRUE
 ```
 
-For `bad`, the marker means “no answer came back”, and `partial` says
-that was a failure rather than a finding.
+For `bad`, the marker means “no answer came back”, and `partial = TRUE`
+marks it as a failure.
 
 [`gr_answer_notes()`](https://elkronos.github.io/harnessr/reference/gr_answer_notes.md)
 gives you, as a list, the status (`"full"`, `"partial"` or
@@ -560,12 +555,12 @@ gr_answer_notes(bad)
 #> [1] "Not found in the part of the document that was read."
 ```
 
-Take care with that sentence when the answer is partial. For `bad` it
-reads “Not found in the part of the document that was read”, yet every
-request failed and nothing was read. Show the reasons beside it, or in
-its place, so nobody takes a failed read as a finding about the
-document. Printing also says when the model reports that the document
-contradicts the question’s premise; the notes leave that out, so check
+That sentence misleads when the answer is partial. For `bad` it reads
+“Not found in the part of the document that was read”, yet every request
+failed and nothing was read. Show the reasons beside it, or in its
+place, so nobody takes a failed read as a finding about the document.
+Printing also says when the model reports that the document contradicts
+the question’s premise; the notes leave that out, so check
 `answer$premise`, shown below.
 
 A question can also assume something the document contradicts, such as
@@ -578,7 +573,7 @@ the document says the opposite, it should say so in one sentence giving
 what the document states. That sentence is the answer and `ans$premise`,
 and
 [`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
-is `FALSE` for it. A document that is merely silent still gets the
+is `FALSE` for it. A document that is silent on the point still gets the
 marker. `premise` is off by default. The correction is the model’s own
 reading, and harnessr does not check it
 ([`?gr_read_spec`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)).
@@ -726,10 +721,10 @@ fast$reader
 #> [1] "stuff"
 ```
 
-Recipes differ a great deal in cost. `"thorough"` sends every chunk to
-the model separately, so a long document means many requests. `"fast"`
-makes one, and `"needle"` one plus the embeddings requests that cut the
-document into chunks and rank them.
+Recipes differ in how many requests they send. `"thorough"` sends every
+chunk to the model separately, so a long document means many requests.
+`"fast"` makes one, and `"needle"` one plus the embeddings requests that
+cut the document into chunks and rank them.
 [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
 explains each reading strategy and when to use it, and how to change a
 recipe’s settings or build your own.
@@ -767,14 +762,14 @@ table(factor(settings$stage, unique(settings$stage)))
 | screen | 34 | the arguments of [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) and the functions beside it | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
 | extract | 10 | the arguments of [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
 | synthesise | 31 | the arguments of [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) and the functions beside it | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
-| evaluate | 31 | the arguments of [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md), [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md) and [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md) | [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md), [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md) |
+| evaluate | 31 | the arguments of [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md), [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md) and [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md) | [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md), [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md), [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md) |
 | conversation | 25 | the arguments of [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md), [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md) and [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md) | [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md) |
 | options | 43 | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md), for the whole session | [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md), [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md), [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md), [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md), [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md) |
 
 Most runs change a few of them, and
 [`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
-marks those `basic`. Here are the ones that matter first, with their
-defaults and when to change each:
+marks those `basic`. The table below lists the basic settings to try
+first, with their defaults and when to change each:
 
 | stage | setting (default) | change it when |
 |----|----|----|
@@ -804,10 +799,11 @@ defaults and when to change each:
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
 lists all 265 with their defaults and where each default came from, and
 [`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
-returns them in R. The settings page links each important one to a
-walkthrough at the end of one of ten guides. Each walkthrough says what
-the setting trades off, the signs that point to changing it and how to
-test a change. To compare the values of a setting,
+returns them in R. The settings page links each setting that has a
+walkthrough to it; the walkthroughs sit at the end of ten guides. Each
+walkthrough says what the setting trades off, the signs that point to
+changing it and how to test a change. To compare the values of a
+setting,
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md)
 builds one arm per value, as
 [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md)
@@ -829,7 +825,10 @@ from.
 [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
 covers each of these.
 
-## Where to go next
+## Next
+
+[`vignette("articles")`](https://elkronos.github.io/harnessr/articles/articles.md)
+gives one paragraph per guide, with the functions each one shows.
 
 The core guides:
 
@@ -848,13 +847,18 @@ The core guides:
 - [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md):
   limits and the governor, caching a run so you pay for it once, and
   replaying it.
+- [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md):
+  trace and benchmark files, an HTML page of a run, and a store that
+  keeps many runs and copies them into a database.
 - [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md):
   building a run of your own from steps, and comparing it with the
   recipes.
 - [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
   and
   [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md):
-  benchmarks, judges and comparisons of configurations, with intervals.
+  benchmarks and comparisons of configurations, with intervals.
+- [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):
+  a model judge, its rubric, and the human review that validates it.
 - [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md):
   every setting of every stage, with its default and where the default
   came from.

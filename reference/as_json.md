@@ -1,10 +1,10 @@
 # Serialise an object to JSON
 
-A generic so traces, answers, chunk sets and documents all serialise
-consistently and safely (`auto_unbox` plus `null = "null"`, so a missing
-field appears as `null` rather than vanishing). Assigning `NULL` into an
-R list *deletes the key*, which is why the old code's `final_answer`
-field silently disappeared from the JSON whenever a call failed.
+`as_json()` writes traces, answers, chunk sets and documents in one
+shape, with `auto_unbox` and `null = "null"`, so a missing field appears
+as `null`. Assigning `NULL` into an R list deletes the key, and without
+this rule a field such as `final_answer` would drop out of the JSON when
+a call fails.
 
 ## Usage
 
@@ -74,7 +74,7 @@ ans <- answer_document(gr_example(), "What was revenue?", "fast", client = cl)
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
 
-# The answer plus every prompt and response from the same single run.
+# The answer and every prompt and response of the run.
 txt <- as_json(ans)
 names(jsonlite::fromJSON(txt))
 #>  [1] "answer"      "outcome"     "reader"      "question"    "partial"    

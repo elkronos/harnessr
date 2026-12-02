@@ -25,10 +25,10 @@ A `gr_recipe` when `name` is a single string, otherwise a named list of
 ## `"auto"`
 
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
-defaults to `recipe = "auto"`. It is not a recipe but a choice between
-two of these, made once the document is ingested: `"fast"` for a
-document of at most 50,000 tokens (less on a model with a small context
-window), `"thorough"` for anything longer. "Choosing the recipe" in
+defaults to `recipe = "auto"`, which chooses between two of these once
+the document is ingested: `"fast"` for a document of at most 50,000
+tokens (less on a model with a small context window), `"thorough"` for
+anything longer. "Choosing the recipe" in
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
 gives the whole rule. Functions that read several documents or compare
 recipes take one fixed recipe, and refuse `"auto"`.
@@ -47,7 +47,7 @@ for the pieces they are made of
 ## Examples
 
 ``` r
-# What each built-in actually is, in one table.
+# Each built-in recipe, in one table.
 do.call(rbind, lapply(names(gr_recipes()), function(n) {
   r <- gr_recipes(n)
   data.frame(recipe = n, clean = paste(as.character(r$ingest$clean), collapse = "+"),

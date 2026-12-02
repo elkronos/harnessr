@@ -73,18 +73,17 @@ An object of class `hr_governor`: a list of the six limits, plus
 
 ## Details
 
-A request is checked against its worst case: the most prompt tokens it
-can be billed for at the model's input price, plus its output cap as
-sent (for a reasoning model the raised cap; see
+The governor checks a request against its worst case: the most prompt
+tokens it can be billed for at the model's input price, plus its output
+cap as sent (for a reasoning model the raised cap; see
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md))
 at the output price. The prompt is counted as the trace counts it, with
 the JSON schema and extra body fields the request carries, a few tokens
 for each message's framing, and `safety_margin` (see
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md))
-on top. One that would take the run past `max_cost_usd` is refused, so a
-run ends at or under the limit rather than one request over it. That
-bound rests on two things the governor cannot see: that a provider stops
-a reply at its cap (a
+on top. It refuses one that would take the run past `max_cost_usd`, so a
+run ends at or under the limit. That bound rests on two things the
+governor cannot see: that a provider stops a reply at its cap (a
 [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md)
 or
 [`hr_backend_client()`](https://elkronos.github.io/harnessr/reference/hr_backend_client.md)
@@ -101,8 +100,10 @@ trace's `calls`, steps or spend. It comes back from
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
 as a failed
 [gr_result](https://elkronos.github.io/harnessr/reference/gr_result.md)
-with `refused = TRUE` and an error that names the limit, and a condition
-of class `hr_budget_refused` is signalled, which a caller can catch with
+with `refused = TRUE` and an error that names the limit, and
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+signals a condition of class `hr_budget_refused`, which a caller can
+catch with
 [`withCallingHandlers()`](https://rdrr.io/r/base/conditions.html) or
 [`tryCatch()`](https://rdrr.io/r/base/conditions.html) to stop instead.
 The trace records the refusal in `refusals`, sets `budget_stop` and
@@ -143,7 +144,7 @@ text sent to be embedded. A request is refused when what the run has
 used plus its own worst case (prompt as above, reply at its cap) would
 pass it.
 
-A governor is attached to a run with `hr_trace(governor = )`, and then
+You attach a governor to a run with `hr_trace(governor = )`; it then
 governs the requests recorded into that trace. A stage that keeps a
 trace of its own and folds it into the one it is given
 ([`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md),
@@ -174,7 +175,7 @@ reserve: with `max_calls = 10` and `reserve_calls = 1`, ordinary
 requests stop at 9 calls. A request marked as closing may spend the
 reserve, up to the limit itself.
 
-A request is marked closing by the code that sends it, with
+The code that sends a request marks it closing with
 `hr_call(closing = TRUE)`. The readers mark their final request: the
 `iterative` reader's final answer (`iterative.final`), the `map_reduce`
 reader's last merge (`reduce`), the answer request of the
@@ -188,14 +189,14 @@ the adjudication. You set the reserve; nothing a model returns changes
 it or marks a request.
 
 Both reserves default to 0, which holds nothing back: requests, refusals
-and cache keys are then what they were before the reserve existed. A
-reserve larger than its limit is refused with an error of class
-`hr_bad_reserve`. A reserve with no limit to hold back from (`max_calls`
-or `max_cost_usd` `NULL`) has no effect. The requests of a parallel
-batch are ordinary: each worker's share is taken from what is left
-outside the reserve. Two governors combined (a judge's own and the
-run's) hold an ordinary request to the lower of the two limits less
-their reserves, and a closing request to the lower of the two limits.
+and cache keys are then the same as with no reserve. A reserve larger
+than its limit is refused with an error of class `hr_bad_reserve`. A
+reserve with no limit to hold back from (`max_calls` or `max_cost_usd`
+`NULL`) has no effect. The requests of a parallel batch are ordinary:
+each worker's share is taken from what is left outside the reserve. Two
+governors combined (a judge's own and the run's) hold an ordinary
+request to the lower of the two limits less their reserves, and a
+closing request to the lower of the two limits.
 
 ## See also
 

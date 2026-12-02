@@ -38,18 +38,19 @@ Every local step is listed whatever its label: the conversation's
 `conversation.mask`, `conversation.ledger` and `conversation.restart`, a
 `signal`, `effort.escalate`, `bench.error`, `embed`, or a label the
 document layer or your own code wrote, such as `segment` or `preflight`.
-The function reads the label as it is and does not interpret it.
+`hr_trace_events()` reports each label as written.
 
 An error sits at the step of the request that failed. A refusal has no
 time and no step of its own. It records how many steps the trace held
-when the request was refused, so its row follows the last of them, also
-for a refusal folded in from a benchmark, a batch or another stage,
-whose count moves with the steps it came with. A trace saved by harnessr
-0.7.0 records only how many requests had been made: the row then follows
-that request (or comes first, when it was refused before any request), a
-local step recorded between that request and the refusal is listed after
-it, and a refusal whose count passes the trace's requests is listed at
-the end. The budget stop, when the run had one, is the last row.
+when the request was refused, and its row follows the last of them. The
+same holds for a refusal folded in from a benchmark, a batch or another
+stage: its count moves with the steps it came with. A trace saved by
+harnessr 0.7.0 records only how many requests had been made: the row
+then follows that request (or comes first, when it was refused before
+any request), a local step recorded between that request and the refusal
+is listed after it, and a refusal whose count passes the trace's
+requests is listed at the end. The budget stop, when the run had one, is
+the last row.
 
 ## Columns
 

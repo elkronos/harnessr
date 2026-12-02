@@ -19,15 +19,18 @@
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -40,8 +43,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -66,7 +67,7 @@
       <dl></dl></div><div class="section level2">
 
       <h3 id="calls-clients-and-results">Calls, clients and results<a class="anchor" aria-label="anchor" href="#calls-clients-and-results"></a></h3>
-      <div class="section-desc"><p>One call to a model, the result it returns and the trace that records it. Clients for OpenAI-compatible endpoints, any provider ellmer supports, any function you write, and an offline stand-in for practice and tests. Signals a run records about its own work, and the schemas that check settings. See <code><a href="../articles/core.html">vignette("core")</a></code>.</p></div>
+      <div class="section-desc"><p>One call to a model, the result it returns and the trace that records it. Clients for OpenAI-compatible endpoints, any provider ellmer supports, any function you write, and an offline stand-in for practice and tests. Signals a run records about its own work, and the schemas that check settings. See <code><a href="../articles/core.html">vignette("core")</a></code>, and <code><a href="../articles/sharing.html">vignette("sharing")</a></code> for trace files and the HTML report.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -148,7 +149,7 @@
           <code><a href="hr_trace_cost.html">hr_trace_cost()</a></code>
 
         </dt>
-        <dd>What a run actually cost</dd>
+        <dd>The cost of a run, priced per step</dd>
 
         <dt>
 
@@ -510,7 +511,7 @@
       </dl></div><div class="section level2">
 
       <h3 id="store">Store<a class="anchor" aria-label="anchor" href="#store"></a></h3>
-      <div class="section-desc"><p>Keep runs, benchmarks and the records they are scored against in a directory of JSON files, list them as tables, and read them back to report on or replay. Copy a store into a database to query it with SQL. See <code><a href="../articles/runs.html">vignette("runs")</a></code>.</p></div>
+      <div class="section-desc"><p>Keep runs, benchmarks and the records they are scored against in a directory of JSON files, list them as tables, and read them back to report on or replay. Copy a store into a database to query it with SQL. See <code><a href="../articles/sharing.html">vignette("sharing")</a></code>.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -673,11 +674,11 @@
           <code><a href="hr_cost.html">hr_cost()</a></code>
 
         </dt>
-        <dd>What one run of a module can cost</dd>
+        <dd>The cost of one run of a module</dd>
       </dl></div><div class="section level2">
 
       <h3 id="benchmarks">Benchmarks<a class="anchor" aria-label="anchor" href="#benchmarks"></a></h3>
-      <div class="section-desc"><p>Compare configurations on a labelled reference: arms, sweeps of a setting, the reference and its splits, scorers, repeated runs held to one spending limit, and a file that keeps a benchmark with its traces. See <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> and <code><a href="../articles/compare.html">vignette("compare")</a></code>.</p></div>
+      <div class="section-desc"><p>Compare configurations on a labelled reference: arms, sweeps of a setting, the reference and its splits, scorers, repeated runs held to one spending limit, and a file that keeps a benchmark with its traces. See <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> and <code><a href="../articles/compare.html">vignette("compare")</a></code>, and <code><a href="../articles/sharing.html">vignette("sharing")</a></code> for the benchmark file.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -777,7 +778,7 @@
       </dl></div><div class="section level2">
 
       <h3 id="judges">Judges<a class="anchor" aria-label="anchor" href="#judges"></a></h3>
-      <div class="section-desc"><p>A model that chooses between candidates or grades one against a reference, asked in both orders, validated against blind human labels before it scores, with its accuracy corrected by those labels. A rubric file with a SHA-256 lets people share what the judge grades, human scores are read into one checked table, with a consensus, rater agreement and judge labels built from it, and a review sample chooses the outputs people label. See <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>.</p></div>
+      <div class="section-desc"><p>A model that chooses between candidates or grades one against a reference, asked in both orders, validated against blind human labels before it scores, with its accuracy corrected by those labels. A rubric file with a SHA-256 lets people share what the judge grades, human scores are read into one checked table, with a consensus, rater agreement and judge labels built from it, and a review sample chooses the outputs people label. A registration fixes the bounds a judge must meet before anyone grades, and an admission decides whether its scores count as accuracy. See <code><a href="../articles/judges.html">vignette("judges")</a></code>.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -982,7 +983,7 @@
           <code><a href="hr_calibration_valid.html">hr_calibration_valid()</a></code>
 
         </dt>
-        <dd>Is a calibration record valid for a run?</dd>
+        <dd>Check a calibration record against a run</dd>
 
         <dt>
 
@@ -996,7 +997,7 @@
           <code><a href="hr_signal_policy.html">hr_signal_policy()</a></code> <code><a href="hr_signal_policy.html">hr_apply_signal()</a></code>
 
         </dt>
-        <dd>What a signal may do, and what happens when it may not</dd>
+        <dd>Set the action a signal may gate, and its fallback</dd>
       </dl></div><div class="section level2">
 
       <h3 id="statistics">Statistics<a class="anchor" aria-label="anchor" href="#statistics"></a></h3>
@@ -1019,7 +1020,7 @@
           <code><a href="hr_agreement.html">hr_agreement()</a></code>
 
         </dt>
-        <dd>Agreement between raters, with every measure that should go with it</dd>
+        <dd>Agreement between raters, with the measures kappa needs beside it</dd>
 
         <dt>
 
@@ -1175,7 +1176,7 @@
           <code><a href="gr_inventory.html">gr_inventory()</a></code>
 
         </dt>
-        <dd>What is in a folder, before you read any of it</dd>
+        <dd>Survey a folder before you read it</dd>
 
         <dt>
 
@@ -1298,7 +1299,7 @@
           <code><a href="gr_verify_evidence.html">gr_verify_evidence()</a></code>
 
         </dt>
-        <dd>Check that quoted evidence really is in the document</dd>
+        <dd>Check that quoted evidence is in the document</dd>
       </dl></div><div class="section level2">
 
       <h3 id="many-documents-and-literature-reviews">Many documents and literature reviews<a class="anchor" aria-label="anchor" href="#many-documents-and-literature-reviews"></a></h3>
@@ -1398,7 +1399,7 @@
           <code><a href="gr_screen_sample_size.html">gr_screen_sample_size()</a></code>
 
         </dt>
-        <dd>How many records to judge by hand to show a recall target</dd>
+        <dd>Size a hand-screened sample for a recall target</dd>
 
         <dt>
 
@@ -1475,7 +1476,7 @@
           <code><a href="gr_gaps.html">gr_gaps()</a></code>
 
         </dt>
-        <dd>What a body of work does not cover</dd>
+        <dd>Find what a body of work does not cover</dd>
 
         <dt>
 
@@ -1507,7 +1508,7 @@
       </dl></div><div class="section level2">
 
       <h3 id="document-arms-steps-and-references">Document arms, steps and references<a class="anchor" aria-label="anchor" href="#document-arms-steps-and-references"></a></h3>
-      <div class="section-desc"><p>Document arms and steps for the core benchmarks and chains, question- answer references, label sheets, blind review sheets for a review sample, Label Studio exports, and the checks on what a reader keeps. See <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> and <code><a href="../articles/compose.html">vignette("compose")</a></code>.</p></div>
+      <div class="section-desc"><p>Document arms and steps for the core benchmarks and chains, question- answer references, label sheets, blind review sheets for a review sample, Label Studio exports, and the checks on what a reader keeps. See <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>, <code><a href="../articles/judges.html">vignette("judges")</a></code> and <code><a href="../articles/compose.html">vignette("compose")</a></code>.</p></div>
 
       <dl></dl></div><div class="section level2">
 

@@ -77,7 +77,8 @@ table holds the new verdicts in `judge`, the outcomes in `outcome` and
 The judge must be the same: `judge_config` must have the hash the record
 names in `config_hash`, so the same model, rubric, schema, orders and
 positive grade. Another configuration is refused with an error of class
-`hr_judge_config_mismatch` before any request is sent. So are settings
+`hr_judge_config_mismatch` before any request is sent. The function also
+refuses settings
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
 would refuse (`B`, `seed`, `conf`, the minimums), with `gr_bad_setting`,
 and a `human` with fewer labels of a class than the record's minimum,
@@ -150,7 +151,7 @@ hr_judge_validation_save(shared, path)
 mine <- hr_judge_revalidate(hr_judge_validation_read(path), cfg, items, human, grader)
 mine
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 8f218fa32065
+#>   origin: session, record_sha256 47cd02f1e882
 #>   task: not given, labels_sha256 74c15f7ba61d
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.967 [0.917, 1.000]

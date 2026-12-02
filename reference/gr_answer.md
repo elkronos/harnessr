@@ -24,9 +24,9 @@ and, with three extra fields, by
   question; otherwise the sentence in which it said what the document
   states instead, which is then `answer` as well, so
   [`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
-  is `FALSE`. It is the model's verdict, not a check harnessr made.
-  Absent (`NULL`) for a spec that did not ask, and for `screen` and
-  `extract`, which answer no question.
+  is `FALSE`. It records the model's verdict; harnessr makes no check of
+  its own. Absent (`NULL`) for a spec that did not ask, and for `screen`
+  and `extract`, which answer no question.
 
 - `outcome`:
 
@@ -66,51 +66,51 @@ and, with three extra fields, by
 
 - `notes`:
 
-  List. Why it is partial, and per-reader detail: `dropped_chunks`,
-  `failed_calls`, `error`, `merge_levels`, `degraded_to_bm25`,
-  `stop_reason`, `call_cap_reached`, `cost_cap_reached`,
-  `summaries_truncated`, and so on. Three can be set for every reader:
-  `cited_unknown`, chunk ids the answer cited that were never sent;
-  `unverified_evidence`, the number of quoted spans that are not in the
-  chunk they claim to come from; and `unread_pages`, the pages that
-  never became text. Any of them makes the answer `partial`.
+  List. The reasons the answer is partial, and per-reader detail:
+  `dropped_chunks`, `failed_calls`, `error`, `merge_levels`,
+  `degraded_to_bm25`, `stop_reason`, `call_cap_reached`,
+  `cost_cap_reached`, `summaries_truncated`, and so on. Three can be set
+  for every reader: `cited_unknown`, chunk ids the answer cited that
+  were never sent; `unverified_evidence`, the number of quoted spans
+  that are not in the chunk they claim to come from; and `unread_pages`,
+  the pages that never became text. Any of them makes the answer
+  `partial`.
 
 - `warnings`:
 
-  Character. What harnessr warned about while the document was ingested,
-  cut and read, named by the warning's class. The warnings still print
-  as they happen; this copy stays with the answer, including when the
-  document came from the ingestion cache and nothing was raised again.
+  Character. The warnings harnessr raised while it ingested, cut and
+  read the document, named by class. The warnings still print as they
+  happen; this copy stays with the answer, including when the document
+  came from the ingestion cache and nothing was raised again.
 
 - `evidence`:
 
   Data frame or `NULL`, with columns `chunk_id`, `text`, `page`,
-  `section`, `score`, `kind`. **What `text` holds depends on the
+  `section`, `score`, `kind`. **The content of `text` depends on the
   reader**: verbatim chunk text for `stuff`, `retrieve`, `rerank` and
   `iterative`; model-extracted passages for `skim`; per-chunk model
   answers for `map_reduce`. `refine` and `hierarchical` return `NULL`.
   `page` is populated only for PDF sources; `score` only for `retrieve`
-  (cosine) and `rerank` (0-10, model-judged). Where the evidence is
-  *model-written* (`skim`), three more columns appear: `source_text`,
-  the chunk the span claims to quote, plus `verified` and `match` from
-  checking one against the other; see
+  (cosine) and `rerank` (0-10, model-judged). Model-written evidence
+  (`skim`) gets three more columns: `source_text`, the chunk the span
+  claims to quote, plus `verified` and `match` from checking one against
+  the other; see
   [`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md).
   Readers whose evidence is verbatim chunk text do not carry them,
   because the span and its source are the same string. `kind` says what
   that row holds (`"verbatim"`, `"extracted"` or `"answer"`) per row,
-  because an `ensemble` mixes them. A blank roxygen line inside a
-  `\describe{}` item ends the item, which is why this is one paragraph.
+  because an `ensemble` mixes them.
 
 - `chunks_used`:
 
-  Integer vector of `chunk_id`s that CONTRIBUTED to the answer. For the
+  Integer vector of `chunk_id`s that contributed to the answer. For the
   per-chunk readers this is a subset of the chunks sent: a chunk that
   answered `NOT_IN_DOCUMENT` was read and paid for but is not listed.
   `notes$chunks` reports how many were sent.
 
 - `reader`, `signature`:
 
-  Which strategy ran, and its traversal signature (see
+  The strategy that ran, and its traversal signature (see
   [`gr_reader_signature()`](https://elkronos.github.io/harnessr/reference/gr_reader_signature.md)).
 
 - `question`:
@@ -160,9 +160,10 @@ and, with three extra fields, by
 
 [`print()`](https://rdrr.io/r/base/print.html) shows the answer, this
 run's calls, tokens and cost, where the evidence came from, and, when
-the answer is partial, why. When the model reported that the document
-contradicts the question's premise, it says so above the answer, as the
-model's report.
+the answer is partial, why. If the model reported that the document
+contradicts the question's premise,
+[`print()`](https://rdrr.io/r/base/print.html) says so above the answer,
+as the model's report.
 [`gr_answer_notes()`](https://elkronos.github.io/harnessr/reference/gr_answer_notes.md)
 returns the status, the reasons and the not-found wording
 [`print()`](https://rdrr.io/r/base/print.html) shows, as a list for an

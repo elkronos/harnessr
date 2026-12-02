@@ -6,9 +6,9 @@ and compares the live runs with the frozen ones item by item. The live
 rerun is itself an
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
 of the arm, with the frozen benchmark's split and fresh draws, and is
-returned in `$live`; it can be reported with
+returned in `$live`; you can report it with
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
-or kept as the next frozen sample.
+or keep it as the next frozen sample.
 
 ## Usage
 
@@ -156,18 +156,18 @@ An object of class `hr_drift_check`, a list with
 
 - `drift`:
 
-  Whether either test rejected.
+  `TRUE` when either test rejected.
 
 - `alert_crossed`:
 
-  Whether the interval of test (a) lies wholly beyond the alert, a
+  `TRUE` when the interval of test (a) lies wholly beyond the alert, a
   change at least that large; `NA` without `alert` or without an
   interval.
 
 - `alert_not_ruled_out`:
 
-  Whether the interval of test (a) reaches beyond the alert, so a change
-  that large cannot be ruled out; `NA` as for `alert_crossed`.
+  `TRUE` when the interval of test (a) reaches beyond the alert, so a
+  change that large cannot be ruled out; `NA` as for `alert_crossed`.
 
 - `live`:
 
@@ -175,12 +175,13 @@ An object of class `hr_drift_check`, a list with
 
 - `notes`:
 
-  What the reader should know about the result.
+  Remarks on the result.
 
 ## Details
 
-Two tests are run, with `alpha` and `alert` fixed in the call before
-anything is rerun, so neither can be chosen after the result is seen.
+`hr_drift_check()` runs two tests. You fix `alpha` and `alert` in the
+call, before anything is rerun, so you cannot choose either after seeing
+the result.
 
 **(a) Accuracy change.** For item i, p_i is the share of the frozen runs
 that were correct and q_i the share of the live runs. The change is
@@ -205,10 +206,10 @@ unclustered McNemar test is not offered: it treats items from one
 document as independent and overstates the evidence.
 
 **(b) Excess instability.** A model that answers differently from run to
-run flips items between any two runs, frozen or live. So the flips
-between frozen and live runs are compared with the flips among replicate
-runs. With R_f frozen runs of which k_i were correct on item i, and R_l
-live runs of which m_i were,
+run flips items between any two runs, frozen or live. Test (b) therefore
+compares the flips between frozen and live runs with the flips among
+replicate runs. With R_f frozen runs of which k_i were correct on item
+i, and R_l live runs of which m_i were,
 
 f_i = 2 k_i (R_f - k_i) / (R_f (R_f - 1))
 
@@ -251,12 +252,12 @@ alert is crossed (`alert_crossed`) when the whole interval of test (a)
 lies beyond -`alert` or `alert`: a change at least that large is shown.
 A change of `alert` is not ruled out (`alert_not_ruled_out`) when the
 interval reaches beyond -`alert` or `alert`. A small or noisy frozen
-sample often cannot rule it out even with no change at all, which says
-the sample cannot vouch for the arm, not that the arm moved. Size the
-sample with
+sample often cannot rule it out even with no change at all; that shows
+the sample is too weak to vouch for the arm, and does not show that the
+arm moved. Size the sample with
 [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md).
 
-**What is refused.** Fewer than 5 frozen runs of the arm (class
+**Refusals.** Fewer than 5 frozen runs of the arm (class
 `hr_drift_few_runs`): with fewer, the replicate flips are too few pairs
 to compare against. An arm whose hash is not the frozen arm's, a
 reference or scorer other than the frozen benchmark's (class

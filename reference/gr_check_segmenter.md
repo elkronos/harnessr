@@ -40,7 +40,7 @@ The spec is
 so `contextual` writes its context lines with the model. A client you
 pass is used whatever the segmenter declares, so `calls_declared` sees
 every call it makes with one. With none, a segmenter that needs a
-client, or declares calls, is given the offline one.
+client, or declares calls, gets the offline one.
 
 ## Rules
 

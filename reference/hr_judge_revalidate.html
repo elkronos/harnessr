@@ -31,15 +31,18 @@ accepts like any record of your own."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -52,8 +55,6 @@ accepts like any record of your own."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -146,8 +147,8 @@ the outcomes in <code>outcome</code> and <code>human</code>.</p>
     <p>The judge must be the same: <code>judge_config</code> must have the hash the record
 names in <code>config_hash</code>, so the same model, rubric, schema, orders and
 positive grade. Another configuration is refused with an error of class
-<code>hr_judge_config_mismatch</code> before any request is sent. So are settings
-<code><a href="hr_judge_validate.html">hr_judge_validate()</a></code> would refuse (<code>B</code>, <code>seed</code>, <code>conf</code>, the minimums),
+<code>hr_judge_config_mismatch</code> before any request is sent. The function also
+refuses settings <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code> would refuse (<code>B</code>, <code>seed</code>, <code>conf</code>, the minimums),
 with <code>gr_bad_setting</code>, and a <code>human</code> with fewer labels of a class than the
 record's minimum, with <code>hr_judge_too_few_labels</code>.</p>
 <p>Each item is graded in every presentation order of the configuration, so
@@ -211,7 +212,7 @@ class.</p>
 <span class="r-in"><span><span class="va">mine</span> <span class="op">&lt;-</span> <span class="fu">hr_judge_revalidate</span><span class="op">(</span><span class="fu"><a href="hr_judge_validation_save.html">hr_judge_validation_read</a></span><span class="op">(</span><span class="va">path</span><span class="op">)</span>, <span class="va">cfg</span>, <span class="va">items</span>, <span class="va">human</span>, <span class="va">grader</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">mine</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_validation&gt; config 76e45eaf9cc6 (grade, mock-model)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 8f218fa32065</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 47cd02f1e882</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: not given, labels_sha256 74c15f7ba61d</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   kappa:       0.967 [0.917, 1.000]</span>

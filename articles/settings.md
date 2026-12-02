@@ -4,8 +4,7 @@ This page lists every setting in harnessr: the core’s first, then the
 document layer’s, stage by stage, and last the building blocks the
 document settings choose between. harnessr builds the tables from
 [`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
-and the registries when the page is built, so they match the installed
-code.
+and the registries at knit time, so they match the installed code.
 
 A setting with a walkthrough links to it. The walkthrough is a section
 of a guide that covers what the setting trades off, the signs that you
@@ -45,8 +44,9 @@ Each row is one setting, and these columns describe it:
   the rest.
 - `status`: where the default came from. `measured` means a measurement
   backs it, `cited` means a published source gives it, and `untested`
-  means it was chosen and nothing has measured it. A blank means nothing
-  is declared, as for switches, limits and most function arguments.
+  means no measurement or published source backs it. A blank means
+  nothing is declared, as for switches, limits and most function
+  arguments.
 
 [`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
 also returns the `source` behind each status. For the full help, see
@@ -56,18 +56,17 @@ also returns the `source` behind each status. For the full help, see
 and
 [`?hr_options`](https://elkronos.github.io/harnessr/reference/hr_options.md).
 
-You give a setting where its stage takes it. You set options for the
+Each stage takes its settings in one place. You set options for the
 session with
-[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md),
-and evaluation settings are arguments of their functions. Ingest,
-segment and read settings go in a spec (`gr_read_spec(top_k = 4)`), in a
-recipe, or by name to
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md).
+Ingest, segment and read settings go in a spec
+(`gr_read_spec(top_k = 4)`), in a recipe, or by name to
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md),
 [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
 and
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
-which put each on the step it belongs to. Review settings are arguments
-of their functions.
+which put each on the step it belongs to. Evaluation and review settings
+are arguments of their functions.
 
 To find out whether a value works better on your documents, build one
 arm per value with
@@ -140,7 +139,7 @@ and the limits in
 | [`retry_pause_base`](https://elkronos.github.io/harnessr/articles/core.html#set-retries) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `2` | advanced | untested | Seconds; exponential backoff base. |
 | [`request_timeout`](https://elkronos.github.io/harnessr/articles/core.html#set-retries) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `120` | advanced | untested | Per-request timeout, seconds. |
 | [`safety_margin`](https://elkronos.github.io/harnessr/articles/context.html#set-safety-margin) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `0.1` | advanced | untested | Fraction of the context window left unused to absorb tokenizer error. |
-| [`min_output_tokens`](https://elkronos.github.io/harnessr/articles/context.html#set-reply-reserve) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `256` | advanced | untested | Floor on the completion room hr_budget() reserves when reserve_output is not given explicitly. |
+| [`min_output_tokens`](https://elkronos.github.io/harnessr/articles/context.html#set-reply-reserve) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `256` | advanced | untested | Floor on the completion room hr_budget() reserves when no reserve_output is given. |
 | `cache_documents` | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `TRUE` | advanced |  | Cache ingestion per file + settings. |
 | `cache_embeddings` | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `TRUE` | advanced |  | Cache embeddings per text + model. |
 | `cache_dir` | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `NULL` | basic |  | Directory hr_cache() stores model responses in. |
@@ -182,19 +181,20 @@ The arguments of
 [`hr_error_correlation()`](https://elkronos.github.io/harnessr/reference/hr_error_correlation.md)
 and
 [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md).
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md)
 and
 [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md)
 cover them, and “The governor of a benchmark or a batch” in
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
 covers the `governor` a benchmark is held to.
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
-belongs to the document layer and is listed here with the other
+belongs to the document layer, and this table lists it with the other
 comparisons.
 
 | setting | where | default | tier | status | description |
 |:---|:---|:---|:---|:---|:---|
-| `runs` | [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md) | `5` | basic |  | How many times each arm runs on each item: a whole number, at least 1. |
+| `runs` | [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md) | `5` | basic |  | The number of times each arm runs on each item: a whole number, at least 1. |
 | `scorer` | [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md) | [`hr_scorer_exact()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md) | basic |  | An hr_scorer(); hr_scorer_exact() by default. |
 | `split` | [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md) | `test` | advanced |  | The split or splits of the reference to run on. |
 | [`governor`](https://elkronos.github.io/harnessr/articles/runs.html#set-governor) | [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md) | `NULL` | basic |  | An hr_governor() the whole benchmark is held to, or NULL to take the limits from hr_options(). |
@@ -217,11 +217,11 @@ comparisons.
 | `allow_duplicates` | [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md) | `FALSE` | advanced |  | Run duplicates anyway (useful at temperature \> 0 to measure variance). |
 | `on_error` | [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md) | `continue` | advanced |  | “continue” keeps going and records the failure; “stop” aborts the whole comparison. |
 | [`strata`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-errcorr) | [`hr_error_correlation()`](https://elkronos.github.io/harnessr/reference/hr_error_correlation.md) | `NULL` | advanced | untested | NULL to stratify by difficulty, or each item’s stratum: a vector named by item, or one value per item in the order of unique(bench\$item). |
-| [`n_strata`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-errcorr) | [`hr_error_correlation()`](https://elkronos.github.io/harnessr/reference/hr_error_correlation.md) | `3` | advanced | untested | How many difficulty strata, when strata is NULL: a whole number from 1 to 10, default 3. |
-| [`n_check`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-errcorr) | [`hr_error_correlation()`](https://elkronos.github.io/harnessr/reference/hr_error_correlation.md) | `10` | advanced | untested | How many items every arm got wrong to sample for a hand check: a whole number, 0 or more, default 10. |
+| [`n_strata`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-errcorr) | [`hr_error_correlation()`](https://elkronos.github.io/harnessr/reference/hr_error_correlation.md) | `3` | advanced | untested | The number of difficulty strata, when strata is NULL: a whole number from 1 to 10, default 3. |
+| [`n_check`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-errcorr) | [`hr_error_correlation()`](https://elkronos.github.io/harnessr/reference/hr_error_correlation.md) | `10` | advanced | untested | The number of items every arm got wrong to sample for a hand check: a whole number, 0 or more, default 10. |
 | [`held_out`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-errcorr) | [`hr_error_correlation()`](https://elkronos.github.io/harnessr/reference/hr_error_correlation.md) | `TRUE` | advanced | untested | TRUE (the default) reads only the rows that count as evidence (reportable, so not the dev split); FALSE reads every row. |
 | [`seed`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-errcorr) | [`hr_error_correlation()`](https://elkronos.github.io/harnessr/reference/hr_error_correlation.md) | `1` | advanced | untested | The seed of the private random stream the sample is drawn with; the caller’s random state is left as it was. |
-| [`parse`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-command-parse) | [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md) | `exit` | basic | untested | How the result is read: “exit” or “testthat”. |
+| [`parse`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-command-parse) | [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md) | `exit` | basic | untested | How the step reads the result: “exit” or “testthat”. |
 | [`timeout`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-command-timeout) | [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md) | `60` | advanced | untested | Seconds the program may run before it is stopped, from 1 to 86400. |
 | [`held`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-command-held) | [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md) | `FALSE` | advanced | untested | Whether the result is kept from the steps after this one and left for the scorer. |
 | [`expect_pass`](https://elkronos.github.io/harnessr/articles/evaluate.html#set-command-expect-pass) | [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md) | `NULL` | advanced | untested | The exact PASS count a testthat run must report to pass, or NULL for none. |
@@ -509,15 +509,15 @@ and
 | `cite_style` | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `auto` | basic |  | How citations appear in the finished prose. |
 | `style` | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `NULL` | advanced |  | A register instruction appended to the writing prompts, such as “formal academic; hedge claims; past tense for findings”. |
 | [`coherence`](https://elkronos.github.io/harnessr/articles/review.html#set-synthesis) | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `FALSE` | basic | untested | Revision passes over the finished draft: TRUE for all three, FALSE for none, or any of “structure” (reorder and merge), “cut” (remove repetition) and “register” (polish sentences) by name. |
-| `references` | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `TRUE` | advanced |  | Append a \## References section built from the studies the finished text actually cites. |
+| `references` | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `TRUE` | advanced |  | Append a \## References section built from the studies the finished text cites. |
 | `effort` | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `NULL` | advanced |  | Reasoning effort, or NULL (the default) to send none: one string, or a character vector named by stage, as effort in gr_read_spec(). |
 | [`coherence_rounds`](https://elkronos.github.io/harnessr/articles/review.html#set-synthesis) | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `1` | advanced | untested | How many rounds each coherence pass may run: each round revises the text the round before it kept, and the pass stops at the first round that is discarded or changes nothing. |
 | [`figure_bands`](https://elkronos.github.io/harnessr/articles/review.html#set-synthesis) | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `c(about = 0.1, over = 0.25, under = 0.25)` | advanced | untested | How near a value a qualified figure must be to count as found in the check of figures (see “Figures”): a named numeric vector of about (the share either way that “about 1,200” covers), over (the share above that “more than 1,000” covers) and under (the share below that “fewer than 1,000” covers). |
-| [`prominence`](https://elkronos.github.io/harnessr/articles/review.html#set-synthesis) | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `c(top = 1/3, middle = 1/3)` | advanced | untested | How much of the writing prompt’s sentence budget the claims of a section get, by rank: c(top = , middle = ), the shares of a section’s claims (ranked by the sign test of their direction tally, lowest p first, with a claim more of whose studies contradict it than support it last, then by the weight of the studies behind them; see gr_claims(), “Direction of effect”) asked for “two or three sentences” and “one or two sentences”; the rest get “one sentence”, and a section of three claims or fewer gives each “two or three”. |
+| [`prominence`](https://elkronos.github.io/harnessr/articles/review.html#set-synthesis) | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `c(top = 1/3, middle = 1/3)` | advanced | untested | How much of the writing prompt’s sentence budget each claim of a section gets, by rank: c(top = , middle = ). |
 | `study_weights` | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `NULL` | advanced |  | How much each study counts when claims are ranked, among claims whose sign tests tie (and so which tier each claim gets, see prominence): NULL (the default) for the package’s weight, 0.5 + 0.5 \* size + 0.5 \* filled, where size is log1p(n) over its largest value (the mean of the known ones when n is missing) and filled the share of a row’s filled cells whose quotations verified (0.5 when unknown). |
 | [`revision_check`](https://elkronos.github.io/harnessr/articles/review.html#set-synthesis) | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `lexicon` | advanced | untested | What checks a kept revision pass beyond the citation, figure and length checks. |
 | [`context_policy`](https://elkronos.github.io/harnessr/articles/review.html#set-synthesis-context) | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `NULL` | advanced | untested | NULL (the default), or an hr_context_policy() (or a named list of its arguments) for what the write-up cuts when its text does not fit: the gaps, and batch drafts too long for a merge. |
-| [`context_order`](https://elkronos.github.io/harnessr/articles/review.html#set-synthesis-context) | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `relevance` | advanced | untested | Where a section’s claims sit in its prompt, with claims: “relevance” (the default) in their rank, as before; “document” by claim number; “edges” with the highest ranked at the start and the next at the end, the lowest in the middle. |
+| [`context_order`](https://elkronos.github.io/harnessr/articles/review.html#set-synthesis-context) | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `relevance` | advanced | untested | Where a section’s claims sit in its prompt, with claims: “relevance” (the default) in their rank; “document” by claim number; “edges” with the highest ranked at the start and the next at the end, the lowest in the middle. |
 
 ## Building blocks
 
@@ -700,7 +700,7 @@ knitr::kable(do.call(rbind, lapply(names(gr_recipes()), function(n) {
 - [`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md):
   the basic settings of each stage, and when to change each.
 - [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
-  the core guides, and what a call does with the options above.
+  what a call does with the options above.
 - [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md):
   how to test a setting on a reference with dev and test splits, and
   read the result with intervals.

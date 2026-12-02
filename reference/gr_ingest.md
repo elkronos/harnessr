@@ -1,10 +1,10 @@
 # Ingest a document into cleaned, provenance-bearing text blocks
 
-The first axis. Extraction happens once and is cached, so one file read
-can feed any number of segmentations: comparing chunking strategies
-costs one extraction, not one per strategy. Page and section provenance
-survives cleaning, which is what lets `ans$evidence` point back at where
-an answer came from.
+Ingestion is the first axis. `gr_ingest()` extracts a file once and
+caches the result, so one read can feed any number of segmentations, and
+comparing chunking strategies costs a single extraction. Page and
+section provenance survives cleaning, so `ans$evidence` can point back
+at where an answer came from.
 
 ## Usage
 
@@ -100,7 +100,7 @@ doc <- gr_ingest(gr_example())
 #> Extracting 'annual_report.md' with the 'md' extractor.
 #> Ingested 17 block(s), ~574 tokens (12 chars removed by cleaning).
 
-# Provenance survives cleaning; this is what `ans$evidence` points back at.
+# Provenance survives cleaning, and `ans$evidence` points back at it.
 head(doc$blocks[, c("block_id", "page", "section", "kind")], 4)
 #>   block_id page                                    section    kind
 #> 1        1   NA Northwind Instruments — Annual Report 2024 heading
@@ -108,14 +108,14 @@ head(doc$blocks[, c("block_id", "page", "section", "kind")], 4)
 #> 3        3   NA                                    Summary    body
 #> 4        4   NA                                    Summary    body
 
-# What each cleaning step actually removed, in characters.
+# Characters each cleaning step removed.
 vapply(doc$stats$clean_log, function(s) s$chars_removed, integer(1))
 #>        page_numbers         hyphenation       control_chars           ligatures 
 #>                  12                   0                   0                   0 
 #> collapse_whitespace 
 #>                   0 
 
-# Cleaning is a choice, not a default. Compare before committing to it.
+# Compare the default cleaning with none before you commit to it.
 raw <- gr_ingest(gr_example(), gr_ingest_spec(clean = "none"))
 #> Extracting 'annual_report.md' with the 'md' extractor.
 #> Ingested 19 block(s), ~586 tokens (0 chars removed by cleaning).

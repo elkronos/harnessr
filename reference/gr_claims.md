@@ -1,9 +1,10 @@
 # The claims a table of studies supports
 
 Turns an extraction table into statements about the *literature*, each
-naming the studies it rests on. It is the step that makes a write-up a
-synthesis rather than an ordered recitation, and the step that lets a
-section be written from an argument instead of from rows.
+naming the studies it rests on. With these claims,
+[`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
+writes each section as an argument across studies and does not walk
+through the rows one at a time.
 
 ## Usage
 
@@ -93,10 +94,11 @@ gr_claims(
   a character vector named by stage, as `effort` in
   [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md).
   The calls here are labelled `claims.draw` and `claims.reconcile`, so
-  `c(claims = "high")` covers both. Drawing claims is judgement, the
-  stage most worth a higher effort. The reasoning counts against the
-  same reply limit, so a high effort can leave a batch's reply cut off,
-  which is reported as such (`gr_claims_truncated`).
+  `c(claims = "high")` covers both. Drawing claims takes judgement, so a
+  higher effort is likelier to help here than at a stage that copies
+  values out. The reasoning counts against the same reply limit, so a
+  high effort can leave a batch's reply cut off, which is reported as
+  such (`gr_claims_truncated`).
 
 - unverified:
 
@@ -195,20 +197,20 @@ An object of class `gr_claims`:
   `value`, `quote` and `shown`, whether the prompt showed them
   (`unverified = "include"`).
 
-## What makes a claim checkable
+## Checks on each claim
 
 Every study number a claim names is verified against the table, exactly
 as a `[study N]` marker in finished prose already is, and against the
 batch the claim was drawn from: a claim may only name studies its call
-was shown. A number that fails either is dropped and counted rather than
-trusted, a claim left with no supporting study is dropped entirely, and
-a `moderator` naming a column the model was not shown is cleared: it is
-an invented explanation for a real disagreement. So is a moderator that
-does not tell the two sides of a contested claim apart by counting: a
-column the table does not report for the studies on one side, a value
-reported on both sides, or numbers whose ranges overlap. `$dropped`
-records all of it, so a claims table that looks thin can be told apart
-from a literature that is.
+was shown. A number that fails either is dropped and counted in
+`$dropped`, a claim left with no supporting study is dropped entirely,
+and a `moderator` naming a column the model was not shown is cleared: it
+is an invented explanation for a real disagreement. The check also
+clears a moderator that does not tell the two sides of a contested claim
+apart by counting: a column the table does not report for the studies on
+one side, a value reported on both sides, or numbers whose ranges
+overlap. `$dropped` records each removal, so you can tell a claims table
+that verification thinned from a thin literature.
 
 The study numbers are the same ones
 [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
@@ -219,23 +221,23 @@ construction.
 ## Corpora too large for one prompt
 
 The studies are batched, and claims are then reconciled across batches
-in one further call that sees only the claim TEXTS. Without it a claim
-holding across the whole corpus comes back once per batch with disjoint
-support, which reads as several narrow claims instead of one broad one.
-The reconcile pass may only group claims that already exist: every claim
-it fails to place stays on its own rather than disappearing. When it
-cannot run (a call or cost limit, a failed or cut-off reply, a reply
-that is not a list of groups, or more claims than fit one prompt), the
-claims are kept unmerged, with a warning, and `$unmerged` is `TRUE`.
+in one further call that sees only the text of each claim. Without it a
+claim holding across the whole corpus comes back once per batch with
+disjoint support, which reads as several narrow claims instead of one
+broad one. The reconcile pass may only group claims that already exist:
+a claim it does not place stays as a claim of its own. If it cannot run
+(a call or cost limit, a failed or cut-off reply, a reply that is not a
+list of groups, or more claims than fit one prompt), the claims are kept
+unmerged, with a warning, and `$unmerged` is `TRUE`.
 
-What the reconcile pass cannot check is MEANING. A merged claim keeps
-one member's wording and the union of every member's studies, so if the
+The reconcile pass cannot check meaning. A merged claim keeps one
+member's wording and the union of every member's studies, so if the
 model groups two claims that say different things, the studies behind
-one are listed as supporting the other's wording. Two such errors are
-refused by reading words: findings that point different ways, and claims
-naming different populations (adults, children, adolescents, infants,
-older people, women, men, students), read from the claim and its scope,
-are kept apart whatever the reply grouped, with a warning
+one are listed as supporting the other's wording. `gr_claims()` refuses
+two such errors by reading words: findings that point different ways,
+and claims naming different populations (adults, children, adolescents,
+infants, older people, women, men, students), read from the claim and
+its scope, are kept apart whatever the reply grouped, with a warning
 (`gr_claims_kept_apart`) and a `note`. A finding is read on three axes:
 whether it states no effect ("has no effect on Y", "did not improve Y",
 "ineffective"), whether it names a benefit or a harm ("improves",
@@ -272,31 +274,30 @@ gives each claim). A two-sided test is as small for a tally against the
 claim as for one in its favour (1 of 9 gives 0.039, below 5 of 5 at
 0.0625), so a claim that more of its studies contradict than support
 ranks after every other claim, the least contradicted of those first.
-The number of studies voting was the rank before, which put a contested
-3-to-3 claim above an agreed 5-of-5 one. A sign test is weak: with 5
-studies or fewer no split, however even or uneven, can reach p \< 0.05,
-and [`print()`](https://rdrr.io/r/base/print.html) warns of low power.
-Read such a tally as a count of directions, not as evidence of an effect
-or of none. This follows SWiM's guidance on vote counting by direction
-of effect (Campbell et al. 2020, BMJ 368:l6890) and Boon and Thomson
-(2021, Research Synthesis Methods 12:29-33) on direction tallies and
-their sign test.
+Ranking by the number of studies would put a contested 3-to-3 claim
+above an agreed 5-of-5 one. A sign test is weak: with 5 studies or fewer
+no split, however even or uneven, can reach p \< 0.05, and
+[`print()`](https://rdrr.io/r/base/print.html) warns of low power. Read
+such a tally as a count of directions, not as evidence of an effect or
+of none. This follows SWiM's guidance on vote counting by direction of
+effect (Campbell et al. 2020, BMJ 368:l6890) and Boon and Thomson (2021,
+Research Synthesis Methods 12:29-33) on direction tallies and their sign
+test.
 
 ## Moderators
 
 A moderator is kept only when it separates a claim's supporting studies
-from its contradicting ones (see "What makes a claim checkable"). Kept,
-it is tested. `fisher_p` is Fisher's exact test, two-sided, of the 2 x 2
-table of side (supports, contradicts) against which side's values a
-study has; `min_p` is the smallest p a table with those margins can
-give. Since a kept moderator splits the studies perfectly, the two are
-equal: the test says how much a split that clean can show with that few
-studies. One study on each side gives p = 1, which is why a 1-vs-1 split
-is always "exploratory": it is a coincidence as often as an explanation.
-For the moderators named in `moderators`, `holm_p` adjusts `fisher_p`
-for their number by Holm's method; an exploratory moderator has none,
-since the number of columns the model looked through is not known. The
-writing prompt marks an exploratory moderator as such.
+from its contradicting ones (see "Checks on each claim"). Kept, it is
+tested. `fisher_p` is Fisher's exact test, two-sided, of the 2 x 2 table
+of side (supports, contradicts) against which side's values a study has;
+`min_p` is the smallest p a table with those margins can give. Since a
+kept moderator splits the studies perfectly, the two are equal: the test
+says how much a split that clean can show with that few studies. One
+study on each side gives p = 1, so a 1-vs-1 split is always
+"exploratory". For the moderators named in `moderators`, `holm_p`
+adjusts `fisher_p` for their number by Holm's method; an exploratory
+moderator has none, since the number of columns the model looked through
+is not known. The writing prompt marks an exploratory moderator as such.
 
 These are between-study comparisons of direction, not tests of an
 interaction on effect sizes. Assess each moderator you rely on against

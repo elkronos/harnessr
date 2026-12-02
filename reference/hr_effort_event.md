@@ -1,9 +1,9 @@
 # Report a trigger for an effort escalation
 
-Records an event a caller detects, such as a quotation that failed
-verification (`"verify_failed"`), a decision left `"unclear"` or members
-that disagree (`"disagreement"`), as an `"effort.event"` step of the
-trace. An
+`hr_effort_event()` records an event a caller detects, such as a
+quotation that failed verification (`"verify_failed"`), a decision left
+`"unclear"` or members that disagree (`"disagreement"`), as an
+`"effort.event"` step of the trace. An
 [`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md)
 policy reads it at the next stage boundary. Nothing is written unless an
 escalation policy has already sent a request on this trace, so a run

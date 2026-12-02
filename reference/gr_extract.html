@@ -23,15 +23,18 @@ per field, with a separate long table saying where every value came from."></hea
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -44,8 +47,6 @@ per field, with a separate long table saying where every value came from."></hea
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -98,8 +99,8 @@ per field, with a separate long table saying where every value came from.</p>
 
 <dl><dt id="arg-sources">sources<a class="anchor" aria-label="anchor" href="#arg-sources"></a></dt>
 <dd><p>As <code><a href="gr_read_many.html">gr_read_many()</a></code>: file paths, a directory, or raw text,
-and additionally a <code><a href="gr_screen.html">gr_screen()</a></code> result. Passing the screening object
-rather than <code>screened$included</code> is what carries the search forward, so
+and additionally a <code><a href="gr_screen.html">gr_screen()</a></code> result. Pass the screening object, not
+<code>screened$included</code>: only the object carries the search forward, so
 <code><a href="gr_audit_report.html">gr_audit_report()</a></code> can show it and the bibliographic fields the export
 supplied are joined to the table.</p></dd>
 
@@ -107,7 +108,7 @@ supplied are joined to the table.</p></dd>
 <dt id="arg-fields">fields<a class="anchor" aria-label="anchor" href="#arg-fields"></a></dt>
 <dd><p>A <code><a href="gr_fields.html">gr_fields()</a></code> schema, or a <code><a href="gr_protocol.html">gr_protocol()</a></code>. A protocol
 carries its own schema, question and recipe, so passing one is the same as
-passing its three parts and it is the shorter way to say it.</p></dd>
+passing its three parts.</p></dd>
 
 
 <dt id="arg-goal">goal<a class="anchor" aria-label="anchor" href="#arg-goal"></a></dt>
@@ -125,8 +126,8 @@ is an error.</p></dd>
 
 <dt id="arg-client-store-on-error-max-total-usd-recursive">client, store, on_error, max_total_usd, recursive<a class="anchor" aria-label="anchor" href="#arg-client-store-on-error-max-total-usd-recursive"></a></dt>
 <dd><p>As <code><a href="gr_read_many.html">gr_read_many()</a></code>.
-<code>store</code> is worth setting for anything longer than a coffee break: an
-interrupted extraction resumes instead of restarting.</p></dd>
+Set <code>store</code> for a long run: an interrupted extraction resumes instead of
+restarting.</p></dd>
 
 
 <dt id="arg-resolve">resolve<a class="anchor" aria-label="anchor" href="#arg-resolve"></a></dt>
@@ -152,8 +153,8 @@ one value, not a disagreement.</p></dd>
 <dd><p>Discard any value that is not verified: one with no
 quote, a quote that is not verbatim in the chunk it cited, or a quote that
 does not state the value (see "Verifying it" below). Off by default: an
-extracted value is never thrown away without being asked for, and
-<code>n_unverified</code> makes the same problem visible without destroying anything.
+extracted value is never thrown away unless you ask, and <code>n_unverified</code>
+counts the unverified values instead.
 Turn it on for a protocol that says no quote, no datum.</p></dd>
 
 
@@ -163,8 +164,8 @@ Turn it on for a protocol that says no quote, no datum.</p></dd>
 
 <dt id="arg-keep-answers">keep_answers<a class="anchor" aria-label="anchor" href="#arg-keep-answers"></a></dt>
 <dd><p>Keep the underlying <a href="gr_answer.html">gr_answer</a> objects in <code>$answers</code>.
-They hold every chunk's source text, so for a large corpus this is what
-runs you out of memory; the tables do not need them.</p></dd>
+They hold every chunk's source text, so for a large corpus they can
+exhaust memory; the tables do not need them.</p></dd>
 
 
 <dt id="arg-agreement-columns">agreement_columns<a class="anchor" aria-label="anchor" href="#arg-agreement-columns"></a></dt>
@@ -178,9 +179,9 @@ request. A field no chunk reported has agreement <code>NA</code> and conflict
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Recipe overrides, as in <code><a href="gr_read_many.html">gr_read_many()</a></code>. <code>max_tokens =</code> is the
-one that matters here, because it decides how many chunks each document is
-cut into and therefore how many calls it costs.</p></dd>
+<dd><p>Recipe overrides, as in <code><a href="gr_read_many.html">gr_read_many()</a></code>. <code>max_tokens =</code> sets
+how many chunks each document is cut into, and so how many calls it
+costs.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -228,9 +229,9 @@ including calls, tokens, cost and seconds.</p></dd>
 
 <p>A cell is <code>NA</code> either because the document was looked at and does not report
 that field, or because the document was never successfully read. The <code>status</code>
-column tells them apart, and it matters: "not reported" is a finding you can
-publish, and "failed" is a job you have to redo. Filtering an extraction table
-without checking <code>status</code> silently turns the second into the first.</p>
+column tells them apart: "not reported" is a finding you can publish, and
+"failed" is a job you have to redo. Filter an extraction table without
+checking <code>status</code> and a failed read passes for "not reported".</p>
 <p>A document where some of the extraction requests failed is <code>"incomplete"</code>,
 with the count in <code>error</code>: the values it has are real, but an <code>NA</code> there may
 sit in a part of the document that was never read, so it is unknown rather
@@ -242,12 +243,12 @@ A failed request outside extraction, such as the adjudication
 pipeline recorded it as recovered.</p>
     </div>
     <div class="section level2">
-    <h2 id="what-it-costs">What it costs<a class="anchor" aria-label="anchor" href="#what-it-costs"></a></h2>
+    <h2 id="cost">Cost<a class="anchor" aria-label="anchor" href="#cost"></a></h2>
 
 
 <p>One call per chunk per document: every chunk is read, because a schema field
 can be answered by a sentence anywhere in the paper and a retrieval step that
-looked at the top eight chunks would miss it silently. Reconciliation is free
+looked at the top eight chunks could miss it. Reconciliation is free
 unless a document contradicts itself. Cut the cost by segmenting more coarsely
 (<code>max_tokens =</code>), not by looking at fewer chunks.</p>
     </div>
@@ -255,8 +256,8 @@ unless a document contradicts itself. Cut the cost by segmenting more coarsely
     <h2 id="verifying-it">Verifying it<a class="anchor" aria-label="anchor" href="#verifying-it"></a></h2>
 
 
-<p>Every filled cell is asked for the sentence it came from, and that sentence is
-checked against the text of the chunk it was attributed to (the document's
+<p><code>gr_extract()</code> asks the model for the sentence behind every filled cell and
+checks that sentence against the text of the chunk it was attributed to (the document's
 own text, never a header or rewrite a model added to the chunk). It must
 also carry the value: a number must be one of the numbers the sentence
 states, the sentence must not start or end inside a word, and a one-word
@@ -270,42 +271,42 @@ five", "two and a half", and English number words ("Twenty-four",
 something: "no deaths" and "none" state zero, "no difference" does not,
 and "the first visit" states no 1. A quotation in Spanish, Portuguese,
 French, Italian, German or Dutch is read with that language's number words
-instead ("veinticuatro", "vierundzwanzig", "1,2 millions"). The one
-exception to all of this: a quotation in a script whose number words are
-not read (Cyrillic, Greek, Arabic and the like) that states no number
+instead ("veinticuatro", "vierundzwanzig", "1,2 millions"). A quotation
+in a script whose number words are not read (Cyrillic, Greek, Arabic and the like) that states no number
 that can be read is only checked for being in the chunk. A quotation made
 of several passages (separate lines, bullets, "<a href="https://rdrr.io/r/base/dots.html" class="external-link">...</a>") is checked passage
 by passage, and what an elision leaves out, or what lies between two
 passages that follow each other within one sentence, may not be a
-negation. Nothing is ever discarded for failing: a paraphrase stays in
+negation. Unless <code>require_quote = TRUE</code>, a value that fails stays: a
+paraphrase stays in
 <code>$evidence</code> with <code>verified = FALSE</code> and the fraction of it that did match in
 <code>match</code>, and a real sentence that does not carry the value shows
-<code>verified = FALSE</code> with <code>match = 1</code>. When several
+<code>verified = FALSE</code> with <code>match = 1</code>. If several
 parts of a document give the same value, it is cited with the best quote
 any of them gave. A string field that comes back "None" or "N/A" is kept
 only when its quote verifies and says so itself ("Conflicts of interest:
 None."); otherwise it is the model reporting nothing, and so is not a
 value, and a real value from another part of the document replaces it.</p>
-<p>What the check establishes is that the sentence states the number, not that
-the number counts what the field describes: "The dose was 240 mg daily."
+<p>The check establishes that the sentence states the number. It does not
+establish that the number counts what the field describes: "The dose was 240 mg daily."
 verifies <code>n = 240</code> as readily as "240 patients were randomised." does, and
 so does a quotation that joins such a sentence to another with "<a href="https://rdrr.io/r/base/dots.html" class="external-link">...</a>".
-Where that matters, read the <code>quote</code> as well as <code>verified</code>.</p>
+If that matters, read the <code>quote</code> as well as <code>verified</code>.</p>
 <p><code>n_unverified</code> counts the cells in that row whose value could not be tied to a
 verbatim span, either because no quote was given, or because the quote is
 not in the chunk or does not carry the value. It also counts a field left
 empty because the value given for it could not be read as the field's type
 ("120 (60 per arm)" or "3 million" for an integer, "unclear" for a boolean;
 see <code><a href="gr_field.html">gr_field()</a></code>): the document may well report it, so it is not listed as
-not reported. That column is the one to look at before believing a table:
+not reported. Check that column before you rely on a table:
 <code>n_unverified</code> of zero means every value in the row can be pointed at in the
-document. A row where it is not zero is not wrong, but it is unaudited, and
+document. A row where it is above zero may still be right; it is unaudited, and
 the answer is marked <code>partial</code> to say so. <code>require_quote = TRUE</code> turns the
 count into a policy and drops those values instead.</p>
 <p>See <code><a href="gr_verify_evidence.html">gr_verify_evidence()</a></code> for the same check on a single answer.</p>
     </div>
     <div class="section level2">
-    <h2 id="what-to-cite">What to cite<a class="anchor" aria-label="anchor" href="#what-to-cite"></a></h2>
+    <h2 id="citing-a-value">Citing a value<a class="anchor" aria-label="anchor" href="#citing-a-value"></a></h2>
 
 
 <p>In descending order of how long it stays true: the <code>quote</code>, which is verbatim
@@ -317,12 +318,12 @@ hash of the cleaned text, which is the same in every run and on every machine.</
 for <em>this</em> segmentation, so re-running with a different <code>max_tokens</code> makes
 chunk 7 a different piece of text. It is a pointer inside one run, useful
 for going back to <code>$answers</code>, and not a reference to publish.</p>
-<p>There is deliberately no attempt to guess a document's title or authors from
-its filename or its first few lines. A heuristic like that fails silently on
-preprints, reports and anything scanned, and a citation that is wrong without
-saying so is worse than none. Ask for them the same way as everything else:
+<p><code>gr_extract()</code> does not guess a document's title or authors from its
+filename or first lines. Such a guess fails without warning on preprints,
+reports and scanned documents. Ask for them the same way as everything else:
 <code>gr_fields(title = , authors = , year = , doi = )</code>. Each comes back with
-the sentence it was taken from and a check that the sentence is really there.</p>
+the sentence it was taken from and a check that the sentence is in the
+document.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -348,14 +349,14 @@ the sentence it was taken from and a check that the sentence is really there.</p
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"We ran a randomised controlled trial. We enrolled 120 participants."</span>, <span class="va">f</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu">gr_extract</span><span class="op">(</span><span class="va">f</span>, <span class="va">fields</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1b5163505476.txt</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1b5163505476.txt' with the 'txt' extractor.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1c07508c8bab.txt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1c07508c8bab.txt' with the 'txt' extractor.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Ingested 1 block(s), ~22 tokens (0 chars removed by cleaning).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'structural' (cap 900 tokens, overlap 90).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).</span>
 <span class="r-in"><span><span class="va">x</span><span class="op">$</span><span class="va">table</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"document"</span>, <span class="st">"design"</span>, <span class="st">"n"</span>, <span class="st">"n_unverified"</span>, <span class="st">"status"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>               document                      design   n n_unverified status</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 file1b5163505476.txt randomised controlled trial 120            0     ok</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 file1c07508c8bab.txt randomised controlled trial 120            0     ok</span>
 <span class="r-in"><span><span class="va">x</span><span class="op">$</span><span class="va">evidence</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"field"</span>, <span class="st">"quote"</span>, <span class="st">"verified"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    field                                 quote verified</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1 design We ran a randomised controlled trial.     TRUE</span>

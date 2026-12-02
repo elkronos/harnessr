@@ -19,15 +19,18 @@
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -40,8 +43,6 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -168,8 +169,8 @@ default) is plain top-k. Below 1, chunks are picked greedily by
 <code>mmr * relevance - (1 - mmr) * similarity to what is already picked</code>, so
 three chunks saying the same thing do not all get in and pay for each other.
 Costs nothing: the vectors are already computed. <code>0.7</code> is a reasonable
-place to start; <code>0</code> selects for novelty alone and will happily pick
-irrelevant chunks because they are different.</p></dd>
+place to start; <code>0</code> selects for novelty alone and picks irrelevant chunks
+because they differ.</p></dd>
 
 
 <dt id="arg-context-order">context_order<a class="anchor" aria-label="anchor" href="#arg-context-order"></a></dt>
@@ -212,10 +213,9 @@ the recursion depth cap.</p></dd>
 <dd><p>For <code>preview</code>: the cap on the outline the planner sees.
 The outline is built from section labels, sizes and short excerpts (never
 the full text), and per-section excerpts shrink until the whole thing fits,
-so every section stays visible to the planner rather than the outline being
-truncated and some sections never being offered to it at all. The planner is
-an LLM call about a long document and so prone to exactly the degradation
-this package manages; keeping its input small is the mitigation.</p></dd>
+so the planner sees every section; a truncated outline would hide the last
+ones. The planner is itself a model call about a long document, and a small
+outline keeps it short enough to read well.</p></dd>
 
 
 <dt id="arg-restate">restate<a class="anchor" aria-label="anchor" href="#arg-restate"></a></dt>
@@ -224,9 +224,9 @@ after them: <code>"auto"</code> when the body is long enough to bury the first a
 <code>"always"</code>, or <code>"never"</code>. <code>"window"</code> repeats it once the excerpts pass the
 length the model attends to reliably, its effective window; no model's
 effective window is measured yet, so it repeats the question before
-excerpts longer than 50,000 tokens and warns (<code>gr_window_unmeasured</code>). A setting rather than a rule, because whether it
-helps is a question about your corpus and your model. Point <code><a href="gr_compare.html">gr_compare()</a></code>
-at two recipes differing only in this and find out.</p></dd>
+excerpts longer than 50,000 tokens and warns (<code>gr_window_unmeasured</code>). It is a setting because the benefit depends on
+your corpus and your model: run <code><a href="gr_compare.html">gr_compare()</a></code> on two recipes that differ
+only in <code>restate</code>.</p></dd>
 
 
 <dt id="arg-members">members<a class="anchor" aria-label="anchor" href="#arg-members"></a></dt>
@@ -255,15 +255,15 @@ relevance scoring; <code>summary_model</code> by <code>hierarchical</code>'s sum
 <code>future.apply</code> packages; without them the run is sequential and says so.</p>
 <p>The trace is complete either way: workers keep their own and the parent
 absorbs them, in input order, so a parallel run reports the same calls,
-tokens and cost as the same run made sequentially. So is what the client
-keeps: a mock's or backend's <code>$calls()</code> and <code>$embeds()</code>, and the hit,
+tokens and cost as the same run made sequentially. The client's records
+match too: a mock's or backend's <code>$calls()</code> and <code>$embeds()</code>, and the hit,
 miss and write counts of an attached cache, include the calls made in
 workers, added back in input order. A replay client always runs one
 request at a time, since it hands out its recording in order.</p>
 <p>Two things do not cross the process boundary. The limits in
 <code><a href="hr_options.html">hr_options()</a></code> are checked before a batch is sent and not inside it,
-since a worker cannot see what the others spend. So the pre-flight check,
-which runs in the parent, holds a parallel run to its worst case, every
+since a worker cannot see what the others spend. The pre-flight check
+therefore runs in the parent and holds a parallel run to its worst case, every
 reply at its cap and as many merge or summary levels as replies that size
 need, against both <code>max_calls</code> and <code>max_cost_usd</code>; and each batch goes to
 the workers only when it fits what the run has left at its own worst
@@ -602,8 +602,8 @@ run with it. The other readers send exactly what they sent before.</p>
     <h2 id="out-of-range-values">Out-of-range values<a class="anchor" aria-label="anchor" href="#out-of-range-values"></a></h2>
 
 
-<p>Numeric arguments are clamped into a usable range and the change is warned
-about, never applied silently: <code>top_k</code> [1, 1e4], <code>fan_in</code> [2, 32],
+<p><code>gr_read_spec()</code> clamps numeric arguments into a usable range and warns
+about every change: <code>top_k</code> [1, 1e4], <code>fan_in</code> [2, 32],
 <code>max_levels</code> [1, 12], <code>max_rounds</code> [1, 20], <code>rerank_candidates</code> [1, 1e4],
 <code>rerank_min_score</code> [0, 10], <code>preview_tokens</code> [100, 1e5],
 <code>delay_between_calls</code> [0, 600],
@@ -706,8 +706,8 @@ change.</p>
 <code>synthesise.revise.structure</code> (<code>.cut</code>, <code>.register</code>). A merge that takes
 more than one level labels the levels below its final merge <code>.level1</code>,
 <code>.level2</code> and so on, which its own name covers.</p>
-<p>A starting point, not a default: low for the many mechanical calls and high
-for the few that judge.</p>
+<p>A map to start from, which no setting applies for you: low for the many
+mechanical calls and high for the few that judge.</p>
 <p></p><div class="sourceCode"><pre><code><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>effort <span class="ot">=</span> <span class="fu">c</span>(<span class="st">"extract.chunk"</span> <span class="ot">=</span> <span class="st">"low"</span>, <span class="st">"skim.extract"</span> <span class="ot">=</span> <span class="st">"low"</span>,</span>
 <span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>           <span class="st">"rerank.score"</span> <span class="ot">=</span> <span class="st">"low"</span>, <span class="at">segment =</span> <span class="st">"low"</span>, <span class="st">"map.answer"</span> <span class="ot">=</span> <span class="st">"low"</span>,</span>
 <span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>           <span class="st">"claims.draw"</span> <span class="ot">=</span> <span class="st">"high"</span>, <span class="st">"outline.derive"</span> <span class="ot">=</span> <span class="st">"high"</span>,</span>
@@ -742,7 +742,7 @@ tokens whatever the effort, and the cost limits are checked at that cap.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="fu">gr_read_spec</span><span class="op">(</span><span class="st">"retrieve"</span>, top_k <span class="op">=</span> <span class="fl">8</span><span class="op">)</span><span class="op">$</span><span class="va">top_k</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 8</span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Out-of-range settings are corrected loudly, not quietly.</span></span></span>
+<span class="r-in"><span><span class="co"># An out-of-range setting is clamped, with a warning.</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings</a></span><span class="op">(</span><span class="fu">gr_read_spec</span><span class="op">(</span><span class="st">"hierarchical"</span>, fan_in <span class="op">=</span> <span class="fl">999</span><span class="op">)</span><span class="op">$</span><span class="va">fan_in</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 32</span>
 <span class="r-in"><span></span></span>

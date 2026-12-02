@@ -27,15 +27,18 @@ sample is too small to say."></head><body>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
     <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
@@ -48,8 +51,6 @@ sample is too small to say."></head><body>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
-    <li><hr class="dropdown-divider"></li>
-    <li><a class="dropdown-item" href="../articles/index.html">More articles...</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -117,8 +118,7 @@ reviewers").</p></dd>
 <dt id="arg-min-positives">min_positives<a class="anchor" aria-label="anchor" href="#arg-min-positives"></a></dt>
 <dd><p>For an <code>"all"</code> sample: below this many eligible studies
 the sensitivity estimate is reported but marked inadequate. A sample of
-one stratum is judged by its interval instead; see "What a small sample
-cannot do".</p></dd>
+one stratum is judged by its interval instead; see "Small samples".</p></dd>
 
 
 <dt id="arg-of">of<a class="anchor" aria-label="anchor" href="#arg-of"></a></dt>
@@ -256,27 +256,26 @@ not eligible), <code>recall</code>, <code>lost</code> and <code>verdict</code> a
     <h2 id="two-sensitivities-and-the-gap-between-them">Two sensitivities, and the gap between them<a class="anchor" aria-label="anchor" href="#two-sensitivities-and-the-gap-between-them"></a></h2>
 
 
-<p><code>"unclear"</code> is a deferral, not a miss. A record the screener could not settle
-goes to a person, so it is not lost, and counting it as a failure would
-punish the screener for the one behaviour that makes it safe.</p>
-<p>So two figures are reported. <strong>Sensitivity as deployed</strong> asks what fraction of
-the eligible studies survived: kept, whether by <code>"include"</code> or by
-<code>"unclear"</code>. That is the number that matters, because it is the one where a
-shortfall is permanent. <strong>Strict sensitivity</strong> asks what fraction were
+<p>An <code>"unclear"</code> decision defers the record to a person, so the record is not
+lost. Counting it as a failure would penalise the screener for deferring.</p>
+<p><code>gr_calibrate()</code> reports two figures. <strong>Sensitivity as deployed</strong> asks what
+fraction of the eligible studies survived: kept, whether by <code>"include"</code> or
+by <code>"unclear"</code>. It is the headline figure, because an eligible study lost
+there does not come back. <strong>Strict sensitivity</strong> asks what fraction were
 actively included. The gap between them is the reading a person still has to
 do, and reporting only the first would flatter a screener that defers
 everything.</p>
     </div>
     <div class="section level2">
-    <h2 id="why-accuracy-is-not-reported">Why accuracy is not reported<a class="anchor" aria-label="anchor" href="#why-accuracy-is-not-reported"></a></h2>
+    <h2 id="accuracy-is-not-reported">Accuracy is not reported<a class="anchor" aria-label="anchor" href="#accuracy-is-not-reported"></a></h2>
 
 
 <p>Inclusion rates run at a few per cent, so a screener that excluded every
-record would score around 95% accurate and find nothing. Chance-corrected
-agreement is reported instead, and never as one number.</p>
+record would score around 95% accurate and find nothing. <code>gr_calibrate()</code>
+reports chance-corrected agreement instead, and never as one number.</p>
     </div>
     <div class="section level2">
-    <h2 id="agreement-on-the-decision-that-matters">Agreement, on the decision that matters<a class="anchor" aria-label="anchor" href="#agreement-on-the-decision-that-matters"></a></h2>
+    <h2 id="agreement-on-kept-against-excluded">Agreement on kept against excluded<a class="anchor" aria-label="anchor" href="#agreement-on-kept-against-excluded"></a></h2>
 
 
 <p>The primary agreement table is the one sensitivity uses: kept (<code>"include"</code>
@@ -299,13 +298,13 @@ B = 2000, under a fixed seed so the same sample gives the same interval
 stream is left as it was). The AC1 interval uses the variance of Gwet
 (2008), as the irrCAC package does, with a t quantile on n - 1 degrees of
 freedom. The PABAK interval is the Wilson interval on the observed
-agreement, mapped onto the same scale. Where the two raters agree on every
+agreement, mapped onto the same scale. If the two raters agree on every
 record, disagree on every record, or the sample has fewer than 10 records,
 the kappa and AC1 intervals would be a point or close to one, so they are
 left empty and <code>$agreement$kept$note</code> says why.</p>
-<p>0.6.0 computed kappa on the screener's three labels against the person's
-two, so every <code>"unclear"</code> counted as a disagreement. That figure is no
-longer reported; it is not the screener's agreement with a person.</p>
+<p><code>gr_calibrate()</code> does not report kappa on the screener's three labels
+against the person's two: that kappa counts every <code>"unclear"</code> as a
+disagreement.</p>
 <p>The rate of <code>"unclear"</code> decisions is the metric <code>"deferred to a person"</code>,
 with its interval, and the 3x2 counts behind both tables are in
 <code>$decisions</code>.</p>
@@ -314,7 +313,7 @@ the comparison uses the screener's own decision, from
 <code>screener_decision</code>, wherever the table has one.</p>
     </div>
     <div class="section level2">
-    <h2 id="what-a-small-sample-cannot-do">What a small sample cannot do<a class="anchor" aria-label="anchor" href="#what-a-small-sample-cannot-do"></a></h2>
+    <h2 id="small-samples">Small samples<a class="anchor" aria-label="anchor" href="#small-samples"></a></h2>
 
 
 <p>Sensitivity is estimated from the eligible studies in the sample and from
@@ -323,8 +322,8 @@ estimate it from two observations, and "1.00" from two observations is not a
 finding. The intervals are Wilson score intervals, which stay sensible at
 zero and one where the textbook interval collapses to a point, and
 <code>$adequate</code> says whether there was enough to support a claim at all.</p>
-<p>What "enough" means depends on the frame, because what the headline rate
-rests on does. In an <code>"all"</code> sample it is sensitivity, estimated from the
+<p>The bar for "enough" depends on the frame, because the headline rate
+does. In an <code>"all"</code> sample it is sensitivity, estimated from the
 eligible studies alone, so the sample needs <code>min_positives</code> of them. In an
 <code>"excluded"</code> or <code>"kept"</code> sample the headline rate ("eligible among the
 excluded", "eligible among those kept") is taken over every row sampled, so
@@ -333,7 +332,7 @@ observations. There the sample is adequate when that rate's interval is at
 most 10 percentage points wide (<code>max_width</code>), or when every record in the
 stratum was judged (nothing is left to sample, and the rate is a count for
 this run).
-The bar is a floor, not a verdict: 10 points is wide for an omission rate
+The bar is a minimum: 10 points is wide for an omission rate
 near zero across a large pile of exclusions, and the projected count of lost
 studies, printed with its interval, is the figure to judge that by.
 <code>$adequacy$note</code> says in a sentence why a sample fell short.</p>
@@ -363,7 +362,7 @@ interval would be <code>[1, 1]</code>.</p>
 <p>On a sample of everything screened (<code>"all"</code>) the eligible records in the
 sample are a random sample of all of them, and recall is the share kept
 with a Clopper-Pearson bound (Lewis, Yang and Frieder 2021). That bound
-treats the frame as infinite. When the sample is every screened record
+treats the frame as infinite. If the sample is every screened record
 (<code>gr_reference(n = Inf)</code>) recall is known exactly, and the estimate is
 also both ends of the interval and the bound (<code>method = "census"</code>). A sample of
 the exclusions alone bounds M and the false-exclusion rate but not recall,
@@ -377,7 +376,8 @@ this verdict is also <code>$adequate</code>.</p>
 excluded (or kept), and n the rows of that stratum with a human decision.
 On a complete sheet that is the inclusion probability the sheet records; a
 sheet whose recorded probabilities disagree is weighted by the run, with a
-warning. Agreement statistics are not computed on a stacked reference,
+warning. <code>gr_calibrate()</code> does not compute agreement statistics on a
+stacked reference,
 since unweighted they are distorted in the same direction as unweighted
 sensitivity.</p>
     </div>
@@ -397,8 +397,8 @@ a warning, and is refused when they disagree.</p>
 
 <p>A sheet with one <code>human_decision_&lt;reviewer&gt;</code> column per reviewer (from
 <code>gr_reference(reviewers = k)</code>), or a long sheet with a <code>reviewer</code> column, is
-compared on the reviewers' consensus. Where it has been formed with
-<code><a href="gr_reference_consensus.html">gr_reference_consensus()</a></code> that is used; otherwise records the reviewers
+compared on the reviewers' consensus. A consensus formed with
+<code><a href="gr_reference_consensus.html">gr_reference_consensus()</a></code> is used as it stands; otherwise records the reviewers
 agreed on take their decision, records they disagreed on take the
 <code>consensus</code> column, and the calibration stops if any disagreement has none,
 saying how many there were.</p>
@@ -411,7 +411,7 @@ of them. It also reports each reviewer's sensitivity and specificity
 against the consensus, the share of consensus-eligible records they
 included and of consensus-ineligible records they excluded, which says what
 one person screening alone would have missed. A reviewer is scored on the
-records they judged. Note that a reviewer is part of the consensus they
+records they judged. A reviewer is part of the consensus they
 are scored against, so these figures are higher than against an
 independent reference, and more so with fewer reviewers.</p>
 <p>On a stacked reference both are weighted the way recall is, each record by
