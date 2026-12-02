@@ -332,6 +332,9 @@ gr_segment <- function(doc, spec = NULL, client = NULL, trace = NULL) {
   if (!inherits(doc, "gr_document")) doc <- gr_ingest(doc, trace = trace)
   spec <- as_segment_spec(spec)
   seg <- registry_get("segmenter", spec$method)
+  # The writer guard's marker: hr_store_put() refuses to run while the segmenter's fn
+  # runs (store_guard(), core-store-file.R).
+  .hr_fn_frame <- TRUE
   rec <- warning_recorder()
 
   gr_msg(sprintf("Segmenting with '%s' (cap %d tokens, overlap %d).",

@@ -243,6 +243,9 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
   traces <- vector("list", n)
   stop_limit <- rep(NA_character_, n)
   k <- 0L
+  # The writer guard's marker: hr_store_put() refuses to run while an arm, a
+  # step it runs or the scorer runs (store_guard(), core-store-file.R).
+  .hr_fn_frame <- TRUE
   with_private_rng(seed, {
     for (i in sel) {
       id <- reference$ids[[i]]

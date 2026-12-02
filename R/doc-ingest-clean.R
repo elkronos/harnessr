@@ -169,6 +169,9 @@ gr_clean <- function(text, steps = NULL, opts = list()) {
   # sees the same text everywhere.
   text <- mark_utf8(text)
   reg <- registry_get("cleaner")
+  # The writer guard's marker: hr_store_put() refuses to run while a cleaner's fn
+  # runs (store_guard(), core-store-file.R).
+  .hr_fn_frame <- TRUE
   if (is.null(steps)) {
     steps <- names(reg)[vapply(reg, function(e) isTRUE(e$default_on), logical(1))]
   }
