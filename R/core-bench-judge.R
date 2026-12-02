@@ -705,10 +705,18 @@ print.hr_judgement <- function(x, ...) {
 #' origin, its task, the start of its `labels_sha256` and the start of the
 #' `record_sha256` its file has, or would have once saved.
 #'
+#' Validation is binary. A judge built from an ordinal [hr_rubric()] is
+#' validated on the collapse of its levels to positive (the rubric's
+#' `pass_levels`) and negative (every other level): the record's `positive`
+#' and `config$pass_levels` name the positive levels, and the print says
+#' the scale was collapsed. Agreement on the full ordinal scale is not
+#' measured.
+#'
 #' Whether the agreement is good enough for a given use is a decision to
-#' register before labelling, for example lower bounds on kappa, sensitivity
-#' and specificity and a swap-inconsistency rate of at most 10%. This
-#' function measures; it does not admit.
+#' register before labelling with [hr_judge_registration()], for example
+#' lower bounds on sensitivity and specificity and a swap-inconsistency rate
+#' of at most 10%. This function measures; [hr_judge_admit()] reads the
+#' record against the registration and says whether the judge is admitted.
 #'
 #' @section Label table:
 #' `labels_sha256` is the SHA-256 of the label table as canonical JSON (see
@@ -719,6 +727,56 @@ print.hr_judgement <- function(x, ...) {
 #' written as its text, so `TRUE` and `"TRUE"` are different values but a
 #' factor and a character column with the same text are not.
 #' [hr_judge_validation_check()] compares it with a table you are given.
+#'
+#' @section Weighted samples:
+#' A review sample that gives some strata a larger share than others (an
+#' equal allocation, or one weighted to the judge's rare verdicts) holds each
+#' item with its own probability. The Wilson intervals count every labelled
+#' item once, so they describe the sample. With `inclusion_prob` the record
+#' also holds `sensitivity_weighted` and `specificity_weighted`: the
+#' design-weighted ratio estimates of [hr_ht_estimate()] (`estimand =
+#' "ratio"`), with a bootstrap interval under `B`, `conf` and `seed`, which
+#' estimate the rates over the population the sample was drawn from. The
+#' print labels them as weighted.
+#'
+#' Constant probabilities weight every item alike, so the weighted ratios
+#' equal the plain rates and the record is the one made without
+#' `inclusion_prob`. A probability of `NA` marks a row from outside a
+#' probability sample, such as an item a signal routed to a person, and is
+#' refused with an error of class `hr_judge_triage_sample`: such labels can
+#' show how a judge does on hard items, but they cannot be weighted to the
+#' population.
+#'
+#' @section Human ceiling:
+#' A claim that a judge can stand in for people needs to know how well people
+#' agree with each other, the ceiling a judge is compared with. `ceiling`
+#' holds people's scores; the items two or more raters scored are the
+#' double-labelled subset, and items one rater scored are ignored. Each score
+#' is collapsed to positive or negative as `labels` is (one of `positive`, or
+#' of the rubric's pass levels), so the ceiling and the judge's kappa are on
+#' one binary scale. The two kappas still use different labels and items: the
+#' judge's `kappa` is against the `human` column over every labelled item,
+#' often a consensus or adjudicated label, and the human kappa is one rater
+#' against the other on the double-labelled items. Agreement with a cleaned
+#' consensus label tends to run higher than agreement between two people.
+#'
+#' - When one fixed pair of raters scored every double-labelled item, the
+#'   record gains `human_kappa`, Cohen's kappa between the two with a
+#'   bootstrap interval under `B`, `conf` and `seed`, from [hr_agreement()].
+#' - When the raters rotate (a different pair on some items, or three or more
+#'   on one), no kappa between one pair exists. The record gains
+#'   `human_alpha`, Krippendorff's alpha among all of them, and the print
+#'   labels it as alpha and says the ceiling is not tested.
+#'
+#' Either way the record gains `ceiling_design` (`"fixed pair"` or
+#' `"rotating"`), `n_ceiling` (double-labelled items) and `ceiling_raters`
+#' (the pair, or every rater of the subset, in the order they first appear).
+#' Fewer than 30 double-labelled items are refused with an error of class
+#' `hr_judge_ceiling_too_small`. Under 50, the size the ceiling design asks
+#' for, the print flags the ceiling and shows the width of its interval:
+#' about plus or minus 0.2 even at 50. With a rubric configuration the scores
+#' must carry the same `rubric_sha256`, or the call stops with
+#' `hr_scores_rubric_mismatch`.
 #'
 #' @param judge_config An [hr_judge_config()].
 #' @param labels A data frame with one row per item and the columns
@@ -757,6 +815,20 @@ print.hr_judgement <- function(x, ...) {
 #' @param task Optional. One string naming the task the labels come from,
 #'   stored in the record and printed. [hr_judge_valid()] does not compare
 #'   it with anything: a record made on one task is accepted on another.
+#' @param inclusion_prob Optional. The inclusion probability of each row of
+#'   `labels`, in (0, 1], as [hr_review_sample()] draws them. See "Weighted
+#'   samples".
+#' @param ceiling Optional. An [hr_scores()] table of people's scores that
+#'   holds the double-labelled items, on the scale of `labels`. See "Human
+#'   ceiling".
+#' @param registration Optional. The [hr_judge_registration()] made before
+#'   the labelling. Its `record_sha256` is stored in the record as
+#'   `registration_sha256`, so [hr_judge_admit()] can tell whether it is
+#'   given the registration the record was made under. When `labels`
+#'   carries the import time of its scores, as [hr_scores_judge_labels()]
+#'   gives it, the record keeps it too, as `labels_imported_utc`, so
+#'   admission can tell whether the registration came first. Without
+#'   `registration` the record keeps no import time.
 #' @param validation An `hr_judge_validation`.
 #' @param x An `hr_judge_validation`.
 #' @param ... Ignored.
@@ -770,8 +842,16 @@ print.hr_judgement <- function(x, ...) {
 #'   object), `conf`, `validated_at` (UTC), `B`, `seed`, `n_pos_min`,
 #'   `n_neg_min`, `positive` (the value or values counted as positive, after
 #'   the default is resolved), `labels_sha256` (the SHA-256 of the label
-#'   table, see "Label table"), `task` when given, `origin` (`"session"`)
-#'   and `hash`. `hash` covers the fields from `config_hash` to
+#'   table, see "Label table"), `task` when given, `sensitivity_weighted`
+#'   and `specificity_weighted` when the inclusion probabilities vary (one-row
+#'   data frames: `estimate`, `lower`, `upper` and `n`), with `ceiling`
+#'   `ceiling_design`, `n_ceiling`, `ceiling_raters` and `human_kappa` or
+#'   `human_alpha` (one-row data frames: `estimate`, `lower` and `upper`),
+#'   `registration_sha256` with `registration`, and with it
+#'   `labels_imported_utc` when `labels` carries an `imported_utc` attribute
+#'   (as [hr_scores_judge_labels()] gives it, from the scores), `origin`
+#'   (`"session"`) and
+#'   `hash`. `hash` covers the fields from `config_hash` to
 #'   `validated_at`, as it did before the fields after `validated_at` were
 #'   added. `hr_judge_valid()` returns `TRUE` or `FALSE`.
 #' @references
@@ -801,12 +881,15 @@ print.hr_judgement <- function(x, ...) {
 #' cfg2 <- hr_judge_config("mock-model", "Is the response right?", mode = "grade")
 #' hr_judge_valid(v, cfg2)
 hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 50,
-                              positive = NULL, B = 2000, conf = 0.95, seed = 1, task = NULL) {
+                              positive = NULL, B = 2000, conf = 0.95, seed = 1, task = NULL,
+                              inclusion_prob = NULL, ceiling = NULL, registration = NULL) {
   check_judge_config(judge_config)
   if (!is.null(task) && (!is.character(task) || length(task) != 1L || is.na(task) ||
                          !nzchar(trimws(task)))) {
     gr_abort("`task` must be one non-blank string, or NULL.", class = "gr_bad_setting")
   }
+  validation_check_pi(inclusion_prob, labels)
+  if (!is.null(registration)) registration_check_intact(registration)
   parts <- list(mode = judge_config$mode, orders = judge_config$orders,
                 positive = judge_config$positive,
                 pass_levels = judge_config[["pass_levels", exact = TRUE]],
@@ -821,6 +904,19 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
                 n_neg_min = as.integer(n_neg_min), positive = stats$positive,
                 labels_sha256 = stats$labels_sha256))
   if (!is.null(task)) rec$task <- task
+  rec <- c(rec, validation_weighted(inclusion_prob, stats, B = B, conf = conf, seed = seed),
+           validation_ceiling(ceiling, stats$positive, judge_config, B = B, conf = conf,
+                              seed = seed))
+  # The import time is kept only under a registration, the one case
+  # admission compares it with, so a default record stays the one made
+  # before the field existed.
+  if (!is.null(registration)) {
+    imported <- attr(labels, "imported_utc", exact = TRUE)
+    if (is.character(imported) && length(imported) == 1L && !is.na(imported)) {
+      rec$labels_imported_utc <- imported
+    }
+    rec$registration_sha256 <- registration$record_sha256
+  }
   rec$origin <- "session"
   rec$hash <- validation_hash(rec)
   structure(rec, class = "hr_judge_validation")
@@ -1014,7 +1110,131 @@ validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, posi
     sens_halfwidth = (sens$upper - sens$lower) / 2,
     swap_inconsistency = swap, agreement = ag, conf = conf)
   list(fields = fields, positive = positive,
-       labels_sha256 = canonical_sha256(validation_label_table(labels)))
+       labels_sha256 = canonical_sha256(validation_label_table(labels)),
+       keep = keep, pos_h = pos_h, pos_j = pos_j)
+}
+
+#' Stop unless `inclusion_prob` is `NULL` or one probability in (0, 1] per
+#' row of `labels`. An `NA` marks a row from outside a probability sample,
+#' such as an item a signal routed to a person, and is refused.
+#' @noRd
+validation_check_pi <- function(inclusion_prob, labels) {
+  if (is.null(inclusion_prob)) return(invisible(NULL))
+  n <- if (is.data.frame(labels)) nrow(labels) else NA_integer_
+  if (!is.numeric(inclusion_prob) || (!is.na(n) && length(inclusion_prob) != n)) {
+    gr_abort(sprintf("`inclusion_prob` must be numeric with one value per row of `labels` (%s).",
+                     if (is.na(n)) "a data frame" else n), class = "gr_bad_setting")
+  }
+  if (anyNA(inclusion_prob)) {
+    gr_abort(sprintf(paste0("`inclusion_prob` is NA for %d row(s). A row without an inclusion ",
+                            "probability did not come from a probability sample (a triage ",
+                            "sample, say), and its labels cannot be weighted to the ",
+                            "population. Validate on rows drawn with known probabilities."),
+                     sum(is.na(inclusion_prob))),
+             class = c("hr_judge_triage_sample", "gr_bad_setting"))
+  }
+  if (any(inclusion_prob <= 0 | inclusion_prob > 1)) {
+    gr_abort("Every value of `inclusion_prob` must be in (0, 1].", class = "gr_bad_setting")
+  }
+  invisible(NULL)
+}
+
+#' The fewest double-labelled items a human ceiling is measured on, and the
+#' number the ceiling design asks for. Below 30 an agreement coefficient is
+#' too unstable to compare with (as for alpha, core-stats-alpha.R); at 50
+#' the kappa interval is still about plus or minus 0.2.
+#' @noRd
+.hr_ceiling_min_items <- 30L
+#' @noRd
+.hr_ceiling_design_items <- 50L
+
+#' The human ceiling of a validation: agreement between people on the
+#' double-labelled items of `ceiling`, on the binary collapse the validation
+#' uses (a score is positive when it is one of `positive`). One fixed pair of
+#' raters gives Cohen's kappa; raters that rotate over the items give
+#' Krippendorff's alpha, and no kappa.
+#' @noRd
+validation_ceiling <- function(ceiling, positive, judge_config, B, conf, seed) {
+  if (is.null(ceiling)) return(list())
+  if (!inherits(ceiling, "hr_scores")) {
+    gr_abort(paste("`ceiling` must be an hr_scores() table holding the double-labelled",
+                   "items, or NULL."), class = "gr_bad_setting")
+  }
+  scores_check_table(ceiling)
+  cfg_sha <- judge_config[["rubric_sha256", exact = TRUE]]
+  sc_sha <- attr(ceiling, "rubric_sha256", exact = TRUE)
+  if (!is.null(cfg_sha) && !identical(sc_sha, cfg_sha)) {
+    gr_abort(sprintf(paste("The judge grades against a rubric (rubric_sha256 %s), but the",
+                           "`ceiling` scores were %s. Read them with hr_scores(scale = rubric)",
+                           "using the same rubric."), substr(cfg_sha, 1, 12),
+                     if (is.null(sc_sha)) "not checked against one" else
+                       sprintf("given on another (%s)", substr(sc_sha, 1, 12))),
+             class = c("hr_scores_rubric_mismatch", "gr_bad_setting"))
+  }
+  items <- unique(ceiling$item_id)
+  raters_of <- split(ceiling$rater_id, factor(ceiling$item_id, levels = items))
+  double <- items[lengths(raters_of) >= 2L]
+  n_c <- length(double)
+  if (n_c < .hr_ceiling_min_items) {
+    gr_abort(sprintf(paste0("`ceiling` holds %d item(s) scored by two or more raters. The human ",
+                            "ceiling needs at least %d, and the design asks for %d: fewer ",
+                            "leave the agreement between people too uncertain to compare a ",
+                            "judge with."), n_c, .hr_ceiling_min_items,
+                     .hr_ceiling_design_items),
+             class = c("hr_judge_ceiling_too_small", "gr_bad_setting"))
+  }
+  in_double <- ceiling$item_id %in% double
+  pos <- as.character(ceiling$value[in_double]) %in% as.character(positive)
+  if (!any(pos)) {
+    gr_abort(sprintf(paste("No double-labelled score in `ceiling` is one of the positive values",
+                           "the validation uses (%s). Give the ceiling on the scale of",
+                           "`labels`."),
+                     paste(encodeString(as.character(positive), quote = "\""), collapse = ", ")),
+             class = "gr_bad_setting")
+  }
+  sets <- vapply(raters_of[double], function(r) paste(sort(r), collapse = "\r"), character(1))
+  pairs <- all(lengths(raters_of[double]) == 2L) && length(unique(sets)) == 1L
+  cls <- factor(ifelse(pos, "positive", "negative"), levels = c("positive", "negative"))
+  ids <- ceiling$item_id[in_double]
+  who <- ceiling$rater_id[in_double]
+  raters <- unique(who)
+  pick <- function(ag, stat) {
+    r <- ag$stats[ag$stats$statistic == stat, ]
+    data.frame(estimate = r$estimate, lower = r$lower, upper = r$upper)
+  }
+  if (pairs) {
+    x <- cls[who == raters[1]][match(double, ids[who == raters[1]])]
+    y <- cls[who == raters[2]][match(double, ids[who == raters[2]])]
+    ag <- hr_agreement(x, y, B = B, conf = conf, seed = seed)
+    return(list(ceiling_design = "fixed pair", n_ceiling = as.integer(n_c),
+                ceiling_raters = raters, human_kappa = pick(ag, "kappa")))
+  }
+  m <- matrix(NA_character_, nrow = n_c, ncol = length(raters))
+  m[cbind(match(ids, double), match(who, raters))] <- as.character(cls)
+  ag <- hr_agreement(coders = m, B = B, conf = conf, seed = seed)
+  list(ceiling_design = "rotating", n_ceiling = as.integer(n_c), ceiling_raters = raters,
+       human_alpha = pick(ag, "Krippendorff's alpha"))
+}
+
+#' The design-weighted sensitivity and specificity, as ratios of
+#' Horvitz-Thompson totals, when the inclusion probabilities vary over the
+#' labelled rows. With `NULL` or constant probabilities every item has the
+#' same weight, the weighted ratios equal the plain rates, and nothing is
+#' added to the record.
+#' @noRd
+validation_weighted <- function(inclusion_prob, stats, B, conf, seed) {
+  if (is.null(inclusion_prob)) return(list())
+  pi <- inclusion_prob[stats$keep]
+  if (length(unique(pi)) <= 1L) return(list())
+  one <- function(y, den, n) {
+    e <- hr_ht_estimate(as.numeric(y), pi, estimand = "ratio", den = as.numeric(den),
+                        B = B, conf = conf, seed = seed)
+    data.frame(estimate = e$estimate, lower = e$lower, upper = e$upper, n = as.integer(n))
+  }
+  pos_h <- stats$pos_h
+  pos_j <- stats$pos_j
+  list(sensitivity_weighted = one(pos_j & pos_h, pos_h, sum(pos_h)),
+       specificity_weighted = one(!pos_j & !pos_h, !pos_h, sum(!pos_h)))
 }
 
 #' The content hash of a validation record: everything but the hash and the
@@ -1081,12 +1301,34 @@ print.hr_judge_validation <- function(x, ...) {
   cat(sprintf("  task: %s, labels_sha256 %s\n",
               if (is.null(x$task)) "not given" else rubric_show(x$task, "    "),
               if (is.null(x$labels_sha256)) "not recorded" else substr(x$labels_sha256, 1, 12)))
+  if (!is.null(x$registration_sha256) || !is.null(x$labels_imported_utc)) {
+    cat(sprintf("  registration: %s; labels imported: %s\n",
+                if (is.null(x$registration_sha256)) "none" else
+                  paste("record_sha256", substr(x$registration_sha256, 1, 12)),
+                one_line(x$labels_imported_utc %||% "not recorded")))
+  }
   cat(sprintf("  items: %d labelled (%d positive, %d negative), %d unresolved, %d dropped\n",
               x$n, x$n_pos, x$n_neg, x$n_unresolved, x$n_dropped))
+  pl <- x$config[["pass_levels", exact = TRUE]]
+  if (!is.null(pl)) {
+    cat(sprintf(paste("  scale: binary collapse of the rubric's levels; positive = %s (its",
+                      "pass levels), every other level negative\n"),
+                paste(vapply(as.character(unlist(pl)), one_line, character(1)), collapse = ", ")))
+  }
   cat(sprintf("  kappa:       %s\n", f(x$kappa)))
   cat(sprintf("  sensitivity: %s, n = %d, half-width %.3f\n", f(x$sensitivity),
               x$sensitivity$n, x$sens_halfwidth))
   cat(sprintf("  specificity: %s, n = %d\n", f(x$specificity), x$specificity$n))
+  if (!is.null(x$sensitivity_weighted)) {
+    fw <- function(r) {
+      if (is.na(r$lower)) sprintf("%.3f, no interval %s", r$estimate, no_interval_why(x$B))
+      else f(r)
+    }
+    cat("  design-weighted (inclusion probabilities vary; the rates above are unweighted):\n")
+    cat(sprintf("    sensitivity, weighted ratio: %s\n", fw(x$sensitivity_weighted)))
+    cat(sprintf("    specificity, weighted ratio: %s\n", fw(x$specificity_weighted)))
+  }
+  if (!is.null(x$n_ceiling)) cat(validation_ceiling_text(x), sep = "\n")
   if (is.na(x$swap_inconsistency$n)) {
     cat("  swap inconsistency: not measured (one order)\n")
   } else {
@@ -1097,6 +1339,37 @@ print.hr_judge_validation <- function(x, ...) {
     cat("  note: prevalence or bias is extreme; read kappa with the table (see $agreement)\n")
   }
   invisible(x)
+}
+
+#' Why an interval of a validation is `NA`: no resamples were asked for, or
+#' the bootstrap gave none (every resample alike, say).
+#' @noRd
+no_interval_why <- function(B) {
+  if (isTRUE(B == 0)) "(B = 0)" else "(the bootstrap gave no interval)"
+}
+
+#' The print lines of a validation's human ceiling.
+#' @noRd
+validation_ceiling_text <- function(x) {
+  f <- function(r) sprintf("%.3f [%.3f, %.3f]", r$estimate, r$lower, r$upper)
+  raters <- paste(rubric_show(as.character(x$ceiling_raters)), collapse = ", ")
+  r <- x$human_kappa %||% x$human_alpha
+  out <- if (identical(x$ceiling_design, "fixed pair")) {
+    sprintf("  human ceiling: kappa %s between %s, %d double-labelled items", f(r), raters,
+            x$n_ceiling)
+  } else {
+    c(sprintf(paste("  human ceiling: not tested. Raters rotate over the %d double-labelled",
+                    "items, so no kappa between one pair is computed."), x$n_ceiling),
+      sprintf("    Krippendorff's alpha (not kappa) among %s: %s", raters, f(r)))
+  }
+  if (x$n_ceiling < .hr_ceiling_design_items) {
+    width <- if (is.na(r$lower)) paste("not computed", no_interval_why(x$B)) else
+      sprintf("%.3f wide (plus or minus %.3f)", r$upper - r$lower, (r$upper - r$lower) / 2)
+    out <- c(out, sprintf(paste("    flag: %d items is under the %d the ceiling design asks",
+                                "for; the interval is %s."), x$n_ceiling,
+                          .hr_ceiling_design_items, width))
+  }
+  out
 }
 
 #' Score benchmark runs with a validated judge

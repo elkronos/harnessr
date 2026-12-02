@@ -599,6 +599,66 @@
   runs the steps offline, from the sample to `hr_judge_validate()` and
   `hr_judge_ppi()`.
 
+## Judge admission
+
+* **`hr_judge_registration()` writes down what a judge must show before
+  anyone labels.** It holds lower bounds on sensitivity and specificity
+  (`sens_min`, `spec_min`), the largest swap-inconsistency rate
+  (`swap_max`, 0.10), the claim and, for a replacement claim, the route,
+  with `created_utc` and a `record_sha256`. `claim = "scoring"` (the
+  default) uses the judge as a scorer; `claim = "replacement"` says it
+  stands in for people and takes `route = "ceiling"` (with `kappa_margin`,
+  0.10) or `"alt_test"`. `hr_judge_registration_save()` and
+  `hr_judge_registration_read()` write and read a
+  `"harnessr-judge-registration"` file in the shared envelope;
+  `vignette("runs")` describes it.
+* **`hr_judge_admit()` reads a validation record against the thresholds
+  and returns an `hr_judge_admission`.** It says whether the judge is
+  admitted, for which claim and route, and gives a result and a reason for
+  each condition. A scoring claim checks the lower bounds of the
+  sensitivity and specificity intervals and the swap-inconsistency rate,
+  and needs no double-labelled items. A replacement claim adds the
+  ceiling (the judge's kappa at least the human kappa minus
+  `kappa_margin`) or a passing `hr_alt_test()`, and says when the record's
+  ceiling has fewer than the 3 raters the test needs. Thresholds given in
+  `...`, a registration made after the scores were imported or after the
+  record, and a registration other than the one the record names are
+  labelled post hoc. The record is never changed. The print says which
+  routes the record's design supports.
+* **`hr_judge_validate()` gains `inclusion_prob`, `ceiling` and
+  `registration`.** With their defaults the record, its `hash` and its
+  file are the ones harnessr made before. Varying inclusion probabilities
+  add `sensitivity_weighted` and `specificity_weighted`, design-weighted
+  ratio estimates from `hr_ht_estimate()`, printed as weighted beside the
+  Wilson intervals; constant ones change nothing, and an `NA` (a triage
+  sample) stops with class `hr_judge_triage_sample`. `ceiling` takes
+  people's scores; on the double-labelled items one fixed pair gives
+  `human_kappa`, and rotating raters give `human_alpha`, labelled as alpha,
+  with the ceiling not tested. Under 30 double-labelled items stops with
+  class `hr_judge_ceiling_too_small`, and under 50 the print flags the
+  ceiling and shows its interval width. `registration` stores its
+  `record_sha256` as `registration_sha256`. These fields stay out of
+  `hash`; the file's `record_sha256` covers them.
+* **A record made under a registration keeps the import time of its
+  scores.** `hr_scores_judge_labels()` passes the scores' `imported_utc` on
+  as an attribute. Given a `registration`, `hr_judge_validate()` stores it
+  as `labels_imported_utc`, which admission compares with the
+  registration's `created_utc`. Without one the record keeps no import
+  time, so a default record is unchanged.
+* **Validation stays binary.** A judge on an ordinal rubric is validated
+  on the collapse to its pass levels, and the print says so.
+* **Judge registrations and admissions are held-out kinds for the run
+  store**, which is not released yet. A store that holds runs will refuse
+  them with class `hr_store_wrong_side`, and a held-out store keeps each
+  one's portable text unchanged, so its `record_sha256` survives the round
+  trip.
+* `hr_review_sample()`'s print now sends unequal probabilities to
+  `hr_judge_validate(inclusion_prob =)` instead of saying the validation
+  cannot weight them.
+* "From a review sample to a corrected estimate" in `vignette("evaluate")`
+  registers a replacement claim before the sheets go out and ends with
+  the admission, offline.
+
 ## Benchmark files
 
 * **`hr_bench_save()` and `hr_bench_read()` keep a benchmark in one file.**

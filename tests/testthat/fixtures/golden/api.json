@@ -512,12 +512,28 @@
       "formals": ["candidates", "client", "mode = c(\"select\", \"grade\", \"pairwise\")", "reference = NULL", "model = NULL", "orders = 2", "rubric", "schema = NULL", "trace = NULL", "governor = NULL", "draw_index = 0L"],
       "type": "function"
     },
+    "hr_judge_admit": {
+      "formals": ["validation", "registration = NULL", "alt_test = NULL", "..."],
+      "type": "function"
+    },
     "hr_judge_config": {
       "formals": ["model", "rubric", "mode = c(\"select\", \"grade\", \"pairwise\")", "orders = 2", "schema = NULL", "positive = NULL"],
       "type": "function"
     },
     "hr_judge_ppi": {
       "formals": ["judge_scores", "human_labels", "inclusion_prob = NULL", "conf = 0.95", "tune = TRUE"],
+      "type": "function"
+    },
+    "hr_judge_registration": {
+      "formals": ["sens_min", "spec_min", "swap_max = 0.1", "kappa_margin = 0.1", "claim = c(\"scoring\", \"replacement\")", "route = c(\"ceiling\", \"alt_test\")", "task = NULL"],
+      "type": "function"
+    },
+    "hr_judge_registration_read": {
+      "formals": ["x"],
+      "type": "function"
+    },
+    "hr_judge_registration_save": {
+      "formals": ["x", "path"],
       "type": "function"
     },
     "hr_judge_revalidate": {
@@ -529,7 +545,7 @@
       "type": "function"
     },
     "hr_judge_validate": {
-      "formals": ["judge_config", "labels", "n_pos_min = 50", "n_neg_min = 50", "positive = NULL", "B = 2000", "conf = 0.95", "seed = 1", "task = NULL"],
+      "formals": ["judge_config", "labels", "n_pos_min = 50", "n_neg_min = 50", "positive = NULL", "B = 2000", "conf = 0.95", "seed = 1", "task = NULL", "inclusion_prob = NULL", "ceiling = NULL", "registration = NULL"],
       "type": "function"
     },
     "hr_judge_validation_check": {
@@ -891,6 +907,16 @@
       "formals": ["x", "pretty = TRUE", "..."],
       "generic": "as_json"
     },
+    "as_json.hr_judge_admission": {
+      "class": "hr_judge_admission",
+      "formals": ["x", "pretty = TRUE", "..."],
+      "generic": "as_json"
+    },
+    "as_json.hr_judge_registration": {
+      "class": "hr_judge_registration",
+      "formals": ["x", "pretty = TRUE", "..."],
+      "generic": "as_json"
+    },
     "as_json.hr_judge_validation": {
       "class": "hr_judge_validation",
       "formals": ["x", "pretty = TRUE", "..."],
@@ -1201,8 +1227,18 @@
       "formals": ["x", "..."],
       "generic": "print"
     },
+    "print.hr_judge_admission": {
+      "class": "hr_judge_admission",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.hr_judge_config": {
       "class": "hr_judge_config",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_judge_registration": {
+      "class": "hr_judge_registration",
       "formals": ["x", "..."],
       "generic": "print"
     },

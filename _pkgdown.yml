@@ -218,6 +218,8 @@ reference:
   - hr_judge_validation_save
   - hr_judge_validation_check
   - hr_judge_revalidate
+  - hr_judge_registration
+  - hr_judge_admit
   - hr_scorer_judge
   - hr_judge_ppi
   - hr_review_sample

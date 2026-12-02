@@ -15,7 +15,10 @@ hr_judge_validate(
   B = 2000,
   conf = 0.95,
   seed = 1,
-  task = NULL
+  task = NULL,
+  inclusion_prob = NULL,
+  ceiling = NULL,
+  registration = NULL
 )
 
 hr_judge_valid(validation, judge_config)
@@ -68,6 +71,23 @@ column holds grades too, so integer grades read back with
 stored in the record and printed. \code{\link[=hr_judge_valid]{hr_judge_valid()}} does not compare
 it with anything: a record made on one task is accepted on another.}
 
+\item{inclusion_prob}{Optional. The inclusion probability of each row of
+\code{labels}, in (0, 1], as \code{\link[=hr_review_sample]{hr_review_sample()}} draws them. See "Weighted
+samples".}
+
+\item{ceiling}{Optional. An \code{\link[=hr_scores]{hr_scores()}} table of people's scores that
+holds the double-labelled items, on the scale of \code{labels}. See "Human
+ceiling".}
+
+\item{registration}{Optional. The \code{\link[=hr_judge_registration]{hr_judge_registration()}} made before
+the labelling. Its \code{record_sha256} is stored in the record as
+\code{registration_sha256}, so \code{\link[=hr_judge_admit]{hr_judge_admit()}} can tell whether it is
+given the registration the record was made under. When \code{labels}
+carries the import time of its scores, as \code{\link[=hr_scores_judge_labels]{hr_scores_judge_labels()}}
+gives it, the record keeps it too, as \code{labels_imported_utc}, so
+admission can tell whether the registration came first. Without
+\code{registration} the record keeps no import time.}
+
 \item{validation}{An \code{hr_judge_validation}.}
 
 \item{x}{An \code{hr_judge_validation}.}
@@ -85,8 +105,16 @@ parts), \code{n} (items with a human label), \code{n_pos}, \code{n_neg}, \code{n
 object), \code{conf}, \code{validated_at} (UTC), \code{B}, \code{seed}, \code{n_pos_min},
 \code{n_neg_min}, \code{positive} (the value or values counted as positive, after
 the default is resolved), \code{labels_sha256} (the SHA-256 of the label
-table, see "Label table"), \code{task} when given, \code{origin} (\code{"session"})
-and \code{hash}. \code{hash} covers the fields from \code{config_hash} to
+table, see "Label table"), \code{task} when given, \code{sensitivity_weighted}
+and \code{specificity_weighted} when the inclusion probabilities vary (one-row
+data frames: \code{estimate}, \code{lower}, \code{upper} and \code{n}), with \code{ceiling}
+\code{ceiling_design}, \code{n_ceiling}, \code{ceiling_raters} and \code{human_kappa} or
+\code{human_alpha} (one-row data frames: \code{estimate}, \code{lower} and \code{upper}),
+\code{registration_sha256} with \code{registration}, and with it
+\code{labels_imported_utc} when \code{labels} carries an \code{imported_utc} attribute
+(as \code{\link[=hr_scores_judge_labels]{hr_scores_judge_labels()}} gives it, from the scores), \code{origin}
+(\code{"session"}) and
+\code{hash}. \code{hash} covers the fields from \code{config_hash} to
 \code{validated_at}, as it did before the fields after \code{validated_at} were
 added. \code{hr_judge_valid()} returns \code{TRUE} or \code{FALSE}.
 }
@@ -141,10 +169,18 @@ the configuration's hash in the same way. Printing a record shows its
 origin, its task, the start of its \code{labels_sha256} and the start of the
 \code{record_sha256} its file has, or would have once saved.
 
+Validation is binary. A judge built from an ordinal \code{\link[=hr_rubric]{hr_rubric()}} is
+validated on the collapse of its levels to positive (the rubric's
+\code{pass_levels}) and negative (every other level): the record's \code{positive}
+and \code{config$pass_levels} name the positive levels, and the print says
+the scale was collapsed. Agreement on the full ordinal scale is not
+measured.
+
 Whether the agreement is good enough for a given use is a decision to
-register before labelling, for example lower bounds on kappa, sensitivity
-and specificity and a swap-inconsistency rate of at most 10\%. This
-function measures; it does not admit.
+register before labelling with \code{\link[=hr_judge_registration]{hr_judge_registration()}}, for example
+lower bounds on sensitivity and specificity and a swap-inconsistency rate
+of at most 10\%. This function measures; \code{\link[=hr_judge_admit]{hr_judge_admit()}} reads the
+record against the registration and says whether the judge is admitted.
 }
 \section{Label table}{
 
@@ -156,6 +192,60 @@ without a human label included. Other columns are left out. A factor is
 written as its text, so \code{TRUE} and \code{"TRUE"} are different values but a
 factor and a character column with the same text are not.
 \code{\link[=hr_judge_validation_check]{hr_judge_validation_check()}} compares it with a table you are given.
+}
+
+\section{Weighted samples}{
+
+A review sample that gives some strata a larger share than others (an
+equal allocation, or one weighted to the judge's rare verdicts) holds each
+item with its own probability. The Wilson intervals count every labelled
+item once, so they describe the sample. With \code{inclusion_prob} the record
+also holds \code{sensitivity_weighted} and \code{specificity_weighted}: the
+design-weighted ratio estimates of \code{\link[=hr_ht_estimate]{hr_ht_estimate()}} (\code{estimand = "ratio"}), with a bootstrap interval under \code{B}, \code{conf} and \code{seed}, which
+estimate the rates over the population the sample was drawn from. The
+print labels them as weighted.
+
+Constant probabilities weight every item alike, so the weighted ratios
+equal the plain rates and the record is the one made without
+\code{inclusion_prob}. A probability of \code{NA} marks a row from outside a
+probability sample, such as an item a signal routed to a person, and is
+refused with an error of class \code{hr_judge_triage_sample}: such labels can
+show how a judge does on hard items, but they cannot be weighted to the
+population.
+}
+
+\section{Human ceiling}{
+
+A claim that a judge can stand in for people needs to know how well people
+agree with each other, the ceiling a judge is compared with. \code{ceiling}
+holds people's scores; the items two or more raters scored are the
+double-labelled subset, and items one rater scored are ignored. Each score
+is collapsed to positive or negative as \code{labels} is (one of \code{positive}, or
+of the rubric's pass levels), so the ceiling and the judge's kappa are on
+one binary scale. The two kappas still use different labels and items: the
+judge's \code{kappa} is against the \code{human} column over every labelled item,
+often a consensus or adjudicated label, and the human kappa is one rater
+against the other on the double-labelled items. Agreement with a cleaned
+consensus label tends to run higher than agreement between two people.
+\itemize{
+\item When one fixed pair of raters scored every double-labelled item, the
+record gains \code{human_kappa}, Cohen's kappa between the two with a
+bootstrap interval under \code{B}, \code{conf} and \code{seed}, from \code{\link[=hr_agreement]{hr_agreement()}}.
+\item When the raters rotate (a different pair on some items, or three or more
+on one), no kappa between one pair exists. The record gains
+\code{human_alpha}, Krippendorff's alpha among all of them, and the print
+labels it as alpha and says the ceiling is not tested.
+}
+
+Either way the record gains \code{ceiling_design} (\code{"fixed pair"} or
+\code{"rotating"}), \code{n_ceiling} (double-labelled items) and \code{ceiling_raters}
+(the pair, or every rater of the subset, in the order they first appear).
+Fewer than 30 double-labelled items are refused with an error of class
+\code{hr_judge_ceiling_too_small}. Under 50, the size the ceiling design asks
+for, the print flags the ceiling and shows the width of its interval:
+about plus or minus 0.2 even at 50. With a rubric configuration the scores
+must carry the same \code{rubric_sha256}, or the call stops with
+\code{hr_scores_rubric_mismatch}.
 }
 
 \examples{
@@ -190,8 +280,10 @@ Other judges:
 \code{\link{gr_read_label_studio}()},
 \code{\link{hr_bench_outputs}()},
 \code{\link{hr_judge}()},
+\code{\link{hr_judge_admit}()},
 \code{\link{hr_judge_config}()},
 \code{\link{hr_judge_ppi}()},
+\code{\link{hr_judge_registration}()},
 \code{\link{hr_judge_revalidate}()},
 \code{\link{hr_judge_validation_check}()},
 \code{\link{hr_judge_validation_save}()},

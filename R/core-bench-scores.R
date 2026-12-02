@@ -1074,8 +1074,9 @@ hr_scores_agreement <- function(scores, level = NULL, ...) {
 #'   a list or has a `consistent` or `outcome` column) and `config_hash`.
 #'   Attributes: `rule` (the consensus rule), `conflicts` (judged items whose
 #'   raters were left in conflict), `unscored` (judged items no one scored),
-#'   `not_judged` (scored items the judge did not judge) and `rubric_check`
-#'   (`"matched"` or `"none"`).
+#'   `not_judged` (scored items the judge did not judge), `rubric_check`
+#'   (`"matched"` or `"none"`) and `imported_utc`, the time `scores` was made,
+#'   which [hr_judge_validate()] keeps in its record.
 #' @section Errors:
 #' Scores whose `rubric_sha256` is missing or differs from a rubric
 #' configuration's are refused with class `hr_scores_rubric_mismatch`.
@@ -1164,6 +1165,7 @@ hr_scores_judge_labels <- function(scores, judged, consensus = "majority", judge
   attr(out, "unscored") <- sum(is.na(at))
   attr(out, "not_judged") <- sum(!cons$item_id %in% jd$item_id)
   attr(out, "rubric_check") <- rubric_check
+  attr(out, "imported_utc") <- attr(scores, "imported_utc", exact = TRUE)
   out
 }
 
