@@ -91,6 +91,7 @@ test_that("the scorer provenance survives hr_bench_save() and hr_bench_read()", 
     b <- sp_bench(sc)
     path <- withr::local_tempfile(fileext = ".json")
     hr_bench_save(b, path)
+    expect_type(attr(b, "scorer_provenance"), "list")
     expect_identical(attr(hr_bench_read(path), "scorer_provenance"),
                      attr(b, "scorer_provenance"))
   }
