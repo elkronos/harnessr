@@ -212,6 +212,8 @@ print.hr_store <- function(x, ...) {
   bench_report = list(class = "hr_bench_report", side = "runs"),
   agreement = list(class = "hr_agreement", side = "runs"),
   judge_validation = list(class = "hr_judge_validation", side = "heldout"),
+  judge_registration = list(class = "hr_judge_registration", side = "heldout"),
+  judge_admission = list(class = "hr_judge_admission", side = "heldout"),
   scores = list(class = "hr_scores", side = "heldout"),
   review_sample = list(class = "hr_review_sample", side = "heldout"),
   reference = list(class = "hr_reference", side = "heldout"),
@@ -226,9 +228,10 @@ store_kind_of <- function(x) {
   }
   what <- if (is.function(x)) "a function" else paste(class(x), collapse = "/")
   gr_abort(sprintf(paste0("A store holds no object of class %s. It holds traces, benchmarks, ",
-                          "rubrics, judge validation records, contrast registrations, human ",
-                          "scores, review samples, references, calibrations, benchmark reports ",
-                          "and agreement results."), what),
+                          "rubrics, judge validation records, judge registrations and ",
+                          "admissions, contrast registrations, human scores, review samples, ",
+                          "references, calibrations, benchmark reports and agreement results."),
+                   what),
            class = "hr_store_unknown_kind")
 }
 
@@ -711,6 +714,18 @@ store_object_body <- function(kind, x) {
       list(portable = env, portable_sha256 = env$record_sha256,
            rubric_sha256 = if (is.character(rs) && length(rs) == 1L) rs)
     },
+    judge_registration = {
+      registration_check_intact(x, "x")
+      env <- envelope_make(.hr_registration_format, .hr_registration_version,
+                           registration_body(x), sha256_field = "record_sha256")
+      list(portable = env, portable_sha256 = env$record_sha256)
+    },
+    judge_admission = {
+      admission_check_intact(x, "x")
+      env <- envelope_make(.hr_admission_format, .hr_admission_version, admission_body(x),
+                           sha256_field = "record_sha256")
+      list(portable = env, portable_sha256 = env$record_sha256)
+    },
     contrast_registration = {
       check_registration(x)
       env <- registration_envelope(x)
@@ -830,7 +845,11 @@ hr_store_get <- function(store, uid) {
   dirs <- list.dirs(file.path(store$path, "objects"), recursive = FALSE)
   for (d in dirs) {
     f <- file.path(d, paste0(uid, ".json"))
-    if (file.exists(f)) return(store_get_object(f, basename(d)))
+    if (file.exists(f)) {
+      # A file of the other side, copied in by hand, is refused as a put is.
+      if (basename(d) %in% names(.hr_store_kinds)) store_side_check(store, basename(d))
+      return(store_get_object(f, basename(d)))
+    }
   }
   gr_abort(sprintf("The store at %s holds no object with uid %s.", store$path, uid),
            class = "hr_store_missing")
@@ -897,6 +916,8 @@ store_get_object <- function(path, kind) {
   tryCatch(switch(kind,
     rubric = hr_rubric_read(obj$portable),
     judge_validation = hr_judge_validation_read(obj$portable),
+    judge_registration = hr_judge_registration_read(obj$portable),
+    judge_admission = admission_read(obj$portable),
     contrast_registration = {
       env <- envelope_read(obj$portable, .hr_contrast_registration_format,
                            .hr_contrast_registration_version,

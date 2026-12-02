@@ -700,7 +700,7 @@ admission_check_intact <- function(x, arg = "admission") {
 }
 
 #' An admission from its JSON text, checked by its `record_sha256`: the
-#' reader the store uses (core-store-kinds.R).
+#' reader the store uses (store_get_object() in core-store.R).
 #' @noRd
 admission_read <- function(x) {
   obj <- tryCatch(
