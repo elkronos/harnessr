@@ -63,7 +63,9 @@
   paths, actor fields, step labels, conversation notes, other settings,
   replay keys and every hash of content are dropped, and a benchmark's text
   columns such as `outcome` are written as NA. An arm's version, the
-  scorer's name and row names are dropped too. The readers give the counts,
+  scorer's name and row names are dropped too. Item, cluster and arm names,
+  run ids, and the `name` and `tags` given to `hr_store_put()` are written
+  as given, so keep personal data out of them. The readers give the counts,
   tokens, costs and times a full store gives, and `hr_report()` works on a
   benchmark rebuilt from it. Its runs are `replayable = FALSE`:
   `hr_replay_client()` refuses them with `hr_store_unreplayable`, and

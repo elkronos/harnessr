@@ -762,10 +762,11 @@ tryCatch(hr_bench_outputs(hr_store_bench(counts_only, quiz_uid)),
 The readers give the counts, tokens, costs and times a full store gives, and
 `hr_report()` works on a benchmark rebuilt from it. A run from it cannot be
 replayed: `hr_replay_client()` refuses it, and so does `hr_bench_outputs()`.
-Item, cluster and arm names and run ids are kept as the keys of the tables,
-so keep personal data out of them. Records (rubrics, registrations, reports
-and every heldout record) are refused, since each holds text, ids or a hash
-of its content. The numbers are kept exactly, so the store is not
+Item, cluster and arm names, run ids, and the `name` and `tags` you pass to
+`hr_store_put()` are written as you give them, so keep personal data out of
+them. An arm's version, the scorer's name and row names you set are
+dropped. Records (rubrics, registrations, reports and every heldout record)
+are refused, since each holds text, ids or a hash of its content. The numbers are kept exactly, so the store is not
 anonymous: a token count can still tell someone who knows the prompts which
 run is which.
 

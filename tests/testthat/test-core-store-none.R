@@ -293,6 +293,17 @@ test_that("a run or benchmark from a content = \"none\" store stays \"none\" in 
   expect_true(all(runs$content == "none") && !any(runs$replayable))
 })
 
+test_that("the name and tags given to hr_store_put() are written as given", {
+  cl <- none_setup()
+  s <- none_tmp()
+  uid <- hr_store_put(s, none_run(cl), name = "NAMEMARK", tags = c("TAGMARK", "t2"))
+  runs <- hr_store_runs(s)
+  expect_identical(runs$name[runs$uid == uid], "NAMEMARK")
+  txt <- paste(none_files(s), collapse = "\n")
+  expect_true(grepl("NAMEMARK", txt, fixed = TRUE))
+  expect_true(grepl("TAGMARK", txt, fixed = TRUE))
+})
+
 test_that("a content = \"none\" store refuses every kind of record", {
   s <- none_tmp()
   r <- hr_rubric("Does the response give the reference's answer?",
