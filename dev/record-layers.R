@@ -61,16 +61,14 @@ if (any(split_layers > 1)) {
   stop(sprintf("Defined in files of different layers: %s", paste(bad, collapse = ", ")),
        call. = FALSE)
 }
-# Defined twice in the same layer passes, but say so: only the copy collated
-# last is kept, and the other one is dead code.
-twice <- tapply(defs$file, defs$name, function(x) length(unique(x)))
-if (any(twice > 1)) {
-  for (n in names(twice)[twice > 1]) {
-    message(sprintf("%s is defined in more than one file: %s", n,
-                    paste(unique(defs$file[defs$name == n]), collapse = ", ")))
-  }
+# A name defined twice: only the copy collated last is kept, and the other
+# one is dead code. Say so, and write a row for each definition, so the test
+# "no object is defined twice in R/" in test-boundary.R fails until one goes.
+twice <- table(defs$name)
+for (n in names(twice)[twice > 1]) {
+  message(sprintf("%s is defined %d times: %s", n, twice[[n]],
+                  paste(defs$file[defs$name == n], collapse = ", ")))
 }
-defs <- defs[!duplicated(defs$name, fromLast = TRUE), ]
 
 # Each object as the package has it once loaded, so layers.csv lists exactly
 # what the test finds in the namespace. Whether it is a function is read from
