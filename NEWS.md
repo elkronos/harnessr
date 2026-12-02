@@ -13,8 +13,11 @@
   keys are unchanged.
 * **`hr_store_put()` writes an object and returns its uid.** The uid is the
   SHA-256 of the file's canonical JSON without `uid`, `stored_utc` and the
-  package version, and every reader computes it again: a changed byte is an
-  error of class `hr_store_corrupt`. Putting the same object again writes
+  package version; a steps file's hash also leaves out its own
+  `steps_sha256`, and a benchmark's uid its runs' uids in `child_uids`. A run
+  header holds its steps' hash, so a run's uid covers its steps. Every reader
+  computes the hash again: a changed byte is an error of class
+  `hr_store_corrupt`. Putting the same object again writes
   nothing. A trace put again after more requests is a new snapshot that names
   the earlier one in `supersedes`. A benchmark's runs are stored as runs with
   `parent_uid` set, and the benchmark as a container without the steps it

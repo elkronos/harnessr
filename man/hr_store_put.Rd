@@ -67,7 +67,12 @@ A uid is the SHA-256 of the file's canonical JSON without \code{uid},
 \code{stored_utc} and \code{harnessr} (the package version), so it covers
 everything else the file holds, \code{name}, \code{tags} and the mask setting
 included. A run header holds \code{steps_sha256}, the hash of its steps file,
-so the run's uid covers its steps. Every reader computes the hash again
+so the run's uid covers its steps. Two files leave out one more field. A
+steps file is named by its run's uid and checked by its own
+\code{steps_sha256}, the hash of the file without that field. A benchmark's
+uid leaves out \code{child_uids}, the uids of its runs, which are made from
+the benchmark's uid; each run's entry in \code{children} holds a hash of the
+run that the benchmark's uid does cover. Every reader computes the hash again
 and refuses a file that no longer matches with an error of class
 \code{hr_store_corrupt}. A uid uses no random numbers, so a put leaves
 \code{.Random.seed} as it was.
