@@ -274,6 +274,83 @@ test_that("a failure partway leaves no part of the object that failed", {
   expect_identical(db_readers(hr_store_db(con)), db_readers(s))
 })
 
+test_that("a benchmark that fails partway leaves none of its runs or rows", {
+  skip_if_not_installed("RSQLite")
+  s <- db_fill_runs(db_store())
+  bench <- unique(stats::na.omit(hr_store_runs(s)$parent_uid))
+  kids <- hr_store_runs(s, parent_uid = bench)$uid
+  con <- db_con()
+  real <- harnessr:::store_db_append
+  tables <- character(0)
+  local({
+    testthat::local_mocked_bindings(store_db_append = function(con, table, df) {
+      # Its runs, steps, signals, benches and arms rows go in first; the
+      # score rows come last and fail.
+      if (table == "scores") stop("disk full")
+      tables <<- c(tables, table)
+      real(con, table, df)
+    }, .package = "harnessr")
+    expect_error(hr_store_import(s, con), class = "hr_store_import_failed")
+  })
+  expect_true(all(c("runs", "steps", "signals", "benches", "arms") %in% tables))
+  counts <- db_count(con)
+  expect_identical(unname(counts), rep(0L, length(counts)), label = paste(names(counts), collapse = " "))
+
+  again <- hr_store_import(s, con)
+  expect_true(again$imported[again$uid == bench])
+  expect_true(all(kids %in% again$uid[again$imported]))
+  expect_identical(db_readers(hr_store_db(con)), db_readers(s))
+})
+
+test_that("a scores record that fails partway leaves no objects row", {
+  skip_if_not_installed("RSQLite")
+  h <- db_fill_heldout(db_store("heldout"))
+  scores <- hr_store_objects(h, kind = "scores")$uid
+  con <- db_con()
+  real <- harnessr:::store_db_append
+  local({
+    testthat::local_mocked_bindings(store_db_append = function(con, table, df) {
+      if (table == "human_score_rows") stop("disk full")
+      real(con, table, df)
+    }, .package = "harnessr")
+    expect_error(hr_store_import(h, con), class = "hr_store_import_failed")
+  })
+  held <- DBI::dbGetQuery(con, "SELECT uid FROM objects")$uid
+  expect_false(any(scores %in% held))
+  expect_identical(DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM human_score_rows")$n, 0L)
+
+  # The next import finds no objects row for it, so it writes the record
+  # with its score rows.
+  again <- hr_store_import(h, con)
+  expect_true(all(again$imported[again$uid %in% scores]))
+  expect_identical(DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM human_scores")$n, 5L)
+  expect_identical(db_readers(hr_store_db(con)), db_readers(h))
+})
+
+test_that("a migration that fails partway leaves no tables", {
+  skip_if_not_installed("RSQLite")
+  s <- db_store()
+  cl <- hr_mock_client(function(m, p) "ok")
+  tr <- hr_trace()
+  invisible(hr_call(cl, "What was revenue?", trace = tr))
+  hr_store_put(s, tr)
+  con <- db_con()
+  real <- harnessr:::store_db_execute
+  local({
+    testthat::local_mocked_bindings(store_db_execute = function(con, sql, params = list()) {
+      # The tables of 001.sql are made; recording the version fails.
+      if (grepl("^INSERT INTO schema_meta", sql)) stop("disk full")
+      real(con, sql, params)
+    }, .package = "harnessr")
+    expect_error(hr_store_import(s, con), "disk full")
+  })
+  expect_identical(DBI::dbListTables(con), character(0))
+
+  hr_store_import(s, con)
+  expect_identical(as.integer(DBI::dbGetQuery(con, "SELECT hr_schema_version FROM schema_meta")$hr_schema_version), 1L)
+  expect_identical(hr_store_runs(hr_store_db(con)), hr_store_runs(s))
+})
+
 test_that("a changed file is refused before anything of it is written", {
   skip_if_not_installed("RSQLite")
   s <- db_store()
