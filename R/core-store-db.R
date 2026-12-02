@@ -1,8 +1,9 @@
 # core-store-db.R: a run store copied into a database through DBI, and read
 # back from it.
 #
-# The directory is the record (hr_store()). hr_store_import() copies it into
-# any DBI connection, one transaction per run, benchmark or record, so SQL
+# The directory is the record (hr_store()). hr_store_import() copies it
+# through a DBI connection (tested on SQLite, written for PostgreSQL too),
+# one transaction per run, benchmark or record, so SQL
 # can query it; hr_store_db() hands that database to the same readers. The
 # database never takes writes from a run, and hr_store_put() refuses a
 # database store: import is the only way in.
@@ -61,17 +62,24 @@
 #' \describe{
 #'   \item{`schema_meta`}{One row: `hr_schema_version`, `harnessr_version`,
 #'     `created_utc`, and the store's `content`, `mask` and `holds`.}
-#'   \item{`runs`}{One row per run, keyed by `uid`, with the columns of
-#'     [hr_store_runs()], `container` (0; a benchmark's own trace is in
-#'     `benches`), `prices_as_of` (NULL), `config_json` and `meta_json`.}
-#'   \item{`steps`}{One row per step, keyed by `uid` and `seq` (its position
-#'     in the run), with the columns of [hr_store_steps()]; `prompt_json`,
+#'   \item{`runs`}{One row per stored snapshot, keyed by `uid`, as
+#'     `hr_store_runs(all = TRUE)` returns them: a run put again after more
+#'     calls has a row for each put, and the later row names the earlier one
+#'     in `supersedes`. It has the columns of [hr_store_runs()], `container`
+#'     (0; a benchmark's own trace is in `benches`), `prices_as_of` (NULL),
+#'     `config_json` and `meta_json`. To sum over runs, keep the latest
+#'     snapshot of each:
+#'     `WHERE uid NOT IN (SELECT supersedes FROM runs WHERE supersedes IS NOT NULL)`.}
+#'   \item{`steps`}{One row per step of each snapshot, keyed by `uid` and
+#'     `seq` (its position in the run), so an earlier snapshot's steps appear
+#'     again under the later snapshot's `uid`. It has the columns of
+#'     [hr_store_steps()]; `prompt_json`,
 #'     `response_text` and `detail_json` hold the prompt, reply and detail,
 #'     and `tokens_json` and `params_sent_json` the step's token record and
 #'     request settings.}
 #'   \item{`benches`, `arms` and `scores`}{A benchmark's attributes, its arms,
 #'     and its score rows with the columns of [hr_store_scores()], keyed by
-#'     `bench_uid` and `row_index`.}
+#'     `bench_uid` and `row_index` (the row's position in the benchmark).}
 #'   \item{`objects`}{One row per record, with the columns of
 #'     [hr_store_objects()].}
 #'   \item{`signals`}{The [hr_signals()] rows of each run, with the run's
@@ -83,6 +91,12 @@
 #'     `source_sha256`, `object_uid` and `source_row`.}
 #'   \item{`doc_rows`}{Empty in this version.}
 #' }
+#' The keys of `steps`, `scores`, `doc_rows` and `human_score_rows` are
+#' positions in the file: `seq`, `row_index` and `source_row`. The store's
+#' readers do not check that step numbers, or a score row's
+#' `cluster`, `item`, `arm` and `run`, are unique, so a key on those values
+#' could refuse a file the readers accept. SQL does not enforce them either.
+#'
 #' The `file_json` and `steps_file_json` columns of `runs`, `file_json` of
 #' `benches` and `json` of `objects` hold each store file's text as it was
 #' written. Times are UTC text, flags are 0 or 1, and JSON is text.
@@ -96,8 +110,11 @@
 #' `local = FALSE` for a file on a network drive.
 #'
 #' @param store An [hr_store()], or the path of one: the directory to copy.
-#' @param con A DBI connection, such as
-#'   `DBI::dbConnect(RSQLite::SQLite(), "store.sqlite")`. It stays open.
+#' @param con A DBI connection to SQLite or PostgreSQL, such as
+#'   `DBI::dbConnect(RSQLite::SQLite(), "store.sqlite")`. It stays open. The
+#'   tests use SQLite, and the schema also runs on PostgreSQL. MySQL,
+#'   MariaDB and SQL Server refuse its keys on `TEXT` columns, so they need
+#'   a schema of their own.
 #' @param uids `NULL` to import everything the store holds, or the uids of
 #'   runs, benchmarks and records to import. A benchmark brings its runs.
 #' @param local For a SQLite connection, `TRUE` when the database file is on
@@ -218,8 +235,10 @@ hr_store_import <- function(store, con, uids = NULL, local = FALSE) {
 #' A database holds one side, as a directory does. To keep the heldout side
 #' from the runs in PostgreSQL, import each store into its own schema and
 #' give each role access to one: the role a run uses reads the runs schema,
-#' and the scoring step uses a role that reads both. `vignette("runs")`, in
-#' "Querying a store with SQL", shows the statements.
+#' and the scoring step uses a role that reads both. The roles cover only
+#' the database: the heldout store's directory still needs file permissions
+#' that keep it from a run. `vignette("runs")`, in "Querying a store with
+#' SQL", shows the statements.
 #'
 #' @param con A DBI connection to a database [hr_store_import()] wrote. It
 #'   stays open; the store reads through it until you disconnect.

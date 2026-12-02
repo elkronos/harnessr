@@ -9,8 +9,11 @@ hr_store_import(store, con, uids = NULL, local = FALSE)
 \arguments{
 \item{store}{An \code{\link[=hr_store]{hr_store()}}, or the path of one: the directory to copy.}
 
-\item{con}{A DBI connection, such as
-\code{DBI::dbConnect(RSQLite::SQLite(), "store.sqlite")}. It stays open.}
+\item{con}{A DBI connection to SQLite or PostgreSQL, such as
+\code{DBI::dbConnect(RSQLite::SQLite(), "store.sqlite")}. It stays open. The
+tests use SQLite, and the schema also runs on PostgreSQL. MySQL,
+MariaDB and SQL Server refuse its keys on \code{TEXT} columns, so they need
+a schema of their own.}
 
 \item{uids}{\code{NULL} to import everything the store holds, or the uids of
 runs, benchmarks and records to import. A benchmark brings its runs.}
@@ -62,17 +65,24 @@ numbered files that run once each, in order. A database whose
 \describe{
 \item{\code{schema_meta}}{One row: \code{hr_schema_version}, \code{harnessr_version},
 \code{created_utc}, and the store's \code{content}, \code{mask} and \code{holds}.}
-\item{\code{runs}}{One row per run, keyed by \code{uid}, with the columns of
-\code{\link[=hr_store_runs]{hr_store_runs()}}, \code{container} (0; a benchmark's own trace is in
-\code{benches}), \code{prices_as_of} (NULL), \code{config_json} and \code{meta_json}.}
-\item{\code{steps}}{One row per step, keyed by \code{uid} and \code{seq} (its position
-in the run), with the columns of \code{\link[=hr_store_steps]{hr_store_steps()}}; \code{prompt_json},
+\item{\code{runs}}{One row per stored snapshot, keyed by \code{uid}, as
+\code{hr_store_runs(all = TRUE)} returns them: a run put again after more
+calls has a row for each put, and the later row names the earlier one
+in \code{supersedes}. It has the columns of \code{\link[=hr_store_runs]{hr_store_runs()}}, \code{container}
+(0; a benchmark's own trace is in \code{benches}), \code{prices_as_of} (NULL),
+\code{config_json} and \code{meta_json}. To sum over runs, keep the latest
+snapshot of each:
+\verb{WHERE uid NOT IN (SELECT supersedes FROM runs WHERE supersedes IS NOT NULL)}.}
+\item{\code{steps}}{One row per step of each snapshot, keyed by \code{uid} and
+\code{seq} (its position in the run), so an earlier snapshot's steps appear
+again under the later snapshot's \code{uid}. It has the columns of
+\code{\link[=hr_store_steps]{hr_store_steps()}}; \code{prompt_json},
 \code{response_text} and \code{detail_json} hold the prompt, reply and detail,
 and \code{tokens_json} and \code{params_sent_json} the step's token record and
 request settings.}
 \item{\code{benches}, \code{arms} and \code{scores}}{A benchmark's attributes, its arms,
 and its score rows with the columns of \code{\link[=hr_store_scores]{hr_store_scores()}}, keyed by
-\code{bench_uid} and \code{row_index}.}
+\code{bench_uid} and \code{row_index} (the row's position in the benchmark).}
 \item{\code{objects}}{One row per record, with the columns of
 \code{\link[=hr_store_objects]{hr_store_objects()}}.}
 \item{\code{signals}}{The \code{\link[=hr_signals]{hr_signals()}} rows of each run, with the run's
@@ -84,6 +94,12 @@ and its score rows with the columns of \code{\link[=hr_store_scores]{hr_store_sc
 \code{source_sha256}, \code{object_uid} and \code{source_row}.}
 \item{\code{doc_rows}}{Empty in this version.}
 }
+The keys of \code{steps}, \code{scores}, \code{doc_rows} and \code{human_score_rows} are
+positions in the file: \code{seq}, \code{row_index} and \code{source_row}. The store's
+readers do not check that step numbers, or a score row's
+\code{cluster}, \code{item}, \code{arm} and \code{run}, are unique, so a key on those values
+could refuse a file the readers accept. SQL does not enforce them either.
+
 The \code{file_json} and \code{steps_file_json} columns of \code{runs}, \code{file_json} of
 \code{benches} and \code{json} of \code{objects} hold each store file's text as it was
 written. Times are UTC text, flags are 0 or 1, and JSON is text.

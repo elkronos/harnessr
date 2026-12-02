@@ -100,12 +100,21 @@
   whole on the heldout side, kind `"label_sheet"`, and a runs store refuses
   it with `hr_store_wrong_side`.
 * **`hr_store_import()` copies a store into a database, and `hr_store_db()`
-  reads it back.** Any DBI connection works; DBI and RSQLite are new
-  suggested packages, and the tests use SQLite. The directory stays the
-  record. The first import creates schema version 1 (`schema_meta`, `runs`,
+  reads it back.** It takes a DBI connection; the tests use SQLite, and the
+  schema also runs on PostgreSQL. MySQL, MariaDB and SQL Server refuse its
+  keys on text columns. DBI and RSQLite are new suggested packages. The
+  directory stays the record. The first import creates schema version 1 (`schema_meta`, `runs`,
   `steps`, `benches`, `arms`, `scores`, `objects`, `signals`, `doc_rows` and
   a `human_scores` view of a heldout store's human scores) inside a
-  transaction; later versions add numbered migrations that run forward
+  transaction. `runs` holds every snapshot of a run, as
+  `hr_store_runs(all = TRUE)` returns them, so a sum over it needs the
+  filter on `supersedes` that `?hr_store_import` gives. The keys of
+  `steps`, `scores` and `doc_rows` are positions (`seq`, `row_index`), in
+  place of the planned (uid, step), (bench_uid, cluster, item, arm, run)
+  and (uid, row): the readers do not check those values for repeats, so a
+  key on them could refuse a file the readers accept. Human scores go in a
+  table `human_score_rows`, keyed by uid and source row, that the view
+  reads; later versions add numbered migrations that run forward
   only, and a newer database is refused with `hr_store_newer`. Each run,
   benchmark or record goes in its own transaction: an object already there
   is skipped, so a second import adds no rows, and an object that fails is

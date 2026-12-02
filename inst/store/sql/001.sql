@@ -11,6 +11,10 @@
 -- Times are UTC text, flags are 0 or 1, and JSON stays text.
 -- The script runs on SQLite and PostgreSQL: no statement holds a semicolon
 -- inside it, so the runner splits the file on semicolons.
+-- The keys of steps, scores, doc_rows and human_score_rows are positions in
+-- the store file (seq, row_index, source_row). The readers do not check step
+-- numbers or a score's (cluster, item, arm, run) for repeats, so a key on
+-- those values could refuse a file the readers accept.
 
 CREATE TABLE schema_meta (
   hr_schema_version INTEGER NOT NULL,
