@@ -45,8 +45,8 @@ from the runs in PostgreSQL, import each store into its own schema and
 give each role access to one: the role a run uses reads the runs schema,
 and the scoring step uses a role that reads both. The roles cover only
 the database: the heldout store's directory still needs file permissions
-that keep it from a run. \code{vignette("runs")}, in "Querying a store with
-SQL", shows the statements.
+that keep it from a run. \code{vignette("sharing")}, in "Querying a store
+with SQL", shows the statements.
 }
 
 \examples{

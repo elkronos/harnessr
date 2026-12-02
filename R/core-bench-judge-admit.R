@@ -55,7 +55,7 @@
 #' [hr_judge_admit()] compares them.
 #'
 #' `hr_judge_registration_save()` writes a `"harnessr-judge-registration"`
-#' file in the envelope `vignette("runs")` describes under "Files harnessr
+#' file in the envelope `vignette("sharing")` describes under "Files harnessr
 #' writes", and `hr_judge_registration_read()` reads one back with `origin =
 #' "file"`. The reader computes `record_sha256` again and refuses a file whose
 #' content no longer matches. A hash shows that the file was not changed. It

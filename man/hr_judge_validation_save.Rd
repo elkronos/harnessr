@@ -41,7 +41,7 @@ reads such a file back as a record with \code{origin = "file"}.
 \details{
 The file is one JSON object in canonical form (keys sorted, no spaces
 outside strings) with a final newline, in the envelope
-\code{vignette("runs")} describes under "Files harnessr writes": \code{format},
+\code{vignette("sharing")} describes under "Files harnessr writes": \code{format},
 \code{hr_schema_version} (1) and \code{harnessr} (the version that wrote it). It is
 written under a temporary name and then renamed, so a reader never sees
 half a file. Beside the envelope it holds the record's fields:
@@ -89,7 +89,7 @@ written back.
 \item a file over 5 MB, an R serialisation, a URL, text that is not UTF-8
 JSON, another format's file, an \code{hr_schema_version} newer than 1, or a
 field outside \code{extra} that the format does not define, with the classes
-\code{vignette("runs")} lists under "Files harnessr writes";
+\code{vignette("sharing")} lists under "Files harnessr writes";
 \item a missing field, or a field of the wrong type, with \code{hr_file_invalid};
 \item a stored \code{record_sha256} that differs from the one computed again, with
 \code{hr_judge_validation_hash_mismatch} (and \code{hr_file_corrupt}).

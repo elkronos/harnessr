@@ -720,7 +720,7 @@ print.hr_judgement <- function(x, ...) {
 #'
 #' @section Label table:
 #' `labels_sha256` is the SHA-256 of the label table as canonical JSON (see
-#' "Files harnessr writes" in `vignette("runs")`): one object holding each of
+#' "Files harnessr writes" in `vignette("sharing")`): one object holding each of
 #' the columns `judge`, `human`, `consistent`, `outcome` and `config_hash`
 #' that `labels` has, each as an array of its values in row order, rows
 #' without a human label included. Other columns are left out. A factor is

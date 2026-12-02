@@ -652,6 +652,8 @@ The core guides:
   only when a stage goes wrong, and what that costs.
 - `vignette("runs")`: limits and the governor, caching a run so you pay for it
   once, and replaying it.
+- `vignette("sharing")`: trace and benchmark files, an HTML page of a run, and
+  a store that keeps many runs and copies them into a database.
 - `vignette("compose")`: building a run of your own from steps, and comparing
   it with the recipes.
 - `vignette("evaluate")` and `vignette("compare")`: benchmarks and

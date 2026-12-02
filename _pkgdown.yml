@@ -18,15 +18,17 @@ articles:
     Model calls with or without a document. What a call returns and the trace
     that records it; the model registry, the prices you set and token counts;
     keeping a prompt inside the context window; how hard a reasoning model
-    reasons; spending limits, the cache and replay; composing steps into
-    chains; measuring and comparing configurations; judges and the people
-    who check them; and every setting with its default.
+    reasons; spending limits, the cache and replay; saving and sharing runs;
+    composing steps into chains; measuring and comparing configurations;
+    judges and the people who check them; and every setting with its
+    default.
   contents:
   - core
   - models
   - context
   - effort
   - runs
+  - sharing
   - compose
   - evaluate
   - judges
@@ -69,7 +71,8 @@ reference:
     Clients for OpenAI-compatible endpoints, any provider ellmer supports, any
     function you write, and an offline stand-in for practice and tests.
     Signals a run records about its own work, and the schemas that check
-    settings. See `vignette("core")`.
+    settings. See `vignette("core")`, and `vignette("sharing")` for trace
+    files and the HTML report.
   contents:
   - hr_call
   - gr_result
@@ -161,7 +164,7 @@ reference:
     Keep runs, benchmarks and the records they are scored against in a
     directory of JSON files, list them as tables, and read them back to
     report on or replay. Copy a store into a database to query it with SQL.
-    See `vignette("runs")`.
+    See `vignette("sharing")`.
   contents:
   - hr_store
   - hr_store_put
@@ -205,7 +208,8 @@ reference:
     Compare configurations on a labelled reference: arms, sweeps of a setting,
     the reference and its splits, scorers, repeated runs held to one
     spending limit, and a file that keeps a benchmark with its traces. See
-    `vignette("evaluate")` and `vignette("compare")`.
+    `vignette("evaluate")` and `vignette("compare")`, and
+    `vignette("sharing")` for the benchmark file.
   contents:
   - hr_benchmark
   - hr_bench_save

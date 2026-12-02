@@ -23,8 +23,8 @@ against bounds you registered before anyone graded.
 The benchmark the judge scores comes from `vignette("evaluate")`, which covers
 references, arms, the report and its intervals. `vignette("compare")` runs a
 judge against labels as one of its worked comparisons, and
-`vignette("runs")` gives the formats of the validation and registration
-files.
+`vignette("sharing")` gives the formats of the rubric, validation and
+registration files.
 
 ## Setting up
 
@@ -257,7 +257,7 @@ hr_rubric("How well does the summary keep the source's findings?",
 ```
 
 `hr_rubric_save()` writes the rubric as a `"harnessr-rubric"` file in the
-envelope `vignette("runs")` describes under "Files harnessr writes", and
+envelope "Files harnessr writes" in `vignette("sharing")` describes, and
 `hr_rubric_read()` reads a file, or the same JSON as text, back:
 
 ```{r}
@@ -394,8 +394,8 @@ shared
 hr_judge_valid(shared, cfg)
 ```
 
-The file is canonical JSON in the envelope `vignette("runs")` describes under
-"Files harnessr writes". Beside the figures it stores how they were made: `B`
+The file is canonical JSON in the envelope "Files harnessr writes" in
+`vignette("sharing")` describes. Beside the figures it stores how they were made: `B`
 and `seed` of the bootstrap, the minimums per class, the value counted as
 positive, an optional `task` and `labels_sha256`, the SHA-256 of the label
 table. `record_sha256` is the SHA-256 of the file's canonical JSON without
@@ -1045,9 +1045,9 @@ hr_options(old)
 - `vignette("evaluate")`: references, arms, scorers, the report and its
   intervals, and the statistics functions `hr_judge_ppi()` rests on.
 - `vignette("compare")`: a judge compared against labels, with its report.
-- `vignette("runs")`: the validation and registration file formats, and a
-  store that keeps validation records, registrations and human scores on its
-  heldout side.
+- `vignette("sharing")`: the rubric, validation and registration file
+  formats, and a store that keeps validation records, registrations and human
+  scores on its heldout side.
 - `vignette("review")`: several reviewers and agreement on a literature review.
 - `?hr_judge_validate`, `?hr_judge_admit` and `?hr_scores`: every rule, with
   its references.

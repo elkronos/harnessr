@@ -40,7 +40,7 @@
 #' infinite number, a string that is not valid UTF-8, a function, an
 #' environment, or nesting deeper than 100 levels.
 #'
-#' vignette("runs"), section "Files harnessr writes", repeats these rules with
+#' vignette("sharing"), section "Files harnessr writes", repeats these rules with
 #' test vectors, and test-core-canonical.R checks the two agree.
 #'
 #' @param x A plain value: `NULL`, a logical, integer, double or character

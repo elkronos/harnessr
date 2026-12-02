@@ -499,52 +499,11 @@ parallel overlap, so `request_s` can pass `elapsed_s`; the overhead is then 0.
 The print shows the same split on its `time:` line, followed by the share of
 input tokens the provider served from its cache when it served any.
 
-`hr_trace_save()` writes the trace as JSON, the form `as_json()` returns, and
-`hr_replay_client()` reads that file. The file holds every prompt and reply, so
-treat it as you would the documents the run read. It also holds `utc_offset`,
-the offset from UTC of the session that recorded the run, which `as_json()`
-leaves out. The write goes to a temporary file that is then renamed, so an
-interrupted save never leaves half a file.
-
-### Reading a saved trace
-
-`hr_trace_read()` turns the file back into a trace. `print()`,
-`as.data.frame()`, `hr_trace_summary()`, `hr_trace_cost()` and
-`hr_replay_client()` work on it as on the trace of a run in your session:
-
-```{r}
-saved <- hr_trace()
-invisible(hr_call(cl, "What was revenue in 2024?", trace = saved))
-f <- tempfile(fileext = ".json")
-hr_trace_save(saved, f)
-
-back <- hr_trace_read(f)
-class(back)
-hr_trace_summary(back)[, c("calls", "tokens_in", "tokens_out")]
-```
-
-The counters come from the summary the file holds, so they match the live
-trace, and `elapsed_s` matches it to 0.01 seconds. A trace read back is the
-record of a run that has ended. Anything that would record on it, such as
-`hr_call()` or `hr_conversation()`, stops with an error of class
-`gr_trace_readonly` before it sends a request:
-
-```{r}
-tryCatch(hr_call(cl, "And costs?", trace = back),
-         gr_trace_readonly = function(e) "refused")
-```
-
-`hr_trace_save()` can save it again, to mask a copy with
-`hr_options(mask_secrets = TRUE)`; the copy keeps its `run_id`. A file written
-before `utc_offset` was saved has its local steps placed by the offset its
-requests show; with no request, they cannot be placed, and `elapsed_s` is the
-time the requests and local steps measured. `back$tz` says which applies.
-
-Only JSON is read. A trace saved with `saveRDS()` is not, since reading an
-`.rds` file safely needs a reader that rebuilds the trace from plain fields,
-which a later version will add. Until 1.0.0, `print()` and `as.data.frame()`
-keep working on such a trace once you have loaded it with `readRDS()` from a
-file you trust.
+`hr_trace_save()` writes the trace to a JSON file, and `hr_trace_read()` reads
+it back as a record you can print, summarise and price but not record on.
+`hr_trace_html()` writes a trace as an HTML page anyone can read without R.
+`vignette("sharing")` covers all three, under "Trace files" and "A report of
+a run".
 
 ### Who a run is for
 
@@ -604,62 +563,6 @@ knows its offset from UTC, else `NA`. Every signal row reads "advisory,
 uncalibrated", and a signal whose name contains `agreement` adds that agreement
 cannot detect shared errors. The function also takes a saved file, or anything
 else `hr_trace_read()` reads.
-
-### A report of a run {#report}
-
-`hr_trace_html()` writes a trace as one HTML file that any browser opens,
-with no R, server or key needed to read it:
-
-```{r}
-report <- hr_trace_html(small, path = tempfile(fileext = ".html"))
-file.exists(report)
-```
-
-The page starts with the run's id, start time, models and the version that
-recorded it, then the summary, the cost by model, any refusals, budget stop
-and errors, one closed disclosure per request and the events table above.
-The file holds no JavaScript, images or remote resources. Key-shaped strings
-are masked in every report, whatever `hr_options("mask_secrets")` says.
-
-By default the report leaves out every prompt, reply and event detail, the
-actor names, and the paths and addresses the run was configured with. Errors
-and refusal reasons are kept as recorded, with those names, paths and
-addresses replaced, and a provider's error body can quote the request: read
-the errors before you hand the file on. With `text = "collapsed"` each prompt and reply sits
-in a closed disclosure, and the file then holds all of them; share it as you
-would the prompts. The function returns the path and opens nothing; open the
-file with `utils::browseURL(report)`.
-
-Give it several traces and the page starts with a table of runs, one row per
-trace, grouped by the arm each trace recorded in `meta$recipe`, then a section
-for each trace. `x` can be a vector of paths, an unnamed list of traces or
-paths, or a benchmark from `hr_benchmark()` or `hr_bench_read()`, whose runs'
-traces it reads. A parsed trace is a named list, so it counts as one trace:
-
-```{r}
-other <- hr_trace()
-invisible(hr_call(cl, "What were costs?", trace = other, label = "ask"))
-both <- hr_trace_html(list(small, other), path = tempfile(fileext = ".html"))
-sum(grepl("<section>", readLines(both, encoding = "UTF-8"), fixed = TRUE))
-```
-
-A conversation gets a section of its own when you pass it as
-`conversation`. The section lists the turns with their tags and tokens, a
-column "in the last request", and what each request carried: whole, as a
-masked stub, inside a summary or quoted in a restart's message. A request sent
-before a restart keeps the masks it had then. A conversation that keeps a
-ledger adds its items, with every status written out. Turn and ledger text
-appear only with `text = "collapsed"`, and writing the section sends nothing:
-
-```{r}
-chat <- hr_conversation(cl, system = "Answer in one line.")
-invisible(hr_say(chat, "What was revenue?"))
-invisible(hr_say(chat, "And in 2023?"))
-chat_page <- hr_trace_html(chat$trace, path = tempfile(fileext = ".html"),
-                           conversation = chat)
-any(grepl("Turns carried by request 2", readLines(chat_page, encoding = "UTF-8"),
-          fixed = TRUE))
-```
 
 ## Structured replies {#structured}
 
@@ -1296,10 +1199,14 @@ hr_options(old)
   stage by stage.
 - `vignette("runs")`: limits, the governor, caching across sessions, and
   replaying a whole run.
+- `vignette("sharing")`: trace files, the HTML report of a run, and a store
+  that keeps many runs.
 - `vignette("compose")`: steps and chains built from calls like these, and a
   draft, check and revise chain for code a model writes.
-- `vignette("evaluate")`: benchmarks, judges, checks that run a program, and
+- `vignette("evaluate")`: benchmarks, checks that run a program, and
   calibrating signals.
+- `vignette("judges")`: a model judge, its rubric, and the people who check
+  it.
 - `vignette("extending")`: registering your own modules and checking them
   against the contract.
 - `vignette("settings")`: every setting with its default.

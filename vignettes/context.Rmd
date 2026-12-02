@@ -1263,7 +1263,7 @@ To see what each request carried, write the conversation as a page with
 each request the turns it sent whole, as a stub, inside a summary or quoted in
 a restart's message, and the ledger when the conversation keeps one. Turn
 text appears only with `text = "collapsed"`. "A report of a run" in
-`vignette("core")` describes the page.
+`vignette("sharing")` describes the page.
 
 ### Checking what condensing loses {#dialogue-check}
 

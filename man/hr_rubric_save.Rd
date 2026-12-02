@@ -54,7 +54,7 @@ shows a file and a test vector.
 \itemize{
 \item a file over 5 MB, an R serialisation, a URL, text that is not UTF-8
 JSON, another format's file, or an \code{hr_schema_version} newer than 1,
-with the classes \code{vignette("runs")} lists under "Files harnessr writes";
+with the classes \code{vignette("sharing")} lists under "Files harnessr writes";
 \item a field outside \code{extra} that the format does not define, at the top
 level, in the rubric block or in an example, with \code{hr_bad_rubric} (and
 \code{hr_file_unknown_field}); a field named \code{criteria} is reserved and

@@ -53,7 +53,7 @@
   `hr_store_inside_run`, to run inside an arm, a chain's step, a reader,
   segmenter, extractor, cleaner, embedder or a module `hr_check_module()`
   runs. It catches accidents; it is not a security boundary.
-  `vignette("runs")`, section "Saving and sharing runs", shows the store.
+  "A run store" in `vignette("sharing")` shows the store.
 * **`hr_store(content = "none")` keeps the numbers of runs and benchmarks
   without their text**, so you can share run statistics over personal data.
   It writes a field only when the field is on a fixed list, kept in one
@@ -131,7 +131,7 @@
   `hr_store_objects()`, `hr_store_get()` and `hr_store_bench()` take an
   `hr_store_db()` and return the directory's columns, types and values,
   checking each object's hash. `hr_store_put()` refuses it with
-  `hr_store_read_only`. `vignette("runs")`, in "Querying a store with SQL",
+  `hr_store_read_only`. `vignette("sharing")`, in "Querying a store with SQL",
   shows both and a PostgreSQL roles setup that keeps the heldout side from a
   run.
 
@@ -524,7 +524,7 @@
   placeholder objects in `validations` before. `rubric_sha256` still covers
   the rubric block only. "Sharing a validation record" in
   `vignette("judges")` shows each route and what it shows, and
-  `vignette("runs")` lists the file's fields with a label table test vector.
+  `vignette("sharing")` lists the file's fields with a label table test vector.
 
 ## Human scores
 
@@ -746,7 +746,7 @@
   0.10) or `"alt_test"`. `hr_judge_registration_save()` and
   `hr_judge_registration_read()` write and read a
   `"harnessr-judge-registration"` file in the shared envelope;
-  `vignette("runs")` describes it.
+  `vignette("sharing")` describes it.
 * **`hr_judge_admit()` reads a validation record against the thresholds
   and returns an `hr_judge_admission`.** It says whether the judge is
   admitted, for which claim and route, and gives a result and a reason for
@@ -848,7 +848,7 @@
   refused before anything is written with `hr_bench_unsupported`. Both
   functions refuse an attribute named `dim`, `dimnames`, `levels` or `tsp`,
   which R gives a meaning of its own. `as_json()` is unchanged. See "Keeping a
-  benchmark" in `vignette("evaluate")`.
+  benchmark" in `vignette("sharing")`.
 
 * **A saved trace keeps its escalation state.** `hr_effort_log()` reads the
   raises of a run from the state an `hr_effort_escalate()` policy keeps on
@@ -990,7 +990,7 @@
   addresses replaced; a provider's error body can quote the request.
   `text = "collapsed"` adds each prompt and reply in a closed disclosure. It
   returns the path and never opens a browser. See "A report of a run" in
-  `vignette("core")`.
+  `vignette("sharing")`.
 * **`hr_trace_html()` reports several traces and benchmarks.** Give it a
   vector of paths, an unnamed list of traces or paths, a named list of
   traces or paths such as `attr(bench, "traces")`, or an `hr_bench`
@@ -1141,7 +1141,7 @@
 ## Documentation
 
 * **Rules for new file formats.** "Files harnessr writes" in
-  `vignette("runs")` sets out the canonical JSON that every portable
+  `vignette("sharing")` sets out the canonical JSON that every portable
   `*_sha256` hash covers (keys sorted by UTF-8 bytes, no whitespace, numbers
   as `as_json()` writes them), the envelope each new format carries
   (`format`, `hr_schema_version`, `harnessr` and an `"extra"` object for

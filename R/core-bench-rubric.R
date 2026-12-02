@@ -633,7 +633,7 @@ as_json.hr_rubric <- function(x, pretty = TRUE, ...) {
 #'
 #' - a file over 5 MB, an R serialisation, a URL, text that is not UTF-8
 #'   JSON, another format's file, or an `hr_schema_version` newer than 1,
-#'   with the classes `vignette("runs")` lists under "Files harnessr writes";
+#'   with the classes `vignette("sharing")` lists under "Files harnessr writes";
 #' - a field outside `extra` that the format does not define, at the top
 #'   level, in the rubric block or in an example, with `hr_bad_rubric` (and
 #'   `hr_file_unknown_field`); a field named `criteria` is reserved and

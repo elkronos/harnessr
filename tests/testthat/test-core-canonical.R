@@ -3,7 +3,7 @@
 #
 # The canonical text and SHA-256 of each vector below are literals. The hashes
 # were computed apart from harnessr, with `printf '%s' '<text>' | sha256sum`
-# on the canonical text. vignette("runs") lists the same vectors under "Test
+# on the canonical text. vignette("sharing") lists the same vectors under "Test
 # vectors", and a test below checks the two lists agree. Non-ASCII characters
 # are written as \u escapes so this file stays ASCII.
 
@@ -496,12 +496,12 @@ test_that("text with no declared encoding reads and hashes alike in any locale",
 # The guide's test vectors.
 # ---------------------------------------------------------------------------
 
-# The lines of vignettes/runs.Rmd from the source tree, or from the copy a
+# The lines of vignettes/sharing.Rmd from the source tree, or from the copy a
 # built package installs in doc/. An install without vignettes skips.
-runs_guide_lines <- function() {
-  path <- test_path("..", "..", "vignettes", "runs.Rmd")
-  if (!file.exists(path)) path <- system.file("doc", "runs.Rmd", package = "harnessr")
-  skip_if_not(nzchar(path) && file.exists(path), "runs.Rmd is not installed")
+sharing_guide_lines <- function() {
+  path <- test_path("..", "..", "vignettes", "sharing.Rmd")
+  if (!file.exists(path)) path <- system.file("doc", "sharing.Rmd", package = "harnessr")
+  skip_if_not(nzchar(path) && file.exists(path), "sharing.Rmd is not installed")
   readLines(path, warn = FALSE, encoding = "UTF-8")
 }
 
@@ -524,8 +524,8 @@ guide_vectors <- function(lines) {
   list(input = blocks("r"), json = blocks("json"), sha256 = sha)
 }
 
-test_that("the test vectors in vignette('runs') equal the literals here", {
-  g <- guide_vectors(runs_guide_lines())
+test_that("the test vectors in vignette('sharing') equal the literals here", {
+  g <- guide_vectors(sharing_guide_lines())
   expect_identical(g$input, vapply(canonical_vectors, `[[`, "", "input"))
   expect_identical(enc2utf8(g$json), vapply(canonical_vectors, `[[`, "", "json"))
   expect_identical(g$sha256, vapply(canonical_vectors, `[[`, "", "sha256"))

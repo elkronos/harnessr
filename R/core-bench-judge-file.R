@@ -68,7 +68,7 @@
 #'
 #' The file is one JSON object in canonical form (keys sorted, no spaces
 #' outside strings) with a final newline, in the envelope
-#' `vignette("runs")` describes under "Files harnessr writes": `format`,
+#' `vignette("sharing")` describes under "Files harnessr writes": `format`,
 #' `hr_schema_version` (1) and `harnessr` (the version that wrote it). It is
 #' written under a temporary name and then renamed, so a reader never sees
 #' half a file. Beside the envelope it holds the record's fields:
@@ -127,7 +127,7 @@
 #' - a file over 5 MB, an R serialisation, a URL, text that is not UTF-8
 #'   JSON, another format's file, an `hr_schema_version` newer than 1, or a
 #'   field outside `extra` that the format does not define, with the classes
-#'   `vignette("runs")` lists under "Files harnessr writes";
+#'   `vignette("sharing")` lists under "Files harnessr writes";
 #' - a missing field, or a field of the wrong type, with `hr_file_invalid`;
 #' - a stored `record_sha256` that differs from the one computed again, with
 #'   `hr_judge_validation_hash_mismatch` (and `hr_file_corrupt`).

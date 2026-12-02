@@ -95,7 +95,7 @@ the validation record when you pass the registration, and
 \code{\link[=hr_judge_admit]{hr_judge_admit()}} compares them.
 
 \code{hr_judge_registration_save()} writes a \code{"harnessr-judge-registration"}
-file in the envelope \code{vignette("runs")} describes under "Files harnessr
+file in the envelope \code{vignette("sharing")} describes under "Files harnessr
 writes", and \code{hr_judge_registration_read()} reads one back with \code{origin = "file"}. The reader computes \code{record_sha256} again and refuses a file whose
 content no longer matches. A hash shows that the file was not changed. It
 does not show when the registration was made: anyone can write an earlier
