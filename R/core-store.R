@@ -748,17 +748,19 @@ store_put_object <- function(store, kind, x, name, tags) {
 }
 
 #' A contrast registration's portable form, with `record_sha256` over it.
+#' The names differ from the judge registration's format
+#' (core-bench-judge-admit.R).
 #' @noRd
-.hr_registration_format <- "harnessr-contrast-registration"
+.hr_contrast_registration_format <- "harnessr-contrast-registration"
 #' @noRd
-.hr_registration_version <- 1L
+.hr_contrast_registration_version <- 1L
 
 #' @noRd
 registration_envelope <- function(reg) {
   v <- unclass(reg)
   v$origin <- NULL
   v$record_sha256 <- NULL
-  envelope_make(.hr_registration_format, .hr_registration_version,
+  envelope_make(.hr_contrast_registration_format, .hr_contrast_registration_version,
                 list(registration = store_value_out(v, "the registration")),
                 sha256_field = "record_sha256")
 }
@@ -896,7 +898,8 @@ store_get_object <- function(path, kind) {
     rubric = hr_rubric_read(obj$portable),
     judge_validation = hr_judge_validation_read(obj$portable),
     contrast_registration = {
-      env <- envelope_read(obj$portable, .hr_registration_format, .hr_registration_version,
+      env <- envelope_read(obj$portable, .hr_contrast_registration_format,
+                           .hr_contrast_registration_version,
                            known = "registration", sha256_field = "record_sha256")
       reg <- store_value_in(env$registration, "registration")
       reg$origin <- "file"
