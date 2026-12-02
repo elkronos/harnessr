@@ -249,7 +249,7 @@ trace_as_list <- function(x) {
   out <- list(
     run_id = x$run_id,
     # In UTC and marked so: a local time with no offset cannot be placed.
-    started = utc_stamp(x$started),
+    started = trace_started_stamp(x),
     meta = json_arrays(x$meta, .gr_trace_arrays),
     actor = trace_actor(x$actor),
     config = x$config,

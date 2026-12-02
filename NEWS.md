@@ -226,6 +226,13 @@
   cache, the share of input tokens it served. The `summary` that
   `as_json()` and `hr_trace_save()` write carries the new columns.
 
+* **A trace read back and saved again keeps its `started` stamp.** About
+  half the time the second file's `started` was a millisecond earlier: the
+  stamp read back as a time just below its millisecond, which the writer
+  truncated. A trace read with `hr_trace_read()` now keeps the stamp's text
+  and writes it unchanged while `started` still holds the time it was read
+  as. Live traces are written as before.
+
 ## A reserve for the closing call
 
 * **`hr_governor()` and `hr_options()` gain `reserve_calls` and

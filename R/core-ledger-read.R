@@ -231,6 +231,11 @@ trace_from_json <- function(obj, source = "<object>") {
   e <- new.env(parent = emptyenv())
   e$run_id <- as_chr1(obj[["run_id"]], NA_character_)
   e$started <- parse_started(obj[["started"]])
+  # The stamp as the file held it: a millisecond stamp read into a double can
+  # land just below its millisecond, which utc_stamp() would then truncate, so
+  # a read-then-save would move `started` back a millisecond. The writer keeps
+  # this text while `started` is still the time it was read as.
+  if (!is.na(e$started)) e$started_stamp <- as_chr1(obj[["started"]], NA_character_)
   e$utc_offset <- as_num1(obj[["utc_offset"]], NA_real_)
   e$actor <- trace_actor(obj[["actor"]])
   e$config <- obj[["config"]]

@@ -307,6 +307,19 @@ utc_stamp <- function(x = Sys.time()) {
   format(x, "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC")
 }
 
+#' A trace's `started` as a UTC stamp: the text a saved trace was read from,
+#' while `started` still holds the time read from it, else utc_stamp().
+#' @noRd
+trace_started_stamp <- function(x) {
+  kept <- x[["started_stamp", exact = TRUE]]
+  if (is.character(kept) && length(kept) == 1L && !is.na(kept) &&
+      inherits(x$started, "POSIXct") &&
+      identical(as.numeric(x$started), parse_utc_stamp(kept))) {
+    return(kept)
+  }
+  utc_stamp(x$started)
+}
+
 #' A step's token record: the counts, the breakdowns the provider reported,
 #' and where the counts came from.
 #' @noRd
@@ -1073,7 +1086,7 @@ print.gr_trace <- function(x, ...) {
     cat("  actor:", paste(sprintf("%s = %s", names(actor)[set], unlist(actor[set])),
                           collapse = ", "), "\n")
   }
-  if (inherits(x$started, "POSIXct")) cat("  started:", utc_stamp(x$started), "\n")
+  if (inherits(x$started, "POSIXct")) cat("  started:", trace_started_stamp(x), "\n")
   if (length(x$errors)) {
     cat("  first error:", substr(as_chr1(x$errors[[1]]$error), 1, 160), "\n")
   }
