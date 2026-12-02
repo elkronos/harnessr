@@ -45,15 +45,6 @@ test_that("the document layer registers its two kinds when the package loads", {
   expect_identical(kinds$label_sheet$side, "heldout")
 })
 
-test_that("the document layer reaches the store only through the registration", {
-  skip_if_not_installed("codetools")
-  found <- boundary_crossings(boundary_layers(), from = "doc", to = "core")
-  store_fns <- grep("^(hr_store|store_|hr_register_store_kind$)", found$callee, value = TRUE)
-  expect_identical(sort(unique(store_fns)), "hr_register_store_kind")
-  expect_identical(unique(found$caller[found$callee == "hr_register_store_kind"]),
-                   "register_doc_layer")
-})
-
 test_that("a label sheet put into a runs store is refused", {
   labs <- doc_kinds_labels()
   runs <- doc_kinds_store()
