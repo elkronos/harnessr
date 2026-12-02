@@ -79,7 +79,9 @@ steps, the new header names it in \code{supersedes}; \code{\link[=hr_store_runs]
 lists the latest snapshot only, unless \code{all = TRUE}. A trace put under
 another mask setting, or one that is not a continuation, is a run of its
 own. The same trace put by another harnessr version has the same uid,
-since the version is not hashed, and is not written again.
+since the version is not hashed, and is not written again. A run read back
+with \code{\link[=hr_store_get]{hr_store_get()}} and put into the same store with the same \code{name} and
+\code{tags} returns its own uid.
 }
 
 \section{Every file}{

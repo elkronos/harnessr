@@ -305,7 +305,9 @@ store_side_check <- function(store, kind) {
 #' lists the latest snapshot only, unless `all = TRUE`. A trace put under
 #' another mask setting, or one that is not a continuation, is a run of its
 #' own. The same trace put by another harnessr version has the same uid,
-#' since the version is not hashed, and is not written again.
+#' since the version is not hashed, and is not written again. A run read back
+#' with [hr_store_get()] and put into the same store with the same `name` and
+#' `tags` returns its own uid.
 #'
 #' @section Every file:
 #' Each file is one JSON object in canonical form with a final newline:
@@ -450,6 +452,16 @@ store_write_run <- function(store, parts) {
 #' Put one trace: a new run, the same run again, or a later snapshot of one.
 #' @noRd
 store_put_run <- function(store, trace, name, tags) {
+  # A run read back from this store is that run: its summary is counted again
+  # on reading, so writing it would make a near copy with a new uid.
+  own <- get0("store_uid", envir = trace, inherits = FALSE)
+  own_file <- file.path(store$path, "runs", paste0(as_chr1(own, "none"), ".json"))
+  if (inherits(trace, "hr_trace_saved") && is.character(own) && length(own) == 1L &&
+      grepl("^[0-9a-f]{64}$", own) && file.exists(own_file)) {
+    h <- store_read_file(own_file, "run")
+    same_tags <- identical(as.character(unlist(h$tags, use.names = FALSE)), tags)
+    if (identical(h$name, name) && same_tags) return(own)
+  }
   parts <- store_run_parts(store, trace, name, tags)
   uid <- store_content_sha256(parts$head)
   if (file.exists(file.path(store$path, "runs", paste0(uid, ".json")))) return(uid)

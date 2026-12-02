@@ -165,6 +165,9 @@ test_that("a trace round trips through the store as hr_trace_read() reads its fi
   expect_identical(hr_trace_summary(back)$calls, 2L)
   expect_error(hr_call(hr_mock_client(store_answer), "x", trace = back),
                class = "gr_trace_readonly")
+  # The run read back, put again, is the same run.
+  expect_identical(hr_store_put(s, back, name = "revenue", tags = c("a", "b")), uid)
+  expect_identical(nrow(hr_store_runs(s, all = TRUE)), 1L)
 
   row <- hr_store_runs(s)
   expect_identical(nrow(row), 1L)
