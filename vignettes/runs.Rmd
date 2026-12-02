@@ -711,10 +711,10 @@ heldout store and each record is written there, linked to the rubric by
 `rubric_sha256`. A validation record, a judge registration, an admission or a
 contrast registration read back has `origin = "file"` and the `record_sha256`
 it was put with. A judge registration read back goes to `hr_judge_validate()`
-and `hr_judge_admit()` as `registration`. `hr_judge_valid()` checks it by its `record_sha256`, and
-`hr_scorer_judge()` refuses such a record unless you pass `trust = TRUE` or
-run the judge again with `hr_judge_revalidate()`, as for a record shared as a
-file.
+and `hr_judge_admit()` as `registration`. A validation record read back is
+checked by `hr_judge_valid()` by its `record_sha256`, and `hr_scorer_judge()`
+refuses it unless you pass `trust = TRUE` or run the judge again with
+`hr_judge_revalidate()`, as for a record shared as a file.
 
 ### Masking
 
