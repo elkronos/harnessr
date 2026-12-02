@@ -2,7 +2,7 @@
 #'
 #' harnessr has two layers.
 #'
-#' The general core sends model calls and keeps them under control: clients
+#' The general core sends model calls and limits what they spend: clients
 #' for an API, a local backend or [ellmer](https://ellmer.tidyverse.org) (see
 #' [hr_client()], [hr_backend_client()], [hr_ellmer_client()], and
 #' [hr_mock_client()] for offline work), spending and call limits checked
@@ -11,8 +11,8 @@
 #' call ([hr_trace()]).
 #'
 #' The document layer, built on that core, controls how a model reads a
-#' document. The three decisions that drive answer quality are pulled apart
-#' into independent, swappable axes:
+#' document. It splits the three decisions that most affect answer quality
+#' into separate axes you can swap:
 #'
 #' \describe{
 #'   \item{\strong{ingest}}{bytes to clean text: which extractor, which cleaning
@@ -40,7 +40,7 @@
 #' ```r
 #' Sys.setenv(OPENAI_API_KEY = "sk-...")
 #'
-#' # No key yet? Everything below works offline against hr_mock_client() and the
+#' # Without a key, everything below works offline against hr_mock_client() and the
 #' # bundled document at gr_example().
 #'
 #' # One question, one pipeline.
@@ -48,7 +48,7 @@
 #' ans$answer
 #' ans$partial          # TRUE means something degraded; check this first
 #'
-#' # Which pipeline suits this document? Compare, then commit.
+#' # Compare pipelines on this document before you choose one.
 #' cmp <- gr_compare("report.pdf", "What was Q3 revenue?",
 #'                   c("fast", "needle", "thorough"))
 #' cmp$summary
@@ -69,10 +69,10 @@
 #' }
 #'
 #' `"legacy"` is the tenth: it reproduces the previous release's ingestion
-#' and chunking deliberately, so a change in behaviour can be measured against
-#' old results rather than assumed.
+#' and chunking, so you can measure a change in behaviour against old
+#' results.
 #'
-#' See [gr_recipes()] for what each one actually configures. When in doubt,
+#' See [gr_recipes()] for what each one configures. If you are unsure,
 #' `gr_compare()` two or three on your own document and read `cmp$summary`.
 #'
 #' @section Cost control:
@@ -92,11 +92,11 @@
 #' ```
 #'
 #' @section Diagnosing an answer:
-#' Every degradation is recorded, never silent. See [gr_answer] for the full
-#' object, and `vignette`-free quick reference:
+#' harnessr records every degradation in the answer. See [gr_answer] for the
+#' full object; the lines below are a quick reference:
 #' ```r
-#' ans$partial     # did anything degrade?
-#' ans$notes       # what: dropped_chunks, failed_calls, error, degraded_to_bm25
+#' ans$partial     # whether anything degraded
+#' ans$notes       # the reasons: dropped_chunks, failed_calls, error, degraded_to_bm25
 #' print(ans$trace)          # calls, tokens, first error
 #' as_json(ans)              # every prompt and response from this one run
 #' ```
@@ -128,8 +128,9 @@
 #'     premise (`premise = TRUE` in [gr_read_spec()]). `NA` when the model
 #'     reported nothing in the document contradicting the question; otherwise
 #'     the sentence in which it said what the document states instead, which
-#'     is then `answer` as well, so `is_not_found()` is `FALSE`. It is the
-#'     model's verdict, not a check harnessr made. Absent (`NULL`) for a spec
+#'     is then `answer` as well, so `is_not_found()` is `FALSE`. It records
+#'     the model's verdict; harnessr makes no check of its own. Absent
+#'     (`NULL`) for a spec
 #'     that did not ask, and for `screen` and `extract`, which answer no
 #'     question.}
 #'   \item{`outcome`}{Character(1), set by [gr_read()]: `"answered"`, an
@@ -154,7 +155,8 @@
 #'     chunks were dropped, a cap was hit, a strategy fell back, text was cut to
 #'     fit, or pages of the document never became text (a scan read without
 #'     OCR). **Check this before trusting an answer.**}
-#'   \item{`notes`}{List. Why it is partial, and per-reader detail:
+#'   \item{`notes`}{List. The reasons the answer is partial, and per-reader
+#'     detail:
 #'     `dropped_chunks`, `failed_calls`, `error`, `merge_levels`,
 #'     `degraded_to_bm25`, `stop_reason`, `call_cap_reached`, `cost_cap_reached`,
 #'     `summaries_truncated`, and so on. Three can be set for every reader:
@@ -162,13 +164,13 @@
 #'     `unverified_evidence`, the number of quoted spans that are not in the
 #'     chunk they claim to come from; and `unread_pages`, the pages that never
 #'     became text. Any of them makes the answer `partial`.}
-#'   \item{`warnings`}{Character. What harnessr warned about while the document
-#'     was ingested, cut and read, named by the warning's class. The warnings
+#'   \item{`warnings`}{Character. The warnings harnessr raised while it
+#'     ingested, cut and read the document, named by class. The warnings
 #'     still print as they happen; this copy stays with the answer, including
 #'     when the document came from the ingestion cache and nothing was raised
 #'     again.}
 #'   \item{`evidence`}{Data frame or `NULL`, with columns `chunk_id`, `text`,
-#'     `page`, `section`, `score`, `kind`. **What `text` holds depends on the reader**:
+#'     `page`, `section`, `score`, `kind`. **The content of `text` depends on the reader**:
 #'     verbatim chunk text for `stuff`, `retrieve`, `rerank` and `iterative`;
 #'     model-extracted passages for `skim`; per-chunk model answers for
 #'     `map_reduce`. `refine` and `hierarchical` return `NULL`. `page` is
@@ -179,14 +181,12 @@
 #'     the other; see [gr_verify_evidence()]. Readers whose evidence is verbatim
 #'     chunk text do not carry them, because the span and its source are the
 #'     same string. `kind` says what that row holds (`"verbatim"`,
-#'     `"extracted"` or `"answer"`) per row, because an `ensemble` mixes them.
-#'     A blank roxygen line inside a `\describe{}` item ends the item, which is
-#'     why this is one paragraph.}
-#'   \item{`chunks_used`}{Integer vector of `chunk_id`s that CONTRIBUTED to the answer. For the
+#'     `"extracted"` or `"answer"`) per row, because an `ensemble` mixes them.}
+#'   \item{`chunks_used`}{Integer vector of `chunk_id`s that contributed to the answer. For the
 #'     per-chunk readers this is a subset of the chunks sent: a chunk
 #'     that answered `NOT_IN_DOCUMENT` was read and paid for but is not listed.
 #'     `notes$chunks` reports how many were sent.}
-#'   \item{`reader`, `signature`}{Which strategy ran, and its traversal
+#'   \item{`reader`, `signature`}{The strategy that ran, and its traversal
 #'     signature (see [gr_reader_signature()]).}
 #'   \item{`question`}{The question, as asked.}
 #'   \item{`trace`}{The `gr_trace` (see [hr_trace()]) for this run. From [answer_document()] it
@@ -325,8 +325,8 @@ NULL
 #'     when cleaning ate more than you expected) and `unread_pages` (pages that
 #'     never became text, such as scanned pages read without OCR; an answer
 #'     drawn from the document is marked partial when there are any).}
-#'   \item{`warnings`}{Character. What harnessr warned about while extracting
-#'     and cleaning, named by the warning's class. Kept with the document, so a
+#'   \item{`warnings`}{Character. The warnings harnessr raised while
+#'     extracting and cleaning, named by class. Kept with the document, so a
 #'     copy served from the ingestion cache still carries them.}
 #' }
 #'
@@ -348,7 +348,7 @@ NULL
 
 #' The result of one model call
 #'
-#' Returned by [hr_call()]. Designed so a caller can never be handed `NULL` or
+#' Returned by [hr_call()]. [hr_call()] never hands you `NULL` or
 #' `character(0)` where a string is expected. `vignette("core")` shows each
 #' field on a worked call.
 #'
@@ -358,7 +358,7 @@ NULL
 #'     **successful calls that returned no text** (a refusal or content filter).}
 #'   \item{`text`}{Character(1), always. `""` when `ok` is `FALSE`. Never `NULL`,
 #'     never `character(0)`, and newlines are preserved.}
-#'   \item{`error`}{Character or `NULL`. What went wrong, including the HTTP body
+#'   \item{`error`}{Character or `NULL`. The error message, with the HTTP body
 #'     for API-side errors.}
 #'   \item{`usage`}{List with `input` and `output` token counts and their
 #'     `provenance`: `"reported"` by the provider, `"counted"` here with the
@@ -373,8 +373,8 @@ NULL
 #'     parsed response body.}
 #'   \item{`cached`}{`TRUE` when the reply came from an [hr_cache()] or an
 #'     [hr_replay_client()] rather than the network.}
-#'   \item{`served_model`, `response_id`, `fingerprint`}{What the provider said
-#'     about its reply: the model that answered, its response id and its
+#'   \item{`served_model`, `response_id`, `fingerprint`}{The provider's report
+#'     on its reply: the model that answered, its response id and its
 #'     system fingerprint. `NA` where it said nothing.}
 #'   \item{`attempts`}{Requests sent for this reply, retries included: 0 for a
 #'     reply from a cache or a recording, `NA` when the transport does not

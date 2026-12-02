@@ -19,9 +19,9 @@
 #' `gr_step()` builds one stage of a run as a step: a function of
 #' `(input, ctx)` that ingests, segments or reads. `gr_step_retrieve()`
 #' builds a step that ranks the chunks against the question and keeps the
-#' best, as the `retrieve` reader does, without the answer request. The
-#' settings are checked when the step is built, by the spec constructors
-#' ([gr_ingest_spec()], [gr_segment_spec()], [gr_read_spec()]), so a
+#' best, as the `retrieve` reader does, without the answer request. The spec
+#' constructors ([gr_ingest_spec()], [gr_segment_spec()], [gr_read_spec()])
+#' check the settings when the step is built, so a
 #' misspelt or out-of-range setting fails there and not on the hundredth run
 #' of a benchmark.
 #'

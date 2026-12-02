@@ -97,12 +97,12 @@
 #'   [gr_clean()] to preview a configuration on your own text
 #' @family ingest functions
 #' @examples
-#' # What each preset costs you, on a real document, before any model call.
+#' # Characters each preset keeps from the example document, before any model call.
 #' vapply(c("none", "minimal", "standard", "academic", "scan"),
 #'        function(p) gr_ingest(gr_example(), gr_ingest_spec(clean = p))$stats$chars,
 #'        integer(1))
 #'
-#' # Or name the steps yourself; see gr_cleaners() for what is available.
+#' # Or name the steps yourself; gr_cleaners() lists the available ones.
 #' gr_ingest_spec(clean = c("page_numbers", "references"), ocr = "never")$clean
 #'
 #' # A bibliography heading counts only in the last half of the text.
@@ -252,11 +252,11 @@ check_layout_opts <- function(x, p, params) {
 
 #' Ingest a document into cleaned, provenance-bearing text blocks
 #'
-#' The first axis. Extraction happens once and is cached, so one file read can
-#' feed any number of segmentations: comparing chunking strategies costs one
-#' extraction, not one per strategy. Page and section provenance survives
-#' cleaning, which is what lets `ans$evidence` point back at where an answer
-#' came from.
+#' Ingestion is the first axis. `gr_ingest()` extracts a file once and caches
+#' the result, so one read can feed any number of segmentations, and comparing
+#' chunking strategies costs a single extraction. Page and section provenance
+#' survives cleaning, so `ans$evidence` can point back at where an answer came
+#' from.
 #'
 #' @param source A file path, a web address, or a character vector / single
 #'   string of raw text. An address starting `http://` or `https://` is
@@ -306,13 +306,13 @@ check_layout_opts <- function(x, p, params) {
 #' @examples
 #' doc <- gr_ingest(gr_example())
 #'
-#' # Provenance survives cleaning; this is what `ans$evidence` points back at.
+#' # Provenance survives cleaning, and `ans$evidence` points back at it.
 #' head(doc$blocks[, c("block_id", "page", "section", "kind")], 4)
 #'
-#' # What each cleaning step actually removed, in characters.
+#' # Characters each cleaning step removed.
 #' vapply(doc$stats$clean_log, function(s) s$chars_removed, integer(1))
 #'
-#' # Cleaning is a choice, not a default. Compare before committing to it.
+#' # Compare the default cleaning with none before you commit to it.
 #' raw <- gr_ingest(gr_example(), gr_ingest_spec(clean = "none"))
 #' c(standard = doc$stats$chars, none = raw$stats$chars)
 gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {

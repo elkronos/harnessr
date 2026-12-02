@@ -94,20 +94,19 @@ command_expect_pass <- function(x, p, params) {
 #' `"failed"`. Put it in a chain after the step that writes what it checks,
 #' so a benchmark can count how often a draft passes.
 #'
-#' The command runs through base [system2()] with the user's own privileges.
+#' The command runs through base [system2()] with your own privileges.
 #' Each element of `argv` is one argument: they are quoted for the shell,
 #' never split on spaces, so a `;` or a `$` in an argument reaches the
 #' program as it is written. There is no default command, and a command is
 #' never taken from a model's reply or a skill's text: write `argv` yourself.
 #' Nothing isolates the program: it can read and write what you can. It
 #' inherits the session's environment variables except the ones that look
-#' like credentials (see "Credentials" below); R options never reach it. A
-#' program stopped at its time limit is ended,
-#' but processes it started in the background (or that ignore the signal)
-#' can keep running, on any platform; on Windows, any process it started
-#' can.
+#' like credentials (see "Credentials" below); R options never reach it. The
+#' step ends a program at its time limit, but processes it started in the
+#' background, or that ignore the signal, can keep running on any platform;
+#' on Windows, any process it started can.
 #'
-#' The result is read by `parse`:
+#' `parse` sets how the step reads the result:
 #' \describe{
 #'   \item{`"exit"`}{`"passed"` when the program exits with 0, else
 #'     `"failed"`.}
@@ -220,14 +219,12 @@ command_expect_pass <- function(x, p, params) {
 #' `command_hide_env` or `command_hide_url_credentials` would hide is shown.
 #' A provider variable, or one that holds an `api_headers` value or the
 #' `harnessr.api_key` key, is shown only when an entry is its name itself.
-#' With `command_temp_home = TRUE` the program also gets `HOME` (and
-#' `USERPROFILE` on Windows) set to the empty folder, whether or not the list
-#' keeps them. [hr_options()] gives a starting list.
+#' [hr_options()] gives a starting list.
 #'
-#' `hr_options(command_temp_home = TRUE)` also runs the
-#' program with `HOME` (and `USERPROFILE` on Windows) set to an empty folder
-#' made for the call and removed after it, so it does not read your
-#' configuration files and stored logins.
+#' With `hr_options(command_temp_home = TRUE)` the program gets `HOME` (and
+#' `USERPROFILE` on Windows) set to an empty folder made for the call and
+#' removed after it, whether or not the list keeps them, so it does not read
+#' your configuration files and stored logins.
 #'
 #' Hiding goes by name and by value, so it misses a credential named another
 #' way, such as `DB_PASS`; add a pattern to `command_hide_env` for it. A
@@ -725,7 +722,7 @@ command_no_failures <- function() {
 #' characters or more, each line of 8 characters or more of a value that
 #' spans lines, and the key shapes [hr_options()] lists are replaced with
 #' `<masked>` before anything is cut, so a cut never leaves part of a secret
-#' behind. When a step kept only the last 64 KB of a stream, the
+#' behind. If a step kept only the last 64 KB of a stream, the
 #' digest drops that stream's first line, which the cut may have split. The
 #' values are read from the session's environment variables when the digest
 #' is made, so make it in the session that ran the step.

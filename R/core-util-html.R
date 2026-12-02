@@ -7,9 +7,9 @@
 
 #' Write UTF-8 text that is still UTF-8 on a machine with no UTF-8 locale.
 #'
-#' Two traps, both hit while writing this. `file(path, encoding = "UTF-8")` does
+#' Two traps: `file(path, encoding = "UTF-8")` does
 #' not mean "write UTF-8"; it means "re-encode from the native encoding on the
-#' way out", so handing it strings that are ALREADY UTF-8 makes R convert them
+#' way out", so handing it strings that are already UTF-8 makes R convert them
 #' through a C locale that cannot represent them. The result is "invalid char
 #' string in output conversion", and the em dash silently lost. A binary connection plus
 #' `useBytes = TRUE` writes the bytes that are there.

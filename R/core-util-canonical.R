@@ -285,7 +285,7 @@ file_refuse <- function(msg, class, ...) {
   gr_abort(msg, class = c(class, "hr_file_error"), ...)
 }
 
-#' Does a raw vector start like an R serialisation, an RDS or RData file?
+#' Whether a raw vector starts like an R serialisation, an RDS or RData file.
 #'
 #' gzip, bzip2 and xz (how saveRDS() compresses), the three serialize()
 #' headers, and save()'s RDX and RDA headers.
@@ -337,8 +337,9 @@ plain_data_check <- function(x, depth = 0L) {
   invisible(x)
 }
 
-#' Do these bytes start, after an optional UTF-8 byte order mark and blanks,
-#' with `{` or `[`? Then a string holding them is JSON text, not a path.
+#' Whether these bytes start, after an optional UTF-8 byte order mark and
+#' blanks, with an opening brace or square bracket. A string holding such bytes
+#' is JSON text and not a path.
 #' @noRd
 looks_like_json_text <- function(b) {
   if (length(b) >= 3L && identical(b[1:3], as.raw(c(0xef, 0xbb, 0xbf)))) b <- b[-(1:3)]
@@ -348,7 +349,8 @@ looks_like_json_text <- function(b) {
 
 #' Read plain data from a JSON file, JSON text or bytes, and nothing else.
 #'
-#' `x` is a path, a string whose first non-blank character is `{` or `[`, raw
+#' `x` is a path, a string whose first non-blank character is an opening brace
+#' or square bracket, raw
 #' bytes, or a list already parsed (which only gets the plain-data check). The
 #' reader parses with jsonlite::parse_json() and never calls readRDS(),
 #' eval(), source() or a template, follows no path named in the file and

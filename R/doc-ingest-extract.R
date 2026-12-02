@@ -61,7 +61,7 @@ gr_register_extractor <- function(name, extensions, fn, description = "") {
 #' @examples
 #' gr_extractors()
 #'
-#' # What this installation can read right now.
+#' # The formats this installation can read now.
 #' gr_extractors()[, c("name", "needs", "available")]
 gr_extractors <- function() {
   reg <- registry_get("extractor")

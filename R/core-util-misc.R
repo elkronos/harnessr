@@ -62,7 +62,7 @@ as_int1 <- function(x, default = NA_integer_) {
   as.integer(x)
 }
 
-#' Is `x` a usable, non-blank single string?
+#' Whether `x` is a usable, non-blank single string.
 #' @noRd
 is_nonblank <- function(x) {
   !is.null(x) && length(x) == 1L && is.character(x) && !is.na(x) && has_visible(x)
@@ -136,7 +136,7 @@ isTRUE_vec <- function(x) !is.na(x) & as.logical(x)
 #' `max_tokens`) and nothing else, so this covers the rest: a name one edit away
 #' from a formal, or the same name written with different case or punctuation.
 #' It warns rather than errors, because the escape hatch has to stay open for
-#' the field that really is new.
+#' the field that is new.
 #' @noRd
 warn_near_miss <- function(dots, formals, what) {
   nms <- names(dots)

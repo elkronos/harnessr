@@ -35,18 +35,18 @@
 #'   is marked `recovered = TRUE` in the trace's `errors`: the text was still
 #'   embedded, on word overlap, so nothing was left unread.
 #' @param embedder A registered embedder name (see [gr_embedders()]), or a
-#'   function of `(texts, params)`. When it is `NULL` the first of these is
-#'   used: `hr_options("embedder")` when it names one, then the embed function
+#'   function of `(texts, params)`. If it is `NULL`, `hr_embed()` uses the
+#'   first of these: `hr_options("embedder")` when it names one, then the embed function
 #'   supplied with the client (an [hr_mock_client()]'s `embed_handler`, or the
 #'   `embed` given to [hr_backend_client()] or [hr_ellmer_client()]), then the
-#'   built-in `"api"`. So an embedder named in [hr_options()] wins over the
-#'   client's own embed function.
+#'   built-in `"api"`. An embedder named in [hr_options()] therefore wins over
+#'   the client's own embed function.
 #' @param fallback What to do when the embedding request fails. **Defaults to
 #'   `"lexical"`**: hashed bag-of-words vectors that measure word overlap, not
 #'   meaning, so `semantic` segmentation and `retrieve` ranking become markedly
 #'   less accurate. The fallback runs the embedder registered as `"lexical"`;
-#'   if you replaced it and your function fails, the built-in one runs. The substitution warns and is recorded, but the run
-#'   continues. Use `"error"` to fail fast, or `"none"` to get an empty matrix.
+#'   if you replaced it and your function fails, the built-in one runs. harnessr warns about the substitution and records it,
+#'   and the run continues. Use `"error"` to fail fast, or `"none"` to get an empty matrix.
 #'   An embedder fails when it raises, or returns the wrong number of rows,
 #'   vectors with no dimensions, or missing or non-finite values. The built-in
 #'   `"api"` embedder also fails on a reply that leaves a text without a usable

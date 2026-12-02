@@ -72,8 +72,8 @@ hr_tokenizer <- function() hr_options("tokenizer")
 #' Vectorised over `text`. Always returns a non-negative integer vector of the
 #' same length; blank and `NA` entries count as 0.
 #'
-#' The default `"heuristic"` tokenizer is a deliberate **over-estimate**, not an
-#' exact count: it classifies each word, sums the per-script contributions, and
+#' The default `"heuristic"` tokenizer over-estimates on purpose: it classifies
+#' each word, sums the per-script contributions, and
 #' adds a small per-message framing allowance. For numbers, tables, code and
 #' short lines it also counts the pieces a BPE tokenizer splits text into first
 #' (digit groups, punctuation runs, line breaks, indentation) and keeps the
@@ -83,8 +83,8 @@ hr_tokenizer <- function() hr_options("tokenizer")
 #' under the real count, by about a tenth for a table of medical terms; that is
 #' what the `safety_margin` of [hr_budget()] is for.
 #'
-#' For counts from OpenAI's own tokenizer install reticulate plus Python
-#' `tiktoken` and call `hr_set_tokenizer("tiktoken")`. Given `model`, it counts
+#' For counts from OpenAI's own tokenizer, install reticulate and the Python
+#' package `tiktoken`, and call `hr_set_tokenizer("tiktoken")`. Given `model`, it counts
 #' in that model's encoding. Without one, which is how the package's own budgets
 #' call it, it counts in both encodings current OpenAI models use (`cl100k_base`
 #' and `o200k_base`) and keeps the larger, so the count holds for any of them.

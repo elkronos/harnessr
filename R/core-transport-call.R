@@ -151,7 +151,7 @@ print.gr_result <- function(x, ...) {
 #'   `"developer"`, `"user"` or `"assistant"`.
 #' @param model Overrides the client default.
 #' @param max_output Maximum completion tokens. Clamped to the model's limit
-#'   and to what the context window actually leaves after the prompt. A value
+#'   and to what the context window leaves after the prompt. A value
 #'   that is not a single number (`NA`, text) warns and uses the model's limit,
 #'   as `NULL` does. For a reasoning model (see [hr_model_info()]) the cap an
 #'   API request carries also bounds the model's hidden reasoning, so a small
@@ -159,7 +159,7 @@ print.gr_result <- function(x, ...) {
 #'   context window); otherwise the reasoning can use all of it and the reply
 #'   come back empty. The reply is then no longer held to the smaller cap by the
 #'   API, and the extra tokens are billed if the model uses them.
-#' @param temperature Sampling temperature; dropped automatically for reasoning
+#' @param temperature Sampling temperature. `hr_call()` drops it for reasoning
 #'   models that reject it.
 #' @param schema Optional JSON Schema (as a list) requesting structured output.
 #' @param schema_name Name for the schema.
@@ -175,7 +175,7 @@ print.gr_result <- function(x, ...) {
 #'   `params$effort`. Must be named in full, since it follows `...`. It may
 #'   also be an [hr_effort_escalate()] policy, which sends the call at its
 #'   base effort, or raised when a trigger fired in the stage before this
-#'   call's; the trace carries the policy's state, so give one.
+#'   call's; the trace carries the policy's state, so pass `trace` as well.
 #' @param draw_index Which draw of a sampled request this is: 0 (the default)
 #'   for an ordinary call, or 1, 2, ... for repeated draws of the same request.
 #'   Above 0 it is part of the [hr_cache()] key, so N identical calls with
@@ -675,7 +675,7 @@ request_replay_key <- function(req, model, effort, sent_effort = FALSE) {
              schema = req$schema, schema_name = req$schema_name)
 }
 
-#' Where a prepared request actually goes.
+#' The address a prepared request goes to.
 #'
 #' An internal S3 generic over the client's class. `req` is the request
 #' model_call() prepared: `messages`, `model`, `max_output`, `temperature`,

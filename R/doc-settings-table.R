@@ -374,8 +374,8 @@
 #' model, and the session's options.
 #' `vignette("settings")` prints it, grouped by stage.
 #'
-#' The table is built when it is asked for, from what declares each
-#' setting, so it says what the installed code does:
+#' `gr_settings_table()` builds the table when you call it, from the code
+#' that declares each setting, so it matches the installed version:
 #' \describe{
 #'   \item{`ingest`, `segment`, `read`}{The schemas of [gr_ingest_spec()],
 #'     [gr_segment_spec()] and [gr_read_spec()] (see [gr_settings()]), with

@@ -78,7 +78,7 @@ normalise_headers <- function(headers, arg = "headers") {
   stats::setNames(headers[keep], nms[keep])
 }
 
-#' The headers one request is actually sent with.
+#' The headers one request is sent with.
 #'
 #' Returns `NULL` when the client has neither a resolvable key nor any headers of
 #' its own; the caller then stops the run with a `gr_auth_error` without spending
@@ -294,7 +294,7 @@ http_call <- function(client, url, body) {
   }
 }
 
-#' Is this a refusal because the account has no quota left?
+#' Whether this is a refusal because the account has no quota left.
 #'
 #' OpenAI sends it as a 429 with code `insufficient_quota`, the status it uses
 #' for a rate limit, and every 429 was retried: with the default policy each
@@ -530,7 +530,7 @@ text_leaves <- function(x, prefer = character(0), object_numbers = TRUE,
 
 #' Pull assistant text out of either API shape.
 #'
-#' Note what this deliberately does NOT do: collapse newlines. The old code ran
+#' This does not collapse newlines. The old code ran
 #' `gsub("\n+", " ", result)` on every response, flattening lists, tables and
 #' code blocks into one line.
 #' @noRd
@@ -598,7 +598,7 @@ extract_text <- function(parsed, api) {
   ""
 }
 
-#' Was the response a model refusal rather than an answer?
+#' Whether the response was a model refusal rather than an answer.
 #' @noRd
 is_refusal <- function(parsed) {
   if (!is.list(parsed)) return(FALSE)

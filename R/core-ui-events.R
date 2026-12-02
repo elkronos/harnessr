@@ -19,7 +19,7 @@
 #' `conversation.mask`, `conversation.ledger` and `conversation.restart`, a
 #' `signal`, `effort.escalate`, `bench.error`, `embed`, or a label the
 #' document layer or your own code wrote, such as `segment` or `preflight`.
-#' The function reads the label as it is and does not interpret it.
+#' `hr_trace_events()` reports each label as written.
 #'
 #' An error sits at the step of the request that failed. A refusal has no
 #' time and no step of its own. It records how many steps the trace held when

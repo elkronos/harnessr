@@ -25,7 +25,7 @@
   "image/bmp" = "bmp"
 )
 
-#' Is `x` one web address? Space around it, as a spreadsheet column or a file
+#' Whether `x` is one web address. Space around it, as a spreadsheet column or a file
 #' read line by line leaves, does not stop it being one; space inside it is
 #' encoded when it is fetched.
 #' @noRd
@@ -278,7 +278,7 @@ url_resolve <- function(to, from) {
   paste0(origin, sub("[^/]*$", "", if (nzchar(path)) path else "/"), to)
 }
 
-#' Is the host of `url`, as written, this machine or a private network?
+#' Whether the host of `url`, as written, is this machine or a private network.
 #'
 #' Names that mean the machine itself (localhost and anything under
 #' .localhost), cloud metadata names, and addresses written as numbers in the
