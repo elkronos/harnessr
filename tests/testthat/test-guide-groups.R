@@ -43,26 +43,6 @@ pkgdown_article_groups <- function(path) {
   })
 }
 
-test_that("the articles groups list every vignette once, each with a description", {
-  yml <- guide_source("_pkgdown.yml")
-  vig <- guide_source("vignettes")
-  skip_if(is.null(yml) || is.null(vig), "the package source tree is not available")
-  groups <- pkgdown_article_groups(yml)
-  listed <- unlist(lapply(groups, `[[`, "contents"))
-  vignettes <- sub("\\.Rmd$", "", list.files(vig, pattern = "\\.Rmd$"))
-
-  expect_gt(length(groups), 1L)
-  expect_false(anyDuplicated(listed) > 0L, info = paste(listed[duplicated(listed)], collapse = ", "))
-  expect_setequal(listed, vignettes)
-  for (g in groups) expect_true(nzchar(g$desc), info = g$title)
-
-  # The get started guide has its own navbar link, and the overview of every
-  # guide sits beside it; every other group is a heading in the Articles
-  # menu, named as on the articles index.
-  expect_identical(groups[[1]]$contents, c("harnessr", "articles"))
-  for (g in groups[-1]) expect_identical(g$navbar, g$title, info = g$title)
-})
-
 # The Articles menu written out under navbar: components: articles: menu:,
 # as a list of items with text and href (NA for a heading or a divider).
 pkgdown_articles_menu <- function(path) {
@@ -84,11 +64,27 @@ pkgdown_articles_menu <- function(path) {
   })
 }
 
-test_that("the Articles menu starts with the overview and lists every group in order", {
+test_that("the articles groups list every vignette once, and the Articles menu follows them", {
   yml <- guide_source("_pkgdown.yml")
   vig <- guide_source("vignettes")
   skip_if(is.null(yml) || is.null(vig), "the package source tree is not available")
   groups <- pkgdown_article_groups(yml)
+  listed <- unlist(lapply(groups, `[[`, "contents"))
+  vignettes <- sub("\\.Rmd$", "", list.files(vig, pattern = "\\.Rmd$"))
+
+  expect_gt(length(groups), 1L)
+  expect_false(anyDuplicated(listed) > 0L, info = paste(listed[duplicated(listed)], collapse = ", "))
+  expect_setequal(listed, vignettes)
+  for (g in groups) expect_true(nzchar(g$desc), info = g$title)
+
+  # The get started guide has its own navbar link, and the overview of every
+  # guide sits beside it; every other group is a heading in the Articles
+  # menu, named as on the articles index.
+  expect_identical(groups[[1]]$contents, c("harnessr", "articles"))
+  for (g in groups[-1]) expect_identical(g$navbar, g$title, info = g$title)
+
+  # The Articles menu starts with the overview and lists every group in
+  # order.
   menu <- pkgdown_articles_menu(yml)
   texts <- vapply(menu, `[[`, "", "text")
   hrefs <- vapply(menu, `[[`, "", "href")
