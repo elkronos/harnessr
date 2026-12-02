@@ -29,11 +29,12 @@ registration files.
 ## Setting up
 
 Every example runs offline. `hr_mock_client()` stands in for the judge and for
-the arms it scores.
+the arms it scores, and `embedder = "lexical"` keeps retrieval free and
+deterministic.
 
 ```{r message = FALSE}
 library(harnessr)
-old <- hr_options(verbose = FALSE)
+old <- hr_options(verbose = FALSE, embedder = "lexical")
 ```
 
 ## Asking a judge {#judges}
@@ -1033,6 +1034,9 @@ str(attr(triage_bench, "scorer_provenance"))
 
 ```{r include = FALSE}
 unlink(c(attr(review, "paths"), registration_path))
+```
+
+```{r include = FALSE}
 hr_options(old)
 ```
 
