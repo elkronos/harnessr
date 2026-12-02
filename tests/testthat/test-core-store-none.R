@@ -200,6 +200,7 @@ test_that("the readers give a full store's counts, tokens, costs and times", {
                hr_trace_summary(attr(bench_a, "trace"))[sum_cols])
   expect_equal(attr(bench_b, "trace")$spent_usd, attr(bench_a, "trace")$spent_usd,
                tolerance = 1e-12)
+  expect_equal(hr_report(bench_b)$accuracy$estimate, hr_report(bench_a)$accuracy$estimate)
   expect_identical(attr(bench_b, "reference_hash"), NA_character_)
   expect_false("hash" %in% names(attr(bench_b, "arms")))
   top <- function(s) hr_store_get(s, hr_store_runs(s, parent_uid = NA)$uid)
