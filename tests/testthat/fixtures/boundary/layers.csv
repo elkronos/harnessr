@@ -912,6 +912,8 @@
 "schema_sources_md","core","function"
 "score_dialogue","core","function"
 "score_output","core","function"
+"scorer_fn_sha256","core","function"
+"scorer_provenance","core","function"
 "scores_abort","core","function"
 "scores_adjudication","core","function"
 "scores_cells","core","function"

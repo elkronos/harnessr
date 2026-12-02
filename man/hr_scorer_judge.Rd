@@ -40,8 +40,10 @@ a file; \code{TRUE} accepts one and writes it to the scorer's trace. See
 "Records from files". Ignored for a record made in this session.}
 }
 \value{
-An \code{hr_scorer} with three more elements: \code{trace}, the judge's
-\code{gr_trace}, \code{config_hash} and \code{judge_model}.
+An \code{hr_scorer} with more elements: \code{trace}, the judge's
+\code{gr_trace}, \code{config_hash}, \code{judge_model}, \code{kind} (\code{"judge"}) and
+\code{validation_sha256} (the validation record's \code{record_sha256}).
+\code{\link[=hr_benchmark]{hr_benchmark()}} records these in its \code{scorer_provenance} attribute.
 }
 \description{
 An \code{\link[=hr_scorer]{hr_scorer()}} that grades each run's output against the item's label

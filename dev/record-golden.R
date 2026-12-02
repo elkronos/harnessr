@@ -41,7 +41,7 @@ records <- golden_compute()
 dir <- golden_dir(".")
 files <- golden_write(records, dir)
 
-runs <- setdiff(names(records), "api")
+runs <- setdiff(names(records), c("api", "scorer-provenance"))
 n_calls <- vapply(records[runs], function(r) length(r$calls), integer(1))
 size <- sum(file.size(files))
 cat(sprintf("Recorded from %s.\n", from))

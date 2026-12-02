@@ -1436,8 +1436,10 @@ validation_ceiling_text <- function(x) {
 #' own model in `self_judged`, and [hr_report()] says so in its notes. The
 #' match is exact: a model id that differs by a date or a version suffix is
 #' a different model to it.
-#' @return An `hr_scorer` with three more elements: `trace`, the judge's
-#'   `gr_trace`, `config_hash` and `judge_model`.
+#' @return An `hr_scorer` with more elements: `trace`, the judge's
+#'   `gr_trace`, `config_hash`, `judge_model`, `kind` (`"judge"`) and
+#'   `validation_sha256` (the validation record's `record_sha256`).
+#'   [hr_benchmark()] records these in its `scorer_provenance` attribute.
 #' @seealso [hr_judge_validate()], [hr_benchmark()], [hr_judge_ppi()]
 #' @family judges
 #' @export
@@ -1506,6 +1508,7 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
   if (!is.null(governor) && !inherits(governor, "hr_governor")) {
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }
+  validation_sha256 <- validation$record_sha256 %||% validation_record_sha256(validation)
   cfg <- judge_config
   meta <- list(judge = cfg$hash, scorer = TRUE)
   # A file record used on trust is named in the trace, so a reader of the
@@ -1542,6 +1545,8 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
   sc$trace <- jt
   sc$config_hash <- cfg$hash
   sc$judge_model <- as.character(judge_model)
+  sc$kind <- "judge"
+  sc$validation_sha256 <- validation_sha256
   sc
 }
 

@@ -1,0 +1,46 @@
+{
+  "custom": {
+    "admission_sha256": null,
+    "admitted": null,
+    "config_hash": null,
+    "fn_hash_method": "deparse",
+    "fn_sha256": "aac3b50a1117eba69aac393d869b537125a38c8e8f4d3f5c3cdd45691dc808ca",
+    "kind": "custom",
+    "name": "golden_custom",
+    "reportable": [true],
+    "validation_sha256": null
+  },
+  "exact": {
+    "admission_sha256": null,
+    "admitted": null,
+    "config_hash": null,
+    "fn_hash_method": "deparse",
+    "fn_sha256": "7b388cff6eb39c178112c2cdac4384efc667238de436f34f285c82ecf1f1f775",
+    "kind": "exact",
+    "name": "exact_normalised",
+    "reportable": [true],
+    "validation_sha256": null
+  },
+  "exact_raw": {
+    "admission_sha256": null,
+    "admitted": null,
+    "config_hash": null,
+    "fn_hash_method": "deparse",
+    "fn_sha256": "7b388cff6eb39c178112c2cdac4384efc667238de436f34f285c82ecf1f1f775",
+    "kind": "exact",
+    "name": "exact",
+    "reportable": [true],
+    "validation_sha256": null
+  },
+  "judge": {
+    "admission_sha256": null,
+    "admitted": null,
+    "config_hash": "2ec7647df489c99c15f6869543097e015d1631224f264caaa2fc9f56aa6739f4",
+    "fn_hash_method": "deparse",
+    "fn_sha256": "8971a0e6d746538c6c80753256afd00e85c866a95332fa3836fbc890945156fc",
+    "kind": "judge",
+    "name": "judge_2ec7647df489",
+    "reportable": [true],
+    "validation_sha256": true
+  }
+}

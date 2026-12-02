@@ -95,12 +95,40 @@ single values is written as text. A benchmark of arms made by
 \code{\link[=hr_arm]{hr_arm()}} alone has none.}
 }
 Attributes record the arms (\code{arms}: name, version, hash, derived_from),
-the reference hash, \code{runs}, \code{split}, \code{seed}, the scorer's name, and the
-traces. \code{print()} shows each arm's accuracy over the reportable rows, the
+the reference hash, \code{runs}, \code{split}, \code{seed}, the scorer's name, the
+scorer's provenance and the traces. \code{print()} shows each arm's accuracy
+over the reportable rows, the
 mean over runs within each item and then over items, leaving out items
 with no label; the dev split's accuracy, when there is one, is shown apart
 in its own column. It adds failures and cost, with the month of the prices
 or the models that have none, and is descriptive only: no interval.
+
+The \code{scorer_provenance} attribute is a list that says which scorer made
+the scores:
+\describe{
+\item{\code{kind}}{\code{"exact"} for \code{\link[=hr_scorer_exact]{hr_scorer_exact()}}, \code{"judge"} for
+\code{\link[=hr_scorer_judge]{hr_scorer_judge()}}, \code{"custom"} for any other \code{\link[=hr_scorer]{hr_scorer()}}.}
+\item{\code{name}}{The scorer's name, as in the \code{scorer} attribute.}
+\item{\code{fn_sha256}}{The SHA-256 of the scorer function's code.}
+\item{\code{fn_hash_method}}{How \code{fn_sha256} was made: \code{"deparse"}, the
+function's arguments and body as \code{\link[=deparse]{deparse()}} writes them once
+\code{\link[utils:removeSource]{utils::removeSource()}} has taken out the source references, lines
+joined with a newline. The code, not the source text or the
+serialised function, so the hash is the same in every session, with
+\code{options(keep.source)} on or off, and with or without byte compiling.
+Comments and spacing do not change it. The function's environment is
+left out, so two scorers with the same code and different captured
+values share a hash, and another R version can write some code
+differently.}
+\item{\code{config_hash}, \code{validation_sha256}}{For a judge: its
+configuration's hash and its validation record's \code{record_sha256}.
+\code{NA} for other scorers.}
+\item{\code{admission_sha256}, \code{admitted}}{For a judge with an admission,
+the admission's \code{record_sha256} and whether it passed. \code{NA}
+otherwise.}
+}
+\code{\link[=hr_bench_save]{hr_bench_save()}} writes the attribute with the others.
+
 To keep a benchmark, traces included, for a later report or as the frozen
 sample of a drift check, save it with \code{\link[=hr_bench_save]{hr_bench_save()}} and read it back
 with \code{\link[=hr_bench_read]{hr_bench_read()}}.

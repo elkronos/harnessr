@@ -150,12 +150,40 @@
 #'     [hr_arm()] alone has none.}
 #' }
 #' Attributes record the arms (`arms`: name, version, hash, derived_from),
-#' the reference hash, `runs`, `split`, `seed`, the scorer's name, and the
-#' traces. `print()` shows each arm's accuracy over the reportable rows, the
+#' the reference hash, `runs`, `split`, `seed`, the scorer's name, the
+#' scorer's provenance and the traces. `print()` shows each arm's accuracy
+#' over the reportable rows, the
 #' mean over runs within each item and then over items, leaving out items
 #' with no label; the dev split's accuracy, when there is one, is shown apart
 #' in its own column. It adds failures and cost, with the month of the prices
 #' or the models that have none, and is descriptive only: no interval.
+#'
+#' The `scorer_provenance` attribute is a list that says which scorer made
+#' the scores:
+#' \describe{
+#'   \item{`kind`}{`"exact"` for [hr_scorer_exact()], `"judge"` for
+#'     [hr_scorer_judge()], `"custom"` for any other [hr_scorer()].}
+#'   \item{`name`}{The scorer's name, as in the `scorer` attribute.}
+#'   \item{`fn_sha256`}{The SHA-256 of the scorer function's code.}
+#'   \item{`fn_hash_method`}{How `fn_sha256` was made: `"deparse"`, the
+#'     function's arguments and body as [deparse()] writes them once
+#'     [utils::removeSource()] has taken out the source references, lines
+#'     joined with a newline. The code, not the source text or the
+#'     serialised function, so the hash is the same in every session, with
+#'     `options(keep.source)` on or off, and with or without byte compiling.
+#'     Comments and spacing do not change it. The function's environment is
+#'     left out, so two scorers with the same code and different captured
+#'     values share a hash, and another R version can write some code
+#'     differently.}
+#'   \item{`config_hash`, `validation_sha256`}{For a judge: its
+#'     configuration's hash and its validation record's `record_sha256`.
+#'     `NA` for other scorers.}
+#'   \item{`admission_sha256`, `admitted`}{For a judge with an admission,
+#'     the admission's `record_sha256` and whether it passed. `NA`
+#'     otherwise.}
+#' }
+#' [hr_bench_save()] writes the attribute with the others.
+#'
 #' To keep a benchmark, traces included, for a later report or as the frozen
 #' sample of a drift check, save it with [hr_bench_save()] and read it back
 #' with [hr_bench_read()].
@@ -201,6 +229,7 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
              class = "gr_bad_setting")
   }
   split <- unique(split)
+  provenance <- scorer_provenance(scorer)
   from_options <- is.null(governor)
   if (from_options) governor <- hr_governor()
   if (!inherits(governor, "hr_governor")) {
@@ -366,7 +395,8 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
                                     character(1)),
               stringsAsFactors = FALSE, row.names = NULL),
             reference_hash = reference$hash, runs = runs, split = split, seed = seed,
-            scorer = scorer$name, trace = parent, traces = traces)
+            scorer = scorer$name, scorer_provenance = provenance, trace = parent,
+            traces = traces)
 }
 
 #' The limit a reader's pre-flight check named when it stopped a run before
