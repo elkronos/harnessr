@@ -84,7 +84,9 @@
 #' @param kind For `hr_store_steps()`, `"request"` (model and embedding
 #'   requests), `"local"` (steps that sent nothing) or `"all"`. For
 #'   `hr_store_objects()`, `NULL` for every kind, or kind names, those
-#'   added with [hr_register_store_kind()] included.
+#'   added with [hr_register_store_kind()] included. With `NULL`, a store
+#'   that holds a kind not registered in this session is refused with
+#'   `hr_store_unknown_kind`; naming kinds lists those and skips the others.
 #' @param bench `NULL` for every stored benchmark, or benchmark uids.
 #' @param reportable_only `TRUE` to keep only rows with `reportable = TRUE`.
 #' @return A data frame with the columns above, one row per run, step, score
@@ -224,12 +226,10 @@ hr_store_objects <- function(store, kind = NULL) {
              class = "gr_bad_setting")
   }
   dirs <- list.dirs(file.path(store$path, "objects"), recursive = FALSE)
-  odd <- setdiff(basename(dirs), known)
-  if (length(odd)) {
-    gr_abort(sprintf(paste0("The store holds objects of kind '%s', which this version of harnessr ",
-                            "does not know. Update harnessr to read them."), odd[1]),
-             class = "hr_store_unknown_kind")
-  }
+  # A kind asked for by name is listed even when the store holds another
+  # kind no one registered in this session.
+  odd <- if (is.null(kind)) setdiff(basename(dirs), known)
+  if (length(odd)) store_unknown_kind(odd[1])
   dirs <- dirs[basename(dirs) %in% (kind %||% known)]
   rows <- list()
   for (d in sort(dirs)) {

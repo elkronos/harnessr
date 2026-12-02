@@ -82,7 +82,10 @@
   name. The rows are written with the type of every column under
   `objects/<name>/` and checked by their hash like any record. A name or a
   class registered twice, and any attempt to replace one of the store's own
-  kinds, is refused with `hr_store_kind_exists`.
+  kinds, is refused with `hr_store_kind_exists`. To read or list a stored
+  kind, load the package that registers it: without it,
+  `hr_store_unknown_kind` says to load that package, and
+  `hr_store_objects(kind = )` still lists the kinds you name.
 * **Corpus summaries and label sheets go into a store.** The document
   layer registers two kinds when the package loads. A `gr_read_many()`
   result is stored on the runs side as its summary rows only, kind

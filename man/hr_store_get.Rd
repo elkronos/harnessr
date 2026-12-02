@@ -56,8 +56,10 @@ Every file read has its hash computed again. A file changed after it was
 written is refused with an error of class \code{hr_store_corrupt}, a run,
 benchmark or record of the other side, copied into the directory by hand,
 with \code{hr_store_wrong_side}, a file from a newer harnessr with
-\code{hr_store_newer}, and a file of a kind this version does not know with
-\code{hr_store_unknown_kind}. Only JSON is read: an R
+\code{hr_store_newer}, and a file of a kind not registered in this session with
+\code{hr_store_unknown_kind}: load the package that registered the kind with
+\code{\link[=hr_register_store_kind]{hr_register_store_kind()}}, or, for a store a newer harnessr wrote, update
+harnessr. Only JSON is read: an R
 serialisation in a store file is refused with \code{hr_store_corrupt} and
 \code{hr_file_rds}. A uid the store does not hold is an error of class
 \code{hr_store_missing}.

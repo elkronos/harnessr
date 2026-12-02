@@ -81,6 +81,16 @@ the store's own kinds, and a \code{class} one of them uses. A store's own kind
 cannot be replaced. Registrations last until harnessr is unloaded.
 }
 
+\section{Reading the kind back}{
+
+A store keeps the rows, not the functions that read them. To list or read
+objects of the kind, the session must have the kind registered: load the
+package that registers it. Without it, \code{\link[=hr_store_get]{hr_store_get()}} on such an object
+and \code{\link[=hr_store_objects]{hr_store_objects()}} without \code{kind} stop with an error of class
+\code{hr_store_unknown_kind} that says so. \code{hr_store_objects(kind = )} still
+lists the kinds you name.
+}
+
 \examples{
 # A package would make this call in its .onLoad(). A second call in one
 # session is refused, so the example wraps it in try().

@@ -195,3 +195,27 @@ test_that("an unknown object names the registered kinds", {
   expect_error(hr_store_put(s, list(1)), "registered kinds .*test_tally",
                class = "hr_store_unknown_kind")
 })
+
+test_that("a kind not registered in this session points at the package that adds it", {
+  tally_kind()
+  s <- kinds_store()
+  uid <- hr_store_put(s, tally())
+  rub <- hr_rubric("Is the answer right?",
+                   anchors = c(pass = "Gives the figure.", fail = "Gives another figure."))
+  rub_uid <- hr_store_put(s, rub)
+  # As when the package that registered the kind is not loaded.
+  reg <- harnessr:::hr_state$store_kinds
+  reg[["test_tally"]] <- NULL
+  assign("store_kinds", reg, envir = harnessr:::hr_state)
+  msg <- "load that package.*update harnessr"
+  expect_error(hr_store_get(s, uid), msg, class = "hr_store_unknown_kind")
+  expect_error(hr_store_objects(s), msg, class = "hr_store_unknown_kind")
+  # The kinds you name are still listed and read.
+  expect_identical(hr_store_objects(s, kind = "rubric")$uid, rub_uid)
+  expect_s3_class(hr_store_get(s, rub_uid), "hr_rubric")
+  # Registered again, the object reads back.
+  tally_kind()
+  expect_identical(hr_store_get(s, uid), structure(list(rows = tally()$rows),
+                                                   class = "test_tally"))
+  expect_setequal(hr_store_objects(s)$kind, c("rubric", "test_tally"))
+})

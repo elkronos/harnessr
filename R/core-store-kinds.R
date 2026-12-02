@@ -48,6 +48,14 @@
 #' the store's own kinds, and a `class` one of them uses. A store's own kind
 #' cannot be replaced. Registrations last until harnessr is unloaded.
 #'
+#' @section Reading the kind back:
+#' A store keeps the rows, not the functions that read them. To list or read
+#' objects of the kind, the session must have the kind registered: load the
+#' package that registers it. Without it, [hr_store_get()] on such an object
+#' and [hr_store_objects()] without `kind` stop with an error of class
+#' `hr_store_unknown_kind` that says so. `hr_store_objects(kind = )` still
+#' lists the kinds you name.
+#'
 #' @param class One class name. Objects that inherit from it are of the kind.
 #' @param to_record A function of one object that returns its rows as a data
 #'   frame.
@@ -130,6 +138,16 @@ hr_register_store_kind <- function(class, to_record, from_record = NULL,
                       from_record = from_record)
   hr_state$store_kinds <- reg
   invisible(name)
+}
+
+#' The error for a store directory of a kind no one registered.
+#' @noRd
+store_unknown_kind <- function(kind) {
+  gr_abort(sprintf(paste0(
+    "The store holds objects of kind '%s', which is not registered in this session. ",
+    "If a package added the kind with hr_register_store_kind(), load that package. ",
+    "If a newer harnessr wrote the store, update harnessr."), kind),
+    class = "hr_store_unknown_kind")
 }
 
 #' The kinds a store holds: its own, then the registered ones in the order

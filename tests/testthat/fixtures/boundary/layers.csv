@@ -1051,6 +1051,7 @@
 "store_trace","core","function"
 "store_uid_files","core","function"
 "store_unhashed","core","function"
+"store_unknown_kind","core","function"
 "store_unsupported","core","function"
 "store_value_in","core","function"
 "store_value_out","core","function"

@@ -35,7 +35,9 @@ the uids of runs.}
 \item{kind}{For \code{hr_store_steps()}, \code{"request"} (model and embedding
 requests), \code{"local"} (steps that sent nothing) or \code{"all"}. For
 \code{hr_store_objects()}, \code{NULL} for every kind, or kind names, those
-added with \code{\link[=hr_register_store_kind]{hr_register_store_kind()}} included.}
+added with \code{\link[=hr_register_store_kind]{hr_register_store_kind()}} included. With \code{NULL}, a store
+that holds a kind not registered in this session is refused with
+\code{hr_store_unknown_kind}; naming kinds lists those and skips the others.}
 
 \item{bench}{\code{NULL} for every stored benchmark, or benchmark uids.}
 

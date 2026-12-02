@@ -950,8 +950,10 @@ registration_record_sha256 <- function(reg) registration_envelope(reg)[["record_
 #' written is refused with an error of class `hr_store_corrupt`, a run,
 #' benchmark or record of the other side, copied into the directory by hand,
 #' with `hr_store_wrong_side`, a file from a newer harnessr with
-#' `hr_store_newer`, and a file of a kind this version does not know with
-#' `hr_store_unknown_kind`. Only JSON is read: an R
+#' `hr_store_newer`, and a file of a kind not registered in this session with
+#' `hr_store_unknown_kind`: load the package that registered the kind with
+#' [hr_register_store_kind()], or, for a store a newer harnessr wrote, update
+#' harnessr. Only JSON is read: an R
 #' serialisation in a store file is refused with `hr_store_corrupt` and
 #' `hr_file_rds`. A uid the store does not hold is an error of class
 #' `hr_store_missing`.
@@ -1045,9 +1047,7 @@ store_trace <- function(head, steps, uid) {
 #' @noRd
 store_get_object <- function(path, kind) {
   if (!kind %in% setdiff(names(store_kinds()), c("run", "bench"))) {
-    gr_abort(sprintf(paste0("The store holds objects of kind '%s', which this version of harnessr ",
-                            "does not know. Update harnessr to read them."), kind),
-             class = "hr_store_unknown_kind")
+    store_unknown_kind(kind)
   }
   obj <- store_read_file(path, "object", kind = kind)
   where <- store_rel(path)
