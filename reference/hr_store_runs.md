@@ -54,7 +54,12 @@ hr_store_objects(store, kind = NULL)
 
   For `hr_store_steps()`, `"request"` (model and embedding requests),
   `"local"` (steps that sent nothing) or `"all"`. For
-  `hr_store_objects()`, `NULL` for every kind, or kind names.
+  `hr_store_objects()`, `NULL` for every kind, or kind names, those
+  added with
+  [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md)
+  included. With `NULL`, a store that holds a kind not registered in
+  this session is refused with `hr_store_unknown_kind`; naming kinds
+  lists those and skips the others.
 
 - bench:
 
@@ -158,7 +163,10 @@ registration; else NA) and `rubric_sha256` (the rubric a rubric or
 validation record belongs to, else NA). Kinds are `"rubric"`,
 `"contrast_registration"`, `"bench_report"`, `"agreement"`,
 `"judge_validation"`, `"judge_registration"`, `"judge_admission"`,
-`"scores"`, `"review_sample"`, `"reference"` and `"calibration"`.
+`"scores"`, `"review_sample"`, `"reference"` and `"calibration"`, and
+the kinds added with
+[`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md):
+the document layer adds `"corpus_summary"` and `"label_sheet"`.
 
 ## See also
 
@@ -168,10 +176,12 @@ validation record belongs to, else NA). Kinds are `"rubric"`,
 [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md)
 
 Other store:
+[`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
 [`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md),
 [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md),
 [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md),
-[`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
+[`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md),
+[`hr_unregister_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_unregister_store_kind.md)
 
 ## Examples
 

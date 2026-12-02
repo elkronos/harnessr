@@ -94,12 +94,21 @@ A store holds one side, chosen when it is created:
   [`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md)
   and signal calibrations.
 
-Putting an object into a store of the other side, or reading one back
-from it, is refused with an error of class `hr_store_wrong_side`. That
-holds for runs and benchmarks as for records, and for the readers that
-list them. Keep the two directories apart, and give the scoring step,
-which reads both, the paths of both. A rubric that carries validation
-records is split: see
+Kinds registered with
+[`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md)
+join one side or the other. The document layer registers two: the
+summary rows of a
+[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+result on the runs side, and label sheets from
+[`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md)
+and
+[`gr_read_labels()`](https://elkronos.github.io/harnessr/reference/gr_read_labels.md)
+on the heldout side. Putting an object into a store of the other side,
+or reading one back from it, is refused with an error of class
+`hr_store_wrong_side`. That holds for runs and benchmarks as for
+records, and for the readers that list them. Keep the two directories
+apart, and give the scoring step, which reads both, the paths of both. A
+rubric that carries validation records is split: see
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md).
 
 ## Content and masking
@@ -214,10 +223,12 @@ content.
 [`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
 
 Other store:
+[`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
 [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md),
 [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md),
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md),
-[`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+[`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md),
+[`hr_unregister_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_unregister_store_kind.md)
 
 ## Examples
 
@@ -225,7 +236,7 @@ Other store:
 s <- hr_store(file.path(tempdir(), "store-example"))
 s
 #> <hr_store> runs side, content full, not masked
-#>   /tmp/RtmpyvOPxF/store-example
+#>   /tmp/Rtmpe7MG7o/store-example
 #>   0 run(s), 0 benchmark(s), 0 other object(s)
 
 cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
@@ -234,7 +245,7 @@ invisible(hr_call(cl, "What was revenue?", trace = tr))
 uid <- hr_store_put(s, tr)
 hr_store_runs(s)[, c("run_id", "calls", "tokens_in", "spent_usd")]
 #>                          run_id calls tokens_in spent_usd
-#> 1 run_20261202101228.097_390a60     1         7         0
+#> 1 run_20261202114804.607_3a7551     1         7         0
 
 # A heldout store holds what the runs are scored against.
 held <- hr_store(file.path(tempdir(), "heldout-example"), holds = "heldout")

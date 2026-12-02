@@ -89,8 +89,8 @@ bench <- hr_benchmark(ask, ref, runs = 5, client = cl)
 s <- hr_review_sample(bench, 4, unit = "run", seed = 1)
 hr_bench_outputs(bench, s)
 #>   row item arm run                       ledger_id output
-#> 1   1   q1 ask   1 run_20261202101206.064_33de66:1  Paris
-#> 2   4   q1 ask   4 run_20261202101206.064_33de66:4  Paris
-#> 3   7   q2 ask   2 run_20261202101206.064_33de66:7   Lima
-#> 4   9   q2 ask   4 run_20261202101206.064_33de66:9   Lima
+#> 1   1   q1 ask   1 run_20261202114729.486_70f3e4:1  Paris
+#> 2   4   q1 ask   4 run_20261202114729.486_70f3e4:4  Paris
+#> 3   7   q2 ask   2 run_20261202114729.486_70f3e4:7   Lima
+#> 4   9   q2 ask   4 run_20261202114729.486_70f3e4:9   Lima
 ```

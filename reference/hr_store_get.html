@@ -116,13 +116,19 @@ back is one <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code
 records.</p></li>
 <li><p>A reference comes back with its lock as it was when it was put: a
 reference a benchmark had begun to score stays locked.</p></li>
+<li><p>An object of a kind registered with <code><a href="hr_register_store_kind.html">hr_register_store_kind()</a></code> comes
+back as its <code>from_record()</code> makes it from the stored rows, or as the
+rows when it has none: the summary rows of a <code><a href="gr_read_many.html">gr_read_many()</a></code> result,
+and a label sheet <code><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical()</a></code> to what was put.</p></li>
 <li><p>Every other record comes back <code><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical()</a></code> to what was put.</p></li>
 </ul><p>Every file read has its hash computed again. A file changed after it was
 written is refused with an error of class <code>hr_store_corrupt</code>, a run,
 benchmark or record of the other side, copied into the directory by hand,
 with <code>hr_store_wrong_side</code>, a file from a newer harnessr with
-<code>hr_store_newer</code>, and a file of a kind this version does not know with
-<code>hr_store_unknown_kind</code>. Only JSON is read: an R
+<code>hr_store_newer</code>, and a file of a kind not registered in this session with
+<code>hr_store_unknown_kind</code>: load the package that registered the kind with
+<code><a href="hr_register_store_kind.html">hr_register_store_kind()</a></code>, or, for a store a newer harnessr wrote, update
+harnessr. Only JSON is read: an R
 serialisation in a store file is refused with <code>hr_store_corrupt</code> and
 <code>hr_file_rds</code>. A uid the store does not hold is an error of class
 <code>hr_store_missing</code>.</p>
@@ -131,10 +137,12 @@ serialisation in a store file is refused with <code>hr_store_corrupt</code> and
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="hr_store_put.html">hr_store_put()</a></code>, <code><a href="hr_store_bench.html">hr_store_bench()</a></code>, <code><a href="hr_store_runs.html">hr_store_runs()</a></code></p>
 <p>Other store:
+<code><a href="hr_register_store_kind.html">hr_register_store_kind()</a></code>,
 <code><a href="hr_store.html">hr_store()</a></code>,
 <code><a href="hr_store_bench.html">hr_store_bench()</a></code>,
 <code><a href="hr_store_put.html">hr_store_put()</a></code>,
-<code><a href="hr_store_runs.html">hr_store_runs()</a></code></p></div>
+<code><a href="hr_store_runs.html">hr_store_runs()</a></code>,
+<code><a href="hr_unregister_store_kind.html">hr_unregister_store_kind()</a></code></p></div>
     </div>
 
     <div class="section level2">

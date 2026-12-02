@@ -123,7 +123,10 @@ the uids of runs.</p></dd>
 <dt id="arg-kind">kind<a class="anchor" aria-label="anchor" href="#arg-kind"></a></dt>
 <dd><p>For <code>hr_store_steps()</code>, <code>"request"</code> (model and embedding
 requests), <code>"local"</code> (steps that sent nothing) or <code>"all"</code>. For
-<code>hr_store_objects()</code>, <code>NULL</code> for every kind, or kind names.</p></dd>
+<code>hr_store_objects()</code>, <code>NULL</code> for every kind, or kind names, those
+added with <code><a href="hr_register_store_kind.html">hr_register_store_kind()</a></code> included. With <code>NULL</code>, a store
+that holds a kind not registered in this session is refused with
+<code>hr_store_unknown_kind</code>; naming kinds lists those and skips the others.</p></dd>
 
 
 <dt id="arg-bench">bench<a class="anchor" aria-label="anchor" href="#arg-bench"></a></dt>
@@ -225,17 +228,21 @@ registration; else NA) and <code>rubric_sha256</code> (the rubric a rubric or
 validation record belongs to, else NA). Kinds are <code>"rubric"</code>,
 <code>"contrast_registration"</code>, <code>"bench_report"</code>, <code>"agreement"</code>,
 <code>"judge_validation"</code>, <code>"judge_registration"</code>, <code>"judge_admission"</code>,
-<code>"scores"</code>, <code>"review_sample"</code>, <code>"reference"</code> and <code>"calibration"</code>.</p>
+<code>"scores"</code>, <code>"review_sample"</code>, <code>"reference"</code> and <code>"calibration"</code>, and
+the kinds added with <code><a href="hr_register_store_kind.html">hr_register_store_kind()</a></code>: the document layer adds
+<code>"corpus_summary"</code> and <code>"label_sheet"</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="hr_store.html">hr_store()</a></code>, <code><a href="hr_store_put.html">hr_store_put()</a></code>, <code><a href="hr_store_get.html">hr_store_get()</a></code>,
 <code><a href="hr_store_bench.html">hr_store_bench()</a></code></p>
 <p>Other store:
+<code><a href="hr_register_store_kind.html">hr_register_store_kind()</a></code>,
 <code><a href="hr_store.html">hr_store()</a></code>,
 <code><a href="hr_store_bench.html">hr_store_bench()</a></code>,
 <code><a href="hr_store_get.html">hr_store_get()</a></code>,
-<code><a href="hr_store_put.html">hr_store_put()</a></code></p></div>
+<code><a href="hr_store_put.html">hr_store_put()</a></code>,
+<code><a href="hr_unregister_store_kind.html">hr_unregister_store_kind()</a></code></p></div>
     </div>
 
     <div class="section level2">

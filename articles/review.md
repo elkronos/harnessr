@@ -2265,8 +2265,8 @@ is checked: a stage run on a version other than the report’s is flagged:
 page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
                         extraction = table, open = FALSE)
 grep("UTC</td>", readLines(page), value = TRUE)
-#> [1] "<tr><td>screening</td><td>2026-12-02 10:16:27 UTC</td><td>0.7.0.9000</td></tr>" 
-#> [2] "<tr><td>extraction</td><td>2026-12-02 10:16:28 UTC</td><td>0.7.0.9000</td></tr>"
+#> [1] "<tr><td>screening</td><td>2026-12-02 11:54:57 UTC</td><td>0.7.0.9000</td></tr>" 
+#> [2] "<tr><td>extraction</td><td>2026-12-02 11:54:58 UTC</td><td>0.7.0.9000</td></tr>"
 ```
 
 The report puts the failures near the top and counts them there:

@@ -151,6 +151,10 @@
 </tr><tr><td><code><a href="reference/hr_reference.html">hr_reference()</a></code></td>
 <td><code><a href="reference/gr_qa_reference.html">gr_qa_reference()</a></code></td>
 <td>test-core-bench.R, test-core-bench-report.R</td>
+</tr><tr><td><code><a href="reference/hr_register_store_kind.html">hr_register_store_kind()</a></code></td>
+<td>
+<code>register_doc_layer()</code>, which adds corpus summaries and label sheets to the run store</td>
+<td>test-core-store-kinds.R, test-doc-store-kinds.R</td>
 </tr><tr><td><code><a href="reference/hr_rubric.html">hr_rubric()</a></code></td>
 <td>
 <code>label_rubric()</code>, which checks the rubric <code><a href="reference/gr_label_sheet.html">gr_label_sheet()</a></code> and <code><a href="reference/gr_read_labels.html">gr_read_labels()</a></code> take</td>
@@ -509,7 +513,7 @@
 </tr></tbody></table></div>
 <div class="section level2">
 <h2 id="the-run-store-called-by-the-tests-only">The run store, called by the tests only<a class="anchor" aria-label="anchor" href="#the-run-store-called-by-the-tests-only"></a></h2>
-<p>A person keeps runs and the records they are scored against with these, after a run returns. The document layer writes nothing to a store, and no run function takes one. Nothing in them knows about documents: a run is a trace, a benchmark is an <code>hr_bench</code>, and a record is one of the core’s own classes, which is why they are core.</p>
+<p>A person keeps runs and the records they are scored against with these, after a run returns. The document layer writes nothing to a store, and no run function takes one. Nothing in them knows about documents: a run is a trace, a benchmark is an <code>hr_bench</code>, and a record is one of the core’s own classes or a kind another layer registered with <code><a href="reference/hr_register_store_kind.html">hr_register_store_kind()</a></code>, which is why they are core.</p>
 <table class="table"><colgroup><col width="33%"><col width="33%"><col width="33%"></colgroup><thead><tr><th>Function</th>
 <th>Tests</th>
 <th>Why it is core</th>
@@ -520,14 +524,14 @@
 <td>test-core-store.R</td>
 <td>Rebuilds any stored benchmark with its runs’ traces for <code><a href="reference/hr_report.html">hr_report()</a></code>.</td>
 </tr><tr><td><code><a href="reference/hr_store_get.html">hr_store_get()</a></code></td>
-<td>test-core-store.R</td>
+<td>test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R</td>
 <td>Reads any stored run, benchmark or record back, checking its hash.</td>
 </tr><tr><td><code><a href="reference/hr_store_runs.html">hr_store_objects()</a></code></td>
-<td>test-core-store.R</td>
+<td>test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R</td>
 <td>Lists the stored records of any kind.</td>
 </tr><tr><td><code><a href="reference/hr_store_put.html">hr_store_put()</a></code></td>
-<td>test-core-store.R</td>
-<td>Writes any trace, benchmark or core record to a store, refusing calls from inside a module or step.</td>
+<td>test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R</td>
+<td>Writes any trace, benchmark, core record or registered kind to a store, refusing calls from inside a module or step.</td>
 </tr><tr><td><code><a href="reference/hr_store_runs.html">hr_store_runs()</a></code></td>
 <td>test-core-store.R</td>
 <td>Lists any stored runs, one row each, with their own costs.</td>
@@ -537,6 +541,9 @@
 </tr><tr><td><code><a href="reference/hr_store_runs.html">hr_store_steps()</a></code></td>
 <td>test-core-store.R</td>
 <td>Lists the steps of any stored runs.</td>
+</tr><tr><td><code><a href="reference/hr_unregister_store_kind.html">hr_unregister_store_kind()</a></code></td>
+<td>test-core-store-kinds.R</td>
+<td>Removes a kind <code><a href="reference/hr_register_store_kind.html">hr_register_store_kind()</a></code> added, so a package can register it again on its next load; the store’s own kinds cannot be removed.</td>
 </tr></tbody></table></div>
 <div class="section level2">
 <h2 id="without-a-caller">Without a caller<a class="anchor" aria-label="anchor" href="#without-a-caller"></a></h2>

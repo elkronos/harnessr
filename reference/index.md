@@ -215,6 +215,10 @@ report on or replay. See
   [`hr_store_scores()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
   [`hr_store_objects()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
   : Tables of what a store holds
+- [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md)
+  : Let a run store hold objects of another class
+- [`hr_unregister_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_unregister_store_kind.md)
+  : Remove a kind added with hr_register_store_kind()
 
 ### Compose steps and chains
 

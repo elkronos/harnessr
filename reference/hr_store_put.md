@@ -90,6 +90,18 @@ heldout store, the uids of its validation records.
   type of every value and come back
   [`identical()`](https://rdrr.io/r/base/identical.html).
 
+- Registered kinds:
+
+  An object of a kind added with
+  [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
+  written as the rows its `to_record()` returns, in
+  `objects/<kind>/<uid>.json`. For a
+  [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+  result that is its summary rows: each document's name, answer text
+  (and premise, when the recipe checks premises), status, counts and
+  cost. The answer objects, their sources, the traces and the document
+  text stay out. A label sheet is written whole, with its attributes.
+
 In a store created with `content = "none"`, a trace and a benchmark are
 written without their text, and records are refused with an error of
 class `hr_store_content_none`: see
@@ -212,10 +224,12 @@ run the scoring step as a user who can read both.
 [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md)
 
 Other store:
+[`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
 [`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md),
 [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md),
 [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md),
-[`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+[`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md),
+[`hr_unregister_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_unregister_store_kind.md)
 
 ## Examples
 

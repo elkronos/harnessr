@@ -80,6 +80,15 @@ The object.
 - A reference comes back with its lock as it was when it was put: a
   reference a benchmark had begun to score stays locked.
 
+- An object of a kind registered with
+  [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md)
+  comes back as its `from_record()` makes it from the stored rows, or as
+  the rows when it has none: the summary rows of a
+  [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+  result, and a label sheet
+  [`identical()`](https://rdrr.io/r/base/identical.html) to what was
+  put.
+
 - Every other record comes back
   [`identical()`](https://rdrr.io/r/base/identical.html) to what was
   put.
@@ -88,10 +97,14 @@ Every file read has its hash computed again. A file changed after it was
 written is refused with an error of class `hr_store_corrupt`, a run,
 benchmark or record of the other side, copied into the directory by
 hand, with `hr_store_wrong_side`, a file from a newer harnessr with
-`hr_store_newer`, and a file of a kind this version does not know with
-`hr_store_unknown_kind`. Only JSON is read: an R serialisation in a
-store file is refused with `hr_store_corrupt` and `hr_file_rds`. A uid
-the store does not hold is an error of class `hr_store_missing`.
+`hr_store_newer`, and a file of a kind not registered in this session
+with `hr_store_unknown_kind`: load the package that registered the kind
+with
+[`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
+or, for a store a newer harnessr wrote, update harnessr. Only JSON is
+read: an R serialisation in a store file is refused with
+`hr_store_corrupt` and `hr_file_rds`. A uid the store does not hold is
+an error of class `hr_store_missing`.
 
 ## See also
 
@@ -100,10 +113,12 @@ the store does not hold is an error of class `hr_store_missing`.
 [`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
 
 Other store:
+[`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
 [`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md),
 [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md),
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md),
-[`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+[`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md),
+[`hr_unregister_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_unregister_store_kind.md)
 
 ## Examples
 

@@ -43,6 +43,7 @@ loses its last caller.
 | [`hr_param()`](https://elkronos.github.io/harnessr/reference/hr_param.md) | the read, segment and ingest schemas (`.gr_read_schema` and the others) | test-core-schema.R, test-settings.R |
 | [`hr_prop_ci()`](https://elkronos.github.io/harnessr/reference/hr_prop_ci.md) | `reviewer_summary()`, `screening_recall()` | test-core-stats.R |
 | [`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md) | [`gr_qa_reference()`](https://elkronos.github.io/harnessr/reference/gr_qa_reference.md) | test-core-bench.R, test-core-bench-report.R |
+| [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md) | `register_doc_layer()`, which adds corpus summaries and label sheets to the run store | test-core-store-kinds.R, test-doc-store-kinds.R |
 | [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md) | `label_rubric()`, which checks the rubric [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md) and [`gr_read_labels()`](https://elkronos.github.io/harnessr/reference/gr_read_labels.md) take | test-core-rubric.R, test-labels.R |
 | [`hr_schema()`](https://elkronos.github.io/harnessr/reference/hr_schema.md) | the read, segment and ingest schemas | test-core-schema.R, test-settings.R |
 | [`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md) | [`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md) | test-core-bench.R |
@@ -189,18 +190,21 @@ A person keeps runs and the records they are scored against with these,
 after a run returns. The document layer writes nothing to a store, and
 no run function takes one. Nothing in them knows about documents: a run
 is a trace, a benchmark is an `hr_bench`, and a record is one of the
-core’s own classes, which is why they are core.
+core’s own classes or a kind another layer registered with
+[`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
+which is why they are core.
 
 | Function | Tests | Why it is core |
 |----|----|----|
 | [`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md) | test-core-store.R | Opens or creates a store of one side, runs or heldout, for any runs. |
 | [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md) | test-core-store.R | Rebuilds any stored benchmark with its runs’ traces for [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md). |
-| [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md) | test-core-store.R | Reads any stored run, benchmark or record back, checking its hash. |
-| [`hr_store_objects()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md) | test-core-store.R | Lists the stored records of any kind. |
-| [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md) | test-core-store.R | Writes any trace, benchmark or core record to a store, refusing calls from inside a module or step. |
+| [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md) | test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R | Reads any stored run, benchmark or record back, checking its hash. |
+| [`hr_store_objects()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md) | test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R | Lists the stored records of any kind. |
+| [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md) | test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R | Writes any trace, benchmark, core record or registered kind to a store, refusing calls from inside a module or step. |
 | [`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md) | test-core-store.R | Lists any stored runs, one row each, with their own costs. |
 | [`hr_store_scores()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md) | test-core-store.R | Lists the score rows of any stored benchmarks. |
 | [`hr_store_steps()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md) | test-core-store.R | Lists the steps of any stored runs. |
+| [`hr_unregister_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_unregister_store_kind.md) | test-core-store-kinds.R | Removes a kind [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md) added, so a package can register it again on its next load; the store’s own kinds cannot be removed. |
 
 ## Without a caller
 

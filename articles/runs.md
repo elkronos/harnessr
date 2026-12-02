@@ -173,7 +173,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-12-02T10:16:34.656Z"
+#>  $ started_utc: chr "2026-12-02T11:55:09.212Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -260,10 +260,10 @@ out the values of `api_headers`, since they can hold credentials.
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261202101634.962_2bac09>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261202115509.811_fbdadf>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-12-02T10:16:34.962Z
+#>   started: 2026-12-02T11:55:09.812Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```
@@ -807,7 +807,7 @@ store <- hr_store(file.path(tempdir(), "harnessr-runs-store"))
 uid <- hr_store_put(store, first$trace, name = "revenue, thorough")
 hr_store_runs(store)[, c("run_id", "name", "calls", "cached", "spent_usd")]
 #>                          run_id              name calls cached spent_usd
-#> 1 run_20261202101635.311_5bd77d revenue, thorough     1      0  0.001318
+#> 1 run_20261202115510.499_82f3ca revenue, thorough     1      0  0.001318
 ```
 
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
@@ -903,7 +903,7 @@ heldout <- hr_store(file.path(tempdir(), "harnessr-heldout-store"), holds = "hel
 ref_uid <- hr_store_put(heldout, capitals)
 hr_store_objects(heldout)[, c("kind", "stored_utc")]
 #>        kind          stored_utc
-#> 1 reference 2026-12-02 10:16:36
+#> 1 reference 2026-12-02 11:55:13
 tryCatch(hr_store_put(store, capitals),
          hr_store_wrong_side = function(e) "refused: a reference belongs on the heldout side")
 #> [1] "refused: a reference belongs on the heldout side"
@@ -927,6 +927,37 @@ by its `record_sha256`, and
 refuses it unless you pass `trust = TRUE` or run the judge again with
 [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md),
 as for a record shared as a file.
+
+### Document objects
+
+Objects from the document layer go into a store the same way. A
+[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+result belongs on the runs side, and the store keeps its summary rows,
+one per document. Each row carries the document’s name, the answer text
+(and the premise, when the recipe checks premises), the status, counts
+and cost, so a store you share holds the model’s answers. The answer
+objects with their sources, the traces and the document text stay out,
+and the corpus store the run wrote keeps its own files and keys. A label
+sheet from
+[`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md)
+or
+[`gr_read_labels()`](https://elkronos.github.io/harnessr/reference/gr_read_labels.md)
+belongs on the heldout side and is kept whole, with its attributes.
+[`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md)
+gives back the summary rows or the sheet:
+
+``` r
+
+sheet <- gr_label_sheet("qa", data.frame(question = "What was revenue?",
+                                         answer = "45.2 million dollars",
+                                         document = "report.txt"))
+sheet_uid <- hr_store_put(heldout, sheet)
+identical(hr_store_get(heldout, sheet_uid), sheet)
+#> [1] TRUE
+```
+
+A package adds its own objects to the store with
+[`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md).
 
 ### Masking
 
