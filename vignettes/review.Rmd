@@ -320,7 +320,9 @@ protocol
 `gr_protocols()` lists four templates to start from: `bibliography`, `claims`,
 `evidence_table` and `systematic_review`. `gr_protocol_save()` and
 `gr_protocol_read()` round-trip a protocol through a JSON file, so you can
-share it, diff it and cite it beside the results.
+share it, diff it and cite it beside the results. `gr_register_protocol()`
+adds a protocol of your own under a name, and `gr_protocols()` then lists it
+with the templates.
 
 ### Screening
 

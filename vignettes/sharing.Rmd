@@ -164,6 +164,16 @@ any(grepl("Turns carried by request 2", readLines(chat_page, encoding = "UTF-8")
           fixed = TRUE))
 ```
 
+For the methods section of a paper, `gr_methods_text()` writes what a run's
+record says about how it was made as one paragraph: the harnessr version, the
+models asked for and the models that answered, the requests and tokens, the
+settings changed from their defaults and a hash of each system prompt. It
+makes no claim the record does not hold:
+
+```{r}
+cat(gr_methods_text(first$trace))
+```
+
 ## Keeping a benchmark
 
 The benchmark below asks a stand-in model for two capitals, five runs each:
@@ -351,7 +361,10 @@ sheet_uid <- hr_store_put(heldout, sheet)
 identical(hr_store_get(heldout, sheet_uid), sheet)
 ```
 
-A package adds its own objects to the store with `hr_register_store_kind()`.
+A package adds its own objects to the store with `hr_register_store_kind()`,
+and removes the kind with `hr_unregister_store_kind()` when it unloads. The
+files of that kind stay in the store, and `hr_store_get()` refuses them until
+the kind is registered again.
 
 ### Masking
 

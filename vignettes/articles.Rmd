@@ -70,7 +70,8 @@ trace with `hr_replay_client()`, and what each recipe costs.
 **Saving and sharing runs**, `vignette("sharing")`. Keeping runs past the
 session and handing them on: trace files (`hr_trace_save()`,
 `hr_trace_read()`), the HTML report of a run or a benchmark
-(`hr_trace_html()`), the benchmark file (`hr_bench_save()`,
+(`hr_trace_html()`), a methods paragraph for a paper (`gr_methods_text()`),
+the benchmark file (`hr_bench_save()`,
 `hr_bench_read()`), the rubric, validation and registration files a judge
 needs, a run store (`hr_store()`, `hr_store_put()`, `hr_store_runs()`) with a
 side for runs and a side for what they are scored against, a store that keeps

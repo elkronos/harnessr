@@ -322,7 +322,9 @@ size and modification time and every ingestion setting, so harnessr reads the
 file again when any of them changes. The cache holds about 256 MB of
 documents; past that, harnessr drops the ones used least recently and reads
 them again when next asked for. Turn the cache off with
-`hr_options(cache_documents = FALSE)`.
+`hr_options(cache_documents = FALSE)`, or empty it with `gr_flush_caches()`,
+which also empties the cache of embedding vectors; the next ingestion of each
+file reads and cleans it again.
 
 ## Before reading a whole folder
 
