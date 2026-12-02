@@ -231,3 +231,26 @@ test_that("a confirmatory or registered report on triage rows names the failed a
                       class = "hr_dev_not_evidence")
   expect_false(inherits(err, "hr_bench_triage"))
 })
+
+test_that("a run store keeps the triage rows and the provenance, and its scores leave triage out", {
+  cfg <- ag_config()
+  v <- hr_judge_validate(cfg, ag_labels(), B = 0)
+  fail <- hr_judge_admit(v, sens_min = 0.95, spec_min = 0.95)
+  pass <- hr_judge_admit(v, sens_min = 0.75, spec_min = 0.65)
+  b_fail <- ag_bench(hr_scorer_judge(cfg, v, ag_grader(), admission = fail))
+  b_pass <- ag_bench(hr_scorer_judge(cfg, v, ag_grader(), admission = pass))
+  s <- hr_store(file.path(withr::local_tempdir(), "runs"), holds = "runs")
+  u_fail <- hr_store_put(s, b_fail)
+  u_pass <- hr_store_put(s, b_pass)
+  back <- hr_store_bench(s, u_fail)
+  expect_identical(back$reportable, rep(FALSE, 6))
+  expect_identical(attr(back, "scorer_provenance"), attr(b_fail, "scorer_provenance"))
+  expect_false(attr(back, "scorer_provenance")$admitted)
+  # By default only reportable rows come back: none from the failed judge,
+  # the test-split rows from the admitted one.
+  expect_identical(nrow(hr_store_scores(s, bench = u_fail)), 0L)
+  expect_identical(nrow(hr_store_scores(s, bench = u_pass)), 4L)
+  all_fail <- hr_store_scores(s, bench = u_fail, reportable_only = FALSE)
+  expect_identical(nrow(all_fail), 6L)
+  expect_false(any(all_fail$reportable))
+})
