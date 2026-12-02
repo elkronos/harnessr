@@ -678,6 +678,30 @@ test_that("each side refuses the other side's objects", {
   expect_length(list.files(held$path, recursive = TRUE), 1L)
 })
 
+test_that("a heldout store refuses runs, benchmarks and records copied in by hand", {
+  runs <- store_tmp()
+  held <- store_tmp("heldout")
+  expect_identical(nrow(hr_store_runs(held)), 0L)
+  expect_identical(nrow(hr_store_scores(held)), 0L)
+  expect_identical(nrow(hr_store_objects(held)), 0L)
+  bench <- store_bench()
+  bench_uid <- hr_store_put(runs, bench)
+  run_uid <- hr_store_put(runs, store_run())
+  rep_uid <- hr_store_put(runs, hr_report(bench))
+  for (d in c("runs", "steps", "benches", file.path("objects", "bench_report"))) {
+    dir.create(file.path(held$path, d), recursive = TRUE, showWarnings = FALSE)
+    file.copy(list.files(file.path(runs$path, d), full.names = TRUE), file.path(held$path, d))
+  }
+  expect_error(hr_store_get(held, run_uid), class = "hr_store_wrong_side")
+  expect_error(hr_store_get(held, bench_uid), class = "hr_store_wrong_side")
+  expect_error(hr_store_get(held, rep_uid), class = "hr_store_wrong_side")
+  expect_error(hr_store_bench(held, bench_uid), class = "hr_store_wrong_side")
+  expect_error(hr_store_runs(held), class = "hr_store_wrong_side")
+  expect_error(hr_store_steps(held, run_uid), class = "hr_store_wrong_side")
+  expect_error(hr_store_scores(held), class = "hr_store_wrong_side")
+  expect_error(hr_store_objects(held), class = "hr_store_wrong_side")
+})
+
 test_that("unknown kinds, functions, RDS files and newer files are refused", {
   s <- store_tmp()
   expect_error(hr_store_put(s, function(x) x), class = "hr_store_unknown_kind")

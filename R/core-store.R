@@ -29,9 +29,11 @@
 #'     [hr_reference()] and signal calibrations.}
 #' }
 #' Putting an object into a store of the other side, or reading one back
-#' from it, is refused with an error of class `hr_store_wrong_side`. Keep the two directories apart, and
-#' give the scoring step, which reads both, the paths of both. A rubric that
-#' carries validation records is split: see [hr_store_put()].
+#' from it, is refused with an error of class `hr_store_wrong_side`. That
+#' holds for runs and benchmarks as for records, and for the readers that
+#' list them. Keep the two directories apart, and give the scoring step,
+#' which reads both, the paths of both. A rubric that carries validation
+#' records is split: see [hr_store_put()].
 #'
 #' @section Content and masking:
 #' `content = "full"` keeps every prompt and reply, so a stored run replays
@@ -821,11 +823,11 @@ registration_record_sha256 <- function(reg) registration_envelope(reg)[["record_
 #' - Every other record comes back [identical()] to what was put.
 #'
 #' Every file read has its hash computed again. A file changed after it was
-#' written is refused with an error of class `hr_store_corrupt`, a record of
-#' the other side, copied into the directory by hand, with
-#' `hr_store_wrong_side`, a file from
-#' a newer harnessr with `hr_store_newer`, and a file of a kind this version
-#' does not know with `hr_store_unknown_kind`. Only JSON is read: an R
+#' written is refused with an error of class `hr_store_corrupt`, a run,
+#' benchmark or record of the other side, copied into the directory by hand,
+#' with `hr_store_wrong_side`, a file from a newer harnessr with
+#' `hr_store_newer`, and a file of a kind this version does not know with
+#' `hr_store_unknown_kind`. Only JSON is read: an R
 #' serialisation in a store file is refused with `hr_store_corrupt` and
 #' `hr_file_rds`. A uid the store does not hold is an error of class
 #' `hr_store_missing`.
@@ -878,6 +880,8 @@ store_check_uid <- function(uid) {
 #' A run's header and steps, read and checked against each other.
 #' @noRd
 store_read_run <- function(store, uid) {
+  # A run copied by hand into a heldout store is refused as a put is.
+  store_side_check(store, "run")
   head <- store_read_file(file.path(store$path, "runs", paste0(uid, ".json")), "run")
   steps <- store_read_file(file.path(store$path, "steps", paste0(uid, ".json")), "steps")
   if (!identical(head$steps_sha256, steps$steps_sha256)) {

@@ -114,6 +114,7 @@ hr_store_runs <- function(store, ..., since = NULL, all = FALSE) {
   }
   since <- store_since(since)
   files <- store_uid_files(file.path(store$path, "runs"))
+  if (length(files)) store_side_check(store, "run")
   heads <- lapply(files, store_read_file, type = "run")
   rows <- lapply(heads, store_run_row)
   out <- store_bind(rows, store_runs_template())
@@ -171,6 +172,7 @@ hr_store_scores <- function(store, bench = NULL, reportable_only = TRUE) {
     gr_abort("`reportable_only` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
   files <- store_uid_files(file.path(store$path, "benches"))
+  if (length(files)) store_side_check(store, "bench")
   if (!is.null(bench)) {
     if (!is.character(bench) || anyNA(bench)) {
       gr_abort("`bench` must be NULL or benchmark uids.", class = "gr_bad_setting")
@@ -228,7 +230,9 @@ hr_store_objects <- function(store, kind = NULL) {
   dirs <- dirs[basename(dirs) %in% (kind %||% known)]
   rows <- list()
   for (d in sort(dirs)) {
-    for (f in store_uid_files(d)) {
+    files <- store_uid_files(d)
+    if (length(files)) store_side_check(store, basename(d))
+    for (f in files) {
       obj <- store_read_file(f, "object", kind = basename(d))
       rows[[length(rows) + 1L]] <- list(
         uid = obj$uid, kind = obj$kind, name = as_chr1(obj$name, NA_character_),
@@ -289,6 +293,7 @@ hr_store_bench <- function(store, uid) {
     gr_abort(sprintf("The store at %s holds no benchmark with uid %s.", store$path, uid),
              class = "hr_store_missing")
   }
+  store_side_check(store, "bench")
   obj <- store_read_file(path, "bench")
   where <- store_rel(path)
   kids <- obj$children %||% list()

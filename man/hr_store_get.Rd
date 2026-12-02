@@ -47,11 +47,11 @@ reference a benchmark had begun to score stays locked.
 }
 
 Every file read has its hash computed again. A file changed after it was
-written is refused with an error of class \code{hr_store_corrupt}, a record of
-the other side, copied into the directory by hand, with
-\code{hr_store_wrong_side}, a file from
-a newer harnessr with \code{hr_store_newer}, and a file of a kind this version
-does not know with \code{hr_store_unknown_kind}. Only JSON is read: an R
+written is refused with an error of class \code{hr_store_corrupt}, a run,
+benchmark or record of the other side, copied into the directory by hand,
+with \code{hr_store_wrong_side}, a file from a newer harnessr with
+\code{hr_store_newer}, and a file of a kind this version does not know with
+\code{hr_store_unknown_kind}. Only JSON is read: an R
 serialisation in a store file is refused with \code{hr_store_corrupt} and
 \code{hr_file_rds}. A uid the store does not hold is an error of class
 \code{hr_store_missing}.
