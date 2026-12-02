@@ -165,15 +165,11 @@ any(grepl("Turns carried by request 2", readLines(chat_page, encoding = "UTF-8")
           fixed = TRUE))
 ```
 
-For the methods section of a paper, `gr_methods_text()` writes what a run's
-record says about how it was made as one paragraph: the harnessr version, the
-models asked for and the models that answered, the requests and tokens, the
-settings changed from their defaults and a hash of each system prompt. Every
-statement in it comes from the record:
-
-```{r}
-cat(gr_methods_text(first$trace))
-```
+For the methods section of a paper, `gr_methods_text(first$trace)` writes
+what a run's record says about how it was made as one paragraph: the harnessr
+version, the models asked for and the models that answered, the requests and
+tokens, the settings changed from their defaults and a hash of each system
+prompt. Every statement in it comes from the record.
 
 ## Keeping a benchmark
 
