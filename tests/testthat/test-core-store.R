@@ -399,6 +399,25 @@ test_that("a benchmark round trips through the store as through its own file", {
   expect_setequal(runs$run_id, names(attr(bench, "traces")))
 })
 
+test_that("a benchmark read back and put into the same store returns its own uid", {
+  s <- store_tmp()
+  bench <- store_bench()
+  uid <- hr_store_put(s, bench, name = "capitals", tags = "nightly")
+  n_runs <- nrow(hr_store_runs(s))
+  back <- hr_store_bench(s, uid)
+  expect_identical(hr_store_put(s, back, name = "capitals", tags = "nightly"), uid)
+  expect_identical(nrow(hr_store_runs(s, all = TRUE)), n_runs)
+  expect_length(list.files(file.path(s$path, "benches")), 1L)
+  # Its runs are counted once.
+  expect_equal(sum(hr_store_runs(s)$calls), as.integer(attr(bench, "trace")$calls))
+
+  # Changed rows are another benchmark.
+  edited <- back
+  edited$correct[1] <- !edited$correct[1]
+  expect_false(identical(hr_store_put(s, edited, name = "capitals", tags = "nightly"), uid))
+  expect_length(list.files(file.path(s$path, "benches")), 2L)
+})
+
 test_that("a benchmark's runs add up to its cost once", {
   local_registries()
   hr_register_model("store-priced", input_usd = 1, output_usd = 2,

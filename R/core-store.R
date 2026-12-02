@@ -307,7 +307,8 @@ store_side_check <- function(store, kind) {
 #' own. The same trace put by another harnessr version has the same uid,
 #' since the version is not hashed, and is not written again. A run read back
 #' with [hr_store_get()] and put into the same store with the same `name` and
-#' `tags` returns its own uid.
+#' `tags` returns its own uid, and so does a benchmark read back with
+#' [hr_store_bench()] and put back unchanged: its runs are not written again.
 #'
 #' @section Every file:
 #' Each file is one JSON object in canonical form with a final newline:
@@ -542,13 +543,15 @@ store_put_bench <- function(store, bench, name, tags) {
   if (!is.null(parent) && !inherits(parent, "gr_trace")) {
     store_unsupported("attribute `trace`", "it is not a trace")
   }
-  children <- lapply(traces %||% list(), store_run_parts, store = store)
   masked <- 0L
   if (isTRUE(store$mask)) {
     m <- mask_secrets_walk(head)
     head <- m$value
     masked <- m$n
   }
+  own <- store_bench_own(store, head, traces, parent, name, tags)
+  if (!is.null(own)) return(own)
+  children <- lapply(traces %||% list(), store_run_parts, store = store)
   container <- NULL
   if (!is.null(parent)) {
     cp <- store_run_parts(store, parent)
@@ -579,6 +582,41 @@ store_put_bench <- function(store, bench, name, tags) {
   env$child_uids <- I(unname(child_uids))
   store_write_file(path, env, .hr_store_max_bytes[["bench"]])
   uid
+}
+
+#' The uid of a benchmark read back from this store with hr_store_bench()
+#' and put again unchanged, or NULL. Its traces' summaries are counted again
+#' on reading, so writing it would make a near copy with a new uid and a
+#' second copy of every run. Unchanged means the same name and tags, the
+#' same rows and attributes (`head`, masked as the store masks), and the
+#' same runs, read from this store, under the same names.
+#' @noRd
+store_bench_own <- function(store, head, traces, parent, name, tags) {
+  saved_uid <- function(tr) {
+    u <- if (inherits(tr, "hr_trace_saved")) get0("store_uid", envir = tr, inherits = FALSE)
+    if (is.character(u) && length(u) == 1L && grepl("^[0-9a-f]{64}$", u)) u else NA_character_
+  }
+  own <- if (is.null(parent)) NA_character_ else saved_uid(parent)
+  if (is.na(own)) return(NULL)
+  path <- file.path(store$path, "benches", paste0(own, ".json"))
+  if (!file.exists(path)) return(NULL)
+  obj <- store_read_file(path, "bench")
+  same_tags <- identical(as.character(unlist(obj$tags, use.names = FALSE)), tags)
+  if (!identical(obj$name, name) || !same_tags) return(NULL)
+  kids <- obj$children %||% list()
+  kid_uids <- as.character(unlist(obj$child_uids, use.names = FALSE))
+  if (length(kids) != length(traces) ||
+      !identical(vapply(traces %||% list(), saved_uid, character(1), USE.NAMES = FALSE), kid_uids)) {
+    return(NULL)
+  }
+  kid_names <- lapply(kids, function(k) k$run_id)
+  if (!identical(names(traces), if (length(kids) && all(vapply(kid_names, is.character, logical(1)))) {
+    vapply(kid_names, identity, character(1))
+  })) {
+    return(NULL)
+  }
+  if (!identical(store_canonical(obj[names(head)]), store_canonical(head))) return(NULL)
+  own
 }
 
 #' A benchmark's trace steps, built from its runs' steps in order as

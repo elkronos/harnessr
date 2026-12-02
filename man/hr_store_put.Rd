@@ -81,7 +81,8 @@ another mask setting, or one that is not a continuation, is a run of its
 own. The same trace put by another harnessr version has the same uid,
 since the version is not hashed, and is not written again. A run read back
 with \code{\link[=hr_store_get]{hr_store_get()}} and put into the same store with the same \code{name} and
-\code{tags} returns its own uid.
+\code{tags} returns its own uid, and so does a benchmark read back with
+\code{\link[=hr_store_bench]{hr_store_bench()}} and put back unchanged: its runs are not written again.
 }
 
 \section{Every file}{
