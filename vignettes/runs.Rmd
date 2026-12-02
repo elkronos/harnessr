@@ -20,7 +20,8 @@ it is also the only step whose reply can differ from one call to the next.
 This guide covers how harnessr handles that step: the record each run keeps,
 the limits every request is checked against before it is sent, a cache that
 makes a repeat free, and a replay that reproduces a run from its trace with no
-key and no spend. "Files harnessr writes" gives the rules that harnessr's
+key and no spend. "Saving and sharing runs" keeps many runs in a store you
+can list and replay. "Files harnessr writes" gives the rules that harnessr's
 newer file formats follow. harnessr ships no model prices: "Prices" in
 `vignette("models")` shows how to set the prices you pay and keep them
 current, with the model registry and token counts. How much a reasoning model
@@ -615,6 +616,149 @@ before it found anything is `NA`, not wrong. Each recipe is charged for a
 segmentation it shares with an earlier recipe, as if it ran alone, so the `usd`
 column can add up to more than `hr_trace_cost(cmp$trace)`.
 
+## Saving and sharing runs {#store}
+
+A trace file keeps one run. A run store keeps many: a directory of JSON files
+that you list as tables, read back, and replay in a later session or on
+another machine. Nothing writes to a store until you call `hr_store_put()`,
+and no run function takes a store, so a store cannot change a request.
+
+```{r}
+store <- hr_store(file.path(tempdir(), "harnessr-runs-store"))
+uid <- hr_store_put(store, first$trace, name = "revenue, thorough")
+hr_store_runs(store)[, c("run_id", "name", "calls", "cached", "spent_usd")]
+```
+
+`hr_store_put()` returns the run's uid, the SHA-256 of what it wrote. Put the
+same trace again and nothing is written: you get the same uid back. A trace
+put again after more requests were recorded on it is a new snapshot, and its
+row names the one it continues in `supersedes`. `hr_store_runs()` lists the
+latest snapshot of each run; `all = TRUE` lists every one. Filter with column
+values and a start time, for example
+`hr_store_runs(store, name = "revenue, thorough", since = "2026-11-30")`.
+
+### Reading a run back
+
+`hr_store_get()` rebuilds a run as a trace that takes no new requests, as
+`hr_trace_read()` reads a trace file. It replays with no client and no key:
+
+```{r}
+back <- hr_store_get(store, uid)
+again <- answer_document(gr_example(), "What was revenue?", "thorough",
+                         client = hr_replay_client(back), model = "priced-mock")
+identical(again$answer, first$answer)
+head(hr_store_steps(store, uid)[, c("step", "label", "cached", "tokens_in")], 3)
+```
+
+`spent_usd` and each step's `budget_usd` are what the run counted when it ran.
+The store never prices a run again, so a price you register later leaves them
+as they were. `hr_trace_cost()` on the trace read back prices it at today's
+registered prices.
+
+### Benchmarks
+
+A benchmark goes in whole. Each run becomes a row with `parent_uid` set to the
+benchmark's uid, and `hr_store_bench()` rebuilds the benchmark for
+`hr_report()`:
+
+```{r}
+capitals <- hr_reference(
+  items = list(q1 = "France", q2 = "Peru", q3 = "Chad", q4 = "Fiji"),
+  labels = c("Paris", "Lima", "N'Djamena", "Suva"),
+  cluster = c("a", "a", "b", "b"), split = "test")
+answers <- c(France = "Paris", Peru = "Lima", Chad = "Ndjamena", Fiji = "Suva")
+atlas <- hr_mock_client(function(messages, params) {
+  answers[[sub("Capital of ", "", messages[[1]]$content)]]
+})
+ask <- hr_arm("ask", function(item, ctx) ctx$call(paste0("Capital of ", item))$text)
+quiz <- hr_benchmark(ask, capitals, runs = 5, client = atlas)
+
+bench_uid <- hr_store_put(store, quiz)
+nrow(hr_store_runs(store, parent_uid = bench_uid))
+rebuilt <- hr_store_bench(store, bench_uid)
+identical(rebuilt$correct, quiz$correct)
+hr_report(rebuilt)$accuracy[, c("arm", "estimate")]
+```
+
+The benchmark's own trace is not a row: its counters are its runs' counters
+added up, so `sum(hr_store_runs(store)$spent_usd)` counts each run once.
+`hr_store_scores()` lists the score rows of every stored benchmark with the
+benchmark's uid and scorer. It returns rows, never accuracy: accuracy comes
+from `hr_report()` on one benchmark at a time.
+
+### Two sides
+
+A store holds one of two sides, chosen when you create it. The runs side holds
+traces, benchmarks, rubrics, contrast registrations, reports and agreement
+results. The heldout side holds what a run is scored against: judge validation
+records, human scores, review samples, references and signal calibrations.
+Each side refuses the other's objects:
+
+```{r}
+heldout <- hr_store(file.path(tempdir(), "harnessr-heldout-store"), holds = "heldout")
+ref_uid <- hr_store_put(heldout, capitals)
+hr_store_objects(heldout)[, c("kind", "stored_utc")]
+tryCatch(hr_store_put(store, capitals),
+         hr_store_wrong_side = function(e) "refused: a reference belongs on the heldout side")
+```
+
+Keep the two directories apart and give the step that scores the paths of
+both. A rubric that carries judge validation records is split: put it in a
+runs store and the rubric is written without them, with a warning; put it in a
+heldout store and each record is written there, linked to the rubric by
+`rubric_sha256`. A validation record or a registration read back has
+`origin = "file"`. `hr_judge_valid()` checks it by its `record_sha256`, and
+`hr_scorer_judge()` refuses such a record unless you pass `trust = TRUE` or
+run the judge again with `hr_judge_revalidate()`, as for a record shared as a
+file.
+
+### Masking
+
+`hr_store(mask = TRUE)` masks key-shaped strings in every run and benchmark
+the store writes, as `hr_trace_save()` does under
+`hr_options(mask_secrets = TRUE)`, and records the count in `masked`. The
+default is `hr_options("mask_secrets")`, which is `FALSE`. Each step keeps the
+replay key it recorded from the prompt as it was sent, so a masked run still
+replays. A step recorded before replay keys existed is looked up by its
+prompt; when masking changed such a prompt, the run is stored with
+`replayable = FALSE` and `hr_replay_client()` refuses it. A record such as a
+validation record is written unchanged, since masking would change what its
+hash covers, and a masked store refuses one that holds a key.
+
+A store with `content = "full"`, the only mode so far, keeps every prompt and
+reply. A store of runs over personal data is personal data too. To erase a
+run, delete `runs/<uid>.json` and `steps/<uid>.json`.
+
+### What the writer guard does
+
+`hr_store_put()` refuses to run inside a module's or step's function: an arm or
+a chain in `hr_benchmark()`, a reader, segmenter, extractor, cleaner or
+embedder, or a module `hr_check_module()` runs. It looks for a marker those
+places leave on the call stack, and for a registered module's function there.
+The guard catches code that writes to the heldout side from inside a run by
+accident.
+
+It is not a security boundary. Work sent to a parallel worker and a callback
+run after the module returned have no marker above them, and nothing in R
+stops a process from opening both directories. To keep the heldout side from a
+run, give the two stores to different users with file permissions, and run the
+scoring step as a user who can read both.
+
+### The store's files
+
+`store.json` holds the store's side, content mode and mask setting in the
+envelope "Files harnessr writes" describes, with `format`
+`"harnessr-store"`. Each object is one canonical JSON file named by its uid:
+`runs/<uid>.json` (a run's fields, actor, settings, counters and cost),
+`steps/<uid>.json` (its steps), `benches/<uid>.json` and
+`objects/<kind>/<uid>.json`, each with `format` `"harnessr-store-object"`. A
+uid is the SHA-256 of the file without `uid`, `stored_utc` and `harnessr`.
+Every reader computes it again, so a file changed after it was written is
+refused with an error of class `hr_store_corrupt`. A file from a newer
+harnessr is refused with `hr_store_newer`. Every write goes to a temporary
+file that is then renamed, so several processes can write to one store at
+once and a reader never sees half a file.
+
 ## Files harnessr writes {#files}
 
 A trace saved with `hr_trace_save()` and a cache entry keep the formats this
@@ -1051,4 +1195,5 @@ hr_options(old)
   literature review.
 - `vignette("extending")`: declaring a reader's calls and its `cost` function,
   so the check before the first request counts it correctly.
-- `?hr_governor`, `?hr_cache` and `?hr_replay_client`: the full rules.
+- `?hr_governor`, `?hr_cache`, `?hr_replay_client` and `?hr_store_put`: the
+  full rules.
