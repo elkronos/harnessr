@@ -12,13 +12,13 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 A run ends with a trace in your session, and a benchmark with a data frame.
-This guide covers keeping them past the session and handing them to someone
-else: a trace file you can replay, an HTML page anyone can read without R, a
-benchmark file that keeps every run's trace, the rubric, validation and
-registration files a judge needs, a run store that keeps many runs in one
-directory, and a copy of that store in a database you query with SQL. The
-last section gives the rules every newer file format follows, with test
-vectors, so a program in another language can check a file's SHA-256.
+To keep them past the session or hand them on, write a trace file you can
+replay, an HTML page anyone can read without R, or a benchmark file that keeps
+every run's trace; a judge adds rubric, validation and registration files. A
+run store keeps many runs in one directory, and you can copy it into a
+database to query with SQL. "Files harnessr writes" gives the rules every
+newer file format follows, with test vectors, so a program in another
+language can check a file's SHA-256.
 
 `vignette("core")` covers the trace itself, `vignette("runs")` the limits, the
 cache and the replay, `vignette("evaluate")` benchmarks, and
@@ -89,7 +89,8 @@ before `utc_offset` was saved has its local steps placed by the offset its
 requests show; with no request, they cannot be placed, and `elapsed_s` is the
 time the requests and local steps measured. `back$tz` says which applies.
 
-Only JSON is read. A trace saved with `saveRDS()` is not, since reading an
+`hr_trace_read()` reads only JSON. It does not read a trace saved with
+`saveRDS()`, since reading an
 `.rds` file safely needs a reader that rebuilds the trace from plain fields,
 which a later version will add. Until 1.0.0, `print()` and `as.data.frame()`
 keep working on such a trace once you have loaded it with `readRDS()` from a
@@ -125,8 +126,8 @@ The file holds no JavaScript, images or remote resources. Key-shaped strings
 are masked in every report, whatever `hr_options("mask_secrets")` says.
 
 By default the report leaves out every prompt, reply and event detail, the
-actor names, and the paths and addresses the run was configured with. Errors
-and refusal reasons are kept as recorded, with those names, paths and
+actor names, and the paths and addresses the run was configured with. The report
+keeps errors and refusal reasons as recorded, with those names, paths and
 addresses replaced, and a provider's error body can quote the request: read
 the errors before you hand the file on. With `text = "collapsed"` each prompt and reply sits
 in a closed disclosure, and the file then holds all of them; share it as you
@@ -167,8 +168,8 @@ any(grepl("Turns carried by request 2", readLines(chat_page, encoding = "UTF-8")
 For the methods section of a paper, `gr_methods_text()` writes what a run's
 record says about how it was made as one paragraph: the harnessr version, the
 models asked for and the models that answered, the requests and tokens, the
-settings changed from their defaults and a hash of each system prompt. It
-makes no claim the record does not hold:
+settings changed from their defaults and a hash of each system prompt. Every
+statement in it comes from the record:
 
 ```{r}
 cat(gr_methods_text(first$trace))
@@ -188,7 +189,7 @@ ask_capital <- hr_arm("ask", function(item, ctx) ctx$call(paste0("Capital of ", 
 bench <- hr_benchmark(ask_capital, pair, runs = 5, client = capital_of)
 ```
 
-A benchmark holds more than its rows: the type of each column, the arms and
+Besides its rows, a benchmark holds the type of each column, the arms and
 their hashes, the reference hash, the seed, and every run's trace.
 `as_json()` writes the rows only. `hr_bench_save()` writes all of it to one
 JSON file, and `hr_bench_read()` reads the file back as an `hr_bench` that
@@ -233,9 +234,9 @@ was written.
 | A judge validation record | `"harnessr-judge-validation"` | `hr_judge_validation_save()` | `hr_judge_validation_read()` | "Sharing a validation record" in `vignette("judges")`, and "The judge validation file" below |
 | A judge registration | `"harnessr-judge-registration"` | `hr_judge_registration_save()` | `hr_judge_registration_read()` | "Registering the claim" in `vignette("judges")`, and "The judge registration file" below |
 
-A hash shows that a file has not changed since someone wrote it, not who
-wrote it. So `hr_scorer_judge()` refuses a validation record read from a file
-unless you pass `trust = TRUE` or run the judge again with
+A hash shows that a file has not changed since someone wrote it; it does not
+show who wrote it. `hr_scorer_judge()` therefore refuses a validation record
+read from a file unless you pass `trust = TRUE` or run the judge again with
 `hr_judge_revalidate()`. "Sharing a validation record" in `vignette("judges")`
 shows each way. A store keeps these records too, on its heldout side ("Two
 sides" below).
@@ -306,11 +307,11 @@ identical(rebuilt$correct, quiz$correct)
 hr_report(rebuilt)$accuracy[, c("arm", "estimate")]
 ```
 
-The benchmark's own trace is not a row: its counters are its runs' counters
-added up, so `sum(hr_store_runs(store)$spent_usd)` counts each run once.
-`hr_store_scores()` lists the score rows of every stored benchmark with the
-benchmark's uid and scorer. It returns rows, never accuracy: accuracy comes
-from `hr_report()` on one benchmark at a time.
+The store keeps no row for the benchmark's own trace: its counters are its
+runs' counters added up, so `sum(hr_store_runs(store)$spent_usd)` counts each
+run once. `hr_store_scores()` lists the score rows of every stored benchmark
+with the benchmark's uid and scorer. It returns rows, never accuracy: accuracy
+comes from `hr_report()` on one benchmark at a time.
 
 ### Two sides
 
@@ -380,7 +381,7 @@ validation record is written unchanged, since masking would change what its
 hash covers, and a masked store refuses one that holds a key.
 
 A store with `content = "full"`, the default, keeps every prompt and reply.
-A store of runs over personal data is personal data too. To erase a
+If the runs read personal data, the store holds personal data. To erase a
 run, delete `runs/<uid>.json` and `steps/<uid>.json` for every snapshot and
 every copy of it. Each snapshot is a full copy, and so is the same trace put
 under another `name` or `tags`, which is a run of its own with no
@@ -414,13 +415,13 @@ The readers give the counts, tokens, costs and times a full store gives, and
 replayed: `hr_replay_client()` refuses it, and so does `hr_bench_outputs()`.
 Item, cluster and arm names, run ids, and the `name` and `tags` you pass to
 `hr_store_put()` are written as you give them, so keep personal data out of
-them. An arm's version, the scorer's name and row names you set are
-dropped. Records (rubrics, registrations, reports and every heldout record)
-are refused, since each holds text, ids or a hash of its content. The numbers are kept exactly, so the store is not
-anonymous: a token count can still tell someone who knows the prompts which
-run is which.
+them. An arm's version, the scorer's name and row names you set are dropped.
+The store refuses records (rubrics, registrations, reports and every heldout
+record), since each holds text, ids or a hash of its content. It keeps the
+numbers exactly, so the store is not anonymous: a token count can still tell
+someone who knows the prompts which run is which.
 
-### What the writer guard does
+### The writer guard {#what-the-writer-guard-does}
 
 `hr_store_put()` refuses to run inside a module's or step's function: an arm or
 a chain in `hr_benchmark()`, a reader, segmenter, extractor, cleaner or
@@ -456,13 +457,14 @@ reader never sees half a file.
 ## Querying a store with SQL
 
 The directory stays the record. To query it with SQL, copy it into a
-database with `hr_store_import()`, which takes a DBI connection. The tests
-use SQLite, and the schema also runs on PostgreSQL; MySQL, MariaDB and SQL
-Server refuse its keys on text columns. The first import creates the tables. Each run, benchmark or record then goes in its own
-transaction, so an import that fails partway keeps the objects before the
+database with `hr_store_import()`, which takes a DBI connection. harnessr's
+tests use SQLite through the RSQLite package, and the schema also runs on
+PostgreSQL; MySQL, MariaDB and SQL Server refuse its keys on text columns. The
+first import creates the tables. Each run, benchmark or record then goes in its
+own transaction, so an import that fails partway keeps the objects before the
 failure and nothing of the one that failed. An object the database already
 holds is skipped: import again after each `hr_store_put()` and only the new
-objects go in. harnessr's tests use SQLite through the RSQLite package.
+objects go in.
 
 ```{r, eval = requireNamespace("RSQLite", quietly = TRUE)}
 con <- DBI::dbConnect(RSQLite::SQLite(), ":memory:")
@@ -528,7 +530,7 @@ on a network drive, where SQLite's locks are not reliable.
 In PostgreSQL, roles can keep the database copy of the heldout side from a
 run. They protect only that copy: the import reads the heldout store's
 directory, which stays the record, so it still needs the file permissions
-"What the writer guard does" above describes. Put each side in its own schema, let
+"The writer guard" above describes. Put each side in its own schema, let
 one role import each, and let the scoring step read both:
 
 ```sql
@@ -579,9 +581,9 @@ PostgreSQL test runs only when the environment variable
 
 A trace saved with `hr_trace_save()` and a cache entry keep their older
 formats. File formats added after 0.7.0 share two things instead: one way of
-writing JSON, and one envelope around the content. This section gives the
-rules and a set of test vectors, so a program in another language can write
-the same bytes and check a file's SHA-256. The rubric file
+writing JSON, and one envelope around the content. With the rules
+and test vectors below, a program in another language can write the same
+bytes and check a file's SHA-256. The rubric file
 (`"harnessr-rubric"`) was the first of these formats, and "Rubrics" in
 `vignette("judges")` describes it with a test vector of its own. The
 benchmark file (`"harnessr-bench"`), the judge validation file
@@ -602,7 +604,7 @@ Every portable hash is the SHA-256 of a value written as canonical JSON:
 - A number is written by its value, whatever type your language gives it:
   as C's `printf("%.15g")` writes it, or with `%.16g` or `%.17g` when 15
   significant digits do not read back as the same double, as `as_json()`
-  writes numbers. So `3`, `0.1`, `0.3333333333333333`, `1e+15` and `1e-07`.
+  writes numbers: `3`, `0.1`, `0.3333333333333333`, `1e+15` and `1e-07`.
   A whole number below 1e15 in size comes out in full, with no decimal point.
   From 1e15 up it can take an exponent: Python's integer `10**15` is written
   `1e+15`, and `10**15 + 1` is written `1000000000000001`. Minus zero is `0`.
@@ -766,10 +768,10 @@ is written
 ```
 
 and its `labels_sha256` is
-`fe8b3b7640b16bbdda6961daabb16844f1f9eb290a7d818c68334e7b07cf7fff`. The hash
-was computed apart from harnessr, with `sha256sum` on the text and with
-Python's `json.dumps(table, sort_keys=True, separators=(",", ":"))` and
-`hashlib.sha256`, and the package's tests check the same vector.
+`fe8b3b7640b16bbdda6961daabb16844f1f9eb290a7d818c68334e7b07cf7fff`. Outside
+harnessr, `sha256sum` on the text gives the same hash, and so do Python's
+`json.dumps(table, sort_keys=True, separators=(",", ":"))` and
+`hashlib.sha256`; the package's tests check the same vector.
 
 ### The judge registration file
 
@@ -790,8 +792,8 @@ size limit is 1 MB. The fields beside the envelope's:
 ### Test vectors
 
 Each vector gives an R value, its canonical JSON and the SHA-256 of that text.
-The hashes were computed apart from harnessr, with `sha256sum` on the text, and
-the package's tests check the same vectors.
+Outside harnessr, `sha256sum` on the text gives each hash, and the package's
+tests check the same vectors.
 
 Nested objects:
 

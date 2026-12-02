@@ -11,24 +11,21 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-Every stage of harnessr except one is a pure function of its input. Extraction,
-cleaning, segmentation, ranking and merging give the same result every time.
-The model call is the exception. It is the only step that costs money and the
-only one that can die halfway through a long run. Above a temperature of zero,
-it is also the only step whose reply can differ from one call to the next.
+Extraction, cleaning, segmentation, ranking and merging give the same result
+for the same input. The model call does not: it costs money, it can fail
+halfway through a long run, and above a temperature of zero its reply can
+differ from one call to the next.
 
-This guide covers how harnessr handles that step: the record each run keeps,
-the limits every request is checked against before it is sent, a cache that
-makes a repeat free, and a replay that reproduces a run from its trace with no
-key and no spend. `vignette("sharing")` keeps runs past the session: trace
-and benchmark files, a store of many runs you can list, replay and query with
-SQL, and the rules harnessr's newer file formats follow. harnessr ships no
-model prices: "Prices" in
-`vignette("models")` shows how to set the prices you pay and keep them
-current, with the model registry and token counts. How much a reasoning model
-reasons, and effort that rises only when a stage needs it (`effort_mode`), are
-in `vignette("effort")`. `vignette("harnessr")` introduces the package and its
-ideas.
+harnessr gives that step a record of each run, limits it checks every request
+against before sending it, a cache that makes a repeat free, and a replay that
+reproduces a run from its trace with no key and no spend. `vignette("sharing")`
+keeps runs past the session: trace and benchmark files, a store of many runs
+you can list, replay and query with SQL, and the rules harnessr's newer file
+formats follow. harnessr ships no model prices: "Prices" in
+`vignette("models")` shows how to set the prices you pay and keep them current,
+with the model registry and token counts. `vignette("effort")` covers how much
+a reasoning model reasons, and effort that rises only when a stage needs it
+(`effort_mode`). `vignette("harnessr")` introduces the package and its ideas.
 
 ## Setting up
 
@@ -56,8 +53,8 @@ cl <- hr_mock_client(function(messages, params) "Revenue was 45.2 million dollar
 
 ## What a run records
 
-The answer carries everything in this section, and `print(ans)` sums it up:
-the cost, where the evidence came from and, for a partial answer, why.
+`print(ans)` sums up the record an answer carries: the cost, where the
+evidence came from and, for a partial answer, why.
 
 ```{r}
 ans <- answer_document(gr_example(), "What was revenue?", "thorough",
@@ -107,7 +104,7 @@ With `detail = TRUE` it returns the figure with the same three columns:
 hr_estimate_cost("priced-mock", 120000, 4000, detail = TRUE)
 ```
 
-### What each request records
+### The record of each request {#what-each-request-records}
 
 Each request is one entry in `trace$steps`. Besides its label, prompt, reply and
 the model requested, a step records:
@@ -258,16 +255,16 @@ tryCatch(
   gr_call_cap = function(e) conditionMessage(e))
 ```
 
-### Every request is checked before it is sent
+### The governor checks every request {#every-request-is-checked-before-it-is-sent}
 
 The second check runs on every request before it goes out. It compares the
 limit with what the run has spent plus the most the request could cost: its
 prompt at the input price and its output cap at the output price. The prompt
 count includes the JSON schema and extra body fields the request carries and a
 few tokens of framing per message, since the provider bills for all of that.
-That count is then raised by `safety_margin`. A request that could take the run
-past a limit is not sent, so a run ends at or under its limit rather than one
-request over it.
+harnessr then raises that count by `safety_margin`. A request that could take
+the run past a limit is not sent, so a run ends at or under its limit rather
+than one request over it.
 
 Under a limit of one cent, the five chunk requests below go out and the merge
 does not. The merge's reply cap is 1500 tokens, which at $8 per million could
@@ -281,9 +278,9 @@ data.frame(calls = tr$calls, spent_usd = tr$spent_usd, stop_reason = tr$stop_rea
 tr$refusals[[1]]$message
 ```
 
-The bound assumes two things harnessr cannot see. The provider must stop each
-reply at its cap, and its count of the prompt must fall within `safety_margin`
-of the local tokenizer's.
+The bound holds only when the provider stops each reply at its cap and counts
+the prompt within `safety_margin` of the local tokenizer. harnessr cannot
+check either.
 
 A run that leaves its output caps at the model's limit stops while it still has
 headroom that a smaller cap would have used. With the merge's reply held to 500
@@ -299,7 +296,7 @@ fits$partial
 data.frame(calls = tr$calls, spent_usd = tr$spent_usd)
 ```
 
-A refused request is not a call, and it adds nothing to the trace's calls, steps
+A refused request adds nothing to the trace's calls, steps
 or spend. `hr_call()` first signals a condition of class `hr_budget_refused`,
 which you can catch to stop the run there. Otherwise it returns the request as a
 failed result with `refused = TRUE` and an error naming the limit. The trace
@@ -430,22 +427,22 @@ bill.
 The key covers everything that can change the reply: the messages, the model,
 the resolved output cap, the temperature, the reasoning effort, the JSON
 schema, any extra body fields, the API shape and the base URL. It leaves out
-the API key, the headers, the timeout and the retry policy, since the model sees
-none of them. If a header changes which model answers, give that client its own
-`base_url` or `model` so the cache can tell the two apart.
+the API key, the headers, the timeout and the retry policy, since none of
+them reaches the model. If a header changes which model answers, give that
+client its own `base_url` or `model` so the two clients get different keys.
 
 These replies are never cached, so running again asks again:
 
-- failures: a rate limit or a refusal belongs to the moment, and storing one
-  would make a blip permanent;
+- failures, such as a rate limit or a refusal, so a later run can ask again
+  and succeed;
 - a reply cut off at its output cap;
 - a structured reply that does not fit its schema, when the readers or
   `ctx$call_json()` in a benchmark arm make the request. `hr_call()` does not
   parse a reply, so it caches a reply to a schema call like any other (see
   `vignette("core")`).
 
-The default directory is under `tempdir()`, so a cache costs nothing and
-vanishes with the session. For a long run, point it at a lasting directory to
+The default directory is under `tempdir()`, so R deletes the cache when the
+session ends. For a long run, point it at a lasting directory to
 make the run resumable. After a crash, a restart gets every completed call from
 the cache instead of paying for it again:
 
@@ -461,7 +458,7 @@ cache, or `read = FALSE` to refresh entries already stored.
 
 At a temperature above zero, a cache hit replays one sample instead of drawing
 a new one. That makes a run reproducible. It also turns N identical calls into
-one draw repeated N times, so any check that compares them sees perfect
+one draw repeated N times, so a check that compares them finds perfect
 agreement. To keep N draws, give each call its own `draw_index`. An index above
 0 is part of the key, so draws 1 to N are N entries, and a rerun gets the same
 N replies back in the same order:
@@ -517,12 +514,11 @@ records as `replay_key`. The key covers:
 - its temperature, once the session default is filled in;
 - the output cap asked for, and its JSON schema.
 
-A prompt with no recorded reply raises `gr_replay_miss` rather than getting an
-invented answer. A miss means the replay has diverged from the recording, and a
-result that looks like the original but differs from it is worse than no replay
-at all. If the prompt was recorded under other settings, the error message
-names the recorded temperature, cap or schema next to the ones asked for. Pass
-`strict = FALSE` to run a partial recording anyway.
+A prompt with no recorded reply raises `gr_replay_miss`: the replay has
+diverged from the recording, and a made-up reply would pass for the original.
+If the prompt was recorded under other settings, the error message names the
+recorded temperature, cap or schema next to the ones asked for. Pass `strict =
+FALSE` to run a partial recording anyway.
 
 Asking a replay for more replies than were recorded is an error too, of class
 `hr_replay_exhausted`. Draw k of a request gets the reply recorded for that
@@ -552,8 +548,8 @@ A trace records each embeddings request and its cost. It does not keep the
 vectors that came back. A replay reproduces a run's chunk ranking exactly only
 when the recording used a deterministic embedder and the replay uses the same
 one. Both conditions must hold: a replay of an API-embedded run with a
-deterministic local embedder would compute vectors the original never saw, and
-the result would look exact.
+deterministic local embedder would compute vectors the original run never used,
+and the result would look exact.
 
 In any other case the replay warns (`gr_replay_no_embeddings`) and falls back to
 lexical vectors. Lexical vectors place semantic cuts and rank chunks
@@ -619,10 +615,10 @@ column can add up to more than `hr_trace_cost(cmp$trace)`.
 
 ## Choosing the settings
 
-Two walkthroughs cover the settings that hold a run in: the limits every run
-has, and the governor a benchmark or a batch shares. Each gives what the
-setting controls and what it trades off, the signs in your results that point
-to changing it, where its default came from, and how to test a change.
+The limits every run has and the governor a benchmark or a batch shares each
+have four parts below: what the setting controls and what it trades off, the
+signs in your results that point to changing it, where its default came from,
+and how to test a change.
 `effort_mode`, effort that rises only when a stage needs it, has its
 walkthrough in `vignette("effort")`. `vignette("settings")` lists every option
 with its default.
@@ -646,11 +642,11 @@ chunk size.
 - an error of class `gr_call_cap` or `gr_cost_cap` before the first request.
 
 Raise the limit only after checking that the run should cost that much.
-`hr_estimate_cost()` and `gr_chunk_stats()` tell you before anything is sent.
-If a run spends far less than its limit every time, you can lower the limit to
-catch the run that does not. A refusal with `stop_reason = "output"` means a
-request's output cap was larger than `max_output_tokens` allows. Lower the
-reader's caps (`max_answer_tokens`, `max_chunk_tokens`) to fit it.
+`hr_estimate_cost()` and `gr_chunk_stats()` give that cost before you send
+anything. If a run spends far less than its limit every time, you can lower the
+limit to catch the run that does not. A refusal with `stop_reason = "output"`
+means a request's output cap was larger than `max_output_tokens` allows. Lower
+the reader's caps (`max_answer_tokens`, `max_chunk_tokens`) to fit it.
 
 **Where the defaults came from.** $5 and 400 calls are limits for one read,
 chosen so a mistake costs little. No measurement backs them, and
@@ -658,13 +654,13 @@ chosen so a mistake costs little. No measurement backs them, and
 are off by default. `allow_unpriced` is `TRUE` because harnessr ships no prices:
 `FALSE` would refuse every request to a built-in model until you set its
 prices. Set it to `FALSE` when every request must count against the spending
-limit. The reserves are 0, so nothing is held back unless you ask; untested, a
-choice rather than a tuned value. Set `reserve_calls = 1` when a run that works
+limit. The reserves are 0, so nothing is held back unless you ask. No test backs
+that default. Set `reserve_calls = 1` when a run that works
 in rounds ends with no answer and `stop_reason` set.
 
-**How to test them.** A limit belongs to the run, not to an arm, so a sweep can
-only test which settings fit under it. A reader's output caps decide how much
-of the limit each request reserves, so sweep the merge's cap and hold each
+**How to test them.** A limit applies to the whole run, so a sweep can only test
+which settings fit under it. A reader's output caps set how much of the limit
+each request reserves, so sweep the merge's cap and hold each
 arm's five runs to the same $0.02:
 
 ```{r}
