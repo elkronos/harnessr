@@ -146,8 +146,8 @@ the records it is scored against by accident. It is not a security
 boundary: work sent to a parallel worker and a callback run later have no
 marker above them, and nothing in R stops a process from opening both
 directories. To keep the heldout side from a run, give the two stores to
-different users with file permissions, or, after an import to a database,
-to different database roles.
+different users with file permissions, and run the scoring step as a user
+who can read both.
 }
 
 \examples{
