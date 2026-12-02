@@ -186,6 +186,111 @@ test_that("an imported heldout store gives the same output and fills human_score
   expect_identical(DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM objects")$n, 3L)
 })
 
+# The document layer's two kinds, which it registers with
+# hr_register_store_kind() when the package loads: a gr_read_many() result
+# (corpus summary, runs side) and a filled label sheet (heldout side).
+db_corpus <- function(env = parent.frame()) {
+  dir <- withr::local_tempdir("store-db-corpus", .local_envir = env)
+  a <- file.path(dir, "a.txt")
+  b <- file.path(dir, "b.txt")
+  writeLines("Revenue was 45.2 million dollars in the year.", a)
+  writeLines("Costs fell by a third over the period.", b)
+  cl <- hr_mock_client(function(m, p) "A stand-in answer.")
+  suppressWarnings(suppressMessages(
+    gr_read_many(c(a, b, file.path(dir, "missing.txt")), "Q?", "fast", client = cl)))
+}
+
+db_label_sheet <- function(env = parent.frame()) {
+  dir <- withr::local_tempdir("store-db-labels", .local_envir = env)
+  r <- hr_rubric("Does the summary keep the main finding?",
+                 levels = c("kept", "lost"), pass_levels = "kept", id = "finding")
+  items <- data.frame(item_id = c("s1", "s2"), candidate = c("Revenue rose.", "Costs fell."))
+  path <- file.path(dir, "graded.csv")
+  suppressMessages(gr_label_sheet("judge", items, path = path, rubric = r))
+  s <- utils::read.csv(path, fileEncoding = "UTF-8-BOM", colClasses = "character")
+  s$verdict <- c("kept", "lost")
+  utils::write.csv(s, path, row.names = FALSE, na = "")
+  suppressMessages(gr_read_labels(path, "judge", rubric = r))
+}
+
+db_objects_and_gets <- function(s) {
+  objs <- hr_store_objects(s)
+  list(objects = objs,
+       by_kind = lapply(stats::setNames(nm = sort(unique(objs$kind))),
+                        function(k) hr_store_objects(s, kind = k)),
+       got = lapply(stats::setNames(nm = objs$uid), function(u) {
+         x <- hr_store_get(s, u)
+         if (inherits(x, "hr_reference")) x$.lock <- NULL
+         x
+       }))
+}
+
+test_that("a store holding both document kinds reads the same from the database", {
+  skip_if_not_installed("RSQLite")
+  cx <- db_corpus()
+  runs <- db_fill_runs(db_store())
+  corpus_uid <- hr_store_put(runs, cx, name = "revenue")
+  sheet <- db_label_sheet()
+  held <- db_fill_heldout(db_store("heldout"))
+  sheet_uid <- hr_store_put(held, sheet, name = "graded")
+
+  for (case in list(list(s = runs, uid = corpus_uid, kind = "corpus_summary"),
+                    list(s = held, uid = sheet_uid, kind = "label_sheet"))) {
+    con <- db_con()
+    imp <- hr_store_import(case$s, con)
+    expect_identical(imp$kind[imp$uid == case$uid], case$kind)
+    expect_true(imp$imported[imp$uid == case$uid])
+    db <- hr_store_db(con)
+    expect_identical(db_objects_and_gets(db), db_objects_and_gets(case$s))
+    expect_identical(db_readers(db), db_readers(case$s))
+    # One objects row, its rows in json as the file holds them; doc_rows
+    # stays empty.
+    row <- DBI::dbGetQuery(con, "SELECT kind, name, json FROM objects WHERE uid = ?",
+                           params = list(case$uid))
+    expect_identical(row$kind, case$kind)
+    file <- file.path(case$s$path, "objects", case$kind, paste0(case$uid, ".json"))
+    expect_identical(row$json, readChar(file, file.size(file), useBytes = TRUE))
+    expect_identical(db_count(con)[["doc_rows"]], 0L)
+    expect_identical(hr_store_import(case$s, con)$imported, rep(FALSE, nrow(imp)))
+  }
+  expect_identical(hr_store_get(hr_store_db(con), sheet_uid), sheet)
+})
+
+test_that("a registered kind imports, and a kind no one registered is refused", {
+  skip_if_not_installed("RSQLite")
+  withr::defer(hr_unregister_store_kind("db_tally"))
+  hr_register_store_kind(
+    "db_tally", to_record = function(x) x$rows,
+    from_record = function(rows) structure(list(rows = rows), class = "db_tally"),
+    side = "runs", name = "db_tally")
+  tally <- structure(list(rows = data.frame(word = c("revenue", "costs"), n = c(3L, 1L),
+                                            stringsAsFactors = FALSE)),
+                     class = "db_tally")
+  s <- db_store()
+  uid <- hr_store_put(s, tally)
+  ref_uid <- hr_store_put(s, hr_rubric("Is it right?"))
+  none <- db_store(content = "none")
+  expect_error(hr_store_put(none, tally), class = "hr_store_content_none")
+
+  con <- db_con()
+  hr_store_import(s, con)
+  db <- hr_store_db(con)
+  expect_identical(hr_store_get(db, uid), tally)
+  expect_identical(hr_store_objects(db), hr_store_objects(s))
+
+  hr_unregister_store_kind("db_tally")
+  # The database answers as the directory does without the registration.
+  expect_error(hr_store_get(db, uid), class = "hr_store_unknown_kind")
+  expect_error(hr_store_get(s, uid), class = "hr_store_unknown_kind")
+  expect_error(hr_store_objects(db), class = "hr_store_unknown_kind")
+  expect_identical(hr_store_objects(db, kind = "rubric"), hr_store_objects(s, kind = "rubric"))
+  expect_identical(hr_store_objects(db, kind = "rubric")$uid, ref_uid)
+  # An import of a store holding it writes nothing.
+  con2 <- db_con()
+  expect_error(hr_store_import(s, con2), class = "hr_store_unknown_kind")
+  expect_identical(sum(db_count(con2)), 0L)
+})
+
 test_that("a content = \"none\" store imports no text", {
   skip_if_not_installed("RSQLite")
   s <- db_store(content = "none")
