@@ -10,11 +10,7 @@ kinds_store <- function(holds = "runs", mask = FALSE, env = parent.frame()) {
 # Registers a kind for the rest of the calling test and removes it after.
 local_store_kind <- function(..., env = parent.frame()) {
   name <- hr_register_store_kind(...)
-  withr::defer({
-    reg <- harnessr:::hr_state$store_kinds
-    reg[[name]] <- NULL
-    assign("store_kinds", reg, envir = harnessr:::hr_state)
-  }, envir = env)
+  withr::defer(hr_unregister_store_kind(name), envir = env)
   name
 }
 
@@ -204,9 +200,7 @@ test_that("a kind not registered in this session points at the package that adds
                    anchors = c(pass = "Gives the figure.", fail = "Gives another figure."))
   rub_uid <- hr_store_put(s, rub)
   # As when the package that registered the kind is not loaded.
-  reg <- harnessr:::hr_state$store_kinds
-  reg[["test_tally"]] <- NULL
-  assign("store_kinds", reg, envir = harnessr:::hr_state)
+  hr_unregister_store_kind("test_tally")
   msg <- "load that package.*update harnessr"
   expect_error(hr_store_get(s, uid), msg, class = "hr_store_unknown_kind")
   expect_error(hr_store_objects(s), msg, class = "hr_store_unknown_kind")
@@ -218,4 +212,38 @@ test_that("a kind not registered in this session points at the package that adds
   expect_identical(hr_store_get(s, uid), structure(list(rows = tally()$rows),
                                                    class = "test_tally"))
   expect_setequal(hr_store_objects(s)$kind, c("rubric", "test_tally"))
+})
+
+test_that("a package that registers in .onLoad() and removes in .onUnload() loads again", {
+  # The pair a package's zzz.R holds, as the help shows it.
+  on_load <- function() {
+    hr_register_store_kind("test_tally", to_record = function(x) x$rows,
+                           side = "runs", name = "test_tally")
+  }
+  on_unload <- function() hr_unregister_store_kind("test_tally")
+  withr::defer(hr_unregister_store_kind("test_tally"))
+  on_load()
+  s <- kinds_store()
+  uid <- hr_store_put(s, tally())
+  expect_true(on_unload())
+  expect_null(harnessr:::hr_state$store_kinds[["test_tally"]])
+  # A second unload finds nothing to remove and is no error.
+  expect_false(hr_unregister_store_kind("test_tally"))
+  expect_identical(on_load(), "test_tally")
+  expect_identical(hr_store_get(s, uid), tally()$rows)
+  # Without the unload, the second load is refused, as the help says.
+  expect_error(on_load(), class = "hr_store_kind_exists")
+})
+
+test_that("the store's own kinds cannot be removed", {
+  before <- harnessr:::hr_state$store_kinds
+  expect_error(hr_unregister_store_kind("reference"), class = "hr_store_kind_exists")
+  expect_error(hr_unregister_store_kind("run"), class = "hr_store_kind_exists")
+  expect_error(hr_unregister_store_kind(c("a", "b")), class = "gr_bad_setting")
+  expect_error(hr_unregister_store_kind(NA_character_), class = "gr_bad_setting")
+  expect_identical(harnessr:::hr_state$store_kinds, before)
+  held <- kinds_store("heldout")
+  ref <- hr_reference(items = list(q1 = "France"), labels = "Paris", cluster = "a")
+  uid <- hr_store_put(held, ref)
+  expect_identical(hr_store_objects(held)$uid, uid)
 })

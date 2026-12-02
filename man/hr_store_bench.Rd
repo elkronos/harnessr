@@ -54,6 +54,7 @@ Other store:
 \code{\link{hr_store}()},
 \code{\link{hr_store_get}()},
 \code{\link{hr_store_put}()},
-\code{\link{hr_store_runs}()}
+\code{\link{hr_store_runs}()},
+\code{\link{hr_unregister_store_kind}()}
 }
 \concept{store}

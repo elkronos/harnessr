@@ -200,6 +200,7 @@ why they are core.
 | `hr_store_runs()` | test-core-store.R | Lists any stored runs, one row each, with their own costs. |
 | `hr_store_scores()` | test-core-store.R | Lists the score rows of any stored benchmarks. |
 | `hr_store_steps()` | test-core-store.R | Lists the steps of any stored runs. |
+| `hr_unregister_store_kind()` | test-core-store-kinds.R | Removes a kind `hr_register_store_kind()` added, so a package can register it again on its next load; the store's own kinds cannot be removed. |
 
 ## Without a caller
 

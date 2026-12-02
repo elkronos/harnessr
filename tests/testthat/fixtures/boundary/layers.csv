@@ -600,6 +600,7 @@
 "hr_truncate_tokens","core","function"
 "hr_turn","core","function"
 "hr_unmask","core","function"
+"hr_unregister_store_kind","core","function"
 "hr_validate","core","function"
 "html_table","core","function"
 "http_call","core","function"

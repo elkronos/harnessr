@@ -76,7 +76,7 @@
   The numbers are kept exactly, so the store is not anonymous.
   `content = "hashed"` is reserved and refused with `hr_store_not_yet`.
 * **`hr_register_store_kind()` adds a kind of object to the store.** It is
-  for package authors, called once from `.onLoad()`: give a class, a
+  for package authors, called from `.onLoad()`: give a class, a
   `to_record()` function that returns the object's rows as a data frame, an
   optional `from_record()` that rebuilds the object from them, a side and a
   name. The rows are written with the type of every column under
@@ -86,6 +86,11 @@
   kind, load the package that registers it: without it,
   `hr_store_unknown_kind` says to load that package, and
   `hr_store_objects(kind = )` still lists the kinds you name.
+* **`hr_unregister_store_kind()` removes a registered kind.** Call it from
+  your package's `.onUnload()`. harnessr keeps a registration after the
+  package that made it unloads, so without it the next load of that
+  package, or a `devtools::load_all()`, is refused with
+  `hr_store_kind_exists`. The store's own kinds cannot be removed.
 * **Corpus summaries and label sheets go into a store.** The document
   layer registers two kinds when the package loads. A `gr_read_many()`
   result is stored on the runs side as its summary rows only, kind

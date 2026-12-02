@@ -41,7 +41,10 @@ A run store holds the core's own objects: traces, benchmarks and the
 records listed in \code{\link[=hr_store]{hr_store()}}. \code{hr_register_store_kind()} adds a kind for
 objects of another class, so \code{\link[=hr_store_put]{hr_store_put()}} writes them, \code{\link[=hr_store_get]{hr_store_get()}}
 reads them back and \code{\link[=hr_store_objects]{hr_store_objects()}} lists them. It is for package
-authors: call it once from your package's \code{.onLoad()}. harnessr's document
+authors: call it from your package's \code{.onLoad()}, and call
+\code{\link[=hr_unregister_store_kind]{hr_unregister_store_kind()}} from its \code{.onUnload()}, so the next load of
+your package, and each \code{devtools::load_all()}, can register the kind again.
+harnessr's document
 layer registers two kinds this way when the package loads:
 \code{"corpus_summary"} (the summary rows of a \code{\link[=gr_read_many]{gr_read_many()}} result, runs
 side) and \code{"label_sheet"} (a sheet from \code{\link[=gr_label_sheet]{gr_label_sheet()}} or
@@ -78,7 +81,9 @@ their own.
 Each refusal is an error of class \code{hr_store_kind_exists}, and nothing is
 registered: a \code{name} or a \code{class} already registered, a \code{name} of one of
 the store's own kinds, and a \code{class} one of them uses. A store's own kind
-cannot be replaced. Registrations last until harnessr is unloaded.
+cannot be replaced. A registration lasts until harnessr is unloaded or
+\code{\link[=hr_unregister_store_kind]{hr_unregister_store_kind()}} removes it, whether or not the package that
+made it is still loaded.
 }
 
 \section{Reading the kind back}{
@@ -92,13 +97,17 @@ lists the kinds you name.
 }
 
 \examples{
-# A package would make this call in its .onLoad(). A second call in one
-# session is refused, so the example wraps it in try().
-try(hr_register_store_kind(
+# In a package, the pair goes in zzz.R:
+#   .onLoad <- function(libname, pkgname) {
+#     harnessr::hr_register_store_kind("wordtally", to_record = function(x) x$rows,
+#                                      side = "runs", name = "word_tally")
+#   }
+#   .onUnload <- function(libpath) harnessr::hr_unregister_store_kind("word_tally")
+hr_register_store_kind(
   "wordtally",
   to_record = function(x) x$rows,
   from_record = function(rows) structure(list(rows = rows), class = "wordtally"),
-  side = "runs", name = "word_tally"), silent = TRUE)
+  side = "runs", name = "word_tally")
 
 tally <- structure(list(rows = data.frame(word = c("revenue", "costs"), n = c(3L, 1L))),
                    class = "wordtally")
@@ -109,6 +118,7 @@ hr_store_objects(s)[, c("kind", "uid")]
 
 # The store's own kinds cannot be replaced.
 try(hr_register_store_kind("hr_reference", to_record = as.data.frame, name = "reference"))
+hr_unregister_store_kind("word_tally")
 unlink(s$path, recursive = TRUE)
 }
 \seealso{
@@ -119,6 +129,7 @@ Other store:
 \code{\link{hr_store_bench}()},
 \code{\link{hr_store_get}()},
 \code{\link{hr_store_put}()},
-\code{\link{hr_store_runs}()}
+\code{\link{hr_store_runs}()},
+\code{\link{hr_unregister_store_kind}()}
 }
 \concept{store}

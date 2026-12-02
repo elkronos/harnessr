@@ -14,7 +14,10 @@
 #' records listed in [hr_store()]. `hr_register_store_kind()` adds a kind for
 #' objects of another class, so [hr_store_put()] writes them, [hr_store_get()]
 #' reads them back and [hr_store_objects()] lists them. It is for package
-#' authors: call it once from your package's `.onLoad()`. harnessr's document
+#' authors: call it from your package's `.onLoad()`, and call
+#' [hr_unregister_store_kind()] from its `.onUnload()`, so the next load of
+#' your package, and each `devtools::load_all()`, can register the kind again.
+#' harnessr's document
 #' layer registers two kinds this way when the package loads:
 #' `"corpus_summary"` (the summary rows of a [gr_read_many()] result, runs
 #' side) and `"label_sheet"` (a sheet from [gr_label_sheet()] or
@@ -46,7 +49,9 @@
 #' Each refusal is an error of class `hr_store_kind_exists`, and nothing is
 #' registered: a `name` or a `class` already registered, a `name` of one of
 #' the store's own kinds, and a `class` one of them uses. A store's own kind
-#' cannot be replaced. Registrations last until harnessr is unloaded.
+#' cannot be replaced. A registration lasts until harnessr is unloaded or
+#' [hr_unregister_store_kind()] removes it, whether or not the package that
+#' made it is still loaded.
 #'
 #' @section Reading the kind back:
 #' A store keeps the rows, not the functions that read them. To list or read
@@ -74,13 +79,17 @@
 #' @family store
 #' @export
 #' @examples
-#' # A package would make this call in its .onLoad(). A second call in one
-#' # session is refused, so the example wraps it in try().
-#' try(hr_register_store_kind(
+#' # In a package, the pair goes in zzz.R:
+#' #   .onLoad <- function(libname, pkgname) {
+#' #     harnessr::hr_register_store_kind("wordtally", to_record = function(x) x$rows,
+#' #                                      side = "runs", name = "word_tally")
+#' #   }
+#' #   .onUnload <- function(libpath) harnessr::hr_unregister_store_kind("word_tally")
+#' hr_register_store_kind(
 #'   "wordtally",
 #'   to_record = function(x) x$rows,
 #'   from_record = function(rows) structure(list(rows = rows), class = "wordtally"),
-#'   side = "runs", name = "word_tally"), silent = TRUE)
+#'   side = "runs", name = "word_tally")
 #'
 #' tally <- structure(list(rows = data.frame(word = c("revenue", "costs"), n = c(3L, 1L))),
 #'                    class = "wordtally")
@@ -91,6 +100,7 @@
 #'
 #' # The store's own kinds cannot be replaced.
 #' try(hr_register_store_kind("hr_reference", to_record = as.data.frame, name = "reference"))
+#' hr_unregister_store_kind("word_tally")
 #' unlink(s$path, recursive = TRUE)
 hr_register_store_kind <- function(class, to_record, from_record = NULL,
                                    side = c("runs", "heldout"), name, test = NULL) {
@@ -138,6 +148,50 @@ hr_register_store_kind <- function(class, to_record, from_record = NULL,
                       from_record = from_record)
   hr_state$store_kinds <- reg
   invisible(name)
+}
+
+#' Remove a kind added with hr_register_store_kind()
+#'
+#' Removes a kind [hr_register_store_kind()] added, so the same name and
+#' class can be registered again. Call it from your package's `.onUnload()`,
+#' with the name your `.onLoad()` registered: without it, the next load of
+#' your package is refused with `hr_store_kind_exists`, since harnessr keeps
+#' the registration after your package unloads. The files a store holds are
+#' not touched. Until the kind is registered again, [hr_store_get()] refuses
+#' them and [hr_store_objects()] lists them only by naming other kinds in
+#' `kind`.
+#'
+#' @param name The kind's name, as given to [hr_register_store_kind()]. A
+#'   name of one of the store's own kinds is refused with an error of class
+#'   `hr_store_kind_exists`, since those kinds cannot be removed.
+#' @return `TRUE` when the kind was registered and is now removed, `FALSE`
+#'   when no kind of that name was registered, invisibly. A second call
+#'   returns `FALSE`, so `.onUnload()` needs no check first.
+#' @seealso [hr_register_store_kind()], [hr_store_objects()]
+#' @family store
+#' @export
+#' @examples
+#' hr_register_store_kind("wordtally", to_record = function(x) x$rows,
+#'                        side = "runs", name = "word_tally")
+#' hr_unregister_store_kind("word_tally")
+#' # The name is free again.
+#' hr_register_store_kind("wordtally", to_record = function(x) x$rows,
+#'                        side = "runs", name = "word_tally")
+#' hr_unregister_store_kind("word_tally")
+#' hr_unregister_store_kind("word_tally")
+hr_unregister_store_kind <- function(name) {
+  if (!is.character(name) || length(name) != 1L || is.na(name) || !nzchar(name)) {
+    gr_abort("`name` must be one kind name.", class = "gr_bad_setting")
+  }
+  if (name %in% names(.hr_store_kinds)) {
+    gr_abort(sprintf("'%s' is one of the store's own kinds, which cannot be removed.", name),
+             class = "hr_store_kind_exists")
+  }
+  reg <- hr_state$store_kinds
+  if (!name %in% names(reg)) return(invisible(FALSE))
+  reg[[name]] <- NULL
+  hr_state$store_kinds <- reg
+  invisible(TRUE)
 }
 
 #' The error for a store directory of a kind no one registered.

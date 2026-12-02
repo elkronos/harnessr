@@ -860,6 +860,10 @@
       "formals": ["conv", "id"],
       "type": "function"
     },
+    "hr_unregister_store_kind": {
+      "formals": ["name"],
+      "type": "function"
+    },
     "hr_validate": {
       "formals": ["schema", "values = list()"],
       "type": "function"
