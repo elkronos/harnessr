@@ -52,7 +52,8 @@
 * **A writer guard.** `hr_store_put()` refuses, with class
   `hr_store_inside_run`, to run inside an arm, a chain's step, a reader,
   segmenter, extractor, cleaner, embedder or a module `hr_check_module()`
-  runs. It catches accidents; it is not a security boundary.
+  runs. It stops accidental writes from inside a run. It is not a security
+  boundary: code that sets out to write to a store can get past it.
   "A run store" in `vignette("sharing")` shows the store.
 * **`hr_store(content = "none")` keeps the numbers of runs and benchmarks
   without their text**, so you can share run statistics over personal data.
@@ -102,22 +103,22 @@
 * **`hr_store_import()` copies a store into a database, and `hr_store_db()`
   reads it back.** It takes a DBI connection; the tests use SQLite, and the
   schema also runs on PostgreSQL. MySQL, MariaDB and SQL Server refuse its
-  keys on text columns. DBI and RSQLite are new suggested packages. The
-  directory stays the record. The first import creates schema version 1 (`schema_meta`, `runs`,
+  keys on text columns. DBI and RSQLite are new suggested packages. Importing
+  leaves the directory unchanged, and the directory stays the record the
+  database copies. The first import creates schema version 1 (`schema_meta`, `runs`,
   `steps`, `benches`, `arms`, `scores`, `objects`, `signals`, `doc_rows` and
   a `human_scores` view of a heldout store's human scores) inside a
   transaction. `runs` holds every snapshot of a run, as
   `hr_store_runs(all = TRUE)` returns them, so a sum over it needs the
   filter on `supersedes` that `?hr_store_import` gives. The keys of
-  `steps`, `scores` and `doc_rows` are positions (`seq`, `row_index`), in
-  place of the planned (uid, step), (bench_uid, cluster, item, arm, run)
-  and (uid, row): the readers do not check those values for repeats, so a
+  `steps`, `scores` and `doc_rows` are positions (`seq`, `row_index`). The
+  readers do not check uid, step, item or row values for repeats, so a
   key on them could refuse a file the readers accept. Human scores go in a
   table `human_score_rows`, keyed by uid and source row, that the view
   reads; later versions add numbered migrations that run forward
-  only, and a newer database is refused with `hr_store_newer`. Each run,
-  benchmark or record goes in its own transaction: an object already there
-  is skipped, so a second import adds no rows, and an object that fails is
+  only, and a newer database is refused with `hr_store_newer`.
+* **Each object imports in its own transaction.** A run, benchmark or
+  record already in the database is skipped, so a second import adds no rows, and an object that fails is
   rolled back whole, with an error of class `hr_store_import_failed`. A
   database keeps the side, `content` and `mask` of the first store imported
   and refuses a store with others (`hr_store_settings_differ`); a
@@ -127,6 +128,7 @@
   empty; importing them needs the kind registered, as reading them does. Every value goes in as a
   parameter. On SQLite the import sets `synchronous = NORMAL` and a busy
   timeout, and write-ahead logging only with `local = TRUE`.
+* **`hr_store_db()` reads an imported database as a store.**
   `hr_store_runs()`, `hr_store_steps()`, `hr_store_scores()`,
   `hr_store_objects()`, `hr_store_get()` and `hr_store_bench()` take an
   `hr_store_db()` and return the directory's columns, types and values,
@@ -190,17 +192,18 @@
   it one delta at a time; a superseded item is marked, names its
   replacement and is kept. `hr_ledger()` returns the items or the log of
   changes. Each request carries the active items and open questions as one
-  message just before the new user turn and leaves out the previous
+  message immediately before the new user turn and leaves out the previous
   request's copy, so the prompt cache matches only up to where the previous
   request put the ledger; under masking its tokens count toward the
   trigger. Each change is a `"conversation.ledger"` step in the trace.
-* **`hr_ledger_propose()` asks the model for ledger changes; code decides.**
-  The model replies with deltas in a fixed JSON form, and each is checked
-  before it applies: it must cite turns the conversation has, name an item
+* **`hr_ledger_propose()` asks the model for ledger changes and checks each
+  one in code.**
+  The model replies with deltas in a fixed JSON form, and
+  `hr_ledger_propose()` checks each before it applies: it must cite turns the conversation has, name an item
   that exists and is not superseded, leave items you locked alone, and
   leave the text and status of a pinned requirement alone: only you change
   one, with `hr_ledger_edit()` or `hr_ledger_supersede()`.
-  Rejected deltas are recorded with the reason. `ledger_propose = TRUE`
+  It records each rejected delta with the reason. `ledger_propose = TRUE`
   makes `hr_say()` call it after each reply, one more request per turn.
 * **`hr_restart()` starts a conversation over from one message.** From the
   next request on, the turns it covers are not sent; one user message after
@@ -225,8 +228,7 @@
   one summary message each, oldest first, until the history is at or under
   `summary_keep` (0.5). A segment is a run of consecutive turns tagged in
   `summary_tags` (`"refetchable"`), cut at `summary_segment` turns when
-  set; add `"verbatim"` to fold replies too, as Claude Code compacts a
-  chat. Pinned turns, masked turns, the newest batch, the newest
+  set; add `"verbatim"` to fold replies too. Pinned turns, masked turns, the newest batch, the newest
   `summary_recent` (4) turns and a turn your new turn names are never
   summarised and never sent to the summariser. `condense =
   "mask_then_summary"` masks first and summarises what is still over.
@@ -264,9 +266,9 @@
   what each mode costs.
 * **Each request of a conversation records the turns it carried.** The
   `"conversation.mask"`, `"conversation.unmask"`, `"conversation.summary"`
-  and `"conversation.restart"` steps name the turns each change touched,
-  and a change that comes with a request is recorded after it, so the
-  trace could not say which turns a given request sent. The request step
+  and `"conversation.restart"` steps name the turns each change touched.
+  A change that comes with a request was recorded after it, so before this
+  release the trace could not say which turns a given request sent. The request step
   `hr_say()` adds now has a `detail` with `turns`, the ids of the turns it
   carried; `masked` and `summarised`, those it sent as a stub or inside a
   summary; and `restart`, the number of the restart in force, 0 for none.
@@ -290,9 +292,9 @@
 ## Balanced packing when the even cuts overflow
 
 * **`packing = "balanced"` evens chunks in more documents.** It cuts units
-  at the boundaries nearest to each equal share of the tokens. When one of
-  those runs went over `max_tokens`, it kept the greedy chunks, short last
-  chunk and all. It now falls back to the cuts that make the largest chunk
+  at the boundaries nearest to each equal share of the tokens. It kept the
+  greedy chunks, short last chunk and all, if one of those runs went over
+  `max_tokens`. It now falls back to the cuts that make the largest chunk
   as small as possible, and keeps them when their sizes are closer together
   than the greedy chunks'. On one 33-paragraph document the spread between
   the largest and smallest chunk fell from 139 tokens to 64.
@@ -364,9 +366,9 @@
 ## A reserve for the closing call
 
 * **`hr_governor()` and `hr_options()` gain `reserve_calls` and
-  `reserve_usd`.** A run that used up `max_calls` or `max_cost_usd` in its
-  rounds had its final request refused, so the rounds already paid for ended
-  as not found. A reserve holds part of each limit back: an ordinary request
+  `reserve_usd`.** The governor refused the final request of a run that had
+  used up `max_calls` or `max_cost_usd` in its rounds, so rounds already
+  paid for ended as not found. A reserve holds part of each limit back: an ordinary request
   is refused once it would reach into it, and a request sent with the new
   `hr_call(closing = TRUE)` may spend it. The readers mark their final
   request as closing: the `iterative` reader's final answer, the
@@ -394,7 +396,8 @@
 
 ## Context-too-long refusals
 
-* **A provider's refusal of a prompt longer than the window has a name.**
+* **A provider's refusal of a prompt longer than the window has its own condition
+  class.**
   A 400 or 413 whose error body says so in one of the phrasings providers
   use (OpenAI's `context_length_exceeded`, Anthropic's "prompt is too long",
   Gemini's "exceeds the maximum number of tokens", and others listed in the
@@ -497,8 +500,8 @@
   `record_sha256`**, then compares `config_hash` with your configuration's
   hash as before, so a record made for another model fails.
 * **`hr_scorer_judge()` refuses a record read from a file** with
-  `hr_judge_unverified`, even when `hr_judge_valid()` accepts it: a hash
-  proves integrity, not authorship. `trust = TRUE` accepts the record and
+  `hr_judge_unverified`, even when `hr_judge_valid()` accepts it: a matching
+  hash shows the file is unchanged but cannot show who made it. `trust = TRUE` accepts the record and
   writes its `record_sha256` and `labels_sha256` to the scorer's trace under
   `meta$validation`.
 * **`hr_judge_revalidate()` runs your judge again on the shared items.** It
@@ -513,7 +516,7 @@
   label table** with no model calls: `labels_sha256` and the counts
   exactly, point estimates within 1e-9 and the kappa interval within
   `tolerance` when `B` and `seed` are stored. It ignores `validated_at` and
-  `hash`, and the scorer still refuses the record after it. When every
+  `hash`, and the scorer still refuses the record after it. If every
   figure matches and only `labels_sha256` differs, `ok` is `FALSE` and
   `print()` says the table differs from the one the record hashed.
 * **`hr_rubric_attach()` adds a validation record to a rubric.** The record
@@ -580,8 +583,7 @@
   takes.** It pairs each judged item's verdict with the consensus of the
   people's scores, from a data frame of verdicts or a list of `hr_judge()`
   results. It takes a required `judge_config`, the `hr_judge_config()` the
-  verdicts were made under, beyond the planned
-  `hr_scores_judge_labels(scores, judged, consensus)`: a verdict carries
+  verdicts were made under: a verdict carries
   its configuration's `config_hash` but not its `rubric_sha256`, so the
   rubric check needs the configuration. With a rubric configuration the
   scores must carry its `rubric_sha256`, else the call stops with
@@ -617,8 +619,8 @@
   `purpose = "estimate"` it draws a stratified simple random sample without
   replacement, of runs or of items, and gives each row its stratum, its
   `inclusion_prob` (`n_h / N_h`) and the `draw_seed`, in the benchmark's
-  row order. Only these samples
-  should feed `hr_judge_ppi()`, `hr_ht_estimate()` or a benchmark figure.
+  row order. Feed only these
+  samples to `hr_judge_ppi()`, `hr_ht_estimate()` or a benchmark figure.
   Allocation is proportional, with floors and then the largest remainders
   so the total stays at `n`, or equal, where a stratum smaller than its
   share is taken whole. Rows on the dev split stay out of the population.
@@ -640,9 +642,8 @@
   compares the judge's kappa with people against the kappa between one
   fixed pair of people on the double-labelled units, or the alternative
   annotator test, which needs 3 or more annotators with 30 or more items
-  each. When the strata's probabilities differ it says that
-  `hr_judge_validate()` does not weight by `inclusion_prob` yet, so its
-  rates on that sample are biased. A triage sample prints that it is not
+  each. If the strata's probabilities differ, it tells you to pass them to
+  `hr_judge_validate(inclusion_prob =)`. A triage sample prints that it is not
   for estimates.
 * **`hr_bench_outputs()` reads what each run replied.** It returns the
   item, arm, run, ledger id and the reply to the run's last model request,
@@ -650,7 +651,7 @@
   review sample. A run whose last request failed has `output = NA`. A trace that keeps no content stops it with
   `hr_trace_no_content`; it never falls back to `outcome`, which is what
   the scorer saw.
-* Seeded errors, catch rates and a review log stay deferred.
+* Seeded errors, catch rates and a review log are not in this release.
 
 ## Label sheets: reviewer ids, rubrics and scores
 
@@ -718,8 +719,7 @@
   sheet marks a shared row. A queue with double-labelled rows and one
   reviewer stops with class `gr_review_overlap`. `reviewers` takes a
   number or ids, as `gr_label_sheet()` does; unlike there, every review
-  sheet has a `reviewer` column, one reviewer's included. The signature
-  in the development plan gains `seed`.
+  sheet has a `reviewer` column, one reviewer's included.
 * **An assignment file maps each row back to its run.**
   `<name>_assignment.csv` holds the reviewer, the sheet and the run and
   draw behind each row. Keep it from the reviewers.
@@ -755,10 +755,10 @@
   and needs no double-labelled items. A replacement claim adds the
   ceiling (the judge's kappa at least the human kappa minus
   `kappa_margin`) or a passing `hr_alt_test()`, and says when the record's
-  ceiling has fewer than the 3 raters the test needs. Thresholds given in
-  `...`, a registration made after the scores were imported or after the
-  record, and a registration other than the one the record names are
-  labelled post hoc. The record is never changed. The print says which
+  ceiling has fewer than the 3 raters the test needs. `hr_judge_admit()`
+  labels as post hoc any threshold given in `...`, a registration made
+  after the scores were imported or after the record, and a registration
+  other than the one the record names. It never changes the record. The print says which
   routes the record's design supports.
 * **`hr_judge_validate()` gains `inclusion_prob`, `ceiling` and
   `registration`.** With their defaults the record, its `hash` and its
@@ -784,9 +784,6 @@
   on the collapse to its pass levels, and the print says so.
 * **Judge registrations and admissions are heldout kinds of the run
   store** (see "Run store" above).
-* `hr_review_sample()`'s print now sends unequal probabilities to
-  `hr_judge_validate(inclusion_prob =)` instead of saying the validation
-  cannot weight them.
 * "From a review sample to a corrected estimate" in `vignette("judges")`
   registers a replacement claim before the sheets go out and ends with
   the admission, offline.
@@ -807,8 +804,8 @@
 * **The default, `admission = NULL`, keeps the rows reportable as
   before.** The first judge scorer built without an admission in a
   session warns with class `hr_judge_not_admitted` that its accuracy is
-  triage; later ones do not. This default is reviewed at the next minor
-  release, which may make `NULL` mark the rows not reportable.
+  triage; later ones do not. The next minor release may change this default
+  so that `NULL` marks the rows not reportable.
 * **`hr_benchmark()` records the scorer's provenance** in a
   `scorer_provenance` attribute: its kind (`"exact"`, `"judge"` or
   `"custom"`), its name, `fn_sha256`, a SHA-256 of its code, and for a
@@ -828,12 +825,12 @@
 
 * **`hr_bench_save()` and `hr_bench_read()` keep a benchmark in one file.**
   `as_json()` on an `hr_benchmark()` result writes the rows and drops the
-  column types, the attributes and the traces, and `saveRDS()` writes a file
-  that is not safe to read from someone else. `hr_bench_save()` writes the
+  column types, the attributes and the traces, and an RDS file that someone else wrote
+  is not safe to read. `hr_bench_save()` writes the
   rows with the type of every column, `param.` columns included, every
   attribute in its order, the benchmark's trace and each run's trace, in the
   shared envelope with format `"harnessr-bench"` and `hr_schema_version` 1.
-  The file is written to a temporary name and renamed. `hr_bench_read()`
+  `hr_bench_save()` writes to a temporary name and then renames the file. `hr_bench_read()`
   takes the path or the JSON text and returns an `hr_bench` whose columns and
   attributes, the traces aside, are `identical()` to the original's, so `hr_report()`,
   `hr_signals()`, `hr_effort_check()`, `hr_dialogue_summary()` and
@@ -1063,7 +1060,7 @@
   happened, with the columns `step`, `at`, `at_utc`, `kind`, `label`,
   `detail` and `note`. Every local step is listed under its own label,
   whether the core, the document layer or your code wrote it. An error sits
-  at its step, a refusal follows the step recorded just before it and has
+  at its step, a refusal follows the step recorded immediately before it and has
   no time, and the budget stop is last. Each refusal in a trace now records
   `after_step`, the number of steps the trace held when it was refused, and
   a refusal folded in from a benchmark, a batch or another stage keeps its
@@ -1098,10 +1095,10 @@
   directory). Rename the variable where you set it.
 * **The app takes the notes beside each answer from `gr_answer_notes()`.**
   The partial reasons and the not-found wording are the words `print()`
-  uses, read through the exported function. When the helper fails, the
+  uses, read through the exported function. If the helper fails, the
   answer's line and a notification show its error, and for a partial
   answer so does the comparison table's `partial_because` column.
-  The app used to fall back without a word, showing no reason and the raw
+  The app used to fall back silently, showing no reason and the raw
   marker for the answer.
 * **The app calls no internal function.** It writes the history download
   with its own copy of the package's UTF-8 writer, so the file keeps
@@ -1113,7 +1110,8 @@
   `hr_trace_html()` writes, with no prompts or replies. The raw JSON, which
   the tab used to print, is now the "Download trace JSON" button. A trace
   that cannot be read shows its error above the tables.
-* **The app's page is easier to use with a screen reader.** The page
+* **The app's page names its language, title and answer region for
+  screen readers.** The page
   declares English (`lang="en"`), its title is "harnessr document
   questions", and the answers sit in a log region named "Answers". The
   help text under the controls is darker grey, at 6.42:1 contrast on the
@@ -1133,10 +1131,7 @@
   conversation that summarises old turns or has the model propose ledger
   changes is refused with `gr_bad_setting`. With `hr_script_client()` it
   runs offline, and `hr_trace_html(conv$trace, conversation = conv)` saves
-  a report of the chat. The plan named it `chat_turn()`, a core internal
-  documented in `vignette("context")`; it is exported under the core
-  prefix instead, since a guide cannot show an internal function without
-  `:::`. "One turn at a time" in `vignette("context")` shows it.
+  a report of the chat. "One turn at a time" in `vignette("context")` shows it.
 
 ## Documentation
 
@@ -1171,14 +1166,14 @@
   guides, and the document run diagram lists `reserve_calls` and
   `reserve_usd` with the other limits.
 
-* **A shorter README.** It installs the 0.7.0 release or the development
+* **A shorter README.** It shows how to install the 0.7.0 release or the development
   version, makes a first call and shows its trace, then answers a question
   about the bundled example with `answer_document()`, a block CI checks
   against real output. It says which limits a call is held to and how a saved
   trace replays offline. The `gr_compare()` and hand-built recipe examples
-  are left to `vignette("readers")`.
+  move to `vignette("readers")`.
 
-* **What a command check can and cannot vouch for.** A new section of
+* **The guides show how code under test can forge a command check.** A new section of
   `vignette("evaluate")`, "A check the code under test can forge", runs a
   draft that reads as `"passed"` in a visible and a held check: under
   `parse = "exit"` it quits with status 0, and under `parse = "testthat"` it

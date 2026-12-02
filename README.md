@@ -10,7 +10,7 @@ you can save and replay offline, and checks what came back. Any client goes
 through it: an OpenAI-compatible endpoint, any provider ellmer supports, a
 function of your own, or an offline stand-in.
 
-A document layer is built on that core. For one document, `answer_document()`
+The document layer sits on that core. For one document, `answer_document()`
 picks an ingest, a segmentation and a reading strategy, and returns an answer
 with the trace of everything it did. For a folder, `gr_screen()` decides which
 documents count, `gr_extract()` fills a typed schema across all of them, and
@@ -19,8 +19,8 @@ and flagging any sentence that cites none.
 
 ![Two stacked layers. The core (hr_ functions for calls and clients, the trace, models and prices, context, effort, limits, cache and replay, composing, evaluating, and the registry and modules) sends every request to a model provider over HTTP or through ellmer, your own function, a mock or a recording. The document layer (gr_ functions for ingest, segment, read, screen, extract, claims, synthesis and review) sits above it and calls the core. Your code calls either layer, and the core never calls the document layer.](man/figures/layers.svg)
 
-Your code can call either layer: the document functions (`gr_`) build on the
-core functions (`hr_`), and the core never calls the document layer.
+The document functions (`gr_`) build on the core functions (`hr_`), and the
+core never calls the document layer.
 
 harnessr was called readgpt up to version 0.6.0. If you have code written for
 readgpt, `vignette("migrate")` lists the old names and what replaced them.
@@ -47,14 +47,14 @@ leave out `build_vignettes = TRUE`. From a local checkout,
 
 Some features need an optional package: `pdftools` to read PDFs, `ellmer` for
 providers other than OpenAI, and a few more. harnessr checks for one when a
-feature needs it, and a missing one is an error naming it, unless harnessr can
-carry on without it. `vignette("harnessr")` lists each package with the feature
+feature needs it and stops with an error that names a missing one, unless it
+can carry on without it. `vignette("harnessr")` lists each package with the feature
 that needs it.
 
 ## A first call
 
-One call through the core, with `hr_mock_client()` standing in for a model so
-it runs without a key. The trace records the request, its tokens and its cost:
+This call goes through the core, with `hr_mock_client()` standing in for a
+model so it runs without a key. The trace records the request, its tokens and its cost:
 
 ```r
 library(harnessr)
