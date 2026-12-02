@@ -300,7 +300,8 @@ hr_store_bench <- function(store, uid) {
   store_side_check(store, "bench")
   obj <- store_fetch(store, "bench", uid)
   where <- store_where("bench", uid)
-  path <- file.path(store$path, "benches", paste0(uid, ".json"))
+  path <- if (inherits(store, "hr_store_db")) where
+          else file.path(store$path, "benches", paste0(uid, ".json"))
   kids <- obj$children %||% list()
   child_uids <- obj$child_uids %||% list()
   if (!is.list(kids) || !is.list(child_uids) || length(kids) != length(child_uids)) {
@@ -500,8 +501,10 @@ store_objects_template <- function() {
 
 # ---- where a store's files come from ----------------------------------------
 #
-# The readers above read a store through these functions, so they name the
-# files they need without building paths themselves.
+# The readers above read a store through these functions, so the same code
+# reads a directory and a database that hr_store_import() filled
+# (hr_store_db(), core-store-db.R). A database holds each file's text as it
+# was written, so both give the same bytes, checked by the same hash.
 
 #' The directory of a file type, relative to the store.
 #' @noRd
@@ -516,13 +519,16 @@ store_where <- function(type, uid, kind = NULL) {
   sprintf("%s/%s.json", store_dir_of(type, kind), uid)
 }
 
-#' The store's path, for messages.
+#' The store's path, or a name for a database, for messages.
 #' @noRd
-store_label <- function(store) store$path
+store_label <- function(store) {
+  if (inherits(store, "hr_store_db")) "the database" else store$path
+}
 
 #' The uids of one file type a store holds, sorted.
 #' @noRd
 store_uids <- function(store, type, kind = NULL) {
+  if (inherits(store, "hr_store_db")) return(store_db_uids(store, type, kind))
   files <- store_uid_files(file.path(store$path, store_dir_of(type, kind)))
   sub("\\.json$", "", basename(files))
 }
@@ -530,12 +536,14 @@ store_uids <- function(store, type, kind = NULL) {
 #' Does the store hold this uid as this file type?
 #' @noRd
 store_has <- function(store, type, uid, kind = NULL) {
+  if (inherits(store, "hr_store_db")) return(uid %in% store_db_uids(store, type, kind, uid))
   file.exists(file.path(store$path, store_dir_of(type, kind), paste0(uid, ".json")))
 }
 
 #' One file, read and checked as store_read_file() checks it.
 #' @noRd
 store_fetch <- function(store, type, uid, kind = NULL) {
+  if (inherits(store, "hr_store_db")) return(store_db_fetch(store, type, uid, kind)[[1L]])
   store_read_file(file.path(store$path, store_dir_of(type, kind), paste0(uid, ".json")),
                   type, kind)
 }
@@ -543,12 +551,15 @@ store_fetch <- function(store, type, uid, kind = NULL) {
 #' Every file of one type, read and checked, in uid order.
 #' @noRd
 store_fetch_all <- function(store, type, kind = NULL) {
+  if (inherits(store, "hr_store_db")) return(store_db_fetch(store, type, NULL, kind))
   lapply(store_uid_files(file.path(store$path, store_dir_of(type, kind))), store_read_file,
          type = type, kind = kind)
 }
 
-#' The kinds of record the store holds: the directories under objects/.
+#' The kinds of record the store holds: the directories under objects/, or
+#' the kinds in a database's `objects` table.
 #' @noRd
 store_object_kinds <- function(store) {
+  if (inherits(store, "hr_store_db")) return(store_db_kinds(store))
   sort(basename(list.dirs(file.path(store$path, "objects"), recursive = FALSE)))
 }

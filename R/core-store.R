@@ -255,6 +255,7 @@ store_meta_read <- function(path) {
 #' An hr_store, or the store at a path, opened without creating one.
 #' @noRd
 store_open <- function(store) {
+  if (inherits(store, "hr_store_db")) return(store_db_open(store$con))
   if (inherits(store, "hr_store")) return(store_meta_read(store$path))
   if (is.character(store) && length(store) == 1L && !is.na(store)) {
     return(hr_store(store, create = FALSE))
@@ -507,6 +508,12 @@ store_side_check <- function(store, kind) {
 hr_store_put <- function(store, x, name = NULL, tags = NULL) {
   store_guard()
   store <- store_open(store)
+  if (inherits(store, "hr_store_db")) {
+    gr_abort(paste0("A store read from a database with hr_store_db() is read only: the directory ",
+                    "is the record. Put the object into the directory store, then import it ",
+                    "with hr_store_import()."),
+             class = "hr_store_read_only")
+  }
   if (!is.null(name) && (!is.character(name) || length(name) != 1L || is.na(name))) {
     gr_abort("`name` must be NULL or one string.", class = "gr_bad_setting")
   }
@@ -1010,7 +1017,8 @@ store_read_run <- function(store, uid) {
   if (!identical(head$steps_sha256, steps$steps_sha256)) {
     where <- store_where("steps", uid)
     store_corrupt(where, "its steps are not the ones its run header names",
-                  file.path(store$path, "steps", paste0(uid, ".json")))
+                  if (inherits(store, "hr_store_db")) where
+                  else file.path(store$path, "steps", paste0(uid, ".json")))
   }
   list(head = head, steps = steps)
 }
@@ -1049,7 +1057,8 @@ store_get_object <- function(store, uid, kind) {
   }
   obj <- store_fetch(store, "object", uid, kind)
   where <- store_where("object", uid, kind)
-  path <- file.path(store$path, "objects", kind, paste0(uid, ".json"))
+  path <- if (inherits(store, "hr_store_db")) where
+          else file.path(store$path, "objects", kind, paste0(uid, ".json"))
   fail <- function(e) {
     store_corrupt(where, conditionMessage(e), path,
                   setdiff(class(e), c("hr_store_corrupt", "gr_error", "error", "condition")))

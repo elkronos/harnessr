@@ -252,9 +252,10 @@ store_read_file <- function(path, type, kind = NULL) {
   store_read_bytes(bytes, sub("\\.json$", "", basename(path)), type, kind, where, path)
 }
 
-#' store_read_file() on the bytes of a file already read. `uid` is the uid
-#' the file is stored under, `where` the name used in messages and `path` the
-#' `file` of a condition.
+#' store_read_file() on the bytes of a file already read: from a directory,
+#' or from the text a database import copied (core-store-db.R). `uid` is the
+#' uid the file is stored under, `where` the name used in messages and
+#' `path` the `file` of a condition.
 #' @noRd
 store_read_bytes <- function(bytes, uid, type, kind = NULL, where, path = where) {
   known <- c(.hr_store_common, .hr_store_fields[[type]])
@@ -470,11 +471,12 @@ store_unsupported <- function(where, why) {
 # callback run after the module returned, have no frame of the run above
 # them, and R cannot stop a process from opening the store's directory.
 
-#' Stop when called from inside a module's or step's function.
+#' Stop when called from inside a module's or step's function. `fn` names
+#' the writer in the message.
 #' @noRd
-store_guard <- function() {
+store_guard <- function(fn = "hr_store_put()") {
   if (store_inside_fn()) {
-    gr_abort(paste0("hr_store_put() was called from inside a module's or step's function. ",
+    gr_abort(paste0(fn, " was called from inside a module's or step's function. ",
                     "A store takes no part in a run: put the run's trace or results after the run ",
                     "returns. This check guards against code that couples a run to the store by ",
                     "accident; it is not a security boundary."),
