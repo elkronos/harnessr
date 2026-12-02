@@ -496,6 +496,20 @@ test_that("an admission has a record_sha256 over its canonical form", {
   expect_error(as_json(changed), class = "hr_judge_admission_hash_mismatch")
 })
 
+test_that("an admission for a scoring claim reads back from its canonical form", {
+  # A scoring claim has no `route`; reading it must not take `routes` for it.
+  v <- hr_judge_validate(ja_config(), ja_labels(), B = 0)
+  for (th in list(c(0.75, 0.65), c(0.95, 0.95))) {
+    a <- hr_judge_admit(v, sens_min = th[1], spec_min = th[2])
+    expect_null(a$route)
+    back <- harnessr:::admission_read(unclass(as_json(a, pretty = FALSE)))
+    expect_null(back$route)
+    expect_identical(back$record_sha256, a$record_sha256)
+    expect_identical(back$admitted, a$admitted)
+    expect_identical(back$routes, a$routes)
+  }
+})
+
 test_that("registrations and admissions round trip on the held-out side of a store only", {
   r <- ja_registered(0.75, 0.65, claim = "replacement")
   v <- hr_judge_validate(ja_config(), r$lab, B = 200, seed = 7, ceiling = ja_ceiling(),
