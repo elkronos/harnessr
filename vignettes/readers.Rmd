@@ -438,7 +438,7 @@ model, harnessr would send no effort and the trace would have no `effort`
 column. A request at `"high"` can spend the whole output cap reasoning and come
 back cut off, so give it room with `max_answer_tokens`. `gr_compare()` (below)
 counts recipes that differ only in effort as different, so you can test what a
-lower effort costs. "Where the document layer builds on this" in
+lower effort costs. "The document layer builds on this" in
 `vignette("effort")` covers effort across a literature review, and its
 `effort_mode` walkthrough raises the effort of a read.
 

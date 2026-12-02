@@ -422,7 +422,7 @@
   that returns `NULL` sends nothing more. In a parallel batch the function
   runs in the worker, with what it uses from your workspace. A replay
   retries a refusal only where the recorded run did. See
-  "When the provider says the prompt is too long" in `vignette("context")`.
+  "A provider that refuses a long prompt" in `vignette("context")`.
 
 * **`hr_mock_client()` gains `mode = "overflow"`**, which refuses the first
   request with OpenAI's overflow body and answers every request after it.

@@ -389,7 +389,7 @@ picked. `vignette("review")` covers reading a whole folder.
 `inv$totals` adds up the tokens and prices one request per readable file with
 your model: the file's tokens in, and an assumed 500-token answer out.
 `hr_estimate_cost()` gives the figure and its `priced`, `as_of` and `certain`
-columns ("What a cost estimate says: `hr_estimate_cost()`" in
+columns ("Reading a cost estimate: `hr_estimate_cost()`" in
 `vignette("models")`). `cost_floor_usd` is a rough guide: the real cost can be
 higher or lower. Reading strategies that make several requests per document
 cost more, and short answers cost less. The total leaves out files whose size

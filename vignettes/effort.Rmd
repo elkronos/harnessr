@@ -220,7 +220,7 @@ hr_call(effort_seen, "hi", model = "reasoner", label = "extract.chunk",
 
 Check the trace's `effort` column after a first run. The document layer checks
 its own maps against the labels its readers declare (see
-[Where the document layer builds on this](#document-layer)).
+[The document layer builds on this](#document-layer)).
 
 ## The cost of effort {#what-effort-costs}
 
