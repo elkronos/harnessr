@@ -172,16 +172,17 @@ hr_store_import <- function(store, con, uids = NULL, local = FALSE) {
   if (!is.logical(local) || length(local) != 1L || is.na(local)) {
     gr_abort("`local` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
-  store_db_sqlite(con, write = TRUE, local = local)
-  store_db_migrate(con)
-  store_db_bind(con, store)
-
   # A kind registered with hr_register_store_kind() is imported as the
   # store's own records are. One no one registered in this session stops the
-  # import before anything is written, since its rows cannot be checked.
+  # import before anything is written, tables included, since its rows
+  # cannot be checked.
   kinds <- store_object_kinds(store)
   odd <- setdiff(kinds, setdiff(names(store_kinds()), c("run", "bench")))
   if (length(odd)) store_unknown_kind(odd[1])
+
+  store_db_sqlite(con, write = TRUE, local = local)
+  store_db_migrate(con)
+  store_db_bind(con, store)
   benches <- store_uids(store, "bench")
   runs <- store_uids(store, "run")
   records <- lapply(kinds, function(k) store_uids(store, "object", k))

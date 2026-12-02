@@ -288,7 +288,8 @@ test_that("a registered kind imports, and a kind no one registered is refused", 
   # An import of a store holding it writes nothing.
   con2 <- db_con()
   expect_error(hr_store_import(s, con2), class = "hr_store_unknown_kind")
-  expect_identical(sum(db_count(con2)), 0L)
+  # Not even the tables: the store is refused before the schema is made.
+  expect_identical(DBI::dbListTables(con2), character(0))
 })
 
 test_that("a content = \"none\" store imports no text", {
