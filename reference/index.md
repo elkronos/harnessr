@@ -194,6 +194,28 @@ recorded run without a model. See
 - [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
   : A client that answers from a recorded run
 
+### Store
+
+Keep runs, benchmarks and the records they are scored against in a
+directory of JSON files, list them as tables, and read them back to
+report on or replay. See
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md).
+
+- [`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md)
+  [`print(`*`<hr_store>`*`)`](https://elkronos.github.io/harnessr/reference/hr_store.md)
+  : Open or create a run store
+- [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
+  : Put a run, a benchmark or a record into a store
+- [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md)
+  : Read one object back from a store
+- [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md)
+  : Rebuild a stored benchmark
+- [`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+  [`hr_store_steps()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+  [`hr_store_scores()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+  [`hr_store_objects()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+  : Tables of what a store holds
+
 ### Compose steps and chains
 
 Build a run from steps, run them in order as one arm, derive a chain by

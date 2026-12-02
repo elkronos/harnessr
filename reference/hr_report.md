@@ -420,6 +420,10 @@ reference the registration names, as an
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
 result does (error class `hr_registration_mismatch`), and a registration
 changed after it was made is refused (class `hr_registration_changed`).
+A registration read back with
+[`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md)
+has `origin = "file"` and is checked by the SHA-256 of its stored form,
+its `record_sha256`.
 
 Below 5 runs (`min_runs`) the report is descriptive only: point
 estimates without intervals, resamples or rank intervals. Cost and

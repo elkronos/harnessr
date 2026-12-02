@@ -48,7 +48,10 @@ hr_replay_client(source, strict = TRUE, on_exhausted = c("error", "flag"))
 
 An object of class `gr_replay_client`, usable anywhere a
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
-is. It also carries `$stats()` and `$missed()`.
+is. It also carries `$stats()` and `$missed()`. A run read from a masked
+store with `replayable = FALSE` (see
+[`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md))
+is refused with an error of class `hr_store_unreplayable`.
 
 ## Details
 

@@ -200,6 +200,11 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_skill.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_step.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_step_command.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_store.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_store_bench.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_store_get.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_store_put.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_store_runs.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_sweep.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_sweep_check.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_tfidf.html</loc></url>

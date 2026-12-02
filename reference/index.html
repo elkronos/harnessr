@@ -509,6 +509,50 @@
         <dd>A client that answers from a recorded run</dd>
       </dl></div><div class="section level2">
 
+      <h3 id="store">Store<a class="anchor" aria-label="anchor" href="#store"></a></h3>
+      <div class="section-desc"><p>Keep runs, benchmarks and the records they are scored against in a directory of JSON files, list them as tables, and read them back to report on or replay. See <code><a href="../articles/runs.html">vignette("runs")</a></code>.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="hr_store.html">hr_store()</a></code> <code><a href="hr_store.html">print(<i>&lt;hr_store&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Open or create a run store</dd>
+
+        <dt>
+
+          <code><a href="hr_store_put.html">hr_store_put()</a></code>
+
+        </dt>
+        <dd>Put a run, a benchmark or a record into a store</dd>
+
+        <dt>
+
+          <code><a href="hr_store_get.html">hr_store_get()</a></code>
+
+        </dt>
+        <dd>Read one object back from a store</dd>
+
+        <dt>
+
+          <code><a href="hr_store_bench.html">hr_store_bench()</a></code>
+
+        </dt>
+        <dd>Rebuild a stored benchmark</dd>
+
+        <dt>
+
+          <code><a href="hr_store_runs.html">hr_store_runs()</a></code> <code><a href="hr_store_runs.html">hr_store_steps()</a></code> <code><a href="hr_store_runs.html">hr_store_scores()</a></code> <code><a href="hr_store_runs.html">hr_store_objects()</a></code>
+
+        </dt>
+        <dd>Tables of what a store holds</dd>
+      </dl></div><div class="section level2">
+
       <h3 id="compose-steps-and-chains">Compose steps and chains<a class="anchor" aria-label="anchor" href="#compose-steps-and-chains"></a></h3>
       <div class="section-desc"><p>Build a run from steps, run them in order as one arm, derive a chain by dropping or replacing a step, list, change and sweep its settings by path, give a step a skill, check a step’s output by running a program, and turn that program’s result into text for a prompt. See <code><a href="../articles/compose.html">vignette("compose")</a></code>.</p></div>
 

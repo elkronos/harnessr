@@ -2,6 +2,93 @@
 
 ## harnessr 0.7.0.9000
 
+### Run store
+
+- **[`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md)
+  keeps runs, benchmarks and records in a directory of JSON files.** A
+  store holds one side, chosen when you create it: `"runs"` (traces,
+  benchmarks, rubrics, contrast registrations,
+  [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+  and
+  [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md)
+  results) or `"heldout"` (judge validation records, judge registrations
+  and admissions,
+  [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md),
+  review samples, references and signal calibrations). Each side refuses
+  the other’s objects with an error of class `hr_store_wrong_side`, on
+  the way in and on the way out. Nothing writes to a store until you
+  call
+  [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md),
+  and no run function takes a store, so requests and cache keys are
+  unchanged.
+- **[`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
+  writes an object and returns its uid.** The uid is the SHA-256 of the
+  file’s canonical JSON without `uid`, `stored_utc` and the package
+  version; a steps file’s hash also leaves out its own `steps_sha256`,
+  and a benchmark’s uid its runs’ uids in `child_uids`. A run header
+  holds its steps’ hash, so a run’s uid covers its steps. Every reader
+  computes the hash again: a changed byte is an error of class
+  `hr_store_corrupt`. Putting the same object again writes nothing. A
+  trace put again after more requests is a new snapshot that names the
+  earlier one in `supersedes`. A benchmark’s runs are stored as runs
+  with `parent_uid` set, and the benchmark as a container without the
+  steps it folded in, so its cost is counted once. Writes go to a
+  temporary file and a rename, with no index and no lock, so several
+  processes can write to one store. Functions, environments, unknown
+  classes, RDS files and files from a newer harnessr are refused, each
+  with its own class.
+- **[`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md)
+  and
+  [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md)
+  read an object back.** A run comes back as a read-only trace that
+  [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+  replays; a benchmark as an `hr_bench` for
+  [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md);
+  a record [`identical()`](https://rdrr.io/r/base/identical.html) to
+  what was put. A judge validation record, a judge registration, an
+  admission and a contrast registration come back with `origin = "file"`
+  and their `record_sha256`:
+  [`hr_judge_valid()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+  and `hr_report(registration =)` check them by it,
+  [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+  and
+  [`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+  take a stored judge registration, and
+  [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+  refuses such a record unless `trust = TRUE`. A rubric with validation
+  records is split: the rubric on the runs side, the records on the
+  heldout side, linked by `rubric_sha256`.
+- **[`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md),
+  [`hr_store_steps()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md),
+  [`hr_store_scores()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+  and
+  [`hr_store_objects()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+  list a store as tables**, with fixed column types and filters on
+  columns and the start time; a `tags` filter matches each tag a run was
+  put with. Costs are the runs’ own: a price registered later does not
+  change them.
+  [`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+  read 10,000 runs in about 15 seconds on the development machine
+  (`dev/bench-store.R`); the tests hold it under 60.
+- **A masked store** (`hr_store(mask = TRUE)`) masks every string of a
+  run and a benchmark and records the count. Replay keys are never
+  computed again from masked text. A run with a step recorded before
+  replay keys existed, whose prompt masking changed, is stored with
+  `replayable = FALSE`, and
+  [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+  refuses it with `hr_store_unreplayable`.
+- **A writer guard.**
+  [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
+  refuses, with class `hr_store_inside_run`, to run inside an arm, a
+  chain’s step, a reader, segmenter, extractor, cleaner, embedder or a
+  module
+  [`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)
+  runs. It catches accidents; it is not a security boundary.
+  [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md),
+  section “Saving and sharing runs”, shows the store.
+- `content = "none"`, a store without prompts and replies, is not built
+  yet: `hr_store(content = "none")` is refused with `hr_store_not_yet`.
+
 ### Conversations
 
 - **[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
@@ -833,11 +920,8 @@
   time, so a default record is unchanged.
 - **Validation stays binary.** A judge on an ordinal rubric is validated
   on the collapse to its pass levels, and the print says so.
-- **Judge registrations and admissions are held-out kinds for the run
-  store**, which is not released yet. A store that holds runs will
-  refuse them with class `hr_store_wrong_side`, and a held-out store
-  keeps each one’s portable text unchanged, so its `record_sha256`
-  survives the round trip.
+- **Judge registrations and admissions are heldout kinds of the run
+  store** (see “Run store” above).
 - [`hr_review_sample()`](https://elkronos.github.io/harnessr/reference/hr_review_sample.md)’s
   print now sends unequal probabilities to
   `hr_judge_validate(inclusion_prob =)` instead of saying the validation
