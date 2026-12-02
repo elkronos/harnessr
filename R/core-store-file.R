@@ -4,8 +4,9 @@
 # A store is a directory of JSON files (hr_store()). Every file is written
 # once, under a temporary name and renamed, and its name is its uid: the
 # SHA-256 of its own canonical JSON without `uid`, `stored_utc` and the
-# package version (store_unhashed() names the fields each type leaves out). Every reader computes the hash again, so a changed byte is
-# found (hr_store_corrupt). There is no index file and no lock: two processes
+# package version (store_unhashed() names the fields each type leaves out).
+# Every reader computes the hash again, so a changed byte is found
+# (hr_store_corrupt). There is no index file and no lock: two processes
 # that write the same uid write the same content, and a reader never sees a
 # file before its rename.
 

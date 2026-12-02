@@ -762,11 +762,12 @@ envelope "Files harnessr writes" describes, with `format`
 uid is the SHA-256 of the file without `uid`, `stored_utc` and `harnessr`. A
 run header holds `steps_sha256`, the hash of its steps file, so a run's uid
 covers its steps. A steps file's hash leaves out that field, and a
-benchmark's uid leaves out `child_uids`, its runs' uids. Every reader computes it again, so a file changed after it was written is
-refused with an error of class `hr_store_corrupt`. A file from a newer
-harnessr is refused with `hr_store_newer`. Every write goes to a temporary
-file that is then renamed, so several processes can write to one store at
-once and a reader never sees half a file.
+benchmark's uid leaves out `child_uids`, its runs' uids. Every reader
+computes it again, so a file changed after it was written is refused with
+an error of class `hr_store_corrupt`. A file from a newer harnessr is
+refused with `hr_store_newer`. Every write goes to a temporary file that is
+then renamed, so several processes can write to one store at once and a
+reader never sees half a file.
 
 ## Files harnessr writes {#files}
 
