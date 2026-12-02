@@ -1,5 +1,54 @@
 # harnessr 0.7.0.9000
 
+## Run store
+
+* **`hr_store()` keeps runs, benchmarks and records in a directory of JSON
+  files.** A store holds one side, chosen when you create it: `"runs"`
+  (traces, benchmarks, rubrics, contrast registrations, `hr_report()` and
+  `hr_agreement()` results) or `"heldout"` (judge validation records,
+  `hr_scores()`, review samples, references and signal calibrations). Each
+  side refuses the other's objects with an error of class
+  `hr_store_wrong_side`. Nothing writes to a store until you call
+  `hr_store_put()`, and no run function takes a store, so requests and cache
+  keys are unchanged.
+* **`hr_store_put()` writes an object and returns its uid.** The uid is the
+  SHA-256 of the file's canonical JSON without `uid`, `stored_utc` and the
+  package version, and every reader computes it again: a changed byte is an
+  error of class `hr_store_corrupt`. Putting the same object again writes
+  nothing. A trace put again after more requests is a new snapshot that names
+  the earlier one in `supersedes`. A benchmark's runs are stored as runs with
+  `parent_uid` set, and the benchmark as a container without the steps it
+  folded in, so its cost is counted once. Writes go to a temporary file and a
+  rename, with no index and no lock, so several processes can write to one
+  store. Functions, environments, unknown classes, RDS files and files from a
+  newer harnessr are refused, each with its own class.
+* **`hr_store_get()` and `hr_store_bench()` read an object back.** A run
+  comes back as a read-only trace that `hr_replay_client()` replays; a
+  benchmark as an `hr_bench` for `hr_report()`; a record `identical()` to what
+  was put. A judge validation record and a contrast registration come back
+  with `origin = "file"` and their `record_sha256`: `hr_judge_valid()` and
+  `hr_report(registration =)` check them by it, and `hr_scorer_judge()`
+  refuses such a record unless `trust = TRUE`. A rubric with validation
+  records is split: the rubric on the runs side, the records on the heldout
+  side, linked by `rubric_sha256`.
+* **`hr_store_runs()`, `hr_store_steps()`, `hr_store_scores()` and
+  `hr_store_objects()` list a store as tables**, with fixed column types and
+  filters on columns and the start time. Costs are the runs' own: a price
+  registered later does not change them. `hr_store_runs()` read 10,000 runs
+  in about 13 seconds on the development machine; the tests hold it under 60.
+* **A masked store** (`hr_store(mask = TRUE)`) masks every string of a run
+  and a benchmark and records the count. Replay keys are never computed again
+  from masked text. A run with a step recorded before replay keys existed,
+  whose prompt masking changed, is stored with `replayable = FALSE`, and
+  `hr_replay_client()` refuses it with `hr_store_unreplayable`.
+* **A writer guard.** `hr_store_put()` refuses, with class
+  `hr_store_inside_run`, to run inside an arm, a chain's step, a reader,
+  segmenter, extractor, cleaner, embedder or a module `hr_check_module()`
+  runs. It catches accidents; it is not a security boundary.
+  `vignette("runs")`, section "Saving and sharing runs", shows the store.
+* `content = "none"`, a store without prompts and replies, is not built yet:
+  `hr_store(content = "none")` is refused with `hr_store_not_yet`.
+
 ## Conversations
 
 * **`hr_conversation()` keeps the turns of a multi-turn chat.** `hr_say()`
