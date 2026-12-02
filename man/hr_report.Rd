@@ -334,7 +334,9 @@ class \code{hr_dev_not_evidence}. The \code{bench} must
 carry the hash of the reference the registration names, as an
 \code{\link[=hr_benchmark]{hr_benchmark()}} result does (error class \code{hr_registration_mismatch}),
 and a registration changed after it was made is refused (class
-\code{hr_registration_changed}).
+\code{hr_registration_changed}). A registration read back with
+\code{\link[=hr_store_get]{hr_store_get()}} has \code{origin = "file"} and is checked by the SHA-256 of
+its stored form, its \code{record_sha256}.
 
 Below 5 runs (\code{min_runs}) the report is descriptive only: point estimates without
 intervals, resamples or rank intervals. Cost and pass^k intervals (BCa),

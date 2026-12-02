@@ -764,6 +764,38 @@
       "formals": ["name", "argv", "parse = c(\"exit\", \"testthat\")", "timeout = 60", "held = FALSE", "wd = NULL", "expect_pass = NULL"],
       "type": "function"
     },
+    "hr_store": {
+      "formals": ["path", "content = c(\"full\", \"none\")", "mask = hr_options(\"mask_secrets\")", "holds = c(\"runs\", \"heldout\")", "create = TRUE"],
+      "type": "function"
+    },
+    "hr_store_bench": {
+      "formals": ["store", "uid"],
+      "type": "function"
+    },
+    "hr_store_get": {
+      "formals": ["store", "uid"],
+      "type": "function"
+    },
+    "hr_store_objects": {
+      "formals": ["store", "kind = NULL"],
+      "type": "function"
+    },
+    "hr_store_put": {
+      "formals": ["store", "x", "name = NULL", "tags = NULL"],
+      "type": "function"
+    },
+    "hr_store_runs": {
+      "formals": ["store", "...", "since = NULL", "all = FALSE"],
+      "type": "function"
+    },
+    "hr_store_scores": {
+      "formals": ["store", "bench = NULL", "reportable_only = TRUE"],
+      "type": "function"
+    },
+    "hr_store_steps": {
+      "formals": ["store", "uid = NULL", "kind = c(\"request\", \"local\", \"all\")"],
+      "type": "function"
+    },
     "hr_sweep": {
       "formals": ["base", "grid", "name = NULL"],
       "type": "function"
@@ -1324,6 +1356,11 @@
     },
     "print.hr_step": {
       "class": "hr_step",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_store": {
+      "class": "hr_store",
       "formals": ["x", "..."],
       "generic": "print"
     }

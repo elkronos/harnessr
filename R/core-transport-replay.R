@@ -185,7 +185,9 @@ link_target <- function(path) {
 #'   result that looks like the original but is not. With `FALSE` a miss returns
 #'   a failed [gr_result] instead, so a partially recorded trace still runs.
 #' @return An object of class `gr_replay_client`, usable anywhere a
-#'   [hr_client()] is. It also carries `$stats()` and `$missed()`.
+#'   [hr_client()] is. It also carries `$stats()` and `$missed()`. A run read
+#'   from a masked store with `replayable = FALSE` (see [hr_store_put()]) is
+#'   refused with an error of class `hr_store_unreplayable`.
 #'
 #' @section Matching:
 #' A response is matched on the exact prompt messages plus the model id the
@@ -306,6 +308,15 @@ link_target <- function(path) {
 #'                 client = hr_replay_client(f))$answer
 hr_replay_client <- function(source, strict = TRUE, on_exhausted = c("error", "flag")) {
   on_exhausted <- match.arg(on_exhausted)
+  # A run a masked store marked unreplayable: a step without a replay key is
+  # found by its prompt, and masking changed that prompt (hr_store_put()).
+  if (inherits(source, "gr_trace") &&
+      identical(get0("replayable", envir = source, inherits = FALSE), FALSE)) {
+    gr_abort(paste0("This run was read from a masked store, and masking changed the prompt of a ",
+                    "step recorded without a replay key, so a replay could not find that reply. ",
+                    "Replay it from an unmasked copy of the trace."),
+             class = "hr_store_unreplayable")
+  }
   # Read once: a file is parsed, and a trace listed, a single time for all the
   # lookups below.
   source <- replay_read(source)
