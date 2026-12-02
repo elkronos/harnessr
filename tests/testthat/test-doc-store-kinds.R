@@ -134,3 +134,11 @@ test_that("a corpus key is the one the corpus store has always written", {
   cl$model <- "other"
   expect_identical(key(cl), "23bc2b8fff270d26")
 })
+
+test_that("a store that keeps no content refuses corpus summaries and writes nothing", {
+  cx <- doc_kinds_corpus()
+  none <- hr_store(file.path(withr::local_tempdir(), "none"), content = "none")
+  expect_error(hr_store_put(none, cx$out), class = "hr_store_content_none")
+  expect_identical(nrow(hr_store_objects(none)), 0L)
+  expect_length(list.files(file.path(none$path, "objects"), recursive = TRUE), 0L)
+})
