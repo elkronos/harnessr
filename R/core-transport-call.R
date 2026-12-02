@@ -157,8 +157,8 @@ print.gr_result <- function(x, ...) {
 #'   API request carries also bounds the model's hidden reasoning, so a small
 #'   cap is sent as at least 2048 tokens (within the model's limit and the
 #'   context window); otherwise the reasoning can use all of it and the reply
-#'   come back empty. The reply is then no longer held to the smaller cap by the
-#'   API, and the extra tokens are billed if the model uses them.
+#'   come back empty. The API then no longer holds the reply to the smaller
+#'   cap, and the provider bills the extra tokens if the model uses them.
 #' @param temperature Sampling temperature. `hr_call()` drops it for reasoning
 #'   models that reject it.
 #' @param schema Optional JSON Schema (as a list) requesting structured output.
@@ -189,9 +189,9 @@ print.gr_result <- function(x, ...) {
 #'   answer after rounds of reading, which may spend the calls and dollars a
 #'   governor holds back with `reserve_calls` and `reserve_usd` (see
 #'   [hr_governor()]). `FALSE` (the default) for any other request, which is
-#'   refused once it would reach into them. It changes nothing else: not the
-#'   request, the trace, or a cache or replay key. Must be named in full,
-#'   since it follows `...`.
+#'   refused once it would reach into them. The request, the trace and the
+#'   cache and replay keys stay as they are. Must be named in full, since it
+#'   follows `...`.
 #' @return A [gr_result]. **Never** `NULL`; `$text` is always a single string,
 #'   `""` on failure. A successful HTTP call that returned no text (a refusal, a
 #'   content filter) is reported as `ok = FALSE`, so an empty completion is never
@@ -206,11 +206,11 @@ print.gr_result <- function(x, ...) {
 #'   said about its reply (`NA` where it said nothing; `$model` stays the model
 #'   asked for), and `$attempts` is how many requests were sent for it,
 #'   retries included, 0 for a reply from a cache or a recording.
-#'   A request that would pass one of the run's limits (see [hr_governor()])
-#'   is not sent: it comes back with `ok = FALSE`, `$refused = TRUE`, an
-#'   `$error` naming the limit and the condition in `$refusal`, after a
-#'   condition of class `hr_budget_refused` is signalled. It is not recorded
-#'   as a step of the trace.
+#'   `hr_call()` does not send a request that would pass one of the run's
+#'   limits (see [hr_governor()]). It signals a condition of class
+#'   `hr_budget_refused` and returns `ok = FALSE`, `$refused = TRUE`, an
+#'   `$error` naming the limit and the condition in `$refusal`. The trace
+#'   gets no step for it.
 #'
 #'   A request the provider refuses because its prompt is longer than the
 #'   model's context window (a 400 or 413 whose error body says so in one of
@@ -221,9 +221,9 @@ print.gr_result <- function(x, ...) {
 #'   `context_window`, the window registered for the model, and the HTTP
 #'   `status`. The trace step
 #'   records the same in its `overflow` field, and a condition of class
-#'   `hr_context_overflow` is signalled. A refusal that reaches `hr_call()` as
-#'   an error raised through [hr_ellmer_client()] or [hr_backend_client()] is
-#'   named the same way when its message carries httr2's "HTTP 400" or "HTTP
+#'   `hr_context_overflow` is signalled. `hr_call()` names a refusal the same
+#'   way when it arrives as an error from [hr_ellmer_client()] or
+#'   [hr_backend_client()] whose message carries httr2's "HTTP 400" or "HTTP
 #'   413" and one of those phrasings. A 400 with any other body is left as
 #'   it was. `hr_options(on_overflow =)` can retry such a request once with a
 #'   smaller prompt your own function makes; see [hr_options()]. A replay

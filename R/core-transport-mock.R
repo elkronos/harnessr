@@ -16,8 +16,9 @@
 #' `embed_handler` unless `hr_options(embedder =)` names a registered embedder
 #' (see the `embedder` argument of [hr_embed()]), reporting
 #' `embedding_source = "api"`, so an offline run gets semantic-shaped vectors
-#' rather than the lexical fallback. A mock embed handler that fails or returns
-#' the wrong number of rows is still caught and still degrades, like any other.
+#' rather than the lexical fallback. [hr_embed()] still catches a mock embed
+#' handler that fails or returns the wrong number of rows, and falls back as it
+#' does for any other.
 #'
 #' `mode` makes the mock misbehave the way a provider can, so you can test how
 #' your code copes offline. It changes chat replies only; embeddings are left

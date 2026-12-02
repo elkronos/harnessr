@@ -23,9 +23,9 @@
 #'
 #' An error sits at the step of the request that failed. A refusal has no
 #' time and no step of its own. It records how many steps the trace held when
-#' the request was refused, so its row follows the last of them, also for a
-#' refusal folded in from a benchmark, a batch or another stage, whose count
-#' moves with the steps it came with. A trace saved by harnessr 0.7.0 records
+#' the request was refused, and its row follows the last of them. The same
+#' holds for a refusal folded in from a benchmark, a batch or another stage:
+#' its count moves with the steps it came with. A trace saved by harnessr 0.7.0 records
 #' only how many requests had been made: the row then follows that request (or
 #' comes first, when it was refused before any request), a local step
 #' recorded between that request and the refusal is listed after it, and a

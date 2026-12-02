@@ -6,7 +6,7 @@
 #' `(messages, params)` and returns a string or a [gr_result]; everything else
 #' the package does (context budgeting, cost and call caps, provenance, the
 #' run trace, [hr_cache()], [hr_replay_client()], [gr_compare()]) works
-#' exactly as it does for the built-in HTTP client.
+#' as it does for the built-in HTTP client.
 #'
 #' Use it to reach a provider this package does not speak to, a company proxy, a
 #' local model, or another R package's client. [hr_ellmer_client()] is this
@@ -24,7 +24,7 @@
 #'   (`retrieve`, and the `semantic` segmenter) fall back to hashed lexical
 #'   vectors and warn.
 #' @param id Stable identity for this backend, used by [hr_cache()] and by
-#'   [gr_read_many()]'s `store`. Read this before you set up a durable cache.
+#'   [gr_read_many()]'s `store`.
 #'
 #'   For [hr_client()] a cache key can be built from the API shape, base URL and
 #'   model, because those completely describe what will answer: two clients with

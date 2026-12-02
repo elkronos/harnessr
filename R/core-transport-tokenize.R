@@ -97,7 +97,7 @@ hr_tokenizer <- function() hr_options("tokenizer")
 #' @param model Optional model id; used only by tokenizers that are
 #'   encoding-specific (e.g. `"tiktoken"`).
 #' @return Integer vector of token counts: under the default tokenizer, an
-#'   estimate built to err high (see above for the one kind of text where it
+#'   estimate built to err high (Details names the one kind of text where it
 #'   can fall short).
 #' @seealso [hr_set_tokenizer()], [hr_truncate_tokens()], [hr_budget()]
 #' @family cost and token functions

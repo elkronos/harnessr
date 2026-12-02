@@ -32,12 +32,12 @@
 #' holds everything [hr_replay_client()] needs, so save a trace to take a run
 #' out of the session that recorded it.
 #'
-#' The JSON goes to a temporary file in the same directory, which is then
-#' renamed to `path`, as [hr_cache()] writes its entries. An error or an
+#' `hr_trace_save()` writes the JSON to a temporary file in the same directory
+#' and then renames it to `path`, as [hr_cache()] writes its entries. An error or an
 #' interrupt during the write leaves any file already at `path` as it was and
 #' never leaves half a file there, and the temporary file is removed. A file
 #' already at `path` keeps its permissions, so a file you restricted to your
-#' own user stays that way. When `path` is a symbolic link, the file it points
+#' own user stays that way. If `path` is a symbolic link, the file it points
 #' to gets the new content and the link stays.
 #'
 #' With `hr_options(mask_secrets = TRUE)` key-shaped strings in the file
@@ -203,10 +203,9 @@ link_target <- function(path) {
 #' reasoning model and the recording session's did (a gateway model
 #' registered with [hr_register_model()] there and not here), and a call
 #' through an ellmer chat, which sends no effort, is matched on the one it
-#' asked for. The model id can differ from the
-#' model the trace records as
-#' answering: an [hr_ellmer_client()] answers with its chat's model whatever the
-#' recipe asked for, and its runs replay all the same.
+#' asked for. The model id can differ from the model the trace records as
+#' answering. An [hr_ellmer_client()] answers with its chat's model whatever
+#' the recipe asked for, and its runs still replay.
 #'
 #' A step recorded before `replay_key` existed (readgpt 0.6.0, and harnessr
 #' before this key) is matched on the old key, `readgpt-replay-v1`: the
@@ -216,7 +215,7 @@ link_target <- function(path) {
 #' cannot then show that the temperature, cap and schema were the recorded
 #' ones. `$stats()$legacy_hits` counts these replies.
 #'
-#' The replay client's own model, which a read that names none asks for, is
+#' A read that names no model asks for the replay client's own model, which is
 #' the model the recorded reads asked for. One trace can hold reads through
 #' clients built for different models, and a recording made by readgpt 0.5.0
 #' asked for `hr_options("model")` on a read and for the client's model
@@ -264,7 +263,7 @@ link_target <- function(path) {
 #' A saved trace says whether a limit cut the run short (`budget_stop`,
 #' `stop_reason`), and a replay of such a run stops where it stopped when it
 #' runs under the limits it was recorded with. Replayed calls count against
-#' `max_calls` as they did when recorded. When the spending limit stopped the
+#' `max_calls` as they did when recorded. If the spending limit stopped the
 #' recorded run, each replayed call also counts what it cost when recorded
 #' against `max_cost_usd` (in the trace's `replayed_usd`; nothing is spent);
 #' for any other run it counts nothing, so a replay of an expensive run is not

@@ -215,8 +215,9 @@ command_expect_pass <- function(x, p, params) {
 #' only the variables the list keeps, and every other one is hidden for the
 #' call and put back after it. Each entry is a regular expression matched
 #' against the whole name, such as `"PATH"` or `"LC_.*"`, with regard to case
-#' except on Windows. A kept variable that a name ending above,
-#' `command_hide_env` or `command_hide_url_credentials` would hide is shown.
+#' except on Windows. The list wins over the name endings above,
+#' `command_hide_env` and `command_hide_url_credentials`: the program sees a
+#' variable the list keeps even when one of those rules would hide it.
 #' A provider variable, or one that holds an `api_headers` value or the
 #' `harnessr.api_key` key, is shown only when an entry is its name itself.
 #' [hr_options()] gives a starting list.
@@ -264,13 +265,13 @@ command_expect_pass <- function(x, p, params) {
 #'   program and the rest its arguments, or a function of `(input, ctx)` that
 #'   returns one, such as a vector that names a file the step before it
 #'   wrote.
-#' @param parse How the result is read: `"exit"` or `"testthat"`.
+#' @param parse How the step reads the result: `"exit"` or `"testthat"`.
 #' @param timeout Seconds the program may run before it is stopped, from 1
 #'   to 86400.
 #' @param held Whether the result is kept from the steps after this one and
 #'   left for the scorer.
 #' @param wd The folder the program runs in, or `NULL` for the current one.
-#'   The working directory is set back afterwards.
+#'   The step sets the working directory back afterwards.
 #' @param expect_pass The exact `PASS` count a testthat run must report to
 #'   pass, or `NULL` for none. Only with `parse = "testthat"`: under `"exit"`
 #'   a count is refused with an error of class `hr_expect_pass_exit`.

@@ -132,8 +132,8 @@ stop_if_no_credentials <- function(client) {
 #'   calls it covers.
 #' @param headers Named character vector of extra HTTP headers, for endpoints
 #'   that do not authenticate with a bearer token. Defaults to the `api_headers`
-#'   option. `NA` as a value suppresses a header rather than sending it, which
-#'   is how the automatic `Authorization` is dropped.
+#'   option. `NA` as a value suppresses a header, which is how you drop the
+#'   automatic `Authorization`.
 #' @section Endpoints behind a company gateway:
 #' `base_url` alone is enough when the gateway uses the OpenAI request shape and
 #' takes `Authorization: Bearer`. Most corporate gateways need more, and

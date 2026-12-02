@@ -23,9 +23,9 @@
 #' @param name Short name for the extractor.
 #' @param extensions Character vector of file extensions it claims.
 #' @param fn Function of `(path, opts)` returning a data frame with columns
-#'   `text`, and optionally `page`, `section`, `kind`. Pages it could not turn
-#'   into text can be listed in `attr(result, "gr_unread_pages")`; an answer
-#'   drawn from the document is then marked partial, as it is for a PDF page
+#'   `text`, and optionally `page`, `section`, `kind`. `fn` can list the pages
+#'   it could not turn into text in `attr(result, "gr_unread_pages")`;
+#'   harnessr then marks an answer drawn from the document partial, as it is for a PDF page
 #'   that needed OCR and did not get it.
 #' @param description One-line description shown by [gr_extractors()].
 #' @return Invisibly, `name`.

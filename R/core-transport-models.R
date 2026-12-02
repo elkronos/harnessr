@@ -104,8 +104,8 @@
 #'   estimates and the `max_cost_usd` limit. Give both or neither for a chat
 #'   model: one without the other is an error, since a cost with half its
 #'   price missing cannot be estimated. An embedding model needs only
-#'   `input_usd`. When you change an existing entry, a price you leave out
-#'   keeps its current value.
+#'   `input_usd`. A price you leave out keeps its current value if you change
+#'   an existing entry.
 #' @param reasoning Whether this is a reasoning model (affects prompt shape).
 #' @param supports_temperature Whether the API accepts `temperature`.
 #' @param kind `"chat"` or `"embedding"`.
@@ -175,8 +175,7 @@ hr_register_model <- function(id, context_window, max_output,
 #'   [hr_estimate_cost()]), `reasoning`, `supports_temperature`, `kind`,
 #'   `dimensions`, `as_of`, `certain`, and
 #'   `source` (`"registered"`, `"builtin"`, `"alias"`, `"pattern:..."` or
-#'   `"default"`). `certain` is `FALSE` when the answer came from a family regex
-#'   or the fallback; verify before relying on it for cost control.
+#'   `"default"`).
 #' @seealso [hr_register_model()], [hr_models()], [hr_budget()]
 #' @family cost and token functions
 #' @export
@@ -308,8 +307,7 @@ hr_models <- function() {
 #'   pricing in the registry, or no output price and `output_tokens` above zero
 #'   (an embedding model's missing output price counts as zero, since it
 #'   produces no output tokens). harnessr ships no prices: set them with
-#'   [hr_register_model()] or [hr_load_models()]. Treat the figure as an
-#'   estimate. If the model's prices are older than
+#'   [hr_register_model()] or [hr_load_models()]. If the model's prices are older than
 #'   `hr_options("price_max_age_days")` (120 days by default, counted from the
 #'   first day of their `as_of` month), the first figure computed from them in
 #'   a session warns with class `hr_stale_price`.

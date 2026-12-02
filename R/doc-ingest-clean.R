@@ -45,8 +45,8 @@
 #'   which a step needs when it works from position or repetition across the
 #'   whole document (dropping a trailing bibliography, or detecting a running
 #'   head by how often a line recurs). Applied per block, a document-scoped
-#'   step would never fire. Its result is matched back to
-#'   the blocks line by line, so such a step should remove whole lines, or cut
+#'   step would never fire. harnessr matches its result back to the blocks
+#'   line by line, so such a step should remove whole lines, or cut
 #'   the text short (at the start of a line or inside one), and leave the
 #'   lines it keeps as they were: each block then keeps whichever of its lines
 #'   survived. A step that rewrites text inside lines is matched line for line
@@ -126,9 +126,8 @@ gr_cleaners <- function() {
 #' @param text Character vector of block texts.
 #' @param steps Character vector of cleaner names (see [gr_cleaners()]), or
 #'   `NULL` for the `default_on` set. Unlike [gr_ingest_spec()]'s `clean`
-#'   argument this does not accept preset names. Steps are reordered so every
-#'   `"early"` cleaner runs before every `"late"` one, regardless of the order
-#'   given. The reordering keeps digit removal from running before the page
+#'   argument this does not accept preset names. `gr_clean()` reorders the
+#'   steps so every `"early"` cleaner runs before every `"late"` one. The reordering keeps digit removal from running before the page
 #'   and figure filters that need digits to match.
 #' @param opts Named list passed to every step. Each step also finds in it
 #'   `.blocks`, all the blocks as they stand before that step, for a step that

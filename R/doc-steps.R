@@ -41,8 +41,8 @@
 #' same is a fold: `Reduce(function(x, step) step(x, ctx), steps, item)`.
 #'
 #' Each step is an [hr_step()] with class `gr_step` added and the
-#' attributes `kind` and `spec`, which `print()` shows. Its settings are
-#' checked against the stage's schema: [gr_ingest_spec()]'s, [gr_segment_spec()]'s
+#' attributes `kind` and `spec`, which `print()` shows. The step checks its
+#' settings against the stage's schema: [gr_ingest_spec()]'s, [gr_segment_spec()]'s
 #' or [gr_read_spec()]'s for `gr_step()`, and for `gr_step_retrieve()` the
 #' ranking settings `top_k`, `min_score`, `mmr`, `fusion`, `rrf_k`,
 #' `lexical_blend`, `bm25_k1` and `bm25_b`. Any other setting passed to
@@ -52,8 +52,9 @@
 #' retrieve takes and returns chunks, and read takes chunks and returns the
 #' answer.
 #'
-#' These steps take no skill ([hr_skill()]): their requests are built by the
-#' stage, not sent through `ctx$call()`, so a skill would not reach them.
+#' These steps take no skill ([hr_skill()]): the stage builds their requests
+#' itself and never sends them through `ctx$call()`, so a skill would not
+#' reach them.
 #' Passing `skill` is an error of class `hr_bad_skill`.
 #'
 #' @param kind `"ingest"`, `"segment"` or `"read"`.

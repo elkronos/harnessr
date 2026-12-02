@@ -29,8 +29,8 @@
 #' Over a set of documents it also screens ([gr_screen()]), extracts fields
 #' ([gr_extract()]) and synthesises what was found ([gr_synthesise()]).
 #'
-#' harnessr was called readgpt up to version 0.6.0. Requests, cache keys and
-#' recordings are unchanged by the rename.
+#' harnessr was called readgpt up to version 0.6.0. The rename changed no
+#' request, cache key or recording.
 #'
 #' Any ingest x any segmenter x any reader composes. [gr_recipe()] binds one of
 #' each into a named pipeline; [answer_document()] runs one; [gr_compare()] runs
@@ -82,8 +82,9 @@
 #' `max_calls`, or when its reader sends every chunk and sending them would cost
 #' more than `max_cost_usd`. Both are checked again before every request, so a
 #' run that reaches either one stops and returns a `partial` answer rather than
-#' continuing to spend. A parallel read that sends batches, which cannot be
-#' stopped part way, is held to its worst case instead; see [hr_options()].
+#' continuing to spend. A batch cannot stop part way, so harnessr holds a
+#' parallel read that sends batches to its worst case instead; see
+#' [hr_options()].
 #'
 #' Preview segmentation for free before committing to a reader:
 #' ```r
@@ -93,7 +94,7 @@
 #'
 #' @section Diagnosing an answer:
 #' harnessr records every degradation in the answer. See [gr_answer] for the
-#' full object; the lines below are a quick reference:
+#' full object:
 #' ```r
 #' ans$partial     # whether anything degraded
 #' ans$notes       # the reasons: dropped_chunks, failed_calls, error, degraded_to_bm25
@@ -175,8 +176,8 @@
 #'     model-extracted passages for `skim`; per-chunk model answers for
 #'     `map_reduce`. `refine` and `hierarchical` return `NULL`. `page` is
 #'     populated only for PDF sources; `score` only for `retrieve` (cosine) and
-#'     `rerank` (0-10, model-judged). Where the evidence is *model-written*
-#'     (`skim`), three more columns appear: `source_text`, the chunk the span
+#'     `rerank` (0-10, model-judged). Model-written evidence (`skim`) gets
+#'     three more columns: `source_text`, the chunk the span
 #'     claims to quote, plus `verified` and `match` from checking one against
 #'     the other; see [gr_verify_evidence()]. Readers whose evidence is verbatim
 #'     chunk text do not carry them, because the span and its source are the
@@ -213,9 +214,9 @@
 #'
 #' @section Methods:
 #' `print()` shows the answer, this run's calls, tokens and cost, where the
-#' evidence came from, and, when the answer is partial, why. When the model
-#' reported that the document contradicts the question's premise, it says so
-#' above the answer, as the model's report. [gr_answer_notes()] returns the
+#' evidence came from, and, when the answer is partial, why. If the model
+#' reported that the document contradicts the question's premise, `print()`
+#' says so above the answer, as the model's report. [gr_answer_notes()] returns the
 #' status, the reasons and the not-found wording `print()` shows, as a list
 #' for an app or a report. It leaves out the premise report, so read
 #' `premise` for that. [as_json()]
@@ -277,9 +278,9 @@ NULL
 #'     and so made its own: the `gr_trace` (see [hr_trace()]) it recorded into, holding the
 #'     requests the segmenter made (embeddings for `semantic`, model calls for
 #'     `proposition` and for `contextual` with `context_source = "llm"`),
-#'     which were held to `hr_options(max_calls =, max_cost_usd =)`. When a
-#'     `trace` is passed they are recorded there instead, and this field is
-#'     absent.}
+#'     which were held to `hr_options(max_calls =, max_cost_usd =)`. If you
+#'     pass a `trace`, [gr_segment()] records them there instead, and this
+#'     field is absent.}
 #' }
 #'
 #' @section Methods:

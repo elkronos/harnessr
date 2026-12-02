@@ -33,7 +33,7 @@
 #'   Anything else warns and uses 40.
 #' @param ocr_trigger Under `ocr = "auto"`, which of a PDF page's text
 #'   `ocr_min_chars` is counted on. `"raw_text"` (the default) counts the
-#'   whole text layer, as before. `"after_running_lines"` counts what is left
+#'   whole text layer. `"after_running_lines"` counts what is left
 #'   once the running heads, feet and stamps that `layout = "auto"` drops are
 #'   taken out (with `layout_opts`), so a scanned page whose text layer holds
 #'   only a 60-character fax header or Bates stamp repeated on every page is
@@ -41,7 +41,7 @@
 #' @param ocr_confidence `TRUE` gives each block of a PDF page that OCR read
 #'   an `ocr_confidence` column: Tesseract's mean word confidence for the
 #'   page, from 0 to 100, from a second Tesseract pass over the page. `FALSE`
-#'   (the default) skips that pass, so OCR takes the time it did before, and
+#'   (the default) skips that pass, so OCR runs once per page, and
 #'   the blocks have no such column. Untested.
 #' @param min_chars Refuse the document if less than this much text survives.
 #' @param extractor Force a specific extractor name instead of dispatching on

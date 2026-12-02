@@ -47,8 +47,7 @@
 #' other.
 #'
 #' The default location is under [tempdir()], so a cache costs nothing and
-#' disappears with the session. That default writes nothing to your
-#' filesystem you did not ask for. For a long experiment, pass a real
+#' disappears with the session. For a long experiment, pass a real
 #' directory, or
 #' `tools::R_user_dir("harnessr", "cache")`, to keep entries across sessions and
 #' make a run resumable after a crash. With that directory, entries that
@@ -66,7 +65,7 @@
 #'   and to a directory under [tempdir()] when that is not set either. Created
 #'   on first write, not here. An empty string or `NA` is an error rather than
 #'   a directory: it is what `Sys.getenv()` returns for a variable that is not
-#'   set, and taken as a path it pointed the cache at the root of the
+#'   set, and taken as a path it would point the cache at the root of the
 #'   filesystem.
 #' @param read,write Whether to read existing entries and write new ones. Set
 #'   `write = FALSE` to run against a frozen cache; set `read = FALSE` to

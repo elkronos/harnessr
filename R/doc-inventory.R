@@ -35,12 +35,13 @@
 #' whose contents are one level further down than you scanned.
 #'
 #' @section No automatic routing:
-#' `gr_inventory()` does not route files to recipes. A router that quietly reads one
+#' `gr_inventory()` does not route files to recipes. A router that reads one
 #' document with `retrieve` and another with `stuff` gives you a plausible
 #' answer built on part of a file with nothing saying so, and it makes
 #' `gr_compare()` meaningless because the corpus no longer had *a*
-#' configuration. Group the rows yourself (`split(inv$files, inv$files$folder)`
-#' is usually all it takes) and pass each group to the recipe you chose.
+#' configuration. Group the rows yourself, for example with
+#' `split(inv$files, inv$files$folder)`, and pass each group to the recipe you
+#' chose.
 #'
 #' @param sources A directory, or a character vector of paths. A directory is
 #'   walked, on its own or among other paths; a file is taken as given.
@@ -106,7 +107,7 @@
 #' `cost_floor_usd` is a floor: the cost of a single call per document over
 #' that much input. Every per-chunk reader costs more, most of them by a factor
 #' of the chunk count. Use it for the order of magnitude, to tell four
-#' dollars from four hundred; it is no quote.
+#' dollars from four hundred.
 #'
 #' @seealso [gr_read_many()], [gr_extract()], [gr_extractors()],
 #'   [gr_ingest_spec()] for the OCR settings this predicts

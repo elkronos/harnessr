@@ -27,14 +27,14 @@
 #' cost by model; the refusals, budget stop and errors, when the run had any;
 #' each request in a disclosure you open with a click; the events of
 #' [hr_trace_events()]; and a conversation section when there is one (see
-#' "Conversation" below). Costs are priced with the prices registered in your
-#' session when you write the report, as [hr_trace_cost()] prices them. A
+#' "Conversation" below). The report prices costs with the prices registered
+#' in your session when you write it, as [hr_trace_cost()] does. A
 #' signal is listed only as an event, with its advisory note: the page holds
 #' no accuracy figure and no judge column.
 #'
-#' Key-shaped strings are masked in every report, whatever
-#' `hr_options("mask_secrets")` says, and before the text is escaped for
-#' HTML, so a key next to a character such as `&` is still found. The header
+#' Every report masks key-shaped strings, whatever
+#' `hr_options("mask_secrets")` says, and masks them before it escapes the
+#' text for HTML, so a key next to a character such as `&` is still found. The header
 #' of each trace gives two counts: the strings masked when the file was
 #' saved, and the strings masked in this report. The conversation section
 #' gives its own count.
@@ -54,8 +54,8 @@
 #' benchmark. The page holds no score.
 #'
 #' Each heading names the trace's number and the arm, item and run it
-#' recorded (`meta$recipe`, `meta$item`, `meta$run`). The names of a list
-#' are not used: a trace that recorded no arm goes under "No arm recorded"
+#' recorded (`meta$recipe`, `meta$item`, `meta$run`). The report ignores the
+#' names of a list: a trace that recorded no arm goes under "No arm recorded"
 #' whatever its name in the list. A run that used a model with no price
 #' registered shows a dash for its cost in the table of runs, with a note
 #' under the table; that run's own cost section names the model.

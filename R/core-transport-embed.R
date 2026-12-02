@@ -43,8 +43,8 @@
 #'   the client's own embed function.
 #' @param fallback What to do when the embedding request fails. **Defaults to
 #'   `"lexical"`**: hashed bag-of-words vectors that measure word overlap, not
-#'   meaning, so `semantic` segmentation and `retrieve` ranking become markedly
-#'   less accurate. The fallback runs the embedder registered as `"lexical"`;
+#'   meaning, so `semantic` segmentation and `retrieve` ranking become less
+#'   accurate. The fallback runs the embedder registered as `"lexical"`;
 #'   if you replaced it and your function fails, the built-in one runs. harnessr warns about the substitution and records it,
 #'   and the run continues. Use `"error"` to fail fast, or `"none"` to get an empty matrix.
 #'   An embedder fails when it raises, or returns the wrong number of rows,

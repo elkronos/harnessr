@@ -58,9 +58,9 @@
 #' @section Requirements on the chat:
 #' The adapter calls `$chat()`, `$chat_structured()`, `$clone()`, `$set_turns()`
 #' and `$set_system_prompt()`, and refuses a chat missing any of them
-#' (`gr_bad_backend`). `$chat_structured()` is used by every schema-bearing call
-#' (each `rerank` score and each `iterative` round), so a chat without it
-#' would have failed mid-run rather than at construction.
+#' (`gr_bad_backend`). Every schema-bearing call (each `rerank` score and each
+#' `iterative` round) uses `$chat_structured()`, so the adapter checks for it
+#' at construction; a chat without it would otherwise fail mid-run.
 #' The adapter needs the last two because this package puts its instructions
 #' in the system prompt and clears turns so that one chunk's call cannot leak
 #' into the next. A chat that dropped either would answer without those
@@ -69,8 +69,8 @@
 #' @section Settings and the ellmer chat:
 #' `temperature` belongs to the chat object: ellmer fixes
 #' sampling parameters when the chat is constructed, so a `temperature` in a
-#' [gr_read_spec()] cannot be honoured per-call; it is ignored and warned about
-#' once (`gr_ellmer_temperature`). Build a second chat if you need a second
+#' [gr_read_spec()] cannot be honoured per-call; the adapter ignores it and
+#' warns once (`gr_ellmer_temperature`). Build a second chat if you need a second
 #' temperature.
 #'
 #' Reasoning effort is the same. An `effort` in a [gr_read_spec()], or given to
@@ -79,9 +79,9 @@
 #' chat's own setting applies. Each trace step keeps the effort its call asked
 #' for as `params$unsent_effort`, not `params$effort`, so the `effort` column
 #' of `as.data.frame(trace)` and [gr_audit_report()] do not count it as sent.
-#' (Like every client, the adapter is handed an effort only for a model the
-#' registry lists as a reasoning model, so for any other there is nothing to
-#' warn about.)
+#' Like every client, the adapter receives an effort only for a model the
+#' registry lists as a reasoning model, so for any other model it has nothing
+#' to warn about.
 #'
 #' The output cap does carry over, with ellmer 0.5.0 or later: each call runs on
 #' a chat rebuilt from yours (same provider, settings, system prompt and tools)
@@ -100,8 +100,8 @@
 #'
 #' Each call is independent. An ellmer chat accumulates turns, and this package
 #' issues many unrelated calls per run, so every call runs against a fresh deep
-#' clone with its turns cleared. Your chat object is never mutated, and no
-#' conversation history leaks from one chunk's call into the next.
+#' clone with its turns cleared. The adapter never mutates your chat object,
+#' and no conversation history leaks from one chunk's call into the next.
 #'
 #' For [hr_cache()] and [gr_read_many()]'s `store`, the client's identity covers
 #' the provider, endpoint, model, the chat's `params()` and `api_args`, and its
