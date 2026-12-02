@@ -21,7 +21,7 @@ This guide covers how harnessr handles that step: the record each run keeps,
 the limits every request is checked against before it is sent, a cache that
 makes a repeat free, and a replay that reproduces a run from its trace with no
 key and no spend. "Saving and sharing runs" keeps many runs in a store you
-can list and replay. "Files harnessr writes" gives the rules that harnessr's
+can list, replay and query with SQL. "Files harnessr writes" gives the rules that harnessr's
 newer file formats follow. harnessr ships no model prices: "Prices" in
 `vignette("models")` shows how to set the prices you pay and keep them
 current, with the model registry and token counts. How much a reasoning model
@@ -825,6 +825,96 @@ an error of class `hr_store_corrupt`. A file from a newer harnessr is
 refused with `hr_store_newer`. Every write goes to a temporary file that is
 then renamed, so several processes can write to one store at once and a
 reader never sees half a file.
+
+### Querying a store with SQL
+
+The directory stays the record. To query it with SQL, copy it into a
+database with `hr_store_import()`, which takes any DBI connection. The first
+import creates the tables. Each run, benchmark or record then goes in its own
+transaction, so an import that fails partway keeps the objects before the
+failure and nothing of the one that failed. An object the database already
+holds is skipped: import again after each `hr_store_put()` and only the new
+objects go in. harnessr's tests use SQLite through the RSQLite package.
+
+```{r, eval = requireNamespace("RSQLite", quietly = TRUE)}
+con <- DBI::dbConnect(RSQLite::SQLite(), ":memory:")
+added <- hr_store_import(store, con)
+table(added$kind)
+DBI::dbGetQuery(con, "
+  SELECT parent_uid IS NULL AS standalone, COUNT(*) AS runs,
+         SUM(calls) AS calls, SUM(tokens_in) AS tokens_in
+  FROM runs GROUP BY parent_uid IS NULL")
+DBI::dbGetQuery(con, "
+  SELECT arm, COUNT(*) AS score_rows, SUM(tokens_out) AS tokens_out
+  FROM scores WHERE reportable = 1 GROUP BY arm")
+```
+
+`runs`, `steps`, `scores` and `objects` have the columns of the matching
+readers, and `benches`, `arms` and `signals` hold a benchmark's attributes,
+its arms and the signals of each run. Times are UTC text and flags are 0 or
+1. A heldout store's human scores fill the view `human_scores`, one row per
+item and rater. `?hr_store_import` lists every table.
+
+`hr_store_db()` hands the database back to the readers. They give the data
+frames they give from the directory and check each file's hash as they do
+there, so a row changed in the database is refused as corrupt:
+
+```{r, eval = requireNamespace("RSQLite", quietly = TRUE)}
+db <- hr_store_db(con)
+identical(hr_store_runs(db), hr_store_runs(store))
+hr_report(hr_store_bench(db, bench_uid))$accuracy[, c("arm", "estimate")]
+tryCatch(hr_store_put(db, first$trace),
+         hr_store_read_only = function(e) "refused: put into the directory, then import")
+DBI::dbDisconnect(con)
+```
+
+A database holds one side, as a directory does: an import into a database
+that holds the other side, or another `content` or `mask` setting, is
+refused. A database whose schema is newer than your harnessr is refused with
+`hr_store_newer`.
+
+On a SQLite connection the import sets `synchronous = NORMAL` and a busy
+timeout of 10 seconds, so a second process waits for a lock. Pass
+`local = TRUE` when the file is on a local disk to turn on write-ahead
+logging, which lets you read while an import writes. Leave it off for a file
+on a network drive, where SQLite's locks are not reliable.
+
+In PostgreSQL, roles can keep the heldout side from a run, which the writer
+guard cannot do. Put each side in its own schema, let one role import each,
+and let the scoring step read both:
+
+```sql
+CREATE SCHEMA runs_side;
+CREATE SCHEMA heldout_side;
+CREATE ROLE runs_import LOGIN;
+CREATE ROLE heldout_import LOGIN;
+CREATE ROLE scoring LOGIN;
+GRANT USAGE, CREATE ON SCHEMA runs_side TO runs_import;
+GRANT USAGE, CREATE ON SCHEMA heldout_side TO heldout_import;
+GRANT USAGE ON SCHEMA runs_side, heldout_side TO scoring;
+ALTER DEFAULT PRIVILEGES FOR ROLE runs_import IN SCHEMA runs_side
+  GRANT SELECT ON TABLES TO scoring;
+ALTER DEFAULT PRIVILEGES FOR ROLE heldout_import IN SCHEMA heldout_side
+  GRANT SELECT ON TABLES TO scoring;
+```
+
+Run each import as its role, with the schema first on the search path, and
+the scoring step as `scoring`, with one connection per side:
+
+```r
+runs_con <- DBI::dbConnect(RPostgres::Postgres(), dbname = "evals", user = "runs_import")
+DBI::dbExecute(runs_con, "SET search_path TO runs_side")
+hr_store_import("runs-store", runs_con)
+
+held_con <- DBI::dbConnect(RPostgres::Postgres(), dbname = "evals", user = "scoring")
+DBI::dbExecute(held_con, "SET search_path TO heldout_side")
+heldout_db <- hr_store_db(held_con)
+```
+
+Machines that run benchmarks get the `runs_import` login only, so nothing
+they run can read `heldout_side`. harnessr does not install RPostgres; its
+PostgreSQL test runs only when the environment variable
+`HARNESSR_TEST_POSTGRES` names a test database.
 
 ## Files harnessr writes {#files}
 

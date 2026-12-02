@@ -99,6 +99,29 @@
   run wrote keeps its format and keys. A sheet from `gr_label_sheet()` or `gr_read_labels()` is stored
   whole on the heldout side, kind `"label_sheet"`, and a runs store refuses
   it with `hr_store_wrong_side`.
+* **`hr_store_import()` copies a store into a database, and `hr_store_db()`
+  reads it back.** Any DBI connection works; DBI and RSQLite are new
+  suggested packages, and the tests use SQLite. The directory stays the
+  record. The first import creates schema version 1 (`schema_meta`, `runs`,
+  `steps`, `benches`, `arms`, `scores`, `objects`, `signals`, `doc_rows` and
+  a `human_scores` view of a heldout store's human scores) inside a
+  transaction; later versions add numbered migrations that run forward
+  only, and a newer database is refused with `hr_store_newer`. Each run,
+  benchmark or record goes in its own transaction: an object already there
+  is skipped, so a second import adds no rows, and an object that fails is
+  rolled back whole, with an error of class `hr_store_import_failed`. A
+  database keeps the side, `content` and `mask` of the first store imported
+  and refuses a store with others (`hr_store_settings_differ`); a
+  `content = "none"` store imports no text. Every value goes in as a
+  parameter. On SQLite the import sets `synchronous = NORMAL` and a busy
+  timeout, and write-ahead logging only with `local = TRUE`.
+  `hr_store_runs()`, `hr_store_steps()`, `hr_store_scores()`,
+  `hr_store_objects()`, `hr_store_get()` and `hr_store_bench()` take an
+  `hr_store_db()` and return the directory's columns, types and values,
+  checking each object's hash. `hr_store_put()` refuses it with
+  `hr_store_read_only`. `vignette("runs")`, in "Querying a store with SQL",
+  shows both and a PostgreSQL roles setup that keeps the heldout side from a
+  run.
 
 ## Conversations
 
