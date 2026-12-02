@@ -79,7 +79,7 @@ print.gr_field <- function(x, ...) {
 
 #' Build an extraction schema
 #'
-#' A goal, expressed as the fields you want filled. Each argument is either a
+#' Describe a goal as the fields you want filled. Each argument is either a
 #' description (a string field) or a [gr_field()].
 #'
 #' @param ... Named fields. A bare string is shorthand for
@@ -88,9 +88,8 @@ print.gr_field <- function(x, ...) {
 #'
 #' @section Naming the fields:
 #' The names become column names, so keep them short and syntactic. The
-#' *descriptions* carry the instruction, and they are worth writing carefully:
-#' most extraction disagreements come from an ambiguous field description rather
-#' than from the model.
+#' *descriptions* carry the instruction, so write them with care: an ambiguous
+#' description produces disagreements that look like model errors.
 #'
 #' @seealso [gr_field()], [gr_extract()], [gr_protocol()]
 #' @export
@@ -135,7 +134,7 @@ gr_fields <- function(...) {
 #' syntactic R name comes back from `data.frame()` renamed, so the column the
 #' user asked for is not the column they get. A name ending `__quote` collides
 #' with the companion span `fields_schema()` adds for every field. And a name the
-#' extraction table already uses for bookkeeping is simply overwritten.
+#' extraction table already uses for bookkeeping is overwritten.
 #' @noRd
 check_field_names <- function(nms) {
   bad <- nms[!grepl("^[A-Za-z][A-Za-z0-9_.]*$", nms)]
@@ -346,7 +345,7 @@ unreadable_value <- function(raw) {
 #' every digit in the value was glued into a single number: "120 (60 per arm)"
 #' became 12060, "482 (Table 1)" became 4821, and "1,204 randomised; 1,180
 #' analysed" became 12041180. Those are fabricated figures, and they were the
-#' worst kind, because the QUOTE they came with was verbatim. So the evidence
+#' worst kind, because the quote they came with was verbatim. So the evidence
 #' check passed, `n_unverified` stayed 0, and the audit report certified a
 #' number that appears nowhere in the paper.
 #'

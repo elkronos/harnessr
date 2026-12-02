@@ -268,8 +268,8 @@ worst_case_recall <- function(of, kept, eligible, rows, tab, recall_target, conf
 #' For `frame = "all"`, [gr_calibrate()] bounds a sample smaller than the frame
 #' with Clopper-Pearson, which treats the frame as infinite, so the eligible
 #' records needed do not fall with the frame's size. When the whole frame is
-#' judged, recall is known exactly and is its own bound. So with `frame_n`
-#' given, `n` is the binomial draw when it fits in the frame, and otherwise
+#' judged, recall is known exactly and is its own bound. With `frame_n`
+#' given, `n` is therefore the binomial draw when it fits in the frame, and otherwise
 #' `frame_n` itself: at 95% recall, 95% confidence and 5% prevalence, a frame
 #' of 500 records holds about 25 eligible records, fewer than the 59 needed,
 #' and only judging all 500 can show the target. `n_exact` is `NA` for

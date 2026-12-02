@@ -187,7 +187,7 @@ read_extract <- function(chunks, question, client, spec, trace) {
 #'
 #' Agreement is free; only disagreement costs a call. `resolve = "first"` (the
 #' default) takes the earliest chunk's value and records the conflict, so a run
-#' never silently doubles in price because a document repeated itself
+#' never doubles in price unannounced because a document repeated itself
 #' inconsistently. `resolve = "model"` spends one call per conflicted field.
 #' `resolve = "vote"` takes the value most chunk hits give, the earliest of a
 #' tie, for no call.

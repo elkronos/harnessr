@@ -7,17 +7,15 @@
 #'   * A study number that is not in the table is removed. This is the same check
 #'     `cited_ids()` makes on finished prose, one link earlier, and it is the
 #'     one that matters most, because everything downstream trusts these numbers.
-#'     So is one that IS in the table but was not in the batch the claim came
+#'     So is one that is in the table but was not in the batch the claim came
 #'     from (`.shown`, when the rows carry it): the model never saw that study,
 #'     so naming it is the same fabrication with a number that happens to exist.
-#'   * A claim left with no supporting study is dropped. A claim attached to
-#'     nothing is an opinion.
+#'   * A claim left with no supporting study is dropped.
 #'   * A study cannot both support and contradict one claim, so it is removed
 #'     from the contradicting side and noted.
 #'   * A `moderator` naming a column the table does not have is cleared. The
-#'     claim may still be sound; the EXPLANATION was invented, and an invented
-#'     explanation for a real disagreement is the most convincing kind of error
-#'     this layer can make. So is a moderator that names a real column which
+#'     claim may still be sound; the explanation was invented, and an invented
+#'     explanation for a real disagreement is hard for a reader to catch. So is a moderator that names a real column which
 #'     does not tell the claim's two sides apart; see moderator_split().
 #' @noRd
 claims_verify <- function(got, used, cols = study_fields(used)) {
@@ -86,7 +84,8 @@ claims_verify <- function(got, used, cols = study_fields(used)) {
 #' @noRd
 .gr_unreported <- c("", "na", "n/a", "not reported")
 
-#' Why a moderator column does NOT tell a claim's two sides apart, or NA if it does.
+#' The reason a moderator column fails to tell a claim's two sides apart, or NA
+#' if it tells them apart.
 #'
 #' The schema asks for "the field that distinguishes the supporting studies from
 #' the contradicting ones", and that is a count: the values on one side must not
@@ -96,7 +95,7 @@ claims_verify <- function(got, used, cols = study_fields(used)) {
 #' only on a contested claim; with nothing on the other side there is nothing
 #' to separate, and nothing to count.
 #'
-#' Strict on purpose. A column that separates most of the studies is cleared,
+#' The test is strict: a column that separates most of the studies is cleared,
 #' and recorded in `$dropped`: a claim shown as an unexplained disagreement
 #' that was mostly explained costs a sentence, while an explanation the table
 #' does not bear out is exactly the error this layer exists to stop.

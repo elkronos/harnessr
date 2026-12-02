@@ -115,8 +115,7 @@ corpus_models_have <- function(models) {
 #'
 #' The counterpart to [gr_compare()]: that runs several recipes over one
 #' document, this runs one recipe over many. Returns one tidy row per document,
-#' so the result goes straight into a data frame you can write out, join, or
-#' code against.
+#' so the result is a data frame you can write out or join.
 #'
 #' @param sources A character vector of file paths, or a single directory, or
 #'   raw text, or a [gr_records()] or a [gr_screen()] result, either of which
@@ -134,8 +133,8 @@ corpus_models_have <- function(models) {
 #'   [hr_mock_client()]) reuses a cache or a `store` across sessions only if it
 #'   was given a stable `id`; see [hr_backend_client()] for why.
 #' @param store Optional directory. Each document's result is written there as
-#'   it completes and restored on a later run instead of being read again. This
-#'   is what makes a four-hour run survive being interrupted. Only a document
+#'   it completes and restored on a later run instead of being read again. An
+#'   interrupted run then resumes where it stopped. Only a document
 #'   read in full is written, so one that failed (see `status` below) is read
 #'   again by the next run. An entry is restored only for the same document,
 #'   question, recipe, tokenizer and client configuration: model, endpoint,
@@ -145,15 +144,15 @@ corpus_models_have <- function(models) {
 #'   data, as a file planted in a shared directory could be, is ignored and the
 #'   document read again.
 #' @param on_error `"continue"` (default) records the failure and moves on;
-#'   `"stop"` aborts. One unreadable file in two hundred should not cost you the
-#'   other hundred and ninety-nine.
+#'   `"stop"` aborts. With `"continue"`, one unreadable file does not stop the
+#'   run.
 #' @param max_total_usd Stop once the run has spent this much, marking the
 #'   remaining documents `"skipped"`, except any restored from `store`, which
 #'   costs nothing. This is a *corpus* ceiling and is separate
 #'   from `hr_options(max_cost_usd =)`, which is a limit per document.
 #'   It needs a model with a registered price: against one without, cost is
 #'   *unknown* rather than zero, the ceiling cannot be enforced, and you get a
-#'   `gr_corpus_cost_unknown` warning instead of a silent free pass. The one
+#'   `gr_corpus_cost_unknown` warning. The one
 #'   exception is an embedding model with no price (the chat model priced):
 #'   the ceiling is then checked against the priced spend, which leaves out
 #'   only the embeddings requests, and a `gr_corpus_cost_floor` warning names
@@ -169,13 +168,12 @@ corpus_models_have <- function(models) {
 #'   `max_total_usd` for runs whose model has no registered price, and the only
 #'   ceiling that bounds the run rather than each document:
 #'   `hr_options(max_calls =)` is per document, so a corpus can make
-#'   `length(sources)` times that many. Checked before each document, because a
-#'   call ceiling noticed after the calls is not a ceiling. This means the run
-#'   can overshoot by at most one document's worth, exactly as `max_total_usd`
-#'   does.
+#'   `length(sources)` times that many. It is checked before each document, so
+#'   the run can overshoot by at most one document's calls, as `max_total_usd`
+#'   can overshoot by one document's cost.
 #' @param keep_answers Keep every [gr_answer] in the result. Set `FALSE` for a
-#'   large corpus, where holding every trace and evidence table is the thing that
-#'   runs you out of memory.
+#'   large corpus, where holding every trace and evidence table can exhaust
+#'   memory.
 #' @param recursive Descend into subdirectories when `sources` is a directory.
 #' @param trace An [hr_trace()] to fold this run's accounting into, so several
 #'   stages of one review add up to one figure. It is a *parent*: this run still
@@ -199,7 +197,7 @@ corpus_models_have <- function(models) {
 #'
 #' `warnings` holds what harnessr warned about while reading that document,
 #' joined with `" | "`, or `NA` when it raised nothing. The warnings still print
-#' as they happen; this column is what lets you tie them to a document afterwards.
+#' as they happen; this column ties each one to its document.
 #'
 #' `priced`, `as_of` and `certain` say where `cost_usd`'s prices came from, as
 #' in [hr_trace_cost()]: `priced` is `TRUE` when every model the document's
@@ -267,15 +265,14 @@ corpus_models_have <- function(models) {
 #' limit or a failed request stopped keeps `document_id`, `reader` and the chunk
 #' counts, since the text was read; only `answer` and `not_found` are left `NA`.
 #' A restored row keeps the numbers from when that document was first read, so
-#' its `cost_usd` is what it cost then, not what this run spent. That is why the
-#' run's own spend comes from `hr_trace_cost(x$trace)` and not from summing the
-#' column.
+#' its `cost_usd` is what it cost then, not what this run spent. Take the run's
+#' own spend from `hr_trace_cost(x$trace)`, not from the column's sum.
 #'
 #' @section Documents that are the same document:
 #' The same paper reaches you from three databases under three filenames. Each
 #' source is extracted and cleaned, and a document whose cleaned text (and set
-#' of unread pages) is identical to one already read this run is **not read
-#' again**: its row is filled in from the first copy, except for `warnings`,
+#' of unread pages) is identical to one already read this run is not read
+#' again: its row is filled in from the first copy, except for `warnings`,
 #' which are its own; `status` is `"duplicate"` and `duplicate_of`
 #' names the row it repeats. That is decided afresh in every run, a restored
 #' row included: a copy whose first copy is not in this run is the first copy
@@ -284,10 +281,9 @@ corpus_models_have <- function(models) {
 #' set and `sum(!is.na(x$summary$duplicate_of))` is the number to report as
 #' removed.
 #'
-#' This is about the table, not the bill: an [hr_cache_client()] already makes the
-#' second copy's calls free. What it could not do is stop the duplicate from
-#' appearing in the results as a second, independent document, which is how one
-#' study gets counted twice in a synthesis.
+#' An [hr_cache_client()] already makes the second copy's calls free. This
+#' check keeps the copy from appearing in the results as a second, independent
+#' document, which would count one study twice in a synthesis.
 #'
 #' The comparison is exact, on cleaned text. Two typesettings of one paper are
 #' two documents here; matching those needs bibliographic metadata, not text.
@@ -297,19 +293,18 @@ corpus_models_have <- function(models) {
 #' `hr_options(max_cost_usd =)` apply per document exactly as they would if you
 #' read it alone. One enormous document therefore cannot starve the rest.
 #'
-#' That is a deliberate design and it leaves the run itself unbounded: two
+#' Limits per document leave the run itself unbounded: two
 #' hundred documents under a 400-call ceiling is a *corpus* ceiling of eighty
 #' thousand calls. The run-level ceilings are `max_total_calls`, checked before
 #' each document, and `max_total_usd`, checked after each one because what a
 #' document costs is not knowable until it has been read. With neither set, the
 #' run says once what its worst case is rather than leaving you to multiply.
 #'
-#' @section What this does not do:
-#' It reads documents one at a time. Per-document work is embarrassingly
-#' parallel, and the per-worker traces the parallel helper already builds would
-#' carry the accounting across, so the obstacle is not the trace: it is that
-#' duplicate detection, the resume store and both run-level ceilings are all
-#' order-dependent, and a parallel loop would have to serialise on each of them. Within a document,
+#' @section One document at a time:
+#' It reads documents one at a time. The per-worker traces of the parallel
+#' helper could carry the accounting, but duplicate detection, the resume store
+#' and both run-level ceilings depend on order, and a parallel loop would have
+#' to serialise on each of them. Within a document,
 #' `hr_options(parallel = TRUE)` already applies.
 #'
 #' @seealso [answer_document()], [gr_compare()], [hr_cache_client()],
@@ -324,11 +319,11 @@ corpus_models_have <- function(models) {
 #' out <- gr_read_many(c(a, b), "What was revenue?", "fast", client = cl)
 #' out$summary[, c("document", "answer", "not_found", "status")]
 #'
-#' # A missing file is one bad row, not a failed run.
+#' # A missing file gives one bad row, and the run goes on.
 #' bad <- gr_read_many(c(a, "no-such-file.txt"), "What was revenue?", "fast", client = cl)
 #' bad$summary[, c("document", "status", "error")]
 #'
-#' # What the run actually cost, counting only calls that were really issued.
+#' # The run's cost, counting only the calls it sent.
 #' hr_trace_cost(out$trace)
 gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
                          store = NULL, on_error = c("continue", "stop"),
@@ -944,7 +939,7 @@ as_call_ceiling <- function(x, arg = "max_total_calls") as_ceiling(x, arg, whole
 #' @noRd
 as_usd_ceiling <- function(x, arg = "max_total_usd") as_ceiling(x, arg, whole = FALSE)
 
-#' Expand a directory to the files some extractor actually handles.
+#' Expand a directory to the files some extractor handles.
 #'
 #' Carries what it decided on the result: `root` (so labels can keep the folder
 #' a file came from), `skipped` (files no extractor claims) and `below` (files

@@ -334,14 +334,15 @@ outline_choice <- function(outline) {
 #' attaches the others it kept. This hands back the one you choose, with its own
 #' claim assignment, rationale and closing section, so the headings, the claims
 #' placed under each and the claims they were derived from stay one consistent
-#' object. Copying `attr(, "claims")` from one outline onto another's headings
-#' is what this avoids: [gr_synthesise()] refuses a claim placed under a
+#' object. Do not copy `attr(, "claims")` from one outline onto another's
+#' headings: [gr_synthesise()] refuses a claim placed under a
 #' heading the outline does not have.
 #'
-#' Nothing here ranks the outlines. `attr(outline, "comparison")` lays them
+#' `gr_outline_pick()` does not rank the outlines. `attr(outline,
+#' "comparison")` lays them
 #' side by side: how many sections each has, how many claims and how many
 #' contested claims each section holds, and how far each lies from the first
-#' proposal. Which grouping makes the review's argument is the author's call.
+#' proposal. You decide which grouping makes the review's argument.
 #'
 #' The outline returned carries `attr(, "alternative")`, which says which one it
 #' is. [gr_synthesise()] records it in `$outline_alternative` and in its trace,

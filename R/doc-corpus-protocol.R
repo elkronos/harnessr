@@ -29,8 +29,8 @@
 #'
 #' @param name A short name. Becomes the registry key if you register it.
 #' @param question The review question, in one sentence. Required. It has a
-#'   default only so that omitting it produces the explanation below rather than
-#'   R's "argument is missing".
+#'   default only so that leaving it out gives harnessr's explanation in place
+#'   of R's "argument is missing".
 #' @param include,exclude Criteria, one per element, each a statement a document
 #'   either meets or does not. Write them so that a careful reader with no
 #'   knowledge of your field could apply them: "reports a randomised comparison"
@@ -46,7 +46,7 @@
 #'   well as what was eligible.
 #' @return A `gr_protocol`.
 #'
-#' @section Criteria are not free text:
+#' @section Inclusion and exclusion stay apart:
 #' `include` and `exclude` are separate, and both are kept, because a document
 #' can meet an inclusion criterion and still be excluded, and a review has to
 #' be able to say which. Collapsing them into one list of "criteria" loses the
@@ -151,9 +151,9 @@ gr_register_protocol <- function(name, protocol) {
 
 #' Protocols that ship with the package, and any you have registered
 #'
-#' Four starting points. They are **templates, not standards**: the package
-#' knows the shape a protocol has, not what your criteria should be, and every
-#' field of a built-in is meant to be edited before it is used.
+#' Four starting points. They are templates: harnessr supplies the shape of a
+#' protocol, and you supply the criteria. Edit every field of a built-in before
+#' you use it.
 #'
 #' \describe{
 #'   \item{`bibliography`}{Who wrote it, what it is called, where it appeared.
@@ -164,11 +164,11 @@ gr_register_protocol <- function(name, protocol) {
 #'   \item{`claims`}{The same ground as `evidence_table`, coded so studies can be
 #'     compared mechanically rather than only read: `design` and `finding` are
 #'     enums, each paired with the paper's own wording or figures so the coding
-#'     can be checked. `finding` is relative to *your* question, so this template
-#'     means nothing until you replace it.}
+#'     can be checked. `finding` is relative to *your* question, so replace it
+#'     before you use the template.}
 #'   \item{`systematic_review`}{Criteria, a schema and a write-up outline, in
-#'     the shape a report following a standard like PRISMA expects. Filling it in
-#'     is your work, not the package's.}
+#'     the shape a report following a standard like PRISMA expects. You fill
+#'     it in.}
 #' }
 #'
 #' @param name A protocol name, or omit to list them all.
@@ -195,27 +195,25 @@ gr_protocols <- function(name = NULL) {
 
 #' Save a protocol to a file, and read one back
 #'
-#' A protocol is meant to be written down before the reading starts, shared with
-#' whoever is checking the work, and cited alongside the results. That means a
-#' file, and JSON because it is exact and needs nothing installed.
+#' Write a protocol down before the reading starts, share it with whoever
+#' checks the work, and cite it with the results. `gr_protocol_save()` writes
+#' it as JSON, which is exact and needs no extra package.
 #'
 #' The round trip is lossless for everything a protocol *is*, the search
 #' included when one was given to [gr_protocol()]. `recipe` is the one thing it
 #' may not be: a `gr_recipe` object is written as its name, because a file that
-#' pinned every clean and segmentation setting would silently pin them for a
-#' reader on a different version. Two outline sections with one heading cannot
+#' pinned every clean and segmentation setting would pin them, unannounced,
+#' for a reader on a different version. Two outline sections with one heading cannot
 #' both be keys of the file's outline, so the second is written as
 #' "Findings.1", with a warning; give each section its own heading. Anything
 #' else attached to the object (`p$notes <- ...`) is not written, and saving
 #' warns that it is not.
 #'
 #' The file is UTF-8 whatever the session's encoding, and is read as UTF-8.
-#' In a C locale, or a Windows session in a single-byte code page, a criterion
-#' with an accent or a symbol in it (the greater-than-or-equal sign of "aged
-#' 18 or over") was written as the text "<U+2265>", or as a byte no other
-#' machine reads as that letter, and a correct file read in a C locale came
-#' back as `"<e2><89><a5>"`: the criteria then sent to the screening model and
-#' printed in the audit report.
+#' A criterion with an accent or a symbol in it (the greater-than-or-equal
+#' sign of "aged 18 or over") therefore survives a C locale or a Windows
+#' session in a single-byte code page: in the file, in the criteria sent to
+#' the screening model and in the audit report.
 #'
 #' @param protocol A [gr_protocol()].
 #' @param path File path. `gr_protocol_read()` also accepts a JSON string.
@@ -418,7 +416,7 @@ as_protocol <- function(x) {
 #' the review is about", spending the entire budget to produce a table framed by
 #' an instruction to supply the framing.
 #'
-#' It matters most for `claims`, whose `finding` values are defined RELATIVE to
+#' It matters most for `claims`, whose `finding` values are defined relative to
 #' the question. With the placeholder still in place, "supports" and "contradicts"
 #' mean nothing, and they are exactly what the claims layer reads to decide that
 #' two studies disagree.

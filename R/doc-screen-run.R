@@ -260,8 +260,8 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 
 #' Decide which documents a review should read
 #'
-#' The stage before [gr_extract()]. One model call per document, a decision and a
-#' reason for every one, and nothing dropped on the way.
+#' The stage before [gr_extract()]. It makes one model call per document and
+#' records a decision and a reason for each, without dropping any document.
 #'
 #' @param sources As [gr_read_many()]: file paths, a directory, or raw text.
 #' @param max_total_calls,trace As [gr_read_many()]. Pass the same `trace` to
@@ -276,14 +276,13 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #'   [gr_extract()].
 #' @param screen_tokens Cap what the model is shown, in tokens, counted from the
 #'   start of the document. Leaving it unset shows as much as the model's context
-#'   allows. Setting it to a few hundred is title-and-abstract screening, done
-#'   deliberately: cheaper, and closer to what a human screener sees at this
-#'   stage. The opening is whole chunks while they fit; when the first chunk is
+#'   allows. Setting it to a few hundred gives title-and-abstract screening:
+#'   cheaper, and closer to what a human screener sees at this stage. The opening is whole chunks while they fit; when the first chunk is
 #'   longer than the cap on its own (a structural chunk of title, abstract and
 #'   introduction can be), it is cut to the cap and that is what is screened. A
 #'   cap too small to show any of the document at all fails the document, with
 #'   an `error` naming `screen_tokens`. Either way the `truncated` and
-#'   `seen_tokens` columns say what was actually read.
+#'   `seen_tokens` columns say what the model read.
 #' @param criteria_schema What each screening reply holds. `"decision"` (the
 #'   default) asks for a decision, a reason, the deciding criterion and a
 #'   quote, as before. `"per_criterion"` also asks, for every criterion,
@@ -351,17 +350,16 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #'     \item{`summary`,`answers`,`trace`,`store`}{As [gr_extract()].}
 #'   }
 #'
-#' @section Three decisions, not two:
-#' `decision` is `"include"`, `"exclude"` or `"unclear"`. The third is not a
-#' failure mode; it is the answer when the excerpt does not settle the
-#' question, and it is what stops an uncertain call from being recorded as a
-#' confident one. Those documents are for a person to look at. Every published
-#' evaluation of automated screening reaches the same conclusion: reliable on the
-#' easy calls, not yet trustworthy alone on the hard ones.
+#' @section Three decisions:
+#' `decision` is `"include"`, `"exclude"` or `"unclear"`. `"unclear"` is the
+#' answer when the excerpt does not settle the question, and it keeps an
+#' uncertain call from being recorded as a confident one. Those documents are
+#' for a person to look at. Published evaluations of automated screening find
+#' it reliable on easy calls and not yet reliable alone on hard ones.
 #'
 #' A document that could not be read at all gets `status = "failed"` and no
-#' decision. It is not excluded, and it is not silently absent: it is an
-#' outstanding job. A review whose denominator is unknown is not a review. The
+#' decision. It stays in the table as outstanding work, so the review's
+#' denominator stays known. The
 #' same goes for a document whose screening request failed, or whose reply was
 #' not the JSON asked for: no model judged it, so it is not "unclear" either.
 #' `error` says what happened, and with a `store` the next run screens it again.
@@ -524,7 +522,7 @@ check_sample_k <- function(sample_k, sample_rule, samples) {
 
 #' The sources each screening set holds, from the table's decisions.
 #'
-#' The SOURCES, not summary$document, which is a display label with no way
+#' The sources, not summary$document, which is a display label with no way
 #' back to a file: gr_extract(screened$included) then failed with "file not
 #' found" on every row. And distinct: a duplicate is the same study, so
 #' extracting it again buys nothing but the chance of counting it twice.

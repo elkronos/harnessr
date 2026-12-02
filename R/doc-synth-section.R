@@ -573,7 +573,7 @@ place_claims <- function(blocks, how) {
 
 #' Pack rendered studies into batches that fit `budget` input tokens.
 #'
-#' `max_n` caps the studies per batch, for a caller whose REPLY grows with the
+#' `max_n` caps the studies per batch, for a caller whose reply grows with the
 #' batch (gr_claims()). `attr(, "index")` gives each batch's positions in
 #' `rendered`, so a caller can say which studies a batch held. Those are the
 #' studies a claim drawn from it may cite.

@@ -3,7 +3,7 @@
 #' Latin letters that carry a diacritic, and the plain letter each folds to.
 #'
 #' A table rather than `iconv(to = "ASCII//TRANSLIT")`, which folded an
-#' e-acute to "e" but DELETED every letter it had no ASCII spelling for: Greek,
+#' e-acute to "e" but deleted every letter it had no ASCII spelling for: Greek,
 #' Cyrillic and CJK titles came out as their digits and Latin fragments, so
 #' "PPAR-alpha" and "PPAR-gamma" (the Greek letters, not the words) were one
 #' title, and two different Chinese titles about type 2 diabetes were both "2".

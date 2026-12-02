@@ -80,7 +80,7 @@ bib_columns <- function(tab, bib = NULL) {
 
 #' Surnames from a free-text author list, or NULL when it cannot be done safely.
 #'
-#' Reads the shapes that actually turn up: "Smith, J., Okafor, A., & Lee, K."
+#' Reads the shapes that turn up: "Smith, J., Okafor, A., & Lee, K."
 #' and its relatives, "Smith JA, Okafor AB" (Vancouver, which is how PubMed
 #' exports), "John Smith and Aisha Okafor", any of those separated by
 #' semicolons, and a corporate author such as "World Health Organization", which
@@ -611,7 +611,7 @@ render_citations <- function(text, used, keys, style, leave = integer(0)) {
   text
 }
 
-#' The reference list, from the rows actually cited.
+#' The reference list, from the rows cited.
 #'
 #' Only cited rows. A reference list carrying studies the text never mentions
 #' claims a breadth the write-up does not have, and is the easiest kind of

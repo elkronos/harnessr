@@ -1,6 +1,6 @@
 # doc-synth-render.R: the studies table written into a prompt.
 
-#' The fields `render_studies()` actually shows the model.
+#' The fields `render_studies()` shows the model.
 #'
 #' Shared so that a check on what the model may name cannot drift from what the
 #' model was shown. `claims_verify()` used the reserved-field list instead, which
@@ -20,7 +20,7 @@ study_fields <- function(used, hide = character(0)) {
 #' The table as text the model can cite.
 #'
 #' One block per row, numbered, with the field values and the document it came
-#' from. The number is what a section cites, and it is positional within THIS
+#' from. The number is what a section cites, and it is positional within this
 #' synthesis. `$studies` carries it alongside `document_id` so a citation can
 #' always be resolved back to a document.
 #'

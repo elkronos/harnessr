@@ -28,11 +28,11 @@
 #' One self-contained HTML file holding everything a reader needs to check the
 #' work without running it: the protocol that was fixed in advance, what happened
 #' to every document, every extracted value with the sentence and page it came
-#' from, whether that sentence is really there, what was written and which rows
+#' from, whether that sentence is in the document, what was written and which rows
 #' each claim rests on, and what the run cost.
 #'
-#' Pass whichever stages you ran. Nothing is required, and anything omitted is
-#' simply absent from the report.
+#' Pass the stages you ran. Every argument is optional, and the report leaves
+#' out what you omit.
 #'
 #' @param path Where to write the file.
 #' @param screening,extraction,synthesis The objects from [gr_screen()],
@@ -43,48 +43,48 @@
 #'   each stage recorded using (the screening's question and criteria, the
 #'   extraction's schema, the write-up's question and outline). Where they
 #'   differ, as they do for a protocol edited after the run, it says so at the
-#'   top of the protocol section and shows what each stage actually used,
-#'   rather than presenting the edited criteria as the ones fixed in advance.
+#'   top of the protocol section and shows what each stage used, so edited
+#'   criteria do not appear as the ones fixed in advance.
 #'   Where no stage recorded anything to compare it with, it says that too.
 #' @param title A heading for the report.
 #' @return `path`, invisibly.
 #'
-#' @section What the report is for:
-#' Not for the person who ran it, who can index into `$evidence`. For the
-#' reviewer, co-author or regulator who did not, and whose question is "how do
-#' you know?" The chain it lays out is: a claim cites a study, the study is a row,
+#' @section Readers of the report:
+#' The report is for a reviewer, co-author or regulator who did not run the
+#' work and asks how you know each value. You ran it, so you can index into
+#' `$evidence` yourself. The report lays out this chain: a claim cites a study,
+#' the study is a row,
 #' the row's values each cite a sentence, and each sentence was checked against
 #' the page it was attributed to.
 #'
-#' @section What it does not tell you:
-#' Verification means a quoted sentence really occurs in the chunk it was
-#' credited to. It does not mean the sentence supports the value extracted from
-#' it, and it does not mean the value is right. A verified quote and a wrong
-#' reading of it look identical here; what the check rules out is the quote
-#' having been invented. The report says so, in the report, because a column a
-#' reader over-reads is worse than no column.
+#' @section Limits of verification:
+#' Verification means a quoted sentence occurs in the chunk it was credited
+#' to. It does not show that the sentence supports the value extracted from
+#' it, or that the value is right. A verified quote and a wrong reading of it
+#' look identical here; the check rules out only an invented quote. The report
+#' states this limit beside the column, so a reader does not take "verified"
+#' to mean "correct".
 #'
 #' A page is given to a span found on one page of the document. A span found on
 #' several pages, or not found at all, keeps the page of the chunk it was
 #' credited to, so an unverified quote shown with a page was not found on it.
 #'
-#' @section It does not flatter the run:
+#' @section Failures come first:
 #' Unverified quotes, documents that could not be read, screening calls the model
 #' declined to make, fields nothing supported and citations pointing at rows that
-#' do not exist are all counted near the top. An audit that showed only what
-#' worked would look like diligence and be the opposite.
+#' do not exist are all counted near the top, before the results.
 #'
 #' @param calibration A [gr_calibrate()] result, to add a section saying how good
 #'   the screening is: sensitivity, specificity, kappa, and how many eligible
-#'   studies the screener threw away. Without it the report says what the run did
-#'   and nothing about whether it did it well.
+#'   studies the screener threw away. Without it the report describes the run
+#'   but not how well the screener performed.
 #' @param claims A [gr_claims()] result, or `NULL` to take the one the synthesis
-#'   carries. It adds the link the rest of the report cannot make: the claim a
-#'   sentence is making, back to the studies meant to support it.
+#'   carries. It links the claim each sentence makes back to the studies meant
+#'   to support it. No other section of the report makes that link.
 #' @param records A [gr_records()]. Adds the search itself to the report
 #'   (which sources, with what query, on what date) and starts the flow counts
-#'   at identification. Without one the report says so, because a missing search
-#'   is a defect in the review rather than in the report.
+#'   at identification. Without one the report states that no search was
+#'   recorded, because a review has to report its search.
 #' @param answer A [gr_answer] from [answer_document()], or a `gr_corpus` from
 #'   [gr_read_many()]. Adds the question, the answer, whether it is complete,
 #'   what it cost, and the passages it came from in document order; see "An
@@ -94,10 +94,10 @@
 #'   default only in an interactive session.
 #' @param recall A [gr_search_recall()] result, to add how many of a set of
 #'   papers already known to be relevant the search found, as relative
-#'   recall with its interval, and which seeds it missed. Last, so every
-#'   existing call keeps its meaning.
+#'   recall with its interval, and which seeds it missed. It is the last
+#'   argument, so calls that pass arguments by position work as before.
 #'
-#' @section When each stage ran:
+#' @section Stage times and versions:
 #' Under the title, the report gives the time it was written and the harnessr
 #' version that wrote it, and then, for each stage passed, when that stage
 #' ran and the version that ran it, from the stage's own trace. The times are
@@ -106,7 +106,7 @@
 #' version differs from the report's is flagged. A stage saved without that
 #' record says "not recorded".
 #'
-#' @section What each check looks at:
+#' @section The checks behind "verified":
 #' "What this report does not establish" says what each check behind a
 #' "verified" or a count of failures looks at: the quote check (the quoted
 #' sentence is in the chunk), the value check behind `n_unverified` (a number
@@ -454,7 +454,7 @@ protocol_outline <- function(outline, label = "Write-up outline") {
 #'
 #' `checked` names the stages that recorded something to compare, `differ`
 #' says in a sentence each how one departs from the protocol, and `shown` is
-#' what that stage actually used, for the report. Criteria are compared as
+#' what that stage used, for the report. Criteria are compared as
 #' sets, after the trimming criteria_vector() gives both: order carries no
 #' meaning in a list of criteria, and neither does space around one.
 #' @noRd
@@ -1312,7 +1312,7 @@ audit_caveats <- function(screening = TRUE, answer = FALSE, quotes = TRUE, value
 #' How good the screening is, when somebody measured it.
 #'
 #' gr_calibrate() computed sensitivity, specificity and kappa and there was
-#' nowhere to put them. The number a reviewer actually asks about (how many
+#' nowhere to put them. The number a reviewer asks about (how many
 #' eligible studies the screener threw away) had to be copied into a methods
 #' section by hand, which is the one place it cannot be checked against the run.
 #' @noRd
@@ -1817,7 +1817,7 @@ evidence_card <- function(rows, cited, nums) {
 #' applies): composing is the one step of normalise_for_match() that changes
 #' the number of characters. Folding keeps each character one character, and
 #' a run of space becomes one space whose place is the run's first character.
-#' So a quotation found in the folded text by an exact search is found exactly
+#' A quotation found in the folded text by an exact search is therefore found exactly
 #' where gr_verify_evidence() found it, and the map gives its place in the
 #' original.
 #' @noRd
