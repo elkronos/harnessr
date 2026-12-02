@@ -693,8 +693,8 @@ from `hr_report()` on one benchmark at a time.
 A store holds one of two sides, chosen when you create it. The runs side holds
 traces, benchmarks, rubrics, contrast registrations, reports and agreement
 results. The heldout side holds what a run is scored against: judge validation
-records, human scores, review samples, references and signal calibrations.
-Each side refuses the other's objects:
+records, judge registrations and admissions, human scores, review samples,
+references and signal calibrations. Each side refuses the other's objects:
 
 ```{r}
 heldout <- hr_store(file.path(tempdir(), "harnessr-heldout-store"), holds = "heldout")
@@ -708,8 +708,10 @@ Keep the two directories apart and give the step that scores the paths of
 both. A rubric that carries judge validation records is split: put it in a
 runs store and the rubric is written without them, with a warning; put it in a
 heldout store and each record is written there, linked to the rubric by
-`rubric_sha256`. A validation record or a registration read back has
-`origin = "file"`. `hr_judge_valid()` checks it by its `record_sha256`, and
+`rubric_sha256`. A validation record, a judge registration, an admission or a
+contrast registration read back has `origin = "file"` and the `record_sha256`
+it was put with. A judge registration read back goes to `hr_judge_validate()`
+and `hr_judge_admit()` as `registration`. `hr_judge_valid()` checks it by its `record_sha256`, and
 `hr_scorer_judge()` refuses such a record unless you pass `trust = TRUE` or
 run the judge again with `hr_judge_revalidate()`, as for a record shared as a
 file.

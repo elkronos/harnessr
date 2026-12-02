@@ -57,11 +57,13 @@ A store holds one side, chosen when it is created:
 \code{\link[=hr_benchmark]{hr_benchmark()}}, rubrics, contrast registrations, reports from
 \code{\link[=hr_report]{hr_report()}} and \code{\link[=hr_agreement]{hr_agreement()}} results.}
 \item{\code{"heldout"}}{What a run is scored against and must not see:
-judge validation records, human scores from \code{\link[=hr_scores]{hr_scores()}}, review
-samples, references from \code{\link[=hr_reference]{hr_reference()}} and signal calibrations.}
+judge validation records, judge registrations from
+\code{\link[=hr_judge_registration]{hr_judge_registration()}} and admissions from \code{\link[=hr_judge_admit]{hr_judge_admit()}},
+human scores from \code{\link[=hr_scores]{hr_scores()}}, review samples, references from
+\code{\link[=hr_reference]{hr_reference()}} and signal calibrations.}
 }
-Putting an object into a store of the other side is refused with an
-error of class \code{hr_store_wrong_side}. Keep the two directories apart, and
+Putting an object into a store of the other side, or reading one back
+from it, is refused with an error of class \code{hr_store_wrong_side}. Keep the two directories apart, and
 give the scoring step, which reads both, the paths of both. A rubric that
 carries validation records is split: see \code{\link[=hr_store_put]{hr_store_put()}}.
 }

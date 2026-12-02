@@ -39,13 +39,15 @@ every column, its attributes, the uids of its runs in order and the
 benchmark's own trace as a container: its fields and counters, without
 the steps it took from its runs. \code{\link[=hr_store_bench]{hr_store_bench()}} rebuilds it.}
 \item{Records}{An \code{\link[=hr_rubric]{hr_rubric()}}, a judge validation record, an
+\code{\link[=hr_judge_registration]{hr_judge_registration()}}, an \code{\link[=hr_judge_admit]{hr_judge_admit()}} admission, an
 \code{\link[=hr_register_contrasts]{hr_register_contrasts()}} registration, \code{\link[=hr_scores]{hr_scores()}},
 \code{\link[=hr_review_sample]{hr_review_sample()}}, an \code{\link[=hr_reference]{hr_reference()}}, an \code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}
 calibration, an \code{\link[=hr_report]{hr_report()}} and an \code{\link[=hr_agreement]{hr_agreement()}} result, each as
-\verb{objects/<kind>/<uid>.json}. A rubric, a validation record and a
-registration are written in their portable form, so their
-\code{rubric_sha256} and \code{record_sha256} survive the store. The others are
-written with the type of every value and come back \code{\link[=identical]{identical()}}.}
+\verb{objects/<kind>/<uid>.json}. A rubric, a validation record, a judge
+registration, an admission and a contrast registration are written in
+their portable form, so their \code{rubric_sha256} and \code{record_sha256}
+survive the store. The others are written with the type of every value
+and come back \code{\link[=identical]{identical()}}.}
 }
 Anything else is refused with an error of class \code{hr_store_unknown_kind},
 and an object that holds a function, an environment or another value a

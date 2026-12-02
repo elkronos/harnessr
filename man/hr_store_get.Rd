@@ -32,6 +32,11 @@ come back in sorted order, as the store wrote them.
 \code{record_sha256} checked, as from \code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}}, so
 \code{\link[=hr_judge_valid]{hr_judge_valid()}} checks it by that hash and \code{\link[=hr_scorer_judge]{hr_scorer_judge()}} refuses
 it unless you pass \code{trust = TRUE} or revalidate it.
+\item A judge registration comes back as from \code{\link[=hr_judge_registration_read]{hr_judge_registration_read()}},
+and an admission as \code{\link[=hr_judge_admit]{hr_judge_admit()}} made it, each with
+\code{origin = "file"} and its \code{record_sha256} checked. A registration read
+back is one \code{\link[=hr_judge_validate]{hr_judge_validate()}} and \code{\link[=hr_judge_admit]{hr_judge_admit()}} take as
+\code{registration}.
 \item A contrast registration comes back with \code{origin = "file"} and its
 \code{record_sha256}, which \code{\link[=hr_report]{hr_report()}} checks in place of its \code{hash}.
 \item A rubric comes back as from \code{\link[=hr_rubric_read]{hr_rubric_read()}}, with no validation
@@ -42,7 +47,9 @@ reference a benchmark had begun to score stays locked.
 }
 
 Every file read has its hash computed again. A file changed after it was
-written is refused with an error of class \code{hr_store_corrupt}, a file from
+written is refused with an error of class \code{hr_store_corrupt}, a record of
+the other side, copied into the directory by hand, with
+\code{hr_store_wrong_side}, a file from
 a newer harnessr with \code{hr_store_newer}, and a file of a kind this version
 does not know with \code{hr_store_unknown_kind}. Only JSON is read: an R
 serialisation in a store file is refused with \code{hr_store_corrupt} and

@@ -106,12 +106,13 @@ accuracy: to estimate accuracy, rebuild one benchmark and pass it to
 \section{hr_store_objects() columns}{
 
 \code{uid}, \code{kind}, \code{name}, \code{tags} (character), \code{stored_utc} (POSIXct),
-\code{portable_sha256} (a rubric's \code{rubric_sha256}, a validation record's or
-registration's \code{record_sha256}, else NA) and \code{rubric_sha256} (the rubric
-a rubric or validation record belongs to, else NA). Kinds are
-\code{"rubric"}, \code{"contrast_registration"}, \code{"bench_report"}, \code{"agreement"},
-\code{"judge_validation"}, \code{"scores"}, \code{"review_sample"}, \code{"reference"} and
-\code{"calibration"}.
+\code{portable_sha256} (a rubric's \code{rubric_sha256}; the \code{record_sha256} of a
+validation record, a judge registration, an admission or a contrast
+registration; else NA) and \code{rubric_sha256} (the rubric a rubric or
+validation record belongs to, else NA). Kinds are \code{"rubric"},
+\code{"contrast_registration"}, \code{"bench_report"}, \code{"agreement"},
+\code{"judge_validation"}, \code{"judge_registration"}, \code{"judge_admission"},
+\code{"scores"}, \code{"review_sample"}, \code{"reference"} and \code{"calibration"}.
 }
 
 \examples{

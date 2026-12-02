@@ -6,9 +6,10 @@
   files.** A store holds one side, chosen when you create it: `"runs"`
   (traces, benchmarks, rubrics, contrast registrations, `hr_report()` and
   `hr_agreement()` results) or `"heldout"` (judge validation records,
-  `hr_scores()`, review samples, references and signal calibrations). Each
-  side refuses the other's objects with an error of class
-  `hr_store_wrong_side`. Nothing writes to a store until you call
+  judge registrations and admissions, `hr_scores()`, review samples,
+  references and signal calibrations). Each side refuses the other's objects
+  with an error of class `hr_store_wrong_side`, on the way in and on the way
+  out. Nothing writes to a store until you call
   `hr_store_put()`, and no run function takes a store, so requests and cache
   keys are unchanged.
 * **`hr_store_put()` writes an object and returns its uid.** The uid is the
@@ -28,10 +29,12 @@
 * **`hr_store_get()` and `hr_store_bench()` read an object back.** A run
   comes back as a read-only trace that `hr_replay_client()` replays; a
   benchmark as an `hr_bench` for `hr_report()`; a record `identical()` to what
-  was put. A judge validation record and a contrast registration come back
-  with `origin = "file"` and their `record_sha256`: `hr_judge_valid()` and
-  `hr_report(registration =)` check them by it, and `hr_scorer_judge()`
-  refuses such a record unless `trust = TRUE`. A rubric with validation
+  was put. A judge validation record, a judge registration, an admission
+  and a contrast registration come back with `origin = "file"` and their
+  `record_sha256`: `hr_judge_valid()` and `hr_report(registration =)` check
+  them by it, `hr_judge_validate()` and `hr_judge_admit()` take a stored
+  judge registration, and `hr_scorer_judge()` refuses such a record unless
+  `trust = TRUE`. A rubric with validation
   records is split: the rubric on the runs side, the records on the heldout
   side, linked by `rubric_sha256`.
 * **`hr_store_runs()`, `hr_store_steps()`, `hr_store_scores()` and
@@ -701,11 +704,8 @@
   time, so a default record is unchanged.
 * **Validation stays binary.** A judge on an ordinal rubric is validated
   on the collapse to its pass levels, and the print says so.
-* **Judge registrations and admissions are held-out kinds for the run
-  store**, which is not released yet. A store that holds runs will refuse
-  them with class `hr_store_wrong_side`, and a held-out store keeps each
-  one's portable text unchanged, so its `record_sha256` survives the round
-  trip.
+* **Judge registrations and admissions are heldout kinds of the run
+  store** (see "Run store" above).
 * `hr_review_sample()`'s print now sends unequal probabilities to
   `hr_judge_validate(inclusion_prob =)` instead of saying the validation
   cannot weight them.

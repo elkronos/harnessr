@@ -60,12 +60,13 @@
 #'
 #' @section hr_store_objects() columns:
 #' `uid`, `kind`, `name`, `tags` (character), `stored_utc` (POSIXct),
-#' `portable_sha256` (a rubric's `rubric_sha256`, a validation record's or
-#' registration's `record_sha256`, else NA) and `rubric_sha256` (the rubric
-#' a rubric or validation record belongs to, else NA). Kinds are
-#' `"rubric"`, `"contrast_registration"`, `"bench_report"`, `"agreement"`,
-#' `"judge_validation"`, `"scores"`, `"review_sample"`, `"reference"` and
-#' `"calibration"`.
+#' `portable_sha256` (a rubric's `rubric_sha256`; the `record_sha256` of a
+#' validation record, a judge registration, an admission or a contrast
+#' registration; else NA) and `rubric_sha256` (the rubric a rubric or
+#' validation record belongs to, else NA). Kinds are `"rubric"`,
+#' `"contrast_registration"`, `"bench_report"`, `"agreement"`,
+#' `"judge_validation"`, `"judge_registration"`, `"judge_admission"`,
+#' `"scores"`, `"review_sample"`, `"reference"` and `"calibration"`.
 #'
 #' @param store An [hr_store()], or the path of one.
 #' @param ... For `hr_store_runs()`, filters as `column = value`: a row is

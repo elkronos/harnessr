@@ -23,11 +23,13 @@
 #'     [hr_benchmark()], rubrics, contrast registrations, reports from
 #'     [hr_report()] and [hr_agreement()] results.}
 #'   \item{`"heldout"`}{What a run is scored against and must not see:
-#'     judge validation records, human scores from [hr_scores()], review
-#'     samples, references from [hr_reference()] and signal calibrations.}
+#'     judge validation records, judge registrations from
+#'     [hr_judge_registration()] and admissions from [hr_judge_admit()],
+#'     human scores from [hr_scores()], review samples, references from
+#'     [hr_reference()] and signal calibrations.}
 #' }
-#' Putting an object into a store of the other side is refused with an
-#' error of class `hr_store_wrong_side`. Keep the two directories apart, and
+#' Putting an object into a store of the other side, or reading one back
+#' from it, is refused with an error of class `hr_store_wrong_side`. Keep the two directories apart, and
 #' give the scoring step, which reads both, the paths of both. A rubric that
 #' carries validation records is split: see [hr_store_put()].
 #'
@@ -271,13 +273,15 @@ store_side_check <- function(store, kind) {
 #'     benchmark's own trace as a container: its fields and counters, without
 #'     the steps it took from its runs. [hr_store_bench()] rebuilds it.}
 #'   \item{Records}{An [hr_rubric()], a judge validation record, an
+#'     [hr_judge_registration()], an [hr_judge_admit()] admission, an
 #'     [hr_register_contrasts()] registration, [hr_scores()],
 #'     [hr_review_sample()], an [hr_reference()], an [hr_calibrate_signal()]
 #'     calibration, an [hr_report()] and an [hr_agreement()] result, each as
-#'     `objects/<kind>/<uid>.json`. A rubric, a validation record and a
-#'     registration are written in their portable form, so their
-#'     `rubric_sha256` and `record_sha256` survive the store. The others are
-#'     written with the type of every value and come back [identical()].}
+#'     `objects/<kind>/<uid>.json`. A rubric, a validation record, a judge
+#'     registration, an admission and a contrast registration are written in
+#'     their portable form, so their `rubric_sha256` and `record_sha256`
+#'     survive the store. The others are written with the type of every value
+#'     and come back [identical()].}
 #' }
 #' Anything else is refused with an error of class `hr_store_unknown_kind`,
 #' and an object that holds a function, an environment or another value a
@@ -803,6 +807,11 @@ registration_record_sha256 <- function(reg) registration_envelope(reg)[["record_
 #'   `record_sha256` checked, as from [hr_judge_validation_read()], so
 #'   [hr_judge_valid()] checks it by that hash and [hr_scorer_judge()] refuses
 #'   it unless you pass `trust = TRUE` or revalidate it.
+#' - A judge registration comes back as from [hr_judge_registration_read()],
+#'   and an admission as [hr_judge_admit()] made it, each with
+#'   `origin = "file"` and its `record_sha256` checked. A registration read
+#'   back is one [hr_judge_validate()] and [hr_judge_admit()] take as
+#'   `registration`.
 #' - A contrast registration comes back with `origin = "file"` and its
 #'   `record_sha256`, which [hr_report()] checks in place of its `hash`.
 #' - A rubric comes back as from [hr_rubric_read()], with no validation
@@ -812,7 +821,9 @@ registration_record_sha256 <- function(reg) registration_envelope(reg)[["record_
 #' - Every other record comes back [identical()] to what was put.
 #'
 #' Every file read has its hash computed again. A file changed after it was
-#' written is refused with an error of class `hr_store_corrupt`, a file from
+#' written is refused with an error of class `hr_store_corrupt`, a record of
+#' the other side, copied into the directory by hand, with
+#' `hr_store_wrong_side`, a file from
 #' a newer harnessr with `hr_store_newer`, and a file of a kind this version
 #' does not know with `hr_store_unknown_kind`. Only JSON is read: an R
 #' serialisation in a store file is refused with `hr_store_corrupt` and
