@@ -1140,6 +1140,18 @@
 
 ## Documentation
 
+* **The guides are reorganized.** `vignette("evaluate")` keeps measuring and
+  comparing configurations: references, benchmarks, the report, drift and
+  signals. A new guide, `vignette("judges")` ("Judges and human review"),
+  takes the judge, its validation, rubrics, human scores, review samples and
+  sheets, and admission. A new guide, `vignette("sharing")` ("Saving and
+  sharing runs"), takes trace files and the HTML report from
+  `vignette("core")`, the benchmark file from `vignette("evaluate")`, and the
+  run store and "Files harnessr writes" from `vignette("runs")`. A new
+  overview, `vignette("articles")` ("All articles"), says what every guide
+  covers and where each feature lives, and the site's Articles menu starts
+  with it in place of the "More articles" link at the bottom. Each moved
+  section keeps its anchor.
 * **Rules for new file formats.** "Files harnessr writes" in
   `vignette("sharing")` sets out the canonical JSON that every portable
   `*_sha256` hash covers (keys sorted by UTF-8 bytes, no whitespace, numbers

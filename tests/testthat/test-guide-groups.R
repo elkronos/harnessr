@@ -1,5 +1,6 @@
 # test-guide-groups.R: the site's Articles menu and the README's Guides section
-# list the same groups, and every vignette appears once.
+# list the same groups, every vignette appears once, and the menu starts with
+# the overview of every guide.
 #
 # _pkgdown.yml and README.md are left out of the built package, so these tests
 # read the source tree and skip when it is absent. The parser below reads only
@@ -55,10 +56,63 @@ test_that("the articles groups list every vignette once, each with a description
   expect_setequal(listed, vignettes)
   for (g in groups) expect_true(nzchar(g$desc), info = g$title)
 
-  # The get started guide has its own navbar link; every other group is a
-  # heading in the Articles menu, named as on the articles index.
-  expect_identical(groups[[1]]$contents, "harnessr")
+  # The get started guide has its own navbar link, and the overview of every
+  # guide sits beside it; every other group is a heading in the Articles
+  # menu, named as on the articles index.
+  expect_identical(groups[[1]]$contents, c("harnessr", "articles"))
   for (g in groups[-1]) expect_identical(g$navbar, g$title, info = g$title)
+})
+
+# The Articles menu written out under navbar: components: articles: menu:,
+# as a list of items with text and href (NA for a heading or a divider).
+pkgdown_articles_menu <- function(path) {
+  y <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  start <- grep("^    articles:\\s*$", y)
+  stopifnot(length(start) == 1L)
+  menu <- grep("^      menu:\\s*$", y)
+  menu <- menu[menu > start][1]
+  rest <- y[seq(menu + 1L, length(y))]
+  rest <- rest[seq_len(match(FALSE, grepl("^      ", rest), nomatch = length(rest) + 1L) - 1L)]
+  heads <- grep("^      - text:", rest)
+  lapply(seq_along(heads), function(i) {
+    to <- c(heads[-1] - 1L, length(rest))[i]
+    item <- rest[heads[i]:to]
+    text <- trimws(sub("^\\s*- text:", "", item[1]))
+    text <- sub('^"(.*)"$', "\\1", text)
+    href <- grep("^\\s+href:", item, value = TRUE)
+    list(text = text, href = if (length(href)) trimws(sub("^\\s+href:", "", href[1])) else NA_character_)
+  })
+}
+
+test_that("the Articles menu starts with the overview and lists every group in order", {
+  yml <- guide_source("_pkgdown.yml")
+  vig <- guide_source("vignettes")
+  skip_if(is.null(yml) || is.null(vig), "the package source tree is not available")
+  groups <- pkgdown_article_groups(yml)
+  menu <- pkgdown_articles_menu(yml)
+  texts <- vapply(menu, `[[`, "", "text")
+  hrefs <- vapply(menu, `[[`, "", "href")
+
+  # "All articles" comes first and goes to the overview; pkgdown's own
+  # "More articles..." link is gone.
+  expect_identical(texts[1], "All articles")
+  expect_identical(hrefs[1], "articles/articles.html")
+  expect_false(any(grepl("More articles", texts, fixed = TRUE)))
+
+  # Then each group after the first: a divider, its title, and its guides in
+  # order, each under its own title.
+  title_of <- function(name) {
+    rmd <- readLines(file.path(vig, paste0(name, ".Rmd")), warn = FALSE, encoding = "UTF-8")
+    sub('^title: "(.*)"\\s*$', "\\1", grep("^title:", rmd, value = TRUE)[1])
+  }
+  want_text <- "All articles"
+  want_href <- "articles/articles.html"
+  for (g in groups[-1]) {
+    want_text <- c(want_text, "-------", g$title, vapply(g$contents, title_of, ""))
+    want_href <- c(want_href, NA, NA, sprintf("articles/%s.html", g$contents))
+  }
+  expect_identical(unname(texts), unname(want_text))
+  expect_identical(unname(hrefs), unname(want_href))
 })
 
 test_that("the README lists the guides under the site's groups, in the same order", {

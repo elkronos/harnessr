@@ -3,14 +3,66 @@ url: https://elkronos.github.io/harnessr/
 template:
   bootstrap: 5
 
+# The Articles menu, written out so that it starts with the overview of every
+# guide. Keep it in step with the articles groups below: test-guide-groups.R
+# checks that it lists each group and each guide in the same order.
+navbar:
+  components:
+    articles:
+      text: Articles
+      menu:
+      - text: All articles
+        href: articles/articles.html
+      - text: -------
+      - text: Core
+      - text: "The core: calls, clients and results"
+        href: articles/core.html
+      - text: Models, prices and tokens
+        href: articles/models.html
+      - text: "Context: budgets, fitting and cutting"
+        href: articles/context.html
+      - text: "Effort: how hard the model reasons"
+        href: articles/effort.html
+      - text: Limits, caching and replay
+        href: articles/runs.html
+      - text: Saving and sharing runs
+        href: articles/sharing.html
+      - text: Composing steps into chains
+        href: articles/compose.html
+      - text: Measuring and comparing configurations
+        href: articles/evaluate.html
+      - text: Judges and human review
+        href: articles/judges.html
+      - text: Comparing methods and settings
+        href: articles/compare.html
+      - text: Settings reference
+        href: articles/settings.html
+      - text: -------
+      - text: Documents
+      - text: Getting text out of files
+        href: articles/ingest.html
+      - text: Cutting documents into chunks
+        href: articles/segment.html
+      - text: Choosing how the model reads
+        href: articles/readers.html
+      - text: Many documents and literature reviews
+        href: articles/review.html
+      - text: Extending harnessr
+        href: articles/extending.html
+      - text: -------
+      - text: Upgrade
+      - text: Upgrading from older versions
+        href: articles/migrate.html
 
 articles:
 - title: Get started
   desc: >
     The ideas, installing, connecting a model, the core in brief, and a first
-    question about a document checked from start to finish.
+    question about a document checked from start to finish. "All articles"
+    says what every guide covers and where each feature lives.
   contents:
   - harnessr
+  - articles
 
 - title: Core
   navbar: Core

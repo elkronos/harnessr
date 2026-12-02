@@ -640,6 +640,9 @@ hr_options(old)
 
 ## Where to go next
 
+`vignette("articles")` says in a paragraph each what every guide covers and
+which functions it shows.
+
 The core guides:
 
 - `vignette("core")`: the calls underneath every guide here: clients, what a

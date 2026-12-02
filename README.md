@@ -135,6 +135,7 @@ build on them.
 ### Get started
 
 - [Get started](https://elkronos.github.io/harnessr/articles/harnessr.html) (`harnessr`): the ideas, installing, connecting, the core in brief (a call, its trace, prices and limits, context, effort), then a first question about a document checked from start to finish, cost, a glossary.
+- [All articles](https://elkronos.github.io/harnessr/articles/articles.html) (`articles`): one paragraph per guide saying what it covers and which functions it shows.
 
 ### Core
 
