@@ -207,7 +207,9 @@
 #' carry the hash of the reference the registration names, as an
 #' [hr_benchmark()] result does (error class `hr_registration_mismatch`),
 #' and a registration changed after it was made is refused (class
-#' `hr_registration_changed`).
+#' `hr_registration_changed`). A registration read back with
+#' [hr_store_get()] has `origin = "file"` and is checked by the SHA-256 of
+#' its stored form, its `record_sha256`.
 #'
 #' Below 5 runs (`min_runs`) the report is descriptive only: point estimates without
 #' intervals, resamples or rank intervals. Cost and pass^k intervals (BCa),

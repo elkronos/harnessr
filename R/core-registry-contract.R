@@ -95,6 +95,9 @@ hr_check_module <- function(fn, run, rules = list(), kind = "module", name = NA_
 #' the error that stopped it, if any, and the messages of its warnings.
 #' @noRd
 contract_run <- function(run) {
+  # The writer guard's marker: hr_store_put() refuses to run while the module
+  # runs (store_guard(), core-store-file.R).
+  .hr_fn_frame <- TRUE
   dir <- tempfile("hr-check-")
   dir.create(dir)
   old <- setwd(dir)

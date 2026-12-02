@@ -501,31 +501,66 @@ test_that("registrations and admissions round trip on the held-out side of a sto
   v <- hr_judge_validate(ja_config(), r$lab, B = 200, seed = 7, ceiling = ja_ceiling(),
                          registration = r$reg)
   a <- hr_judge_admit(v, r$reg)
-  write <- harnessr:::store_object_write
-  read <- harnessr:::store_object_read
-  kept <- write(r$reg, "heldout")
-  expect_identical(kept$kind, "judge_registration")
-  back <- read(kept$text, kept$kind, "heldout")
+  held <- hr_store(withr::local_tempdir(), holds = "heldout")
+  runs <- hr_store(withr::local_tempdir(), holds = "runs")
+  reg_uid <- hr_store_put(held, r$reg)
+  expect_identical(hr_store_put(held, r$reg), reg_uid)
+  back <- hr_store_get(held, reg_uid)
   expect_s3_class(back, "hr_judge_registration")
+  expect_identical(back$origin, "file")
   expect_identical(back$record_sha256, r$reg$record_sha256)
   expect_identical(back$created_utc, r$reg$created_utc)
-  kept_a <- write(a, "heldout")
-  expect_identical(kept_a$kind, "judge_admission")
-  back_a <- read(kept_a$text, kept_a$kind, "heldout")
+  adm_uid <- hr_store_put(held, a)
+  back_a <- hr_store_get(held, adm_uid)
   expect_s3_class(back_a, "hr_judge_admission")
   expect_identical(back_a$record_sha256, a$record_sha256)
   expect_identical(back_a$admitted, a$admitted)
+  objs <- hr_store_objects(held)
+  expect_identical(objs$kind[match(c(reg_uid, adm_uid), objs$uid)],
+                   c("judge_registration", "judge_admission"))
+  expect_identical(objs$portable_sha256[match(c(reg_uid, adm_uid), objs$uid)],
+                   c(r$reg$record_sha256, a$record_sha256))
+  expect_identical(hr_store_objects(held, kind = "judge_admission")$uid, adm_uid)
+  # What comes back is what hr_judge_validate() and hr_judge_admit() take.
+  v2 <- hr_judge_validate(ja_config(), r$lab, B = 200, seed = 7, ceiling = ja_ceiling(),
+                          registration = back)
+  expect_identical(v2$registration_sha256, r$reg$record_sha256)
+  again <- hr_judge_admit(v2, back)
+  expect_identical(again$admitted, a$admitted)
+  expect_identical(again$registration_sha256, a$registration_sha256)
   # A runs store refuses both, on the way in and on the way out.
-  expect_error(write(r$reg, "runs"), class = "hr_store_wrong_side")
-  expect_error(write(a, "runs"), class = "hr_store_wrong_side")
-  expect_error(read(kept$text, "judge_registration", "runs"), class = "hr_store_wrong_side")
-  expect_error(read(kept_a$text, "judge_admission", "runs"), class = "hr_store_wrong_side")
-  # A changed text is refused by the kind's own SHA-256 check.
-  bent <- sub('"admitted":false', '"admitted":true', kept_a$text, fixed = TRUE)
-  expect_false(identical(bent, kept_a$text))
-  expect_error(read(bent, "judge_admission", "heldout"), class = "hr_file_corrupt")
-  expect_error(write(data.frame(x = 1), "heldout"), class = "hr_store_unknown_kind")
-  expect_error(read(kept$text, "judge_registration", "elsewhere"), class = "gr_bad_setting")
+  expect_error(hr_store_put(runs, r$reg), class = "hr_store_wrong_side")
+  expect_error(hr_store_put(runs, a), class = "hr_store_wrong_side")
+  expect_identical(nrow(hr_store_objects(runs)), 0L)
+  for (k in c("judge_registration", "judge_admission")) {
+    dir.create(file.path(runs$path, "objects", k), recursive = TRUE)
+  }
+  file.copy(file.path(held$path, "objects", "judge_registration", paste0(reg_uid, ".json")),
+            file.path(runs$path, "objects", "judge_registration"))
+  file.copy(file.path(held$path, "objects", "judge_admission", paste0(adm_uid, ".json")),
+            file.path(runs$path, "objects", "judge_admission"))
+  expect_error(hr_store_get(runs, reg_uid), class = "hr_store_wrong_side")
+  expect_error(hr_store_get(runs, adm_uid), class = "hr_store_wrong_side")
+  # A changed byte is refused by the store's own hash.
+  path <- file.path(held$path, "objects", "judge_admission", paste0(adm_uid, ".json"))
+  txt <- readLines(path, warn = FALSE)
+  bent <- sub('"admitted":false', '"admitted":true', txt, fixed = TRUE)
+  expect_false(identical(bent, txt))
+  writeLines(bent, path)
+  expect_error(hr_store_get(held, adm_uid), class = "hr_store_corrupt")
+  # A changed admission under a store hash made again is refused by the
+  # admission's own SHA-256 check.
+  env <- jsonlite::parse_json(paste(txt, collapse = "\n"), simplifyVector = FALSE)
+  env$portable$admitted <- !isTRUE(env$portable$admitted)
+  env$uid <- NULL
+  uid2 <- harnessr:::store_content_sha256(env)
+  env$uid <- uid2
+  writeLines(harnessr:::store_canonical(env),
+             file.path(held$path, "objects", "judge_admission", paste0(uid2, ".json")))
+  expect_error(hr_store_get(held, uid2), class = "hr_file_corrupt")
+  expect_error(hr_store_get(held, uid2), class = "hr_store_corrupt")
+  expect_error(hr_store_put(held, data.frame(x = 1)), class = "hr_store_unknown_kind")
+  expect_error(hr_store(withr::local_tempdir(), holds = "elsewhere"), class = "gr_bad_setting")
 })
 
 test_that("an ordinal rubric validates on the collapse to its pass levels, and says so", {

@@ -182,6 +182,17 @@ hr_bench_read <- function(x) {
 #' @noRd
 bench_file_body <- function(bench) {
   at <- attributes(bench)
+  c(bench_file_head(bench),
+    list(trace = bench_trace_out(at[["trace"]], "attribute `trace`"),
+         traces = bench_traces_out(at[["traces"]])))
+}
+
+#' A benchmark file's fields without the traces: the class, the attribute
+#' order, the rows and the other attributes. The run store writes these and
+#' keeps the traces as runs of their own.
+#' @noRd
+bench_file_head <- function(bench) {
+  at <- attributes(bench)
   structural <- c("names", "row.names", "class", "trace", "traces")
   others <- setdiff(names(at), structural)
   reserved <- intersect(others, .hr_bench_reserved_attrs)
@@ -194,9 +205,7 @@ bench_file_body <- function(bench) {
     rows = bench_frame_out(bench, "the benchmark"),
     attributes = lapply(others, function(a) {
       list(name = a, value = bench_value_out(at[[a]], sprintf("attribute `%s`", a)))
-    }),
-    trace = bench_trace_out(at[["trace"]], "attribute `trace`"),
-    traces = bench_traces_out(at[["traces"]])
+    })
   )
 }
 
@@ -340,8 +349,10 @@ bench_unsupported <- function(what) {
 # ---- reading ----------------------------------------------------------------
 
 #' A benchmark from a checked envelope. `label` is the `source` of the traces.
+#' The run store passes the traces it rebuilt as `given`, a list of `trace`
+#' and `traces`, in place of the file's JSON text.
 #' @noRd
-bench_from_file <- function(obj, label) {
+bench_from_file <- function(obj, label, given = NULL) {
   cls <- bench_strings(obj[["class"]], "class")
   if (!"hr_bench" %in% cls || !identical(cls[length(cls)], "data.frame")) {
     file_refuse("`class` must name hr_bench and end with data.frame.", "hr_file_invalid")
@@ -367,8 +378,13 @@ bench_from_file <- function(obj, label) {
     }
     vals[nm] <- list(bench_value_in(e[["value"]], sprintf("attributes[[%d]]$value", i)))
   }
-  if ("trace" %in% order) vals["trace"] <- list(bench_trace_in(obj[["trace"]], label))
-  if ("traces" %in% order) vals["traces"] <- list(bench_traces_in(obj[["traces"]], label))
+  if ("trace" %in% order) {
+    vals["trace"] <- list(if (is.null(given)) bench_trace_in(obj[["trace"]], label) else given$trace)
+  }
+  if ("traces" %in% order) {
+    vals["traces"] <- list(if (is.null(given)) bench_traces_in(obj[["traces"]], label)
+                           else given$traces)
+  }
   vals$names <- attr(frame, "names")
   # The stored form: c(NA, -n) for the usual 1 to n, which attr() would
   # expand.

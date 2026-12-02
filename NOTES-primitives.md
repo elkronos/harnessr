@@ -180,6 +180,25 @@ which is why they are core.
 | `hr_turn()` | test-conversation-mask.R, test-conversation-summary.R | Returns any turn of a conversation by id, a masked or summarised one included. |
 | `hr_unmask()` | test-conversation-mask.R, test-conversation-summary.R | Sends masked or summarised turns of any conversation whole again. |
 
+## The run store, called by the tests only
+
+A person keeps runs and the records they are scored against with these, after
+a run returns. The document layer writes nothing to a store, and no run
+function takes one. Nothing in them knows about documents: a run is a trace,
+a benchmark is an `hr_bench`, and a record is one of the core's own classes,
+which is why they are core.
+
+| Function | Tests | Why it is core |
+|---|---|---|
+| `hr_store()` | test-core-store.R | Opens or creates a store of one side, runs or heldout, for any runs. |
+| `hr_store_bench()` | test-core-store.R | Rebuilds any stored benchmark with its runs' traces for `hr_report()`. |
+| `hr_store_get()` | test-core-store.R | Reads any stored run, benchmark or record back, checking its hash. |
+| `hr_store_objects()` | test-core-store.R | Lists the stored records of any kind. |
+| `hr_store_put()` | test-core-store.R | Writes any trace, benchmark or core record to a store, refusing calls from inside a module or step. |
+| `hr_store_runs()` | test-core-store.R | Lists any stored runs, one row each, with their own costs. |
+| `hr_store_scores()` | test-core-store.R | Lists the score rows of any stored benchmarks. |
+| `hr_store_steps()` | test-core-store.R | Lists the steps of any stored runs. |
+
 ## Without a caller
 
 None. Every exported `hr_` function has a caller in the document layer or a

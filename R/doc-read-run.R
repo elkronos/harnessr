@@ -47,6 +47,9 @@ gr_read <- function(chunks, question, client, spec = NULL, trace = NULL) {
   spec <- resolve_read_model(spec, client)
   trace <- trace %||% hr_trace(meta = list(reader = spec$reader))
   rd <- registry_get("reader", spec$reader)
+  # The writer guard's marker: hr_store_put() refuses to run while the reader's fn
+  # runs (store_guard(), core-store-file.R).
+  .hr_fn_frame <- TRUE
 
   gr_msg(sprintf("Reading with '%s' (%s) over %d chunk(s).",
                  spec$reader, rd$signature, nrow(chunks$chunks)))

@@ -16,6 +16,22 @@ boundary_layers <- function(root = NULL) {
   utils::read.csv(file.path(boundary_dir(root), "layers.csv"), stringsAsFactors = FALSE)
 }
 
+# Every top-level `name <- value` or `name = value` in the R files of `dir`,
+# one name per definition, as dev/record-layers.R reads them.
+boundary_definitions <- function(dir) {
+  files <- sort(list.files(dir, pattern = "[.][Rr]$", full.names = TRUE), method = "radix")
+  out <- character(0)
+  for (f in files) {
+    for (e in parse(f, keep.source = FALSE)) {
+      if (is.call(e) && (identical(e[[1]], as.name("<-")) || identical(e[[1]], as.name("="))) &&
+          is.name(e[[2]])) {
+        out <- c(out, as.character(e[[2]]))
+      }
+    }
+  }
+  out
+}
+
 boundary_allowed <- function(root = NULL) {
   utils::read.csv(file.path(boundary_dir(root), "allowed.csv"), stringsAsFactors = FALSE)
 }

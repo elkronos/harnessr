@@ -490,6 +490,17 @@ check_registration <- function(reg) {
     gr_abort("`registration` must come from hr_register_contrasts().",
              class = "hr_registration_changed")
   }
+  # Read back from a store: JSON does not keep every R type `hash` covers, so
+  # the registration is checked by the SHA-256 of its portable form.
+  if (identical(reg$origin, "file")) {
+    now <- tryCatch(registration_record_sha256(reg), error = function(e) NA_character_)
+    if (!is.character(reg$record_sha256) || !identical(now, reg$record_sha256)) {
+      gr_abort(paste0("The registration was changed after it was read from a store, so its ",
+                      "record_sha256 no longer matches its content. A pre-registered contrast ",
+                      "cannot be altered after scoring."), class = "hr_registration_changed")
+    }
+    return(invisible(reg))
+  }
   if (!identical(registration_hash(reg), reg$hash)) {
     gr_abort(paste0("The registration was changed after hr_register_contrasts() recorded it, ",
                     "so its hash no longer matches its content. A pre-registered contrast ",

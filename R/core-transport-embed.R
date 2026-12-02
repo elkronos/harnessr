@@ -94,6 +94,9 @@ hr_embed <- function(client, texts, model = NULL, batch_size = 64L, cache = NULL
   cache <- isTRUE(cache %||% hr_options("cache_embeddings"))
   model <- as_chr1(model %||% client$embedding_model)
   emb <- pick_embedder(client, embedder)
+  # The writer guard's marker: hr_store_put() refuses to run while an embedder's fn
+  # runs (store_guard(), core-store-file.R).
+  .hr_fn_frame <- TRUE
   # Where this call's failed requests start in the trace, so the ones the
   # lexical fallback recovers from can be marked as such.
   first_error <- if (inherits(trace, "gr_trace")) length(trace$errors) + 1L else 1L

@@ -317,6 +317,9 @@ check_layout_opts <- function(x, p, params) {
 #' c(standard = doc$stats$chars, none = raw$stats$chars)
 gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
   spec <- as_ingest_spec(spec)
+  # The writer guard's marker: hr_store_put() refuses to run while an extractor's fn
+  # runs (store_guard(), core-store-file.R).
+  .hr_fn_frame <- TRUE
   cache <- isTRUE(cache %||% hr_options("cache_documents"))
 
   # A single-line string that carries a file extension is a PATH, not prose. If

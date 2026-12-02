@@ -42,6 +42,20 @@ test_that("layers.csv names only objects that exist, as what they are", {
                  paste(wrong, collapse = ", ")))
 })
 
+test_that("no object is defined twice in R/", {
+  # A second definition replaces the first by collation order, so one copy is
+  # dead code and which one runs depends on the file names. layers.csv has a
+  # row per definition; in a source tree R/ is read as well, so a copy added
+  # without rerunning dev/record-layers.R fails too.
+  in_csv <- boundary_layers()$name
+  src <- testthat::test_path("..", "..", "R")
+  defs <- if (dir.exists(src)) boundary_definitions(src) else character(0)
+  twice <- unique(c(in_csv[duplicated(in_csv)], defs[duplicated(defs)]))
+  expect(length(twice) == 0,
+         sprintf("Defined more than once in R/: %s. Keep one definition.",
+                 paste(sort(twice), collapse = ", ")))
+})
+
 test_that("core functions call doc functions only where allowed", {
   skip_if_not_installed("codetools")
   found <- boundary_crossings(boundary_layers())
