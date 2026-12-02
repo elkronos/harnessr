@@ -253,6 +253,25 @@ test_that("a later snapshot supersedes the earlier one", {
   expect_identical(nrow(hr_store_runs(s)), 2L)
 })
 
+test_that("the same trace under another name or tags is a run of its own", {
+  s <- store_tmp()
+  tr <- store_run()
+  a <- hr_store_put(s, tr, name = "baseline")
+  b <- hr_store_put(s, tr, name = "shared")
+  c <- hr_store_put(s, tr, name = "shared", tags = "team")
+  expect_false(any(duplicated(c(a, b, c))))
+  runs <- hr_store_runs(s)
+  expect_setequal(runs$uid, c(a, b, c))
+  expect_true(all(is.na(runs$supersedes)))
+  expect_identical(hr_store_runs(s, name = "baseline")$uid, a)
+  # A later snapshot under a new name still supersedes the earlier one.
+  invisible(hr_call(hr_mock_client(store_answer), "More?", trace = tr))
+  d <- hr_store_put(s, tr, name = "later")
+  all <- hr_store_runs(s, all = TRUE)
+  expect_true(all$supersedes[all$uid == d] %in% c(a, b, c))
+  expect_identical(nrow(hr_store_runs(s)), 3L)
+})
+
 test_that("a stored run replays strictly with the client never called", {
   s <- store_tmp()
   calls <- 0L

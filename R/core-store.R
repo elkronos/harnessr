@@ -304,8 +304,10 @@ store_side_check <- function(store, kind) {
 #' steps, the new header names it in `supersedes`; [hr_store_runs()] then
 #' lists the latest snapshot only, unless `all = TRUE`. A trace put under
 #' another mask setting, or one that is not a continuation, is a run of its
-#' own. The same trace put by another harnessr version has the same uid,
-#' since the version is not hashed, and is not written again. A run read back
+#' own, and so is a trace put again with no new requests under another `name`
+#' or `tags`: both entries stay in the default listing. The same trace put by
+#' another harnessr version has the same uid, since the version is not
+#' hashed, and is not written again. A run read back
 #' with [hr_store_get()] and put into the same store with the same `name` and
 #' `tags` returns its own uid, and so does a benchmark read back with
 #' [hr_store_bench()] and put back unchanged: its runs are not written again.
@@ -475,8 +477,9 @@ store_put_run <- function(store, trace, name, tags) {
 }
 
 #' The latest stored snapshot a new trace continues, or NULL: same run_id and
-#' start, same mask, no parent, and steps that begin the new steps. `same` is
-#' TRUE when the trace is that snapshot, put again.
+#' start, same mask, no parent, and steps that begin the new steps, fewer of
+#' them unless it is the same trace. `same` is TRUE when the trace is that
+#' snapshot, put again.
 #' @noRd
 store_snapshot_of <- function(store, parts) {
   head <- parts$head
@@ -512,6 +515,9 @@ store_snapshot_of <- function(store, parts) {
     if (n > length(new_steps)) next
     if (!identical(store_canonical(st$steps), store_canonical(new_steps[seq_len(n)]))) next
     same <- identical(store_content_sha256(store_snapshot_key(h)), mine)
+    # The same steps under another name or tags are a run of their own, not
+    # a later snapshot: no request was added.
+    if (!same && n == length(new_steps)) next
     return(list(uid = h$uid, same = same))
   }
   NULL
