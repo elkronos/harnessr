@@ -720,7 +720,8 @@
   With one that did not pass, the judge is a triage tool: `hr_benchmark()`
   marks every row `reportable = FALSE`, `hr_report()` leaves them out of
   accuracy (and stops with class `hr_bench_triage` when no reportable row
-  is left), and `print()` shows their accuracy in a `triage` column. An
+  is left, or when a confirmatory or registered report meets the rows),
+  and `print()` shows their accuracy in a `triage` column. An
   admission made for another configuration or from another validation
   record stops with class `hr_judge_admission_mismatch`, and one changed
   after it was made with `hr_judge_admission_hash_mismatch`. The scorer's

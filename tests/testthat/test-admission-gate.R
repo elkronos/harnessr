@@ -198,3 +198,36 @@ test_that("triage rows and the admission survive hr_bench_save() and hr_bench_re
   expect_identical(back$reportable, rep(FALSE, 6))
   expect_true(any(grepl("failed admission", capture.output(print(back)))))
 })
+
+test_that("a confirmatory or registered report on triage rows names the failed admission", {
+  cfg <- ag_config()
+  v <- hr_judge_validate(cfg, ag_labels(), B = 0)
+  adm <- hr_judge_admit(v, sens_min = 0.95, spec_min = 0.95)
+  arms <- list(hr_arm("ask", function(item, ctx) ctx$call(paste("Capital of", item))$text),
+               hr_arm("ref", function(item, ctx) ctx$call(paste("Capital of", item))$text))
+  # A reference no other test scores, so the registration comes first.
+  ref <- hr_reference(list(q1 = "France", q2 = "Peru", q3 = "Mali"),
+                      labels = c("Paris", "Lima", "Bamako"), cluster = c("a", "b", "c"),
+                      split = "test")
+  design <- hr_mdd(3, n_clusters = 3, icc = 0.1, p_disc = 0.2)
+  reg <- hr_register_contrasts(
+    ref, hr_contrast("ask", "ref", margin = 0.10, confirmatory = FALSE), design)
+  # Every row is on the test split; the judge failed admission.
+  b <- suppressWarnings(hr_benchmark(arms, ref, runs = 2,
+                                     client = hr_mock_client(function(m, p) "Paris"),
+                                     scorer = ag_scorer(adm, v), split = "test"))
+  expect_identical(unique(b$split), "test")
+  expect_identical(b$reportable, rep(FALSE, nrow(b)))
+  err <- expect_error(hr_report(b, B = 100, confirmatory = TRUE), class = "hr_bench_triage")
+  expect_s3_class(err, "hr_dev_not_evidence")
+  expect_match(conditionMessage(err), "12 row\\(s\\) were scored by a judge that failed admission")
+  expect_match(conditionMessage(err), "Score the benchmark with an admitted judge")
+  expect_no_match(conditionMessage(err), "dev split")
+  err <- expect_error(hr_report(b, B = 100, registration = reg), class = "hr_bench_triage")
+  expect_match(conditionMessage(err), "failed admission")
+  # Dev rows beside the triage rows still get the dev advice first.
+  mixed <- ag_bench(ag_scorer(adm, v))
+  err <- expect_error(hr_report(mixed, B = 100, confirmatory = TRUE),
+                      class = "hr_dev_not_evidence")
+  expect_false(inherits(err, "hr_bench_triage"))
+})
