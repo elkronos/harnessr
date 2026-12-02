@@ -542,13 +542,3 @@ cache_put <- function(cache, key, res) {
   cache$.stats$writes <- cache$.stats$writes + 1L
   invisible(TRUE)
 }
-
-#' @noRd
-format_bytes <- function(n) {
-  n <- as.numeric(n)[1]
-  if (!is.finite(n)) return("?")
-  units <- c("B", "KB", "MB", "GB")
-  i <- 1L
-  while (n >= 1024 && i < length(units)) { n <- n / 1024; i <- i + 1L }
-  sprintf(if (i == 1L) "%.0f %s" else "%.1f %s", n, units[i])
-}
