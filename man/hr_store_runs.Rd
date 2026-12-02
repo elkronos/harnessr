@@ -142,7 +142,9 @@ Other store:
 \code{\link{hr_register_store_kind}()},
 \code{\link{hr_store}()},
 \code{\link{hr_store_bench}()},
+\code{\link{hr_store_db}()},
 \code{\link{hr_store_get}()},
+\code{\link{hr_store_import}()},
 \code{\link{hr_store_put}()},
 \code{\link{hr_unregister_store_kind}()}
 }

@@ -158,7 +158,8 @@ reference:
   desc: >
     Keep runs, benchmarks and the records they are scored against in a
     directory of JSON files, list them as tables, and read them back to
-    report on or replay. See `vignette("runs")`.
+    report on or replay. Copy a store into a database to query it with SQL.
+    See `vignette("runs")`.
   contents:
   - hr_store
   - hr_store_put
@@ -167,6 +168,8 @@ reference:
   - hr_store_runs
   - hr_register_store_kind
   - hr_unregister_store_kind
+  - hr_store_import
+  - hr_store_db
 
 - subtitle: Compose steps and chains
   desc: >

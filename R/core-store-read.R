@@ -118,9 +118,8 @@ hr_store_runs <- function(store, ..., since = NULL, all = FALSE) {
     gr_abort("`all` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
   since <- store_since(since)
-  files <- store_uid_files(file.path(store$path, "runs"))
-  if (length(files)) store_side_check(store, "run")
-  heads <- lapply(files, store_read_file, type = "run")
+  if (length(store_uids(store, "run"))) store_side_check(store, "run")
+  heads <- store_fetch_all(store, "run")
   rows <- lapply(heads, store_run_row)
   out <- store_bind(rows, store_runs_template())
   if (!all && nrow(out)) out <- out[!out$uid %in% out$supersedes, , drop = FALSE]
@@ -155,7 +154,7 @@ hr_store_steps <- function(store, uid = NULL, kind = c("request", "local", "all"
   }
   rows <- list()
   for (u in uid) {
-    if (!file.exists(file.path(store$path, "runs", paste0(u, ".json")))) {
+    if (!store_has(store, "run", u)) {
       gr_abort(sprintf("The store holds no run with uid %s.", u), class = "hr_store_missing")
     }
     r <- store_read_run(store, u)
@@ -176,22 +175,30 @@ hr_store_scores <- function(store, bench = NULL, reportable_only = TRUE) {
   if (!is.logical(reportable_only) || length(reportable_only) != 1L || is.na(reportable_only)) {
     gr_abort("`reportable_only` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
-  files <- store_uid_files(file.path(store$path, "benches"))
-  if (length(files)) store_side_check(store, "bench")
+  uids <- store_uids(store, "bench")
+  if (length(uids)) store_side_check(store, "bench")
   if (!is.null(bench)) {
     if (!is.character(bench) || anyNA(bench)) {
       gr_abort("`bench` must be NULL or benchmark uids.", class = "gr_bad_setting")
     }
-    missing_b <- setdiff(bench, sub("\\.json$", "", basename(files)))
+    missing_b <- setdiff(bench, uids)
     if (length(missing_b)) {
       gr_abort(sprintf("The store holds no benchmark with uid %s.", missing_b[1]),
                class = "hr_store_missing")
     }
-    files <- files[sub("\\.json$", "", basename(files)) %in% bench]
+    uids <- uids[uids %in% bench]
   }
+  out <- store_score_rows(lapply(uids, store_fetch, store = store, type = "bench"))
+  if (reportable_only) out <- out[out$reportable %in% TRUE, , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
+#' The score rows of benchmark files, bound, as hr_store_scores() lists them.
+#' @noRd
+store_score_rows <- function(objs) {
   tmpl <- store_scores_template()
-  parts <- lapply(files, function(f) {
-    obj <- store_read_file(f, "bench")
+  parts <- lapply(objs, function(obj) {
     df <- bench_frame_in(obj$rows, "rows")
     scorer <- NA_character_
     for (a in obj$attributes %||% list()) {
@@ -210,10 +217,7 @@ hr_store_scores <- function(store, bench = NULL, reportable_only = TRUE) {
     }
     out
   })
-  out <- if (length(parts)) do.call(rbind, parts) else tmpl
-  if (reportable_only) out <- out[out$reportable %in% TRUE, , drop = FALSE]
-  rownames(out) <- NULL
-  out
+  if (length(parts)) do.call(rbind, parts) else tmpl
 }
 
 #' @rdname hr_store_runs
@@ -225,18 +229,16 @@ hr_store_objects <- function(store, kind = NULL) {
     gr_abort(sprintf("`kind` must be NULL or kinds among %s.", paste(known, collapse = ", ")),
              class = "gr_bad_setting")
   }
-  dirs <- list.dirs(file.path(store$path, "objects"), recursive = FALSE)
+  kinds <- store_object_kinds(store)
   # A kind asked for by name is listed even when the store holds another
   # kind no one registered in this session.
-  odd <- if (is.null(kind)) setdiff(basename(dirs), known)
+  odd <- if (is.null(kind)) setdiff(kinds, known)
   if (length(odd)) store_unknown_kind(odd[1])
-  dirs <- dirs[basename(dirs) %in% (kind %||% known)]
+  kinds <- kinds[kinds %in% (kind %||% known)]
   rows <- list()
-  for (d in sort(dirs)) {
-    files <- store_uid_files(d)
-    if (length(files)) store_side_check(store, basename(d))
-    for (f in files) {
-      obj <- store_read_file(f, "object", kind = basename(d))
+  for (k in kinds) {
+    if (length(store_uids(store, "object", k))) store_side_check(store, k)
+    for (obj in store_fetch_all(store, "object", k)) {
       rows[[length(rows) + 1L]] <- list(
         uid = obj$uid, kind = obj$kind, name = as_chr1(obj$name, NA_character_),
         tags = store_tags(obj$tags), stored_utc = as_chr1(obj$stored_utc, NA_character_),
@@ -291,14 +293,15 @@ hr_store_objects <- function(store, kind = NULL) {
 hr_store_bench <- function(store, uid) {
   store <- store_open(store)
   uid <- store_check_uid(uid)
-  path <- file.path(store$path, "benches", paste0(uid, ".json"))
-  if (!file.exists(path)) {
-    gr_abort(sprintf("The store at %s holds no benchmark with uid %s.", store$path, uid),
+  if (!store_has(store, "bench", uid)) {
+    gr_abort(sprintf("The store at %s holds no benchmark with uid %s.", store_label(store), uid),
              class = "hr_store_missing")
   }
   store_side_check(store, "bench")
-  obj <- store_read_file(path, "bench")
-  where <- store_rel(path)
+  obj <- store_fetch(store, "bench", uid)
+  where <- store_where("bench", uid)
+  path <- if (inherits(store, "hr_store_db")) where
+          else file.path(store$path, "benches", paste0(uid, ".json"))
   kids <- obj$children %||% list()
   child_uids <- obj$child_uids %||% list()
   if (!is.list(kids) || !is.list(child_uids) || length(kids) != length(child_uids)) {
@@ -310,7 +313,7 @@ hr_store_bench <- function(store, uid) {
   for (i in seq_along(kids)) {
     cu <- as_chr1(child_uids[[i]], "")
     if (!grepl("^[0-9a-f]{64}$", cu)) store_corrupt(where, "a run uid is not a uid", path)
-    if (!file.exists(file.path(store$path, "runs", paste0(cu, ".json")))) {
+    if (!store_has(store, "run", cu)) {
       store_corrupt(where, sprintf("its run %s is missing from the store", cu), path)
     }
     r <- store_read_run(store, cu)
@@ -494,4 +497,69 @@ store_objects_template <- function() {
   chr <- character(0)
   data.frame(uid = chr, kind = chr, name = chr, tags = chr, stored_utc = store_empty_time(),
              portable_sha256 = chr, rubric_sha256 = chr, stringsAsFactors = FALSE)
+}
+
+# ---- where a store's files come from ----------------------------------------
+#
+# The readers above read a store through these functions, so the same code
+# reads a directory and a database that hr_store_import() filled
+# (hr_store_db(), core-store-db.R). A database holds each file's text as it
+# was written, so both give the same bytes, checked by the same hash.
+
+#' The directory of a file type, relative to the store.
+#' @noRd
+store_dir_of <- function(type, kind = NULL) {
+  switch(type, run = "runs", steps = "steps", bench = "benches",
+         object = file.path("objects", kind))
+}
+
+#' A file's name relative to its store, for messages: runs/<uid>.json.
+#' @noRd
+store_where <- function(type, uid, kind = NULL) {
+  sprintf("%s/%s.json", store_dir_of(type, kind), uid)
+}
+
+#' The store's path, or a name for a database, for messages.
+#' @noRd
+store_label <- function(store) {
+  if (inherits(store, "hr_store_db")) "the database" else store$path
+}
+
+#' The uids of one file type a store holds, sorted.
+#' @noRd
+store_uids <- function(store, type, kind = NULL) {
+  if (inherits(store, "hr_store_db")) return(store_db_uids(store, type, kind))
+  files <- store_uid_files(file.path(store$path, store_dir_of(type, kind)))
+  sub("\\.json$", "", basename(files))
+}
+
+#' Does the store hold this uid as this file type?
+#' @noRd
+store_has <- function(store, type, uid, kind = NULL) {
+  if (inherits(store, "hr_store_db")) return(uid %in% store_db_uids(store, type, kind, uid))
+  file.exists(file.path(store$path, store_dir_of(type, kind), paste0(uid, ".json")))
+}
+
+#' One file, read and checked as store_read_file() checks it.
+#' @noRd
+store_fetch <- function(store, type, uid, kind = NULL) {
+  if (inherits(store, "hr_store_db")) return(store_db_fetch(store, type, uid, kind)[[1L]])
+  store_read_file(file.path(store$path, store_dir_of(type, kind), paste0(uid, ".json")),
+                  type, kind)
+}
+
+#' Every file of one type, read and checked, in uid order.
+#' @noRd
+store_fetch_all <- function(store, type, kind = NULL) {
+  if (inherits(store, "hr_store_db")) return(store_db_fetch(store, type, NULL, kind))
+  lapply(store_uid_files(file.path(store$path, store_dir_of(type, kind))), store_read_file,
+         type = type, kind = kind)
+}
+
+#' The kinds of record the store holds: the directories under objects/, or
+#' the kinds in a database's `objects` table.
+#' @noRd
+store_object_kinds <- function(store) {
+  if (inherits(store, "hr_store_db")) return(store_db_kinds(store))
+  sort(basename(list.dirs(file.path(store$path, "objects"), recursive = FALSE)))
 }

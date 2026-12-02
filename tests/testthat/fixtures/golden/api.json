@@ -776,8 +776,16 @@
       "formals": ["store", "uid"],
       "type": "function"
     },
+    "hr_store_db": {
+      "formals": ["con"],
+      "type": "function"
+    },
     "hr_store_get": {
       "formals": ["store", "uid"],
+      "type": "function"
+    },
+    "hr_store_import": {
+      "formals": ["store", "con", "uids = NULL", "local = FALSE"],
       "type": "function"
     },
     "hr_store_objects": {
@@ -1369,6 +1377,11 @@
     },
     "print.hr_store": {
       "class": "hr_store",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_store_db": {
+      "class": "hr_store_db",
       "formals": ["x", "..."],
       "generic": "print"
     }

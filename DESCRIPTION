@@ -32,6 +32,7 @@ Imports:
     utils
 Suggests:
     curl,
+    DBI,
     ellmer (>= 0.4.0),
     future,
     future.apply,
@@ -41,6 +42,7 @@ Suggests:
     readtext,
     reticulate,
     rmarkdown,
+    RSQLite,
     shiny,
     tesseract,
     testthat (>= 3.0.0),
