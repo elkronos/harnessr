@@ -27,7 +27,7 @@
 
 #' Compatibility characters folded before matching, from and to.
 #'
-#' The NFKC mappings a quotation actually meets, as a table, since base R has
+#' The NFKC mappings a quotation meets, as a table, since base R has
 #' no Unicode normalisation: the Latin ligatures a PDF text layer keeps (the
 #' "fi" of "efficacy" as one character), the long s, the ellipsis, and the
 #' full-width forms of the ASCII range. Superscript and subscript digits are

@@ -3,11 +3,11 @@
 
 #' Read chunks and answer a question
 #'
-#' The third axis. Reading is a separate decision from segmentation because the
-#' call pattern (which chunks reach the model, in how many requests, and
-#' whether anything flows between them) is where both cost and answer quality
-#' are actually decided. The same chunk set can be read many ways;
-#' [gr_readers()] lists them with what each costs.
+#' Reading is the third axis, kept apart from segmentation because the call
+#' pattern (which chunks reach the model, in how many requests, and whether
+#' anything flows between them) sets both the cost and the quality of the
+#' answer. You can read one chunk set many ways; [gr_readers()] lists the
+#' readers and what each costs.
 #'
 #' @param chunks A `gr_chunks` object from `gr_segment()`.
 #' @param question The question.
@@ -21,7 +21,7 @@
 #' @examples
 #' ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 120))
 #'
-#' # The same chunks, two strategies, two very different call patterns. Each gets
+#' # The same chunks read two ways, with different call patterns. Each gets
 #' # its own client and trace, so the call counts are comparable.
 #' run <- function(reader, ...) {
 #'   cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
@@ -139,8 +139,8 @@ read_run_start <- function(trace) {
 
 #' Pre-flight cost and call-count guard.
 #'
-#' The previous release had nothing like this, which is why an unrecognised
-#' model name could silently turn a 10,000-word document into ~10,001 API calls.
+#' The previous release had no such guard, so an unrecognised model name could
+#' silently turn a 10,000-word document into ~10,001 API calls.
 #'
 #' Only what is known refuses a run: how many requests the reader will make,
 #' and, for a reader that sends every chunk, what sending them costs. What the

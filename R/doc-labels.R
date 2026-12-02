@@ -151,8 +151,8 @@
 #' elsewhere.
 #'
 #' @section How many items each set needs:
-#' These are the sizes harnessr's development plan budgets for its own
-#' evaluation, given here as a starting point, not as rules.
+#' harnessr's development plan budgets these sizes for its own evaluation;
+#' treat them as a starting point.
 #' \describe{
 #'   \item{QA}{About 480 questions over 88 documents, plus 88 explanatory
 #'     questions, labelled by two people and adjudicated, with quotes. At an
@@ -360,9 +360,9 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #' `hr_judge_validate(positive = "A")`, where a tie counts as negative. A calibration sheet written
 #' with `blind = FALSE` gives a graded set [hr_calibrate_signal()] takes,
 #' with or without `items`: without them, the sheet's `model_score` column
-#' is read back as the number `score`. A blind one gives reference answers,
-#' and the model's answers must be scored against them to make the `correct`
-#' column it needs.
+#' is read back as the number `score`. A blind one gives reference answers;
+#' score the model's answers against them to make the `correct` column it
+#' needs.
 #'
 #' @section What is checked:
 #' * Every row has an `item_id`, and no id appears twice for one reviewer.

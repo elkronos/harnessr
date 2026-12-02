@@ -238,8 +238,8 @@ premise_flagged <- function(x) !is.na(answer_premise(x))
 #' premise was checked, and what came of it.
 #'
 #' A built-in reader that returned before any reply could flag anything (no
-#' chunk fitted, a limit stopped it) did check, in the sense that matters, and
-#' its `$premise` is NA rather than absent. A reader that does not check,
+#' chunk fitted, a limit stopped it) counts as checked, so its `$premise` is NA
+#' rather than absent. A reader that does not check,
 #' `screen`, `extract` or a custom one that did not set it, is left as it is:
 #' an absent field is the record that nothing was asked.
 #' @noRd

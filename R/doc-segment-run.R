@@ -4,14 +4,13 @@
 #'
 #' @param method Segmenter name; see `gr_segmenters()`.
 #' @param max_tokens Hard cap on chunk size, in tokens. Always enforced: a
-#'   segmenter cannot emit an oversized chunk, which the old `chunk_text_semantic()`
-#'   routinely did. An oversized chunk is re-split, down to single characters
+#'   segmenter cannot emit an oversized chunk. An oversized chunk is re-split, down to single characters
 #'   if it has to be; if the active tokenizer counts even one character as more
 #'   than the cap, [gr_segment()] stops with an error of class
 #'   `"gr_cap_unenforceable"` rather than pass the chunk on.
 #' @param overlap_tokens Tokens of trailing context copied into the start of the
-#'   next chunk. Overlap is what stops an answer straddling a boundary from being
-#'   lost by both chunks. Honoured by every segmenter except `page` (a page is
+#'   next chunk. Overlap keeps an answer that straddles a boundary from being
+#'   lost to both chunks. Honoured by every segmenter except `page` (a page is
 #'   the unit) and `proposition` (propositions are already self-contained).
 #'   It is cut at sentences, then words; text written without spaces (Chinese,
 #'   Japanese, Thai) is cut by characters. A chunk's page, section and block
@@ -121,8 +120,8 @@
 #' @return A list of class `gr_segment_spec`.
 #'
 #' @section Out-of-range values:
-#' Arguments are clamped into a usable range and the change is warned about,
-#' never applied silently: `max_tokens` \[32, 1e6\], `overlap_tokens`
+#' `gr_segment_spec()` clamps arguments into a usable range and warns about
+#' every change: `max_tokens` \[32, 1e6\], `overlap_tokens`
 #' \[0, max_tokens - 1\], `min_tokens` \[0, max_tokens\], `semantic_window`
 #' \[1, 10\], `semantic_percentile` \[50, 99.5\], `proposition_batch_tokens`
 #' \[200, 4000\].
@@ -143,7 +142,7 @@
 #' @examples
 #' gr_segment_spec("semantic", max_tokens = 800, overlap_tokens = 80)$overlap_tokens
 #'
-#' # An impossible setting is corrected loudly.
+#' # An impossible setting is clamped, with a warning.
 #' suppressWarnings(gr_segment_spec("paragraph", max_tokens = 100,
 #'                                  overlap_tokens = 500)$overlap_tokens)
 gr_segment_spec <- function(method = "paragraph", max_tokens = 1200L,
@@ -291,7 +290,7 @@ segment_settings <- function(spec) {
 
 #' Segment a document into chunks
 #'
-#' Segmentation is deliberately separate from ingestion: one extraction can feed
+#' Segmentation is separate from ingestion: one extraction can feed
 #' many different segmentations, so comparing chunking strategies costs one file
 #' read, not one per strategy.
 #'
@@ -434,9 +433,8 @@ as_segment_spec <- function(spec) {
 
 #' Register a segmentation strategy
 #'
-#' Axis 2 is a registry, so "where does meaning break in this document?" is a
-#' question you can answer for your own material rather than choosing from a
-#' fixed list. A registered segmenter is a first-class one: it appears in
+#' Axis 2 is a registry: you decide where your own material breaks into chunks
+#' instead of choosing from a fixed list. A registered segmenter appears in
 #' [gr_segmenters()], can be named in a [gr_recipe()], and goes through the same
 #' token-cap enforcement and reporting as the built-ins.
 #'
@@ -490,10 +488,10 @@ gr_register_segmenter <- function(name, fn, description = "",
 
 #' List registered segmentation strategies
 #'
-#' The catalogue for axis 2. Use it to see which strategies are free, which
-#' spend an embedding pass or a model call, and which need a client at all.
-#' The last is checkable here rather than only in prose, because a segmenter
-#' that needs a client and does not get one falls back to a different strategy.
+#' Lists the segmenters of axis 2: which are free, which spend an embedding pass
+#' or a model call, and which need a client. Check `needs_client` before a run,
+#' because a segmenter that needs a client and does not get one falls back to a
+#' different strategy.
 #'
 #' @return A data frame with one row per registered segmenter: `name`, `cost`
 #'   (`"free"`, `"embedding"` or `"llm"`), `needs_client` (`"TRUE"`/`"FALSE"`;
@@ -511,7 +509,7 @@ gr_register_segmenter <- function(name, fn, description = "",
 #' @examples
 #' gr_segmenters()
 #'
-#' # The ones that cost money, and the ones that need a client to work at all.
+#' # The segmenters that cost money, and those that need a client.
 #' subset(gr_segmenters(), cost != "free" | needs_client == "TRUE")[, 1:3]
 gr_segmenters <- function() {
   reg <- registry_get("segmenter")

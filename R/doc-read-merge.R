@@ -7,8 +7,8 @@
 #' (`truncated`), how many merge replies came back cut off at the output cap
 #' (`truncated_calls`) and how many merge requests failed (`failed`). A reply
 #' cut off part way through a level is passed up as a finding like any other,
-#' so the final merge can be whole and still rest on one that was not. So is a
-#' group whose merge failed, joined unmerged: `ok` says whether the LAST merge
+#' so the final merge can be whole and still rest on one that was not. A group
+#' whose merge failed goes up the same way, joined unmerged: `ok` says whether the LAST merge
 #' worked, and `failed` counts every level, the last included.
 #'
 #' `closing = TRUE` marks the last merge, the one that makes the answer, as a
@@ -159,8 +159,8 @@ tree_merge <- function(client, question, pieces, spec, trace, label = "merge",
 #' The bounded fallback when merging fails.
 #'
 #' Returning `paste(pieces, collapse=)` unbounded handed the caller an "answer"
-#' that could be the size of the whole document. Cap it at a generous multiple of
-#' the answer budget and mark the cut. The cut is written to `trace` as
+#' that could be the size of the whole document. Cap it at three times
+#' `max_answer_tokens`, kept between 200 and 8,000 tokens, and mark the cut. The cut is written to `trace` as
 #' `<label>.giveup`, since the text returned stands in for the merged answer.
 #' @noRd
 merge_giveup <- function(pieces, spec, trace = NULL, label = "merge") {

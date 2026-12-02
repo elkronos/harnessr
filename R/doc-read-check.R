@@ -15,8 +15,8 @@
 #' [gr_register_reader()].
 #'
 #' The document is cut with `list(method = "paragraph", max_tokens = 150)` and
-#' read on a fresh [hr_trace()]. Readers that need more than a question are
-#' given what they need: `extract` one field, `screen` one inclusion
+#' read on a fresh [hr_trace()]. `gr_check_reader()` gives readers that need
+#' more than a question what they need: `extract` one field, `screen` one inclusion
 #' criterion, and `ensemble` the members `"stuff"` and `"retrieve"`.
 #'
 #' @section Rules:
@@ -146,7 +146,7 @@ gr_check_reader <- function(reader, client = NULL) {
 #' context_source = "llm")`, so `contextual` writes its context lines with
 #' the model. A client you pass is used whatever the segmenter declares, so
 #' `calls_declared` sees every call it makes with one. With none, a
-#' segmenter that needs a client, or declares calls, is given the offline one.
+#' segmenter that needs a client, or declares calls, gets the offline one.
 #'
 #' @section Rules:
 #' \describe{

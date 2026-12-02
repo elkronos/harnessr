@@ -48,9 +48,9 @@
 #' @param evidence Optional data frame of supporting spans; build it with the
 #'   columns `chunk_id`, `text`, `page`, `section`, `score`.
 #' @param partial `TRUE` if anything degraded: a failed call, a dropped chunk,
-#'   a truncated prompt. Callers are told to check this before trusting
-#'   `$answer`, so setting it honestly matters more than it looks.
-#' @param chunks_sent Chunk ids the reader actually put in front of the model,
+#'   a truncated prompt. The help pages tell callers to check this before
+#'   trusting `$answer`, so set it whenever anything degraded.
+#' @param chunks_sent Chunk ids the reader put in front of the model,
 #'   when that is more than `chunks_used`. Used only to tell a fabricated
 #'   citation from a faithful one: a per-chunk reader drops the chunks that
 #'   answered "not in this excerpt", and citing one of those is not an invention.
@@ -561,8 +561,8 @@ as_json.gr_answer <- function(x, pretty = TRUE, ...) {
 
 #' Did the model report that the document does not contain the answer?
 #'
-#' Every reader is instructed to reply with exactly `"NOT_IN_DOCUMENT"` when the
-#' excerpts do not answer the question. Use this rather than
+#' Every reader's prompt tells the model to reply with exactly
+#' `"NOT_IN_DOCUMENT"` when the excerpts do not answer the question. Use this rather than
 #' `grepl("NOT_IN_DOCUMENT", ans$answer)`: a real answer can quote the sentinel
 #' ("the log said NOT_IN_DOCUMENT, but revenue was 45.2 million"), and models do
 #' not reproduce the token byte-exactly. They wrap it in quotes, bold it, or
@@ -584,8 +584,8 @@ as_json.gr_answer <- function(x, pretty = TRUE, ...) {
 #' ("NOT_IN_DOCUMENT is what the log printed"), is part of a real answer.
 #'
 #' The v1 test was `grepl("not found|no information|not applicable", ...)` over
-#' the whole response, which threw away every answer that happened to contain
-#' one of those phrases.
+#' the whole response, which threw away every answer that contained one of
+#' those phrases.
 #'
 #' Given a [gr_answer] rather than a string, it reads the answer's
 #' `$outcome` (see [gr_answer]) when it has one: `TRUE` only for

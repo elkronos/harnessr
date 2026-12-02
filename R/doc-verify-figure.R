@@ -184,7 +184,7 @@ figure_shift <- function(x, k) {
 #'
 #' The bare form is not the marker's list grammar. Without its bracket nothing
 #' ends the list, and in "In study 3, 860 patients" the 860 was read as a
-#' second id and never checked. So in prose a number after a comma is an id
+#' second id and never checked. In prose, then, a number after a comma is an id
 #' only when the word is repeated ("study 1, study 7"), or after the plural in
 #' a list that closes with "and" ("studies 11, 12 and 14"), once: "in study 3,
 #' 120 and 900 adults" and "studies 3 and 12, 120 and 900 adults" give 120.
@@ -217,9 +217,9 @@ figure_unmark <- function(txt, word = "study") {
 #' "IL-6", "HbA1c", "SF-36"), an ordinal ("2nd"), a decade ("1990s"), the
 #' conventions in .gr_figure_conventions, and a whole number below ten that is
 #' not a percentage or scaled. Those last are counts of studies, arms, doses
-#' and phases as often as findings, and a review writes them as it likes; a
-#' check that flagged "2 of the trials" would be ignored for the figures that
-#' matter. `strict = FALSE` reads what backs a figure, and keeps every number.
+#' and phases as often as findings, and a review writes them as it likes;
+#' readers would learn to ignore a check that flagged "2 of the trials", and
+#' miss the figures that matter. `strict = FALSE` reads what backs a figure, and keeps every number.
 #'
 #' Returns the figures as `written` (the digits as they stand), `value`
 #' (canonical), `digits` (decimal places as written: the precision it was

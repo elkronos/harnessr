@@ -1,7 +1,7 @@
 # doc-read-rerank.R: the rerank reader.
 
 #' The candidates `rerank` asks the model to score: the `m` chunks BM25 ranks
-#' highest, or the best that can be done when BM25 cannot rank them.
+#' highest, or a fallback pick when BM25 cannot rank them.
 #'
 #' A question that shares no word with any chunk, such as a paraphrase ("How
 #' much did the firm bring in?" of a document that says "turnover"), scores

@@ -133,7 +133,7 @@
 #' How long a body has to be before the question is worth repeating.
 #'
 #' A number, and an arbitrary one: what it should be is a question about a
-#' particular corpus and a particular model, which is why `restate` is a read
+#' particular corpus and a particular model, so `restate` is a read
 #' setting: gr_compare() can take two recipes differing only in it and measure
 #' the difference, rather than the package asserting one. The default of the
 #' read spec's `restate_tokens`, which sets it per run.
@@ -175,7 +175,7 @@ restate_tail <- function(body, question, how = "auto") {
   paste0("\n\nAgain, the question: ", as_chr1(question))
 }
 
-#' The system prompt `answer_messages()` will actually send.
+#' The system prompt `answer_messages()` sends.
 #'
 #' Named rather than inlined so that the budget can be computed from the same
 #' string the call sends. Budgeting with `answer_system` and then sending
