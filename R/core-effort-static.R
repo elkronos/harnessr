@@ -157,7 +157,7 @@ effort_for <- function(effort, label) {
   if (is.na(v) || !has_visible(v)) NULL else v
 }
 
-#' The effort a call actually goes out with: resolved for its label, and only
+#' The effort a call goes out with: resolved for its label, and only
 #' for a model whose registry entry says it reasons.
 #'
 #' A model that does not reason refuses the field with a 400, so it is left
@@ -186,8 +186,8 @@ effort_to_send <- function(effort, label, info) {
 #' gateway that reads the Responses shape there too can carry a `reasoning`
 #' object with an effort in it. Left alone, that effort went out beside the
 #' stage's, two conflicting settings in one request, and which one counted was
-#' the gateway's choice. So an effort already in such an object is replaced
-#' as well; one is never added to a request that had none.
+#' the gateway's choice. This function therefore replaces an effort already
+#' in such an object as well, and never adds one to a request that had none.
 #' @noRd
 effort_body <- function(body, effort, api) {
   if (is.null(effort)) return(body)

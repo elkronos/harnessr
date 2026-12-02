@@ -9,21 +9,21 @@
 
 #' Read a saved trace
 #'
-#' Reads a trace written by [hr_trace_save()] (or the JSON [as_json()] writes
-#' for a trace or an answer) back into a trace. [print()], [as.data.frame()],
+#' `hr_trace_read()` reads a trace written by [hr_trace_save()] (or the JSON
+#' [as_json()] writes for a trace or an answer) back into a trace. [print()], [as.data.frame()],
 #' [hr_trace_summary()], [hr_trace_cost()] and [hr_replay_client()] work on it
 #' as on the trace of a run in your session.
 #'
-#' The trace read back is a record of a run that has ended, so nothing can be
-#' added to it: [hr_call()], [hr_conversation()], [hr_embed()], [hr_judge()],
+#' The trace read back is a record of a run that has ended, so you cannot
+#' add to it: [hr_call()], [hr_conversation()], [hr_embed()], [hr_judge()],
 #' [hr_signal()] and [hr_effort_event()] refuse it with an error of class
 #' `gr_trace_readonly` before they send or record anything, and
 #' so does every function that records into a trace. Record new requests on a
 #' trace from [hr_trace()]. [hr_trace_save()] can save it again, to mask a
 #' copy for example; the copy keeps the run's `run_id`.
 #'
-#' Only JSON is read. A `gr_trace` saved with [saveRDS()] is not: reading an
-#' `.rds` file safely needs a reader that rebuilds the trace from plain fields,
+#' `hr_trace_read()` reads JSON only, not a `gr_trace` saved with
+#' [saveRDS()]: reading an `.rds` file safely needs a reader that rebuilds the trace from plain fields,
 #' which a later version will add. Until 1.0.0, [print()] and
 #' [as.data.frame()] keep working on such a trace once you have loaded it with
 #' [readRDS()] yourself, from a file you trust.

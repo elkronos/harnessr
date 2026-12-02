@@ -2,11 +2,11 @@
 
 #' Serialise an object to JSON
 #'
-#' A generic so traces, answers, chunk sets and documents all serialise
-#' consistently and safely (`auto_unbox` plus `null = "null"`, so a missing
-#' field appears as `null` rather than vanishing). Assigning `NULL` into an R
-#' list *deletes the key*, which is why the old code's `final_answer` field
-#' silently disappeared from the JSON whenever a call failed.
+#' `as_json()` writes traces, answers, chunk sets and documents in one shape,
+#' with `auto_unbox` and `null = "null"`, so a missing field appears as
+#' `null`. Assigning `NULL` into an R list deletes the key, and without this
+#' rule a field such as `final_answer` would drop out of the JSON when a call
+#' fails.
 #'
 #' @param x Object to serialise. Methods exist for [gr_answer], `gr_trace`,
 #'   [gr_chunks] and [gr_document]; anything else (a review stage such as a
@@ -35,7 +35,7 @@
 #' cl <- hr_mock_client(function(m, p) "45.2 million dollars")
 #' ans <- answer_document(gr_example(), "What was revenue?", "fast", client = cl)
 #'
-#' # The answer plus every prompt and response from the same single run.
+#' # The answer and every prompt and response of the run.
 #' txt <- as_json(ans)
 #' names(jsonlite::fromJSON(txt))
 as_json <- function(x, pretty = TRUE, ...) UseMethod("as_json")
@@ -67,8 +67,8 @@ as_json.default <- function(x, pretty = TRUE, ..., digits = NA) {
 #' Every review stage keeps its trace, an environment, in `$trace`, and a
 #' corpus or a comparison keeps answers that each hold one, so as_json() on
 #' any of them, or on a list holding an answer, failed with "cannot unclass an
-#' environment". Only the four classed methods had been taught to swap the
-#' trace out. So, at any depth: a trace becomes trace_as_list(); an object
+#' environment". Only the four classed methods swapped the trace out. This
+#' function works at any depth: a trace becomes trace_as_list(); an object
 #' inside `x` that has an as_json() method of its own (an answer, a chunk set,
 #' a document) is written by that method, so it has the same shape wherever it
 #' sits; and any other environment, a function, or a client (which holds the

@@ -106,8 +106,8 @@ hr_register_worker_state <- function(name, snapshot, restore) {
 
 #' Generic registry machinery.
 #'
-#' Every pluggable axis (extractors, cleaners, segmenters, readers) uses this,
-#' so third-party additions behave exactly like built-ins. `state` is the
+#' Every registry of modules (extractors, cleaners, segmenters, readers) uses
+#' this, so a module someone else adds is handled as a built-in one is. `state` is the
 #' environment the registry lives in: the core's own for models, the document
 #' layer's own for its modules. It has no default, so a call that leaves it
 #' out fails instead of filing a module where no one would look for it.

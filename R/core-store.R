@@ -105,7 +105,7 @@
 #' hashes and the judge's prompt), so `holds = "heldout"` with
 #' `content = "none"` is refused with the same class.
 #'
-#' This is not anonymisation of the numbers. Token counts, times and costs
+#' `content = "none"` does not anonymise the numbers. Token counts, times and costs
 #' are kept exactly, and a count can tell someone who knows the prompts
 #' which run is which.
 #'
@@ -345,7 +345,7 @@ store_side_check <- function(store, kind) {
 
 #' Put a run, a benchmark or a record into a store
 #'
-#' Writes `x` to the store and returns its uid. Putting the same object again
+#' `hr_store_put()` writes `x` to the store and returns its uid. Putting the same object again
 #' writes nothing and returns the same uid. Call it after a run returns: a
 #' store takes no part in a run, and `hr_store_put()` refuses to run inside a
 #' module's or step's function (see "The writer guard").
@@ -471,8 +471,8 @@ store_side_check <- function(store, kind) {
 #' [hr_benchmark()], a step, a reader, segmenter, extractor, cleaner or
 #' embedder, or a module [hr_check_module()] runs. It looks for a marker
 #' those places leave on the call stack, and for a registered module's
-#' function on the stack. This guards against code that couples a run to
-#' the records it is scored against by accident. It is not a security
+#' function on the stack. The guard catches code that couples a run, by
+#' accident, to the records it is scored against. It is not a security
 #' boundary: work sent to a parallel worker and a callback run later have no
 #' marker above them, and nothing in R stops a process from opening both
 #' directories. To keep the heldout side from a run, give the two stores to
@@ -955,14 +955,14 @@ registration_record_sha256 <- function(reg) registration_envelope(reg)[["record_
 #'   and a label sheet [identical()] to what was put.
 #' - Every other record comes back [identical()] to what was put.
 #'
-#' Every file read has its hash computed again. A file changed after it was
+#' `hr_store_get()` computes the hash of every file it reads again. A file changed after it was
 #' written is refused with an error of class `hr_store_corrupt`, a run,
 #' benchmark or record of the other side, copied into the directory by hand,
 #' with `hr_store_wrong_side`, a file from a newer harnessr with
 #' `hr_store_newer`, and a file of a kind not registered in this session with
 #' `hr_store_unknown_kind`: load the package that registered the kind with
 #' [hr_register_store_kind()], or, for a store a newer harnessr wrote, update
-#' harnessr. Only JSON is read: an R
+#' harnessr. It reads JSON only: an R
 #' serialisation in a store file is refused with `hr_store_corrupt` and
 #' `hr_file_rds`. A uid the store does not hold is an error of class
 #' `hr_store_missing`.

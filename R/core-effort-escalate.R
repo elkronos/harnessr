@@ -35,7 +35,7 @@
 #' (`.o2`) left off, so `map.answer` and `reduce` are stages and
 #' `reduce.level1` belongs to `reduce`.
 #'
-#' The triggers the core sees for itself are `"truncated"` (a `"truncate"`
+#' harnessr detects three triggers itself: `"truncated"` (a `"truncate"`
 #' step of the trace, or a reply cut off at its output cap; a cut made while
 #' a stage packs its requests belongs to that stage, including one made
 #' before its first request),
@@ -52,10 +52,10 @@
 #' name of your own) fire when the caller reports them with
 #' [hr_effort_event()].
 #'
-#' The state lives on the run's trace, so a call without a trace is sent at
-#' `base`. Each raise writes an `"effort.escalate"` step naming the triggers,
+#' The policy keeps its state on the run's trace, so a call without a trace
+#' goes out at `base`. Each raise writes an `"effort.escalate"` step naming the triggers,
 #' the stage they fired in and the stage raised; when the raised stage ends,
-#' an `"effort.resolve"` step says whether it fired the same triggers again.
+#' an `"effort.resolve"` step records whether it fired the same triggers again.
 #' [hr_effort_log()] returns both as a table.
 #'
 #' @param base The starting effort: one level, or a character vector named
@@ -340,7 +340,7 @@ effort_boundary <- function(st, policy, stage, trace) {
 
 #' Report a trigger for an effort escalation
 #'
-#' Records an event a caller detects, such as a quotation that failed
+#' `hr_effort_event()` records an event a caller detects, such as a quotation that failed
 #' verification (`"verify_failed"`), a decision left `"unclear"` or members
 #' that disagree (`"disagreement"`), as an `"effort.event"` step of the
 #' trace. An [hr_effort_escalate()] policy reads it at the next stage
@@ -376,8 +376,8 @@ hr_effort_event <- function(trace, event, ...) {
 #' (the stage the triggers fired in), `stage` (the stage sent raised),
 #' `triggers`, `to` (the raised effort), `calls` (the requests the raised
 #' stage sent) and `resolved` (whether the raised stage fired none of the same
-#' triggers). A raise whose stage is the last of the run is settled from the
-#' trace as it is now.
+#' triggers). `hr_effort_log()` settles a raise in the run's last stage from
+#' the trace as it stands now.
 #'
 #' @param trace A `gr_trace`.
 #' @return A data frame, with no rows when nothing was raised.

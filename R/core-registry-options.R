@@ -121,13 +121,13 @@ nondefault_options <- function(names = .gr_late_options) {
 #'
 #' Every consumer used to invent its own opinion of a bad value, and the
 #' opinions pointed the wrong way. `is.finite(max_cost_usd)` as a guard meant NA
-#' or a value read from a config file as text silently removed the cost cap:
+#' or a value read from a config file as text removed the cost cap:
 #' $710 spent against a $5 ceiling, no warning. The old call-cap check did the same
 #' for `max_calls`, and disagreed with `preflight()`, which parsed a character
 #' cap and enforced it: one option, two answers. `as.integer(min_output_tokens)`
 #' turned 1e10 into NA and `hr_budget()` then raised a bare simpleError.
 #'
-#' Two kinds, treated differently on purpose. A CEILING (`max_cost_usd`,
+#' The two kinds are treated differently on purpose. A CEILING (`max_cost_usd`,
 #' `max_calls`) is refused when it cannot be compared: falling back to anything
 #' would be choosing a limit the user did not set, and every fallback here had
 #' meant "no limit". NULL and Inf are the two explicit ways to say "no limit".
@@ -387,8 +387,8 @@ check_option <- function(name, value) {
 #' sets them and invisibly returns the previous values, so it composes with
 #' `on.exit()`.
 #'
-#' Options are read at *call* time, never captured at load time, so changing an
-#' option mid-session affects subsequent runs.
+#' harnessr reads each option when a function runs, so a change mid-session
+#' applies to the next run.
 #'
 #' @param ... Nothing, a single option name, `name = value` pairs, or a named
 #'   list (the form `hr_options()` itself returns, so a saved value can be
@@ -401,7 +401,7 @@ check_option <- function(name, value) {
 #'   \item{`verbose` (TRUE)}{Print a line for each ingest, segment and read
 #'     stage. In an interactive session, also keep one line up to date with how
 #'     many chunks a long read has done and what the run has spent.}
-#'   \item{`model` ("gpt-5.6-terra")}{Default chat model. Note the default is a
+#'   \item{`model` ("gpt-5.6-terra")}{Default chat model. The default is a
 #'     reasoning model, which does not accept `temperature`.}
 #'   \item{`embedding_model` ("text-embedding-3-small")}{Default embedding model.}
 #'   \item{`tokenizer` ("heuristic")}{Token counter: `"heuristic"` (conservative,
@@ -415,7 +415,7 @@ check_option <- function(name, value) {
 #'     bearer token. Inherited by every [hr_client()] that does not name its
 #'     own; see that function's `headers` argument for the rules.}
 #'   \item{`temperature` (NULL)}{Default sampling temperature. `NULL` omits the
-#'     field. Dropped automatically for models that reject it. Untested:
+#'     field. A request leaves it out for a model that rejects it. Untested:
 #'     `NULL` sends no temperature, so the model decides.}
 #'   \item{`max_retries` (4)}{Retries for transient failures. HTTP 400 is never
 #'     retried: a malformed request stays malformed. Untested: set when
@@ -429,7 +429,7 @@ check_option <- function(name, value) {
 #'     Untested: set to absorb the error of counting tokens locally, and not
 #'     measured against it.}
 #'   \item{`min_output_tokens` (256)}{Floor on the completion room [hr_budget()]
-#'     reserves *when `reserve_output` is not given explicitly*. An explicit
+#'     reserves when no `reserve_output` is given. An explicit
 #'     `reserve_output` is used between 1 token and the model's `max_output`,
 #'     unless it leaves no input room;
 #'     then it drops to this floor, as the default reserve does. Untested: set
@@ -439,9 +439,9 @@ check_option <- function(name, value) {
 #'   \item{`cache_embeddings` (TRUE)}{Cache embeddings per text + model.}
 #'   \item{`embedder` (NULL)}{Which registered embedder to use. `NULL` means the
 #'     one the client carries, if any, and otherwise `"api"`. Naming one here
-#'     overrides both. See [gr_embedders()]; recording a run with a
-#'     *deterministic* embedder is what lets an [hr_replay_client()] reproduce its
-#'     chunk ranking.}
+#'     overrides both. See [gr_embedders()]; an [hr_replay_client()]
+#'     reproduces a run's chunk ranking only when the run recorded a
+#'     deterministic embedder.}
 #'   \item{`cache_dir` (NULL)}{Directory [hr_cache()] stores model responses in.
 #'     `NULL` means a per-session directory under `tempdir()`, which costs
 #'     nothing and disappears with the session. Set it to a real path, such as
@@ -476,8 +476,8 @@ check_option <- function(name, value) {
 #'   \item{`max_tokens_total` (NULL)}{Most tokens one run may use: the
 #'     prompt and reply tokens of every call, cache hits included, and the
 #'     text sent to be embedded. A request is refused when what the run has
-#'     used plus its prompt and its reply at the cap would pass it. The limit
-#'     that still bounds a run on a model with no price. `NULL` for no
+#'     used plus its prompt and its reply at the cap would pass it. It still
+#'     bounds a run on a model with no price. `NULL` for no
 #'     limit.}
 #'   \item{`max_output_tokens` (NULL)}{The largest output cap one request may
 #'     be sent with. A request with a larger cap (for a reasoning model, the
@@ -646,9 +646,9 @@ check_option <- function(name, value) {
 #' options; each keeps the constant's value. A trace records them, and
 #' `price_max_age_days`, `reserve_calls`, `reserve_usd`, `on_overflow`,
 #' `command_hide_env`, `command_env_keep`, `command_temp_home`,
-#' `command_hide_url_credentials` and `mask_secrets`, (in its
+#' `command_hide_url_credentials` and `mask_secrets` (in its
 #' options snapshot) only when one is not its default, so a trace
-#' made at the defaults reads as it did before they existed. A function given
+#' made at the defaults holds none of them. A function given
 #' as `on_overflow` is recorded as `"<function>"`. Each tuning setting's entry
 #' above (`temperature`, `max_retries`, `retry_pause_base`,
 #' `request_timeout`, `safety_margin`, `min_output_tokens`, `workers`,
@@ -659,14 +659,15 @@ check_option <- function(name, value) {
 #' switches, limits and names, which are choices rather than tuned values.
 #'
 #' @section Checked values:
-#' Numeric options are checked when they are set, and the two kinds are treated
-#' differently because a wrong value costs different things.
+#' `hr_options()` checks numeric options when you set them, and treats
+#' ceilings and tuning settings differently because a wrong value costs
+#' something different in each.
 #'
 #' The ceilings, `max_cost_usd`, `max_calls`, `max_tokens_total` and
 #' `max_output_tokens`, refuse anything that is not a single number of zero or
 #' more (one or more for `max_output_tokens`), with an error of class
-#' `gr_bad_option`: a limit that cannot be compared is not a limit, and
-#' ignoring it spends money. `NULL` and `Inf` both mean "no limit".
+#' `gr_bad_option`, since ignoring a limit it cannot compare would leave the
+#' run's spending unbounded. `NULL` and `Inf` both mean "no limit".
 #' `allowed_models` must be `NULL` or a character
 #' vector of ids, and `allow_unpriced` `TRUE` or `FALSE`. The reserves,
 #' `reserve_calls` and `reserve_usd`, must be a single finite number of 0 or

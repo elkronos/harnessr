@@ -105,7 +105,7 @@ hr_register <- function(kind, name, fn, ..., description = "", calls = NULL, ver
 
 #' List the registered modules of every kind
 #'
-#' One table across the kinds of module: each registered extractor, cleaner,
+#' `hr_modules()` returns one table across the kinds of module: each registered extractor, cleaner,
 #' segmenter, reader, embedder, protocol and step, with its description, the
 #' call stems it declares, its version and the contract it was registered
 #' under. Ask for one kind to add the columns only that kind has, such
