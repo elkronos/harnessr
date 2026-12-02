@@ -173,16 +173,20 @@ prompt. Every statement in it comes from the record.
 
 ## Keeping a benchmark
 
-The benchmark below asks a stand-in model for two capitals, five runs each:
+The benchmark below, `quiz`, asks a stand-in model for four capitals, five
+runs each. The stand-in spells one of them wrong:
 
 ```{r}
-pair <- hr_reference(items = list(q1 = "France", q2 = "Peru"), labels = c("Paris", "Lima"),
-                     cluster = c("a", "b"), split = "test")
-capital_of <- hr_mock_client(function(messages, params) {
-  c(France = "Paris", Peru = "Lima")[[sub("Capital of ", "", messages[[1]]$content)]]
+capitals <- hr_reference(
+  items = list(q1 = "France", q2 = "Peru", q3 = "Chad", q4 = "Fiji"),
+  labels = c("Paris", "Lima", "N'Djamena", "Suva"),
+  cluster = c("a", "a", "b", "b"), split = "test")
+answers <- c(France = "Paris", Peru = "Lima", Chad = "Ndjamena", Fiji = "Suva")
+atlas <- hr_mock_client(function(messages, params) {
+  answers[[sub("Capital of ", "", messages[[1]]$content)]]
 })
-ask_capital <- hr_arm("ask", function(item, ctx) ctx$call(paste0("Capital of ", item))$text)
-bench <- hr_benchmark(ask_capital, pair, runs = 5, client = capital_of)
+ask <- hr_arm("ask", function(item, ctx) ctx$call(paste0("Capital of ", item))$text)
+quiz <- hr_benchmark(ask, capitals, runs = 5, client = atlas)
 ```
 
 Besides its rows, a benchmark holds the type of each column, the arms and
@@ -194,10 +198,10 @@ take as they take the original:
 
 ```{r}
 kept <- tempfile(fileext = ".json")
-hr_bench_save(bench, kept)
+hr_bench_save(quiz, kept)
 back <- hr_bench_read(kept)
-identical(attr(back, "arms"), attr(bench, "arms"))
-identical(back$usd, bench$usd)
+identical(attr(back, "arms"), attr(quiz, "arms"))
+identical(back$usd, quiz$usd)
 class(attr(back, "traces")[[1]])
 ```
 
@@ -282,20 +286,10 @@ registered prices.
 
 A benchmark goes in whole. Each run becomes a row with `parent_uid` set to the
 benchmark's uid, and `hr_store_bench()` rebuilds the benchmark for
-`hr_report()`:
+`hr_report()`. Here it is `quiz`, the benchmark from "Keeping a benchmark"
+above:
 
 ```{r}
-capitals <- hr_reference(
-  items = list(q1 = "France", q2 = "Peru", q3 = "Chad", q4 = "Fiji"),
-  labels = c("Paris", "Lima", "N'Djamena", "Suva"),
-  cluster = c("a", "a", "b", "b"), split = "test")
-answers <- c(France = "Paris", Peru = "Lima", Chad = "Ndjamena", Fiji = "Suva")
-atlas <- hr_mock_client(function(messages, params) {
-  answers[[sub("Capital of ", "", messages[[1]]$content)]]
-})
-ask <- hr_arm("ask", function(item, ctx) ctx$call(paste0("Capital of ", item))$text)
-quiz <- hr_benchmark(ask, capitals, runs = 5, client = atlas)
-
 bench_uid <- hr_store_put(store, quiz)
 nrow(hr_store_runs(store, parent_uid = bench_uid))
 rebuilt <- hr_store_bench(store, bench_uid)
