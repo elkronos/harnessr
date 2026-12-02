@@ -783,6 +783,68 @@ test_that("a module's or step's function cannot write to a store", {
   expect_identical(hr_store_runs(s)$uid, after)
 })
 
+test_that("each document-layer and embed site's marker refuses a put on its own", {
+  local_registries()
+  hr_options(verbose = FALSE)
+  # With the call-stack check finding no registered function, only the
+  # `.hr_fn_frame` marker of the place that runs the module can refuse.
+  local_mocked_bindings(store_registered_fns = function() list(), .package = "harnessr")
+  s <- store_tmp()
+  put <- function() hr_store_put(s, store_run())
+  runs <- function() list.files(file.path(s$path, "runs"))
+  inside <- "inside a module's or step's function"
+
+  # hr_embed(): an unregistered embedder function, and a registered one. A
+  # failed embedder is reported as gr_embed_error with its message.
+  emb <- function(texts, params) {
+    put()
+    matrix(1, length(texts), 1)
+  }
+  expect_error(hr_embed(hr_mock_client(), c("a", "b"), embedder = emb, fallback = "error"),
+               inside)
+  hr_register("embedder", "store_putter", fn = emb)
+  expect_error(hr_embed(hr_mock_client(), c("a", "b"), embedder = "store_putter",
+                        fallback = "error"),
+               inside)
+
+  # gr_clean(): a cleaner.
+  hr_register("cleaner", "store_putter", fn = function(x, o) {
+    put()
+    x
+  })
+  expect_error(gr_clean("Some text.", steps = "store_putter"), class = "hr_store_inside_run")
+
+  # gr_ingest(): an extractor.
+  hr_register("extractor", "store_putter", extensions = "storeput", fn = function(path, opts) {
+    put()
+    data.frame(text = "Revenue was 45.2 million dollars in 2024.", kind = "text")
+  })
+  f <- withr::local_tempfile(fileext = ".storeput")
+  writeLines("Some text.", f)
+  expect_error(gr_ingest(f), class = "hr_store_inside_run")
+
+  # gr_segment(): a segmenter.
+  paragraph <- harnessr:::registry_get("segmenter", "paragraph")$fn
+  hr_register("segmenter", "store_putter", fn = function(doc, spec, client, trace) {
+    put()
+    paragraph(doc, spec, client, trace)
+  })
+  expect_error(gr_segment(gr_example(), gr_segment_spec("store_putter")),
+               class = "hr_store_inside_run")
+
+  # gr_read(): a reader.
+  hr_register("reader", "store_putter", signature = "one|1|none",
+              fn = function(chunks, question, client, spec, trace) {
+                put()
+                new_answer("probe", "probe", question, character(0), trace)
+              })
+  expect_error(gr_read(gr_segment(gr_example()), "What was revenue?",
+                       hr_mock_client(store_answer), list(reader = "store_putter")),
+               class = "hr_store_inside_run")
+
+  expect_length(runs(), 0L)
+})
+
 # ---- several writers ------------------------------------------------------------
 
 test_that("writes of one uid, temporary files and several processes leave a readable store", {
