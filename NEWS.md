@@ -452,7 +452,7 @@
   for sharing, read as described under "Judge validation files". `print()` shows
   the criterion, anchors and examples in full, with control characters
   written as visible escape codes, and `as_json()` gives the file's
-  text. "Rubrics" in `vignette("evaluate")` shows them, with a test vector
+  text. "Rubrics" in `vignette("judges")` shows them, with a test vector
   computed apart from harnessr.
 * **`hr_judge_config(rubric =)` takes an `hr_rubric()` in grade mode.**
   The package renders the rubric as prompt text in a fixed layout (the
@@ -523,7 +523,7 @@
   `hr_judge_validation_read()`, which refuses a file that carried
   placeholder objects in `validations` before. `rubric_sha256` still covers
   the rubric block only. "Sharing a validation record" in
-  `vignette("evaluate")` shows each route and what it shows, and
+  `vignette("judges")` shows each route and what it shows, and
   `vignette("runs")` lists the file's fields with a label table test vector.
 
 ## Human scores
@@ -558,7 +558,7 @@
   column as text, and records the SHA-256 of the file's bytes as
   `source_sha256`; for a data frame, `hr_scores()` records the SHA-256 of
   the canonical JSON of the columns it read. "Human scores" in
-  `vignette("evaluate")` shows both. The long table is the record, and the
+  `vignette("judges")` shows both. The long table is the record, and the
   views below are built from it.
 * **`hr_scores_coders()` spreads scores into an items by raters matrix.**
   It has `NA` where a rater skipped an item, and `hr_agreement(coders =)`,
@@ -691,7 +691,7 @@
   that rows of `labels` came from count, so the labels of one reviewer
   taken out of several sheets name and hash that reviewer's file alone.
   `gr_read_labels()` records each row's file in a `source_rows` attribute
-  for this. "Human scores" in `vignette("evaluate")` runs the steps
+  for this. "Human scores" in `vignette("judges")` runs the steps
   offline.
 
 ## Review sheets
@@ -730,7 +730,7 @@
   no warning, where without `assignment` the read warns that a reviewer
   lacks the items the others have. The assignment's columns, such as
   `row`, `arm` and `inclusion_prob`, are joined to the labels.
-  "From a review sample to a corrected estimate" in `vignette("evaluate")`
+  "From a review sample to a corrected estimate" in `vignette("judges")`
   runs the steps offline, from the sample to `hr_judge_validate()` and
   `hr_judge_ppi()`.
 
@@ -787,7 +787,7 @@
 * `hr_review_sample()`'s print now sends unequal probabilities to
   `hr_judge_validate(inclusion_prob =)` instead of saying the validation
   cannot weight them.
-* "From a review sample to a corrected estimate" in `vignette("evaluate")`
+* "From a review sample to a corrected estimate" in `vignette("judges")`
   registers a replacement claim before the sheets go out and ends with
   the admission, offline.
 
@@ -821,7 +821,7 @@
 * An admission for a scoring claim read back from its text (as the run
   store will read it) is no longer refused: the reader took `routes` for
   the missing `route`, so the `record_sha256` check failed.
-* "From a review sample to a corrected estimate" in `vignette("evaluate")`
+* "From a review sample to a corrected estimate" in `vignette("judges")`
   scores with a passing and a failing admission.
 
 ## Benchmark files

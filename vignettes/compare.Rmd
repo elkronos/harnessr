@@ -19,7 +19,8 @@ configuration, run all the arms on the same labelled questions several times,
 and read the report with its intervals.
 
 `vignette("evaluate")` explains the parts: references and splits, arms,
-scorers, benchmarks, reports and judges. This guide uses them for five
+scorers, benchmarks and reports. `vignette("judges")` covers judges and the
+human review behind them. This guide uses them for five
 comparisons: readers, segmenters and chunk sizes, one setting swept over its
 values, screening settings, and a judge against people's labels. Each runs
 offline on a stand-in model and ends in a report, with what that report shows
@@ -569,7 +570,7 @@ judge's model in `judge_model` (the configuration's by default).
 `hr_benchmark()` marks each run whose requests went to that same model in
 `self_judged`. It refuses no run, and the report says so. Here the grade judge
 runs on `mock-model`, the model the arm reads with. Its validation record is
-simulated, as in `vignette("evaluate")`:
+simulated, as in `vignette("judges")`:
 
 ```{r}
 cfg_grade <- hr_judge_config("mock-model", "Does the response give the reference's answer?",
@@ -593,7 +594,7 @@ cat(hr_report(judged, B = 200)$notes, sep = "\n")
 
 The warning comes once per session: this judge scorer has no admission, so
 its rows count as accuracy only because the default keeps them reportable.
-"From a review sample to a corrected estimate" in `vignette("evaluate")`
+"From a review sample to a corrected estimate" in `vignette("judges")`
 admits a judge with `hr_judge_admit()` and passes it as `admission`.
 
 All 320 runs (32 questions times 10) are marked `self_judged`, and the first
@@ -714,7 +715,7 @@ judge_scores <- gr_labels_scores(graded)
 attr(judge_scores, "rubric_sha256") == rubric$rubric_sha256
 ```
 
-`vignette("evaluate")` runs the same steps offline under "Human scores".
+"Human scores" in `vignette("judges")` runs the same steps offline.
 
 ```{r include = FALSE}
 hr_options(old)
@@ -724,8 +725,10 @@ unlink(c(rec_dir, sheet_path, sub("[.]csv$", "_instructions.txt", sheet_path)), 
 
 ## Next
 
-- `vignette("evaluate")`: references, scorers, intervals, non-inferiority,
-  judges and the statistics underneath.
+- `vignette("evaluate")`: references, scorers, intervals, non-inferiority
+  and the statistics underneath.
+- `vignette("judges")`: validating a judge, rubrics, human scores and
+  admitting a judge.
 - `vignette("segment")`: the segmenters and their settings.
 - `vignette("readers")`: the readers and recipes the arms are built from.
 - `vignette("runs")`: the governor every benchmark here is held to.

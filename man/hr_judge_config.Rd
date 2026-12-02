@@ -79,7 +79,7 @@ package renders from it in a fixed layout: the criterion, then the
 anchors in level order (under \verb{Grades:}, or \verb{Grades, best first:} on an
 ordinal scale), then each example with its input, output, grade and why.
 Empty example fields are left out, and so are the anchor and example
-blocks when the rubric has none. The rubric from \code{vignette("evaluate")},
+blocks when the rubric has none. The rubric from \code{vignette("judges")},
 section "Rubrics", reads:
 
 \if{html}{\out{<div class="sourceCode">}}\preformatted{Does the response give the reference's answer?

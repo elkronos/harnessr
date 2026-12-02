@@ -676,7 +676,9 @@ hr_options(old)
 
 - `vignette("compare")`: comparing arms, sweeping a setting over its values,
   and reading the report.
-- `vignette("evaluate")`: references, scorers, judges and signals.
+- `vignette("evaluate")`: references, scorers and signals.
+- `vignette("judges")`: a model judge as a scorer, and the people who check
+  it.
 - `vignette("core")`: the calls a step makes, and the trace that records them.
 - `vignette("runs")`: the limits, the cache and the replay a chain runs under.
 - `?hr_step` and `?hr_chain`: every argument, and what a chain records.

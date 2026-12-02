@@ -101,7 +101,7 @@
 #' not show who wrote it, that a judge gave those verdicts or that people
 #' made the labels. So [hr_scorer_judge()] refuses a record read from a file
 #' unless you pass `trust = TRUE` or run the judge again with
-#' [hr_judge_revalidate()]. `vignette("evaluate")`, section "Sharing a
+#' [hr_judge_revalidate()]. `vignette("judges")`, section "Sharing a
 #' validation record", sets out the routes.
 #'
 #' The reader parses the JSON as plain data and nothing else: it runs no

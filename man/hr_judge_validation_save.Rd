@@ -74,7 +74,7 @@ A SHA-256 shows that a file was not changed after it was written. It does
 not show who wrote it, that a judge gave those verdicts or that people
 made the labels. So \code{\link[=hr_scorer_judge]{hr_scorer_judge()}} refuses a record read from a file
 unless you pass \code{trust = TRUE} or run the judge again with
-\code{\link[=hr_judge_revalidate]{hr_judge_revalidate()}}. \code{vignette("evaluate")}, section "Sharing a
+\code{\link[=hr_judge_revalidate]{hr_judge_revalidate()}}. \code{vignette("judges")}, section "Sharing a
 validation record", sets out the routes.
 
 The reader parses the JSON as plain data and nothing else: it runs no

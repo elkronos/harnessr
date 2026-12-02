@@ -3,6 +3,7 @@ url: https://elkronos.github.io/harnessr/
 template:
   bootstrap: 5
 
+
 articles:
 - title: Get started
   desc: >
@@ -18,8 +19,8 @@ articles:
     that records it; the model registry, the prices you set and token counts;
     keeping a prompt inside the context window; how hard a reasoning model
     reasons; spending limits, the cache and replay; composing steps into
-    chains; measuring and comparing configurations; and every setting with
-    its default.
+    chains; measuring and comparing configurations; judges and the people
+    who check them; and every setting with its default.
   contents:
   - core
   - models
@@ -28,6 +29,7 @@ articles:
   - runs
   - compose
   - evaluate
+  - judges
   - compare
   - settings
 
@@ -227,7 +229,9 @@ reference:
     a SHA-256 lets people share what the judge grades, human scores are
     read into one checked table, with a consensus, rater agreement and judge
     labels built from it, and a review sample chooses the outputs people
-    label. See `vignette("evaluate")`.
+    label. A registration fixes the bounds a judge must meet before anyone
+    grades, and an admission decides whether its scores count as accuracy.
+    See `vignette("judges")`.
   contents:
   - hr_judge
   - hr_judge_config
@@ -387,7 +391,8 @@ reference:
     Document arms and steps for the core benchmarks and chains, question-
     answer references, label sheets, blind review sheets for a review sample,
     Label Studio exports, and the checks on what a reader keeps.
-    See `vignette("evaluate")` and `vignette("compose")`.
+    See `vignette("evaluate")`, `vignette("judges")` and
+    `vignette("compose")`.
   contents:
   - gr_arm
   - gr_step

@@ -3,7 +3,7 @@
 # The test vector's canonical text and SHA-256 are literals. The hash was
 # computed apart from harnessr, with `printf '%s' '<text>' | sha256sum` on the
 # canonical text, and again with Python's json.dumps(sort_keys = True,
-# separators = (",", ":")) and hashlib. vignette("evaluate") shows the same
+# separators = (",", ":")) and hashlib. vignette("judges") shows the same
 # vector under "The rubric test vector", and a test below checks they agree.
 
 rubric_vector <- list(
@@ -418,10 +418,10 @@ test_that("as_json() gives the file's text, indented or canonical", {
 # The guide's test vector.
 # ---------------------------------------------------------------------------
 
-test_that("the rubric test vector in vignette('evaluate') equals the literals here", {
-  path <- test_path("..", "..", "vignettes", "evaluate.Rmd")
-  if (!file.exists(path)) path <- system.file("doc", "evaluate.Rmd", package = "harnessr")
-  skip_if_not(nzchar(path) && file.exists(path), "evaluate.Rmd is not installed")
+test_that("the rubric test vector in vignette('judges') equals the literals here", {
+  path <- test_path("..", "..", "vignettes", "judges.Rmd")
+  if (!file.exists(path)) path <- system.file("doc", "judges.Rmd", package = "harnessr")
+  skip_if_not(nzchar(path) && file.exists(path), "judges.Rmd is not installed")
   lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
   start <- grep("^### The rubric test vector\\s*$", lines)
   expect_length(start, 1L)

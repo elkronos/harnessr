@@ -587,7 +587,7 @@ table(factor(settings$stage, unique(settings$stage)))
 | screen | 34 | the arguments of `gr_screen()` and the functions beside it | `vignette("review")` |
 | extract | 10 | the arguments of `gr_extract()` | `vignette("review")` |
 | synthesise | 31 | the arguments of `gr_synthesise()` and the functions beside it | `vignette("review")` |
-| evaluate | 31 | the arguments of `hr_benchmark()`, `hr_report()` and `hr_judge()` | `vignette("evaluate")`, `vignette("compare")` |
+| evaluate | 31 | the arguments of `hr_benchmark()`, `hr_report()` and `hr_judge()` | `vignette("evaluate")`, `vignette("judges")`, `vignette("compare")` |
 | conversation | 25 | the arguments of `hr_conversation()`, `hr_say()` and `hr_add_turn()` | `vignette("context")` |
 | options | 43 | `hr_options()`, for the whole session | `vignette("core")`, `vignette("models")`, `vignette("context")`, `vignette("effort")`, `vignette("runs")` |
 
@@ -654,8 +654,10 @@ The core guides:
   once, and replaying it.
 - `vignette("compose")`: building a run of your own from steps, and comparing
   it with the recipes.
-- `vignette("evaluate")` and `vignette("compare")`: benchmarks, judges and
+- `vignette("evaluate")` and `vignette("compare")`: benchmarks and
   comparisons of configurations, with intervals.
+- `vignette("judges")`: a model judge, its rubric, and the human review that
+  validates it.
 - `vignette("settings")`: every setting of every stage, with its default and
   where the default came from.
 - `?hr_options`: every option, with its default.

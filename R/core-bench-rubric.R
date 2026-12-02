@@ -620,7 +620,7 @@ as_json.hr_rubric <- function(x, pretty = TRUE, ...) {
 #' the reader reads it with [hr_judge_validation_read()]: its
 #' `record_sha256` is checked and it comes back with `origin = "file"`.
 #' `rubric_sha256` does not cover them. Fields of your own go under a top-level `extra`
-#' object, which is kept as read. `vignette("evaluate")`, section "Rubrics",
+#' object, which is kept as read. `vignette("judges")`, section "Rubrics",
 #' shows a file and a test vector.
 #'
 #' @param rubric An `hr_rubric`.

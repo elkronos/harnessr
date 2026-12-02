@@ -45,7 +45,7 @@ Each record is the object a \code{"harnessr-judge-validation"} file holds, and
 the reader reads it with \code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}}: its
 \code{record_sha256} is checked and it comes back with \code{origin = "file"}.
 \code{rubric_sha256} does not cover them. Fields of your own go under a top-level \code{extra}
-object, which is kept as read. \code{vignette("evaluate")}, section "Rubrics",
+object, which is kept as read. \code{vignette("judges")}, section "Rubrics",
 shows a file and a test vector.
 }
 \section{Errors}{

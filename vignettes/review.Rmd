@@ -749,7 +749,7 @@ one it could not read.
 `n_unverified` says whether a value can be found in the document. To learn
 whether a person would have taken the same value, have a person fill the same
 fields for a sample of documents (`gr_label_sheet("extraction", ...)` writes
-the sheet; `vignette("evaluate")` shows how sheets are read back) and compare
+the sheet; "Label sheets" in `vignette("evaluate")` shows how sheets are read back) and compare
 the tables with `gr_extract_agreement()`. It matches rows on `document` and
 compares each field on its own, with Krippendorff's alpha at the
 field's level of measurement: interval for `integer` and `number` fields and
@@ -1527,7 +1527,7 @@ counts the sentence, and `$revision_flags` holds it with the judge's reason.
 `coherence_rounds` and `prominence` change what is sent, so test them as arms.
 Here `review_ref` is an `hr_reference()` of review questions labelled by a
 person, `my_scorer` an `hr_scorer()` (or a judge validated as in
-`vignette("evaluate")`) and `my_client` your client:
+`vignette("judges")`) and `my_client` your client:
 
 ```{r eval = FALSE}
 arms <- hr_sweep(function(rounds) {
@@ -1700,6 +1700,8 @@ hr_options(old)
 - `vignette("readers")`: how each document is read, which `recipe =` chooses for
   `gr_read_many()` and `gr_extract()`.
 - `vignette("evaluate")`: label sheets, comparing recipes and models on a
-  labelled set with intervals, judges, and baselines that use no model.
+  labelled set with intervals, and baselines that use no model.
+- `vignette("judges")`: a model judge validated against people, and human
+  scores read from sheets.
 - `?gr_calibrate`, `?gr_screen_sample_size`, `?gr_screen` and `?gr_synthesise`:
   every argument, with the reasoning behind the defaults.

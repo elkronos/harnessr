@@ -32,7 +32,7 @@ test_that("string-rubric configurations keep their golden hashes and key parts",
                                       "aggregation", "positive"))
 })
 
-# The rubric from vignette("evaluate"), section "Rubrics".
+# The rubric from vignette("judges"), section "Rubrics".
 guide_rubric <- function(...) {
   args <- utils::modifyList(list(
     "Does the response give the reference's answer?",

@@ -956,7 +956,7 @@ instead: one way of writing JSON, and one envelope around the content. This
 section gives the rules and a set of test vectors, so a program in another
 language can write the same bytes and check a file's SHA-256.
 The rubric file (`"harnessr-rubric"`) is the first of these formats.
-`vignette("evaluate")` describes it under "Rubrics", with a test vector of its
+`vignette("judges")` describes it under "Rubrics", with a test vector of its
 own. The benchmark file (`"harnessr-bench"`), the judge validation file
 (`"harnessr-judge-validation"`) and the judge registration file
 (`"harnessr-judge-registration"`) are described below.
