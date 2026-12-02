@@ -76,13 +76,14 @@ test_that("a registered kind keeps to its side", {
 })
 
 test_that("`test` decides which objects of the class are of the kind", {
-  local_store_kind("data.frame", to_record = function(x) x, name = "test_marked",
-                   test = function(x) identical(attr(x, "marked"), TRUE))
+  local_store_kind("test_marked", to_record = function(x) data.frame(a = unclass(x)$a),
+                   name = "test_marked", test = function(x) identical(attr(x, "marked"), TRUE))
   s <- kinds_store()
-  marked <- structure(data.frame(a = 1:2), marked = TRUE)
+  marked <- structure(list(a = 1:2), class = "test_marked", marked = TRUE)
   uid <- hr_store_put(s, marked)
-  expect_identical(hr_store_get(s, uid), marked)
-  expect_error(hr_store_put(s, data.frame(a = 1:2)), class = "hr_store_unknown_kind")
+  expect_identical(hr_store_get(s, uid), data.frame(a = 1:2))
+  expect_error(hr_store_put(s, structure(list(a = 1:2), class = "test_marked")),
+               class = "hr_store_unknown_kind")
   # A test that fails is a no, not an error from inside the store.
   local_store_kind("test_odd", to_record = function(x) data.frame(), name = "test_odd",
                    test = function(x) stop("no"))
@@ -91,10 +92,12 @@ test_that("`test` decides which objects of the class are of the kind", {
 })
 
 test_that("the store's own kinds are matched before registered ones", {
-  local_store_kind("data.frame", to_record = function(x) x, name = "test_any_frame")
+  local_store_kind("test_extra", to_record = function(x) as.data.frame(x),
+                   side = "heldout", name = "test_extra")
   held <- kinds_store("heldout")
   scores <- hr_scores(data.frame(item_id = c("a", "b"), rater_id = "r1",
                                  value = c("pass", "fail")))
+  class(scores) <- c("hr_scores", "test_extra", "data.frame")
   uid <- hr_store_put(held, scores)
   expect_identical(hr_store_objects(held)$kind, "scores")
   expect_identical(hr_store_get(held, uid), scores)

@@ -115,8 +115,33 @@ register_doc_layer <- function() {
                    },
                    check = function(name, ...) check_protocol(name))
   hr_register_worker_state("doc", doc_worker_snapshot, doc_worker_restore)
+  # What a run store keeps of this layer's objects. The core knows them only
+  # through these registrations.
+  hr_register_store_kind("gr_corpus", to_record = corpus_summary_rows, side = "runs",
+                         name = "corpus_summary")
+  hr_register_store_kind("data.frame", to_record = label_sheet_rows, side = "heldout",
+                         name = "label_sheet", test = is_label_sheet)
   invisible(NULL)
 }
+
+#' The rows a run store keeps of a gr_read_many() result: its summary, one
+#' row per document. Not the answers, the sources or the corpus store's
+#' entries, which stay in the corpus store under their own keys.
+#' @noRd
+corpus_summary_rows <- function(x) .subset2(x, "summary")
+
+#' A label sheet from gr_label_sheet() or gr_read_labels(): a data frame
+#' with one `label_kind`.
+#' @noRd
+is_label_sheet <- function(x) {
+  k <- attr(x, "label_kind", exact = TRUE)
+  is.data.frame(x) && is.character(k) && length(k) == 1L && !is.na(k)
+}
+
+#' A label sheet is stored whole: its rows and its attributes (the kind, the
+#' sources it was read from, the rubric it was labelled under).
+#' @noRd
+label_sheet_rows <- function(x) x
 
 #' Keep a module's `version` and `contract` on its registry entry, after its
 #' kind's own registration function has filed it. A NULL `version` is kept as

@@ -37,8 +37,10 @@
 #' An object is of the kind when it inherits from `class` and, if you give
 #' `test`, `test(x)` returns `TRUE`. The store's own kinds are matched first,
 #' then registered kinds in the order they were registered. Use `test` when
-#' the objects carry no class of their own, such as a data frame marked by an
-#' attribute.
+#' only some objects of the class are of the kind: label sheets are data
+#' frames with a `label_kind` attribute. One kind holds each class, and the
+#' label sheet kind holds `"data.frame"`, so give your objects a class of
+#' their own.
 #'
 #' @section Refusals:
 #' Each refusal is an error of class `hr_store_kind_exists`, and nothing is

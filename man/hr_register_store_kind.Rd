@@ -67,8 +67,10 @@ data frame with \code{hr_store_bad_record}.
 An object is of the kind when it inherits from \code{class} and, if you give
 \code{test}, \code{test(x)} returns \code{TRUE}. The store's own kinds are matched first,
 then registered kinds in the order they were registered. Use \code{test} when
-the objects carry no class of their own, such as a data frame marked by an
-attribute.
+only some objects of the class are of the kind: label sheets are data
+frames with a \code{label_kind} attribute. One kind holds each class, and the
+label sheet kind holds \code{"data.frame"}, so give your objects a class of
+their own.
 }
 
 \section{Refusals}{
