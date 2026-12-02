@@ -733,6 +733,11 @@ judge_scorer <- hr_scorer_judge(cfg, v, grader_judge)
 judge_scorer$fn("What was revenue?", "It came to 45.2 million dollars.", "45.2 million")$correct
 ```
 
+The warning comes once per session: this scorer has no admission, so its
+rows count as accuracy only because the default keeps them reportable.
+"From a review sample to a corrected estimate" below admits a judge and
+scores with the admission.
+
 Accuracy scored by a judge carries the judge's own errors. `hr_judge_ppi()`
 corrects judge-scored accuracy with human labels on a sample, by
 prediction-powered inference (PPI++ by default). Here a lenient judge passes 30%
@@ -1590,6 +1595,49 @@ hr_judge_admit(admit_validation, sens_min = 0.85, spec_min = 0.50)
 
 For the label to read "registered", register the scoring claim before the
 sheets go out, as the replacement claim was here.
+
+An admission decides whether the judge's scores count as accuracy. Pass it
+to `hr_scorer_judge()` with the record it was made from. The judge grades
+each of the 400 runs in two orders, so give it a governor with room for 800
+calls. With the scoring admission, which passed, the benchmark's rows stay
+reportable:
+
+```{r}
+judge_limits <- function() hr_governor(max_calls = 800)
+scoring <- hr_judge_admit(admit_validation, sens_min = 0.85, spec_min = 0.50)
+admitted_judge <- hr_scorer_judge(graded, admit_validation, lenient,
+                                  governor = judge_limits(), admission = scoring)
+hr_benchmark(list(careful, hasty), sums, runs = 5, client = adder, scorer = admitted_judge)
+```
+
+With the replacement admission, which failed, the judge is a triage tool.
+Every row gets `reportable = FALSE`, the print moves the accuracy to a
+`triage` column, and `hr_report()` refuses a benchmark with no reportable
+rows:
+
+```{r}
+replacement <- hr_judge_admit(admit_validation,
+                              hr_judge_registration_read(registration_path))
+triage_judge <- hr_scorer_judge(graded, admit_validation, lenient,
+                                governor = judge_limits(), admission = replacement)
+triage_bench <- hr_benchmark(list(careful, hasty), sums, runs = 5, client = adder,
+                             scorer = triage_judge)
+triage_bench
+try(hr_report(triage_bench, B = 200))
+```
+
+An admission made from another record or for another configuration stops
+with class `hr_judge_admission_mismatch`, and one changed after it was made
+with `hr_judge_admission_hash_mismatch`. Without an admission the rows stay
+reportable, and the first such scorer in a session warns with class
+`hr_judge_not_admitted` that its accuracy is triage. That default is
+reviewed at the next minor release. The benchmark keeps the scorer's kind,
+the hash of its code, and the judge's configuration, validation and
+admission hashes in its `scorer_provenance` attribute:
+
+```{r}
+str(attr(triage_bench, "scorer_provenance"))
+```
 
 ```{r include = FALSE}
 unlink(c(attr(review, "paths"), registration_path))
