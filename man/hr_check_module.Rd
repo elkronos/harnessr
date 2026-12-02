@@ -29,8 +29,8 @@ raised). The first two rows are always \code{is_function} and \code{runs}.
 \code{print()} lists the broken rules first.
 }
 \description{
-Runs a module once and reports which of a list of rules it breaks. It is a
-report and nothing more: registering a module does not run it, and a
+\code{hr_check_module()} runs a module once and reports which of a list of
+rules it breaks. Registering a module does not run this check, and a
 module that breaks a rule is still registered and still runs.
 \code{\link[=gr_check_reader]{gr_check_reader()}} and \code{\link[=gr_check_segmenter]{gr_check_segmenter()}} use it with the rules for
 readers and segmenters.

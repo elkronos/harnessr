@@ -50,7 +50,7 @@ pass the same trace to several calls and they all record into it. Fields:
 \code{actor} holds the five fields above. \code{config} is a snapshot of the
 options in force when the trace was made (\code{\link[=hr_options]{hr_options()}}, with the values
 of \code{api_headers} left out, since they can hold credentials) and the R
-version, so a saved trace says what it ran under. \code{\link[=as_json]{as_json()}} writes
+version, so a saved trace records the settings it ran under. \code{\link[=as_json]{as_json()}} writes
 \code{started} in UTC, as ISO 8601 with a trailing \code{Z}. \code{utc_offset} is the
 recording session's offset from UTC in seconds, which places a local
 step's \code{at} (see \code{\link[=hr_trace_summary]{hr_trace_summary()}}); \code{\link[=hr_trace_save]{hr_trace_save()}} writes it and
@@ -119,8 +119,8 @@ handler was given, which carry no extra body fields. A call answered
 from an \code{\link[=hr_cache]{hr_cache()}} records what would have been sent, and one a replay
 answered records what the recorded call sent.}
 \item{\code{tokens}}{\code{input} and \code{output}, plus \code{reasoning} and
-\code{cached_input} when the provider reported them (they are parts of
-\code{output} and \code{input}, not additions), and \code{provenance}: \code{"reported"}
+\code{cached_input} when the provider reported them (both are counted
+inside \code{output} and \code{input}), and \code{provenance}: \code{"reported"}
 when the provider gave the counts, \code{"counted"} when they were counted
 here with the \code{"tiktoken"} tokenizer, \code{"estimated"} when they were
 estimated with another one, and \code{NA} for a reply cached or recorded

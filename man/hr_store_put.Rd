@@ -20,7 +20,7 @@ The uid, invisibly: 64 lowercase hex digits. For a rubric put into
 a heldout store, the uids of its validation records.
 }
 \description{
-Writes \code{x} to the store and returns its uid. Putting the same object again
+\code{hr_store_put()} writes \code{x} to the store and returns its uid. Putting the same object again
 writes nothing and returns the same uid. Call it after a run returns: a
 store takes no part in a run, and \code{hr_store_put()} refuses to run inside a
 module's or step's function (see "The writer guard").
@@ -157,8 +157,8 @@ call made while a module's or step's function runs: an arm or a chain in
 \code{\link[=hr_benchmark]{hr_benchmark()}}, a step, a reader, segmenter, extractor, cleaner or
 embedder, or a module \code{\link[=hr_check_module]{hr_check_module()}} runs. It looks for a marker
 those places leave on the call stack, and for a registered module's
-function on the stack. This guards against code that couples a run to
-the records it is scored against by accident. It is not a security
+function on the stack. The guard catches code that couples a run, by
+accident, to the records it is scored against. It is not a security
 boundary: work sent to a parallel worker and a callback run later have no
 marker above them, and nothing in R stops a process from opening both
 directories. To keep the heldout side from a run, give the two stores to

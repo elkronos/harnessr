@@ -17,8 +17,8 @@ gr_extract_agreement(
 }
 \arguments{
 \item{x, y}{The two tables: \code{\link[=gr_extract]{gr_extract()}} results, or data frames with a
-\code{by} column and one column per field. Which is the reference does not
-matter, since alpha and percent agreement are symmetric.}
+\code{by} column and one column per field. Either table can be the reference:
+alpha and percent agreement are symmetric.}
 
 \item{fields}{Which fields to compare: a character vector of column names,
 a \code{\link[=gr_fields]{gr_fields()}} schema or a \code{\link[=gr_protocol]{gr_protocol()}}. A schema or protocol also
@@ -88,7 +88,7 @@ no document counts twice. A data frame with a \code{status} column is read the
 same way.
 }
 
-\section{How values are compared}{
+\section{Comparing values}{
 
 A \code{string} value is compared after folding case, quote marks, spaces and a
 trailing full stop, as \code{\link[=gr_extract]{gr_extract()}} does when two parts of one document
@@ -109,7 +109,7 @@ documents (Hayes and Krippendorff 2007). Alpha is reported only when at
 least 30 documents are compared and the field is not constant; otherwise it
 is \code{NA}, \code{note} says why, and percent agreement is the figure to read.
 Agreement between a model and a person measures how far the model's table
-could stand in for a person's, not which of the two is right.
+could stand in for a person's. It does not say which of the two is right.
 }
 
 \examples{

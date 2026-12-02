@@ -20,11 +20,11 @@ hr_error_correlation(
 vector named by item, or one value per item in the order of
 \code{unique(bench$item)}.}
 
-\item{n_strata}{How many difficulty strata, when \code{strata} is \code{NULL}: a
+\item{n_strata}{The number of difficulty strata, when \code{strata} is \code{NULL}: a
 whole number from 1 to 10, default 3. Fewer are made when the items take
 fewer distinct difficulties.}
 
-\item{n_check}{How many items every arm got wrong to sample for a hand
+\item{n_check}{The number of items every arm got wrong to sample for a hand
 check: a whole number, 0 or more, default 10.}
 
 \item{held_out}{\code{TRUE} (the default) reads only the rows that count as
@@ -43,9 +43,9 @@ A list of class \code{hr_error_correlation}:
 where both gave an outcome), \code{same_wrong} and \code{same_wrong_rate}.}
 \item{\code{check}}{The hand-check sample: \code{item} and one column per arm
 holding its wrong outcome.}
-\item{\code{all_wrong}}{How many items every arm got wrong.}
+\item{\code{all_wrong}}{The number of items every arm got wrong.}
 \item{\code{strata}}{Each item's stratum, named by item.}
-\item{\code{q3}}{Why Yen's Q3 is not given.}
+\item{\code{q3}}{The reason Yen's Q3 is not given.}
 }
 }
 \description{
@@ -55,7 +55,7 @@ wrong for a person to check by hand. It reads only the benchmark's rows
 and sends nothing.
 }
 \details{
-Each arm is reduced to one result per item: an error when it was wrong on
+The function reduces each arm to one result per item: an error when it was wrong on
 more than half of its scored runs of the item. Items with no label (every
 \code{correct} \code{NA}) are left out.
 
@@ -64,14 +64,15 @@ more than half of its scored runs of the item. Items with no label (every
 coefficient (the correlation of two 0/1 error indicators over the
 items) within each stratum of item difficulty. Two arms both wrong on
 the hard items are correlated for that reason alone; within a stratum
-of items of like difficulty, what is left is the shared blind spot.
+of items of like difficulty, the correlation that remains measures
+errors the two arms share beyond difficulty.
 Difficulty is the share of all the arms' scored runs on an item that
 were wrong, cut into \code{n_strata} groups at its quantiles, unless
 \code{strata} gives each item's stratum (as \code{\link[=hr_reference]{hr_reference()}}'s \code{strata}
 do). \code{phi_pooled} is the mean of the strata's phi weighted by their
 items, over strata where phi is defined (both arms right on some items
 and wrong on others). Because difficulty is read from the same runs,
-the strata are a coarse adjustment, not an independent one.}
+the strata give only a coarse adjustment.}
 \item{Same wrong answer}{For each pair, of the items both got wrong
 where both gave an answer (\code{outcome} not \code{NA}), the share where they
 gave the same wrong answer (each arm's most frequent wrong outcome on
@@ -80,8 +81,7 @@ et al. (2025, "Correlated errors in large language models") report
 this rate for models that share a provider or architecture.}
 \item{Hand-check sample}{Up to \code{n_check} items every arm got wrong,
 drawn at random with \code{seed}, with each arm's wrong outcome, for a
-person to read. Unanimous errors are where a label can be the thing
-that is wrong.}
+person to read. An item every arm got wrong may have a wrong label.}
 }
 
 Yen's Q3, the residual correlation of a one-parameter item response model

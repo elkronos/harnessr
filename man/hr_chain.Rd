@@ -34,9 +34,9 @@ contain a dot (a setting is named \code{"step.setting"}) and must not be
 
 Given a chain first, \code{hr_chain()} derives a new chain from it: \code{x = NULL}
 drops step \code{x}, \code{x = step} replaces step \code{x} where it stands, and a step
-under a new name is added at the end. So \code{hr_chain(checked, judge = NULL, name = "nojudge")} is \code{checked} without its judge.
+under a new name is added at the end. For example, \code{hr_chain(checked, judge = NULL, name = "nojudge")} is \code{checked} without its judge.
 
-The order is checked when the chain is built, from what each step
+\code{hr_chain()} checks the order as it builds the chain, from what each step
 declares it takes and returns. A step that takes \code{"chunks"} when no step
 before it returns chunks warns with class \code{hr_chain_gap}: a \code{\link[=gr_step]{gr_step()}}
 read step would cut the document at the default settings without saying

@@ -14,7 +14,7 @@ encoding-specific (e.g. \code{"tiktoken"}).}
 }
 \value{
 Integer vector of token counts: under the default tokenizer, an
-estimate built to err high (see above for the one kind of text where it
+estimate built to err high (Details names the one kind of text where it
 can fall short).
 }
 \description{
@@ -22,8 +22,8 @@ Vectorised over \code{text}. Always returns a non-negative integer vector of the
 same length; blank and \code{NA} entries count as 0.
 }
 \details{
-The default \code{"heuristic"} tokenizer is a deliberate \strong{over-estimate}, not an
-exact count: it classifies each word, sums the per-script contributions, and
+The default \code{"heuristic"} tokenizer over-estimates on purpose: it classifies
+each word, sums the per-script contributions, and
 adds a small per-message framing allowance. For numbers, tables, code and
 short lines it also counts the pieces a BPE tokenizer splits text into first
 (digit groups, punctuation runs, line breaks, indentation) and keeps the
@@ -33,8 +33,8 @@ request. Rare long words (technical and medical vocabulary) can still come in
 under the real count, by about a tenth for a table of medical terms; that is
 what the \code{safety_margin} of \code{\link[=hr_budget]{hr_budget()}} is for.
 
-For counts from OpenAI's own tokenizer install reticulate plus Python
-\code{tiktoken} and call \code{hr_set_tokenizer("tiktoken")}. Given \code{model}, it counts
+For counts from OpenAI's own tokenizer, install reticulate and the Python
+package \code{tiktoken}, and call \code{hr_set_tokenizer("tiktoken")}. Given \code{model}, it counts
 in that model's encoding. Without one, which is how the package's own budgets
 call it, it counts in both encodings current OpenAI models use (\code{cl100k_base}
 and \code{o200k_base}) and keeps the larger, so the count holds for any of them.

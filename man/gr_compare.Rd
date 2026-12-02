@@ -94,7 +94,7 @@ chunking, not five.
 Recipes that resolve to identical ingestion, identical segmentation \emph{and} an
 identical read spec are collapsed with a warning rather than billed twice. A
 shared reader signature alone is not enough: two \code{retrieve} recipes with
-different \code{top_k} share a signature and are genuinely different runs.
+different \code{top_k} share a signature and are different runs.
 
 Each row of \code{summary} says what its recipe cost, priced from the requests
 on the trace by the model each one used (see \code{\link[=hr_trace_cost]{hr_trace_cost()}}). A recipe is

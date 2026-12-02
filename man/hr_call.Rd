@@ -30,16 +30,16 @@ which is wrapped as one user message. \code{role} may be \code{"system"},
 \item{model}{Overrides the client default.}
 
 \item{max_output}{Maximum completion tokens. Clamped to the model's limit
-and to what the context window actually leaves after the prompt. A value
+and to what the context window leaves after the prompt. A value
 that is not a single number (\code{NA}, text) warns and uses the model's limit,
 as \code{NULL} does. For a reasoning model (see \code{\link[=hr_model_info]{hr_model_info()}}) the cap an
 API request carries also bounds the model's hidden reasoning, so a small
 cap is sent as at least 2048 tokens (within the model's limit and the
 context window); otherwise the reasoning can use all of it and the reply
-come back empty. The reply is then no longer held to the smaller cap by the
-API, and the extra tokens are billed if the model uses them.}
+come back empty. The API then no longer holds the reply to the smaller
+cap, and the provider bills the extra tokens if the model uses them.}
 
-\item{temperature}{Sampling temperature; dropped automatically for reasoning
+\item{temperature}{Sampling temperature. \code{hr_call()} drops it for reasoning
 models that reject it.}
 
 \item{schema}{Optional JSON Schema (as a list) requesting structured output.}
@@ -60,7 +60,7 @@ an \code{\link[=hr_mock_client]{hr_mock_client()}} or \code{\link[=hr_backend_cl
 \code{params$effort}. Must be named in full, since it follows \code{...}. It may
 also be an \code{\link[=hr_effort_escalate]{hr_effort_escalate()}} policy, which sends the call at its
 base effort, or raised when a trigger fired in the stage before this
-call's; the trace carries the policy's state, so give one.}
+call's; the trace carries the policy's state, so pass \code{trace} as well.}
 
 \item{draw_index}{Which draw of a sampled request this is: 0 (the default)
 for an ordinary call, or 1, 2, ... for repeated draws of the same request.
@@ -76,9 +76,9 @@ Must be named in full, since it follows \code{...}.}
 answer after rounds of reading, which may spend the calls and dollars a
 governor holds back with \code{reserve_calls} and \code{reserve_usd} (see
 \code{\link[=hr_governor]{hr_governor()}}). \code{FALSE} (the default) for any other request, which is
-refused once it would reach into them. It changes nothing else: not the
-request, the trace, or a cache or replay key. Must be named in full,
-since it follows \code{...}.}
+refused once it would reach into them. The request, the trace and the
+cache and replay keys stay as they are. Must be named in full, since it
+follows \code{...}.}
 }
 \value{
 A \link{gr_result}. \strong{Never} \code{NULL}; \verb{$text} is always a single string,
@@ -95,11 +95,11 @@ reply is not written to an \code{\link[=hr_cache]{hr_cache()}}.
 said about its reply (\code{NA} where it said nothing; \verb{$model} stays the model
 asked for), and \verb{$attempts} is how many requests were sent for it,
 retries included, 0 for a reply from a cache or a recording.
-A request that would pass one of the run's limits (see \code{\link[=hr_governor]{hr_governor()}})
-is not sent: it comes back with \code{ok = FALSE}, \verb{$refused = TRUE}, an
-\verb{$error} naming the limit and the condition in \verb{$refusal}, after a
-condition of class \code{hr_budget_refused} is signalled. It is not recorded
-as a step of the trace.
+\code{hr_call()} does not send a request that would pass one of the run's
+limits (see \code{\link[=hr_governor]{hr_governor()}}). It signals a condition of class
+\code{hr_budget_refused} and returns \code{ok = FALSE}, \verb{$refused = TRUE}, an
+\verb{$error} naming the limit and the condition in \verb{$refusal}. The trace
+gets no step for it.
 
 A request the provider refuses because its prompt is longer than the
 model's context window (a 400 or 413 whose error body says so in one of
@@ -110,9 +110,9 @@ with the same error text and \verb{$error_class = "hr_context_overflow"}, and
 \code{context_window}, the window registered for the model, and the HTTP
 \code{status}. The trace step
 records the same in its \code{overflow} field, and a condition of class
-\code{hr_context_overflow} is signalled. A refusal that reaches \code{hr_call()} as
-an error raised through \code{\link[=hr_ellmer_client]{hr_ellmer_client()}} or \code{\link[=hr_backend_client]{hr_backend_client()}} is
-named the same way when its message carries httr2's "HTTP 400" or "HTTP
+\code{hr_context_overflow} is signalled. \code{hr_call()} names a refusal the same
+way when it arrives as an error from \code{\link[=hr_ellmer_client]{hr_ellmer_client()}} or
+\code{\link[=hr_backend_client]{hr_backend_client()}} whose message carries httr2's "HTTP 400" or "HTTP
 413" and one of those phrasings. A 400 with any other body is left as
 it was. \code{hr_options(on_overflow =)} can retry such a request once with a
 smaller prompt your own function makes; see \code{\link[=hr_options]{hr_options()}}. A replay

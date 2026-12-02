@@ -40,7 +40,7 @@ with the order.}
 judgement's outcome; \code{"unresolved"} marks an inconsistent item and
 \code{"failed"} an item with no swap check. With neither column, every \code{NA}
 in \code{judge} is taken as inconsistent.}
-\item{\code{config_hash}}{Optional. When given, every row must carry the
+\item{\code{config_hash}}{Optional. If given, every row must carry the
 configuration's hash: labels on another configuration's outputs are
 refused.}
 }
@@ -82,7 +82,7 @@ ceiling".}
 \item{registration}{Optional. The \code{\link[=hr_judge_registration]{hr_judge_registration()}} made before
 the labelling. Its \code{record_sha256} is stored in the record as
 \code{registration_sha256}, so \code{\link[=hr_judge_admit]{hr_judge_admit()}} can tell whether it is
-given the registration the record was made under. When \code{labels}
+given the registration the record was made under. If \code{labels}
 carries the import time of its scores, as \code{\link[=hr_scores_judge_labels]{hr_scores_judge_labels()}}
 gives it, the record keeps it too, as \code{labels_imported_utc}, so
 admission can tell whether the registration came first. Without
@@ -176,9 +176,8 @@ and \code{config$pass_levels} name the positive levels, and the print says
 the scale was collapsed. Agreement on the full ordinal scale is not
 measured.
 
-Whether the agreement is good enough for a given use is a decision to
-register before labelling with \code{\link[=hr_judge_registration]{hr_judge_registration()}}, for example
-lower bounds on sensitivity and specificity and a swap-inconsistency rate
+Register the agreement a given use needs before labelling, with
+\code{\link[=hr_judge_registration]{hr_judge_registration()}}: for example lower bounds on sensitivity and specificity and a swap-inconsistency rate
 of at most 10\%. This function measures; \code{\link[=hr_judge_admit]{hr_judge_admit()}} reads the
 record against the registration and says whether the judge is admitted.
 }
@@ -226,7 +225,7 @@ one binary scale. The two kappas still use different labels and items: the
 judge's \code{kappa} is against the \code{human} column over every labelled item,
 often a consensus or adjudicated label, and the human kappa is one rater
 against the other on the double-labelled items. Agreement with a cleaned
-consensus label tends to run higher than agreement between two people.
+consensus label is usually higher than agreement between two people.
 \itemize{
 \item When one fixed pair of raters scored every double-labelled item, the
 record gains \code{human_kappa}, Cohen's kappa between the two with a

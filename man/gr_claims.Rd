@@ -55,8 +55,9 @@ Omitted, only the conventional names are withheld. Pass the same \code{bib} to
 \item{effort}{Reasoning effort, or \code{NULL} (the default) to send none: one
 string, or a character vector named by stage, as \code{effort} in
 \code{\link[=gr_read_spec]{gr_read_spec()}}. The calls here are labelled \code{claims.draw} and
-\code{claims.reconcile}, so \code{c(claims = "high")} covers both. Drawing claims is
-judgement, the stage most worth a higher effort. The reasoning counts
+\code{claims.reconcile}, so \code{c(claims = "high")} covers both. Drawing claims
+takes judgement, so a higher effort is likelier to help here than at a
+stage that copies values out. The reasoning counts
 against the same reply limit, so a high effort can leave a batch's reply
 cut off, which is reported as such (\code{gr_claims_truncated}).}
 
@@ -119,23 +120,23 @@ prompt showed them (\code{unverified = "include"}).}
 }
 \description{
 Turns an extraction table into statements about the \emph{literature}, each naming
-the studies it rests on. It is the step that makes a write-up a synthesis
-rather than an ordered recitation, and the step that lets a section be written
-from an argument instead of from rows.
+the studies it rests on. With these claims, \code{\link[=gr_synthesise]{gr_synthesise()}} writes each
+section as an argument across studies and does not walk through the rows
+one at a time.
 }
-\section{What makes a claim checkable}{
+\section{Checks on each claim}{
 
 Every study number a claim names is verified against the table, exactly as a
 \verb{[study N]} marker in finished prose already is, and against the batch the
 claim was drawn from: a claim may only name studies its call was shown. A
-number that fails either is dropped and counted rather than trusted, a claim
+number that fails either is dropped and counted in \verb{$dropped}, a claim
 left with no supporting study is dropped entirely, and a \code{moderator} naming a
 column the model was not shown is cleared: it is an invented explanation for
-a real disagreement. So is a moderator that does not tell the two sides of a
+a real disagreement. The check also clears a moderator that does not tell the two sides of a
 contested claim apart by counting: a column the table does not report for
 the studies on one side, a value reported on both sides, or numbers whose
-ranges overlap. \verb{$dropped} records all of it, so a claims table that looks
-thin can be told apart from a literature that is.
+ranges overlap. \verb{$dropped} records each removal, so you can tell a claims
+table that verification thinned from a thin literature.
 
 The study numbers are the same ones \code{\link[=gr_synthesise]{gr_synthesise()}} cites, because both
 derive them from one function. A claim resting on study 3 and a sentence
@@ -145,20 +146,20 @@ citing \verb{[study 3]} point at the same row by construction.
 \section{Corpora too large for one prompt}{
 
 The studies are batched, and claims are then reconciled across batches in one
-further call that sees only the claim TEXTS. Without it a claim holding across
+further call that sees only the text of each claim. Without it a claim holding across
 the whole corpus comes back once per batch with disjoint support, which reads
 as several narrow claims instead of one broad one. The reconcile pass may only
-group claims that already exist: every claim it fails to place stays on its
-own rather than disappearing. When it cannot run (a call or cost limit, a
+group claims that already exist: a claim it does not place stays as a claim
+of its own. If it cannot run (a call or cost limit, a
 failed or cut-off reply, a reply that is not a list of groups, or more claims
 than fit one prompt), the claims are kept unmerged, with a warning, and
 \verb{$unmerged} is \code{TRUE}.
 
-What the reconcile pass cannot check is MEANING. A merged claim keeps one
+The reconcile pass cannot check meaning. A merged claim keeps one
 member's wording and the union of every member's studies, so if the model
 groups two claims that say different things, the studies behind one are
-listed as supporting the other's wording. Two such errors are refused by
-reading words: findings that point different ways, and claims naming
+listed as supporting the other's wording. \code{gr_claims()} refuses two such
+errors by reading words: findings that point different ways, and claims naming
 different populations (adults, children, adolescents, infants, older
 people, women, men, students), read from the claim and its scope, are kept
 apart whatever the reply grouped, with a warning (\code{gr_claims_kept_apart})
@@ -195,8 +196,8 @@ the sentence budget \code{\link[=gr_synthesise]{gr_synthesise()}} gives each cla
 is as small for a tally against the claim as for one in its favour (1 of
 9 gives 0.039, below 5 of 5 at 0.0625), so a claim that more of its
 studies contradict than support ranks after every other claim, the least
-contradicted of those first. The number of studies voting was the rank
-before, which put a contested 3-to-3 claim above an agreed 5-of-5 one.
+contradicted of those first. Ranking by the number of studies would put a
+contested 3-to-3 claim above an agreed 5-of-5 one.
 A sign test is weak: with 5 studies or fewer no split, however even or
 uneven, can reach p < 0.05, and \code{print()} warns of low power. Read such a
 tally as a count of directions, not as evidence of an effect or of none.
@@ -209,14 +210,13 @@ test.
 \section{Moderators}{
 
 A moderator is kept only when it separates a claim's supporting studies
-from its contradicting ones (see "What makes a claim checkable"). Kept, it
+from its contradicting ones (see "Checks on each claim"). Kept, it
 is tested. \code{fisher_p} is Fisher's exact test, two-sided, of the 2 x 2
 table of side (supports, contradicts) against which side's values a study
 has; \code{min_p} is the smallest p a table with those margins can give. Since a
 kept moderator splits the studies perfectly, the two are equal: the test
 says how much a split that clean can show with that few studies. One study
-on each side gives p = 1, which is why a 1-vs-1 split is always
-"exploratory": it is a coincidence as often as an explanation. For the
+on each side gives p = 1, so a 1-vs-1 split is always "exploratory". For the
 moderators named in \code{moderators}, \code{holm_p} adjusts \code{fisher_p} for their
 number by Holm's method; an exploratory moderator has none, since the
 number of columns the model looked through is not known. The writing

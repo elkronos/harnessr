@@ -24,7 +24,7 @@ the module contract it was registered under with \code{\link[=hr_register]{hr_re
 for a module registered through its kind's own function.
 }
 \description{
-One table across the kinds of module: each registered extractor, cleaner,
+\code{hr_modules()} returns one table across the kinds of module: each registered extractor, cleaner,
 segmenter, reader, embedder, protocol and step, with its description, the
 call stems it declares, its version and the contract it was registered
 under. Ask for one kind to add the columns only that kind has, such

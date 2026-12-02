@@ -67,19 +67,19 @@ merge findings to place them by the read's \code{context_order} as well; see
 \code{\link[=gr_read_spec]{gr_read_spec()}} for which packers those are.
 }
 \details{
-Three settings make a cut say what it removed. \code{marker} replaces the text
-that marks a cut piece, and may hold \code{{tokens_dropped}} and
-\code{{units_dropped}} (see \code{\link[=hr_truncate]{hr_truncate()}}). \code{overflow = "stubs"} lists the
-pieces cut away entirely by name, with the titles the caller gives
+Three settings report in the request what a cut removed. \code{marker}
+replaces the text that marks a cut piece, and may hold
+\code{{tokens_dropped}} and \code{{units_dropped}} (see \code{\link[=hr_truncate]{hr_truncate()}}).
+\code{overflow = "stubs"} lists the pieces cut away entirely by name, with the titles the caller gives
 \code{\link[=hr_context_fit]{hr_context_fit()}}, in at most \code{stub_tokens} tokens, or as a count alone
-when that cannot hold one; fetching one by its name is left to the
-caller. \code{disclose_subset} adds one line when pieces
+when that cannot hold one; the caller fetches one by its name if it
+needs it. \code{disclose_subset} adds one line when pieces
 were cut away, such as "12 of 40 studies shown; do not state totals":
 \code{TRUE} writes "\code{{shown}} of \code{{total}} items shown; do not state totals.",
 and a string is used as the template. \code{\link[=hr_context_fit]{hr_context_fit()}} returns the
 list and the line as its \code{notice}, for the caller to place in the
-request. A policy that leaves these three at their defaults is the same
-object it was before they existed.
+request. A policy that leaves these three at their defaults has no
+\code{marker}, \code{overflow}, \code{stub_tokens} or \code{disclose_subset} field.
 
 A pinned piece is never cut by the policy. When the pinned pieces alone
 do not fit, \code{\link[=hr_context_fit]{hr_context_fit()}} says so (\code{fits = FALSE}) and leaves the

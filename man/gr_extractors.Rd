@@ -21,7 +21,7 @@ List registered extractors
 \examples{
 gr_extractors()
 
-# What this installation can read right now.
+# The formats this installation can read now.
 gr_extractors()[, c("name", "needs", "available")]
 }
 \seealso{

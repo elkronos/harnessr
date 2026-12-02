@@ -30,7 +30,7 @@ that have no page number, in a document whose other blocks have one, as
 chunks of their own with page \code{NA}, and warns.
 }
 \description{
-Segmentation is deliberately separate from ingestion: one extraction can feed
+Segmentation is separate from ingestion: one extraction can feed
 many different segmentations, so comparing chunking strategies costs one file
 read, not one per strategy.
 }

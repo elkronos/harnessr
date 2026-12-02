@@ -17,7 +17,7 @@ hr_effort_event(trace, event, ...)
 \code{TRUE} when the event was recorded, invisibly.
 }
 \description{
-Records an event a caller detects, such as a quotation that failed
+\code{hr_effort_event()} records an event a caller detects, such as a quotation that failed
 verification (\code{"verify_failed"}), a decision left \code{"unclear"} or members
 that disagree (\code{"disagreement"}), as an \code{"effort.event"} step of the
 trace. An \code{\link[=hr_effort_escalate]{hr_effort_escalate()}} policy reads it at the next stage

@@ -23,22 +23,23 @@ An object of class \code{gr_client}, with \verb{$calls()}, \verb{$embeds()} and
 }
 \description{
 \code{handler} receives \verb{(messages, params)} and returns either a string or a
-\code{gr_result}. Every call is recorded in \verb{$calls()}, so tests can assert on the
-exact prompts a strategy produced, which is how you prove two reading
-strategies are actually different.
+\code{gr_result}. Every call is recorded in \verb{$calls()}, so a test can assert on
+the exact prompts a strategy produced and show that two reading strategies
+differ.
 }
 \details{
-Three things to know about the mock. It registers two model ids
+The mock registers two model ids
 (\code{"mock-model"}, \code{"mock-embed"}) in the session's model registry the first
 time it is called, so they appear in \code{\link[=hr_models]{hr_models()}} afterwards. Its default
 handler returns plain text, so readers that need JSON-schema output
 (\code{rerank}, \code{iterative}) take their documented degraded path unless your
-handler returns valid JSON for those prompts. And \code{\link[=hr_embed]{hr_embed()}} uses its
+handler returns valid JSON for those prompts. \code{\link[=hr_embed]{hr_embed()}} uses its
 \code{embed_handler} unless \code{hr_options(embedder =)} names a registered embedder
 (see the \code{embedder} argument of \code{\link[=hr_embed]{hr_embed()}}), reporting
 \code{embedding_source = "api"}, so an offline run gets semantic-shaped vectors
-rather than the lexical fallback. A mock embed handler that fails or returns
-the wrong number of rows is still caught and still degrades, like any other.
+rather than the lexical fallback. \code{\link[=hr_embed]{hr_embed()}} still catches a mock embed
+handler that fails or returns the wrong number of rows, and falls back as it
+does for any other.
 
 \code{mode} makes the mock misbehave the way a provider can, so you can test how
 your code copes offline. It changes chat replies only; embeddings are left

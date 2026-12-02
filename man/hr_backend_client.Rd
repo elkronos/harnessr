@@ -38,22 +38,20 @@ recorded as \code{NA}. Register the model with \code{\link[=hr_register_model]{h
 it. The context window you register is what sizes your chunks.}
 
 \item{id}{Stable identity for this backend, used by \code{\link[=hr_cache]{hr_cache()}} and by
-\code{\link[=gr_read_many]{gr_read_many()}}'s \code{store}. \strong{Read this before setting up a durable cache.}
+\code{\link[=gr_read_many]{gr_read_many()}}'s \code{store}.
 
 For \code{\link[=hr_client]{hr_client()}} a cache key can be built from the API shape, base URL and
 model, because those completely describe what will answer: two clients with
 the same three give the same answers today and next month, which is what
 makes a cache safe to keep on disk. A backend has none of that (every one
-of them is \code{api = "backend"}, \code{base_url = "backend://"}), and the thing
-that actually answers is an R closure, whose behaviour this package cannot
-inspect.
+of them is \code{api = "backend"}, \code{base_url = "backend://"}), and the answer
+comes from an R closure, whose behaviour this package cannot inspect.
 
-So the default is a fresh id per client object, which is \emph{safe}: two
-different handlers can never trade answers. It is also \emph{session-scoped}, so
-a cache or store will not be reused by a later session. Pass a stable \code{id}
-to get cross-session reuse. Pass one \strong{only} when the handler does
-answer the same way every time, because that is the assertion you are
-making. Hashing the closure would not do: two handlers can share a body and
+The default is therefore a fresh id per client object, which is safe: two
+different handlers can never trade answers. It is also session-scoped, so
+a later session will not reuse the cache or store. Pass a stable \code{id}
+to get cross-session reuse. Pass one only when the handler answers the
+same way every time: a stable \code{id} asserts that it does. Hashing the closure would not do: two handlers can share a body and
 differ in what they captured.}
 
 \item{max_retries, timeout}{Recorded on the client for completeness. Retrying
@@ -69,14 +67,14 @@ Wraps an arbitrary R function as a client. \code{handler} receives
 \verb{(messages, params)} and returns a string or a \link{gr_result}; everything else
 the package does (context budgeting, cost and call caps, provenance, the
 run trace, \code{\link[=hr_cache]{hr_cache()}}, \code{\link[=hr_replay_client]{hr_replay_client()}}, \code{\link[=gr_compare]{gr_compare()}}) works
-exactly as it does for the built-in HTTP client.
+as it does for the built-in HTTP client.
 }
 \details{
 Use it to reach a provider this package does not speak to, a company proxy, a
 local model, or another R package's client. \code{\link[=hr_ellmer_client]{hr_ellmer_client()}} is this
 function with an \code{ellmer} chat object plugged in.
 }
-\section{Failure is data, not an exception}{
+\section{Failures come back as results}{
 
 A handler that raises is caught and reported as a failed \link{gr_result}, the
 same as an HTTP error, so one bad chunk does not abort a run. A handler that
@@ -99,7 +97,7 @@ cl <- hr_backend_client(function(messages, params) {
 
 hr_call(cl, "What was revenue?", max_output = 128L)$text
 
-# It composes with everything else: caching, tracing, cost accounting.
+# Tracing and cost accounting work on it as on any client.
 tr <- hr_trace()
 invisible(hr_call(cl, "again", trace = tr))
 hr_trace_summary(tr)[c("calls", "tokens_in", "tokens_out")]

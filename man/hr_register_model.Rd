@@ -30,8 +30,8 @@ it out to keep the current entry's.}
 estimates and the \code{max_cost_usd} limit. Give both or neither for a chat
 model: one without the other is an error, since a cost with half its
 price missing cannot be estimated. An embedding model needs only
-\code{input_usd}. When you change an existing entry, a price you leave out
-keeps its current value.}
+\code{input_usd}. A price you leave out keeps its current value if you change
+an existing entry.}
 
 \item{reasoning}{Whether this is a reasoning model (affects prompt shape).}
 
@@ -63,9 +63,9 @@ out to change the model's current entry, built in or registered: the new
 entry keeps every value you leave out. That is how you price a built-in
 model without restating its limits.
 
-The entry's \code{as_of}, shown by \code{\link[=hr_models]{hr_models()}}, is the current month. When you
-change an entry that has prices without giving new ones, it keeps the
-month of those prices. When you give only some of its prices, such as
+The entry's \code{as_of}, shown by \code{\link[=hr_models]{hr_models()}}, is the current month. An entry
+you change without giving new prices keeps the month of its old ones. If
+you give only some of its prices, such as
 \code{cached_input_usd} alone, the prices you leave out are as old as before, so
 the entry keeps their month too. An alias such as \code{"chatgpt-4o-latest"}
 takes its entry from its target: set the prices on the target. Once prices are older than

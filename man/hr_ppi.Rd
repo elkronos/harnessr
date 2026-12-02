@@ -25,7 +25,7 @@ labelling, in (0, 1].}
 
 \item{conf}{Confidence level.}
 
-\item{tune}{Whether to tune lambda (PPI++). \code{FALSE} fixes it at 1.}
+\item{tune}{\code{TRUE} to tune lambda (PPI++). \code{FALSE} fixes it at 1.}
 }
 \value{
 A one-row data frame: \code{estimate}, \code{se}, \code{lower}, \code{upper}, \code{n}
@@ -59,7 +59,7 @@ clipped to \verb{[0, 1]}. lambda = 0 is the mean of the labelled units alone and
 lambda = 1 the untuned estimator, so tuning never does worse than either
 in large samples: poor predictions get little weight.
 
-When \code{pi} is given and varies, the labelled units were drawn with unequal
+If \code{pi} is given and varies, the labelled units were drawn with unequal
 probabilities from the whole set (U and L together, N + n units), and the
 rectifier is inverse-probability weighted as in design-based supervised
 learning (Egami et al. 2023). Each unit gets the pseudo-outcome

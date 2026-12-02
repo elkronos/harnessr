@@ -50,9 +50,10 @@ received no cluster.}
 It has a \code{print()} method.
 }
 \description{
-Puts every item of a cluster (a document, usually) in the same split, so
-that no document has items on both sides of a tuning and a scoring split.
-The assignment is worked out from the seed and the cluster ids alone: the
+\code{hr_assign_splits()} puts every item of a cluster (usually a document) in
+the same split, so that no document has items on both sides of a tuning
+and a scoring split. It works out the assignment from the seed and the
+cluster ids alone: the
 order of the rows, the session's random state and the other clusters in
 the set do not change it (with \code{method = "stable"}).
 }
@@ -64,7 +65,7 @@ the set do not change it (with \code{method = "stable"}).
 \item \code{calibration} is for calibrating signals and choosing gate thresholds
 (\code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}, \code{\link[=hr_gate_threshold]{hr_gate_threshold()}}), kept apart from both
 tuning and testing.
-\item \code{test} is what reported comparisons are scored on.
+\item \code{test} holds the items that reported comparisons are scored on.
 \item \code{final} is an optional held-back set, run once per release.
 }
 
@@ -91,8 +92,8 @@ can be some way off, and \code{counts} shows how far.
 its share of the clusters, rounded by largest remainders (Hamilton's
 method), in the order \code{props} is given. The number of clusters per split
 is then as close to \code{props} as whole clusters allow, but a cluster added
-later can shift others across a boundary, so the assignment should be
-drawn once and stored.
+later can shift others across a boundary, so draw the assignment once
+and store it.
 }
 
 Shares are shares of clusters. Item counts follow from cluster sizes and

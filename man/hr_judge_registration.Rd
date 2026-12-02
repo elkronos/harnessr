@@ -46,7 +46,7 @@ fall below the human kappa, in [0, 1].}
 \code{hr_judge_registration}. For \code{hr_judge_registration_read()}, a path to a
 registration file, or its JSON as one string.}
 
-\item{path}{Where to write the file.}
+\item{path}{The file to write.}
 
 \item{pretty}{For \code{as_json()}, \code{TRUE} to indent the text; \code{FALSE} gives
 the canonical text the file holds, without its final newline.}

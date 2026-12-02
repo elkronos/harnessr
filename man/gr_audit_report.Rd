@@ -29,27 +29,27 @@ gr_audit_report(
 when the other objects carry its pieces: the criteria as \emph{written} are what
 a reader checks the decisions against. The report compares it with what
 each stage recorded using (the screening's question and criteria, the
-extraction's schema, the write-up's question and outline). Where they
-differ, as they do for a protocol edited after the run, it says so at the
-top of the protocol section and shows what each stage actually used,
-rather than presenting the edited criteria as the ones fixed in advance.
-Where no stage recorded anything to compare it with, it says that too.}
+extraction's schema, the write-up's question and outline). If they
+differ, as they do for a protocol edited after the run, the report says so at the
+top of the protocol section and shows what each stage used, so edited
+criteria do not appear as the ones fixed in advance.
+If no stage recorded anything to compare it with, the report says that too.}
 
 \item{title}{A heading for the report.}
 
 \item{claims}{A \code{\link[=gr_claims]{gr_claims()}} result, or \code{NULL} to take the one the synthesis
-carries. It adds the link the rest of the report cannot make: the claim a
-sentence is making, back to the studies meant to support it.}
+carries. It links the claim each sentence makes back to the studies meant
+to support it. No other section of the report makes that link.}
 
 \item{records}{A \code{\link[=gr_records]{gr_records()}}. Adds the search itself to the report
 (which sources, with what query, on what date) and starts the flow counts
-at identification. Without one the report says so, because a missing search
-is a defect in the review rather than in the report.}
+at identification. Without one the report states that no search was
+recorded, because a review has to report its search.}
 
 \item{calibration}{A \code{\link[=gr_calibrate]{gr_calibrate()}} result, to add a section saying how good
 the screening is: sensitivity, specificity, kappa, and how many eligible
-studies the screener threw away. Without it the report says what the run did
-and nothing about whether it did it well.}
+studies the screener threw away. Without it the report describes the run
+but not how well the screener performed.}
 
 \item{answer}{A \link{gr_answer} from \code{\link[=answer_document]{answer_document()}}, or a \code{gr_corpus} from
 \code{\link[=gr_read_many]{gr_read_many()}}. Adds the question, the answer, whether it is complete,
@@ -62,8 +62,8 @@ default only in an interactive session.}
 
 \item{recall}{A \code{\link[=gr_search_recall]{gr_search_recall()}} result, to add how many of a set of
 papers already known to be relevant the search found, as relative
-recall with its interval, and which seeds it missed. Last, so every
-existing call keeps its meaning.}
+recall with its interval, and which seeds it missed. It is the last
+argument, so calls that pass arguments by position keep working.}
 }
 \value{
 \code{path}, invisibly.
@@ -72,45 +72,46 @@ existing call keeps its meaning.}
 One self-contained HTML file holding everything a reader needs to check the
 work without running it: the protocol that was fixed in advance, what happened
 to every document, every extracted value with the sentence and page it came
-from, whether that sentence is really there, what was written and which rows
+from, whether that sentence is in the document, what was written and which rows
 each claim rests on, and what the run cost.
 }
 \details{
-Pass whichever stages you ran. Nothing is required, and anything omitted is
-simply absent from the report.
+Pass the stages you ran. Every argument is optional, and the report leaves
+out what you omit.
 }
-\section{What the report is for}{
+\section{Readers of the report}{
 
-Not for the person who ran it, who can index into \verb{$evidence}. For the
-reviewer, co-author or regulator who did not, and whose question is "how do
-you know?" The chain it lays out is: a claim cites a study, the study is a row,
+The report is for a reviewer, co-author or regulator who did not run the
+work and asks how you know each value. You ran it, so you can index into
+\verb{$evidence} yourself. The report lays out this chain: a claim cites a study,
+the study is a row,
 the row's values each cite a sentence, and each sentence was checked against
 the page it was attributed to.
 }
 
-\section{What it does not tell you}{
+\section{Limits of verification}{
 
-Verification means a quoted sentence really occurs in the chunk it was
-credited to. It does not mean the sentence supports the value extracted from
-it, and it does not mean the value is right. A verified quote and a wrong
-reading of it look identical here; what the check rules out is the quote
-having been invented. The report says so, in the report, because a column a
-reader over-reads is worse than no column.
+Verification means a quoted sentence occurs in the chunk it was credited
+to. It does not show that the sentence supports the value extracted from
+it, or that the value is right. A verified quote and a wrong reading of it
+look identical here; the check rules out only an invented quote. The report
+states this limit beside the column, so a reader does not take "verified"
+to mean "correct".
 
 A page is given to a span found on one page of the document. A span found on
 several pages, or not found at all, keeps the page of the chunk it was
 credited to, so an unverified quote shown with a page was not found on it.
 }
 
-\section{It does not flatter the run}{
+\section{Failures come first}{
 
-Unverified quotes, documents that could not be read, screening calls the model
-declined to make, fields nothing supported and citations pointing at rows that
-do not exist are all counted near the top. An audit that showed only what
-worked would look like diligence and be the opposite.
+The report counts unverified quotes, documents that could not be read,
+screening calls the model declined to make, fields nothing supported and
+citations pointing at rows that do not exist near the top, before the
+results.
 }
 
-\section{When each stage ran}{
+\section{Stage times and versions}{
 
 Under the title, the report gives the time it was written and the harnessr
 version that wrote it, and then, for each stage passed, when that stage
@@ -121,7 +122,7 @@ version differs from the report's is flagged. A stage saved without that
 record says "not recorded".
 }
 
-\section{What each check looks at}{
+\section{The checks behind "verified"}{
 
 "What this report does not establish" says what each check behind a
 "verified" or a count of failures looks at: the quote check (the quoted
@@ -134,7 +135,7 @@ value or a sentence is right.
 
 \section{Files and their records}{
 
-When the screening, the extraction or a \code{gr_corpus} was read from a
+If the screening, the extraction or a \code{gr_corpus} was read from a
 \code{\link[=gr_records]{gr_records()}}, a section says how many files name their record's title
 or DOI in their opening text and lists those that do not (the \code{identity}
 column of \code{\link[=gr_read_many]{gr_read_many()}}).
@@ -151,8 +152,9 @@ document order, each with its page, section and chunk number:
 the chunk it came from. One that is not in that chunk is listed under it
 and flagged.
 \item A chunk a reader sent whole (\code{stuff}, \code{retrieve}, \code{rerank}) is shown
-with the numbers from the answer highlighted where they occur. That shows
-where to look, not that the chunk supports the answer. A chunk the answer
+with the numbers from the answer highlighted where they occur. The
+highlights show where to look; they do not show that the chunk supports
+the answer. A chunk the answer
 cites as \verb{[chunk n]} is marked as cited.
 \item \code{map_reduce} answers each chunk and then combines the answers. Its
 answer from each chunk is shown as such: the model's words, not the
@@ -163,14 +165,14 @@ A passage over 6,000 characters, such as a whole document sent in one
 request, is cut to the text around what is highlighted, with each cut shown
 as "[...]".
 Last comes one row per request, from \code{as.data.frame()} on the answer's
-trace (see \code{\link[=hr_trace]{hr_trace()}}), without the prompts and replies. Where the answer
+trace (see \code{\link[=hr_trace]{hr_trace()}}), without the prompts and replies. If the answer
 records which steps of a trace shared with other runs are its own, the
-requests, the rows and the cost are those steps only.
+report limits the requests, the rows and the cost to those steps.
 
 A \code{gr_corpus} gives one row per document, then each document's answer and
 passages. Answers are there only if the run kept them (\code{keep_answers}).
 
-"Not partial" is said only when the reader did not mark the answer partial
+The report says "not partial" only when the reader did not mark the answer partial
 and no request on its trace failed. A failed request is flagged even when
 the reader did not count it; a trace shared with other runs flags their
 failures too, because an error cannot always be put in one run. An answer
@@ -191,16 +193,16 @@ answer's document. It does not change what the objects themselves hold.
 \section{Claims and the write-up}{
 
 The claims table has a \code{section} column only when the synthesis recorded
-which section each claim was given to. When a revision pass
+which section each claim was given to. If a revision pass
 (\code{coherence}) was kept, "What was written" shows the published text and the
 studies each of its headings cites, then the sections as first drafted,
 with their checks, under "Draft before revision", and the passes that ran,
-with the words of prose each was given and gave back. When the outline was
+with the words of prose each was given and gave back. If the outline was
 one of several \code{\link[=gr_outline]{gr_outline()}} compared and chosen with \code{\link[=gr_outline_pick]{gr_outline_pick()}},
 "What was written" says which one, and how far its grouping of the claims
 lies from the first proposal's.
 The cost table includes the calls \code{\link[=gr_claims]{gr_claims()}} made and, when the
-write-up's outline came from it, those \code{\link[=gr_outline]{gr_outline()}} made. When any request was sent
+write-up's outline came from it, those \code{\link[=gr_outline]{gr_outline()}} made. If any request was sent
 with a reasoning effort (\code{effort} in \code{\link[=gr_read_spec]{gr_read_spec()}}), the cost table says
 which efforts each stage's requests carried, and the table of requests has
 an \code{effort} column.

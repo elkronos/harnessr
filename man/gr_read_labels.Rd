@@ -84,9 +84,9 @@ beside a pairwise judge's verdicts and validated with
 \code{hr_judge_validate(positive = "A")}, where a tie counts as negative. A calibration sheet written
 with \code{blind = FALSE} gives a graded set \code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}} takes,
 with or without \code{items}: without them, the sheet's \code{model_score} column
-is read back as the number \code{score}. A blind one gives reference answers,
-and the model's answers must be scored against them to make the \code{correct}
-column it needs.
+is read back as the number \code{score}. A blind one gives reference answers;
+score the model's answers against them to make the \code{correct} column it
+needs.
 }
 \section{What is checked}{
 

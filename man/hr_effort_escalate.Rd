@@ -48,7 +48,7 @@ merge level (\code{.level2}), a summary level (\code{.L2}) and a judge's order
 \code{reduce.level1} belongs to \code{reduce}.
 }
 \details{
-The triggers the core sees for itself are \code{"truncated"} (a \code{"truncate"}
+harnessr detects three triggers itself: \code{"truncated"} (a \code{"truncate"}
 step of the trace, or a reply cut off at its output cap; a cut made while
 a stage packs its requests belongs to that stage, including one made
 before its first request),
@@ -65,10 +65,10 @@ Other triggers (\code{"verify_failed"}, \code{"unclear"}, \code{"disagreement"},
 name of your own) fire when the caller reports them with
 \code{\link[=hr_effort_event]{hr_effort_event()}}.
 
-The state lives on the run's trace, so a call without a trace is sent at
-\code{base}. Each raise writes an \code{"effort.escalate"} step naming the triggers,
+The policy keeps its state on the run's trace, so a call without a trace
+goes out at \code{base}. Each raise writes an \code{"effort.escalate"} step naming the triggers,
 the stage they fired in and the stage raised; when the raised stage ends,
-an \code{"effort.resolve"} step says whether it fired the same triggers again.
+an \code{"effort.resolve"} step records whether it fired the same triggers again.
 \code{\link[=hr_effort_log]{hr_effort_log()}} returns both as a table.
 }
 \examples{

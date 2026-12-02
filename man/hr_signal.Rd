@@ -57,8 +57,8 @@ signals of those runs.
 \description{
 \code{hr_signal()} writes a value the package produced about its own work into
 a run's trace, and \code{hr_signals()} reads every recorded signal back as one
-table. Recording is all that happens: no signal changes what a reader does
-unless a calibration record and a passing threshold allow it (see
+table. Neither function changes what a reader does: a signal acts only
+when a calibration record and a passing threshold allow it (see
 \code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}, \code{\link[=hr_gate_threshold]{hr_gate_threshold()}} and \code{\link[=hr_apply_signal]{hr_apply_signal()}}).
 }
 \details{
@@ -67,7 +67,7 @@ value, item and references in its \code{detail}. A local step is not a request,
 so it is not a row of \code{as.data.frame(trace)}, is not counted in
 \code{trace$calls}, and changes no request or cache key.
 
-Three signals are recorded by the readers:
+The readers record three signals:
 \describe{
 \item{\code{gr.iterative.can_answer}}{One per step of the \code{iterative} reader
 whose reply parsed: \code{TRUE} when the step said it could answer.
@@ -76,7 +76,7 @@ whose reply parsed: \code{TRUE} when the step said it could answer.
 reader's plan: \code{TRUE} for a section the plan marked skip.
 \code{refs$section} is the section number and \code{refs$treatment} what the
 plan said.}
-\item{\code{gr.ensemble.adjudicate}}{How the \code{ensemble} reader settled its
+\item{\code{gr.ensemble.adjudicate}}{The way the \code{ensemble} reader settled its
 members: \code{"model"} when the adjudication request answered,
 \code{"concatenated"} when it failed and the findings were joined, or
 \code{"single member"} when only one member answered.}

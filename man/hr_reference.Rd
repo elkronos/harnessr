@@ -44,8 +44,8 @@ item ids. The same holds for \code{cluster}, \code{split}, \code{inclusion_prob}
 all. Taken as text.}
 
 \item{split}{The split of each item, one per item, or one value for all:
-\code{"dev"}, \code{"exploratory"}, \code{"calibration"}, \code{"test"} or \code{"final"}. When
-\code{split} is not given, every item goes in \code{"dev"}.}
+\code{"dev"}, \code{"exploratory"}, \code{"calibration"}, \code{"test"} or \code{"final"}. Without
+\code{split}, every item goes in \code{"dev"}.}
 
 \item{inclusion_prob}{The probability each item was drawn into the
 reference, in (0, 1]: one per item or one for all.}

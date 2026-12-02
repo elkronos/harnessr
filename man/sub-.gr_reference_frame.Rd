@@ -15,9 +15,9 @@
 A plain data frame.
 }
 \description{
-\code{[} on an object whose class extends \code{data.frame} keeps the CLASS and drops
-every other attribute, so \code{ref[, cols]} came back still claiming to be a
-\code{gr_reference_frame} while \code{of}, \code{frame_n}, \code{screened_n} and \code{seed} were gone,
-and gr_calibrate() then computed the corpus-wide metric set from a stratified
-sample. The same trap, and the same fix, as \verb{[.gr_gaps}.
+The default \code{[} on a data frame subclass keeps the class and drops every
+other attribute, so a subset would claim to be a \code{gr_reference_frame}
+without its \code{of}, \code{frame_n}, \code{screened_n} and \code{seed}. This method returns a
+plain data frame, so \code{\link[=gr_calibrate]{gr_calibrate()}} cannot mistake a subset for a full
+reference frame.
 }

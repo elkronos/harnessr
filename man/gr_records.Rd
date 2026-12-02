@@ -23,8 +23,8 @@ file that is not UTF-8 is read as Windows-1252, with a warning naming it.}
 match records against. Optional: a record set is useful before anything has
 been downloaded.}
 
-\item{search}{A \code{\link[=gr_search]{gr_search()}} describing how the export was produced. Not
-required, and the reason to supply it is that a review has to report it.}
+\item{search}{A \code{\link[=gr_search]{gr_search()}} describing how the export was produced.
+Optional; supply it because a review has to report the search.}
 
 \item{dedupe}{\code{"doi"} matches on DOI alone; \code{"doi+title"} (the default) falls
 back to normalised title and year when a DOI cannot settle it, which is
@@ -68,21 +68,21 @@ come from: how many records were identified, how many duplicates went, how
 many reports were sought and how many were never obtained.
 }
 \details{
-Nothing here calls a model. Which paper a record is, and whether two records
-are one paper, are questions a DOI answers exactly.
+Nothing here calls a model. A DOI says exactly which paper a record is, and
+whether two records are one paper.
 }
-\section{Why start here rather than at a folder}{
+\section{Starting from an export}{
 
 A folder of PDFs cannot say which databases were searched, with what query,
 on what date, or how many records came back (PRISMA items 6, 7 and 16), and
-no care further down substitutes for them. It also cannot say what is
+no later stage can recover them. It also cannot say what is
 \emph{missing}: a record with no PDF is "report not retrieved", which is a finding
-about the review, and a folder represents it as nothing at all.
+about the review, and a folder leaves it out.
 
-It fixes something quieter too. \code{\link[=gr_synthesise]{gr_synthesise()}} cites by author and year,
-and without an export those come from asking a model to read a title page.
-That is the one part of a citation that must be exactly right, resting on the
-loosest guarantee in the pipeline. From an export they are data.
+An export also supplies citations. \code{\link[=gr_synthesise]{gr_synthesise()}} cites by author and
+year, and without an export those come from a model reading a title page.
+Author and year must be exact, and a model's reading is the loosest
+guarantee in the pipeline. An export supplies them as recorded data.
 }
 
 \examples{

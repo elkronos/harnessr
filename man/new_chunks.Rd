@@ -49,7 +49,7 @@ recycled to match), so your segmenter behaves like the built-ins wherever
 the rest of the package touches it.
 }
 \details{
-The token cap is NOT enforced here. \code{\link[=gr_segment]{gr_segment()}} checks it after your
+\code{new_chunks()} does not enforce the token cap. \code{\link[=gr_segment]{gr_segment()}} checks it after your
 function returns and re-splits anything oversized, so a segmenter that
 ignores \code{spec$max_tokens} produces a warning and correct chunks rather than
 an HTTP 400.

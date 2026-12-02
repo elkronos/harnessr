@@ -60,8 +60,8 @@ benchmark has no trace.}
 JSON text in the same way, in order.}
 }
 A trace is kept as text so that it reads back exactly as \code{\link[=hr_trace_read]{hr_trace_read()}}
-reads the file \code{\link[=hr_trace_save]{hr_trace_save()}} writes, with its fields in their order;
-another program parses the string as a second JSON document. The traces
+reads the file \code{\link[=hr_trace_save]{hr_trace_save()}} writes, with its fields in their order.
+Another program parses the string as a second JSON document. The traces
 are read back with the reader behind \code{\link[=hr_trace_read]{hr_trace_read()}}, so they are
 records of class \code{c("hr_trace_saved", "gr_trace")}: nothing more
 can be recorded on them, their \code{source} is the file's name (or

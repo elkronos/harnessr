@@ -28,7 +28,7 @@ baseline from a pilot on the dev split.}
 \item{confirmatory}{\code{TRUE} for a confirmatory contrast, in the Holm family
 and held to the MDD; \code{FALSE} for an exploratory one.}
 
-\item{cost_test}{Whether the verdict also needs \code{new} to be cheaper than
+\item{cost_test}{\code{TRUE} if the verdict also needs \code{new} to be cheaper than
 \code{reference}.}
 
 \item{plan}{The \code{\link[=hr_reference]{hr_reference()}} the benchmark will score, before it is

@@ -101,8 +101,8 @@ step's detail as JSON text). Missing values are NA.
 \code{tokens_cached} (integer), \code{usd} (double), \code{usd_provenance}, \code{seconds}
 (double), \code{ledger_id}, \code{self_judged}, \code{reportable}, \code{priced} and \code{certain}
 (logical) and \code{as_of} (character). The settings columns (\verb{param.*}) stay
-with each benchmark; read it with \code{\link[=hr_store_bench]{hr_store_bench()}}. These are rows, not
-accuracy: to estimate accuracy, rebuild one benchmark and pass it to
+with each benchmark; read it with \code{\link[=hr_store_bench]{hr_store_bench()}}. To estimate
+accuracy from these rows, rebuild one benchmark and pass it to
 \code{\link[=hr_report]{hr_report()}}.
 }
 

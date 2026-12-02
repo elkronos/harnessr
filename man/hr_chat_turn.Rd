@@ -33,8 +33,7 @@ exchange.
 }
 \details{
 The conversation is an environment, so \code{hr_chat_turn()} updates \code{conv}
-in place, as \code{\link[=hr_say]{hr_say()}} does. You keep using the same object; the
-function does not return a new one.
+in place, as \code{\link[=hr_say]{hr_say()}} does. You keep using the same object.
 
 One turn sends one request. The request goes through \code{\link[=hr_say]{hr_say()}}, under
 the conversation's model, trace, label and governor. A conversation that

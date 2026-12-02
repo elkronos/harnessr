@@ -32,15 +32,14 @@ gr_segment_spec(
 \item{method}{Segmenter name; see \code{gr_segmenters()}.}
 
 \item{max_tokens}{Hard cap on chunk size, in tokens. Always enforced: a
-segmenter cannot emit an oversized chunk, which the old \code{chunk_text_semantic()}
-routinely did. An oversized chunk is re-split, down to single characters
+segmenter cannot emit an oversized chunk. An oversized chunk is re-split, down to single characters
 if it has to be; if the active tokenizer counts even one character as more
 than the cap, \code{\link[=gr_segment]{gr_segment()}} stops with an error of class
 \code{"gr_cap_unenforceable"} rather than pass the chunk on.}
 
 \item{overlap_tokens}{Tokens of trailing context copied into the start of the
-next chunk. Overlap is what stops an answer straddling a boundary from being
-lost by both chunks. Honoured by every segmenter except \code{page} (a page is
+next chunk. Overlap keeps an answer that straddles a boundary from being
+lost to both chunks. Honoured by every segmenter except \code{page} (a page is
 the unit) and \code{proposition} (propositions are already self-contained).
 It is cut at sentences, then words; text written without spaces (Chinese,
 Japanese, Thai) is cut by characters. A chunk's page, section and block
@@ -173,8 +172,8 @@ Describe a segmentation configuration
 }
 \section{Out-of-range values}{
 
-Arguments are clamped into a usable range and the change is warned about,
-never applied silently: \code{max_tokens} [32, 1e6], \code{overlap_tokens}
+\code{gr_segment_spec()} clamps arguments into a usable range and warns about
+every change: \code{max_tokens} [32, 1e6], \code{overlap_tokens}
 [0, max_tokens - 1], \code{min_tokens} [0, max_tokens], \code{semantic_window}
 [1, 10], \code{semantic_percentile} [50, 99.5], \code{proposition_batch_tokens}
 [200, 4000].
@@ -214,7 +213,7 @@ store and cache keys it had before they existed.
 \examples{
 gr_segment_spec("semantic", max_tokens = 800, overlap_tokens = 80)$overlap_tokens
 
-# An impossible setting is corrected loudly.
+# An impossible setting is clamped, with a warning.
 suppressWarnings(gr_segment_spec("paragraph", max_tokens = 100,
                                  overlap_tokens = 500)$overlap_tokens)
 }

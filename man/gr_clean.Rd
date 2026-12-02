@@ -9,12 +9,11 @@ gr_clean(text, steps = NULL, opts = list())
 \arguments{
 \item{text}{Character vector of block texts.}
 
-\item{steps}{Character vector of cleaner \strong{names} (see \code{\link[=gr_cleaners]{gr_cleaners()}}), or
+\item{steps}{Character vector of cleaner names (see \code{\link[=gr_cleaners]{gr_cleaners()}}), or
 \code{NULL} for the \code{default_on} set. Unlike \code{\link[=gr_ingest_spec]{gr_ingest_spec()}}'s \code{clean}
-argument this does \strong{not} accept preset names. Steps are reordered so every
-\code{"early"} cleaner runs before every \code{"late"} one, regardless of the order
-given. This is what stops digit removal from running before the page and
-figure filters that need digits to match.}
+argument this does not accept preset names. \code{gr_clean()} reorders the
+steps so every \code{"early"} cleaner runs before every \code{"late"} one. The reordering keeps digit removal from running before the page
+and figure filters that need digits to match.}
 
 \item{opts}{Named list passed to every step. Each step also finds in it
 \code{.blocks}, all the blocks as they stand before that step, for a step that
@@ -33,14 +32,13 @@ The cleaned character vector, with a \code{"gr_clean_log"} attribute
 recording characters removed per step.
 }
 \description{
-Exposed separately from \code{\link[=gr_ingest]{gr_ingest()}} so you can see exactly what a cleaning
-configuration does to your own text before committing a run to it. Cleaning
-is destructive and irreversible from the model's point of view: whatever is
-removed here, no reading strategy can recover.
+Call it apart from \code{\link[=gr_ingest]{gr_ingest()}} to see what a cleaning configuration does
+to your own text before you commit a run to it. No reading strategy can
+recover text that cleaning removed.
 }
 \examples{
-# Listed late-then-early, but page_numbers still runs FIRST; otherwise
-# remove_numbers eats the "1" and "Page" survives as body text.
+# Listed late-then-early, but page_numbers still runs first; otherwise
+# remove_numbers would remove the "1" and leave "Page" as body text.
 out <- gr_clean(c("Page 1", "Revenue rose to 45.2 million in 2024."),
                 steps = c("remove_numbers", "page_numbers"))
 out[]

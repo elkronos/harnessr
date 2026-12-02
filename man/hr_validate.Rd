@@ -17,8 +17,8 @@ A named list with one resolved value per parameter, in schema
 order. A parameter that resolves to \code{NULL} is kept as a \code{NULL} element.
 }
 \description{
-Applies each parameter's rule (see \code{\link[=hr_param]{hr_param()}}) to the value given for it,
-or to its default when none is given, in schema order.
+\code{hr_validate()} applies each parameter's rule (see \code{\link[=hr_param]{hr_param()}}) to the
+value given for it, or to its default when none is given, in schema order.
 }
 \examples{
 s <- hr_schema(hr_param("order", "enum", choices = c("relevance", "document")))

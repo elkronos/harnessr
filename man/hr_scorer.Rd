@@ -28,9 +28,9 @@ calls once per run of an arm on an item. \code{item} is the item's payload,
 \describe{
 \item{\code{correct}}{\code{TRUE}, \code{FALSE}, or \code{NA} when the item cannot be scored
 (it has no label).}
-\item{\code{outcome}}{What the scorer saw, as one string (for the exact
+\item{\code{outcome}}{The output as the scorer saw it, as one string (for the exact
 scorer, the answer as compared), or \code{NA}.}
-\item{\code{failure_kind}}{Why a wrong output was wrong: \code{"parse_failure"},
+\item{\code{failure_kind}}{The reason a wrong output was wrong: \code{"parse_failure"},
 \code{"refusal"}, \code{"not_in_document"}, \code{"wrong"}, \code{"budget_stop"} or
 \code{"error"}. \code{NA} when the output was correct.}
 }

@@ -42,14 +42,13 @@ either meets or does not.}
 
 \item{screen_tokens}{Cap what the model is shown, in tokens, counted from the
 start of the document. Leaving it unset shows as much as the model's context
-allows. Setting it to a few hundred is title-and-abstract screening, done
-deliberately: cheaper, and closer to what a human screener sees at this
-stage. The opening is whole chunks while they fit; when the first chunk is
+allows. Setting it to a few hundred gives title-and-abstract screening:
+cheaper, and closer to what a human screener sees at this stage. The opening is whole chunks while they fit; when the first chunk is
 longer than the cap on its own (a structural chunk of title, abstract and
 introduction can be), it is cut to the cap and that is what is screened. A
 cap too small to show any of the document at all fails the document, with
 an \code{error} naming \code{screen_tokens}. Either way the \code{truncated} and
-\code{seen_tokens} columns say what was actually read.}
+\code{seen_tokens} columns say what the model read.}
 
 \item{max_total_calls, trace}{As \code{\link[=gr_read_many]{gr_read_many()}}. Pass the same \code{trace} to
 \code{\link[=gr_extract]{gr_extract()}} and \code{\link[=gr_synthesise]{gr_synthesise()}} and it accumulates the whole review,
@@ -57,7 +56,7 @@ while each stage keeps its own for its own cost and its own ceiling.}
 
 \item{criteria_schema}{What each screening reply holds. \code{"decision"} (the
 default) asks for a decision, a reason, the deciding criterion and a
-quote, as before. \code{"per_criterion"} also asks, for every criterion,
+quote. \code{"per_criterion"} also asks, for every criterion,
 whether the excerpt shows it \code{"met"}, \code{"not_met"} or \code{"not_reported"},
 and adds a \code{criteria_status} column to the table (\code{"criterion: status"}
 pairs, separated by \code{"; "}). An exclusion then needs an inclusion
@@ -68,7 +67,7 @@ with a reason that says so. It changes the request (the schema and the
 criteria message). Untested.}
 
 \item{samples}{How many times each document's screening request is sent,
-from 1 to 20. At 1 (the default) it is sent once, as before. Above 1 it
+from 1 to 20. At 1 (the default) it is sent once. Above 1 it
 is sent that many times, each a separate draw (a cache keeps each), and
 the draws are combined by \code{sample_rule}; the table gains
 \code{sample_decisions} (each draw's decision, \code{"none"} for one not read) and
@@ -128,21 +127,19 @@ the draws in \code{sample_decisions} into \code{decision}.}
 }
 }
 \description{
-The stage before \code{\link[=gr_extract]{gr_extract()}}. One model call per document, a decision and a
-reason for every one, and nothing dropped on the way.
+The stage before \code{\link[=gr_extract]{gr_extract()}}. It makes one model call per document and
+records a decision and a reason for each, without dropping any document.
 }
-\section{Three decisions, not two}{
+\section{Three decisions}{
 
-\code{decision} is \code{"include"}, \code{"exclude"} or \code{"unclear"}. The third is not a
-failure mode; it is the answer when the excerpt does not settle the
-question, and it is what stops an uncertain call from being recorded as a
-confident one. Those documents are for a person to look at. Every published
-evaluation of automated screening reaches the same conclusion: reliable on the
-easy calls, not yet trustworthy alone on the hard ones.
+\code{decision} is \code{"include"}, \code{"exclude"} or \code{"unclear"}. \code{"unclear"} is the
+answer when the excerpt does not settle the question, and it keeps an
+uncertain call from being recorded as a confident one. Those documents are
+for a person to look at.
 
 A document that could not be read at all gets \code{status = "failed"} and no
-decision. It is not excluded, and it is not silently absent: it is an
-outstanding job. A review whose denominator is unknown is not a review. The
+decision. It stays in the table as outstanding work, so the review's
+denominator stays known. The
 same goes for a document whose screening request failed, or whose reply was
 not the JSON asked for: no model judged it, so it is not "unclear" either.
 \code{error} says what happened, and with a \code{store} the next run screens it again.

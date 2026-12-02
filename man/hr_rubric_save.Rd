@@ -12,7 +12,7 @@ hr_rubric_read(x)
 \arguments{
 \item{rubric}{An \code{hr_rubric}.}
 
-\item{path}{Where to write the file.}
+\item{path}{The file to write.}
 
 \item{x}{A path to a rubric file, or its JSON as one string.}
 }

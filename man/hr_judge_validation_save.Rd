@@ -17,7 +17,7 @@ hr_judge_validation_read(x)
 \code{hr_judge_validation}. For \code{hr_judge_validation_read()}, a path to a
 validation file, or its JSON as one string.}
 
-\item{path}{Where to write the file.}
+\item{path}{The file to write.}
 
 \item{pretty}{For \code{as_json()}, \code{TRUE} to indent the text; \code{FALSE} gives
 the canonical text the file holds, without its final newline.}
@@ -72,7 +72,7 @@ another model, rubric or setting holds for that configuration only.
 
 A SHA-256 shows that a file was not changed after it was written. It does
 not show who wrote it, that a judge gave those verdicts or that people
-made the labels. So \code{\link[=hr_scorer_judge]{hr_scorer_judge()}} refuses a record read from a file
+made the labels. For that reason \code{\link[=hr_scorer_judge]{hr_scorer_judge()}} refuses a record read from a file
 unless you pass \code{trust = TRUE} or run the judge again with
 \code{\link[=hr_judge_revalidate]{hr_judge_revalidate()}}. \code{vignette("judges")}, section "Sharing a
 validation record", sets out the routes.

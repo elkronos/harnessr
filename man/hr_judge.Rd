@@ -38,7 +38,7 @@ reference answer. Required for \code{"grade"}.}
 
 \item{orders}{Presentation orders. See \code{\link[=hr_judge_config]{hr_judge_config()}}.}
 
-\item{rubric}{What the judge decides, in words, or an \code{\link[=hr_rubric]{hr_rubric()}} for
+\item{rubric}{The judge's question in words, or an \code{\link[=hr_rubric]{hr_rubric()}} for
 mode \code{"grade"} (see \code{\link[=hr_judge_config]{hr_judge_config()}}).}
 
 \item{schema}{\code{NULL}, or a reply schema with a string \code{verdict} property.}
@@ -75,8 +75,8 @@ candidate), \code{reason} and \code{error}.}
 then where the prices came from: \code{priced}, \code{as_of} and \code{certain} (as
 in \code{\link[=hr_trace_cost]{hr_trace_cost()}}, over the judge's models) and \code{models}, the
 models priced.}
-\item{\code{mode}, \code{model}, \code{candidates} (the ids), \code{config_hash}}{What was
-judged and under which configuration.}
+\item{\code{mode}, \code{model}, \code{candidates} (the ids), \code{config_hash}}{The judged
+candidates and the configuration used.}
 \item{\code{trace}}{The judge's own \code{gr_trace}.}
 }
 }
@@ -98,7 +98,7 @@ trace records it, under the label \verb{judge.<mode>.o<k>} for order k. The
 requests are recorded in a trace of the judge's own (\verb{$trace}), and their
 cost is reported in \verb{$judge_cost}.
 
-When \code{trace} is given, the judge is a step of the run that trace records,
+With \code{trace}, the judge is a step of the run that trace records,
 as a judge called inside an \code{\link[=hr_arm]{hr_arm()}} with \code{trace = ctx$trace} is. It is
 held to what that run's governor has left (calls, dollars and tokens),
 and to \code{governor} as well when one is given: each limit is the lower of
@@ -107,8 +107,8 @@ both allow it. Its requests are sent at the trace's
 draw index and under its draw scope, as a stage's are, so each run of a
 benchmark is judged in its own draw and a cache does not hand every run
 the first run's verdict. A \code{draw_index} above 0 is used instead of the
-trace's. When the judgement ends, the judge's trace is folded into
-\code{trace}: its requests count against the run's governor and are part of
+trace's. At the end of the judgement, \code{hr_judge()} folds the judge's
+trace into \code{trace}: its requests count against the run's governor and are part of
 every cost read from that trace, such as the run's \code{usd} in
 \code{\link[=hr_benchmark]{hr_benchmark()}}. Each folded request names the judge's configuration
 hash in its \code{judge} field, so \code{\link[=hr_benchmark]{hr_benchmark()}} leaves it out when it

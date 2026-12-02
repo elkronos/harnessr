@@ -14,15 +14,14 @@ gr_fields(...)
 A \code{gr_fields} object.
 }
 \description{
-A goal, expressed as the fields you want filled. Each argument is either a
+Describe a goal as the fields you want filled. Each argument is either a
 description (a string field) or a \code{\link[=gr_field]{gr_field()}}.
 }
 \section{Naming the fields}{
 
 The names become column names, so keep them short and syntactic. The
-\emph{descriptions} carry the instruction, and they are worth writing carefully:
-most extraction disagreements come from an ambiguous field description rather
-than from the model.
+\emph{descriptions} carry the instruction: an ambiguous
+description produces disagreements that look like model errors.
 }
 
 \examples{

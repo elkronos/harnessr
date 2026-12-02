@@ -2,7 +2,7 @@
 % Please edit documentation in R/doc-screen-recall.R
 \name{gr_screen_sample_size}
 \alias{gr_screen_sample_size}
-\title{How many records to judge by hand to show a recall target}
+\title{Size a hand-screened sample for a recall target}
 \usage{
 gr_screen_sample_size(
   recall_target = 0.95,
@@ -81,9 +81,9 @@ ignores the finite frame and so asks for a few more records.
 
 For \code{frame = "all"}, \code{\link[=gr_calibrate]{gr_calibrate()}} bounds a sample smaller than the frame
 with Clopper-Pearson, which treats the frame as infinite, so the eligible
-records needed do not fall with the frame's size. When the whole frame is
-judged, recall is known exactly and is its own bound. So with \code{frame_n}
-given, \code{n} is the binomial draw when it fits in the frame, and otherwise
+records needed do not fall with the frame's size. If the whole frame is
+judged, recall is known exactly and is its own bound. With \code{frame_n}
+given, \code{n} is therefore the binomial draw when it fits in the frame, and otherwise
 \code{frame_n} itself: at 95\% recall, 95\% confidence and 5\% prevalence, a frame
 of 500 records holds about 25 eligible records, fewer than the 59 needed,
 and only judging all 500 can show the target. \code{n_exact} is \code{NA} for

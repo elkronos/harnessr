@@ -21,15 +21,15 @@ the alternatives and comparison attached.
 attaches the others it kept. This hands back the one you choose, with its own
 claim assignment, rationale and closing section, so the headings, the claims
 placed under each and the claims they were derived from stay one consistent
-object. Copying \code{attr(, "claims")} from one outline onto another's headings
-is what this avoids: \code{\link[=gr_synthesise]{gr_synthesise()}} refuses a claim placed under a
+object. Do not copy \code{attr(, "claims")} from one outline onto another's
+headings: \code{\link[=gr_synthesise]{gr_synthesise()}} refuses a claim placed under a
 heading the outline does not have.
 }
 \details{
-Nothing here ranks the outlines. \code{attr(outline, "comparison")} lays them
+\code{gr_outline_pick()} does not rank the outlines. \code{attr(outline, "comparison")} lays them
 side by side: how many sections each has, how many claims and how many
 contested claims each section holds, and how far each lies from the first
-proposal. Which grouping makes the review's argument is the author's call.
+proposal. You decide which grouping makes the review's argument.
 
 The outline returned carries \code{attr(, "alternative")}, which says which one it
 is. \code{\link[=gr_synthesise]{gr_synthesise()}} records it in \verb{$outline_alternative} and in its trace,

@@ -46,9 +46,8 @@ An \code{effort} map may only name declared stems (see \code{\link[=gr_read_spec
 Invisibly, \code{name}.
 }
 \description{
-Axis 2 is a registry, so "where does meaning break in this document?" is a
-question you can answer for your own material rather than choosing from a
-fixed list. A registered segmenter is a first-class one: it appears in
+Axis 2 is a registry: you decide where your own material breaks into chunks
+instead of choosing from a fixed list. A registered segmenter appears in
 \code{\link[=gr_segmenters]{gr_segmenters()}}, can be named in a \code{\link[=gr_recipe]{gr_recipe()}}, and goes through the same
 token-cap enforcement and reporting as the built-ins.
 }

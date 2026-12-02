@@ -43,9 +43,9 @@ cost limit), \code{cap_enforced} when oversized chunks had to be split.}
 and so made its own: the \code{gr_trace} (see \code{\link[=hr_trace]{hr_trace()}}) it recorded into, holding the
 requests the segmenter made (embeddings for \code{semantic}, model calls for
 \code{proposition} and for \code{contextual} with \code{context_source = "llm"}),
-which were held to \code{hr_options(max_calls =, max_cost_usd =)}. When a
-\code{trace} is passed they are recorded there instead, and this field is
-absent.}
+which were held to \code{hr_options(max_calls =, max_cost_usd =)}. If you
+pass a \code{trace}, \code{\link[=gr_segment]{gr_segment()}} records them there instead, and this
+field is absent.}
 }
 }
 

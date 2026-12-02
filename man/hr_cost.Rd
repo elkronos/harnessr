@@ -2,7 +2,7 @@
 % Please edit documentation in R/core-registry-schema.R
 \name{hr_cost}
 \alias{hr_cost}
-\title{What one run of a module can cost}
+\title{The cost of one run of a module}
 \usage{
 hr_cost(
   calls,
@@ -33,8 +33,9 @@ check uses the larger of the two.}
 \item{embed_max}{Requests to the embeddings endpoint.}
 
 \item{sends}{Input every run must send, as a list of \code{list(tokens =, model =)}: a reader that sends every chunk sends at least their tokens
-to the model that reads them. Priced to refuse a run that cannot finish
-under the spending limit before it starts. \code{NULL} is the same as none.}
+to the model that reads them. The pre-flight check prices it to refuse,
+before it starts, a run that cannot finish under the spending limit.
+\code{NULL} is the same as none.}
 
 \item{batched}{Whether requests can go out in parallel batches, which
 cannot be stopped part way and so are held to their worst case.}

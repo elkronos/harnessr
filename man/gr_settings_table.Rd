@@ -31,8 +31,8 @@ model, and the session's options.
 \code{vignette("settings")} prints it, grouped by stage.
 }
 \details{
-The table is built when it is asked for, from what declares each
-setting, so it says what the installed code does:
+\code{gr_settings_table()} builds the table when you call it, from the code
+that declares each setting, so it matches the installed version:
 \describe{
 \item{\code{ingest}, \code{segment}, \code{read}}{The schemas of \code{\link[=gr_ingest_spec]{gr_ingest_spec()}},
 \code{\link[=gr_segment_spec]{gr_segment_spec()}} and \code{\link[=gr_read_spec]{gr_read_spec()}} (see \code{\link[=gr_settings]{gr_settings()}}), with

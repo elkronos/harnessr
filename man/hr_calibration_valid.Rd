@@ -2,7 +2,7 @@
 % Please edit documentation in R/core-signal-calibrate.R
 \name{hr_calibration_valid}
 \alias{hr_calibration_valid}
-\title{Is a calibration record valid for a run?}
+\title{Check a calibration record against a run}
 \usage{
 hr_calibration_valid(cal, key)
 }

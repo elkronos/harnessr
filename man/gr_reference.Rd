@@ -34,8 +34,8 @@ re-drawable.}
 \item{path}{Where to write the CSV. \code{NULL} returns the frame without writing.}
 
 \item{blind}{Leave the model's decision and reason out of the file. On by
-default: a person shown the answer agrees with it, and the resulting figure
-measures nothing. A blind sheet does not name its frame either, since
+default: a person shown the model's answer tends to agree with it, which
+biases the figure toward the model. A blind sheet does not name its frame either, since
 "excluded" on every row says what the model decided: \code{sampled_from} holds
 an opaque key that \code{\link[=gr_calibrate]{gr_calibrate()}} reads back as the frame and its size.
 With \code{blind = FALSE} the file has \code{model_decision}, \code{model_reason}, and the
@@ -60,22 +60,22 @@ column is).
 }
 \description{
 Picks documents out of a \code{\link[=gr_screen]{gr_screen()}} run for a person to judge without
-seeing what the model said, and writes them to a CSV to fill in. Feeding the
-completed file back to \code{\link[=gr_calibrate]{gr_calibrate()}} is what turns "we used an LLM" into a
-claim with a number attached.
+seeing what the model said, and writes them to a CSV to fill in.
+\code{\link[=gr_calibrate]{gr_calibrate()}} reads the completed file and reports the screener's
+performance as figures with intervals.
 }
-\section{Which rows to sample}{
+\section{Choosing the rows to sample}{
 
-\code{of = "excluded"} is usually the right answer and is not the obvious one.
-Sensitivity failures hide among the exclusions: a study the screener threw
-away is gone, and nothing downstream will ever mention it, while the records
+Sample \code{of = "excluded"} in most reviews. Sensitivity failures hide among
+the exclusions: a study the screener threw away is gone, and no later stage
+sees it, while the records
 it kept are going to be read by a person anyway. Sampling everything at a
 realistic inclusion rate spends most of the sample confirming exclusions that
 were never in doubt, and leaves two or three positives to estimate
-sensitivity from, which is no estimate at all.
+sensitivity from, too few for an estimate.
 
-The design that matches how people actually work is to judge \emph{every} record
-the screener kept, plus a sample of what it discarded. \code{of = "stacked"} draws
+A common design judges \emph{every} record the screener kept, plus a sample of
+what it discarded. \code{of = "stacked"} draws
 exactly that in one sheet: every kept record, and \code{n} of the excluded ones.
 Each row records its stratum and its inclusion probability (1 for a kept
 record, \code{n} / N for an excluded one, N being the number excluded), and

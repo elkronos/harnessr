@@ -2,7 +2,7 @@
 % Please edit documentation in R/doc-verify-quote.R
 \name{gr_verify_evidence}
 \alias{gr_verify_evidence}
-\title{Check that quoted evidence really is in the document}
+\title{Check that quoted evidence is in the document}
 \usage{
 gr_verify_evidence(answer, chunks = NULL)
 }
@@ -18,10 +18,10 @@ already carry their sources, so they can be checked without it; an
 \code{ensemble} needs it for the rows
 its verbatim members contributed, even though its \code{skim} rows do not.
 
-Pass the chunks the answer was actually read from. Chunk ids are positional,
+Pass the chunks the answer was read from. Chunk ids are positional,
 so a \emph{different} chunk set of the same size will match on id and compare
 each span against unrelated text, reporting \code{verified = FALSE} for evidence
-that is perfectly sound. An id the chunk set does not contain reports \code{NA},
+that is sound. An id the chunk set does not contain reports \code{NA},
 because there was nothing to compare against.}
 }
 \value{
@@ -31,14 +31,13 @@ mixes them in one table, and the same value appears as the \code{kind} column on
 \code{ans$evidence} itself), \code{verified},
 \code{match} and \code{span} (the first 60 characters). \code{verified} is \code{NA} where the
 question does not apply: a \code{map_reduce} evidence row is a per-chunk
-\emph{answer}, not a quotation, and asking whether it appears in the chunk is a
-category error.
+\emph{answer}, not a quotation, so the chunk check does not apply to it.
 
 For an \code{extract} answer, a quote has to carry the value it is cited for as
 well as appear in the chunk, and only the reader can check the first: it
 knows the value. A row the reader marked \code{verified = FALSE} for that
 reason stays \code{FALSE} here, with a \code{match} of 1 when the sentence itself is
-in the document. It is there, and it does not say this.
+in the document: the sentence is there but does not state the value.
 
 The \verb{quote_*} columns come from a second matcher, recorded beside
 \code{verified} and \code{match} and deciding nothing yet; see "The edit-distance
@@ -47,14 +46,14 @@ score" below.
 \description{
 \code{ans$evidence} says what an answer rests on. For most readers those spans are
 verbatim chunk text and are true by construction. For \code{skim} they are what
-the model chose to write when asked to extract the relevant passages. They
-are \emph{presented} as quotations, and this is what checks that they are.
+the model chose to write when asked to extract the relevant passages. The
+answer presents them as quotations, and \code{gr_verify_evidence()} checks that
+they are.
 }
 \details{
-A fabricated citation is more convincing than a fabricated answer, because it
-looks like the thing that would let you check. Verification is a string
-operation on text you already have, so it costs nothing and there is no
-reason not to do it.
+A fabricated citation misleads more than a fabricated answer because it
+looks checkable. The check is a string operation on text you already have,
+so it makes no request and costs nothing.
 }
 \section{What the numbers mean}{
 
@@ -105,13 +104,12 @@ Below 1 it is the fraction of the span's words carried by its longest
 consecutive \strong{run} in the source, for the passage that matches worst; in
 a script written without spaces, the fraction of its characters.
 
-Read that number with its shape in mind. Because it measures a run, \emph{where}
-the change falls matters as much as how much changed: altering the last word
-of a ten-word span leaves a run of nine and scores 0.9, while altering a word
-in the middle splits the span and scores about 0.5. So a mid-sentence change
-(a swapped figure, the case this exists to catch) lands near 0.5, not
-near 0.9. Below roughly 0.3 there is no quotation left at all, only shared
-vocabulary. A run measure is still the right one: word overlap cannot tell a
+Because the number measures a run, \emph{where} a change falls matters as much as
+how much changed: altering the last word of a ten-word span leaves a run of
+nine and scores 0.9, while altering a word in the middle splits the span and
+scores about 0.5. A mid-sentence change (a swapped figure, the case this
+check exists to catch) therefore lands near 0.5, not near 0.9. Below about
+0.3 no quotation is left, only shared vocabulary. A run measure is still the right one: word overlap cannot tell a
 quotation from a paraphrase assembled out of the same words.
 }
 
@@ -171,8 +169,8 @@ ch <- gr_segment(gr_ingest(doc), list(method = "paragraph", max_tokens = 40))
 ans <- gr_read(ch, "What was revenue?", honest, "skim")
 gr_verify_evidence(ans)
 
-# A model that invents one. The span is fluent, plausible, and not in the
-# document. That is exactly the case a reader cannot catch by eye.
+# A model that invents one. The span reads well but is not in the
+# document, and a reader cannot catch that by eye.
 liar <- hr_mock_client(function(messages, params) {
   if (grepl("You extract evidence", messages[[1]]$content, fixed = TRUE)) {
     return("Revenue rose to 88.9 billion dollars on record demand.")

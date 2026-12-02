@@ -40,8 +40,8 @@ answered. A closure-backed client (\code{\link[=hr_backend_client]{hr_backend_cl
 was given a stable \code{id}; see \code{\link[=hr_backend_client]{hr_backend_client()}} for why.}
 
 \item{store}{Optional directory. Each document's result is written there as
-it completes and restored on a later run instead of being read again. This
-is what makes a four-hour run survive being interrupted. Only a document
+it completes and restored on a later run instead of being read again. An
+interrupted run then resumes where it stopped. Only a document
 read in full is written, so one that failed (see \code{status} below) is read
 again by the next run. An entry is restored only for the same document,
 question, recipe, tokenizer and client configuration: model, endpoint,
@@ -52,8 +52,8 @@ data, as a file planted in a shared directory could be, is ignored and the
 document read again.}
 
 \item{on_error}{\code{"continue"} (default) records the failure and moves on;
-\code{"stop"} aborts. One unreadable file in two hundred should not cost you the
-other hundred and ninety-nine.}
+\code{"stop"} aborts. With \code{"continue"}, one unreadable file does not stop the
+run.}
 
 \item{max_total_usd}{Stop once the run has spent this much, marking the
 remaining documents \code{"skipped"}, except any restored from \code{store}, which
@@ -61,7 +61,7 @@ costs nothing. This is a \emph{corpus} ceiling and is separate
 from \code{hr_options(max_cost_usd =)}, which is a limit per document.
 It needs a model with a registered price: against one without, cost is
 \emph{unknown} rather than zero, the ceiling cannot be enforced, and you get a
-\code{gr_corpus_cost_unknown} warning instead of a silent free pass. The one
+\code{gr_corpus_cost_unknown} warning. The one
 exception is an embedding model with no price (the chat model priced):
 the ceiling is then checked against the priced spend, which leaves out
 only the embeddings requests, and a \code{gr_corpus_cost_floor} warning names
@@ -78,14 +78,13 @@ the "model calls" a printed trace shows. The counterpart to
 \code{max_total_usd} for runs whose model has no registered price, and the only
 ceiling that bounds the run rather than each document:
 \code{hr_options(max_calls =)} is per document, so a corpus can make
-\code{length(sources)} times that many. Checked before each document, because a
-call ceiling noticed after the calls is not a ceiling. This means the run
-can overshoot by at most one document's worth, exactly as \code{max_total_usd}
-does.}
+\code{length(sources)} times that many. It is checked before each document, so
+the run can overshoot by at most one document's calls, as \code{max_total_usd}
+can overshoot by one document's cost.}
 
 \item{keep_answers}{Keep every \link{gr_answer} in the result. Set \code{FALSE} for a
-large corpus, where holding every trace and evidence table is the thing that
-runs you out of memory.}
+large corpus, where holding every trace and evidence table can exhaust
+memory.}
 
 \item{recursive}{Descend into subdirectories when \code{sources} is a directory.}
 
@@ -109,8 +108,7 @@ made \emph{this run}) and \code{store}.
 \description{
 The counterpart to \code{\link[=gr_compare]{gr_compare()}}: that runs several recipes over one
 document, this runs one recipe over many. Returns one tidy row per document,
-so the result goes straight into a data frame you can write out, join, or
-code against.
+so the result is a data frame you can write out or join.
 }
 \section{The summary}{
 
@@ -121,7 +119,7 @@ code against.
 
 \code{warnings} holds what harnessr warned about while reading that document,
 joined with \code{" | "}, or \code{NA} when it raised nothing. The warnings still print
-as they happen; this column is what lets you tie them to a document afterwards.
+as they happen; this column ties each one to its document.
 
 \code{priced}, \code{as_of} and \code{certain} say where \code{cost_usd}'s prices came from, as
 in \code{\link[=hr_trace_cost]{hr_trace_cost()}}: \code{priced} is \code{TRUE} when every model the document's
@@ -136,13 +134,13 @@ model said what the document states instead of the question's premise, or
 \code{NA} when it reported nothing contradicting it. Such a row's \code{answer} is that
 sentence and its \code{not_found} is \code{FALSE}.
 
-When the sources come from a \code{\link[=gr_records]{gr_records()}}, or a \code{\link[=gr_screen]{gr_screen()}} result
+If the sources come from a \code{\link[=gr_records]{gr_records()}}, or a \code{\link[=gr_screen]{gr_screen()}} result
 that carries one, there is one more column, last: \code{identity}, whether the
-file is the paper its record names. The first 6,000 characters of the
-cleaned text are searched for the record's DOI, as a whole DOI, and for its
+file is the paper its record names. \code{gr_read_many()} searches the first
+6,000 characters of the cleaned text for the record's DOI, as a whole DOI, and for its
 title, compared as deduplication compares titles (letters and digits only,
 case and accents folded, HTML markup such as \verb{<i>} taken out of the
-record's title). When the recipe's cleaning removes digits
+record's title). If the recipe's cleaning removes digits
 (\code{remove_numbers}, as the legacy preset does), the DOI is not looked for
 and the title is compared without its digits. \code{TRUE} when either is there; \code{FALSE} when the record has
 a title of 12 or more letters or digits and neither is there, which warns
@@ -174,8 +172,8 @@ first), \code{"restored"} (read from \code{store}, not re-read now) or \code{"du
 (see below). A document that \code{max_calls} or \code{max_cost_usd} stopped before it
 was read in full is \code{"failed"} too, with the limit in \code{error} and its partial
 answer in \code{answers}; it is not written to \code{store}, so a resumed run with a
-higher limit reads it again. So is a document one of whose model requests
-failed (a network error, a 5xx or 429 after the retries, a refusal, a reply
+higher limit reads it again. A document is also \code{"failed"} when one of its
+model requests failed (a network error, a 5xx or 429 after the retries, a refusal, a reply
 that was not the JSON asked for): \code{error} says how many and gives the first
 error, the partial answer is in \code{answers}, and a resumed run reads it again
 rather than restoring what the failure left. A request the pipeline recovered
@@ -189,29 +187,27 @@ contextual header that could not be written only in the trace's \code{errors}
 limit or a failed request stopped keeps \code{document_id}, \code{reader} and the chunk
 counts, since the text was read; only \code{answer} and \code{not_found} are left \code{NA}.
 A restored row keeps the numbers from when that document was first read, so
-its \code{cost_usd} is what it cost then, not what this run spent. That is why the
-run's own spend comes from \code{hr_trace_cost(x$trace)} and not from summing the
-column.
+its \code{cost_usd} is what it cost then, not what this run spent. Take the run's
+own spend from \code{hr_trace_cost(x$trace)}, not from the column's sum.
 }
 
 \section{Documents that are the same document}{
 
 The same paper reaches you from three databases under three filenames. Each
 source is extracted and cleaned, and a document whose cleaned text (and set
-of unread pages) is identical to one already read this run is \strong{not read
-again}: its row is filled in from the first copy, except for \code{warnings},
+of unread pages) is identical to one already read this run is not read
+again: its row is filled in from the first copy, except for \code{warnings},
 which are its own; \code{status} is \code{"duplicate"} and \code{duplicate_of}
-names the row it repeats. That is decided afresh in every run, a restored
-row included: a copy whose first copy is not in this run is the first copy
+names the row it repeats. Each run decides this afresh, for a restored
+row too: a copy whose first copy is not in this run is the first copy
 now. Nothing is dropped (every source you passed still
 has a row), so \code{subset(x$summary, is.na(duplicate_of))} is the deduplicated
 set and \code{sum(!is.na(x$summary$duplicate_of))} is the number to report as
 removed.
 
-This is about the table, not the bill: an \code{\link[=hr_cache_client]{hr_cache_client()}} already makes the
-second copy's calls free. What it could not do is stop the duplicate from
-appearing in the results as a second, independent document, which is how one
-study gets counted twice in a synthesis.
+An \code{\link[=hr_cache_client]{hr_cache_client()}} already makes the second copy's calls free. This
+check keeps the copy from appearing in the results as a second, independent
+document, which would count one study twice in a synthesis.
 
 The comparison is exact, on cleaned text. Two typesettings of one paper are
 two documents here; matching those needs bibliographic metadata, not text.
@@ -223,7 +219,7 @@ Every document gets its own trace, so \code{hr_options(max_calls =)} and
 \code{hr_options(max_cost_usd =)} apply per document exactly as they would if you
 read it alone. One enormous document therefore cannot starve the rest.
 
-That is a deliberate design and it leaves the run itself unbounded: two
+Limits per document leave the run itself unbounded: two
 hundred documents under a 400-call ceiling is a \emph{corpus} ceiling of eighty
 thousand calls. The run-level ceilings are \code{max_total_calls}, checked before
 each document, and \code{max_total_usd}, checked after each one because what a
@@ -231,13 +227,12 @@ document costs is not knowable until it has been read. With neither set, the
 run says once what its worst case is rather than leaving you to multiply.
 }
 
-\section{What this does not do}{
+\section{One document at a time}{
 
-It reads documents one at a time. Per-document work is embarrassingly
-parallel, and the per-worker traces the parallel helper already builds would
-carry the accounting across, so the obstacle is not the trace: it is that
-duplicate detection, the resume store and both run-level ceilings are all
-order-dependent, and a parallel loop would have to serialise on each of them. Within a document,
+It reads documents one at a time. The per-worker traces of the parallel
+helper could carry the accounting, but duplicate detection, the resume store
+and both run-level ceilings depend on order, and a parallel loop would have
+to serialise on each of them. Within a document,
 \code{hr_options(parallel = TRUE)} already applies.
 }
 
@@ -250,11 +245,11 @@ b <- tempfile(fileext = ".txt"); writeLines("Revenue was 51.8 million.", b)
 out <- gr_read_many(c(a, b), "What was revenue?", "fast", client = cl)
 out$summary[, c("document", "answer", "not_found", "status")]
 
-# A missing file is one bad row, not a failed run.
+# A missing file gives one bad row, and the run goes on.
 bad <- gr_read_many(c(a, "no-such-file.txt"), "What was revenue?", "fast", client = cl)
 bad$summary[, c("document", "status", "error")]
 
-# What the run actually cost, counting only calls that were really issued.
+# The run's cost, counting only the calls it sent.
 hr_trace_cost(out$trace)
 }
 \seealso{

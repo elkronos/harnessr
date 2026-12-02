@@ -36,12 +36,12 @@ create a new one, or your calls will not appear in the run's totals.}
 columns \code{chunk_id}, \code{text}, \code{page}, \code{section}, \code{score}.}
 
 \item{partial}{\code{TRUE} if anything degraded: a failed call, a dropped chunk,
-a truncated prompt. Callers are told to check this before trusting
-\verb{$answer}, so setting it honestly matters more than it looks.}
+a truncated prompt. The help pages tell callers to check this before
+trusting \verb{$answer}, so set it whenever anything degraded.}
 
 \item{notes}{Named list of whatever your reader wants to report.}
 
-\item{chunks_sent}{Chunk ids the reader actually put in front of the model,
+\item{chunks_sent}{Chunk ids the reader put in front of the model,
 when that is more than \code{chunks_used}. Used only to tell a fabricated
 citation from a faithful one: a per-chunk reader drops the chunks that
 answered "not in this excerpt", and citing one of those is not an invention.

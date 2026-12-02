@@ -67,14 +67,14 @@ context \code{\link[=hr_benchmark]{hr_benchmark()}} gives the arm (see \code{\li
 entries: \code{step}, the step's name in the chain, and \code{step_params}, its
 resolved settings. \code{ctx$params} is still the arm's \code{params}.}
 \item{\code{build}}{A function of one argument, the step's settings as a
-named list, that returns such a function. It is called here, so a
-setting it checks is checked when the step is built, not on the first
-run of a benchmark.}
+named list, that returns such a function. \code{hr_step()} calls it at
+once, so it checks a setting when you build the step, before any
+benchmark runs.}
 }
 
-With a \code{schema} (an \code{\link[=hr_schema]{hr_schema()}}), the settings in \code{params} that the
-schema names are checked and resolved by \code{\link[=hr_validate]{hr_validate()}}, and every
-setting the schema has is filled from its default. A setting the schema
+With a \code{schema} (an \code{\link[=hr_schema]{hr_schema()}}), \code{\link[=hr_validate]{hr_validate()}} checks and resolves
+the settings in \code{params} that the schema names and fills every other
+setting of the schema from its default. A setting the schema
 does not name is an error of class \code{hr_unknown_param} for a step given
 \code{fn}. A step given \code{build} keeps it as a fixed extra setting, which
 reaches \code{build} but is not part of the schema. Without a schema, \code{params}

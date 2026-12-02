@@ -32,16 +32,16 @@ trace's governor, a cache and a replay apply to it as to any call.
 }
 \details{
 When the request fails or the governor refuses it (\code{ok = FALSE}), or
-\code{\link[=hr_call]{hr_call()}} throws an error, the user's turn is taken out of the history
-again and no reply is added. The masks, the epoch and the trace steps
+\code{\link[=hr_call]{hr_call()}} throws an error, \code{hr_say()} takes the user's turn out of the
+history again and adds no reply. The masks, the epoch and the trace steps
 masking would have made are left out too, so calling \code{hr_say()} again
 with the same text sends the same request. A
 reply cut off at the output cap has \code{ok = TRUE} and is kept, with
 \code{finish_reason = "length"} on the result.
 
-With \code{hr_conversation(restart_trigger = )}, a request over that share
-of the budget is first rebuilt from a restart (see \code{\link[=hr_restart]{hr_restart()}}), which
-counts only once the request gets a reply.
+With \code{hr_conversation(restart_trigger = )}, \code{hr_say()} first rebuilds a
+request over that share of the budget from a restart (see
+\code{\link[=hr_restart]{hr_restart()}}), which counts only once the request gets a reply.
 
 In a conversation that keeps a ledger, the request carries it just
 before the user's turn. With \code{ledger_propose = TRUE}, a reply is

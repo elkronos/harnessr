@@ -9,7 +9,7 @@ hr_bench_outputs(x, rows = NULL)
 \arguments{
 \item{x}{An \code{\link[=hr_benchmark]{hr_benchmark()}} result, with its traces.}
 
-\item{rows}{Which rows of \code{x}: \code{NULL} for every row, row numbers, a
+\item{rows}{The rows of \code{x} to read: \code{NULL} for every row, row numbers, a
 logical vector with one value per row, or an \code{\link[=hr_review_sample]{hr_review_sample()}} of
 \code{x}.}
 }

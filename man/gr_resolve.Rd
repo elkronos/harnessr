@@ -37,8 +37,8 @@ is resolved.
 }
 \description{
 An \code{"unclear"} record is deferred to a person, and a record whose screening
-call failed has no decision at all. \code{gr_resolve()} is how that person's
-decision goes back into the run: the table takes the new decision, keeps the
+call failed has no decision at all. \code{gr_resolve()} records that person's
+decision in the run: the table takes the new decision, keeps the
 screener's beside it, and says who decided and when, and the trace records
 the same as a step of its own. \code{forward}, \code{deferred} and \code{included} are
 rebuilt from the new decisions.

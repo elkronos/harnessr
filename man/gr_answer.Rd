@@ -17,8 +17,9 @@ than substring search.}
 premise (\code{premise = TRUE} in \code{\link[=gr_read_spec]{gr_read_spec()}}). \code{NA} when the model
 reported nothing in the document contradicting the question; otherwise
 the sentence in which it said what the document states instead, which
-is then \code{answer} as well, so \code{is_not_found()} is \code{FALSE}. It is the
-model's verdict, not a check harnessr made. Absent (\code{NULL}) for a spec
+is then \code{answer} as well, so \code{is_not_found()} is \code{FALSE}. It records
+the model's verdict; harnessr makes no check of its own. Absent
+(\code{NULL}) for a spec
 that did not ask, and for \code{screen} and \code{extract}, which answer no
 question.}
 \item{\code{outcome}}{Character(1), set by \code{\link[=gr_read]{gr_read()}}: \code{"answered"}, an
@@ -43,7 +44,8 @@ the document too; \code{NA} without a quote).}
 chunks were dropped, a cap was hit, a strategy fell back, text was cut to
 fit, or pages of the document never became text (a scan read without
 OCR). \strong{Check this before trusting an answer.}}
-\item{\code{notes}}{List. Why it is partial, and per-reader detail:
+\item{\code{notes}}{List. The reasons the answer is partial, and per-reader
+detail:
 \code{dropped_chunks}, \code{failed_calls}, \code{error}, \code{merge_levels},
 \code{degraded_to_bm25}, \code{stop_reason}, \code{call_cap_reached}, \code{cost_cap_reached},
 \code{summaries_truncated}, and so on. Three can be set for every reader:
@@ -51,31 +53,29 @@ OCR). \strong{Check this before trusting an answer.}}
 \code{unverified_evidence}, the number of quoted spans that are not in the
 chunk they claim to come from; and \code{unread_pages}, the pages that never
 became text. Any of them makes the answer \code{partial}.}
-\item{\code{warnings}}{Character. What harnessr warned about while the document
-was ingested, cut and read, named by the warning's class. The warnings
+\item{\code{warnings}}{Character. The warnings harnessr raised while it
+ingested, cut and read the document, named by class. The warnings
 still print as they happen; this copy stays with the answer, including
 when the document came from the ingestion cache and nothing was raised
 again.}
 \item{\code{evidence}}{Data frame or \code{NULL}, with columns \code{chunk_id}, \code{text},
-\code{page}, \code{section}, \code{score}, \code{kind}. \strong{What \code{text} holds depends on the reader}:
+\code{page}, \code{section}, \code{score}, \code{kind}. \strong{The content of \code{text} depends on the reader}:
 verbatim chunk text for \code{stuff}, \code{retrieve}, \code{rerank} and \code{iterative};
 model-extracted passages for \code{skim}; per-chunk model answers for
 \code{map_reduce}. \code{refine} and \code{hierarchical} return \code{NULL}. \code{page} is
 populated only for PDF sources; \code{score} only for \code{retrieve} (cosine) and
-\code{rerank} (0-10, model-judged). Where the evidence is \emph{model-written}
-(\code{skim}), three more columns appear: \code{source_text}, the chunk the span
+\code{rerank} (0-10, model-judged). Model-written evidence (\code{skim}) gets
+three more columns: \code{source_text}, the chunk the span
 claims to quote, plus \code{verified} and \code{match} from checking one against
 the other; see \code{\link[=gr_verify_evidence]{gr_verify_evidence()}}. Readers whose evidence is verbatim
 chunk text do not carry them, because the span and its source are the
 same string. \code{kind} says what that row holds (\code{"verbatim"},
-\code{"extracted"} or \code{"answer"}) per row, because an \code{ensemble} mixes them.
-A blank roxygen line inside a \verb{\\describe\{\}} item ends the item, which is
-why this is one paragraph.}
-\item{\code{chunks_used}}{Integer vector of \code{chunk_id}s that CONTRIBUTED to the answer. For the
+\code{"extracted"} or \code{"answer"}) per row, because an \code{ensemble} mixes them.}
+\item{\code{chunks_used}}{Integer vector of \code{chunk_id}s that contributed to the answer. For the
 per-chunk readers this is a subset of the chunks sent: a chunk
 that answered \code{NOT_IN_DOCUMENT} was read and paid for but is not listed.
 \code{notes$chunks} reports how many were sent.}
-\item{\code{reader}, \code{signature}}{Which strategy ran, and its traversal
+\item{\code{reader}, \code{signature}}{The strategy that ran, and its traversal
 signature (see \code{\link[=gr_reader_signature]{gr_reader_signature()}}).}
 \item{\code{question}}{The question, as asked.}
 \item{\code{trace}}{The \code{gr_trace} (see \code{\link[=hr_trace]{hr_trace()}}) for this run. From \code{\link[=answer_document]{answer_document()}} it
@@ -104,9 +104,9 @@ chunk statistics the reader saw.}
 \section{Methods}{
 
 \code{print()} shows the answer, this run's calls, tokens and cost, where the
-evidence came from, and, when the answer is partial, why. When the model
-reported that the document contradicts the question's premise, it says so
-above the answer, as the model's report. \code{\link[=gr_answer_notes]{gr_answer_notes()}} returns the
+evidence came from, and, when the answer is partial, why. If the model
+reported that the document contradicts the question's premise, \code{print()}
+says so above the answer, as the model's report. \code{\link[=gr_answer_notes]{gr_answer_notes()}} returns the
 status, the reasons and the not-found wording \code{print()} shows, as a list
 for an app or a report. It leaves out the premise report, so read
 \code{premise} for that. \code{\link[=as_json]{as_json()}}

@@ -157,8 +157,8 @@ elsewhere.
 
 \section{How many items each set needs}{
 
-These are the sizes harnessr's development plan budgets for its own
-evaluation, given here as a starting point, not as rules.
+harnessr's development plan budgets these sizes for its own evaluation;
+treat them as a starting point.
 \describe{
 \item{QA}{About 480 questions over 88 documents, plus 88 explanatory
 questions, labelled by two people and adjudicated, with quotes. At an

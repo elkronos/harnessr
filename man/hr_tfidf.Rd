@@ -36,10 +36,10 @@ scikit-learn's \code{TfidfVectorizer}, which ASReview uses.
 is a row of zeros.
 }
 
-The result is an ordinary dense base R matrix. That is fine at the sizes a
+The result is an ordinary dense base R matrix, which suits the sizes a
 benchmark reference or a screening set has (a few thousand texts by at most
-\code{max_features} terms is tens of megabytes); it is not meant for a corpus of
-millions.
+\code{max_features} terms is tens of megabytes). For a corpus of millions, use a
+sparse tool.
 }
 \examples{
 m <- hr_tfidf(c("Masks cut infection.", "Masks and handwashing.",

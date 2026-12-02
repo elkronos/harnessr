@@ -34,17 +34,17 @@ comparison's \code{recipes}, the scores a ranking kept, the cleaning steps an
 ingest ran), which are arrays at every length.
 }
 \description{
-A generic so traces, answers, chunk sets and documents all serialise
-consistently and safely (\code{auto_unbox} plus \code{null = "null"}, so a missing
-field appears as \code{null} rather than vanishing). Assigning \code{NULL} into an R
-list \emph{deletes the key}, which is why the old code's \code{final_answer} field
-silently disappeared from the JSON whenever a call failed.
+\code{as_json()} writes traces, answers, chunk sets and documents in one shape,
+with \code{auto_unbox} and \code{null = "null"}, so a missing field appears as
+\code{null}. Assigning \code{NULL} into an R list deletes the key, and without this
+rule a field such as \code{final_answer} would drop out of the JSON when a call
+fails.
 }
 \examples{
 cl <- hr_mock_client(function(m, p) "45.2 million dollars")
 ans <- answer_document(gr_example(), "What was revenue?", "fast", client = cl)
 
-# The answer plus every prompt and response from the same single run.
+# The answer and every prompt and response of the run.
 txt <- as_json(ans)
 names(jsonlite::fromJSON(txt))
 }
