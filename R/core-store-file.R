@@ -244,12 +244,21 @@ store_write_file <- function(path, env, max_bytes) {
 #' @param type One of "run", "steps", "bench" and "object".
 #' @noRd
 store_read_file <- function(path, type, kind = NULL) {
-  known <- c(.hr_store_common, .hr_store_fields[[type]])
   where <- store_rel(path)
   max_bytes <- .hr_store_max_bytes[[type]]
   size <- file.size(path)
   if (is.na(size)) store_corrupt(where, "it is missing", path)
   bytes <- readBin(path, "raw", n = min(size, max_bytes + 1))
+  store_read_bytes(bytes, sub("\\.json$", "", basename(path)), type, kind, where, path)
+}
+
+#' store_read_file() on the bytes of a file already read. `uid` is the uid
+#' the file is stored under, `where` the name used in messages and `path` the
+#' `file` of a condition.
+#' @noRd
+store_read_bytes <- function(bytes, uid, type, kind = NULL, where, path = where) {
+  known <- c(.hr_store_common, .hr_store_fields[[type]])
+  max_bytes <- .hr_store_max_bytes[[type]]
   obj <- tryCatch(
     envelope_read(bytes, .hr_store_object_format, .hr_store_version, known = known,
                   max_bytes = max_bytes),
@@ -261,7 +270,6 @@ store_read_file <- function(path, type, kind = NULL) {
     },
     hr_file_error = function(e) store_corrupt(where, conditionMessage(e), path,
                                               setdiff(class(e), c("gr_error", "error", "condition"))))
-  uid <- sub("\\.json$", "", basename(path))
   if (!identical(obj[["uid"]], uid)) {
     store_corrupt(where, "the uid it holds is not the one in its name", path)
   }

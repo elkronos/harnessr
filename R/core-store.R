@@ -978,21 +978,16 @@ registration_record_sha256 <- function(reg) registration_envelope(reg)[["record_
 hr_store_get <- function(store, uid) {
   store <- store_open(store)
   uid <- store_check_uid(uid)
-  run <- file.path(store$path, "runs", paste0(uid, ".json"))
-  if (file.exists(run)) return(store_get_run(store, uid))
-  if (file.exists(file.path(store$path, "benches", paste0(uid, ".json")))) {
-    return(hr_store_bench(store, uid))
-  }
-  dirs <- list.dirs(file.path(store$path, "objects"), recursive = FALSE)
-  for (d in dirs) {
-    f <- file.path(d, paste0(uid, ".json"))
-    if (file.exists(f)) {
+  if (store_has(store, "run", uid)) return(store_get_run(store, uid))
+  if (store_has(store, "bench", uid)) return(hr_store_bench(store, uid))
+  for (k in store_object_kinds(store)) {
+    if (store_has(store, "object", uid, k)) {
       # A file of the other side, copied in by hand, is refused as a put is.
-      if (basename(d) %in% names(store_kinds())) store_side_check(store, basename(d))
-      return(store_get_object(f, basename(d)))
+      if (k %in% names(store_kinds())) store_side_check(store, k)
+      return(store_get_object(store, uid, k))
     }
   }
-  gr_abort(sprintf("The store at %s holds no object with uid %s.", store$path, uid),
+  gr_abort(sprintf("The store at %s holds no object with uid %s.", store_label(store), uid),
            class = "hr_store_missing")
 }
 
@@ -1010,10 +1005,11 @@ store_check_uid <- function(uid) {
 store_read_run <- function(store, uid) {
   # A run copied by hand into a heldout store is refused as a put is.
   store_side_check(store, "run")
-  head <- store_read_file(file.path(store$path, "runs", paste0(uid, ".json")), "run")
-  steps <- store_read_file(file.path(store$path, "steps", paste0(uid, ".json")), "steps")
+  head <- store_fetch(store, "run", uid)
+  steps <- store_fetch(store, "steps", uid)
   if (!identical(head$steps_sha256, steps$steps_sha256)) {
-    store_corrupt(sprintf("steps/%s.json", uid), "its steps are not the ones its run header names",
+    where <- store_where("steps", uid)
+    store_corrupt(where, "its steps are not the ones its run header names",
                   file.path(store$path, "steps", paste0(uid, ".json")))
   }
   list(head = head, steps = steps)
@@ -1047,12 +1043,13 @@ store_trace <- function(head, steps, uid) {
 
 #' A record from its file.
 #' @noRd
-store_get_object <- function(path, kind) {
+store_get_object <- function(store, uid, kind) {
   if (!kind %in% setdiff(names(store_kinds()), c("run", "bench"))) {
     store_unknown_kind(kind)
   }
-  obj <- store_read_file(path, "object", kind = kind)
-  where <- store_rel(path)
+  obj <- store_fetch(store, "object", uid, kind)
+  where <- store_where("object", uid, kind)
+  path <- file.path(store$path, "objects", kind, paste0(uid, ".json"))
   fail <- function(e) {
     store_corrupt(where, conditionMessage(e), path,
                   setdiff(class(e), c("hr_store_corrupt", "gr_error", "error", "condition")))
