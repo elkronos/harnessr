@@ -295,6 +295,25 @@ test_that("erasing a run takes every snapshot, and a benchmark's run the benchma
   expect_identical(nrow(hr_store_scores(s)), 0L)
 })
 
+test_that("erasing a run by its run_id takes its copies under another name", {
+  # What "Erasing a run" in ?hr_store_put says about a copy with no supersedes.
+  s <- store_tmp()
+  cl <- hr_mock_client(store_answer)
+  tr <- store_run("Patient Jane Doe", cl)
+  a <- hr_store_put(s, tr, name = "baseline")
+  invisible(hr_call(cl, "More?", trace = tr))
+  b <- hr_store_put(s, tr, name = "baseline")
+  copy <- hr_store_put(s, tr, name = "shared")
+  other <- hr_store_put(s, store_run("Unrelated", cl), name = "other")
+  runs <- hr_store_runs(s, all = TRUE)
+  id <- runs$run_id[runs$uid == a]
+  found <- hr_store_runs(s, all = TRUE, run_id = id)$uid
+  expect_setequal(found, c(a, b, copy))
+  unlink(c(store_file(s, "runs", found), store_file(s, "steps", found)))
+  expect_identical(hr_store_runs(s, all = TRUE)$uid, other)
+  expect_false(any(grepl("Jane", hr_store_steps(s)$prompt, fixed = TRUE)))
+})
+
 test_that("a stored run replays strictly with the client never called", {
   s <- store_tmp()
   calls <- 0L

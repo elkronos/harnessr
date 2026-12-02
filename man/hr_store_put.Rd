@@ -108,9 +108,11 @@ index and no lock.
 
 A run is two files, \verb{runs/<uid>.json} and \verb{steps/<uid>.json}, and each
 snapshot of it is a full copy: deleting the latest snapshot leaves every
-prompt and reply in the earlier ones. To erase a run, delete both files of
-every snapshot in its chain. \code{\link[=hr_store_runs]{hr_store_runs()}} with \code{all = TRUE} lists
-them; each names the one before it in \code{supersedes}.
+prompt and reply in the earlier ones. The same trace put under another
+\code{name} or \code{tags} is a run of its own with no \code{supersedes}, and holds the
+same prompts too. Every snapshot and every such copy has the run's
+\code{run_id}, so \code{hr_store_runs(store, all = TRUE, run_id = id)} lists them
+all. To erase a run, delete both files of each run it lists.
 
 A benchmark's runs are read with it, so \code{\link[=hr_store_bench]{hr_store_bench()}} refuses a
 benchmark with one of its runs deleted with an error of class

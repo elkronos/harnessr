@@ -36,8 +36,8 @@
 #' through [hr_replay_client()]. `content = "none"`, a store of counts, times
 #' and models without text, is not built yet and is refused with an error of
 #' class `hr_store_not_yet`. A full store over personal data is personal data
-#' itself. Erasing a run means deleting the two files of every snapshot of
-#' it, and erasing a benchmark's run means erasing the whole benchmark: see
+#' itself. Erasing a run means deleting the two files of every snapshot and
+#' every copy of it, and erasing a benchmark's run means erasing the whole benchmark: see
 #' "Erasing a run" in [hr_store_put()].
 #'
 #' With `mask = TRUE`, every string of a run and a benchmark written to the
@@ -331,9 +331,11 @@ store_side_check <- function(store, kind) {
 #' @section Erasing a run:
 #' A run is two files, `runs/<uid>.json` and `steps/<uid>.json`, and each
 #' snapshot of it is a full copy: deleting the latest snapshot leaves every
-#' prompt and reply in the earlier ones. To erase a run, delete both files of
-#' every snapshot in its chain. [hr_store_runs()] with `all = TRUE` lists
-#' them; each names the one before it in `supersedes`.
+#' prompt and reply in the earlier ones. The same trace put under another
+#' `name` or `tags` is a run of its own with no `supersedes`, and holds the
+#' same prompts too. Every snapshot and every such copy has the run's
+#' `run_id`, so `hr_store_runs(store, all = TRUE, run_id = id)` lists them
+#' all. To erase a run, delete both files of each run it lists.
 #'
 #' A benchmark's runs are read with it, so [hr_store_bench()] refuses a
 #' benchmark with one of its runs deleted with an error of class
