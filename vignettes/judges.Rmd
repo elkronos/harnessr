@@ -13,12 +13,12 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 Some outputs have no exact answer to match: a summary, an explanation, an
 answer that is right in other words. A model judge can score them, and its
-scores then carry the judge's own errors. This guide covers the judge and the
-people who check it: asking a judge, validating it against blind human labels,
-scoring a benchmark with it and correcting its accuracy figure, choosing the
-outputs people label, rubrics, sharing a validation record, reading human
-scores from a spreadsheet, a label sheet or Label Studio, and admitting a judge
-against bounds you registered before anyone graded.
+scores then carry the judge's own errors. This guide covers the judge and the people who check it. You validate a judge
+against blind human labels, score with it, and correct its accuracy figure
+with people's grades. Rubrics, validation records and human scores from a
+spreadsheet, a label sheet or Label Studio make that work checkable. An
+admission then tests the judge against bounds you registered before anyone
+graded.
 
 The benchmark the judge scores comes from `vignette("evaluate")`, which covers
 references, arms, the report and its intervals. `vignette("compare")` runs a
@@ -38,8 +38,7 @@ old <- hr_options(verbose = FALSE)
 
 ## Asking a judge {#judges}
 
-Matching text cannot score some answers: a summary, an explanation, an answer
-that is right in other words. `hr_judge()` asks a model to choose between
+`hr_judge()` asks a model to choose between
 candidates (`"select"`), compare two (`"pairwise"`) or grade one against a
 reference (`"grade"`). The model sees the candidates under the letters A, B and
 so on, never their names, and gets each item in two orders. A verdict that
@@ -146,9 +145,8 @@ approximation and runs narrow with few labels at small inclusion probabilities.
 
 ## Choosing items for people to review
 
-The labels behind `hr_judge_ppi()` and `hr_judge_validate()` have to come from
-somewhere. `hr_review_sample()` picks the benchmark outputs people label, for
-one of two purposes.
+`hr_review_sample()` picks the benchmark outputs people label for
+`hr_judge_ppi()` and `hr_judge_validate()`, for one of two purposes.
 
 An estimate sample (`purpose = "estimate"`, the default) is a stratified
 random draw. Each row carries its `inclusion_prob`, so `hr_judge_ppi()` and
@@ -162,7 +160,9 @@ can still differ; the print says so when they do. Oversampling a rare
 verdict with `allocation = "equal"` to reach 50 of each class biases the
 plain rates. Pass the sample's probabilities as
 `hr_judge_validate(inclusion_prob =)` and the record adds design-weighted
-rates beside them, which admission reads in their place. A triage sample
+rates beside them, which admission reads in their place.
+
+A triage sample
 (`purpose = "triage"`) puts the outputs you most want a person to see
 first, by a `priority` you give, such as the runs where a judge and an
 exact match disagree. Its probabilities are `NA`. `hr_judge_ppi()` and
@@ -196,7 +196,7 @@ the reply each sampled run got, read from the run's trace, and
 These stand-in arms call none; "From a review sample to a corrected
 estimate" below runs the whole loop with arms that do.
 
-The sample keeps the draw honest only if you pass its probabilities on. Give
+The weighting works only if you pass the sample's probabilities on. Give
 `hr_judge_ppi()` one value per benchmark row, `NA` off the sample, next to
 the labels on the same rows:
 
@@ -355,10 +355,11 @@ positive in the same way.
 
 ### The rubric test vector
 
-The rubric block of this rubric, written as canonical JSON, and its SHA-256.
+Below are the rubric block of this rubric, written as canonical JSON, and its
+SHA-256.
 Before writing it, `hr_rubric()` trims each string, writes a missing or `NA`
 example field as `""`, keeps the levels in their order and puts the pass
-levels in that order. The hash was computed apart from harnessr, with
+levels in that order. The package's authors computed the hash outside harnessr, with
 `sha256sum` on the text and with Python's
 `json.dumps(block, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`
 and `hashlib.sha256`, and the package's tests check the same vector.
@@ -421,11 +422,10 @@ hr_judge_valid(shared, hr_judge_config("other-judge", cfg$rubric, mode = "grade"
 compare it with anything, so a record made on one task passes on another.
 Print the record and read its task before you rely on it.
 
-A hash proves integrity, not authorship. `record_sha256` shows the file has
+`record_sha256` shows the file has
 not changed since someone wrote it. It cannot show who wrote it, that a judge
 gave those verdicts or that people made the labels: anyone can write a record
-with good figures and a label table that gives them. So `hr_scorer_judge()`
-refuses a record read from a file, with class `hr_judge_unverified`, even
+with good figures and a label table that gives them. `hr_scorer_judge()` therefore refuses a record read from a file, with class `hr_judge_unverified`, even
 when `hr_judge_valid()` accepts it:
 
 ```{r}
@@ -433,7 +433,7 @@ tryCatch(hr_scorer_judge(cfg, shared, grader_judge),
          hr_judge_unverified = function(e) "refused")
 ```
 
-You have three ways to go on, and each shows something different.
+You can go on in three ways, and each proves a different, limited thing:
 
 - `hr_judge_validation_check()` recomputes the figures from the label table
   you were sent and makes no model calls. A match shows the table gives the
@@ -629,8 +629,7 @@ hr_scores_agreement(panel, B = 200)
 ```
 
 `hr_scores_consensus()` gives each item one value. An item one rater scored
-keeps that score, and so does an item its raters agree on. Where they
-disagree, `"majority"` takes the value more than half of them gave,
+keeps that score, and so does an item its raters agree on. If they disagree, `"majority"` takes the value more than half of them gave,
 `"unanimous"` takes none, and `"adjudicated"` takes the value an adjudicator
 gave. An item without a value gets `NA` and `conflict = TRUE`, and the print
 counts those items:
@@ -692,8 +691,7 @@ panel_ref
 ```
 
 Once a benchmark has scored a reference, `hr_reference_add()` refuses new
-items with class `hr_reference_locked`, scores or not. When more scores come
-in after that, read them with the earlier ones and build a new reference
+items with class `hr_reference_locked`, scores or not. If more scores come in later, read them with the earlier ones and build a new reference
 from the whole table.
 
 ### Scores from label sheets
@@ -876,8 +874,7 @@ review_labels <- gr_read_labels(review_files, "judge", rubric = rubric,
 head(review_labels[, c("reviewer", "verdict", "arm", "row", "inclusion_prob")], 3)
 ```
 
-`gr_labels_scores()` turns the labels into scores on the rubric. Where the
-pair disagree on a shared run, an adjudicator settles it, simulated here as
+`gr_labels_scores()` turns the labels into scores on the rubric. If the pair disagree on a shared run, an adjudicator settles it, simulated here as
 before:
 
 ```{r}
@@ -946,8 +943,8 @@ estimate is 0.551, with an interval of 0.488 to 0.615, and the true share is
 
 ### Admission
 
-The correction works for a poor judge too. Admission asks something else:
-whether the judge meets the bounds you registered for a claim. Validate
+The correction works for a poor judge too. Admission tests whether the judge meets the bounds you registered for a
+claim. Validate
 again with the registration, and pass the people's scores as the ceiling.
 The 40 runs both `r01` and `r02` graded give the kappa between them, on the
 same pass and fail collapse as the judge's. The two kappas use different
@@ -1026,8 +1023,7 @@ An admission made from another record or for another configuration stops
 with class `hr_judge_admission_mismatch`, and one changed after it was made
 with `hr_judge_admission_hash_mismatch`. Without an admission the rows stay
 reportable, and the first such scorer in a session warns with class
-`hr_judge_not_admitted` that its accuracy is triage. That default is
-reviewed at the next minor release. The benchmark keeps the scorer's kind,
+`hr_judge_not_admitted` that its accuracy is triage. The maintainers will review that default at the next minor release. The benchmark keeps the scorer's kind,
 the hash of its code, and the judge's configuration, validation and
 admission hashes in its `scorer_provenance` attribute:
 
