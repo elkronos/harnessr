@@ -118,9 +118,7 @@ test_that("the scorer code hash is the same with srcref on or off and in another
   exact <- harnessr:::scorer_fn_sha256(hr_scorer_exact()$fn)
 
   # Another R session, with source references off, gives the same hashes.
-  skip_on_cran()
   rscript <- file.path(R.home("bin"), "Rscript")
-  skip_if_not(file.exists(rscript) || file.exists(paste0(rscript, ".exe")), "needs Rscript")
   script <- withr::local_tempfile(fileext = ".R")
   writeLines(c(sprintf(".libPaths(%s)", paste(deparse(.libPaths()), collapse = "")),
                "options(keep.source = FALSE)",
