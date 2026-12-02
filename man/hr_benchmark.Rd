@@ -81,7 +81,9 @@ the arm called with \code{trace = ctx$trace} (\code{\link[=hr_judge]{hr_judge()}
 they graded the run's answers, they did not make them. The match is exact, so
 \code{"model-x"} and \code{"model-x-2026-01"} differ. Nothing is refused; see the
 note \code{\link[=hr_report]{hr_report()}} adds.}
-\item{\code{reportable}}{\code{FALSE} for rows on the dev split.}
+\item{\code{reportable}}{\code{FALSE} for rows on the dev split, and for every
+row when the scorer is a judge whose admission did not pass (see
+\code{\link[=hr_scorer_judge]{hr_scorer_judge()}}).}
 \item{\code{priced}, \code{as_of}, \code{certain}}{Where the run's \code{usd} came from,
 over the models its requests used: \code{TRUE} when every one has a price,
 the oldest month among their prices, and \code{TRUE} when every registry
@@ -100,7 +102,9 @@ scorer's provenance and the traces. \code{print()} shows each arm's accuracy
 over the reportable rows, the
 mean over runs within each item and then over items, leaving out items
 with no label; the dev split's accuracy, when there is one, is shown apart
-in its own column. It adds failures and cost, with the month of the prices
+in its own column, and so is the accuracy of rows scored by a judge that
+failed admission, in a \code{triage} column. It adds failures and cost, with
+the month of the prices
 or the models that have none, and is descriptive only: no interval.
 
 The \code{scorer_provenance} attribute is a list that says which scorer made

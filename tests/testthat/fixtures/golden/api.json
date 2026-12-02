@@ -697,7 +697,7 @@
       "type": "function"
     },
     "hr_scorer_judge": {
-      "formals": ["judge_config", "validation", "client", "governor = NULL", "draw_index = 0L", "judge_model = judge_config$model", "trust = FALSE"],
+      "formals": ["judge_config", "validation", "client", "governor = NULL", "draw_index = 0L", "judge_model = judge_config$model", "trust = FALSE", "admission = NULL"],
       "type": "function"
     },
     "hr_scores": {

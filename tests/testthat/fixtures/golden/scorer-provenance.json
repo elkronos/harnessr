@@ -42,5 +42,27 @@
     "name": "judge_2ec7647df489",
     "reportable": [true],
     "validation_sha256": true
+  },
+  "judge_admitted": {
+    "admission_sha256": true,
+    "admitted": true,
+    "config_hash": "2ec7647df489c99c15f6869543097e015d1631224f264caaa2fc9f56aa6739f4",
+    "fn_hash_method": "deparse",
+    "fn_sha256": "8971a0e6d746538c6c80753256afd00e85c866a95332fa3836fbc890945156fc",
+    "kind": "judge",
+    "name": "judge_2ec7647df489",
+    "reportable": [true],
+    "validation_sha256": true
+  },
+  "judge_not_admitted": {
+    "admission_sha256": true,
+    "admitted": false,
+    "config_hash": "2ec7647df489c99c15f6869543097e015d1631224f264caaa2fc9f56aa6739f4",
+    "fn_hash_method": "deparse",
+    "fn_sha256": "8971a0e6d746538c6c80753256afd00e85c866a95332fa3836fbc890945156fc",
+    "kind": "judge",
+    "name": "judge_2ec7647df489",
+    "reportable": [false],
+    "validation_sha256": true
   }
 }

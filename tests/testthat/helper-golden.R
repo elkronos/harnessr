@@ -460,9 +460,9 @@ golden_runs <- function() {
 
 # What hr_benchmark() records about its scorer (the scorer_provenance
 # attribute), for fixed scorers: both exact scorers, a custom scorer whose
-# code is written here, and a judge scorer. The fn_sha256 of the exact and
-# judge scorers is a hash of the package's own code, so it changes when that
-# code changes. A judge's validation and admission hashes cover numbers
+# code is written here, and a judge scorer with no admission, a passing one
+# and a failing one. The fn_sha256 of the exact and judge scorers is a hash
+# of the package's own code, so it changes when that code changes. A judge's validation and admission hashes cover numbers
 # written as text, whose last digits differ between platforms, and an
 # admission's time, so the record keeps only whether each is a SHA-256.
 golden_custom_scorer <- function() {
@@ -497,10 +497,17 @@ golden_scorer_provenance <- function() {
   grader <- harnessr::hr_mock_client(function(messages, params) {
     '{"verdict": "pass", "reason": "."}'
   })
+  pass <- harnessr::hr_judge_admit(v, sens_min = 0.75, spec_min = 0.65)
+  fail <- harnessr::hr_judge_admit(v, sens_min = 0.95, spec_min = 0.95)
+  judge_sc <- function(admission) {
+    suppressWarnings(harnessr::hr_scorer_judge(cfg, v, grader, admission = admission))
+  }
   list(exact = prov(harnessr::hr_scorer_exact()),
        exact_raw = prov(harnessr::hr_scorer_exact(normalise = FALSE)),
        custom = prov(golden_custom_scorer()),
-       judge = prov(harnessr::hr_scorer_judge(cfg, v, grader)))
+       judge = prov(judge_sc(NULL)),
+       judge_admitted = prov(judge_sc(pass)),
+       judge_not_admitted = prov(judge_sc(fail)))
 }
 
 # ---------------------------------------------------------------------------
