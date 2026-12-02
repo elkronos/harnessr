@@ -25,15 +25,16 @@
 #' [hr_replay_client()]. Each request a run makes with a draw index is
 #' recorded under the arm's name as well, so a replay of a benchmark answers
 #' each arm with the replies that arm got, even when two arms sent the same
-#' request, and whether all the arms are replayed or some, in any order. An arm whose runs are not distinct draws is refused
-#' with an error of class `hr_duplicate_draw`: a run of an arm on an item is
-#' a duplicate when one of its requests was answered from a cache or a
-#' recording with the same request and draw index as a request of an earlier
-#' run, when one of its replies has the provider response id of a reply in an
-#' earlier run, or when a recording served a reply without its own draw key
-#' (a repeat after the recording ran out of draws, or a recording made
-#' without per-draw keys). Every request a run makes should therefore carry
-#' the run's draw index. An [hr_mock_client()] keeps no cache, so under it an arm that
+#' request, and whether all the arms are replayed or some, in any order.
+#'
+#' `hr_benchmark()` refuses an arm whose runs are not distinct draws, with an
+#' error of class `hr_duplicate_draw`. A run of an arm on an item is a
+#' duplicate in three cases: a cache or a recording answered one of its
+#' requests with the same request and draw index as a request of an earlier
+#' run; one of its replies has the provider response id of a reply in an
+#' earlier run; or a recording served a reply without its own draw key (a
+#' repeat after the recording ran out of draws, or a recording made without
+#' per-draw keys). Send every request a run makes at the run's draw index. An [hr_mock_client()] keeps no cache, so under it an arm that
 #' leaves the index out is not refused; under a cache it would be.
 #'
 #' Every request is checked against `governor` before it is sent, for the
@@ -45,10 +46,10 @@
 #' The runs after it are still started, so every row exists and the refusals
 #' are visible; their requests are refused before anything is sent. With `governor = NULL` the limits are
 #' read from [hr_options()] when the benchmark starts and apply to the whole
-#' benchmark, as they apply to one run of a reader. Those defaults are set
-#' for one run (400 calls), and a benchmark of two arms on 300 items for 5
+#' benchmark, as they apply to one run of a reader. Those defaults suit one
+#' run (400 calls), and a benchmark of two arms on 300 items for 5
 #' runs needs several thousand, so pass a governor sized for the benchmark.
-#' When any run is stopped, `hr_benchmark()` warns (class
+#' If any run is stopped, `hr_benchmark()` warns (class
 #' `hr_budget_stopped`) with the number of runs stopped, the limits that
 #' stopped them, how many of them count against an arm (runs on the dev
 #' split or on items with no label do not) and the first run stopped. With
@@ -77,9 +78,9 @@
 #' do; any other two arms when everything but their names is the same.
 #'
 #' Fewer than 5 runs warns (class `hr_few_runs`): with fewer, run-to-run
-#' spread cannot be told from the differences between arms, and interval
-#' reports are expected to refuse such a benchmark unless it is labelled
-#' descriptive.
+#' spread cannot be told from the differences between arms, and
+#' [hr_report()] gives such a benchmark point estimates only, without
+#' intervals.
 #'
 #' The arms run under a private random stream started from `seed`, so an arm
 #' that samples gives the same draws on every call with the same seed, and the
@@ -87,8 +88,8 @@
 #'
 #' @param arms An [hr_arm()] or a list of them, with unique names.
 #' @param reference An [hr_reference()].
-#' @param runs How many times each arm runs on each item: a whole number, at
-#'   least 1. 5 or more is the expected minimum.
+#' @param runs The number of times each arm runs on each item: a whole
+#'   number, at least 1. Use 5 or more; fewer warns.
 #' @param client The client passed to the arms in `ctx$client`, or `NULL`
 #'   for arms that call no model.
 #' @param scorer An [hr_scorer()]; [hr_scorer_exact()] by default.
@@ -101,22 +102,22 @@
 #' @return An object of class `hr_bench`, a data frame with one row per
 #'   cluster x item x arm x run and the columns
 #' \describe{
-#'   \item{`cluster`, `item`, `arm`, `run`, `split`}{Which run of which arm
-#'     on which item.}
+#'   \item{`cluster`, `item`, `arm`, `run`, `split`}{The run, arm and
+#'     item the row records.}
 #'   \item{`correct`}{`TRUE` or `FALSE`, or `NA` on every run of an item
 #'     with no label (its `failure_kind` is still recorded).}
-#'   \item{`outcome`}{What the scorer saw (see [hr_scorer()]).}
-#'   \item{`failure_kind`}{Why a wrong run was wrong: `"parse_failure"`,
+#'   \item{`outcome`}{The output as the scorer saw it (see [hr_scorer()]).}
+#'   \item{`failure_kind`}{The reason a wrong run was wrong: `"parse_failure"`,
 #'     `"refusal"`, `"not_in_document"`, `"wrong"`, `"budget_stop"` or
 #'     `"error"`; `NA` when it was correct.}
 #'   \item{`tokens_in`, `tokens_out`, `tokens_reasoning`, `tokens_cached`}{The
 #'     run's prompt and reply tokens over its model calls, and the reasoning
 #'     and cached input tokens among them that the provider reported.}
-#'   \item{`usd`}{What the run cost, every request priced at its own model,
+#'   \item{`usd`}{The run's cost in dollars, every request priced at its own model,
 #'     embeddings included, as [hr_trace_cost()] prices it: 0 for requests a
 #'     cache or a recording answered, `NA` when a model has no price.}
-#'   \item{`usd_provenance`}{Where the token counts the cost rests on came
-#'     from, over the requests that were paid for: `"reported"` when the
+#'   \item{`usd_provenance`}{The source of the token counts behind the cost,
+#'     over the requests that were paid for: `"reported"` when the
 #'     provider reported them all, else `"counted"` when they were counted with
 #'     the model's own tokenizer, else `"estimated"`; `"none"` when the run
 #'     paid for no request, and `NA` when a request does not say.}
@@ -126,20 +127,20 @@
 #'     `attr(x, "traces")` under that name, and which every step the run
 #'     added to the benchmark's trace, `attr(x, "trace")`, carries as
 #'     `ledger_id`.}
-#'   \item{`self_judged`}{Whether the run was graded by a judge on the same
-#'     model as the arm: `TRUE` when the scorer's `judge_model` (see
+#'   \item{`self_judged`}{Marks a run graded by a judge on the same model as
+#'     the arm: `TRUE` when the scorer's `judge_model` (see
 #'     [hr_scorer_judge()]) equals the model or the served model of one of
 #'     the run's model requests, `FALSE` when the run made model requests
 #'     with a known model and none equals it, and `NA` when the scorer names
 #'     no judge model or the run recorded no model. The requests of a judge
 #'     the arm called with `trace = ctx$trace` ([hr_judge()]) are left out:
-#'     they graded the run's answers, they did not make them. The match is exact, so
-#'     `"model-x"` and `"model-x-2026-01"` differ. Nothing is refused; see the
-#'     note [hr_report()] adds.}
+#'     they graded the run's answers. The match is exact, so
+#'     `"model-x"` and `"model-x-2026-01"` differ. A self-judged run is kept,
+#'     and [hr_report()] adds a note about it.}
 #'   \item{`reportable`}{`FALSE` for rows on the dev split, and for every
 #'     row when the scorer is a judge whose admission did not pass (see
 #'     [hr_scorer_judge()]).}
-#'   \item{`priced`, `as_of`, `certain`}{Where the run's `usd` came from,
+#'   \item{`priced`, `as_of`, `certain`}{The provenance of the run's `usd`,
 #'     over the models its requests used: `TRUE` when every one has a price,
 #'     the oldest month among their prices, and `TRUE` when every registry
 #'     entry is a fact rather than a guess (see [hr_trace_cost()]). `NA` for
@@ -169,11 +170,11 @@
 #'     [hr_scorer_judge()], `"custom"` for any other [hr_scorer()].}
 #'   \item{`name`}{The scorer's name, as in the `scorer` attribute.}
 #'   \item{`fn_sha256`}{The SHA-256 of the scorer function's code.}
-#'   \item{`fn_hash_method`}{How `fn_sha256` was made: `"deparse"`, the
+#'   \item{`fn_hash_method`}{The method behind `fn_sha256`: `"deparse"`, the
 #'     function's arguments and body as [deparse()] writes them once
 #'     [utils::removeSource()] has taken out the source references, lines
-#'     joined with a newline. The code, not the source text or the
-#'     serialised function, so the hash stays the same across sessions, with
+#'     joined with a newline. Hashing the code instead of the source text or
+#'     the serialised function keeps the hash the same across sessions, with
 #'     `options(keep.source)` on or off, and with or without byte compiling.
 #'     Comments and spacing do not change it. The function's environment is
 #'     left out, so two scorers with the same code and different captured

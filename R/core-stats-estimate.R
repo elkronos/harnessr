@@ -218,7 +218,7 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' lambda = 1 the untuned estimator, so tuning never does worse than either
 #' in large samples: poor predictions get little weight.
 #'
-#' When `pi` is given and varies, the labelled units were drawn with unequal
+#' If `pi` is given and varies, the labelled units were drawn with unequal
 #' probabilities from the whole set (U and L together, N + n units), and the
 #' rectifier is inverse-probability weighted as in design-based supervised
 #' learning (Egami et al. 2023). Each unit gets the pseudo-outcome
@@ -238,7 +238,7 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' @param pi Optional probability with which each labelled unit was chosen for
 #'   labelling, in (0, 1].
 #' @param conf Confidence level.
-#' @param tune Whether to tune lambda (PPI++). `FALSE` fixes it at 1.
+#' @param tune `TRUE` to tune lambda (PPI++). `FALSE` fixes it at 1.
 #' @return A one-row data frame: `estimate`, `se`, `lower`, `upper`, `n`
 #'   (labelled), `N` (unlabelled), `lambda` and `method` (`"ppi"`, `"ppi++"`,
 #'   `"dsl"` or `"dsl tuned"`).

@@ -21,9 +21,9 @@
 #' \describe{
 #'   \item{`correct`}{`TRUE`, `FALSE`, or `NA` when the item cannot be scored
 #'     (it has no label).}
-#'   \item{`outcome`}{What the scorer saw, as one string (for the exact
+#'   \item{`outcome`}{The output as the scorer saw it, as one string (for the exact
 #'     scorer, the answer as compared), or `NA`.}
-#'   \item{`failure_kind`}{Why a wrong output was wrong: `"parse_failure"`,
+#'   \item{`failure_kind`}{The reason a wrong output was wrong: `"parse_failure"`,
 #'     `"refusal"`, `"not_in_document"`, `"wrong"`, `"budget_stop"` or
 #'     `"error"`. `NA` when the output was correct.}
 #' }

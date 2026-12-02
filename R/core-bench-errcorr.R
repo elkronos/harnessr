@@ -10,7 +10,7 @@
 #' wrong for a person to check by hand. It reads only the benchmark's rows
 #' and sends nothing.
 #'
-#' Each arm is reduced to one result per item: an error when it was wrong on
+#' The function reduces each arm to one result per item: an error when it was wrong on
 #' more than half of its scored runs of the item. Items with no label (every
 #' `correct` `NA`) are left out.
 #'
@@ -19,14 +19,15 @@
 #'     coefficient (the correlation of two 0/1 error indicators over the
 #'     items) within each stratum of item difficulty. Two arms both wrong on
 #'     the hard items are correlated for that reason alone; within a stratum
-#'     of items of like difficulty, what is left is the shared blind spot.
+#'     of items of like difficulty, the correlation that remains measures
+#'     errors the two arms share beyond difficulty.
 #'     Difficulty is the share of all the arms' scored runs on an item that
 #'     were wrong, cut into `n_strata` groups at its quantiles, unless
 #'     `strata` gives each item's stratum (as [hr_reference()]'s `strata`
 #'     do). `phi_pooled` is the mean of the strata's phi weighted by their
 #'     items, over strata where phi is defined (both arms right on some items
 #'     and wrong on others). Because difficulty is read from the same runs,
-#'     the strata are a coarse adjustment, not an independent one.}
+#'     the strata give only a coarse adjustment.}
 #'   \item{Same wrong answer}{For each pair, of the items both got wrong
 #'     where both gave an answer (`outcome` not `NA`), the share where they
 #'     gave the same wrong answer (each arm's most frequent wrong outcome on
@@ -35,8 +36,7 @@
 #'     this rate for models that share a provider or architecture.}
 #'   \item{Hand-check sample}{Up to `n_check` items every arm got wrong,
 #'     drawn at random with `seed`, with each arm's wrong outcome, for a
-#'     person to read. Unanimous errors are where a label can be the thing
-#'     that is wrong.}
+#'     person to read. An item every arm got wrong may have a wrong label.}
 #' }
 #'
 #' Yen's Q3, the residual correlation of a one-parameter item response model
@@ -47,10 +47,10 @@
 #' @param strata `NULL` to stratify by difficulty, or each item's stratum: a
 #'   vector named by item, or one value per item in the order of
 #'   `unique(bench$item)`.
-#' @param n_strata How many difficulty strata, when `strata` is `NULL`: a
+#' @param n_strata The number of difficulty strata, when `strata` is `NULL`: a
 #'   whole number from 1 to 10, default 3. Fewer are made when the items take
 #'   fewer distinct difficulties.
-#' @param n_check How many items every arm got wrong to sample for a hand
+#' @param n_check The number of items every arm got wrong to sample for a hand
 #'   check: a whole number, 0 or more, default 10.
 #' @param held_out `TRUE` (the default) reads only the rows that count as
 #'   evidence (`reportable`, so not the dev split); `FALSE` reads every row.
@@ -65,9 +65,9 @@
 #'       where both gave an outcome), `same_wrong` and `same_wrong_rate`.}
 #'     \item{`check`}{The hand-check sample: `item` and one column per arm
 #'       holding its wrong outcome.}
-#'     \item{`all_wrong`}{How many items every arm got wrong.}
+#'     \item{`all_wrong`}{The number of items every arm got wrong.}
 #'     \item{`strata`}{Each item's stratum, named by item.}
-#'     \item{`q3`}{Why Yen's Q3 is not given.}
+#'     \item{`q3`}{The reason Yen's Q3 is not given.}
 #'   }
 #' @seealso [hr_benchmark()], [hr_report()], `vignette("evaluate")`
 #' @export

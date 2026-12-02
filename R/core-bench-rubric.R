@@ -52,15 +52,15 @@
 #' - each example has all four fields, with `NA` or a missing `input`,
 #'   `output` or `why` written as `""`.
 #'
-#' The rubric's prompt text comes from a person, and a shared rubric from
-#' someone else. Printing a rubric shows its criterion, anchors and examples
+#' A person writes a rubric's prompt text, and someone other than you wrote
+#' a shared rubric. Printing a rubric shows its criterion, anchors and examples
 #' in full, with control characters and the marks that reorder text written
 #' as visible escape codes, so a terminal cannot hide any of it. Print a
 #' rubric you were sent and read all three before you use it.
 #' [hr_judge_config()] takes a rubric for a grade-mode judge and shows the
 #' text the judge reads.
 #'
-#' @param criterion What is judged, one non-blank string.
+#' @param criterion The criterion the judge applies, one non-blank string.
 #' @param levels The grades a judge may give, two or more distinct non-blank
 #'   strings. Whole numbers are allowed and stored as strings, so `5:1` gives
 #'   `"5"` to `"1"`. For an ordinal scale, list the best grade first.
@@ -624,7 +624,7 @@ as_json.hr_rubric <- function(x, pretty = TRUE, ...) {
 #' shows a file and a test vector.
 #'
 #' @param rubric An `hr_rubric`.
-#' @param path Where to write the file.
+#' @param path The file to write.
 #' @param x A path to a rubric file, or its JSON as one string.
 #' @return `hr_rubric_save()` returns `path`, invisibly. `hr_rubric_read()`
 #'   returns an `hr_rubric`.

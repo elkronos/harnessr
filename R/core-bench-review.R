@@ -26,9 +26,9 @@
 #' [hr_signal_policy()]). Every row has `inclusion_prob = NA`, and the sample
 #' carries `reportable = FALSE`. [hr_ht_estimate()] and [hr_judge_ppi()]
 #' refuse an `NA` probability, so a triage sample cannot become an estimate
-#' through them. Nothing stops you from passing `NULL` or a constant of your
-#' own as the probabilities of those functions instead; the figure is then
-#' yours to defend.
+#' through them. You can still pass `NULL` or a constant of your own as the
+#' probabilities of those functions; the package then cannot check the
+#' figure.
 #'
 #' A unit is one run (`unit = "run"`, one row of the benchmark) or one item
 #' (`unit = "item"`): a drawn item brings every arm and run on it, and each
@@ -87,9 +87,9 @@
 #' [hr_judge_validate()],
 #' naming rounding as the cause under proportional allocation.
 #' It ends with the admission route the design supports for a claim that a
-#' judge stands in for people. Admission is that claim checked against
-#' people, which [hr_judge_admit()] makes from a validation record; the
-#' print says which evidence the sample can hold. The ceiling route compares the judge's agreement with
+#' judge stands in for people. [hr_judge_admit()] checks that claim against
+#' a validation record; the print says which route the sample's design
+#' supports. The ceiling route compares the judge's agreement with
 #' people (Cohen's kappa) with the kappa between one fixed pair of people on
 #' the double-labelled units, and needs at least 30 of them; under 50 the
 #' kappa interval is about plus or minus 0.2. The alternative annotator
@@ -97,7 +97,7 @@
 #' each. A triage sample prints that it is not for estimates.
 #'
 #' @param x An [hr_benchmark()] result.
-#' @param n How many units to draw: a whole number from 1 to the number of
+#' @param n The number of units to draw: a whole number from 1 to the number of
 #'   units in the population.
 #' @param strata `NULL` for one stratum, the names of one or more columns of
 #'   `x` (their values joined with `" / "`), or a vector with one value per
@@ -377,7 +377,7 @@ print.hr_review_sample <- function(x, ...) {
 #' can differ from what the model said.
 #'
 #' @param x An [hr_benchmark()] result, with its traces.
-#' @param rows Which rows of `x`: `NULL` for every row, row numbers, a
+#' @param rows The rows of `x` to read: `NULL` for every row, row numbers, a
 #'   logical vector with one value per row, or an [hr_review_sample()] of
 #'   `x`.
 #' @return A data frame with one row per chosen row of `x` and the columns

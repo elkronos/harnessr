@@ -42,16 +42,16 @@
 #' taken at face value the guarantee then fails for new documents (with 30
 #' documents of 20 items, a true error rate of 0.12 and an intraclass
 #' correlation of 0.3, a gate at `alpha = 0.10` and `delta = 0.05` passed in
-#' 8.7 percent of draws, not at most 5 percent). So the bound is taken on an
-#' effective sample: `ucb = qbeta(1 - delta, k / deff + 1, (n - k) / deff)`,
+#' 8.7 percent of draws, not at most 5 percent). `hr_gate_threshold()`
+#' therefore takes the bound on an effective sample: `ucb = qbeta(1 - delta, k / deff + 1, (n - k) / deff)`,
 #' where `deff`, the design effect at that threshold, is the cluster
 #' (linearisation) variance of `k / n` over the calibration half's
 #' `cluster`s divided by the variance the same formula gives with each item
 #' its own cluster, and is never below 1 (Kish 1965). In the draws above the
 #' gate then passed in 2.4 percent of them. Items with no cluster, or in
-#' clusters of one, give `deff = 1` and the exact Clopper-Pearson bound. So
-#' do a single cluster and a threshold with no error (or no right item)
-#' among its units, where there is no spread to measure; the bound is then
+#' clusters of one, give `deff = 1` and the exact Clopper-Pearson bound. A
+#' single cluster, and a threshold with no error (or no right item) among
+#' its units, give the same, since there is no spread to measure; the bound is then
 #' only as good as the assumption that the items are independent. With few
 #' clusters `deff` is itself noisy and the guarantee is approximate.
 #'
@@ -216,7 +216,7 @@ gate_deff <- function(k_j, n_j) {
   max(1, v_cluster / v_item)
 }
 
-#' What a signal may do, and what happens when it may not
+#' Set the action a signal may gate, and its fallback
 #'
 #' A policy names a signal, the action it would gate and where an item goes
 #' when the signal cannot gate it. [hr_apply_signal()] applies it.
@@ -226,7 +226,7 @@ gate_deff <- function(k_j, n_j) {
 #' matches the run's `key` ([hr_calibration_valid()]), its status is
 #' `"gating"`, and its gate was set for the policy's action. Otherwise the
 #' signal is advisory: `gated` is `FALSE`, the action is not taken, the item
-#' is routed by `on_fail`, and `reason` says which condition failed. When the
+#' is routed by `on_fail`, and `reason` says which condition failed. If the
 #' signal does gate, the action is taken for a value whose mapped probability
 #' is at or above the gate's threshold, and a value below it is routed by
 #' `on_fail`. No reader calls this yet, so nothing in the package gates on a
@@ -235,7 +235,7 @@ gate_deff <- function(k_j, n_j) {
 #' @param signal The signal's name.
 #' @param action The action the signal would gate, as given to
 #'   [hr_gate_threshold()].
-#' @param on_fail Where an item goes when the signal does not gate it:
+#' @param on_fail The route for an item the signal does not gate:
 #'   `"route_check"` (an outside check, the default), `"route_person"` or
 #'   `"ignore"`.
 #' @return `hr_signal_policy()` returns an `hr_signal_policy`: a list with

@@ -114,10 +114,10 @@ tfidf_apply <- function(tokens, idf) {
 #' * Each row is then divided by its Euclidean norm. A text with no kept term
 #'   is a row of zeros.
 #'
-#' The result is an ordinary dense base R matrix. That is fine at the sizes a
+#' The result is an ordinary dense base R matrix, which suits the sizes a
 #' benchmark reference or a screening set has (a few thousand texts by at most
-#' `max_features` terms is tens of megabytes); it is not meant for a corpus of
-#' millions.
+#' `max_features` terms is tens of megabytes). For a corpus of millions, use a
+#' sparse tool.
 #'
 #' @param texts Character vector of texts. `NA` is read as an empty text.
 #' @param min_df Smallest number of texts a term must appear in.

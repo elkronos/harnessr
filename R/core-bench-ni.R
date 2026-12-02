@@ -47,8 +47,8 @@
 #' worst case, since later steps test at larger levels. With `holm = FALSE`,
 #' alpha' = alpha.
 #'
-#' The closed form is a first estimate. Power for a study is better planned
-#' by simulation from a pilot fitted on the dev split. Set against the
+#' The closed form is a first estimate. Plan a study's power by simulation
+#' from a pilot fitted on the dev split. Set against the
 #' report's cluster-robust t bound (`dev/sim-power.R`, 2000 replicates,
 #' seed 1), the MDD at 80% power was 0.16 and 0.17 points below the
 #' simulated one at 80 equal clusters (one and nine contrasts; simulated
@@ -73,7 +73,7 @@
 #' @param alpha The one-sided significance level, in (0, 0.5). 0.025 matches
 #'   a one-sided 97.5% bound.
 #' @param n_contrasts The number of confirmatory contrasts in the Holm family.
-#' @param holm Whether to adjust alpha for Holm over `n_contrasts`.
+#' @param holm `TRUE` to adjust alpha for Holm over `n_contrasts`.
 #' @param delta The difference to detect, as a proportion (0.08 for 8
 #'   points).
 #' @param true_diff The true difference assumed for a non-inferiority test,
@@ -336,7 +336,7 @@ print.hr_n_needed <- function(x, ...) {
 #'   baseline from a pilot on the dev split.
 #' @param confirmatory `TRUE` for a confirmatory contrast, in the Holm family
 #'   and held to the MDD; `FALSE` for an exploratory one.
-#' @param cost_test Whether the verdict also needs `new` to be cheaper than
+#' @param cost_test `TRUE` if the verdict also needs `new` to be cheaper than
 #'   `reference`.
 #' @param plan The [hr_reference()] the benchmark will score, before it is
 #'   scored.

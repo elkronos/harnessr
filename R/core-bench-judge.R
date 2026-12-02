@@ -119,11 +119,11 @@
 #' read its criterion, anchors and examples before you use it.
 #'
 #' @param model The judge's model, one string.
-#' @param rubric What the judge is to decide: one string in words, or, for
+#' @param rubric The question the judge decides: one string in words, or, for
 #'   mode `"grade"`, an [hr_rubric()].
 #' @param mode `"select"` (choose one of several candidates), `"grade"`
 #'   (grade one response against a reference) or `"pairwise"` (A, B or a tie).
-#' @param orders How many presentation orders each item is judged in.
+#' @param orders The number of presentation orders the judge sees each item in.
 #' @param schema `NULL` for the default reply schema, or a JSON schema (a
 #'   list) with a string `verdict` property.
 #' @param positive For `"grade"`, the grade that counts as positive (the
@@ -333,7 +333,7 @@ print.hr_judge_config <- function(x, ...) {
 #' requests are recorded in a trace of the judge's own (`$trace`), and their
 #' cost is reported in `$judge_cost`.
 #'
-#' When `trace` is given, the judge is a step of the run that trace records,
+#' With `trace`, the judge is a step of the run that trace records,
 #' as a judge called inside an [hr_arm()] with `trace = ctx$trace` is. It is
 #' held to what that run's governor has left (calls, dollars and tokens),
 #' and to `governor` as well when one is given: each limit is the lower of
@@ -342,8 +342,8 @@ print.hr_judge_config <- function(x, ...) {
 #' draw index and under its draw scope, as a stage's are, so each run of a
 #' benchmark is judged in its own draw and a cache does not hand every run
 #' the first run's verdict. A `draw_index` above 0 is used instead of the
-#' trace's. When the judgement ends, the judge's trace is folded into
-#' `trace`: its requests count against the run's governor and are part of
+#' trace's. At the end of the judgement, `hr_judge()` folds the judge's
+#' trace into `trace`: its requests count against the run's governor and are part of
 #' every cost read from that trace, such as the run's `usd` in
 #' [hr_benchmark()]. Each folded request names the judge's configuration
 #' hash in its `judge` field, so [hr_benchmark()] leaves it out when it
@@ -365,7 +365,7 @@ print.hr_judge_config <- function(x, ...) {
 #'   reference answer. Required for `"grade"`.
 #' @param model The judge's model; the client's model when `NULL`.
 #' @param orders Presentation orders. See [hr_judge_config()].
-#' @param rubric What the judge decides, in words, or an [hr_rubric()] for
+#' @param rubric The judge's question in words, or an [hr_rubric()] for
 #'   mode `"grade"` (see [hr_judge_config()]).
 #' @param schema `NULL`, or a reply schema with a string `verdict` property.
 #' @param trace Optional `gr_trace` of the run the judge is part of. Its
@@ -394,8 +394,8 @@ print.hr_judge_config <- function(x, ...) {
 #'     then where the prices came from: `priced`, `as_of` and `certain` (as
 #'     in [hr_trace_cost()], over the judge's models) and `models`, the
 #'     models priced.}
-#'   \item{`mode`, `model`, `candidates` (the ids), `config_hash`}{What was
-#'     judged and under which configuration.}
+#'   \item{`mode`, `model`, `candidates` (the ids), `config_hash`}{The judged
+#'     candidates and the configuration used.}
 #'   \item{`trace`}{The judge's own `gr_trace`.}
 #' }
 #' @references
@@ -712,9 +712,8 @@ print.hr_judgement <- function(x, ...) {
 #' the scale was collapsed. Agreement on the full ordinal scale is not
 #' measured.
 #'
-#' Whether the agreement is good enough for a given use is a decision to
-#' register before labelling with [hr_judge_registration()], for example
-#' lower bounds on sensitivity and specificity and a swap-inconsistency rate
+#' Register the agreement a given use needs before labelling, with
+#' [hr_judge_registration()]: for example lower bounds on sensitivity and specificity and a swap-inconsistency rate
 #' of at most 10%. This function measures; [hr_judge_admit()] reads the
 #' record against the registration and says whether the judge is admitted.
 #'
@@ -758,7 +757,7 @@ print.hr_judgement <- function(x, ...) {
 #' judge's `kappa` is against the `human` column over every labelled item,
 #' often a consensus or adjudicated label, and the human kappa is one rater
 #' against the other on the double-labelled items. Agreement with a cleaned
-#' consensus label tends to run higher than agreement between two people.
+#' consensus label is usually higher than agreement between two people.
 #'
 #' - When one fixed pair of raters scored every double-labelled item, the
 #'   record gains `human_kappa`, Cohen's kappa between the two with a
@@ -791,7 +790,7 @@ print.hr_judgement <- function(x, ...) {
 #'     judgement's outcome; `"unresolved"` marks an inconsistent item and
 #'     `"failed"` an item with no swap check. With neither column, every `NA`
 #'     in `judge` is taken as inconsistent.}
-#'   \item{`config_hash`}{Optional. When given, every row must carry the
+#'   \item{`config_hash`}{Optional. If given, every row must carry the
 #'     configuration's hash: labels on another configuration's outputs are
 #'     refused.}
 #' }
@@ -824,7 +823,7 @@ print.hr_judgement <- function(x, ...) {
 #' @param registration Optional. The [hr_judge_registration()] made before
 #'   the labelling. Its `record_sha256` is stored in the record as
 #'   `registration_sha256`, so [hr_judge_admit()] can tell whether it is
-#'   given the registration the record was made under. When `labels`
+#'   given the registration the record was made under. If `labels`
 #'   carries the import time of its scores, as [hr_scores_judge_labels()]
 #'   gives it, the record keeps it too, as `labels_imported_utc`, so
 #'   admission can tell whether the registration came first. Without
@@ -1393,8 +1392,8 @@ validation_ceiling_text <- function(x) {
 #'
 #' The judge's requests are recorded in the scorer's own trace (`$trace`),
 #' held to `governor`, and never in the runs' traces, so a benchmark's cost
-#' columns leave judging out. Accuracy estimated by a judge should be
-#' reported corrected against human labels, with [hr_judge_ppi()].
+#' columns leave judging out. Report judge-estimated accuracy corrected
+#' against human labels with [hr_judge_ppi()].
 #'
 #' @param judge_config A grade-mode [hr_judge_config()].
 #' @param validation Its [hr_judge_validate()] record.
@@ -1437,9 +1436,9 @@ validation_ceiling_text <- function(x) {
 #' With `admission = NULL` the rows stay reportable, as before admission
 #' existed, and the first judge scorer built that way in a session warns
 #' with class `hr_judge_not_admitted`: the judge has no admission, so its
-#' accuracy is triage. Later scorers in the session do not warn again. This
-#' default is reviewed at the next minor release, which may make `NULL`
-#' mark the rows not reportable.
+#' accuracy is triage. Later scorers in the session do not warn again. The
+#' next minor release revisits this default and may make `NULL` mark the
+#' rows not reportable.
 #' @section Records from files:
 #' A record read with [hr_judge_validation_read()] (`origin = "file"`) is
 #' refused by default with an error of class `hr_judge_unverified`, even when
@@ -1642,9 +1641,9 @@ judge_not_admitted_first <- function() {
 #' Judge-scored accuracy corrected with human labels
 #'
 #' @description
-#' A judge's accuracy figures are biased by its own errors. Given the judge's
-#' score on every item and human labels on a sample of them, this returns the
-#' prediction-powered estimate of the human-scored mean (Angelopoulos et al.
+#' A judge's own errors bias its accuracy figures. Given the judge's score on
+#' every item and human labels on a sample of them, `hr_judge_ppi()` returns
+#' the prediction-powered estimate of the human-scored mean (Angelopoulos et al.
 #' 2023), through [hr_ppi()]:
 #'
 #'     estimate = mean(judge on unlabelled) + mean(human - judge on labelled)
@@ -1652,7 +1651,7 @@ judge_not_admitted_first <- function() {
 #' with PPI++ tuning by default.
 #'
 #' @details
-#' When `inclusion_prob` varies, the labelled
+#' If `inclusion_prob` varies, the labelled
 #' items were drawn with unequal probabilities and the correction is
 #' inverse-probability weighted, the design-based supervised learning form
 #' (Egami et al. 2023):
@@ -1676,7 +1675,7 @@ judge_not_admitted_first <- function() {
 #'   chosen for human labelling: one per item, or one per labelled item in
 #'   the order the labelled items have in `human_labels`.
 #' @param conf Confidence level.
-#' @param tune Whether to tune lambda (PPI++); see [hr_ppi()].
+#' @param tune `TRUE` to tune lambda (PPI++); see [hr_ppi()].
 #' @return The one-row data frame of [hr_ppi()], with `judge_mean`, the
 #'   uncorrected mean of `judge_scores`, added.
 #' @references

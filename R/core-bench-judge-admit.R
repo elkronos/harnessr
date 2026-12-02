@@ -74,7 +74,7 @@
 #' @param x For `hr_judge_registration_save()`, `as_json()` and `print()`, an
 #'   `hr_judge_registration`. For `hr_judge_registration_read()`, a path to a
 #'   registration file, or its JSON as one string.
-#' @param path Where to write the file.
+#' @param path The file to write.
 #' @param pretty For `as_json()`, `TRUE` to indent the text; `FALSE` gives
 #'   the canonical text the file holds, without its final newline.
 #' @param ... Ignored.
@@ -312,7 +312,7 @@ print.hr_judge_registration <- function(x, ...) {
 #' Conditions, by claim:
 #'
 #' - `sensitivity` and `specificity`: the lower end of the interval must
-#'   reach `sens_min` and `spec_min`. When the record holds design-weighted
+#'   reach `sens_min` and `spec_min`. If the record holds design-weighted
 #'   rates (`inclusion_prob` in [hr_judge_validate()]), their bootstrap
 #'   intervals are read in place of the Wilson intervals, since they estimate
 #'   the population the sample was drawn from.
@@ -339,13 +339,14 @@ print.hr_judge_registration <- function(x, ...) {
 #'
 #' Thresholds come from `registration`, or from `...` when there is none.
 #' Thresholds given in `...` are labelled post hoc, since they were chosen
-#' with the record at hand. So is a registration made after the scores were
-#' imported (the record's `labels_imported_utc`) or after the record was made
+#' with the record at hand. The same label goes on a registration made after
+#' the scores were imported (the record's `labels_imported_utc`) or after the record was made
 #' (`validated_at`), and one other than the registration the record was made
 #' under (`registration_sha256`). The record keeps the import time only when
 #' [hr_judge_validate()] was given the registration; a registration given
-#' only here is compared with `validated_at` alone. The label shows order;
-#' it cannot stop a user who registers after looking.
+#' only here is compared with `validated_at` alone. The label records which
+#' came first; it cannot stop a user who registers after looking at the
+#' labels.
 #'
 #' @param validation An `hr_judge_validation`, made in the session or read
 #'   from a file.
