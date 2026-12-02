@@ -4,7 +4,7 @@
 # A store is a directory of JSON files (hr_store()). Every file is written
 # once, under a temporary name and renamed, and its name is its uid: the
 # SHA-256 of its own canonical JSON without `uid`, `stored_utc` and the
-# package version. Every reader computes the hash again, so a changed byte is
+# package version (store_unhashed() names the fields each type leaves out). Every reader computes the hash again, so a changed byte is
 # found (hr_store_corrupt). There is no index file and no lock: two processes
 # that write the same uid write the same content, and a reader never sees a
 # file before its rename.
@@ -39,11 +39,23 @@
   object = c("value", "portable", "portable_sha256", "rubric_sha256", "locked", "locked_at")
 )
 
-#' Fields a file holds that its uid does not cover: the time of the write,
-#' the package version, the uid itself, a steps file's own hash, and a
+#' Fields no file's hash covers: the time of the write, the package version
+#' and the uid itself. A run header's `steps_sha256` is hashed, so a run's uid
+#' covers its steps.
+#' @noRd
+.hr_store_unhashed <- c("uid", "stored_utc", "harnessr")
+
+#' Fields one file type's hash also leaves out: a steps file's own hash, and a
 #' benchmark's child uids, which are made from the benchmark's uid.
 #' @noRd
-.hr_store_unhashed <- c("uid", "stored_utc", "harnessr", "steps_sha256", "child_uids")
+.hr_store_unhashed_type <- list(steps = "steps_sha256", bench = "child_uids")
+
+#' The fields a file of this kind or type leaves out of its hash.
+#' @noRd
+store_unhashed <- function(type) {
+  extra <- if (is.character(type) && length(type) == 1L) .hr_store_unhashed_type[[type]]
+  c(.hr_store_unhashed, extra)
+}
 
 # ---- canonical JSON, fast -----------------------------------------------------
 
@@ -162,10 +174,10 @@ store_json_numbers <- function(v) {
 }
 
 #' The SHA-256 of a store file's content: its canonical JSON without the
-#' fields .hr_store_unhashed lists.
+#' fields store_unhashed() lists for its kind.
 #' @noRd
 store_content_sha256 <- function(env) {
-  sha256_hex(store_canonical(env[setdiff(names(env), .hr_store_unhashed)]))
+  sha256_hex(store_canonical(env[setdiff(names(env), store_unhashed(env[["kind"]]))]))
 }
 
 # ---- writing ------------------------------------------------------------------
@@ -258,7 +270,7 @@ store_read_file <- function(path, type, kind = NULL) {
   if (!is.null(want) && !identical(obj[["kind"]], want)) {
     store_corrupt(where, sprintf("it holds a %s, not a %s", obj[["kind"]], want), path)
   }
-  hashed <- store_hashed_bytes(bytes, .hr_store_unhashed)
+  hashed <- store_hashed_bytes(bytes, store_unhashed(type))
   computed <- if (is.null(hashed)) NA_character_ else digest::digest(hashed, algo = "sha256",
                                                                     serialize = FALSE)
   stored <- if (type == "steps") obj[["steps_sha256"]] else uid

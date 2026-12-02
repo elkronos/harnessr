@@ -196,6 +196,38 @@ test_that("a put is idempotent and changes no random state", {
   expect_false(identical(hr_store_put(s, tr, name = "other"), uid))
 })
 
+test_that("a run's uid covers its steps", {
+  s <- store_tmp()
+  f <- withr::local_tempfile(fileext = ".json")
+  tr <- store_run("q", hr_mock_client(function(m, p) "AAAA"))
+  hr_trace_save(tr, f)
+  a <- hr_store_put(s, hr_trace_read(f))
+  # The same trace with another reply: every header field is the same.
+  txt <- readLines(f, warn = FALSE)
+  writeLines(gsub("AAAA", "BBBB", txt, fixed = TRUE), f)
+  b <- hr_store_put(s, hr_trace_read(f))
+  expect_false(identical(a, b))
+  expect_length(list.files(file.path(s$path, "runs")), 2L)
+  expect_identical(hr_store_get(s, a)$steps[[1]]$response, "AAAA")
+  expect_identical(hr_store_get(s, b)$steps[[1]]$response, "BBBB")
+
+  # Steps changed with their hash changed to match, in both files, no
+  # longer match the header's uid.
+  sp <- store_file(s, "steps", a)
+  rp <- store_file(s, "runs", a)
+  steps_txt <- rawToChar(readBin(sp, "raw", file.size(sp)))
+  old <- jsonlite::parse_json(steps_txt)$steps_sha256
+  edited <- charToRaw(gsub("AAAA", "CCCC", steps_txt, fixed = TRUE))
+  new <- digest::digest(harnessr:::store_hashed_bytes(edited, harnessr:::store_unhashed("steps")),
+                        algo = "sha256", serialize = FALSE)
+  writeBin(charToRaw(gsub(old, new, rawToChar(edited), fixed = TRUE)), sp)
+  head_txt <- rawToChar(readBin(rp, "raw", file.size(rp)))
+  writeBin(charToRaw(gsub(old, new, head_txt, fixed = TRUE)), rp)
+  expect_identical(harnessr:::store_read_file(sp, "steps")$steps[[1]]$response, "CCCC")
+  expect_error(hr_store_get(s, a), class = "hr_store_corrupt")
+  expect_error(hr_store_runs(s), class = "hr_store_corrupt")
+})
+
 test_that("a later snapshot supersedes the earlier one", {
   s <- store_tmp()
   cl <- hr_mock_client(store_answer)
