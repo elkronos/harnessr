@@ -231,6 +231,8 @@ test_that("replay and hr_bench_outputs() refuse a run from a content = \"none\" 
   expect_error(hr_replay_client(back), class = "hr_trace_no_content")
   bu <- hr_store_put(s, none_bench(cl))
   b <- hr_store_bench(s, bu)
+  expect_identical(attr(b, "trace")$content, "none")
+  expect_error(hr_replay_client(attr(b, "trace")), class = "hr_store_unreplayable")
   expect_error(hr_bench_outputs(b), class = "hr_trace_no_content")
   expect_error(hr_bench_outputs(b, 1), class = "hr_trace_no_content")
   # The benchmark read back, put again, is the same benchmark.
