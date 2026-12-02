@@ -316,8 +316,11 @@ plain_data_check <- function(x, depth = 0L) {
   if (is.environment(x)) bad("an environment")
   if (isS4(x)) bad("an S4 object")
   if (is.raw(x)) bad("raw bytes")
-  extra <- setdiff(names(attributes(x)), if (is.list(x)) "names")
-  if (length(extra)) bad(sprintf("a value with the attribute `%s`", extra[1]))
+  at <- names(attributes(x))
+  if (length(at) && (!is.list(x) || any(at != "names"))) {
+    extra <- setdiff(at, if (is.list(x)) "names")
+    bad(sprintf("a value with the attribute `%s`", extra[1]))
+  }
   if (is.list(x)) {
     nms <- attr(x, "names", exact = TRUE)
     if (anyDuplicated(nms)) {
