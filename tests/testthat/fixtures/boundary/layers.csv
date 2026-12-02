@@ -1019,6 +1019,7 @@
 "trace_reply_text","core","function"
 "trace_save_list","core","function"
 "trace_stamp","core","function"
+"trace_started_stamp","core","function"
 "trace_time_parts","core","function"
 "trace_truncation","core","function"
 "trace_writable","core","function"
