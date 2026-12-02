@@ -114,3 +114,23 @@ test_that("the corpus store keeps its format and keys when a corpus is put in a 
   again <- doc_kinds_corpus(store = st, dir = cx$dir, cl = cx$client)
   expect_identical(again$out$summary$status[1:2], c("restored", "restored"))
 })
+
+test_that("a corpus key is the one the corpus store has always written", {
+  # The keys above are checked against corpus_key() itself, so a change to how
+  # it derives them would pass there. These literals were computed at 639ff20,
+  # before the run store held corpus summaries. The inputs are strings and
+  # integers only, and a text source, so no temp path or number printed as
+  # text goes into the key. Another key here means every corpus store written
+  # before misses on its next run.
+  rec <- list(ingest = list(engine = "text"),
+              segment = list(method = "fixed", max_tokens = 300L),
+              read = list(reader = "extract", k = 4L))
+  cl <- list(model = "test-model", api = "chat", base_url = "http://localhost:1",
+             .client_id = "test-client", embedding_model = "test-embed")
+  key <- function(client) {
+    harnessr:::corpus_key("Revenue was 45.2 million dollars.", "What was revenue?", rec, client)
+  }
+  expect_identical(key(cl), "ab4d80a93c780582")
+  cl$model <- "other"
+  expect_identical(key(cl), "23bc2b8fff270d26")
+})
