@@ -635,7 +635,9 @@ put again after more requests were recorded on it is a new snapshot, and its
 row names the one it continues in `supersedes`. `hr_store_runs()` lists the
 latest snapshot of each run; `all = TRUE` lists every one. Filter with column
 values and a start time, for example
-`hr_store_runs(store, name = "revenue, thorough", since = "2026-11-30")`.
+`hr_store_runs(store, name = "revenue, thorough", since = "2026-11-30")`. A
+`tags` filter matches each tag on its own, so `tags = "nightly"` finds a run
+put with `tags = c("nightly", "gpt-4o")`.
 
 ### Reading a run back
 

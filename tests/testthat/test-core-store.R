@@ -882,6 +882,20 @@ test_that("hr_store_runs() filters on columns and on the start time", {
   expect_error(hr_store_runs(s, since = "soon"), class = "gr_bad_setting")
 })
 
+test_that("a tags filter matches each tag a run was put with", {
+  s <- store_tmp()
+  a <- hr_store_put(s, store_run("one"), tags = c("nightly", "a"))
+  b <- hr_store_put(s, store_run("two"), tags = c("nightly", "b"))
+  c <- hr_store_put(s, store_run("three"), tags = "a, b")
+  d <- hr_store_put(s, store_run("four"))
+  expect_setequal(hr_store_runs(s, tags = "nightly")$uid, c(a, b))
+  expect_identical(hr_store_runs(s, tags = "b")$uid, b)
+  expect_identical(hr_store_runs(s, tags = "a, b")$uid, c)
+  expect_setequal(hr_store_runs(s, tags = c("a", NA))$uid, c(a, d))
+  expect_identical(nrow(hr_store_runs(s, tags = "nightly", calls = 2L)), 0L)
+  expect_identical(nrow(hr_store_runs(s, tags = "none")), 0L)
+})
+
 test_that("hr_store_runs() reads 10,000 runs within the stated bound", {
   skip_on_cran()
   s <- store_tmp()

@@ -19,7 +19,10 @@ hr_store_objects(store, kind = NULL)
 \item{store}{An \code{\link[=hr_store]{hr_store()}}, or the path of one.}
 
 \item{...}{For \code{hr_store_runs()}, filters as \code{column = value}: a row is
-kept when its value is one of \code{value}. Every name must be a column.}
+kept when its value is one of \code{value}. Every name must be a column. A
+\code{tags} filter matches each tag a run was put with, not the joined
+column: \code{tags = "nightly"} keeps a run tagged \code{c("nightly", "gpt")}, and
+\code{tags = NA} keeps runs with no tags.}
 
 \item{since}{\code{NULL}, or a time (POSIXct, or a string such as
 \code{"2026-11-30"} read in UTC): keep runs that started then or later.}

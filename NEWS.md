@@ -33,7 +33,8 @@
   side, linked by `rubric_sha256`.
 * **`hr_store_runs()`, `hr_store_steps()`, `hr_store_scores()` and
   `hr_store_objects()` list a store as tables**, with fixed column types and
-  filters on columns and the start time. Costs are the runs' own: a price
+  filters on columns and the start time; a `tags` filter matches each tag a
+  run was put with. Costs are the runs' own: a price
   registered later does not change them. `hr_store_runs()` read 10,000 runs
   in about 15 seconds on the development machine (`dev/bench-store.R`); the
   tests hold it under 60.

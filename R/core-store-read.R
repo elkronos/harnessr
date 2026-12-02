@@ -69,7 +69,10 @@
 #'
 #' @param store An [hr_store()], or the path of one.
 #' @param ... For `hr_store_runs()`, filters as `column = value`: a row is
-#'   kept when its value is one of `value`. Every name must be a column.
+#'   kept when its value is one of `value`. Every name must be a column. A
+#'   `tags` filter matches each tag a run was put with, not the joined
+#'   column: `tags = "nightly"` keeps a run tagged `c("nightly", "gpt")`, and
+#'   `tags = NA` keeps runs with no tags.
 #' @param since `NULL`, or a time (POSIXct, or a string such as
 #'   `"2026-11-30"` read in UTC): keep runs that started then or later.
 #' @param all `TRUE` to list every snapshot of a run, not only the latest.
@@ -110,10 +113,22 @@ hr_store_runs <- function(store, ..., since = NULL, all = FALSE) {
   }
   since <- store_since(since)
   files <- store_uid_files(file.path(store$path, "runs"))
-  rows <- lapply(files, function(f) store_run_row(store_read_file(f, "run")))
+  heads <- lapply(files, store_read_file, type = "run")
+  rows <- lapply(heads, store_run_row)
   out <- store_bind(rows, store_runs_template())
   if (!all && nrow(out)) out <- out[!out$uid %in% out$supersedes, , drop = FALSE]
   if (!is.null(since)) out <- out[!is.na(out$started_utc) & out$started_utc >= since, , drop = FALSE]
+  if ("tags" %in% names(filters)) {
+    # A run is kept when any one of its tags is asked for, or NA when it has none.
+    tag_sets <- lapply(heads, function(h) as.character(unlist(h$tags, use.names = FALSE)))
+    names(tag_sets) <- vapply(heads, function(h) h$uid, character(1))
+    want <- as.character(filters[["tags"]])
+    keep <- vapply(tag_sets[out$uid], function(t) {
+      if (length(t)) any(t %in% want) else anyNA(want)
+    }, logical(1))
+    out <- out[keep, , drop = FALSE]
+    filters[["tags"]] <- NULL
+  }
   out <- store_filter(out, filters)
   out <- out[order(out$started_utc, out$run_id, out$uid, method = "radix"), , drop = FALSE]
   rownames(out) <- NULL
