@@ -45,6 +45,10 @@ back is one \code{\link[=hr_judge_validate]{hr_judge_validate()}} and \code{\lin
 records.
 \item A reference comes back with its lock as it was when it was put: a
 reference a benchmark had begun to score stays locked.
+\item An object of a kind registered with \code{\link[=hr_register_store_kind]{hr_register_store_kind()}} comes
+back as its \code{from_record()} makes it from the stored rows, or as the
+rows when it has none: the summary rows of a \code{\link[=gr_read_many]{gr_read_many()}} result,
+and a label sheet \code{\link[=identical]{identical()}} to what was put.
 \item Every other record comes back \code{\link[=identical]{identical()}} to what was put.
 }
 
@@ -72,6 +76,7 @@ unlink(s$path, recursive = TRUE)
 \code{\link[=hr_store_put]{hr_store_put()}}, \code{\link[=hr_store_bench]{hr_store_bench()}}, \code{\link[=hr_store_runs]{hr_store_runs()}}
 
 Other store: 
+\code{\link{hr_register_store_kind}()},
 \code{\link{hr_store}()},
 \code{\link{hr_store_bench}()},
 \code{\link{hr_store_put}()},

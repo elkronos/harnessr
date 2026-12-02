@@ -45,6 +45,10 @@ hr_state$embed_fallback <- NULL
 # (see hr_register_worker_state()).
 hr_state$worker_providers <- list()
 
+# Kinds of object a layer above the core lets a run store hold, by name (see
+# hr_register_store_kind()). The store's own kinds are .hr_store_kinds.
+hr_state$store_kinds <- list()
+
 #' Tell the core about a kind of module.
 #'
 #' `name` is the kind, such as "reader". Anything in `...` is kept with it as

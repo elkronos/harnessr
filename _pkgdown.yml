@@ -165,6 +165,7 @@ reference:
   - hr_store_get
   - hr_store_bench
   - hr_store_runs
+  - hr_register_store_kind
 
 - subtitle: Compose steps and chains
   desc: >

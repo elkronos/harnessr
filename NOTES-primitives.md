@@ -190,6 +190,7 @@ which is why they are core.
 
 | Function | Tests | Why it is core |
 |---|---|---|
+| `hr_register_store_kind()` | test-core-store-kinds.R | Adds a kind of object, of any class, to the store; the store's own kinds cannot be replaced. |
 | `hr_store()` | test-core-store.R | Opens or creates a store of one side, runs or heldout, for any runs. |
 | `hr_store_bench()` | test-core-store.R | Rebuilds any stored benchmark with its runs' traces for `hr_report()`. |
 | `hr_store_get()` | test-core-store.R | Reads any stored run, benchmark or record back, checking its hash. |

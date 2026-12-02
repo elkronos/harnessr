@@ -50,6 +50,7 @@ unlink(s$path, recursive = TRUE)
 \code{\link[=hr_store_put]{hr_store_put()}}, \code{\link[=hr_bench_save]{hr_bench_save()}}, \code{\link[=hr_report]{hr_report()}}
 
 Other store: 
+\code{\link{hr_register_store_kind}()},
 \code{\link{hr_store}()},
 \code{\link{hr_store_get}()},
 \code{\link{hr_store_put}()},
