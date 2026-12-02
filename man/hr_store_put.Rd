@@ -51,8 +51,10 @@ and come back \code{\link[=identical]{identical()}}.}
 \item{Registered kinds}{An object of a kind added with
 \code{\link[=hr_register_store_kind]{hr_register_store_kind()}}, written as the rows its \code{to_record()}
 returns, in \verb{objects/<kind>/<uid>.json}. For a \code{\link[=gr_read_many]{gr_read_many()}} result
-that is its summary rows, not the documents or answers; a label sheet
-is written whole, with its attributes.}
+that is its summary rows: each document's name, answer text (and
+premise, when the recipe checks premises), status, counts and cost.
+The answer objects, their sources, the traces and the document text
+stay out. A label sheet is written whole, with its attributes.}
 }
 In a store created with \code{content = "none"}, a trace and a benchmark are
 written without their text, and records are refused with an error of

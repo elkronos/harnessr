@@ -94,8 +94,9 @@
 * **Corpus summaries and label sheets go into a store.** The document
   layer registers two kinds when the package loads. A `gr_read_many()`
   result is stored on the runs side as its summary rows only, kind
-  `"corpus_summary"`; the corpus store the run wrote keeps its format and
-  keys. A sheet from `gr_label_sheet()` or `gr_read_labels()` is stored
+  `"corpus_summary"`. The rows carry each document's answer text; the
+  answer objects, traces and documents stay out, and the corpus store the
+  run wrote keeps its format and keys. A sheet from `gr_label_sheet()` or `gr_read_labels()` is stored
   whole on the heldout side, kind `"label_sheet"`, and a runs store refuses
   it with `hr_store_wrong_side`.
 
