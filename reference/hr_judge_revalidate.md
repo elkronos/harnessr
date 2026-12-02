@@ -110,8 +110,10 @@ Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
 [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md),
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
 [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
 [`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
@@ -148,7 +150,7 @@ hr_judge_validation_save(shared, path)
 mine <- hr_judge_revalidate(hr_judge_validation_read(path), cfg, items, human, grader)
 mine
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 b2f2de8f0cbe
+#>   origin: session, record_sha256 36d7312c6f76
 #>   task: not given, labels_sha256 74c15f7ba61d
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.967 [0.917, 1.000]

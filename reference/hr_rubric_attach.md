@@ -71,8 +71,10 @@ Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
 [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md),
 [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md),
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
 [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
@@ -107,9 +109,10 @@ hr_rubric_save(shared, path)
 back <- hr_rubric_read(path)
 back$validations[[1]]
 #> <hr_judge_validation> config 1cd1336f69cd (grade, mock-model)
-#>   origin: file, record_sha256 24b28b5c991c
+#>   origin: file, record_sha256 dd71da6a1ed4
 #>   task: not given, labels_sha256 136262ce7a9c
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
+#>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative
 #>   kappa:       0.867 [0.766, 0.950]
 #>   sensitivity: 0.950 [0.863, 0.983], n = 60, half-width 0.060
 #>   specificity: 0.917 [0.819, 0.964], n = 60

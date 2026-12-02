@@ -240,7 +240,7 @@ are kept as <code>tokens$reasoning</code> and
 <span><span class="co">#&gt; List of 4</span></span>
 <span><span class="co">#&gt;  $ label      : chr "reduce"</span></span>
 <span><span class="co">#&gt;  $ attempts   : int 1</span></span>
-<span><span class="co">#&gt;  $ started_utc: chr "2026-12-02T00:53:07.808Z"</span></span>
+<span><span class="co">#&gt;  $ started_utc: chr "2026-12-02T02:56:41.922Z"</span></span>
 <span><span class="co">#&gt;  $ tokens     :List of 3</span></span>
 <span><span class="co">#&gt;   ..$ input     : int 296</span></span>
 <span><span class="co">#&gt;   ..$ output    : int 13</span></span>
@@ -320,10 +320,10 @@ values of <code>api_headers</code>, since they can hold credentials.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span>owner <span class="op">=</span> <span class="st">"finance team"</span>, run_by <span class="op">=</span> <span class="st">"ana"</span>, purpose <span class="op">=</span> <span class="st">"Q3 check"</span><span class="op">)</span></span>
 <span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261202005308.217_a14853&gt;  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261202025642.504_cb08f8&gt;  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   cost: no cost recorded</span></span>
 <span><span class="co">#&gt;   actor: owner = finance team, run_by = ana, purpose = Q3 check </span></span>
-<span><span class="co">#&gt;   started: 2026-12-02T00:53:08.218Z</span></span>
+<span><span class="co">#&gt;   started: 2026-12-02T02:56:42.505Z</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">tr</span><span class="op">$</span><span class="va">config</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "options"   "r_version"</span></span></code></pre></div>
 <p><code>as_json(ans)</code> writes the answer with every prompt and
@@ -867,8 +867,10 @@ and check a file’s SHA-256. The rubric file
 (<code>"harnessr-rubric"</code>) is the first of these formats.
 <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> describes it under “Rubrics”, with a
 test vector of its own. The benchmark file
-(<code>"harnessr-bench"</code>) and the judge validation file
-(<code>"harnessr-judge-validation"</code>) are described below.</p>
+(<code>"harnessr-bench"</code>), the judge validation file
+(<code>"harnessr-judge-validation"</code>) and the judge registration
+file (<code>"harnessr-judge-registration"</code>) are described
+below.</p>
 <div class="section level3">
 <h3 id="canonical-json">Canonical JSON<a class="anchor" aria-label="anchor" href="#canonical-json"></a>
 </h3>
@@ -1071,10 +1073,29 @@ below.</li>
 <li>
 <code>task</code>: the task the labels came from, when given.</li>
 <li>
+<code>sensitivity_weighted</code> and
+<code>specificity_weighted</code> (<code>estimate</code>,
+<code>lower</code>, <code>upper</code>, <code>n</code>): only when the
+validation had varying inclusion probabilities.</li>
+<li>
+<code>ceiling_design</code> (<code>"fixed pair"</code> or
+<code>"rotating"</code>), <code>n_ceiling</code>,
+<code>ceiling_raters</code> (an array) and <code>human_kappa</code> or
+<code>human_alpha</code> (<code>estimate</code>, <code>lower</code>,
+<code>upper</code>): only when the validation had a human ceiling.</li>
+<li>
+<code>registration_sha256</code>: only when the validation named a
+registration.</li>
+<li>
+<code>labels_imported_utc</code>: only when the validation named a
+registration and the labels came from imported scores.</li>
+<li>
 <code>record_sha256</code>: the SHA-256 of the whole object without
 <code>record_sha256</code> and <code>harnessr</code>.</li>
 </ul>
-<p>A missing value is <code>null</code>. A rubric file’s
+<p>A missing value is <code>null</code>. A field marked “only when” is
+left out otherwise, so a record made with the default settings has the
+file it had before those fields existed. A rubric file’s
 <code>validations</code> array holds records in the same form, each with
 its own envelope fields and <code>record_sha256</code>.</p>
 <p>The label table is an object with one array per column the validation
@@ -1096,6 +1117,37 @@ on the text and with Python’s
 <code>json.dumps(table, sort_keys=True, separators=(",", ":"))</code>
 and <code>hashlib.sha256</code>, and the package’s tests check the same
 vector.</p>
+</div>
+<div class="section level3">
+<h3 id="the-judge-registration-file">The judge registration file<a class="anchor" aria-label="anchor" href="#the-judge-registration-file"></a>
+</h3>
+<p><code><a href="../reference/hr_judge_registration.html">hr_judge_registration_save()</a></code> writes a judge registration
+in the envelope with <code>format</code>
+<code>"harnessr-judge-registration"</code> and
+<code>hr_schema_version</code> 1, and
+<code><a href="../reference/hr_judge_registration.html">hr_judge_registration_read()</a></code> reads it back with
+<code>origin = "file"</code>. Its size limit is 1 MB. The fields beside
+the envelope’s:</p>
+<ul>
+<li>
+<code>sens_min</code>, <code>spec_min</code>, <code>swap_max</code>
+and <code>kappa_margin</code>: numbers from 0 to 1.</li>
+<li>
+<code>claim</code>: <code>"scoring"</code> or
+<code>"replacement"</code>.</li>
+<li>
+<code>route</code>: <code>"ceiling"</code> or
+<code>"alt_test"</code>, for a replacement claim only.</li>
+<li>
+<code>task</code>: when given.</li>
+<li>
+<code>created_utc</code>: when the registration was made, UTC.</li>
+<li>
+<code>record_sha256</code>: the SHA-256 of the whole object without
+<code>record_sha256</code> and <code>harnessr</code>. A validation made
+under the registration stores this value as
+<code>registration_sha256</code>.</li>
+</ul>
 </div>
 <div class="section level3">
 <h3 id="test-vectors">Test vectors<a class="anchor" aria-label="anchor" href="#test-vectors"></a>

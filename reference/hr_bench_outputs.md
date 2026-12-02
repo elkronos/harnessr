@@ -52,8 +52,10 @@ can differ from what the model said.
 Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md),
 [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md),
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
 [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
@@ -85,8 +87,8 @@ bench <- hr_benchmark(ask, ref, runs = 5, client = cl)
 s <- hr_review_sample(bench, 4, unit = "run", seed = 1)
 hr_bench_outputs(bench, s)
 #>   row item arm run                       ledger_id output
-#> 1   1   q1 ask   1 run_20261202004715.957_9e8ff7:1  Paris
-#> 2   4   q1 ask   4 run_20261202004715.957_9e8ff7:4  Paris
-#> 3   7   q2 ask   2 run_20261202004715.957_9e8ff7:7   Lima
-#> 4   9   q2 ask   4 run_20261202004715.957_9e8ff7:9   Lima
+#> 1   1   q1 ask   1 run_20261202024904.190_aca980:1  Paris
+#> 2   4   q1 ask   4 run_20261202024904.190_aca980:4  Paris
+#> 3   7   q2 ask   2 run_20261202024904.190_aca980:7   Lima
+#> 4   9   q2 ask   4 run_20261202024904.190_aca980:9   Lima
 ```

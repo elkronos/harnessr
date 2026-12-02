@@ -172,7 +172,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-12-02T00:53:07.808Z"
+#>  $ started_utc: chr "2026-12-02T02:56:41.922Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -259,10 +259,10 @@ out the values of `api_headers`, since they can hold credentials.
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261202005308.217_a14853>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261202025642.504_cb08f8>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-12-02T00:53:08.218Z
+#>   started: 2026-12-02T02:56:42.505Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```
@@ -804,8 +804,9 @@ the same bytes and check a file’s SHA-256. The rubric file
 (`"harnessr-rubric"`) is the first of these formats.
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
 describes it under “Rubrics”, with a test vector of its own. The
-benchmark file (`"harnessr-bench"`) and the judge validation file
-(`"harnessr-judge-validation"`) are described below.
+benchmark file (`"harnessr-bench"`), the judge validation file
+(`"harnessr-judge-validation"`) and the judge registration file
+(`"harnessr-judge-registration"`) are described below.
 
 ### Canonical JSON
 
@@ -961,11 +962,23 @@ MB. The fields beside the envelope’s:
 - `positive`: an array of the values counted as positive.
 - `labels_sha256`: the SHA-256 of the label table, below.
 - `task`: the task the labels came from, when given.
+- `sensitivity_weighted` and `specificity_weighted` (`estimate`,
+  `lower`, `upper`, `n`): only when the validation had varying inclusion
+  probabilities.
+- `ceiling_design` (`"fixed pair"` or `"rotating"`), `n_ceiling`,
+  `ceiling_raters` (an array) and `human_kappa` or `human_alpha`
+  (`estimate`, `lower`, `upper`): only when the validation had a human
+  ceiling.
+- `registration_sha256`: only when the validation named a registration.
+- `labels_imported_utc`: only when the validation named a registration
+  and the labels came from imported scores.
 - `record_sha256`: the SHA-256 of the whole object without
   `record_sha256` and `harnessr`.
 
-A missing value is `null`. A rubric file’s `validations` array holds
-records in the same form, each with its own envelope fields and
+A missing value is `null`. A field marked “only when” is left out
+otherwise, so a record made with the default settings has the file it
+had before those fields existed. A rubric file’s `validations` array
+holds records in the same form, each with its own envelope fields and
 `record_sha256`.
 
 The label table is an object with one array per column the validation
@@ -993,6 +1006,25 @@ and its `labels_sha256` is
 hash was computed apart from harnessr, with `sha256sum` on the text and
 with Python’s `json.dumps(table, sort_keys=True, separators=(",", ":"))`
 and `hashlib.sha256`, and the package’s tests check the same vector.
+
+### The judge registration file
+
+[`hr_judge_registration_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md)
+writes a judge registration in the envelope with `format`
+`"harnessr-judge-registration"` and `hr_schema_version` 1, and
+[`hr_judge_registration_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md)
+reads it back with `origin = "file"`. Its size limit is 1 MB. The fields
+beside the envelope’s:
+
+- `sens_min`, `spec_min`, `swap_max` and `kappa_margin`: numbers from 0
+  to 1.
+- `claim`: `"scoring"` or `"replacement"`.
+- `route`: `"ceiling"` or `"alt_test"`, for a replacement claim only.
+- `task`: when given.
+- `created_utc`: when the registration was made, UTC.
+- `record_sha256`: the SHA-256 of the whole object without
+  `record_sha256` and `harnessr`. A validation made under the
+  registration stores this value as `registration_sha256`.
 
 ### Test vectors
 

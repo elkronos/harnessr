@@ -854,10 +854,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-02T00:51:13.715Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-02T02:54:03.924Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash 32408fd3350e
+#>   Margins and MDD in points; reference d453122a93af; hash 0e21c56bad08
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -968,7 +968,7 @@ judged[c(5, 70)] <- NA       # unresolved by the judge
 v <- hr_judge_validate(cfg, data.frame(judge = judged, human = human), B = 200)
 v
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
-#>   origin: session, record_sha256 d879636ebbb6
+#>   origin: session, record_sha256 0bcd8a4f0381
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
@@ -1059,19 +1059,27 @@ random draw. Each row carries its `inclusion_prob`, so
 and
 [`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md)
 can weight it. Use only these samples for those two or any figure you
-report.
+report. The plain sensitivity and specificity of
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
-does not weight by `inclusion_prob` yet, so its sensitivity and
-specificity hold only for an equal-probability sample: one stratum, or
-proportional allocation. Proportional allocation rounds each stratum’s
-size to a whole number, so with a small `n` over many strata the
-probabilities can still differ; the print says so when they do.
-Oversampling a rare verdict with `allocation = "equal"` to reach 50 of
-each class biases them. A triage sample (`purpose = "triage"`) puts the
-outputs you most want a person to see first, by a `priority` you give,
-such as the runs where a judge and an exact match disagree. Its
-probabilities are `NA`, and both estimators refuse `NA`, so a triage
-sample cannot turn into an accuracy figure through them.
+count every labelled item once, so they hold for the population only
+with an equal-probability sample: one stratum, or proportional
+allocation. Proportional allocation rounds each stratum’s size to a
+whole number, so with a small `n` over many strata the probabilities can
+still differ; the print says so when they do. Oversampling a rare
+verdict with `allocation = "equal"` to reach 50 of each class biases the
+plain rates. Pass the sample’s probabilities as
+`hr_judge_validate(inclusion_prob =)` and the record adds
+design-weighted rates beside them, which admission reads in their place.
+A triage sample (`purpose = "triage"`) puts the outputs you most want a
+person to see first, by a `priority` you give, such as the runs where a
+judge and an exact match disagree. Its probabilities are `NA`.
+[`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
+and
+[`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md)
+refuse `NA`, and
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+refuses it with class `hr_judge_triage_sample`, so a triage sample
+cannot turn into an accuracy figure through them.
 
 ``` r
 
@@ -1103,13 +1111,14 @@ The print says how many passing and failing outputs to expect, against
 the 50 of each that
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
 needs, and which admission route the double-labelled share supports if
-you claim the judge can stand in for people. No function admits a judge
-yet; the route says which evidence the sample can hold. The ceiling
-route compares the judge’s kappa with people against the kappa between
-one fixed pair of people on the double-labelled runs, and needs 30 of
-them; under 50 the kappa interval is about plus or minus 0.2. For arms
-that call a model, `hr_bench_outputs(bench, to_label)` returns the reply
-each sampled run got, read from the run’s trace, and
+you claim the judge can stand in for people.
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+checks that claim later; the route says which evidence the sample can
+hold. The ceiling route compares the judge’s kappa with people against
+the kappa between one fixed pair of people on the double-labelled runs,
+and needs 30 of them; under 50 the kappa interval is about plus or minus
+0.2. For arms that call a model, `hr_bench_outputs(bench, to_label)`
+returns the reply each sampled run got, read from the run’s trace, and
 [`gr_review_sheet()`](https://elkronos.github.io/harnessr/reference/gr_review_sheet.md)
 writes those replies as blind sheets for people to grade. These stand-in
 arms call none; “From a review sample to a corrected estimate” below
@@ -1220,7 +1229,7 @@ identical(back$rubric_sha256, rubric$rubric_sha256)
 as_json(back)
 #> {
 #>   "author": "A. Person",
-#>   "created_utc": "2026-12-02T00:51:27Z",
+#>   "created_utc": "2026-12-02T02:54:25Z",
 #>   "format": "harnessr-rubric",
 #>   "harnessr": "0.7.0.9000",
 #>   "hr_schema_version": 1,
@@ -1423,7 +1432,7 @@ hr_judge_validation_save(v, record_path)
 shared <- hr_judge_validation_read(record_path)
 shared
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
-#>   origin: file, record_sha256 d879636ebbb6
+#>   origin: file, record_sha256 0bcd8a4f0381
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
@@ -1699,7 +1708,7 @@ ls_scores
 #>   scale: rubric faithful-answer, rubric_sha256 db80a095c2be
 #>   status: column `was_cancelled`, kept submitted; dropped none
 #>   rater ids: HMAC-SHA256 under a key not stored
-#>   source: "/tmp/Rtmp1ueqT9/file2bd2588ba5fe.json", source_sha256 af5165d53d5e
+#>   source: "/tmp/RtmpIwoJK4/file2cc821f87582.json", source_sha256 af5165d53d5e
 #>  item_id                                                         rater_id value
 #>        1 0345b64b4f441fc964e49d80250f1930027a633a606b8c970c4f6b6f204d3a78  pass
 #>        1 4ae4d09c3afe10f3984fef1d8f909c8d84ed2b6a35943065f312cb8e139ebc66  fail
@@ -1838,9 +1847,10 @@ panel_labels <- hr_scores_judge_labels(panel, panel_verdicts, consensus = settle
                                        judge_config = graded)
 hr_judge_validate(graded, panel_labels, B = 200)
 #> <hr_judge_validation> config 6ee3f529e08f (grade, mock-judge)
-#>   origin: session, record_sha256 698aa248c310
+#>   origin: session, record_sha256 3118224ce020
 #>   task: not given, labels_sha256 58ed7f31721a
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
+#>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative
 #>   kappa:       0.767 [0.649, 0.883]
 #>   sensitivity: 0.883 [0.778, 0.942], n = 60, half-width 0.082
 #>   specificity: 0.883 [0.778, 0.942], n = 60
@@ -2001,6 +2011,36 @@ queue
 #>     alternative annotator test possible if 3 or more annotators each label 30 or more of these 160 runs.
 ```
 
+Before anyone grades, register what the judge must show.
+[`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md)
+writes down the bounds and the claim with the time it was made and a
+SHA-256. A scoring claim uses the judge as a scorer whose figure
+people’s grades correct, and needs sensitivity, specificity and swap
+inconsistency only. A replacement claim says the judge stands in for the
+people, and adds a route. The queue supports the ceiling route: its 40
+double-labelled runs go to one fixed pair, though 40 is under the 50 the
+design asks for.
+
+``` r
+
+sums_registration <- hr_judge_registration(sens_min = 0.85, spec_min = 0.50,
+                                           claim = "replacement", route = "ceiling",
+                                           task = "sums")
+sums_registration
+#> <hr_judge_registration> replacement claim, route ceiling
+#>   origin: session, record_sha256 8a0638a7501b, created 2026-12-02T02:54:32.646Z
+#>   task: sums
+#>   sensitivity lower bound >= 0.85, specificity lower bound >= 0.50
+#>   swap inconsistency <= 0.10
+#>   judge kappa within 0.10 of the human kappa (one fixed pair)
+registration_path <- file.path(tempdir(), "sums-registration.json")
+hr_judge_registration_save(sums_registration, registration_path)
+```
+
+Keep the file with the queue, or send it to whoever checks the claim,
+before the sheets go out. Its `created_utc` then comes before the time
+the grades are read in.
+
 [`gr_review_sheet()`](https://elkronos.github.io/harnessr/reference/gr_review_sheet.md)
 writes the sample as judge sheets, one per reviewer. Give it the outputs
 [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md)
@@ -2135,9 +2175,10 @@ review_pairs <- hr_scores_judge_labels(review_scores, on_sheet, consensus = revi
                                        judge_config = graded)
 hr_judge_validate(graded, review_pairs, B = 200)
 #> <hr_judge_validation> config 6ee3f529e08f (grade, mock-judge)
-#>   origin: session, record_sha256 3432a030aa6d
+#>   origin: session, record_sha256 59dd19631f50
 #>   task: not given, labels_sha256 e2450ec010f3
 #>   items: 160 labelled (89 positive, 71 negative), 0 unresolved, 0 dropped
+#>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative
 #>   kappa:       0.713 [0.598, 0.807]
 #>   sensitivity: 0.989 [0.939, 0.998], n = 89, half-width 0.029
 #>   specificity: 0.704 [0.590, 0.798], n = 71
@@ -2168,8 +2209,88 @@ mean(sum_bench$correct)
 
 The judge alone puts accuracy at 0.675. Corrected with 160 graded runs,
 the estimate is 0.551, with an interval of 0.488 to 0.615, and the true
-share is 0.55. Registering a judge and admitting it for a claim come in
-a later version.
+share is 0.55.
+
+The correction works for a poor judge too. Admission asks something
+else: whether the judge meets the bounds you registered for a claim.
+Validate again with the registration, and pass the people’s scores as
+the ceiling. The 40 runs both `r01` and `r02` graded give the kappa
+between them, on the same pass and fail collapse as the judge’s. The two
+kappas use different labels and runs. The judge’s is against the settled
+label in `review_pairs`, the adjudicated consensus, over all 160 runs.
+The people’s is `r01` against `r02` on the 40 shared runs. A settled
+label holds less noise than one reviewer’s grade, which tends to favour
+the judge.
+
+``` r
+
+admit_validation <- hr_judge_validate(graded, review_pairs, B = 200, ceiling = review_scores,
+                                      registration = sums_registration)
+admit_validation
+#> <hr_judge_validation> config 6ee3f529e08f (grade, mock-judge)
+#>   origin: session, record_sha256 8ee6c3d5cb2c
+#>   task: not given, labels_sha256 e2450ec010f3
+#>   registration: record_sha256 8a0638a7501b; labels imported: 2026-12-02T02:54:33Z
+#>   items: 160 labelled (89 positive, 71 negative), 0 unresolved, 0 dropped
+#>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative
+#>   kappa:       0.713 [0.598, 0.807]
+#>   sensitivity: 0.989 [0.939, 0.998], n = 89, half-width 0.029
+#>   specificity: 0.704 [0.590, 0.798], n = 71
+#>   human ceiling: kappa 0.899 [0.750, 1.000] between r01, r02, 40 double-labelled items
+#>     flag: 40 items is under the 50 the ceiling design asks for; the interval is 0.250 wide (plus or minus 0.125).
+#>   swap inconsistency: 0.000 [0.000, 0.023], 0 of 160
+```
+
+The print flags the ceiling: 40 runs is under the 50 the design asks
+for, and the kappa between the two people has an interval 0.25 wide.
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+reads the record against the registration, gives a reason for each
+condition, and leaves the record as it was:
+
+``` r
+
+hr_judge_admit(admit_validation, hr_judge_registration_read(registration_path))
+#> <hr_judge_admission> not admitted for a replacement claim by the ceiling route
+#>   thresholds: registered (from the registration); the registration was made at 2026-12-02T02:54:32.646Z, before the scores were imported at 2026-12-02T02:54:33Z
+#>   record: config 6ee3f529e08f, record_sha256 8ee6c3d5cb2c, task sums
+#>   sensitivity pass       lower bound of the Wilson interval 0.939 is at or above 0.85
+#>   specificity pass       lower bound of the Wilson interval 0.590 is at or above 0.50
+#>   swap        pass       swap inconsistency 0.000 is at or below 0.10
+#>   ceiling     fail       judge kappa 0.713 is below the human kappa 0.899 by 0.186, outside the margin 0.10; the ceiling rests on 40 items, under the 50 the design asks for
+#>   Routes the record supports for a replacement claim:
+#>     ceiling: supported, one fixed pair on 40 items, under the 50 the design asks for
+#>     alternative annotator test: not supported (2 rater(s); it needs 3 or more)
+```
+
+The judge meets the bounds on sensitivity, specificity and swap
+inconsistency and fails the ceiling. Its kappa with the settled labels,
+0.713, is 0.186 below the kappa between `r01` and `r02`, outside the
+registered margin of 0.10, so it is not admitted to stand in for them.
+The last two lines say which routes this design supports: the ceiling,
+on fewer runs than it asks for, and not the alternative annotator test,
+which needs three or more raters on the double-labelled runs.
+
+A scoring claim with the same bounds needs no ceiling, and passes. Given
+to
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+directly, with the record at hand, the bounds are labelled post hoc:
+
+``` r
+
+hr_judge_admit(admit_validation, sens_min = 0.85, spec_min = 0.50)
+#> <hr_judge_admission> admitted for a scoring claim
+#>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand
+#>   record: config 6ee3f529e08f, record_sha256 8ee6c3d5cb2c
+#>   sensitivity pass       lower bound of the Wilson interval 0.939 is at or above 0.85
+#>   specificity pass       lower bound of the Wilson interval 0.590 is at or above 0.50
+#>   swap        pass       swap inconsistency 0.000 is at or below 0.10
+#>   Routes the record supports for a replacement claim:
+#>     ceiling: supported, one fixed pair on 40 items, under the 50 the design asks for
+#>     alternative annotator test: not supported (2 rater(s); it needs 3 or more)
+```
+
+For the label to read “registered”, register the scoring claim before
+the sheets go out, as the replacement claim was here.
 
 ## Checks that run a program
 

@@ -201,25 +201,27 @@ same seed gives the same sample whatever your random state or
 per row of the benchmark, <code>NA</code> off the sample:
 <code>pi &lt;- rep(NA, nrow(x)); pi[s$row] &lt;- s$inclusion_prob</code>, with the human
 labels set on the same rows.</p>
-<p><code><a href="hr_judge_validate.html">hr_judge_validate()</a></code> does not weight by <code>inclusion_prob</code> yet. Its
-sensitivity and specificity hold for an equal-probability sample: one
-stratum, or proportional allocation. Proportional allocation rounds each
-stratum's size to a whole number, so its probabilities are equal only up
-to that rounding, and a small <code>n</code> over many strata can leave them
-unequal. If you oversample a rare verdict
-with <code>allocation = "equal"</code> to reach 50 of each class, its rates are
-biased toward the oversampled stratum.</p>
+<p><code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>'s plain sensitivity and specificity hold for an
+equal-probability sample: one stratum, or proportional allocation.
+Proportional allocation rounds each stratum's size to a whole number, so
+its probabilities are equal only up to that rounding, and a small <code>n</code>
+over many strata can leave them unequal. If you oversample a rare verdict
+with <code>allocation = "equal"</code> to reach 50 of each class, the plain rates
+are biased toward the oversampled stratum. Pass the labelled rows'
+<code>inclusion_prob</code> to <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code> for design-weighted rates
+beside them.</p>
 <p><code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows the purpose, the sample size per stratum and the number
 of double-labelled units. For an estimate sample it also shows how many
 passing and failing outputs to expect in the sample, against the 50 of
 each that <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code> needs, estimated from the scorer's
 verdicts (<code>correct</code>) on every row of the population, and says so when
-the strata's probabilities differ enough to bias <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>,
+the strata's probabilities differ enough to bias the plain rates of
+<code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>,
 naming rounding as the cause under proportional allocation.
 It ends with the admission route the design supports for a claim that a
 judge stands in for people. Admission is that claim checked against
-people, and no function makes it yet; the print says which evidence the
-sample can hold. The ceiling route compares the judge's agreement with
+people, which <code><a href="hr_judge_admit.html">hr_judge_admit()</a></code> makes from a validation record; the
+print says which evidence the sample can hold. The ceiling route compares the judge's agreement with
 people (Cohen's kappa) with the kappa between one fixed pair of people on
 the double-labelled units, and needs at least 30 of them; under 50 the
 kappa interval is about plus or minus 0.2. The alternative annotator
@@ -234,8 +236,10 @@ each. A triage sample prints that it is not for estimates.</p>
 <code><a href="gr_read_label_studio.html">gr_read_label_studio()</a></code>,
 <code><a href="hr_bench_outputs.html">hr_bench_outputs()</a></code>,
 <code><a href="hr_judge.html">hr_judge()</a></code>,
+<code><a href="hr_judge_admit.html">hr_judge_admit()</a></code>,
 <code><a href="hr_judge_config.html">hr_judge_config()</a></code>,
 <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code>,
+<code><a href="hr_judge_registration.html">hr_judge_registration()</a></code>,
 <code><a href="hr_judge_revalidate.html">hr_judge_revalidate()</a></code>,
 <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>,
 <code><a href="hr_judge_validation_check.html">hr_judge_validation_check()</a></code>,

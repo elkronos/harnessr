@@ -133,7 +133,12 @@ configuration; the counts <code>n</code>, <code>n_pos</code>, <code>n_neg</code>
 <code>paradox_flag</code>) in place of the whole <code><a href="hr_agreement.html">hr_agreement()</a></code> object; <code>conf</code>,
 <code>validated_at</code>, <code>B</code>, <code>seed</code>, <code>n_pos_min</code>, <code>n_neg_min</code>, <code>positive</code> (an
 array), <code>labels_sha256</code> and, when given, <code>task</code>. A missing value is
-<code>null</code>.</p>
+<code>null</code>. A record made with more than the defaults also holds the fields
+those arguments add, each as an object or a value, and only then:
+<code>sensitivity_weighted</code> and <code>specificity_weighted</code>; <code>ceiling_design</code>,
+<code>n_ceiling</code>, <code>ceiling_raters</code> (an array) and <code>human_kappa</code> or
+<code>human_alpha</code>; <code>registration_sha256</code>, with <code>labels_imported_utc</code> when the
+labels carried an import time.</p>
 <p><code>record_sha256</code> is the SHA-256 of the canonical JSON of the whole object
 without <code>record_sha256</code> and <code>harnessr</code>. The reader computes it again and
 refuses a file whose content no longer matches. It does not compute <code>hash</code>
@@ -179,8 +184,10 @@ is saved, and <code>record_sha256</code> then covers them as they are at save ti
 <code><a href="gr_read_label_studio.html">gr_read_label_studio()</a></code>,
 <code><a href="hr_bench_outputs.html">hr_bench_outputs()</a></code>,
 <code><a href="hr_judge.html">hr_judge()</a></code>,
+<code><a href="hr_judge_admit.html">hr_judge_admit()</a></code>,
 <code><a href="hr_judge_config.html">hr_judge_config()</a></code>,
 <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code>,
+<code><a href="hr_judge_registration.html">hr_judge_registration()</a></code>,
 <code><a href="hr_judge_revalidate.html">hr_judge_revalidate()</a></code>,
 <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>,
 <code><a href="hr_judge_validation_check.html">hr_judge_validation_check()</a></code>,
@@ -211,7 +218,7 @@ is saved, and <code>record_sha256</code> then covers them as they are at save ti
 <span class="r-in"><span><span class="va">back</span> <span class="op">&lt;-</span> <span class="fu">hr_judge_validation_read</span><span class="op">(</span><span class="va">path</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">back</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_validation&gt; config 76e45eaf9cc6 (grade, mock-model)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: file, record_sha256 498135b5d1a0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: file, record_sha256 aee743f7d8e6</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: revenue questions, labels_sha256 bab2912e0127</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   kappa:       0.867 [0.766, 0.950]</span>

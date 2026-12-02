@@ -57,8 +57,11 @@ columns `item_id`, `judge`, `human`, `consistent` (when `judged` is a
 list or has a `consistent` or `outcome` column) and `config_hash`.
 Attributes: `rule` (the consensus rule), `conflicts` (judged items whose
 raters were left in conflict), `unscored` (judged items no one scored),
-`not_judged` (scored items the judge did not judge) and `rubric_check`
-(`"matched"` or `"none"`).
+`not_judged` (scored items the judge did not judge), `rubric_check`
+(`"matched"` or `"none"`) and `imported_utc`, the time `scores` was
+made, which
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+keeps in its record.
 
 ## Details
 
@@ -94,8 +97,10 @@ Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
 [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md),
 [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md),
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
 [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
@@ -142,9 +147,10 @@ head(labels)
 #> 6 bd2ffa89bd05307a0465e7b7e877543eed62106cfdb36822392db4f1fd135c80
 hr_judge_validate(cfg, labels, B = 200)
 #> <hr_judge_validation> config bd2ffa89bd05 (grade, mock-judge)
-#>   origin: session, record_sha256 48a7901b7753
+#>   origin: session, record_sha256 ca9ac321f1b6
 #>   task: not given, labels_sha256 a0ce1ac43c1b
 #>   items: 113 labelled (57 positive, 56 negative), 0 unresolved, 7 dropped
+#>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative
 #>   kappa:       0.823 [0.716, 0.929]
 #>   sensitivity: 0.947 [0.856, 0.982], n = 57, half-width 0.063
 #>   specificity: 0.875 [0.764, 0.938], n = 56

@@ -59,8 +59,10 @@ Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
 [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md),
 [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md),
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
 [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
@@ -91,7 +93,7 @@ s
 #> <hr_scores> 3 scores from 2 raters on 2 items
 #>   scale: numeric
 #>   status: column `status`, kept submitted, complete, completed, approved; dropped 1 (draft 1)
-#>   source: "file1b345e667023.csv", source_sha256 0d9832cf074d
+#>   source: "file1c0557b54a1a.csv", source_sha256 0d9832cf074d
 #>  item_id rater_id value    status started_utc       completed_utc seconds row
 #>       q1       r1     4 submitted        <NA> 2026-12-01 10:00:00      NA   2
 #>       q1       r2     5 submitted        <NA> 2026-12-01 10:02:00      NA   3

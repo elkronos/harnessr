@@ -160,14 +160,17 @@ give one value per row of the benchmark, `NA` off the sample:
 `pi <- rep(NA, nrow(x)); pi[s$row] <- s$inclusion_prob`, with the human
 labels set on the same rows.
 
+[`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)'s
+plain sensitivity and specificity hold for an equal-probability sample:
+one stratum, or proportional allocation. Proportional allocation rounds
+each stratum's size to a whole number, so its probabilities are equal
+only up to that rounding, and a small `n` over many strata can leave
+them unequal. If you oversample a rare verdict with
+`allocation = "equal"` to reach 50 of each class, the plain rates are
+biased toward the oversampled stratum. Pass the labelled rows'
+`inclusion_prob` to
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
-does not weight by `inclusion_prob` yet. Its sensitivity and specificity
-hold for an equal-probability sample: one stratum, or proportional
-allocation. Proportional allocation rounds each stratum's size to a
-whole number, so its probabilities are equal only up to that rounding,
-and a small `n` over many strata can leave them unequal. If you
-oversample a rare verdict with `allocation = "equal"` to reach 50 of
-each class, its rates are biased toward the oversampled stratum.
+for design-weighted rates beside them.
 
 [`print()`](https://rdrr.io/r/base/print.html) shows the purpose, the
 sample size per stratum and the number of double-labelled units. For an
@@ -176,13 +179,14 @@ expect in the sample, against the 50 of each that
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
 needs, estimated from the scorer's verdicts (`correct`) on every row of
 the population, and says so when the strata's probabilities differ
-enough to bias
+enough to bias the plain rates of
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
 naming rounding as the cause under proportional allocation. It ends with
 the admission route the design supports for a claim that a judge stands
-in for people. Admission is that claim checked against people, and no
-function makes it yet; the print says which evidence the sample can
-hold. The ceiling route compares the judge's agreement with people
+in for people. Admission is that claim checked against people, which
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+makes from a validation record; the print says which evidence the sample
+can hold. The ceiling route compares the judge's agreement with people
 (Cohen's kappa) with the kappa between one fixed pair of people on the
 double-labelled units, and needs at least 30 of them; under 50 the kappa
 interval is about plus or minus 0.2. The alternative annotator test
@@ -203,8 +207,10 @@ Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
 [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md),
 [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md),
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
 [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),

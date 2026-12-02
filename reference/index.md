@@ -318,6 +318,16 @@ the outputs people label. See
   : Check a shared validation record against its label table
 - [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md)
   : Run a judge again to make a shared validation record your own
+- [`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md)
+  [`hr_judge_registration_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md)
+  [`hr_judge_registration_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md)
+  [`as_json(`*`<hr_judge_registration>`*`)`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md)
+  [`print(`*`<hr_judge_registration>`*`)`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md)
+  : Register the thresholds a judge must meet
+- [`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+  [`as_json(`*`<hr_judge_admission>`*`)`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+  [`print(`*`<hr_judge_admission>`*`)`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+  : Admit a validated judge for a claim
 - [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
   : Score benchmark runs with a validated judge
 - [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)

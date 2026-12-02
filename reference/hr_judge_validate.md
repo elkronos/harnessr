@@ -18,7 +18,10 @@ hr_judge_validate(
   B = 2000,
   conf = 0.95,
   seed = 1,
-  task = NULL
+  task = NULL,
+  inclusion_prob = NULL,
+  ceiling = NULL,
+  registration = NULL
 )
 
 hr_judge_valid(validation, judge_config)
@@ -106,6 +109,34 @@ print(x, ...)
   the record and printed. `hr_judge_valid()` does not compare it with
   anything: a record made on one task is accepted on another.
 
+- inclusion_prob:
+
+  Optional. The inclusion probability of each row of `labels`, in (0,
+  1\], as
+  [`hr_review_sample()`](https://elkronos.github.io/harnessr/reference/hr_review_sample.md)
+  draws them. See "Weighted samples".
+
+- ceiling:
+
+  Optional. An
+  [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md)
+  table of people's scores that holds the double-labelled items, on the
+  scale of `labels`. See "Human ceiling".
+
+- registration:
+
+  Optional. The
+  [`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md)
+  made before the labelling. Its `record_sha256` is stored in the record
+  as `registration_sha256`, so
+  [`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+  can tell whether it is given the registration the record was made
+  under. When `labels` carries the import time of its scores, as
+  [`hr_scores_judge_labels()`](https://elkronos.github.io/harnessr/reference/hr_scores_judge_labels.md)
+  gives it, the record keeps it too, as `labels_imported_utc`, so
+  admission can tell whether the registration came first. Without
+  `registration` the record keeps no import time.
+
 - validation:
 
   An `hr_judge_validation`.
@@ -131,10 +162,19 @@ rates), `sens_halfwidth`, `swap_inconsistency` (`x`, `n`, `estimate`,
 object), `conf`, `validated_at` (UTC), `B`, `seed`, `n_pos_min`,
 `n_neg_min`, `positive` (the value or values counted as positive, after
 the default is resolved), `labels_sha256` (the SHA-256 of the label
-table, see "Label table"), `task` when given, `origin` (`"session"`) and
-`hash`. `hash` covers the fields from `config_hash` to `validated_at`,
-as it did before the fields after `validated_at` were added.
-`hr_judge_valid()` returns `TRUE` or `FALSE`.
+table, see "Label table"), `task` when given, `sensitivity_weighted` and
+`specificity_weighted` when the inclusion probabilities vary (one-row
+data frames: `estimate`, `lower`, `upper` and `n`), with `ceiling`
+`ceiling_design`, `n_ceiling`, `ceiling_raters` and `human_kappa` or
+`human_alpha` (one-row data frames: `estimate`, `lower` and `upper`),
+`registration_sha256` with `registration`, and with it
+`labels_imported_utc` when `labels` carries an `imported_utc` attribute
+(as
+[`hr_scores_judge_labels()`](https://elkronos.github.io/harnessr/reference/hr_scores_judge_labels.md)
+gives it, from the scores), `origin` (`"session"`) and `hash`. `hash`
+covers the fields from `config_hash` to `validated_at`, as it did before
+the fields after `validated_at` were added. `hr_judge_valid()` returns
+`TRUE` or `FALSE`.
 
 ## Details
 
@@ -186,10 +226,22 @@ configuration's hash in the same way. Printing a record shows its
 origin, its task, the start of its `labels_sha256` and the start of the
 `record_sha256` its file has, or would have once saved.
 
+Validation is binary. A judge built from an ordinal
+[`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
+is validated on the collapse of its levels to positive (the rubric's
+`pass_levels`) and negative (every other level): the record's `positive`
+and `config$pass_levels` name the positive levels, and the print says
+the scale was collapsed. Agreement on the full ordinal scale is not
+measured.
+
 Whether the agreement is good enough for a given use is a decision to
-register before labelling, for example lower bounds on kappa,
-sensitivity and specificity and a swap-inconsistency rate of at most
-10%. This function measures; it does not admit.
+register before labelling with
+[`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md),
+for example lower bounds on sensitivity and specificity and a
+swap-inconsistency rate of at most 10%. This function measures;
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+reads the record against the registration and says whether the judge is
+admitted.
 
 ## Label table
 
@@ -204,6 +256,62 @@ are different values but a factor and a character column with the same
 text are not.
 [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md)
 compares it with a table you are given.
+
+## Weighted samples
+
+A review sample that gives some strata a larger share than others (an
+equal allocation, or one weighted to the judge's rare verdicts) holds
+each item with its own probability. The Wilson intervals count every
+labelled item once, so they describe the sample. With `inclusion_prob`
+the record also holds `sensitivity_weighted` and `specificity_weighted`:
+the design-weighted ratio estimates of
+[`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md)
+(`estimand = "ratio"`), with a bootstrap interval under `B`, `conf` and
+`seed`, which estimate the rates over the population the sample was
+drawn from. The print labels them as weighted.
+
+Constant probabilities weight every item alike, so the weighted ratios
+equal the plain rates and the record is the one made without
+`inclusion_prob`. A probability of `NA` marks a row from outside a
+probability sample, such as an item a signal routed to a person, and is
+refused with an error of class `hr_judge_triage_sample`: such labels can
+show how a judge does on hard items, but they cannot be weighted to the
+population.
+
+## Human ceiling
+
+A claim that a judge can stand in for people needs to know how well
+people agree with each other, the ceiling a judge is compared with.
+`ceiling` holds people's scores; the items two or more raters scored are
+the double-labelled subset, and items one rater scored are ignored. Each
+score is collapsed to positive or negative as `labels` is (one of
+`positive`, or of the rubric's pass levels), so the ceiling and the
+judge's kappa are on one binary scale. The two kappas still use
+different labels and items: the judge's `kappa` is against the `human`
+column over every labelled item, often a consensus or adjudicated label,
+and the human kappa is one rater against the other on the
+double-labelled items. Agreement with a cleaned consensus label tends to
+run higher than agreement between two people.
+
+- When one fixed pair of raters scored every double-labelled item, the
+  record gains `human_kappa`, Cohen's kappa between the two with a
+  bootstrap interval under `B`, `conf` and `seed`, from
+  [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md).
+
+- When the raters rotate (a different pair on some items, or three or
+  more on one), no kappa between one pair exists. The record gains
+  `human_alpha`, Krippendorff's alpha among all of them, and the print
+  labels it as alpha and says the ceiling is not tested.
+
+Either way the record gains `ceiling_design` (`"fixed pair"` or
+`"rotating"`), `n_ceiling` (double-labelled items) and `ceiling_raters`
+(the pair, or every rater of the subset, in the order they first
+appear). Fewer than 30 double-labelled items are refused with an error
+of class `hr_judge_ceiling_too_small`. Under 50, the size the ceiling
+design asks for, the print flags the ceiling and shows the width of its
+interval: about plus or minus 0.2 even at 50. With a rubric
+configuration the scores must carry the same `rubric_sha256`, or the
+call stops with `hr_scores_rubric_mismatch`.
 
 ## References
 
@@ -227,8 +335,10 @@ Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
 [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md),
 [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md),
 [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
 [`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
@@ -256,7 +366,7 @@ judge[c(5, 70)] <- NA   # two items unresolved
 v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200)
 v
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 4501a89e04c0
+#>   origin: session, record_sha256 6edf66568d49
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]

@@ -71,7 +71,12 @@ their columns; `sens_halfwidth`; `agreement` as summary fields (`kappa`,
 [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md)
 object; `conf`, `validated_at`, `B`, `seed`, `n_pos_min`, `n_neg_min`,
 `positive` (an array), `labels_sha256` and, when given, `task`. A
-missing value is `null`.
+missing value is `null`. A record made with more than the defaults also
+holds the fields those arguments add, each as an object or a value, and
+only then: `sensitivity_weighted` and `specificity_weighted`;
+`ceiling_design`, `n_ceiling`, `ceiling_raters` (an array) and
+`human_kappa` or `human_alpha`; `registration_sha256`, with
+`labels_imported_utc` when the labels carried an import time.
 
 `record_sha256` is the SHA-256 of the canonical JSON of the whole object
 without `record_sha256` and `harnessr`. The reader computes it again and
@@ -134,8 +139,10 @@ Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
 [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md),
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md),
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md),
 [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md),
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
 [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
@@ -166,7 +173,7 @@ hr_judge_validation_save(v, path)
 back <- hr_judge_validation_read(path)
 back
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: file, record_sha256 498135b5d1a0
+#>   origin: file, record_sha256 aee743f7d8e6
 #>   task: revenue questions, labels_sha256 bab2912e0127
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.867 [0.766, 0.950]

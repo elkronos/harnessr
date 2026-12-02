@@ -116,8 +116,9 @@ the columns <code>item_id</code>, <code>judge</code>, <code>human</code>, <code>
 a list or has a <code>consistent</code> or <code>outcome</code> column) and <code>config_hash</code>.
 Attributes: <code>rule</code> (the consensus rule), <code>conflicts</code> (judged items whose
 raters were left in conflict), <code>unscored</code> (judged items no one scored),
-<code>not_judged</code> (scored items the judge did not judge) and <code>rubric_check</code>
-(<code>"matched"</code> or <code>"none"</code>).</p>
+<code>not_judged</code> (scored items the judge did not judge), <code>rubric_check</code>
+(<code>"matched"</code> or <code>"none"</code>) and <code>imported_utc</code>, the time <code>scores</code> was made,
+which <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code> keeps in its record.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -150,8 +151,10 @@ built from other scores are refused with class <code>gr_bad_setting</code>.</p>
 <code><a href="gr_read_label_studio.html">gr_read_label_studio()</a></code>,
 <code><a href="hr_bench_outputs.html">hr_bench_outputs()</a></code>,
 <code><a href="hr_judge.html">hr_judge()</a></code>,
+<code><a href="hr_judge_admit.html">hr_judge_admit()</a></code>,
 <code><a href="hr_judge_config.html">hr_judge_config()</a></code>,
 <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code>,
+<code><a href="hr_judge_registration.html">hr_judge_registration()</a></code>,
 <code><a href="hr_judge_revalidate.html">hr_judge_revalidate()</a></code>,
 <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>,
 <code><a href="hr_judge_validation_check.html">hr_judge_validation_check()</a></code>,
@@ -198,9 +201,10 @@ built from other scores are refused with class <code>gr_bad_setting</code>.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 6 bd2ffa89bd05307a0465e7b7e877543eed62106cfdb36822392db4f1fd135c80</span>
 <span class="r-in"><span><span class="fu"><a href="hr_judge_validate.html">hr_judge_validate</a></span><span class="op">(</span><span class="va">cfg</span>, <span class="va">labels</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_validation&gt; config bd2ffa89bd05 (grade, mock-judge)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 48a7901b7753</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 ca9ac321f1b6</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: not given, labels_sha256 a0ce1ac43c1b</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   items: 113 labelled (57 positive, 56 negative), 0 unresolved, 7 dropped</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   kappa:       0.823 [0.716, 0.929]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity: 0.947 [0.856, 0.982], n = 57, half-width 0.063</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   specificity: 0.875 [0.764, 0.938], n = 56</span>

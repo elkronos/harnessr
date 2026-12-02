@@ -84,7 +84,10 @@ its configuration and <code>hr_judge_valid()</code> says it still holds.</p>
 <span>  B <span class="op">=</span> <span class="fl">2000</span>,</span>
 <span>  conf <span class="op">=</span> <span class="fl">0.95</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  task <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  task <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  inclusion_prob <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  ceiling <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  registration <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">hr_judge_valid</span><span class="op">(</span><span class="va">validation</span>, <span class="va">judge_config</span><span class="op">)</span></span>
@@ -166,6 +169,29 @@ stored in the record and printed. <code>hr_judge_valid()</code> does not compare
 it with anything: a record made on one task is accepted on another.</p></dd>
 
 
+<dt id="arg-inclusion-prob">inclusion_prob<a class="anchor" aria-label="anchor" href="#arg-inclusion-prob"></a></dt>
+<dd><p>Optional. The inclusion probability of each row of
+<code>labels</code>, in (0, 1], as <code><a href="hr_review_sample.html">hr_review_sample()</a></code> draws them. See "Weighted
+samples".</p></dd>
+
+
+<dt id="arg-ceiling">ceiling<a class="anchor" aria-label="anchor" href="#arg-ceiling"></a></dt>
+<dd><p>Optional. An <code><a href="hr_scores.html">hr_scores()</a></code> table of people's scores that
+holds the double-labelled items, on the scale of <code>labels</code>. See "Human
+ceiling".</p></dd>
+
+
+<dt id="arg-registration">registration<a class="anchor" aria-label="anchor" href="#arg-registration"></a></dt>
+<dd><p>Optional. The <code><a href="hr_judge_registration.html">hr_judge_registration()</a></code> made before
+the labelling. Its <code>record_sha256</code> is stored in the record as
+<code>registration_sha256</code>, so <code><a href="hr_judge_admit.html">hr_judge_admit()</a></code> can tell whether it is
+given the registration the record was made under. When <code>labels</code>
+carries the import time of its scores, as <code><a href="hr_scores_judge_labels.html">hr_scores_judge_labels()</a></code>
+gives it, the record keeps it too, as <code>labels_imported_utc</code>, so
+admission can tell whether the registration came first. Without
+<code>registration</code> the record keeps no import time.</p></dd>
+
+
 <dt id="arg-validation">validation<a class="anchor" aria-label="anchor" href="#arg-validation"></a></dt>
 <dd><p>An <code>hr_judge_validation</code>.</p></dd>
 
@@ -190,8 +216,16 @@ parts), <code>n</code> (items with a human label), <code>n_pos</code>, <code>n_n
 object), <code>conf</code>, <code>validated_at</code> (UTC), <code>B</code>, <code>seed</code>, <code>n_pos_min</code>,
 <code>n_neg_min</code>, <code>positive</code> (the value or values counted as positive, after
 the default is resolved), <code>labels_sha256</code> (the SHA-256 of the label
-table, see "Label table"), <code>task</code> when given, <code>origin</code> (<code>"session"</code>)
-and <code>hash</code>. <code>hash</code> covers the fields from <code>config_hash</code> to
+table, see "Label table"), <code>task</code> when given, <code>sensitivity_weighted</code>
+and <code>specificity_weighted</code> when the inclusion probabilities vary (one-row
+data frames: <code>estimate</code>, <code>lower</code>, <code>upper</code> and <code>n</code>), with <code>ceiling</code>
+<code>ceiling_design</code>, <code>n_ceiling</code>, <code>ceiling_raters</code> and <code>human_kappa</code> or
+<code>human_alpha</code> (one-row data frames: <code>estimate</code>, <code>lower</code> and <code>upper</code>),
+<code>registration_sha256</code> with <code>registration</code>, and with it
+<code>labels_imported_utc</code> when <code>labels</code> carries an <code>imported_utc</code> attribute
+(as <code><a href="hr_scores_judge_labels.html">hr_scores_judge_labels()</a></code> gives it, from the scores), <code>origin</code>
+(<code>"session"</code>) and
+<code>hash</code>. <code>hash</code> covers the fields from <code>config_hash</code> to
 <code>validated_at</code>, as it did before the fields after <code>validated_at</code> were
 added. <code>hr_judge_valid()</code> returns <code>TRUE</code> or <code>FALSE</code>.</p>
     </div>
@@ -234,10 +268,17 @@ keep the R types <code>hash</code> covers, and then compares its <code>config_ha
 the configuration's hash in the same way. Printing a record shows its
 origin, its task, the start of its <code>labels_sha256</code> and the start of the
 <code>record_sha256</code> its file has, or would have once saved.</p>
+<p>Validation is binary. A judge built from an ordinal <code><a href="hr_rubric.html">hr_rubric()</a></code> is
+validated on the collapse of its levels to positive (the rubric's
+<code>pass_levels</code>) and negative (every other level): the record's <code>positive</code>
+and <code>config$pass_levels</code> name the positive levels, and the print says
+the scale was collapsed. Agreement on the full ordinal scale is not
+measured.</p>
 <p>Whether the agreement is good enough for a given use is a decision to
-register before labelling, for example lower bounds on kappa, sensitivity
-and specificity and a swap-inconsistency rate of at most 10%. This
-function measures; it does not admit.</p>
+register before labelling with <code><a href="hr_judge_registration.html">hr_judge_registration()</a></code>, for example
+lower bounds on sensitivity and specificity and a swap-inconsistency rate
+of at most 10%. This function measures; <code><a href="hr_judge_admit.html">hr_judge_admit()</a></code> reads the
+record against the registration and says whether the judge is admitted.</p>
     </div>
     <div class="section level2">
     <h2 id="label-table">Label table<a class="anchor" aria-label="anchor" href="#label-table"></a></h2>
@@ -251,6 +292,57 @@ without a human label included. Other columns are left out. A factor is
 written as its text, so <code>TRUE</code> and <code>"TRUE"</code> are different values but a
 factor and a character column with the same text are not.
 <code><a href="hr_judge_validation_check.html">hr_judge_validation_check()</a></code> compares it with a table you are given.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="weighted-samples">Weighted samples<a class="anchor" aria-label="anchor" href="#weighted-samples"></a></h2>
+
+
+<p>A review sample that gives some strata a larger share than others (an
+equal allocation, or one weighted to the judge's rare verdicts) holds each
+item with its own probability. The Wilson intervals count every labelled
+item once, so they describe the sample. With <code>inclusion_prob</code> the record
+also holds <code>sensitivity_weighted</code> and <code>specificity_weighted</code>: the
+design-weighted ratio estimates of <code><a href="hr_ht_estimate.html">hr_ht_estimate()</a></code> (<code>estimand = "ratio"</code>), with a bootstrap interval under <code>B</code>, <code>conf</code> and <code>seed</code>, which
+estimate the rates over the population the sample was drawn from. The
+print labels them as weighted.</p>
+<p>Constant probabilities weight every item alike, so the weighted ratios
+equal the plain rates and the record is the one made without
+<code>inclusion_prob</code>. A probability of <code>NA</code> marks a row from outside a
+probability sample, such as an item a signal routed to a person, and is
+refused with an error of class <code>hr_judge_triage_sample</code>: such labels can
+show how a judge does on hard items, but they cannot be weighted to the
+population.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="human-ceiling">Human ceiling<a class="anchor" aria-label="anchor" href="#human-ceiling"></a></h2>
+
+
+<p>A claim that a judge can stand in for people needs to know how well people
+agree with each other, the ceiling a judge is compared with. <code>ceiling</code>
+holds people's scores; the items two or more raters scored are the
+double-labelled subset, and items one rater scored are ignored. Each score
+is collapsed to positive or negative as <code>labels</code> is (one of <code>positive</code>, or
+of the rubric's pass levels), so the ceiling and the judge's kappa are on
+one binary scale. The two kappas still use different labels and items: the
+judge's <code>kappa</code> is against the <code>human</code> column over every labelled item,
+often a consensus or adjudicated label, and the human kappa is one rater
+against the other on the double-labelled items. Agreement with a cleaned
+consensus label tends to run higher than agreement between two people.</p><ul><li><p>When one fixed pair of raters scored every double-labelled item, the
+record gains <code>human_kappa</code>, Cohen's kappa between the two with a
+bootstrap interval under <code>B</code>, <code>conf</code> and <code>seed</code>, from <code><a href="hr_agreement.html">hr_agreement()</a></code>.</p></li>
+<li><p>When the raters rotate (a different pair on some items, or three or more
+on one), no kappa between one pair exists. The record gains
+<code>human_alpha</code>, Krippendorff's alpha among all of them, and the print
+labels it as alpha and says the ceiling is not tested.</p></li>
+</ul><p>Either way the record gains <code>ceiling_design</code> (<code>"fixed pair"</code> or
+<code>"rotating"</code>), <code>n_ceiling</code> (double-labelled items) and <code>ceiling_raters</code>
+(the pair, or every rater of the subset, in the order they first appear).
+Fewer than 30 double-labelled items are refused with an error of class
+<code>hr_judge_ceiling_too_small</code>. Under 50, the size the ceiling design asks
+for, the print flags the ceiling and shows the width of its interval:
+about plus or minus 0.2 even at 50. With a rubric configuration the scores
+must carry the same <code>rubric_sha256</code>, or the call stops with
+<code>hr_scores_rubric_mismatch</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -269,8 +361,10 @@ Arena. <em>Advances in Neural Information Processing Systems</em> 36.</p>
 <code><a href="gr_read_label_studio.html">gr_read_label_studio()</a></code>,
 <code><a href="hr_bench_outputs.html">hr_bench_outputs()</a></code>,
 <code><a href="hr_judge.html">hr_judge()</a></code>,
+<code><a href="hr_judge_admit.html">hr_judge_admit()</a></code>,
 <code><a href="hr_judge_config.html">hr_judge_config()</a></code>,
 <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code>,
+<code><a href="hr_judge_registration.html">hr_judge_registration()</a></code>,
 <code><a href="hr_judge_revalidate.html">hr_judge_revalidate()</a></code>,
 <code><a href="hr_judge_validation_check.html">hr_judge_validation_check()</a></code>,
 <code><a href="hr_judge_validation_save.html">hr_judge_validation_save()</a></code>,
@@ -298,7 +392,7 @@ Arena. <em>Advances in Neural Information Processing Systems</em> 36.</p>
 <span class="r-in"><span><span class="va">v</span> <span class="op">&lt;-</span> <span class="fu">hr_judge_validate</span><span class="op">(</span><span class="va">cfg</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="va">judge</span>, human <span class="op">=</span> <span class="va">human</span><span class="op">)</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">v</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_validation&gt; config 76e45eaf9cc6 (grade, mock-model)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 4501a89e04c0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 6edf66568d49</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: not given, labels_sha256 882720647ca0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   kappa:       0.850 [0.750, 0.950]</span>

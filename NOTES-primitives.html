@@ -334,17 +334,29 @@
 </tr><tr><td><code><a href="reference/hr_judge.html">hr_judge()</a></code></td>
 <td>test-core-judge.R, test-judge-draws.R</td>
 <td>Judges any candidates with a model, in more than one order.</td>
+</tr><tr><td><code><a href="reference/hr_judge_admit.html">hr_judge_admit()</a></code></td>
+<td>test-judge-admission.R</td>
+<td>Says whether a validated judge meets registered thresholds for a scoring or a replacement claim, with a reason per condition.</td>
 </tr><tr><td><code><a href="reference/hr_judge_config.html">hr_judge_config()</a></code></td>
 <td>test-core-judge.R, test-labels.R, test-judge-rubric.R</td>
 <td>A judge configuration.</td>
 </tr><tr><td><code><a href="reference/hr_judge_ppi.html">hr_judge_ppi()</a></code></td>
 <td>test-core-judge.R</td>
 <td>Corrects judge scores with a few human labels.</td>
+</tr><tr><td><code><a href="reference/hr_judge_registration.html">hr_judge_registration()</a></code></td>
+<td>test-judge-admission.R</td>
+<td>Writes down a judge’s thresholds and claim before labelling, with a SHA-256.</td>
+</tr><tr><td><code><a href="reference/hr_judge_registration.html">hr_judge_registration_read()</a></code></td>
+<td>test-judge-admission.R</td>
+<td>Reads a judge registration file as plain data and checks its SHA-256.</td>
+</tr><tr><td><code><a href="reference/hr_judge_registration.html">hr_judge_registration_save()</a></code></td>
+<td>test-judge-admission.R</td>
+<td>Writes a judge registration as a canonical JSON file another language can check.</td>
 </tr><tr><td><code><a href="reference/hr_judge_validate.html">hr_judge_valid()</a></code></td>
 <td>test-core-judge.R, test-judge-rubric.R, test-judge-validation-file.R</td>
 <td>Says whether a validation record still holds for a judge configuration.</td>
 </tr><tr><td><code><a href="reference/hr_judge_validate.html">hr_judge_validate()</a></code></td>
-<td>test-core-judge.R, test-labels.R, test-judge-rubric.R</td>
+<td>test-core-judge.R, test-labels.R, test-judge-rubric.R, test-judge-admission.R</td>
 <td>Validates a judge against blind human labels.</td>
 </tr><tr><td><code><a href="reference/hr_judge_revalidate.html">hr_judge_revalidate()</a></code></td>
 <td>test-judge-validation-file.R</td>
