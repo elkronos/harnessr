@@ -39,8 +39,8 @@ that does not start with \code{human_decision_}. A long sheet with one row per
 document per reviewer, a \code{reviewer} column and \code{human_decision}, is read
 too.
 
-Where the reviewers who judged a record agree, that is its decision, under
-every rule; a record only one reviewer judged takes theirs. Where they
+If the reviewers who judged a record agree, their decision stands under
+every rule; a record only one reviewer judged takes theirs. If they
 disagree:
 \itemize{
 \item \code{"majority"}: the decision of more than half of them. A tie is settled by

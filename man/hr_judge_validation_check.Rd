@@ -17,7 +17,7 @@ hr_judge_validation_check(record, labels, tolerance = 0.01)
 \code{\link[=hr_judge_validate]{hr_judge_validate()}} reads (\code{judge}, \code{human} and optionally
 \code{consistent}, \code{outcome} and \code{config_hash}), in the record's row order.}
 
-\item{tolerance}{How far each end of the kappa interval may move, since a
+\item{tolerance}{The distance each end of the kappa interval may move, since a
 bootstrap can differ between R versions. 0.01 by default.}
 
 \item{x}{An \code{hr_judge_validation_check}.}

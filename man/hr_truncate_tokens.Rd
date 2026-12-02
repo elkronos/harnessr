@@ -15,8 +15,8 @@ hr_truncate_tokens(text, n, marker = " ...[truncated]")
 dropped when it would cost half the budget or more.}
 }
 \value{
-A single string. \code{""} when \code{n <= 0} or the input is blank. This is
-not treated as an error.
+A single string: \code{""} when \code{n <= 0} or the input is blank, with no
+error.
 }
 \description{
 The result is the start of \code{text} as written (line breaks, indentation and
@@ -24,10 +24,8 @@ paragraph breaks kept), followed by \code{marker}. The cut falls at the end of a
 word where the text has whitespace. When the next unit is too long to be a
 word (a CJK run, base64, a data URI, minified JSON, a long URL: anything that
 alone would cost more than 16 tokens) the cut goes inside it at a character,
-so a long unbroken run fills the budget instead of being dropped whole;
-otherwise the cap would be unenforceable, or nearly all of it wasted, for
-exactly the inputs that most need it. Returns \code{""} for empty input and never
-returns \code{NA}.
+so a long unbroken run fills the budget instead of being dropped whole.
+Returns \code{""} for empty input and never returns \code{NA}.
 }
 \examples{
 hr_truncate_tokens(paste(rep("alpha beta gamma", 40), collapse = " "), 20)

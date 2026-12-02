@@ -257,8 +257,8 @@ mask_pack <- function(conv, max_output = NULL, extra = 0L, turns = conv$turns,
 #' Get a turn of a conversation by id
 #'
 #' `hr_turn()` returns the stored text of one turn. A turn that masking or
-#' a summary left out of the requests is stored whole, so this is how you
-#' read what a stub or a summary stands for. See "Masking old turns" and
+#' a summary left out of the requests is stored whole, and `hr_turn()`
+#' returns the text a stub or a summary stands for. See "Masking old turns" and
 #' "Summarising old turns" in [hr_conversation()].
 #'
 #' @param conv An [hr_conversation()].
@@ -291,7 +291,7 @@ hr_turn <- function(conv, id) {
 #' list such as "turns 3 and 7", unmasks it the same way. Either changes
 #' the request at that turn, so it starts a new epoch and is recorded in the
 #' trace as a `"conversation.unmask"` step. The next request sends an
-#' unmasked turn whole whatever the trigger says. After that, when the
+#' unmasked turn whole, whatever the trigger. After that, when the
 #' history passes the trigger, it is masked again only after the turns that
 #' were never unmasked. See "Masking old turns" in [hr_conversation()].
 #'

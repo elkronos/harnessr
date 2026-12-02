@@ -76,8 +76,8 @@
 #'     JSON text in the same way, in order.}
 #' }
 #' A trace is kept as text so that it reads back exactly as [hr_trace_read()]
-#' reads the file [hr_trace_save()] writes, with its fields in their order;
-#' another program parses the string as a second JSON document. The traces
+#' reads the file [hr_trace_save()] writes, with its fields in their order.
+#' Another program parses the string as a second JSON document. The traces
 #' are read back with the reader behind [hr_trace_read()], so they are
 #' records of class `c("hr_trace_saved", "gr_trace")`: nothing more
 #' can be recorded on them, their `source` is the file's name (or

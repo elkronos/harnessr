@@ -20,10 +20,10 @@ A \code{gr_recipe}: a list of \code{name}, \code{ingest}, \code{segment} and \co
 a validated spec. It has a \code{print()} method that shows all three at once.
 }
 \description{
-A recipe is the unit \code{\link[=gr_compare]{gr_compare()}} treats as one experiment. Fixing two axes
-and varying the third is what makes a difference in the answer attributable
-to the change you made. That is exactly what the previous release could not
-do, because its modes shared one chunk object.
+A recipe is the unit \code{\link[=gr_compare]{gr_compare()}} treats as one experiment. Fix two axes
+and vary the third, and any difference in the answer comes from the change
+you made. The previous release could not do this: its modes shared one chunk
+object.
 }
 \examples{
 gr_recipe("semantic_topk", segment = list(method = "semantic", max_tokens = 800),

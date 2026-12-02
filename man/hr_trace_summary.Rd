@@ -27,18 +27,18 @@ estimates the model calls alone at one model's prices.
 
 \code{cached} is how many of those calls were answered from an \code{\link[=hr_cache]{hr_cache()}} or a
 \code{\link[=hr_replay_client]{hr_replay_client()}}. Their tokens are still counted in \code{tokens_in} and
-\code{tokens_out}, because that is how large the prompts and replies were; they
-were simply not paid for again. A run with \code{cached == calls} cost nothing,
-so feeding its token counts to \code{\link[=hr_estimate_cost]{hr_estimate_cost()}} gives you what the run
-\emph{would} have cost, not what it did.
+\code{tokens_out}, because that is how large the prompts and replies were; the
+run did not pay for them again. A run with \code{cached == calls} cost nothing,
+and \code{\link[=hr_estimate_cost]{hr_estimate_cost()}} on its token counts gives the cost of the same
+run with no cache.
 
 \code{errors} counts every failed request, including any the run recovered
 from (see \code{errors} in \code{\link[=hr_trace]{hr_trace()}}).
 
 \code{tokens_reasoning} and \code{tokens_cached_in} are the reasoning tokens and
 cached input tokens the provider reported for the model calls, 0 where it
-reported none. They are parts of \code{tokens_out} and \code{tokens_in}, not
-additions to them. \code{usage_estimated} is the share of requests whose token
+reported none. Both are counted inside \code{tokens_out} and \code{tokens_in}.
+\code{usage_estimated} is the share of requests whose token
 counts were estimated locally because the provider reported none (see
 \code{tokens} under "Steps" in \code{\link[=hr_trace]{hr_trace()}}), from 0 to 1, or \code{NA} when no
 request says. The share of input tokens the provider served from its

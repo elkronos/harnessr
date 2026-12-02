@@ -9,7 +9,7 @@
 harnessr has two layers.
 }
 \details{
-The general core sends model calls and keeps them under control: clients
+The general core sends model calls and limits what they spend: clients
 for an API, a local backend or \href{https://ellmer.tidyverse.org}{ellmer} (see
 \code{\link[=hr_client]{hr_client()}}, \code{\link[=hr_backend_client]{hr_backend_client()}}, \code{\link[=hr_ellmer_client]{hr_ellmer_client()}}, and
 \code{\link[=hr_mock_client]{hr_mock_client()}} for offline work), spending and call limits checked
@@ -18,8 +18,8 @@ recordings that replay offline (\code{\link[=hr_replay_client]{hr_replay_client(
 call (\code{\link[=hr_trace]{hr_trace()}}).
 
 The document layer, built on that core, controls how a model reads a
-document. The three decisions that drive answer quality are pulled apart
-into independent, swappable axes:
+document. It splits the three decisions that most affect answer quality
+into separate axes you can swap:
 
 \describe{
 \item{\strong{ingest}}{bytes to clean text: which extractor, which cleaning
@@ -36,8 +36,8 @@ returns a \link{gr_answer}.}
 Over a set of documents it also screens (\code{\link[=gr_screen]{gr_screen()}}), extracts fields
 (\code{\link[=gr_extract]{gr_extract()}}) and synthesises what was found (\code{\link[=gr_synthesise]{gr_synthesise()}}).
 
-harnessr was called readgpt up to version 0.6.0. Requests, cache keys and
-recordings are unchanged by the rename.
+harnessr was called readgpt up to version 0.6.0. The rename changed no
+request, cache key or recording.
 
 Any ingest x any segmenter x any reader composes. \code{\link[=gr_recipe]{gr_recipe()}} binds one of
 each into a named pipeline; \code{\link[=answer_document]{answer_document()}} runs one; \code{\link[=gr_compare]{gr_compare()}} runs
@@ -48,7 +48,7 @@ several over one document and reports how they differ.
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{Sys.setenv(OPENAI_API_KEY = "sk-...")
 
-# No key yet? Everything below works offline against hr_mock_client() and the
+# Without a key, everything below works offline against hr_mock_client() and the
 # bundled document at gr_example().
 
 # One question, one pipeline.
@@ -56,7 +56,7 @@ ans <- answer_document("report.pdf", "What was Q3 revenue?", recipe = "needle")
 ans$answer
 ans$partial          # TRUE means something degraded; check this first
 
-# Which pipeline suits this document? Compare, then commit.
+# Compare pipelines on this document before you choose one.
 cmp <- gr_compare("report.pdf", "What was Q3 revenue?",
                   c("fast", "needle", "thorough"))
 cmp$summary
@@ -79,10 +79,10 @@ short, and you want every sentence weighed \tab \code{"precise"} \cr
 }
 
 \code{"legacy"} is the tenth: it reproduces the previous release's ingestion
-and chunking deliberately, so a change in behaviour can be measured against
-old results rather than assumed.
+and chunking, so you can measure a change in behaviour against old
+results.
 
-See \code{\link[=gr_recipes]{gr_recipes()}} for what each one actually configures. When in doubt,
+See \code{\link[=gr_recipes]{gr_recipes()}} for what each one configures. If you are unsure,
 \code{gr_compare()} two or three on your own document and read \code{cmp$summary}.
 }
 
@@ -94,8 +94,9 @@ error naming the option to change when it would need more calls than
 \code{max_calls}, or when its reader sends every chunk and sending them would cost
 more than \code{max_cost_usd}. Both are checked again before every request, so a
 run that reaches either one stops and returns a \code{partial} answer rather than
-continuing to spend. A parallel read that sends batches, which cannot be
-stopped part way, is held to its worst case instead; see \code{\link[=hr_options]{hr_options()}}.
+continuing to spend. A batch cannot stop part way, so harnessr holds a
+parallel read that sends batches to its worst case instead; see
+\code{\link[=hr_options]{hr_options()}}.
 
 Preview segmentation for free before committing to a reader:
 
@@ -106,11 +107,11 @@ gr_chunk_stats(gr_segment(doc, list(method = "sentence", max_tokens = 400)))
 
 \section{Diagnosing an answer}{
 
-Every degradation is recorded, never silent. See \link{gr_answer} for the full
-object, and \code{vignette}-free quick reference:
+harnessr records every degradation in the answer. See \link{gr_answer} for the
+full object:
 
-\if{html}{\out{<div class="sourceCode r">}}\preformatted{ans$partial     # did anything degrade?
-ans$notes       # what: dropped_chunks, failed_calls, error, degraded_to_bm25
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{ans$partial     # whether anything degraded
+ans$notes       # the reasons: dropped_chunks, failed_calls, error, degraded_to_bm25
 print(ans$trace)          # calls, tokens, first error
 as_json(ans)              # every prompt and response from this one run
 }\if{html}{\out{</div>}}

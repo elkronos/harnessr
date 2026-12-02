@@ -21,7 +21,7 @@ what \code{\link[=gr_clean]{gr_clean()}} was given, and \code{.blocks}, the whol
 
 \item{stage}{\code{"early"} (structure-preserving, e.g. boilerplate removal) or
 \code{"late"} (destructive normalisation, e.g. digit stripping). Early steps
-always run before late steps regardless of the order the user lists them.}
+always run before late steps, whatever order you list them in.}
 
 \item{description}{One-line description.}
 
@@ -29,11 +29,11 @@ always run before late steps regardless of the order the user lists them.}
 
 \item{scope}{\code{"block"} (default) applies the step to each text block
 independently. \code{"document"} applies it once to all blocks joined together,
-which is required for anything that reasons about position or repetition
-across the whole document (dropping a trailing bibliography, or detecting
-a running head by how often a line recurs). A document-scoped step that was
-applied per block would simply never fire. Its result is matched back to
-the blocks line by line, so such a step should remove whole lines, or cut
+which a step needs when it works from position or repetition across the
+whole document (dropping a trailing bibliography, or detecting a running
+head by how often a line recurs). Applied per block, a document-scoped
+step would never fire. harnessr matches its result back to the blocks
+line by line, so such a step should remove whole lines, or cut
 the text short (at the start of a line or inside one), and leave the
 lines it keeps as they were: each block then keeps whichever of its lines
 survived. A step that rewrites text inside lines is matched line for line

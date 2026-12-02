@@ -10,7 +10,7 @@ you can save and replay offline, and checks what came back. Any client goes
 through it: an OpenAI-compatible endpoint, any provider ellmer supports, a
 function of your own, or an offline stand-in.
 
-A document layer is built on that core. For one document, `answer_document()`
+The document layer sits on that core. For one document, `answer_document()`
 picks an ingest, a segmentation and a reading strategy, and returns an answer
 with the trace of everything it did. For a folder, `gr_screen()` decides which
 documents count, `gr_extract()` fills a typed schema across all of them, and
@@ -19,8 +19,8 @@ and flagging any sentence that cites none.
 
 ![Two stacked layers. The core (hr_ functions for calls and clients, the trace, models and prices, context, effort, limits, cache and replay, composing, evaluating, and the registry and modules) sends every request to a model provider over HTTP or through ellmer, your own function, a mock or a recording. The document layer (gr_ functions for ingest, segment, read, screen, extract, claims, synthesis and review) sits above it and calls the core. Your code calls either layer, and the core never calls the document layer.](man/figures/layers.svg)
 
-Your code can call either layer: the document functions (`gr_`) build on the
-core functions (`hr_`), and the core never calls the document layer.
+The document functions (`gr_`) build on the core functions (`hr_`), and the
+core never calls the document layer.
 
 harnessr was called readgpt up to version 0.6.0. If you have code written for
 readgpt, `vignette("migrate")` lists the old names and what replaced them.
@@ -47,14 +47,14 @@ leave out `build_vignettes = TRUE`. From a local checkout,
 
 Some features need an optional package: `pdftools` to read PDFs, `ellmer` for
 providers other than OpenAI, and a few more. harnessr checks for one when a
-feature needs it, and a missing one is an error naming it, unless harnessr can
-carry on without it. `vignette("harnessr")` lists each package with the feature
+feature needs it and stops with an error that names a missing one, unless it
+can carry on without it. `vignette("harnessr")` lists each package with the feature
 that needs it.
 
 ## A first call
 
-One call through the core, with `hr_mock_client()` standing in for a model so
-it runs without a key. The trace records the request, its tokens and its cost:
+This call goes through the core, with `hr_mock_client()` standing in for a
+model so it runs without a key. The trace records the request, its tokens and its cost:
 
 ```r
 library(harnessr)
@@ -135,6 +135,7 @@ build on them.
 ### Get started
 
 - [Get started](https://elkronos.github.io/harnessr/articles/harnessr.html) (`harnessr`): the ideas, installing, connecting, the core in brief (a call, its trace, prices and limits, context, effort), then a first question about a document checked from start to finish, cost, a glossary.
+- [All articles](https://elkronos.github.io/harnessr/articles/articles.html) (`articles`): one paragraph per guide saying what it covers and which functions it shows.
 
 ### Core
 
@@ -143,8 +144,10 @@ build on them.
 - [Context: budgets, fitting and cutting](https://elkronos.github.io/harnessr/articles/context.html) (`context`): how much room a prompt has, fitting its pieces into that room, which part of a cut piece is kept, and the cuts the trace records.
 - [Effort: how hard the model reasons](https://elkronos.github.io/harnessr/articles/effort.html) (`effort`): which models take a reasoning effort, setting it per call or per stage, what it costs and does to the cache, raising it only when a stage goes wrong, and measuring whether that pays.
 - [Limits, caching and replay](https://elkronos.github.io/harnessr/articles/runs.html) (`runs`): what a document run records, spending limits and the governor, parallel batches, paying once with a cache, repeated draws, replaying a run, and what recipes cost.
+- [Saving and sharing runs](https://elkronos.github.io/harnessr/articles/sharing.html) (`sharing`): trace files, the HTML report of a run, benchmark, rubric, validation and registration files, a run store and its two sides, a store without text, copying a store into a database, and the rules every newer file format follows.
 - [Composing steps into chains](https://elkronos.github.io/harnessr/articles/compose.html) (`compose`): steps of your own and the built-in ones, chains run as one arm, registering a step and checking a module, deriving a chain by dropping or replacing a step, settings and sweeps by path, skills, and a draft, check and revise chain for code.
-- [Measuring and comparing configurations](https://elkronos.github.io/harnessr/articles/evaluate.html) (`evaluate`): reference sets and label sheets, benchmarks and their intervals, non-inferiority, judges, checks that run a program, baselines, drift, signals.
+- [Measuring and comparing configurations](https://elkronos.github.io/harnessr/articles/evaluate.html) (`evaluate`): reference sets and label sheets, benchmarks and their intervals, non-inferiority, checks that run a program, baselines, drift, signals.
+- [Judges and human review](https://elkronos.github.io/harnessr/articles/judges.html) (`judges`): a model judge and its validation against people, scoring with a judge and correcting its accuracy, review samples, rubrics, sharing a validation record, human scores and Label Studio, review sheets, and admitting a judge.
 - [Comparing methods and settings](https://elkronos.github.io/harnessr/articles/compare.html) (`compare`): worked comparisons of readers, segmenters and chunk sizes, one setting over its values, screening settings and a judge against labels, and how to read each report.
 - [Settings reference](https://elkronos.github.io/harnessr/articles/settings.html) (`settings`): every setting of every stage with its default and where it came from, and the extractors, cleaners, segmenters, readers, embedders and recipes.
 

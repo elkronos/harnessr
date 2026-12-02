@@ -17,7 +17,7 @@ hr_judge_validation_read(x)
 \code{hr_judge_validation}. For \code{hr_judge_validation_read()}, a path to a
 validation file, or its JSON as one string.}
 
-\item{path}{Where to write the file.}
+\item{path}{The file to write.}
 
 \item{pretty}{For \code{as_json()}, \code{TRUE} to indent the text; \code{FALSE} gives
 the canonical text the file holds, without its final newline.}
@@ -41,7 +41,7 @@ reads such a file back as a record with \code{origin = "file"}.
 \details{
 The file is one JSON object in canonical form (keys sorted, no spaces
 outside strings) with a final newline, in the envelope
-\code{vignette("runs")} describes under "Files harnessr writes": \code{format},
+\code{vignette("sharing")} describes under "Files harnessr writes": \code{format},
 \code{hr_schema_version} (1) and \code{harnessr} (the version that wrote it). It is
 written under a temporary name and then renamed, so a reader never sees
 half a file. Beside the envelope it holds the record's fields:
@@ -72,9 +72,9 @@ another model, rubric or setting holds for that configuration only.
 
 A SHA-256 shows that a file was not changed after it was written. It does
 not show who wrote it, that a judge gave those verdicts or that people
-made the labels. So \code{\link[=hr_scorer_judge]{hr_scorer_judge()}} refuses a record read from a file
+made the labels. For that reason \code{\link[=hr_scorer_judge]{hr_scorer_judge()}} refuses a record read from a file
 unless you pass \code{trust = TRUE} or run the judge again with
-\code{\link[=hr_judge_revalidate]{hr_judge_revalidate()}}. \code{vignette("evaluate")}, section "Sharing a
+\code{\link[=hr_judge_revalidate]{hr_judge_revalidate()}}. \code{vignette("judges")}, section "Sharing a
 validation record", sets out the routes.
 
 The reader parses the JSON as plain data and nothing else: it runs no
@@ -89,7 +89,7 @@ written back.
 \item a file over 5 MB, an R serialisation, a URL, text that is not UTF-8
 JSON, another format's file, an \code{hr_schema_version} newer than 1, or a
 field outside \code{extra} that the format does not define, with the classes
-\code{vignette("runs")} lists under "Files harnessr writes";
+\code{vignette("sharing")} lists under "Files harnessr writes";
 \item a missing field, or a field of the wrong type, with \code{hr_file_invalid};
 \item a stored \code{record_sha256} that differs from the one computed again, with
 \code{hr_judge_validation_hash_mismatch} (and \code{hr_file_corrupt}).

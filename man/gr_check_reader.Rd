@@ -25,8 +25,8 @@ registered and runs as before. Use it on a reader of your own after
 }
 \details{
 The document is cut with \code{list(method = "paragraph", max_tokens = 150)} and
-read on a fresh \code{\link[=hr_trace]{hr_trace()}}. Readers that need more than a question are
-given what they need: \code{extract} one field, \code{screen} one inclusion
+read on a fresh \code{\link[=hr_trace]{hr_trace()}}. \code{gr_check_reader()} gives readers that need
+more than a question what they need: \code{extract} one field, \code{screen} one inclusion
 criterion, and \code{ensemble} the members \code{"stuff"} and \code{"retrieve"}.
 }
 \section{Rules}{

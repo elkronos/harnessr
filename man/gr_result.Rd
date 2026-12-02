@@ -4,7 +4,7 @@
 \alias{gr_result}
 \title{The result of one model call}
 \description{
-Returned by \code{\link[=hr_call]{hr_call()}}. Designed so a caller can never be handed \code{NULL} or
+Returned by \code{\link[=hr_call]{hr_call()}}. \code{\link[=hr_call]{hr_call()}} never hands you \code{NULL} or
 \code{character(0)} where a string is expected. \code{vignette("core")} shows each
 field on a worked call.
 }
@@ -15,7 +15,7 @@ field on a worked call.
 \strong{successful calls that returned no text} (a refusal or content filter).}
 \item{\code{text}}{Character(1), always. \code{""} when \code{ok} is \code{FALSE}. Never \code{NULL},
 never \code{character(0)}, and newlines are preserved.}
-\item{\code{error}}{Character or \code{NULL}. What went wrong, including the HTTP body
+\item{\code{error}}{Character or \code{NULL}. The error message, with the HTTP body
 for API-side errors.}
 \item{\code{usage}}{List with \code{input} and \code{output} token counts and their
 \code{provenance}: \code{"reported"} by the provider, \code{"counted"} here with the
@@ -30,8 +30,8 @@ whether a retry could help, the model id the call asked for, and the
 parsed response body.}
 \item{\code{cached}}{\code{TRUE} when the reply came from an \code{\link[=hr_cache]{hr_cache()}} or an
 \code{\link[=hr_replay_client]{hr_replay_client()}} rather than the network.}
-\item{\code{served_model}, \code{response_id}, \code{fingerprint}}{What the provider said
-about its reply: the model that answered, its response id and its
+\item{\code{served_model}, \code{response_id}, \code{fingerprint}}{The provider's report
+on its reply: the model that answered, its response id and its
 system fingerprint. \code{NA} where it said nothing.}
 \item{\code{attempts}}{Requests sent for this reply, retries included: 0 for a
 reply from a cache or a recording, \code{NA} when the transport does not

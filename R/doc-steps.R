@@ -19,9 +19,9 @@
 #' `gr_step()` builds one stage of a run as a step: a function of
 #' `(input, ctx)` that ingests, segments or reads. `gr_step_retrieve()`
 #' builds a step that ranks the chunks against the question and keeps the
-#' best, as the `retrieve` reader does, without the answer request. The
-#' settings are checked when the step is built, by the spec constructors
-#' ([gr_ingest_spec()], [gr_segment_spec()], [gr_read_spec()]), so a
+#' best, as the `retrieve` reader does, without the answer request. The spec
+#' constructors ([gr_ingest_spec()], [gr_segment_spec()], [gr_read_spec()])
+#' check the settings when the step is built, so a
 #' misspelt or out-of-range setting fails there and not on the hundredth run
 #' of a benchmark.
 #'
@@ -41,8 +41,8 @@
 #' same is a fold: `Reduce(function(x, step) step(x, ctx), steps, item)`.
 #'
 #' Each step is an [hr_step()] with class `gr_step` added and the
-#' attributes `kind` and `spec`, which `print()` shows. Its settings are
-#' checked against the stage's schema: [gr_ingest_spec()]'s, [gr_segment_spec()]'s
+#' attributes `kind` and `spec`, which `print()` shows. The step checks its
+#' settings against the stage's schema: [gr_ingest_spec()]'s, [gr_segment_spec()]'s
 #' or [gr_read_spec()]'s for `gr_step()`, and for `gr_step_retrieve()` the
 #' ranking settings `top_k`, `min_score`, `mmr`, `fusion`, `rrf_k`,
 #' `lexical_blend`, `bm25_k1` and `bm25_b`. Any other setting passed to
@@ -52,8 +52,9 @@
 #' retrieve takes and returns chunks, and read takes chunks and returns the
 #' answer.
 #'
-#' These steps take no skill ([hr_skill()]): their requests are built by the
-#' stage, not sent through `ctx$call()`, so a skill would not reach them.
+#' These steps take no skill ([hr_skill()]): the stage builds their requests
+#' itself and never sends them through `ctx$call()`, so a skill would not
+#' reach them.
 #' Passing `skill` is an error of class `hr_bad_skill`.
 #'
 #' @param kind `"ingest"`, `"segment"` or `"read"`.

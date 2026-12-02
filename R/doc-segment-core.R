@@ -40,7 +40,7 @@
 #' recycled to match), so your segmenter behaves like the built-ins wherever
 #' the rest of the package touches it.
 #'
-#' The token cap is NOT enforced here. [gr_segment()] checks it after your
+#' `new_chunks()` does not enforce the token cap. [gr_segment()] checks it after your
 #' function returns and re-splits anything oversized, so a segmenter that
 #' ignores `spec$max_tokens` produces a warning and correct chunks rather than
 #' an HTTP 400.
@@ -650,20 +650,20 @@ print.gr_chunks <- function(x, ...) {
 
 #' Summary statistics for a chunk set
 #'
-#' Useful for comparing segmentation strategies before spending any API budget.
+#' Use it to compare segmentation strategies before you spend any API budget.
 #'
 #' @param chunks A [gr_chunks] object.
 #' @return A one-row data frame: `method`, `n`, `total_tokens`, `min`, `median`,
 #'   `mean`, `max`, `over_cap`. `method` reports any fallback that occurred.
 #'   `total_tokens` exceeds the document's own token count when overlap is on;
-#'   that difference is the duplication overlap buys you.
+#'   the difference is the text overlap repeats.
 #' @seealso [gr_segment()], [gr_segmenters()]
 #' @family segmentation functions
 #' @export
 #' @examples
 #' doc <- gr_ingest(gr_example())
 #'
-#' # What overlap actually costs, before any model call.
+#' # The tokens overlap adds, before any model call.
 #' do.call(rbind, lapply(c(0, 30, 60), function(ov)
 #'   gr_chunk_stats(gr_segment(doc, list(method = "sentence", max_tokens = 120,
 #'                                       overlap_tokens = ov)))))

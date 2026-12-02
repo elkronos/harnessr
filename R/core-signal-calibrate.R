@@ -28,7 +28,7 @@
 #'
 #' Measures how well a signal predicts that an item came out right, on a
 #' graded set, and fits a map from the signal to a probability. The result is
-#' a calibration record: it says how good the signal is, and it is the only
+#' a calibration record: it measures the signal, and it is the only
 #' thing [hr_gate_threshold()] and [hr_apply_signal()] accept as grounds for
 #' letting a signal gate an action. A new record is always `advisory`.
 #'
@@ -38,19 +38,20 @@
 #'   \item{`score` (or `value`)}{The signal: a number, or a logical read as 1
 #'     and 0. Higher means more confident the item is right. The `score`
 #'     column of [hr_signals()] is in this form.}
-#'   \item{`correct`}{Whether the item came out right (logical, or 1 and 0).
+#'   \item{`correct`}{`TRUE` (or 1) when the item came out right, `FALSE` (or 0)
+#'     otherwise.
 #'     For an action such as "stop reading" or "accept", right means acting
 #'     on the item was right.}
-#'   \item{`answerable`}{Whether the item has an answer in its source. The set
+#'   \item{`answerable`}{`TRUE` when the item has an answer in its source. The set
 #'     must include unanswerable items: a signal calibrated only on answerable
 #'     questions has never been asked about the case where saying "I can
 #'     answer" is most often wrong.}
 #'   \item{`cluster`}{Optional: the document (or other unit) the item comes
 #'     from. Without it each item is its own cluster.}
-#'   \item{`item_id`, `signal`}{Optional. When `signal` is present only the
+#'   \item{`item_id`, `signal`}{Optional. With a `signal` column, only the
 #'     rows for this signal are used.}
 #'   \item{`split`}{Optional, as [hr_assign_splits()] and [gr_read_labels()]
-#'     give it. When present only the rows in the `calibration` split are
+#'     give it. If present, only the rows in the `calibration` split are
 #'     used: dev items were tuned on, and test items must stay unseen until
 #'     they are scored. The rows left out are counted in `notes` and in a
 #'     message, and a set with no calibration row stops with
@@ -81,8 +82,8 @@
 #' * **`"none"`** takes the score as the probability, so it must lie in
 #'   \[0, 1\]. It is the comparison that shows what fitting a map gained.
 #'
-#' On the calibration half, with `p` the mapped probability and `y` 1 for a
-#' right item. The Brier score, its decomposition and the ECE judge `p`;
+#' The metrics below use the calibration half, with `p` the mapped
+#' probability and `y` 1 for a right item. The Brier score, its decomposition and the ECE judge `p`;
 #' AUROC2 and AURC judge the signal's own score, so they describe the signal
 #' and not the map. A Platt slope is free to be negative, and a map fitted to
 #' a signal that points the wrong way would otherwise rank well and hide it.
@@ -94,7 +95,7 @@
 #'   `(mean p - mean y)^2` per bin, `resolution` the weighted mean of
 #'   `(mean y in bin - mean y)^2`, `uncertainty` is `mean(y) * (1 - mean(y))`,
 #'   and `within_var` and `within_cov` are the weighted within-bin variance of
-#'   `p` and covariance of `p` and `y`. When `p` takes no more distinct values
+#'   `p` and covariance of `p` and `y`. If `p` takes no more distinct values
 #'   than `bins`, each value is its own bin, both within-bin terms are 0, and
 #'   this is Murphy's three-part decomposition exactly.
 #' * **AUROC2**, the type-2 area under the ROC curve: the probability that a
@@ -118,7 +119,7 @@
 #'   two items. The ECE and the decomposition use the same bins, and items
 #'   with the same `p` always share one: when `p` takes no more distinct
 #'   values than `bins`, each value is its own bin, and otherwise an item's
-#'   bin follows the average rank of its `p`. So the ECE does not depend on
+#'   bin follows the average rank of its `p`. The ECE therefore does not depend on
 #'   the order of the rows, and a signal with two values (a logical one, or
 #'   any map of it) is measured over 2 bins. The record's `bins` is the
 #'   number of bins formed, and `reasons` says so when it is below 5.
@@ -656,7 +657,7 @@ signal_boot <- function(cal, nb, B) {
   out
 }
 
-#' Is a calibration record valid for a run?
+#' Check a calibration record against a run
 #'
 #' A record holds only for the served model, model version, task, format,
 #' prompt hash, effort, module and contract version it was measured on.

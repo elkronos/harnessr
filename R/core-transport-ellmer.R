@@ -31,12 +31,12 @@
 #' Uses an `ellmer` `Chat` object as the transport, so every provider ellmer
 #' supports (Anthropic, Google, Bedrock, Azure, Ollama, Hugging Face, and the
 #' rest) becomes available to every reading strategy here, with this package's
-#' context budgeting, cost rails, traces, caching and replay unchanged around it.
+#' context budgeting, spending limits, traces, caching and replay unchanged.
 #'
 #' ellmer is a suggested dependency: this function is the only thing in the
 #' package that needs it. It needs ellmer 0.4.0 or later.
 #'
-#' The adapter is maintained on a best-effort basis. ellmer's API still
+#' harnessr maintains the adapter on a best-effort basis. ellmer's API still
 #' changes between releases, and the adapter reads parts of it that are not
 #' promised to stay (the slots of its model and turn objects, `Chat$new()`).
 #' A weekly check runs the adapter's tests against ellmer's development
@@ -51,27 +51,26 @@
 #'   warn.
 #' @param model Model id reported to this package. Defaults to the chat's own
 #'   model. Register it with [hr_register_model()] if it is not already known.
-#'   The context window is what sizes your chunks, so a wrong one is not cosmetic.
+#'   The registered context window sizes your chunks, so a wrong value changes
+#'   how the document is cut.
 #' @return An [hr_backend_client()].
 #'
 #' @section Requirements on the chat:
 #' The adapter calls `$chat()`, `$chat_structured()`, `$clone()`, `$set_turns()`
 #' and `$set_system_prompt()`, and refuses a chat missing any of them
-#' (`gr_bad_backend`). `$chat_structured()` is used by every schema-bearing call
-#' (each `rerank` score and each `iterative` round), so a chat without it
-#' would have failed mid-run rather than at construction.
-#' The last two are not conveniences: this package puts its
-#' instructions in the system prompt, and it clears turns so that one chunk's
-#' call cannot leak into the next. A chat that silently dropped either would
-#' produce unconstrained answers with nothing to show for it.
+#' (`gr_bad_backend`). Every schema-bearing call (each `rerank` score and each
+#' `iterative` round) uses `$chat_structured()`, so the adapter checks for it
+#' at construction; a chat without it would otherwise fail mid-run.
+#' The adapter needs the last two because this package puts its instructions
+#' in the system prompt and clears turns so that one chunk's call cannot leak
+#' into the next. A chat that dropped either would answer without those
+#' instructions, and nothing in the result would show it.
 #'
-#' @section What does not carry over:
-#' A few things, all worth knowing before you rely on them.
-#'
-#' `temperature` belongs to the chat object, not to the call. ellmer fixes
+#' @section Settings and the ellmer chat:
+#' `temperature` belongs to the chat object: ellmer fixes
 #' sampling parameters when the chat is constructed, so a `temperature` in a
-#' [gr_read_spec()] cannot be honoured per-call; it is ignored and warned about
-#' once (`gr_ellmer_temperature`). Build a second chat if you need a second
+#' [gr_read_spec()] cannot be honoured per-call; the adapter ignores it and
+#' warns once (`gr_ellmer_temperature`). Build a second chat if you need a second
 #' temperature.
 #'
 #' Reasoning effort is the same. An `effort` in a [gr_read_spec()], or given to
@@ -80,9 +79,9 @@
 #' chat's own setting applies. Each trace step keeps the effort its call asked
 #' for as `params$unsent_effort`, not `params$effort`, so the `effort` column
 #' of `as.data.frame(trace)` and [gr_audit_report()] do not count it as sent.
-#' (Like every client, the adapter is handed an effort only for a model the
-#' registry lists as a reasoning model, so for any other there is nothing to
-#' warn about.)
+#' Like every client, the adapter receives an effort only for a model the
+#' registry lists as a reasoning model, so for any other model it has nothing
+#' to warn about.
 #'
 #' The output cap does carry over, with ellmer 0.5.0 or later: each call runs on
 #' a chat rebuilt from yours (same provider, settings, system prompt and tools)
@@ -101,8 +100,8 @@
 #'
 #' Each call is independent. An ellmer chat accumulates turns, and this package
 #' issues many unrelated calls per run, so every call runs against a fresh deep
-#' clone with its turns cleared. Your chat object is never mutated, and no
-#' conversation history leaks from one chunk's call into the next.
+#' clone with its turns cleared. The adapter never mutates your chat object,
+#' and no conversation history leaks from one chunk's call into the next.
 #'
 #' For [hr_cache()] and [gr_read_many()]'s `store`, the client's identity covers
 #' the provider, endpoint, model, the chat's `params()` and `api_args`, and its
@@ -124,7 +123,7 @@
 #' cl <- hr_ellmer_client(chat_anthropic(model = "claude-sonnet-4-5"))
 #' ans <- answer_document("report.pdf", "What was revenue?", "thorough", client = cl)
 #'
-#' # Locally, for nothing. A local model has no price; register it at zero so
+#' # A local model through Ollama has no price; register it at zero so
 #' # the spending limit counts it without a warning.
 #' hr_register_model("llama3.1", context_window = 128000, max_output = 4096,
 #'                   input_usd = 0, output_usd = 0)
@@ -462,7 +461,7 @@ ellmer_structured_text <- function(one, user, type) {
   as.character(as_json.default(value, pretty = FALSE))
 }
 
-#' Does this chat's provider send an optional field as a required, nullable one?
+#' Whether this chat's provider sends an optional field as a required, nullable one.
 #'
 #' ellmer renders an object for the OpenAI family (OpenAI's strict mode) with
 #' every field required and an optional one's type widened with "null". For an
@@ -474,7 +473,7 @@ ellmer_structured_text <- function(one, user, type) {
 #' Decided as S7 dispatch would decide it: by the most specific of the provider
 #' classes that render objects their own way. Ollama, Cloudflare and Snowflake
 #' descend from the OpenAI-compatible provider but list only required fields,
-#' so an optional enum there is simply left out, which already allows "none".
+#' so an optional enum there is left out, which already allows "none".
 #' @noRd
 .gr_ellmer_object_renderers <- c("ellmer::ProviderCloudflare", "ellmer::ProviderGoogleGemini",
                                  "ellmer::ProviderOllama", "ellmer::ProviderSnowflakeCortex",
@@ -488,7 +487,7 @@ ellmer_strict_nullable <- function(chat) {
     is.function(tryCatch(ellmer::TypeJsonSchema, error = function(e) NULL))
 }
 
-#' The methods this adapter actually calls, and the check that they are there.
+#' The methods this adapter calls, and the check that they are there.
 #'
 #' Separated out so the requirement can be tested without ellmer installed.
 #' That matters, because it is a requirement about ellmer.

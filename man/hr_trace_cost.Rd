@@ -2,7 +2,7 @@
 % Please edit documentation in R/core-ledger-cost.R
 \name{hr_trace_cost}
 \alias{hr_trace_cost}
-\title{What a run actually cost}
+\title{The cost of a run, priced per step}
 \usage{
 hr_trace_cost(trace)
 }
@@ -16,8 +16,8 @@ A data frame with one row per model: \code{model}, \code{calls}, \code{paid_call
 the reasoning and cached input tokens the provider reported among
 \code{paid_out} and \code{paid_in}; cached input is priced at the model's cached
 input rate where \code{\link[=hr_register_model]{hr_register_model()}} gave it one. A model with
-no registered price contributes \code{NA}, so a total that silently omitted an
-unpriced model is impossible. The exception is a model whose every request
+no registered price contributes \code{NA}, so a total never leaves out an
+unpriced model. The exception is a model whose every request
 failed without sending a token (an embeddings request to an endpoint that
 has none, say): that cost nothing, priced or not, so it contributes 0.
 
@@ -31,15 +31,15 @@ each model with no price; a total over models of which some have no
 price says it covers only the priced ones.
 }
 \description{
-Costs a trace using each step's own model and counting only the calls that
-were issued: a call served from an \code{\link[=hr_cache]{hr_cache()}} or a
-\code{\link[=hr_replay_client]{hr_replay_client()}} spent nothing, however many tokens its prompt contained.
+\code{hr_trace_cost()} prices each step of a trace at that step's own model and
+counts only the calls that went out. A call that an \code{\link[=hr_cache]{hr_cache()}} or an
+\code{\link[=hr_replay_client]{hr_replay_client()}} answered cost nothing, however many tokens its prompt
+held.
 }
 \details{
-This is why the token totals on \code{\link[=hr_trace_summary]{hr_trace_summary()}} are not a bill. They
-report how large the prompts and replies were, which is the right measure of
-a run's \emph{shape}; a fully cached re-run has the same shape as the original and
-cost nothing at all.
+The token totals of \code{\link[=hr_trace_summary]{hr_trace_summary()}} measure how large the prompts and
+replies were. A fully cached re-run has the same totals as the run that
+filled the cache and costs nothing, so read the bill from this function.
 }
 \examples{
 cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")

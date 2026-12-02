@@ -3,13 +3,66 @@ url: https://elkronos.github.io/harnessr/
 template:
   bootstrap: 5
 
+# The Articles menu, written out so that it starts with the overview of every
+# guide. Keep it in step with the articles groups below: test-guide-groups.R
+# checks that it lists each group and each guide in the same order.
+navbar:
+  components:
+    articles:
+      text: Articles
+      menu:
+      - text: All articles
+        href: articles/articles.html
+      - text: -------
+      - text: Core
+      - text: "The core: calls, clients and results"
+        href: articles/core.html
+      - text: Models, prices and tokens
+        href: articles/models.html
+      - text: "Context: budgets, fitting and cutting"
+        href: articles/context.html
+      - text: "Effort: how hard the model reasons"
+        href: articles/effort.html
+      - text: Limits, caching and replay
+        href: articles/runs.html
+      - text: Saving and sharing runs
+        href: articles/sharing.html
+      - text: Composing steps into chains
+        href: articles/compose.html
+      - text: Measuring and comparing configurations
+        href: articles/evaluate.html
+      - text: Judges and human review
+        href: articles/judges.html
+      - text: Comparing methods and settings
+        href: articles/compare.html
+      - text: Settings reference
+        href: articles/settings.html
+      - text: -------
+      - text: Documents
+      - text: Getting text out of files
+        href: articles/ingest.html
+      - text: Cutting documents into chunks
+        href: articles/segment.html
+      - text: Choosing how the model reads
+        href: articles/readers.html
+      - text: Many documents and literature reviews
+        href: articles/review.html
+      - text: Extending harnessr
+        href: articles/extending.html
+      - text: -------
+      - text: Upgrade
+      - text: Upgrading from older versions
+        href: articles/migrate.html
+
 articles:
 - title: Get started
   desc: >
     The ideas, installing, connecting a model, the core in brief, and a first
-    question about a document checked from start to finish.
+    question about a document checked from start to finish. "All articles"
+    says what every guide covers and where each feature lives.
   contents:
   - harnessr
+  - articles
 
 - title: Core
   navbar: Core
@@ -17,17 +70,20 @@ articles:
     Model calls with or without a document. What a call returns and the trace
     that records it; the model registry, the prices you set and token counts;
     keeping a prompt inside the context window; how hard a reasoning model
-    reasons; spending limits, the cache and replay; composing steps into
-    chains; measuring and comparing configurations; and every setting with
-    its default.
+    reasons; spending limits, the cache and replay; saving and sharing runs;
+    composing steps into chains; measuring and comparing configurations;
+    judges and the people who check them; and every setting with its
+    default.
   contents:
   - core
   - models
   - context
   - effort
   - runs
+  - sharing
   - compose
   - evaluate
+  - judges
   - compare
   - settings
 
@@ -67,7 +123,8 @@ reference:
     Clients for OpenAI-compatible endpoints, any provider ellmer supports, any
     function you write, and an offline stand-in for practice and tests.
     Signals a run records about its own work, and the schemas that check
-    settings. See `vignette("core")`.
+    settings. See `vignette("core")`, and `vignette("sharing")` for trace
+    files and the HTML report.
   contents:
   - hr_call
   - gr_result
@@ -159,7 +216,7 @@ reference:
     Keep runs, benchmarks and the records they are scored against in a
     directory of JSON files, list them as tables, and read them back to
     report on or replay. Copy a store into a database to query it with SQL.
-    See `vignette("runs")`.
+    See `vignette("sharing")`.
   contents:
   - hr_store
   - hr_store_put
@@ -203,7 +260,8 @@ reference:
     Compare configurations on a labelled reference: arms, sweeps of a setting,
     the reference and its splits, scorers, repeated runs held to one
     spending limit, and a file that keeps a benchmark with its traces. See
-    `vignette("evaluate")` and `vignette("compare")`.
+    `vignette("evaluate")` and `vignette("compare")`, and
+    `vignette("sharing")` for the benchmark file.
   contents:
   - hr_benchmark
   - hr_bench_save
@@ -227,7 +285,9 @@ reference:
     a SHA-256 lets people share what the judge grades, human scores are
     read into one checked table, with a consensus, rater agreement and judge
     labels built from it, and a review sample chooses the outputs people
-    label. See `vignette("evaluate")`.
+    label. A registration fixes the bounds a judge must meet before anyone
+    grades, and an admission decides whether its scores count as accuracy.
+    See `vignette("judges")`.
   contents:
   - hr_judge
   - hr_judge_config
@@ -387,7 +447,8 @@ reference:
     Document arms and steps for the core benchmarks and chains, question-
     answer references, label sheets, blind review sheets for a review sample,
     Label Studio exports, and the checks on what a reader keeps.
-    See `vignette("evaluate")` and `vignette("compose")`.
+    See `vignette("evaluate")`, `vignette("judges")` and
+    `vignette("compose")`.
   contents:
   - gr_arm
   - gr_step

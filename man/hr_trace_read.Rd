@@ -22,22 +22,22 @@ format version raises \code{hr_file_newer}, since no version of the trace
 format exists yet.
 }
 \description{
-Reads a trace written by \code{\link[=hr_trace_save]{hr_trace_save()}} (or the JSON \code{\link[=as_json]{as_json()}} writes
-for a trace or an answer) back into a trace. \code{\link[=print]{print()}}, \code{\link[=as.data.frame]{as.data.frame()}},
+\code{hr_trace_read()} reads a trace written by \code{\link[=hr_trace_save]{hr_trace_save()}} (or the JSON
+\code{\link[=as_json]{as_json()}} writes for a trace or an answer) back into a trace. \code{\link[=print]{print()}}, \code{\link[=as.data.frame]{as.data.frame()}},
 \code{\link[=hr_trace_summary]{hr_trace_summary()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}} and \code{\link[=hr_replay_client]{hr_replay_client()}} work on it
 as on the trace of a run in your session.
 }
 \details{
-The trace read back is a record of a run that has ended, so nothing can be
-added to it: \code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_embed]{hr_embed()}}, \code{\link[=hr_judge]{hr_judge()}},
+The trace read back is a record of a run that has ended, so you cannot
+add to it: \code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_embed]{hr_embed()}}, \code{\link[=hr_judge]{hr_judge()}},
 \code{\link[=hr_signal]{hr_signal()}} and \code{\link[=hr_effort_event]{hr_effort_event()}} refuse it with an error of class
 \code{gr_trace_readonly} before they send or record anything, and
 so does every function that records into a trace. Record new requests on a
 trace from \code{\link[=hr_trace]{hr_trace()}}. \code{\link[=hr_trace_save]{hr_trace_save()}} can save it again, to mask a
 copy for example; the copy keeps the run's \code{run_id}.
 
-Only JSON is read. A \code{gr_trace} saved with \code{\link[=saveRDS]{saveRDS()}} is not: reading an
-\code{.rds} file safely needs a reader that rebuilds the trace from plain fields,
+\code{hr_trace_read()} reads JSON only, not a \code{gr_trace} saved with
+\code{\link[=saveRDS]{saveRDS()}}: reading an \code{.rds} file safely needs a reader that rebuilds the trace from plain fields,
 which a later version will add. Until 1.0.0, \code{\link[=print]{print()}} and
 \code{\link[=as.data.frame]{as.data.frame()}} keep working on such a trace once you have loaded it with
 \code{\link[=readRDS]{readRDS()}} yourself, from a file you trust.

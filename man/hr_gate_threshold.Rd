@@ -78,16 +78,16 @@ puts part of every document in the calibration half. With \code{n} and \code{k}
 taken at face value the guarantee then fails for new documents (with 30
 documents of 20 items, a true error rate of 0.12 and an intraclass
 correlation of 0.3, a gate at \code{alpha = 0.10} and \code{delta = 0.05} passed in
-8.7 percent of draws, not at most 5 percent). So the bound is taken on an
-effective sample: \code{ucb = qbeta(1 - delta, k / deff + 1, (n - k) / deff)},
+8.7 percent of draws, not at most 5 percent). \code{hr_gate_threshold()}
+therefore takes the bound on an effective sample: \code{ucb = qbeta(1 - delta, k / deff + 1, (n - k) / deff)},
 where \code{deff}, the design effect at that threshold, is the cluster
 (linearisation) variance of \code{k / n} over the calibration half's
 \code{cluster}s divided by the variance the same formula gives with each item
 its own cluster, and is never below 1 (Kish 1965). In the draws above the
 gate then passed in 2.4 percent of them. Items with no cluster, or in
-clusters of one, give \code{deff = 1} and the exact Clopper-Pearson bound. So
-do a single cluster and a threshold with no error (or no right item)
-among its units, where there is no spread to measure; the bound is then
+clusters of one, give \code{deff = 1} and the exact Clopper-Pearson bound. A
+single cluster, and a threshold with no error (or no right item) among
+its units, give the same, since there is no spread to measure; the bound is then
 only as good as the assumption that the items are independent. With few
 clusters \code{deff} is itself noisy and the guarantee is approximate.
 

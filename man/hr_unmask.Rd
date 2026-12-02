@@ -22,7 +22,7 @@ them whole. Naming a turn in the text of \code{\link[=hr_say]{hr_say()}}, as "tu
 list such as "turns 3 and 7", unmasks it the same way. Either changes
 the request at that turn, so it starts a new epoch and is recorded in the
 trace as a \code{"conversation.unmask"} step. The next request sends an
-unmasked turn whole whatever the trigger says. After that, when the
+unmasked turn whole, whatever the trigger. After that, when the
 history passes the trigger, it is masked again only after the turns that
 were never unmasked. See "Masking old turns" in \code{\link[=hr_conversation]{hr_conversation()}}.
 }

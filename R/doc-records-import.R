@@ -107,7 +107,7 @@ empty_records <- function() {
 #' lost, and "HER2-negative disease ..." was cut out of the abstract as a tag of
 #' its own. One space before the hyphen is still read, but only for a tag the
 #' RIS specification defines and only with a space or nothing after the
-#' hyphen, which is not how a wrapped sentence looks. And an `ER` with nothing
+#' hyphen, which is not how a wrapped sentence looks. An `ER` with nothing
 #' after it ends a record however it is spaced.
 #' @noRd
 ris_tags <- function(lines) {
@@ -329,7 +329,7 @@ bib_entries <- function(txt) {
 #' replaced allowed one level of braces inside a value, and real exports nest
 #' deeper: `M{\"{u}}ller` (how Web of Science and BibDesk write an umlaut) and
 #' `{{DNA}}` are two. The value then fell back to "up to the first comma", the
-#' rest of it was rescanned for fields, and the last one seen won. So an
+#' rest of it was rescanned for fields, and the last one seen won. As a result an
 #' author list lost everyone after the first accented name, a title stopped at
 #' its comma, and "year = 1999" in an abstract replaced the real year.
 #'
@@ -624,20 +624,20 @@ finish_records <- function(df) {
 #' come from: how many records were identified, how many duplicates went, how
 #' many reports were sought and how many were never obtained.
 #'
-#' Nothing here calls a model. Which paper a record is, and whether two records
-#' are one paper, are questions a DOI answers exactly.
+#' Nothing here calls a model. A DOI says exactly which paper a record is, and
+#' whether two records are one paper.
 #'
-#' @section Why start here rather than at a folder:
+#' @section Starting from an export:
 #' A folder of PDFs cannot say which databases were searched, with what query,
 #' on what date, or how many records came back (PRISMA items 6, 7 and 16), and
-#' no care further down substitutes for them. It also cannot say what is
+#' no later stage can recover them. It also cannot say what is
 #' *missing*: a record with no PDF is "report not retrieved", which is a finding
-#' about the review, and a folder represents it as nothing at all.
+#' about the review, and a folder leaves it out.
 #'
-#' It fixes something quieter too. [gr_synthesise()] cites by author and year,
-#' and without an export those come from asking a model to read a title page.
-#' That is the one part of a citation that must be exactly right, resting on the
-#' loosest guarantee in the pipeline. From an export they are data.
+#' An export also supplies citations. [gr_synthesise()] cites by author and
+#' year, and without an export those come from a model reading a title page.
+#' Author and year must be exact, and a model's reading is the loosest
+#' guarantee in the pipeline. An export supplies them as recorded data.
 #'
 #' @param exports Paths to `.ris`, `.txt`, `.bib`, `.bibtex` or `.nbib` files,
 #'   or directories containing them. Several exports from several databases is
@@ -648,8 +648,8 @@ finish_records <- function(df) {
 #' @param files A directory of documents, or a character vector of paths, to
 #'   match records against. Optional: a record set is useful before anything has
 #'   been downloaded.
-#' @param search A [gr_search()] describing how the export was produced. Not
-#'   required, and the reason to supply it is that a review has to report it.
+#' @param search A [gr_search()] describing how the export was produced.
+#'   Optional; supply it because a review has to report the search.
 #' @param dedupe `"doi"` matches on DOI alone; `"doi+title"` (the default) falls
 #'   back to normalised title and year when a DOI cannot settle it, which is
 #'   what catches the same conference paper indexed twice, or indexed once with
@@ -876,22 +876,23 @@ print.gr_records <- function(x, ...) {
 
 #' Record how the search was run
 #'
-#' The part of a review that no tool can infer and every review must state:
+#' Every review must state how its search ran, and no tool can infer it:
 #' which databases were searched, with what query, on what date, and what limits
 #' were applied. PRISMA items 6 and 7 ask for it, and item 7 asks for the full
 #' strategy for at least one database *so that it could be repeated*.
 #'
-#' This function computes nothing. It exists so the answer travels with the run
-#' instead of living in a lab notebook. It reaches [gr_flow()] and the audit
+#' `gr_search()` computes nothing. It keeps the search record with the run. It
+#' reaches [gr_flow()] and the audit
 #' report, and, given to [gr_protocol()] as `search`, it round-trips through
 #' [gr_protocol_save()] alongside the criteria, so what was searched and what
 #' was eligible are one artifact.
 #'
 #' @param databases Named character vector or list: name of each source, value
-#'   the query string run against it. The query is the point; a review reporting
+#'   the query string run against it. The query matters most; a review reporting
 #'   "we searched PubMed" without it cannot be repeated.
 #' @param dates When each search was run, as `YYYY-MM-DD`. One value, or one per
-#'   database. Searches drift: a review is a statement about a date.
+#'   database. A database returns different records over time, so a review
+#'   reports the date.
 #' @param limits Limits applied: language, publication years, study design
 #'   filters. Free text; a review states them whatever they were.
 #' @param registration Registration identifier (a PROSPERO number, say), or

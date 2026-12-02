@@ -1,6 +1,6 @@
 # doc-synth-render.R: the studies table written into a prompt.
 
-#' The fields `render_studies()` actually shows the model.
+#' The fields `render_studies()` shows the model.
 #'
 #' Shared so that a check on what the model may name cannot drift from what the
 #' model was shown. `claims_verify()` used the reserved-field list instead, which
@@ -20,7 +20,7 @@ study_fields <- function(used, hide = character(0)) {
 #' The table as text the model can cite.
 #'
 #' One block per row, numbered, with the field values and the document it came
-#' from. The number is what a section cites, and it is positional within THIS
+#' from. The number is what a section cites, and it is positional within this
 #' synthesis. `$studies` carries it alongside `document_id` so a citation can
 #' always be resolved back to a document.
 #'
@@ -29,8 +29,8 @@ study_fields <- function(used, hide = character(0)) {
 #' so the writer can tell a value the document was found to state from one it
 #' was not. `withhold` (withheld_values()) names the values left out entirely,
 #' by study: gr_claims() leaves out the unverified ones by default. A table
-#' with no evidence (a bare data frame) has no `values`, and is shown as
-#' before.
+#' with no evidence (a bare data frame) has no `values`, and its values are
+#' shown with no check or quote.
 #' @noRd
 render_studies <- function(used, hide = character(0), values = NULL, withhold = list()) {
   fields <- study_fields(used, hide)

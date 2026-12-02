@@ -33,13 +33,13 @@ hr_hash <- function(x) {
   digest::digest(charToRaw(enc2utf8(s)), algo = "sha256", serialize = FALSE)
 }
 
-#' A deterministic serialisation that carries names at EVERY depth.
+#' A deterministic serialisation that carries names at every depth.
 #'
 #' The previous one was `str(x, max.level = 3L)` joined to
 #' `as.character(unlist(x, use.names = TRUE))`, and neither half could see a
 #' name nested four levels down: `str()` stops printing at level 3, and
 #' `as.character()` drops the names attribute, so `use.names = TRUE` was inert.
-#' Two JSON schemas differing only in a leaf's NAME therefore hashed
+#' Two JSON schemas differing only in a leaf's name therefore hashed
 #' identically, and since the schema is part of the response-cache key, asking
 #' for `{result:{headcount}}` after `{result:{revenue}}` returned the revenue
 #' figure under the headcount question, marked `cached = TRUE`. The same

@@ -21,8 +21,7 @@ request went out.
 \description{
 \code{hr_ledger_propose()} sends one request that asks the conversation's
 model for deltas to its decisions ledger, then checks each delta in code
-and applies the ones that pass, in the order the reply lists them. The
-model proposes; the checks decide. With
+and applies the ones that pass, in the order the reply lists them. With
 \code{hr_conversation(ledger_propose = TRUE)}, \code{\link[=hr_say]{hr_say()}} calls it after each
 reply.
 }
@@ -49,8 +48,8 @@ null when there is none. Copy figures, quotes, ids and constraints
 verbatim. Do not add an item the ledger already holds. Do not change an
 item marked locked. Reply {"deltas": []} when nothing changed.}
 
-A delta is rejected, and recorded with the reason, when it cites no turn
-or a turn the conversation does not have, names an item that does not
+\code{hr_ledger_propose()} rejects a delta, and records the reason, when it
+cites no turn or a turn the conversation does not have, names an item that does not
 exist or is already superseded, touches an item you locked, sets a status
 its op may not set, or changes a pinned requirement. A pinned requirement
 is an item that rests on a pinned turn you wrote. The model may cite more
@@ -60,8 +59,8 @@ whether that turn changes the requirement. When you change a requirement,
 change the item with \code{\link[=hr_ledger_edit]{hr_ledger_edit()}} or \code{\link[=hr_ledger_supersede]{hr_ledger_supersede()}}.
 
 A request that is refused or fails, or a reply that is not the JSON
-asked for, changes nothing. It is recorded as one rejected row with op
-\code{"proposal"} and the reason, and the next proposal shows the same turns
+asked for, changes nothing. \code{hr_ledger_propose()} records it as one
+rejected row with op \code{"proposal"} and the reason, and the next proposal shows the same turns
 again.
 }
 \examples{

@@ -17,8 +17,7 @@
 #' exchange.
 #'
 #' The conversation is an environment, so `hr_chat_turn()` updates `conv`
-#' in place, as [hr_say()] does. You keep using the same object; the
-#' function does not return a new one.
+#' in place, as [hr_say()] does. You keep using the same object.
 #'
 #' One turn sends one request. The request goes through [hr_say()], under
 #' the conversation's model, trace, label and governor. A conversation that

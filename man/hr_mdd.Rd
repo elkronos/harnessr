@@ -63,7 +63,7 @@ a one-sided 97.5\% bound.}
 
 \item{n_contrasts}{The number of confirmatory contrasts in the Holm family.}
 
-\item{holm}{Whether to adjust alpha for Holm over \code{n_contrasts}.}
+\item{holm}{\code{TRUE} to adjust alpha for Holm over \code{n_contrasts}.}
 
 \item{delta}{The difference to detect, as a proportion (0.08 for 8
 points).}
@@ -127,8 +127,8 @@ n_contrasts, the level Holm's procedure tests its first contrast at: the
 worst case, since later steps test at larger levels. With \code{holm = FALSE},
 alpha' = alpha.
 
-The closed form is a first estimate. Power for a study is better planned
-by simulation from a pilot fitted on the dev split. Set against the
+The closed form is a first estimate. Plan a study's power by simulation
+from a pilot fitted on the dev split. Set against the
 report's cluster-robust t bound (\code{dev/sim-power.R}, 2000 replicates,
 seed 1), the MDD at 80\% power was 0.16 and 0.17 points below the
 simulated one at 80 equal clusters (one and nine contrasts; simulated

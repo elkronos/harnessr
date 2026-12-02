@@ -32,9 +32,9 @@ calls and the problems. The error of class \code{hr_script_mismatch} carries
 \code{hr_script_client()} answers the requests it is sent with the replies of
 \code{script}, in order: the first request gets the first turn's reply, the
 second the second's. Each turn can also say what its request must hold.
-When a request breaks a turn's expectations, the client stops the run with
-an error of class \code{hr_script_mismatch} that names the turn, or with
-\code{on_mismatch = "collect"} records the problem in \verb{$expect_failures()} and
+A request that breaks a turn's expectations stops the run with an error of
+class \code{hr_script_mismatch} that names the turn, or, with
+\code{on_mismatch = "collect"}, the client records the problem in \verb{$expect_failures()} and
 answers as scripted. Use it to test a multi-turn exchange, such as an
 \code{\link[=hr_conversation]{hr_conversation()}}, offline: that the third request still carries the
 pinned requirement, or that a masked turn is not in it.

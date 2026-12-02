@@ -1,15 +1,15 @@
 # core-ledger-cost.R: what the calls in a trace cost, by model.
 
-#' What a run actually cost
+#' The cost of a run, priced per step
 #'
-#' Costs a trace using each step's own model and counting only the calls that
-#' were issued: a call served from an [hr_cache()] or a
-#' [hr_replay_client()] spent nothing, however many tokens its prompt contained.
+#' `hr_trace_cost()` prices each step of a trace at that step's own model and
+#' counts only the calls that went out. A call that an [hr_cache()] or an
+#' [hr_replay_client()] answered cost nothing, however many tokens its prompt
+#' held.
 #'
-#' This is why the token totals on [hr_trace_summary()] are not a bill. They
-#' report how large the prompts and replies were, which is the right measure of
-#' a run's *shape*; a fully cached re-run has the same shape as the original and
-#' cost nothing at all.
+#' The token totals of [hr_trace_summary()] measure how large the prompts and
+#' replies were. A fully cached re-run has the same totals as the run that
+#' filled the cache and costs nothing, so read the bill from this function.
 #'
 #' @param trace A `gr_trace`.
 #' @return A data frame with one row per model: `model`, `calls`, `paid_calls`,
@@ -18,8 +18,8 @@
 #'   the reasoning and cached input tokens the provider reported among
 #'   `paid_out` and `paid_in`; cached input is priced at the model's cached
 #'   input rate where [hr_register_model()] gave it one. A model with
-#'   no registered price contributes `NA`, so a total that silently omitted an
-#'   unpriced model is impossible. The exception is a model whose every request
+#'   no registered price contributes `NA`, so a total never leaves out an
+#'   unpriced model. The exception is a model whose every request
 #'   failed without sending a token (an embeddings request to an endpoint that
 #'   has none, say): that cost nothing, priced or not, so it contributes 0.
 #'

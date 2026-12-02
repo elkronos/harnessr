@@ -51,7 +51,7 @@ places claims in it: then its heading is its brief.}
 \item{model, max_section_tokens, temperature}{Overrides for the writing calls.}
 
 \item{include_unclear}{Write from rows whose extraction was incomplete. Off by
-default: a row with nothing in it contributes nothing but its own absence,
+default: a row with nothing in it adds nothing to the write-up,
 and the count of skipped rows is reported either way.}
 
 \item{cite_style}{How citations appear in the finished prose. \code{"auto"} (the
@@ -61,13 +61,12 @@ cannot be produced; \code{"numeric"} gives \verb{(1, 2)}; \code{"marker"} leaves
 \verb{[study 1]} as written.
 
 The model always writes \verb{[study N]}, whatever this is set to, and the
-rendering happens afterwards from the table. That is deliberate: a marker
-can be checked exactly against the rows that exist, whereas verifying an
-author-year string would mean matching a name the model wrote against a
-name in the table, and near-misses (Smith for Smyth, 2019 for 2018) are
-both the errors that matter and the ones fuzzy matching forgives. A
-rendered citation is therefore a fact about the extraction rather than
-something the model asserted. \verb{$sections$text_marked} and \verb{$text_marked}
+rendering happens afterwards from the table. A marker can be checked
+exactly against the rows that exist. An author-year string would have to
+be matched against the names in the table, and fuzzy matching forgives
+the near misses that matter (Smith for Smyth, 2019 for 2018). A rendered
+citation therefore comes from the extraction table, not from the model.
+\verb{$sections$text_marked} and \verb{$text_marked}
 keep the marker form so the check can be re-run on the published prose:
 \code{\link[=gr_recheck]{gr_recheck()}} runs it, and renders the citations again, on an edited copy.}
 
@@ -102,8 +101,8 @@ claim and inventing nothing hold whatever voice is asked for.}
 \item{coherence}{Revision passes over the finished draft: \code{TRUE} for all
 three, \code{FALSE} for none, or any of \code{"structure"} (reorder and merge),
 \code{"cut"} (remove repetition) and \code{"register"} (polish sentences) by name.
-Each pass is forbidden from doing the others' job, and each is discarded
-(with \verb{$draft} kept, and the reason in \verb{$coherence}) if it changed which
+Each pass's prompt forbids the other passes' work, and harnessr discards
+a pass (with \verb{$draft} kept, and the reason in \verb{$coherence}) if it changed which
 studies are cited, wrote a citation the check cannot read, cited a study
 more often than the draft did, or took the citation marker off a claim
 sentence that stays (each a \code{gr_coherence_rejected} warning); if it
@@ -111,8 +110,8 @@ arrived truncated (\code{gr_coherence_truncated}); if it strengthened a
 claim (\code{gr_revision_escalated}); or if it introduced a figure the draft
 did not have (\code{gr_revision_new_figure}): one the draft gives in no form,
 so a figure changed or rounded counts, and 0.61 written as .61 does not.
-Off by default: each is a call, and each is a chance for a model to
-touch finished prose.
+Off by default: each pass costs a call and lets a model change finished
+prose.
 
 The \code{"cut"} pass is also discarded when the cut pass did not shorten the
 review (\code{gr_revision_uncut}): its revision must have strictly fewer words
@@ -133,7 +132,7 @@ accented author left unrevised, or a sentence or two of a language that
 has no accents taken for English.}
 
 \item{references}{Append a \verb{## References} section built from the studies the
-finished text actually cites. Alphabetical under \code{"author-year"}, numbered
+finished text cites. Alphabetical under \code{"author-year"}, numbered
 by study otherwise: the list is labelled by whatever the prose uses to
 point into it. The alphabetical order follows a fixed rule rather than the
 session's locale, so it is the same on every machine: it ignores case,
@@ -168,7 +167,7 @@ Under a \code{context_policy} the policy makes that cut instead (see
 "Context policy").}
 
 \item{trace}{An \code{\link[=hr_trace]{hr_trace()}} to fold this write-up's accounting into, as in
-\code{\link[=gr_read_many]{gr_read_many()}}. It is a parent, not this stage's counter: \verb{$trace} is
+\code{\link[=gr_read_many]{gr_read_many()}}. It is a parent: \verb{$trace} is
 still the write-up's own, so \code{hr_options(max_calls =)} bounds the write-up
 rather than being spent by the screening that came before it.}
 
@@ -185,7 +184,7 @@ reported as one.}
 each round revises the text the round before it kept, and the pass stops
 at the first round that is discarded or changes nothing. Every round is
 checked as a single pass is, and is a request. A whole number in
-[1, 10]; default 1, one round per pass, as before the setting existed.
+[1, 10]; default 1, one round per pass.
 Untested: paper-orchestra runs up to 3 refinement rounds, with no
 recorded evidence for that number, and nothing has measured more than
 one round here.}
@@ -199,15 +198,15 @@ that "fewer than 1,000" covers). Names left out keep their defaults,
 written and untested. Each is in [0, 1]. The check sends nothing, so
 this changes what \verb{$figures} reports, never a request.}
 
-\item{prominence}{How much of the writing prompt's sentence budget the
-claims of a section get, by rank: \code{c(top = , middle = )}, the shares of a
-section's claims (ranked by the sign test of their direction tally, lowest
-p first, with a claim more of whose studies contradict it than support it
-last, then by the weight of the studies behind them; see
-\code{\link[=gr_claims]{gr_claims()}}, "Direction of effect") asked for "two or three sentences"
-and "one or two
-sentences"; the rest get "one sentence", and a section of three claims
-or fewer gives each "two or three". Default \code{c(top = 1/3, middle = 1/3)},
+\item{prominence}{How much of the writing prompt's sentence budget each
+claim of a section gets, by rank: \code{c(top = , middle = )}. \code{top} is the
+share of a section's claims asked for "two or three sentences" and
+\code{middle} the share asked for "one or two sentences"; the rest get "one
+sentence". A section of three claims or fewer gives each "two or three".
+Claims are ranked by the sign test of their direction tally, lowest p
+first, with a claim more of whose studies contradict it than support it
+last, then by the weight of the studies behind them (see \code{\link[=gr_claims]{gr_claims()}},
+"Direction of effect"). Default \code{c(top = 1/3, middle = 1/3)},
 thirds, set when claims were added and untested. Each share is in
 [0, 1] and the two add up to at most 1. At least one claim is always
 in the top tier. Used only with \code{claims}.}
@@ -225,7 +224,7 @@ non-negative number per row. Used only with \code{claims}.}
 
 \item{revision_check}{What checks a kept revision pass beyond the
 citation, figure and length checks. \code{"lexicon"} (the default) is the
-word-counting guard against a stronger claim, as before. \code{"judge"} adds,
+word-counting guard against a stronger claim. \code{"judge"} adds,
 behind it, a model judge (\code{\link[=hr_judge]{hr_judge()}}, on \code{model}, its requests held to
 the run's limits) that grades each sentence the revision changed against
 the draft sentences it came from (those citing the same study, else the
@@ -234,17 +233,17 @@ as "is associated with" become "reduces") or \code{"not_entailed"}. It costs
 one request per changed sentence. The judge is advisory: a flagged
 sentence is warned about (\code{gr_revision_flagged}), counted in the
 \code{flagged} column of \verb{$coherence} and listed in \verb{$revision_flags}, and the
-revision is kept as it was. The judge is not validated against people's
-labels (see \code{\link[=hr_judge_validate]{hr_judge_validate()}}), so its flags are for a person to
-read. Untested.}
+revision is kept as it was. No validation record compares the judge
+with people's labels (see \code{\link[=hr_judge_validate]{hr_judge_validate()}}), so a person should
+read its flags. Untested.}
 
 \item{context_policy}{\code{NULL} (the default), or an \code{\link[=hr_context_policy]{hr_context_policy()}}
 (or a named list of its arguments) for what the write-up cuts when its
 text does not fit: the gaps, and batch drafts too long for a merge. See
-"Context policy". \code{NULL} makes the cuts described above, as before.}
+"Context policy". \code{NULL} makes the cuts described above.}
 
 \item{context_order}{Where a section's claims sit in its prompt, with
-\code{claims}: \code{"relevance"} (the default) in their rank, as before;
+\code{claims}: \code{"relevance"} (the default) in their rank;
 \code{"document"} by claim number; \code{"edges"} with the highest ranked at the
 start and the next at the end, the lowest in the middle. The rank and
 the sentence budget each claim gets do not change. Under a
@@ -260,7 +259,7 @@ reference list appended.}
 what the citation check ran on.}
 \item{\code{draft}}{The write-up before the coherence pass, for comparison.}
 \item{\code{references}}{The reference list, or \code{NULL}.}
-\item{\code{cite_style}}{The style actually used, which is not always the one
+\item{\code{cite_style}}{The style used, which can differ from the one
 asked for.}
 \item{\code{coherence}}{One row per round of each revision pass, or \code{NULL}
 if none ran: \code{pass} (which of \code{"structure"}, \code{"cut"}, \code{"register"}),
@@ -335,8 +334,8 @@ verified record when \code{n_filled} is above \code{n_unverified}.}
 from the final cited set (the one the reference list follows):
 \code{study}, \code{document}, \code{document_id} and \code{shown}, whether any section's
 prompt held the study. A study shown and left uncited is one the
-writer passed over; one not shown was never in front of it. A count,
-not a quota: nothing asks that every study be cited.}
+writer passed over; one not shown was never in front of it. The
+column is a count: nothing requires every study to be cited.}
 \item{\code{contradictions}}{With \code{claims}, sentences that state a claim
 and cite a study on its contradicting side with no hedge ("may",
 "suggest") and no word of contrast ("however", "mixed"): \code{section},
@@ -375,19 +374,19 @@ stage's \code{trace} does not include.}
 }
 }
 \description{
-The last stage. Takes what \code{\link[=gr_extract]{gr_extract()}} found and writes it up section by
-section, against an outline fixed in advance, with every section citing the
+The last stage of a review: it takes what \code{\link[=gr_extract]{gr_extract()}} found and writes it
+up section by section, against an outline fixed in advance, with every section citing the
 rows it rests on.
 }
-\section{Which rows are used}{
+\section{Rows used}{
 
 Rows that were never read (\code{status} \code{"failed"} or \code{"skipped"}) are left out,
-and so are duplicates: a study counted twice is the error this whole
-pipeline exists to avoid, and \code{gr_read_many()} has already marked them. The
+and so are duplicates, which \code{gr_read_many()} has already marked, because a
+study counted twice would weigh twice in the review. The
 number left out is reported by \code{print()} and is in \verb{$skipped}.
 }
 
-\section{What it costs}{
+\section{Cost}{
 
 One call per section when the table fits one prompt, which is the usual case:
 a hundred rows of a ten-field schema is a few thousand tokens. A table too
@@ -407,9 +406,9 @@ reported (\code{gr_synth_batch_dropped}) and marks it partial. Raise
 \section{Context policy}{
 
 A write-up never leaves a study out to fit a prompt: a section too large
-for one is drafted in batches and merged. Two things are cut. The gaps
-are cut to a quarter of the model's input room, and a batch draft longer
-than a merge's room is cut before the merge. \code{context_policy} sets both
+for one is drafted in batches and merged. The write-up cuts two things:
+the gaps, to a quarter of the model's input room, and any batch draft
+longer than a merge's room, before the merge. \code{context_policy} sets both
 cuts (see \code{\link[=hr_context_policy]{hr_context_policy()}} and \code{vignette("context")}):
 \itemize{
 \item The gaps are fitted line by line by \code{\link[=hr_context_fit]{hr_context_fit()}}, each line a
@@ -430,9 +429,9 @@ policy's \code{keep} rule for it, and its \code{marker}, apply.
 \section{Figures}{
 
 The citation check says which rows a sentence rests on, not what it says
-they found, and the numbers are what a reader copies out of a review. So
-every number in every sentence is looked for in what the writer was shown
-for that sentence: the rows it cites, as the writing prompt showed them; the
+they found, and the numbers are what a reader copies out of a review.
+\code{gr_synthesise()} therefore looks for every number of every sentence in
+what the writer was shown for that sentence: the rows it cites, as the writing prompt showed them; the
 question, the section's heading and brief, \code{style}, and the gaps a closing
 section was given; and with \code{claims}, the claims given to the section that
 rest on a cited study. This runs on the draft, and again on the revised text
@@ -451,7 +450,7 @@ cites nothing is checked against every row its section was shown, where
 matches by chance are common, so a figure found there counts only when
 its \code{chance} is below 0.05 or the sentence names, for that figure, the
 field it matched ("n = 236" for a field \code{n} of 236; a one-letter field
-just before the figure, a longer name in the same clause, so "(n = 410),
+immediately before the figure, a longer name in the same clause, so "(n = 410),
 57 dropped out" names \code{n} for 410 and not for 57). An uncited "63\%" among 40 numbers,
 with a chance of about 0.59, is unbacked; and a figure qualified by
 "about" or "more than" counts as near a row's value only in a sentence
@@ -469,19 +468,22 @@ of a dash in a range, \verb{45.2 million} for 45,200,000, \verb{4 x 10^-4} for
 \code{12} for "twelve", and rounded to the places it is written to (0.61 or 0.6
 for 0.613, never 0.62). A row's percentage read as a proportion, or its
 scaled figure at full value, must match exactly: rounded as well, a pooled
-estimate no study reported matched a row's unrelated percentage. A figure
-is also allowed when it is the total of a numeric field over the rows the
-sentence cites; worked out from two other figures of the same sentence
-("120 of 1,020 (11.8\%)"), or from a ratio in it read as a change from 1
-("HR 0.78, a 22\% lower hazard"); a difference in points between two figures
-of one field of a cited row, or two percentages of one cited row; a year a
-cited row carries in any column; the number of studies the sentence cites,
+estimate no study reported matched a row's unrelated percentage.
+
+A figure also counts when it is the total of a numeric field over the rows
+the sentence cites. It counts when it is worked out from two other figures
+of the same sentence ("120 of 1,020 (11.8\%)"), or from a ratio in it read
+as a change from 1 ("HR 0.78, a 22\% lower hazard"). It counts as a
+difference in points between two figures of one field of a cited row, or
+between two percentages of one cited row. A year a cited row carries in
+any column counts, and so does the number of studies the sentence cites,
 its section was shown or the review was written from, or how many of those
-rows share a field's value ("10 were randomised trials"); or, after
-"about", "more than", "fewer than" and their like, within a tenth (about)
-or a quarter (a bound) of a value it could have come from (\code{figure_bands}
-changes these shares). Not read as
-figures: a citation's ids, written bare as well ("studies 12 to 15"), a
+rows share a field's value ("10 were randomised trials"). After "about",
+"more than", "fewer than" and their like, a figure counts within a tenth
+(about) or a quarter (a bound) of a value it could have come from;
+\code{figure_bands} changes these shares.
+
+The check does not read these as figures: a citation's ids, written bare as well ("studies 12 to 15"), a
 whole number below ten that is not a percentage or scaled (a review writes
 "2 of the trials" as it likes), a number joined to a name ("COVID-19",
 "IL-6"), an ordinal, a decade ("1990s", "in their 60s"), an interval's
@@ -493,10 +495,11 @@ A figure found nowhere is reported in \verb{$figures} and counted in
 \verb{$sections$n_unbacked}, and the run warns (\code{gr_synth_unbacked_figures})
 about the text as published. It is arithmetic the sentence does not show,
 a pooled estimate no study reported, or a number the writer made up, and
-nothing here can tell which. Found means copied, not right: a figure the
-cited row carries can still be the wrong one for the sentence. The section
-is not marked partial, because \code{partial} is about whether its citations
-can be trusted, and those are checked apart.
+nothing here can tell which. A found figure was copied from a row, which
+does not make it right: the cited row can carry a figure that is wrong for
+the sentence. The figure check does not mark the section partial:
+\code{partial} says whether its citations can be trusted, and the citation
+check covers those.
 }
 
 \examples{

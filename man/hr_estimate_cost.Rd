@@ -30,8 +30,7 @@ A single numeric USD figure, or \code{NA_real_} when the model has no
 pricing in the registry, or no output price and \code{output_tokens} above zero
 (an embedding model's missing output price counts as zero, since it
 produces no output tokens). harnessr ships no prices: set them with
-\code{\link[=hr_register_model]{hr_register_model()}} or \code{\link[=hr_load_models]{hr_load_models()}}. Treat the figure as an
-estimate. When the model's prices are older than
+\code{\link[=hr_register_model]{hr_register_model()}} or \code{\link[=hr_load_models]{hr_load_models()}}. If the model's prices are older than
 \code{hr_options("price_max_age_days")} (120 days by default, counted from the
 first day of their \code{as_of} month), the first figure computed from them in
 a session warns with class \code{hr_stale_price}.
@@ -47,7 +46,7 @@ Estimate the USD cost of a set of calls
 }
 \examples{
 # harnessr ships no prices, so a built-in model's cost is NA until you set
-# them. Not 0: nothing says the run is free.
+# them; harnessr does not report an unpriced run as free.
 hr_estimate_cost("gpt-4o", input_tokens = 120000, output_tokens = 4000)
 
 # Set the prices you pay. These figures are illustrative: use your
@@ -55,7 +54,7 @@ hr_estimate_cost("gpt-4o", input_tokens = 120000, output_tokens = 4000)
 hr_register_model("gpt-4o", input_usd = 2.50, output_usd = 10)
 hr_estimate_cost("gpt-4o", input_tokens = 120000, output_tokens = 4000)
 
-# Where the figure's prices came from.
+# The source and month of the figure's prices.
 hr_estimate_cost("gpt-4o", 120000, 4000, detail = TRUE)
 }
 \seealso{

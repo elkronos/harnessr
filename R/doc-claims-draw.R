@@ -77,22 +77,22 @@
 #' The claims a table of studies supports
 #'
 #' Turns an extraction table into statements about the *literature*, each naming
-#' the studies it rests on. It is the step that makes a write-up a synthesis
-#' rather than an ordered recitation, and the step that lets a section be written
-#' from an argument instead of from rows.
+#' the studies it rests on. With these claims, [gr_synthesise()] writes each
+#' section as an argument across studies and does not walk through the rows
+#' one at a time.
 #'
-#' @section What makes a claim checkable:
+#' @section Checks on each claim:
 #' Every study number a claim names is verified against the table, exactly as a
 #' `[study N]` marker in finished prose already is, and against the batch the
 #' claim was drawn from: a claim may only name studies its call was shown. A
-#' number that fails either is dropped and counted rather than trusted, a claim
+#' number that fails either is dropped and counted in `$dropped`, a claim
 #' left with no supporting study is dropped entirely, and a `moderator` naming a
 #' column the model was not shown is cleared: it is an invented explanation for
-#' a real disagreement. So is a moderator that does not tell the two sides of a
+#' a real disagreement. The check also clears a moderator that does not tell the two sides of a
 #' contested claim apart by counting: a column the table does not report for
 #' the studies on one side, a value reported on both sides, or numbers whose
-#' ranges overlap. `$dropped` records all of it, so a claims table that looks
-#' thin can be told apart from a literature that is.
+#' ranges overlap. `$dropped` records each removal, so you can tell a claims
+#' table that verification thinned from a thin literature.
 #'
 #' The study numbers are the same ones [gr_synthesise()] cites, because both
 #' derive them from one function. A claim resting on study 3 and a sentence
@@ -100,20 +100,20 @@
 #'
 #' @section Corpora too large for one prompt:
 #' The studies are batched, and claims are then reconciled across batches in one
-#' further call that sees only the claim TEXTS. Without it a claim holding across
+#' further call that sees only the text of each claim. Without it a claim holding across
 #' the whole corpus comes back once per batch with disjoint support, which reads
 #' as several narrow claims instead of one broad one. The reconcile pass may only
-#' group claims that already exist: every claim it fails to place stays on its
-#' own rather than disappearing. When it cannot run (a call or cost limit, a
+#' group claims that already exist: a claim it does not place stays as a claim
+#' of its own. If it cannot run (a call or cost limit, a
 #' failed or cut-off reply, a reply that is not a list of groups, or more claims
 #' than fit one prompt), the claims are kept unmerged, with a warning, and
 #' `$unmerged` is `TRUE`.
 #'
-#' What the reconcile pass cannot check is MEANING. A merged claim keeps one
+#' The reconcile pass cannot check meaning. A merged claim keeps one
 #' member's wording and the union of every member's studies, so if the model
 #' groups two claims that say different things, the studies behind one are
-#' listed as supporting the other's wording. Two such errors are refused by
-#' reading words: findings that point different ways, and claims naming
+#' listed as supporting the other's wording. `gr_claims()` refuses two such
+#' errors by reading words: findings that point different ways, and claims naming
 #' different populations (adults, children, adolescents, infants, older
 #' people, women, men, students), read from the claim and its scope, are kept
 #' apart whatever the reply grouped, with a warning (`gr_claims_kept_apart`)
@@ -148,8 +148,8 @@
 #' is as small for a tally against the claim as for one in its favour (1 of
 #' 9 gives 0.039, below 5 of 5 at 0.0625), so a claim that more of its
 #' studies contradict than support ranks after every other claim, the least
-#' contradicted of those first. The number of studies voting was the rank
-#' before, which put a contested 3-to-3 claim above an agreed 5-of-5 one.
+#' contradicted of those first. Ranking by the number of studies would put a
+#' contested 3-to-3 claim above an agreed 5-of-5 one.
 #' A sign test is weak: with 5 studies or fewer no split, however even or
 #' uneven, can reach p < 0.05, and `print()` warns of low power. Read such a
 #' tally as a count of directions, not as evidence of an effect or of none.
@@ -160,14 +160,13 @@
 #'
 #' @section Moderators:
 #' A moderator is kept only when it separates a claim's supporting studies
-#' from its contradicting ones (see "What makes a claim checkable"). Kept, it
+#' from its contradicting ones (see "Checks on each claim"). Kept, it
 #' is tested. `fisher_p` is Fisher's exact test, two-sided, of the 2 x 2
 #' table of side (supports, contradicts) against which side's values a study
 #' has; `min_p` is the smallest p a table with those margins can give. Since a
 #' kept moderator splits the studies perfectly, the two are equal: the test
 #' says how much a split that clean can show with that few studies. One study
-#' on each side gives p = 1, which is why a 1-vs-1 split is always
-#' "exploratory": it is a coincidence as often as an explanation. For the
+#' on each side gives p = 1, so a 1-vs-1 split is always "exploratory". For the
 #' moderators named in `moderators`, `holm_p` adjusts `fisher_p` for their
 #' number by Holm's method; an exploratory moderator has none, since the
 #' number of columns the model looked through is not known. The writing
@@ -218,8 +217,9 @@
 #' @param effort Reasoning effort, or `NULL` (the default) to send none: one
 #'   string, or a character vector named by stage, as `effort` in
 #'   [gr_read_spec()]. The calls here are labelled `claims.draw` and
-#'   `claims.reconcile`, so `c(claims = "high")` covers both. Drawing claims is
-#'   judgement, the stage most worth a higher effort. The reasoning counts
+#'   `claims.reconcile`, so `c(claims = "high")` covers both. Drawing claims
+#'   takes judgement, so a higher effort is likelier to help here than at a
+#'   stage that copies values out. The reasoning counts
 #'   against the same reply limit, so a high effort can leave a batch's reply
 #'   cut off, which is reported as such (`gr_claims_truncated`).
 #' @param unverified What the claims prompt does with an extracted value whose
@@ -532,7 +532,7 @@ reconcile_reply_tokens <- function(n) {
 #'
 #' Three causes that need three different remedies. hr_call() shrinks the reply
 #' to whatever the context window leaves after the prompt, so a long prompt is
-#' cut off BELOW the limit it asked for, and "raise the limit" was advice that
+#' cut off below the limit it asked for, and "raise the limit" was advice that
 #' could not help. `knob` names the argument that raises `cap`. `problem` is
 #' gr_call_json()'s reason for refusing a reply that did arrive, which says
 #' what to look at where "failed" alone does not.
@@ -591,7 +591,7 @@ claims_batch <- function(block, question, client, spec, trace, shown = NULL) {
 #' Normalise whatever jsonlite made of the reply into a flat frame.
 #'
 #' `simplifyVector = TRUE` is not type-stable for an array of arrays: with equal
-#' lengths it produces a MATRIX, with unequal lengths a list, and with a single
+#' lengths it produces a matrix, with unequal lengths a list, and with a single
 #' element a bare vector. A caller that assumes any one of those is broken by the
 #' other two, and the failure is silent: the ids come out transposed or
 #' recycled rather than absent.
@@ -681,9 +681,9 @@ claim_rows <- function(x) {
 
 #' Group claims that say the same thing, across batches.
 #'
-#' The model is shown the claim TEXTS only (no studies, no numbers to cite),
+#' The model is shown the claim texts only (no studies, no numbers to cite),
 #' so it cannot invent a claim here, and every study a merged claim names was
-#' verified before this ran. What it CAN do is group badly: a group's support
+#' verified before this ran. It can still group badly: a group's support
 #' is the union of its members', under one member's wording, so two claims
 #' that say different things grouped together list each other's studies as
 #' support. Nothing here can check meaning, so the merged claim's `note` names

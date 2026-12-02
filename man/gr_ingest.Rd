@@ -54,22 +54,22 @@ block holds, as \code{"3"} or, for a Markdown table read as one block,
 \code{"1-12"}; \code{NA} for any other block.
 }
 \description{
-The first axis. Extraction happens once and is cached, so one file read can
-feed any number of segmentations: comparing chunking strategies costs one
-extraction, not one per strategy. Page and section provenance survives
-cleaning, which is what lets \code{ans$evidence} point back at where an answer
-came from.
+Ingestion is the first axis. \code{gr_ingest()} extracts a file once and caches
+the result, so one read can feed any number of segmentations, and comparing
+chunking strategies costs a single extraction. Page and section provenance
+survives cleaning, so \code{ans$evidence} can point back at where an answer came
+from.
 }
 \examples{
 doc <- gr_ingest(gr_example())
 
-# Provenance survives cleaning; this is what `ans$evidence` points back at.
+# Provenance survives cleaning, and `ans$evidence` points back at it.
 head(doc$blocks[, c("block_id", "page", "section", "kind")], 4)
 
-# What each cleaning step actually removed, in characters.
+# Characters each cleaning step removed.
 vapply(doc$stats$clean_log, function(s) s$chars_removed, integer(1))
 
-# Cleaning is a choice, not a default. Compare before committing to it.
+# Compare the default cleaning with none before you commit to it.
 raw <- gr_ingest(gr_example(), gr_ingest_spec(clean = "none"))
 c(standard = doc$stats$chars, none = raw$stats$chars)
 }

@@ -14,7 +14,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 This page lists every setting in harnessr: the core's first, then the
 document layer's, stage by stage, and last the building blocks the document
 settings choose between. harnessr builds the tables from `gr_settings_table()`
-and the registries when the page is built, so they match the installed code.
+and the registries at knit time, so they match the installed code.
 
 A setting with a walkthrough links to it. The walkthrough is a section of a
 guide that covers what the setting trades off, the signs that you should
@@ -41,20 +41,19 @@ Each row is one setting, and these columns describe it:
 - `tier`: `basic` for the few settings most runs change, `advanced` for the
   rest.
 - `status`: where the default came from. `measured` means a measurement backs
-  it, `cited` means a published source gives it, and `untested` means it was
-  chosen and nothing has measured it. A blank means nothing is declared, as
+  it, `cited` means a published source gives it, and `untested` means no
+  measurement or published source backs it. A blank means nothing is declared, as
   for switches, limits and most function arguments.
 
 `gr_settings_table()` also returns the `source` behind each status. For the
 full help, see `?gr_read_spec`, `?gr_segment_spec`, `?gr_ingest_spec` and
 `?hr_options`.
 
-You give a setting where its stage takes it. You set options for the session
-with `hr_options()`, and evaluation settings are arguments of their functions.
-Ingest, segment and read settings go in a spec (`gr_read_spec(top_k = 4)`), in
-a recipe, or by name to `answer_document()`, `gr_read_many()` and `gr_arm()`,
-which put each on the step it belongs to. Review settings are arguments of
-their functions.
+Each stage takes its settings in one place. You set options for the session
+with `hr_options()`. Ingest, segment and read settings go in a spec
+(`gr_read_spec(top_k = 4)`), in a recipe, or by name to `answer_document()`,
+`gr_read_many()` and `gr_arm()`, which put each on the step it belongs to.
+Evaluation and review settings are arguments of their functions.
 
 To find out whether a value works better on your documents, build one arm per
 value with `hr_sweep()` and compare the arms with `hr_benchmark()` and
@@ -104,10 +103,10 @@ show_settings("options")
 
 The arguments of `hr_benchmark()`, `hr_report()`, `hr_judge()`,
 `gr_compare()`, `hr_error_correlation()` and `hr_step_command()`.
-`vignette("evaluate")` and `vignette("compare")` cover them, and "The governor
-of a benchmark or a batch" in `vignette("runs")` covers the `governor` a
-benchmark is held to. `gr_compare()` belongs to the document layer and is
-listed here with the other comparisons.
+`vignette("evaluate")`, `vignette("judges")` and `vignette("compare")` cover
+them, and "The governor of a benchmark or a batch" in `vignette("runs")` covers the `governor` a
+benchmark is held to. `gr_compare()` belongs to the document layer, and this
+table lists it with the other comparisons.
 
 ```{r echo = FALSE}
 show_settings("evaluate")
@@ -286,8 +285,7 @@ hr_options(old)
 
 - `vignette("harnessr")`: the basic settings of each stage, and when to
   change each.
-- `vignette("core")`: the core guides, and what a call does with the options
-  above.
+- `vignette("core")`: what a call does with the options above.
 - `vignette("compare")`: how to test a setting on a reference with dev and
   test splits, and read the result with intervals.
 - `?gr_settings_table`: how the table is built, and its columns.

@@ -11,7 +11,7 @@ hr_cache(dir = NULL, read = TRUE, write = TRUE)
 and to a directory under \code{\link[=tempdir]{tempdir()}} when that is not set either. Created
 on first write, not here. An empty string or \code{NA} is an error rather than
 a directory: it is what \code{Sys.getenv()} returns for a variable that is not
-set, and taken as a path it pointed the cache at the root of the
+set, and taken as a path it would point the cache at the root of the
 filesystem.}
 
 \item{read, write}{Whether to read existing entries and write new ones. Set
@@ -25,7 +25,7 @@ environment, so copies of it share the same statistics.
 \description{
 Wrap a client with \code{\link[=hr_cache_client]{hr_cache_client()}} and every successful model call is
 written to disk, keyed on the exact request. Re-issuing the same request
-returns the stored response without touching the network: free, instant, and
+returns the stored response without a network request, at no cost and
 byte-identical even at a temperature above zero. A failed call is never
 written, and neither is a reply cut off at the output cap, so re-running
 asks again. A structured (JSON-schema) reply that does not parse is not
@@ -37,22 +37,21 @@ other.
 }
 \details{
 The default location is under \code{\link[=tempdir]{tempdir()}}, so a cache costs nothing and
-disappears with the session. That is the right default for a package (it
-writes nothing to your filesystem you did not ask for), but it is not what
-you want for a long experiment. Pass a real directory, or
+disappears with the session. For a long experiment, pass a real
+directory, or
 \code{tools::R_user_dir("harnessr", "cache")}, to keep entries across sessions and
 make a run resumable after a crash. With that directory, entries that
 readgpt stored in \code{tools::R_user_dir("readgpt", "cache")} are read too, after
 it; new entries go only to the harnessr directory, and the old one is never
 cleared.
 
-Cross-session reuse needs a client that can say what it is. \code{\link[=hr_client]{hr_client()}} and
+Cross-session reuse needs a client with a stable identity. \code{\link[=hr_client]{hr_client()}} and
 \code{\link[=hr_ellmer_client]{hr_ellmer_client()}} can: an endpoint and a model describe what will answer
 next month as well as today. A bare \code{\link[=hr_backend_client]{hr_backend_client()}} cannot, because what
 answers is an R closure, so by default it gets a fresh identity per object and
 its entries are session-scoped. Give it a stable \code{id} to opt in.
 }
-\section{What is stored}{
+\section{Stored entries}{
 
 One small RDS file per entry, sharded into subdirectories by the first two
 characters of the key. Each file holds the \link{gr_result} (text, token usage,
@@ -60,20 +59,20 @@ model, finish reason), with the raw parsed API response dropped, because
 nothing downstream reads it and keeping it multiplied the cache size for no
 benefit. The prompt is \strong{not} stored, only its hash, so a cache directory
 does not accumulate copies of your documents. The response itself is stored
-in full, and a model response can of course quote the document it read.
+in full, and a model response can quote the document it read.
 
 An entry is used only if the file holds plain data (lists, strings and
 numbers) in the shape this cache writes, and the response is rebuilt from
-those fields; anything else is a miss. So reading a cache directory someone
-else wrote cannot run code. It can still hold any answer its author chose,
+those fields; anything else is a miss. Reading a cache directory someone
+else wrote therefore cannot run code. It can still hold any answer its author chose,
 so treat a shared cache as you would its author's results.
 }
 
 \section{Caching a stochastic call}{
 
-At a temperature above zero a cache hit replays one sample rather than
-drawing a new one. That is the point: it is what makes a run reproducible.
-But it means N identical calls are one draw N times. To keep N draws, give
+At a temperature above zero a cache hit replays one sample instead of
+drawing a new one. That replay makes a run reproducible, and it also makes
+N identical calls one draw repeated N times. To keep N draws, give
 each call its own \code{draw_index} (see \code{\link[=hr_call]{hr_call()}}): it is part of the key when
 it is above 0, so draws 1 to N are N entries, and a rerun gets the same N
 replies back in the same order. A call with the default \code{draw_index = 0}

@@ -11,7 +11,7 @@
 #' Recipes that resolve to identical ingestion, identical segmentation *and* an
 #' identical read spec are collapsed with a warning rather than billed twice. A
 #' shared reader signature alone is not enough: two `retrieve` recipes with
-#' different `top_k` share a signature and are genuinely different runs.
+#' different `top_k` share a signature and are different runs.
 #'
 #' Each row of `summary` says what its recipe cost, priced from the requests
 #' on the trace by the model each one used (see [hr_trace_cost()]). A recipe is

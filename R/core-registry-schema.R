@@ -20,8 +20,8 @@ as_spec_list <- function(x, what = "spec") {
 #' A trace used to record the recipe's NAME and nothing else about how it was
 #' configured, so two runs of `"thorough"` with `top_k = 3` and `top_k = 8`
 #' produced traces (and a `gr_compare()` summary) that could not be told
-#' apart. For a package whose point is comparing configurations, the
-#' configuration has to be in the record. This returns only what was changed
+#' apart. harnessr compares configurations, so the record must hold the
+#' configuration. This returns only what was changed
 #' from the defaults, so the record says what the run DID rather than restating
 #' thirty defaults; `format_settings()` makes it one readable string.
 #'
@@ -319,8 +319,8 @@ as.data.frame.hr_schema <- function(x, row.names = NULL, optional = FALSE, ...) 
 
 #' Validate and resolve settings against a schema
 #'
-#' Applies each parameter's rule (see [hr_param()]) to the value given for it,
-#' or to its default when none is given, in schema order.
+#' `hr_validate()` applies each parameter's rule (see [hr_param()]) to the
+#' value given for it, or to its default when none is given, in schema order.
 #'
 #' @param schema An [hr_schema()].
 #' @param values A named list of settings. A name the schema does not have is
@@ -423,7 +423,7 @@ param_as_given <- function(x, p, params) x
 # reader now states its cost as a function returning hr_cost(), and the
 # pre-flight check adds those up.
 
-#' What one run of a module can cost
+#' The cost of one run of a module
 #'
 #' The return value of a module's `cost(input_stats, params)` function. Counts
 #' are upper bounds for one run over the given input, except `calls`, which is
@@ -443,8 +443,9 @@ param_as_given <- function(x, p, params) x
 #' @param embed_max Requests to the embeddings endpoint.
 #' @param sends Input every run must send, as a list of `list(tokens =,
 #'   model =)`: a reader that sends every chunk sends at least their tokens
-#'   to the model that reads them. Priced to refuse a run that cannot finish
-#'   under the spending limit before it starts. `NULL` is the same as none.
+#'   to the model that reads them. The pre-flight check prices it to refuse,
+#'   before it starts, a run that cannot finish under the spending limit.
+#'   `NULL` is the same as none.
 #' @param batched Whether requests can go out in parallel batches, which
 #'   cannot be stopped part way and so are held to their worst case.
 #' @return An object of class `hr_cost`.

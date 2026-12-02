@@ -6,7 +6,7 @@
 #' `(messages, params)` and returns a string or a [gr_result]; everything else
 #' the package does (context budgeting, cost and call caps, provenance, the
 #' run trace, [hr_cache()], [hr_replay_client()], [gr_compare()]) works
-#' exactly as it does for the built-in HTTP client.
+#' as it does for the built-in HTTP client.
 #'
 #' Use it to reach a provider this package does not speak to, a company proxy, a
 #' local model, or another R package's client. [hr_ellmer_client()] is this
@@ -24,22 +24,20 @@
 #'   (`retrieve`, and the `semantic` segmenter) fall back to hashed lexical
 #'   vectors and warn.
 #' @param id Stable identity for this backend, used by [hr_cache()] and by
-#'   [gr_read_many()]'s `store`. **Read this before setting up a durable cache.**
+#'   [gr_read_many()]'s `store`.
 #'
 #'   For [hr_client()] a cache key can be built from the API shape, base URL and
 #'   model, because those completely describe what will answer: two clients with
 #'   the same three give the same answers today and next month, which is what
 #'   makes a cache safe to keep on disk. A backend has none of that (every one
-#'   of them is `api = "backend"`, `base_url = "backend://"`), and the thing
-#'   that actually answers is an R closure, whose behaviour this package cannot
-#'   inspect.
+#'   of them is `api = "backend"`, `base_url = "backend://"`), and the answer
+#'   comes from an R closure, whose behaviour this package cannot inspect.
 #'
-#'   So the default is a fresh id per client object, which is *safe*: two
-#'   different handlers can never trade answers. It is also *session-scoped*, so
-#'   a cache or store will not be reused by a later session. Pass a stable `id`
-#'   to get cross-session reuse. Pass one **only** when the handler does
-#'   answer the same way every time, because that is the assertion you are
-#'   making. Hashing the closure would not do: two handlers can share a body and
+#'   The default is therefore a fresh id per client object, which is safe: two
+#'   different handlers can never trade answers. It is also session-scoped, so
+#'   a later session will not reuse the cache or store. Pass a stable `id`
+#'   to get cross-session reuse. Pass one only when the handler answers the
+#'   same way every time: a stable `id` asserts that it does. Hashing the closure would not do: two handlers can share a body and
 #'   differ in what they captured.
 #' @param model,embedding_model Model ids reported to the rest of the package.
 #'   If `model` is not in the model registry you will get the usual unknown-model
@@ -55,7 +53,7 @@
 #' @return An object of class `gr_backend_client`, usable anywhere a
 #'   [hr_client()] is, with `$calls()` recording every request made through it.
 #'
-#' @section Failure is data, not an exception:
+#' @section Failures come back as results:
 #' A handler that raises is caught and reported as a failed [gr_result], the
 #' same as an HTTP error, so one bad chunk does not abort a run. A handler that
 #' returns `""` is treated as an empty completion, which this package reports as
@@ -79,7 +77,7 @@
 #'
 #' hr_call(cl, "What was revenue?", max_output = 128L)$text
 #'
-#' # It composes with everything else: caching, tracing, cost accounting.
+#' # Tracing and cost accounting work on it as on any client.
 #' tr <- hr_trace()
 #' invisible(hr_call(cl, "again", trace = tr))
 #' hr_trace_summary(tr)[c("calls", "tokens_in", "tokens_out")]

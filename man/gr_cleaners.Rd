@@ -18,7 +18,7 @@ registered with \code{\link[=gr_register_cleaner]{gr_register_cleaner()}} and fi
 applied \code{"early"} stage first, whatever order you list them in.
 }
 \details{
-Two steps can only judge by what the document shows them. \code{hyphenation}
+Two steps work only from what the document itself contains. \code{hyphenation}
 cannot tell a word split at a line end from a compound broken at its own
 hyphen ("placebo-" / "controlled"); it keeps the hyphen when the document
 writes the compound whole somewhere, and otherwise joins the two halves.

@@ -79,7 +79,7 @@ methods.
 \description{
 Measures how well a signal predicts that an item came out right, on a
 graded set, and fits a map from the signal to a probability. The result is
-a calibration record: it says how good the signal is, and it is the only
+a calibration record: it measures the signal, and it is the only
 thing \code{\link[=hr_gate_threshold]{hr_gate_threshold()}} and \code{\link[=hr_apply_signal]{hr_apply_signal()}} accept as grounds for
 letting a signal gate an action. A new record is always \code{advisory}.
 }
@@ -90,19 +90,20 @@ One row per item, with these columns:
 \item{\code{score} (or \code{value})}{The signal: a number, or a logical read as 1
 and 0. Higher means more confident the item is right. The \code{score}
 column of \code{\link[=hr_signals]{hr_signals()}} is in this form.}
-\item{\code{correct}}{Whether the item came out right (logical, or 1 and 0).
+\item{\code{correct}}{\code{TRUE} (or 1) when the item came out right, \code{FALSE} (or 0)
+otherwise.
 For an action such as "stop reading" or "accept", right means acting
 on the item was right.}
-\item{\code{answerable}}{Whether the item has an answer in its source. The set
+\item{\code{answerable}}{\code{TRUE} when the item has an answer in its source. The set
 must include unanswerable items: a signal calibrated only on answerable
 questions has never been asked about the case where saying "I can
 answer" is most often wrong.}
 \item{\code{cluster}}{Optional: the document (or other unit) the item comes
 from. Without it each item is its own cluster.}
-\item{\code{item_id}, \code{signal}}{Optional. When \code{signal} is present only the
+\item{\code{item_id}, \code{signal}}{Optional. With a \code{signal} column, only the
 rows for this signal are used.}
 \item{\code{split}}{Optional, as \code{\link[=hr_assign_splits]{hr_assign_splits()}} and \code{\link[=gr_read_labels]{gr_read_labels()}}
-give it. When present only the rows in the \code{calibration} split are
+give it. If present, only the rows in the \code{calibration} split are
 used: dev items were tuned on, and test items must stay unseen until
 they are scored. The rows left out are counted in \code{notes} and in a
 message, and a set with no calibration row stops with
@@ -136,8 +137,8 @@ end values.
 [0, 1]. It is the comparison that shows what fitting a map gained.
 }
 
-On the calibration half, with \code{p} the mapped probability and \code{y} 1 for a
-right item. The Brier score, its decomposition and the ECE judge \code{p};
+The metrics below use the calibration half, with \code{p} the mapped
+probability and \code{y} 1 for a right item. The Brier score, its decomposition and the ECE judge \code{p};
 AUROC2 and AURC judge the signal's own score, so they describe the signal
 and not the map. A Platt slope is free to be negative, and a map fitted to
 a signal that points the wrong way would otherwise rank well and hide it.
@@ -148,7 +149,7 @@ a signal that points the wrong way would otherwise rank well and hide it.
 \verb{(mean p - mean y)^2} per bin, \code{resolution} the weighted mean of
 \verb{(mean y in bin - mean y)^2}, \code{uncertainty} is \code{mean(y) * (1 - mean(y))},
 and \code{within_var} and \code{within_cov} are the weighted within-bin variance of
-\code{p} and covariance of \code{p} and \code{y}. When \code{p} takes no more distinct values
+\code{p} and covariance of \code{p} and \code{y}. If \code{p} takes no more distinct values
 than \code{bins}, each value is its own bin, both within-bin terms are 0, and
 this is Murphy's three-part decomposition exactly.
 \item \strong{AUROC2}, the type-2 area under the ROC curve: the probability that a
@@ -171,7 +172,7 @@ fewer than 10 items is lowered to fewer bins so each bin has at least
 two items. The ECE and the decomposition use the same bins, and items
 with the same \code{p} always share one: when \code{p} takes no more distinct
 values than \code{bins}, each value is its own bin, and otherwise an item's
-bin follows the average rank of its \code{p}. So the ECE does not depend on
+bin follows the average rank of its \code{p}. The ECE therefore does not depend on
 the order of the rows, and a signal with two values (a logical one, or
 any map of it) is measured over 2 bins. The record's \code{bins} is the
 number of bins formed, and \code{reasons} says so when it is below 5.

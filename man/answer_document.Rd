@@ -41,13 +41,13 @@ Depends on \code{return}. The \code{gr_answer} carries \verb{$partial}; check it
 before trusting \verb{$answer}.
 }
 \description{
-One recipe, one pipeline: ingest, segment, read. The answer and its full
+Runs one recipe through ingest, segment and read. The answer and its full
 trace come from a single run, so the trace always explains the answer you got.
 }
 \section{Choosing the recipe}{
 
-With \code{recipe = "auto"} the document is ingested first, and its length
-decides how it is read. \code{"fast"} sends the whole document in one request.
+With \code{recipe = "auto"}, \code{answer_document()} ingests the document first and
+picks the recipe from its length. \code{"fast"} sends the whole document in one request.
 It is used for a document of at most 50,000 tokens that also fills no more
 than half of the room one request leaves for the document, which is less on
 a model with a small context window. Anything longer is read with

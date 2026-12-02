@@ -88,7 +88,7 @@ made it is still loaded.
 
 \section{Reading the kind back}{
 
-A store keeps the rows, not the functions that read them. To list or read
+A store keeps only the rows. To list or read
 objects of the kind, the session must have the kind registered: load the
 package that registers it. Without it, \code{\link[=hr_store_get]{hr_store_get()}} on such an object
 and \code{\link[=hr_store_objects]{hr_store_objects()}} without \code{kind} stop with an error of class

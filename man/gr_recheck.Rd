@@ -34,7 +34,7 @@ Nothing is sent to a model.
 The checks are those of \code{gr_synthesise()}. A marker naming a row that
 does not exist, or a study the section under whose heading it stands was
 not shown, is left as a marker and counted; one the check cannot read is
-counted. Each is warned about (\code{gr_recheck_citations}). A heading the
+counted. \code{gr_recheck()} warns about each (\code{gr_recheck_citations}). A heading the
 write-up did not have is checked against every study any section was
 shown. A study cited honestly under one heading keeps its rendered
 citation and its reference even where another heading cites it without

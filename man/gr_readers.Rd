@@ -16,12 +16,12 @@ reader registered with \code{\link[=gr_register_reader]{gr_register_reader()}} a
 registered with \code{\link[=hr_register]{hr_register()}}.
 }
 \description{
-The catalogue for axis 3, and the cheapest way to choose one: the \code{signature}
-column tells you how a reader traverses the chunks and \code{cost_calls} tells you
-what that costs, both before you spend anything.
+Lists the readers of axis 3. Use it to choose one before you spend anything:
+\code{signature} shows how a reader traverses the chunks, and \code{cost_calls} what
+that costs.
 }
 \examples{
-# Grouped by how they select chunks, which is the real taxonomy:
+# Grouped by how they select chunks:
 # `all|...` readers see every chunk, `topk|...` readers see a selection.
 r <- gr_readers()
 r[order(r$signature), c("name", "signature", "cost_calls")]

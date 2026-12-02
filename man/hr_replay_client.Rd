@@ -15,9 +15,9 @@ simplification turns the steps into a data frame, which loses what a
 replay needs, and is refused with a message that says so.}
 
 \item{strict}{If \code{TRUE} (default), a prompt with no recorded response raises
-a \code{gr_replay_miss} error. That is usually what you want: a miss means the
-replay has diverged from the recording, and continuing would produce a
-result that looks like the original but is not. With \code{FALSE} a miss returns
+a \code{gr_replay_miss} error. A miss means the replay has diverged from the
+recording, and continuing would produce a result that looks like the
+original and differs from it. With \code{FALSE} a miss returns
 a failed \link{gr_result} instead, so a partially recorded trace still runs.}
 
 \item{on_exhausted}{What a call does when the recording holds fewer replies
@@ -42,10 +42,9 @@ back (same answers, same evidence, same merge decisions) with no API key,
 no network and no spend.
 }
 \details{
-This is what makes a published result checkable. Ship the trace next to the
-paper and a reader can reproduce the run rather than take it on trust. It is
-also the cheapest possible bug report: a trace file is a re-runnable
-recording of exactly what went wrong.
+Publish the trace with a paper and readers can reproduce the run
+themselves. A trace file also makes a bug report someone else can re-run:
+it records each request and reply of the run that went wrong.
 }
 \section{Matching}{
 
@@ -55,16 +54,15 @@ call asked for, the reasoning effort it was sent with when it had one
 the session default was filled in (none for a model that takes none), the
 output cap it asked for, and its JSON schema. These make up the key
 \code{harnessr-replay-v2}, which each step of a trace records as \code{replay_key}.
-So a replay under another effort, temperature, cap or schema misses rather
-than passing for the recording. A replay under the same effort
+A replay under another effort, temperature, cap or schema therefore misses
+instead of passing for the recording. A replay under the same effort
 matches even where this session's registry does not list a model as a
 reasoning model and the recording session's did (a gateway model
 registered with \code{\link[=hr_register_model]{hr_register_model()}} there and not here), and a call
 through an ellmer chat, which sends no effort, is matched on the one it
-asked for. The model id can differ from the
-model the trace records as
-answering: an \code{\link[=hr_ellmer_client]{hr_ellmer_client()}} answers with its chat's model whatever the
-recipe asked for, and its runs replay all the same.
+asked for. The model id can differ from the model the trace records as
+answering. An \code{\link[=hr_ellmer_client]{hr_ellmer_client()}} answers with its chat's model whatever
+the recipe asked for, and its runs still replay.
 
 A step recorded before \code{replay_key} existed (readgpt 0.6.0, and harnessr
 before this key) is matched on the old key, \code{readgpt-replay-v1}: the
@@ -74,7 +72,7 @@ new key is looked up there, and a reply found that way is used, with an
 cannot then show that the temperature, cap and schema were the recorded
 ones. \verb{$stats()$legacy_hits} counts these replies.
 
-The replay client's own model, which a read that names none asks for, is
+A read that names no model asks for the replay client's own model, which is
 the model the recorded reads asked for. One trace can hold reads through
 clients built for different models, and a recording made by readgpt 0.5.0
 asked for \code{hr_options("model")} on a read and for the client's model
@@ -87,9 +85,9 @@ misses.
 
 \section{Repeated calls and draws}{
 
-When a run issued the same request more than once (which happens at a
-temperature above zero, and in readers that revisit a chunk), the recorded
-responses are returned in the order they were produced. A call with a
+A run can send the same request more than once, at a temperature above zero
+or in a reader that revisits a chunk. The replay returns those recorded
+responses in the order the run received them. A call with a
 \code{draw_index} above 0 (see \code{\link[=hr_call]{hr_call()}}) is answered with the reply recorded
 for that draw; in a recording that holds no draw indexes, draw k is the
 k-th reply recorded for the request. In a recording of \code{\link[=hr_benchmark]{hr_benchmark()}}
@@ -110,9 +108,9 @@ requests with. A run that embedded (the \code{semantic} segmenter, the
 nothing, and so the \code{"needle"} recipe) therefore replays only when the
 recording used a \strong{deterministic} embedder and the replay uses the
 \strong{same} one: the vectors are then computed again, exactly. Both
-conditions, because replaying an API-embedded run with a deterministic
-local embedder would compute vectors the original never saw while looking
-exact. Anything else, including a run recorded with the default \code{"api"}
+conditions matter: replaying an API-embedded run with a deterministic local
+embedder would compute vectors the original never saw, and the result would
+still look exact. Anything else, including a run recorded with the default \code{"api"}
 embedder (or an \code{\link[=hr_mock_client]{hr_mock_client()}}'s embed handler), warns with class
 \code{gr_replay_no_embeddings} and falls back to hashed lexical vectors. Those
 place semantic cuts and rank chunks differently, so such a replay usually
@@ -128,7 +126,7 @@ with your own embedder registered as \code{deterministic = TRUE}.
 A saved trace says whether a limit cut the run short (\code{budget_stop},
 \code{stop_reason}), and a replay of such a run stops where it stopped when it
 runs under the limits it was recorded with. Replayed calls count against
-\code{max_calls} as they did when recorded. When the spending limit stopped the
+\code{max_calls} as they did when recorded. If the spending limit stopped the
 recorded run, each replayed call also counts what it cost when recorded
 against \code{max_cost_usd} (in the trace's \code{replayed_usd}; nothing is spent);
 for any other run it counts nothing, so a replay of an expensive run is not
@@ -142,14 +140,14 @@ run would have been.
 
 A recording of \code{\link[=answer_document]{answer_document()}} with \code{recipe = "auto"} holds the recipe
 the choice picked for each document and question, and a replay of the same
-document and question repeats that choice rather than making it again. What
-the choice rests on (the token count, the registered models, the client's
-model) can differ between the session that recorded a run and the one
-replaying it, and a different choice would send prompts the recording does
+document and question repeats that choice rather than making it again. The
+inputs to the choice (the token count, the registered models, the client's
+model) can differ between the recording session and the replaying one,
+and a different choice would send prompts the recording does
 not have.
 }
 
-\section{What does not replay}{
+\section{Schemas in a recording}{
 
 Traces do not store the JSON schema a call requested, only a hash of it in
 the step's key. In a recording made before \code{replay_key} existed, two calls

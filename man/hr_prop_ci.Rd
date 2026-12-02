@@ -33,7 +33,7 @@ A data frame with one row per element: \code{x}, \code{n}, \code{est} (x / n),
 Intervals for \code{x} successes out of \code{n} trials, vectorised over both.
 }
 \details{
-Which method to use:
+Choose the method by purpose:
 \itemize{
 \item \strong{Wilson} (the default) for descriptive rates: a sensitivity, a share of
 records kept, an error rate reported alongside an estimate. It is close
@@ -44,8 +44,8 @@ n successes.
 covers less than \code{conf}, where Wilson can dip below it when x or n - x is
 0 to 3 (Brown, Cai and DasGupta 2001).
 \item \strong{Jeffreys}, the equal-tailed interval of the Beta(x + 1/2, n - x + 1/2)
-posterior, as a middle ground when a one-number comparison with other
-Bayesian summaries is wanted.
+posterior, as a middle ground for comparison with other Bayesian
+summaries.
 }
 
 Wilson here has no continuity correction, so the two-sided interval is the

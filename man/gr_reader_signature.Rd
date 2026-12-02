@@ -12,12 +12,12 @@ gr_reader_signature(reader)
 \value{
 A single string \code{"select|calls|state"}, e.g. \code{"topk|1|none"}. For
 \code{ensemble} the member list is appended in braces
-(\code{"ensemble|sum+1|none{map_reduce+retrieve}"}), so two ensembles with
-different members are correctly seen as different experiments.
+(\code{"ensemble|sum+1|none{map_reduce+retrieve}"}), so \code{\link[=gr_compare]{gr_compare()}} treats
+two ensembles with different members as different experiments.
 }
 \description{
-The signature is how the package tells two reading \emph{methodologies} apart from
-two names for the same thing. It encodes which chunks reach the model
+harnessr uses the signature to tell two reading \emph{methodologies} apart from
+two names for one methodology. It encodes which chunks reach the model
 (\code{select}), the call pattern (\code{calls}), and whether information flows between
 calls (\code{state}).
 }

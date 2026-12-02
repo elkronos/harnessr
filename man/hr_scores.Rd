@@ -30,7 +30,7 @@ hr_scores(
 \item{item, rater, value}{The names of the columns that hold the item id,
 the rater id and the score.}
 
-\item{scale}{What a value may be. An \code{\link[=hr_rubric]{hr_rubric()}}: a value must be one of
+\item{scale}{The allowed values. An \code{\link[=hr_rubric]{hr_rubric()}}: a value must be one of
 its levels, and \code{rubric_sha256} is recorded. A character vector of
 allowed values (whole numbers are taken as strings, so \code{1:5} allows
 \code{"1"} to \code{"5"}). \code{"numeric"}: a value must be a number and is stored as
@@ -101,8 +101,8 @@ is the record of what people said; matrices and consensus labels are
 derived from it.
 }
 \details{
-The checks are strict. Every problem in the rows that count is collected,
-and then one error of class \code{hr_bad_scores} lists them all, each once. Its
+\code{hr_scores()} collects every problem in the rows that count, then raises
+one error of class \code{hr_bad_scores} that lists them all, each once. Its
 \code{problems} field is a data frame with columns \code{row}, \code{item}, \code{rater},
 \code{value} and \code{reason}. A value outside the scale is an error and is never
 changed to fit.
@@ -140,7 +140,7 @@ whole file, every row and column, can test a guessed id against it.
 
 Every column not named in \code{item}, \code{rater}, \code{value}, \code{status}, \code{started},
 \code{completed} or \code{seconds} is dropped unless it is listed in \code{keep}. Free
-text, such as a rater's comment, leaves only when you ask for it.
+text, such as a rater's comment, stays out unless you list it in \code{keep}.
 }
 \section{Errors}{
 

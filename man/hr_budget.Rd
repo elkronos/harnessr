@@ -23,8 +23,8 @@ are \code{\link[=hr_options]{hr_options()}} settings. When the reserve leaves no
 budget, explicit or not, it is lowered to \code{min_output_tokens} (or kept,
 if already smaller) before an error is raised.}
 
-\item{overhead}{Tokens consumed by system prompts, question text and message
-framing that are not part of the document payload.}
+\item{overhead}{Tokens that system prompts, question text and message
+framing take, outside the document text.}
 
 \item{safety_margin}{Fraction of the context window left unused to absorb
 tokenizer error. Defaults to the \code{safety_margin} option; clamped to
@@ -36,25 +36,25 @@ and \code{certain} (\code{FALSE} when the model's limits were guessed rather tha
 known; see \code{\link[=hr_model_info]{hr_model_info()}}).
 }
 \description{
-This is the single arithmetic chokepoint that every prompt-building path in
-the package must go through. It has three guarantees:
+Every harnessr function that builds a prompt takes its input budget from
+\code{hr_budget()}. The result keeps three guarantees:
 \itemize{
-\item the returned \code{input} budget is always \strong{strictly positive};
+\item the returned \code{input} budget is always strictly positive;
 \item \code{input + output + overhead <= context_window * (1 - safety_margin)};
-\item if no positive budget exists, it raises a \code{gr_budget_error} naming the
-parameter to change, rather than returning a negative number that silently
-corrupts every downstream \code{split()} and \code{while} loop.
+\item when no positive budget exists, it raises a \code{gr_budget_error} that names
+the setting to change. A negative budget would break the \code{split()} calls
+and \code{while} loops that use it.
 }
 }
 \examples{
 unlist(hr_budget("gpt-4o", reserve_output = 1024, overhead = 200))
 
-# The same question leaves very different room on different models.
+# The same question leaves each model a different amount of room.
 vapply(c("gpt-4", "gpt-4o", "gpt-5.6-terra"),
        function(m) hr_budget(m)$input, numeric(1))
 
-# No positive budget is an error naming what to change, never a negative
-# number that silently reverses the document downstream.
+# With no positive budget, hr_budget() raises an error that names the
+# setting to change.
 tryCatch(hr_budget("gpt-4", overhead = 9000),
          gr_budget_error = function(e) conditionMessage(e))
 }

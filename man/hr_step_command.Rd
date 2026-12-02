@@ -22,7 +22,7 @@ program and the rest its arguments, or a function of \verb{(input, ctx)} that
 returns one, such as a vector that names a file the step before it
 wrote.}
 
-\item{parse}{How the result is read: \code{"exit"} or \code{"testthat"}.}
+\item{parse}{How the step reads the result: \code{"exit"} or \code{"testthat"}.}
 
 \item{timeout}{Seconds the program may run before it is stopped, from 1
 to 86400.}
@@ -31,7 +31,7 @@ to 86400.}
 left for the scorer.}
 
 \item{wd}{The folder the program runs in, or \code{NULL} for the current one.
-The working directory is set back afterwards.}
+The step sets the working directory back afterwards.}
 
 \item{expect_pass}{The exact \code{PASS} count a testthat run must report to
 pass, or \code{NULL} for none. Only with \code{parse = "testthat"}: under \code{"exit"}
@@ -56,20 +56,19 @@ by path, as \code{"check.timeout"}. The result it records is a list of class
 so a benchmark can count how often a draft passes.
 }
 \details{
-The command runs through base \code{\link[=system2]{system2()}} with the user's own privileges.
+The command runs through base \code{\link[=system2]{system2()}} with your own privileges.
 Each element of \code{argv} is one argument: they are quoted for the shell,
 never split on spaces, so a \verb{;} or a \code{$} in an argument reaches the
 program as it is written. There is no default command, and a command is
 never taken from a model's reply or a skill's text: write \code{argv} yourself.
 Nothing isolates the program: it can read and write what you can. It
 inherits the session's environment variables except the ones that look
-like credentials (see "Credentials" below); R options never reach it. A
-program stopped at its time limit is ended,
-but processes it started in the background (or that ignore the signal)
-can keep running, on any platform; on Windows, any process it started
-can.
+like credentials (see "Credentials" below); R options never reach it. The
+step ends a program at its time limit, but processes it started in the
+background, or that ignore the signal, can keep running on any platform;
+on Windows, any process it started can.
 
-The result is read by \code{parse}:
+\code{parse} sets how the step reads the result:
 \describe{
 \item{\code{"exit"}}{\code{"passed"} when the program exits with 0, else
 \code{"failed"}.}
@@ -183,18 +182,17 @@ needs another way, or name it in \code{hr_options(command_env_keep =)}.
 only the variables the list keeps, and every other one is hidden for the
 call and put back after it. Each entry is a regular expression matched
 against the whole name, such as \code{"PATH"} or \code{"LC_.*"}, with regard to case
-except on Windows. A kept variable that a name ending above,
-\code{command_hide_env} or \code{command_hide_url_credentials} would hide is shown.
+except on Windows. The list wins over the name endings above,
+\code{command_hide_env} and \code{command_hide_url_credentials}: the program sees a
+variable the list keeps even when one of those rules would hide it.
 A provider variable, or one that holds an \code{api_headers} value or the
 \code{harnessr.api_key} key, is shown only when an entry is its name itself.
-With \code{command_temp_home = TRUE} the program also gets \code{HOME} (and
-\code{USERPROFILE} on Windows) set to the empty folder, whether or not the list
-keeps them. \code{\link[=hr_options]{hr_options()}} gives a starting list.
+\code{\link[=hr_options]{hr_options()}} gives a starting list.
 
-\code{hr_options(command_temp_home = TRUE)} also runs the
-program with \code{HOME} (and \code{USERPROFILE} on Windows) set to an empty folder
-made for the call and removed after it, so it does not read your
-configuration files and stored logins.
+With \code{hr_options(command_temp_home = TRUE)} the program gets \code{HOME} (and
+\code{USERPROFILE} on Windows) set to an empty folder made for the call and
+removed after it, whether or not the list keeps them, so it does not read
+your configuration files and stored logins.
 
 Hiding goes by name and by value, so it misses a credential named another
 way, such as \code{DB_PASS}; add a pattern to \code{command_hide_env} for it. A

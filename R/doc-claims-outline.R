@@ -25,13 +25,13 @@
 #' Derive a review's sections from its claims
 #'
 #' [gr_synthesise()] takes an `outline` fixed before the reading, which makes the
-#' review's structure the author's hypothesis rather than a finding. It is often
-#' the strongest thing a review has to say: that a literature splits into three
-#' incompatible operationalisations, say, and that the argument about effect size
-#' is really an argument about measurement. This derives the structure from the
-#' claims instead, and hands it back for you to accept or replace.
+#' review's structure your hypothesis. The structure can be a review's main
+#' finding: a literature that splits into three incompatible
+#' operationalisations, say, so that the argument about effect size is an
+#' argument about measurement. `gr_outline()` derives the structure from the
+#' claims and hands it back for you to accept or replace.
 #'
-#' @section What is verified:
+#' @section Checks on the outline:
 #' Every claim is assigned to exactly one section. A claim number that does not
 #' exist is dropped; a claim assigned twice keeps its first section; a claim the
 #' reply never placed is put in the closing section rather than lost, with a
@@ -43,8 +43,9 @@
 #' The grouping is the review's argument, and one proposal gives nothing to
 #' weigh it against. With `alternatives` above 1, each further outline is a
 #' request of its own, shown the groupings proposed before it and asked to
-#' group the claims by a different organising principle. Asking the same
-#' question again would not do: the default model takes no temperature, and
+#' group the claims by a different organising principle. Sending the same
+#' request again would return the same outline: the default model takes no
+#' temperature, and
 #' the response cache answers an identical request with the reply it stored.
 #' The first request is the one `alternatives = 1` sends, so the first outline
 #' is the same whatever `alternatives` says, and a run recorded without
@@ -52,19 +53,20 @@
 #' onwards in the trace, which also records which were kept
 #' (`outline.compare`).
 #'
-#' Each alternative is verified exactly as the first is. How far apart two
-#' outlines are is then counted, not asked: the fraction of pairs of claims
+#' Each alternative is verified exactly as the first is. The distance between
+#' two outlines is counted in R, with no model call: the fraction of pairs of
+#' claims
 #' that one puts in the same section and the other does not, 0 for the same
 #' grouping under other headings and 1 for groupings that agree about no pair.
-#' An alternative at 0 from an earlier one is dropped. So is one whose call
-#' failed or was cut off, or none of whose sections held a claim once
-#' verified, rather than replaced by a single section the way a failed first
-#' outline is. None is requested when the first outline is such a single
+#' `gr_outline()` drops an alternative at 0 from an earlier one. It also drops
+#' one whose call failed or was cut off, or none of whose sections held a
+#' claim once verified; a failed first outline is replaced by a single
+#' section instead. None is requested when the first outline is such a single
 #' section, or once the run reaches its call or cost limit. A warning
 #' (`gr_outline_alternatives_short`) says when fewer outlines came back
 #' distinct than were asked for, and why.
 #'
-#' Nothing ranks them, and no model is asked which is best. The first proposal
+#' Nothing ranks the outlines, neither a model nor R. The first proposal
 #' is returned as it would be alone, carrying `attr(, "comparison")`, one row
 #' per outline asked for: `alternative`, `sections`, `claims_per_section` and
 #' `contested_per_section` (claims with a contradicting study, per section, in

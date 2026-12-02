@@ -20,8 +20,8 @@ gr_protocol(
 \item{name}{A short name. Becomes the registry key if you register it.}
 
 \item{question}{The review question, in one sentence. Required. It has a
-default only so that omitting it produces the explanation below rather than
-R's "argument is missing".}
+default only so that leaving it out gives harnessr's explanation in place
+of R's "argument is missing".}
 
 \item{include, exclude}{Criteria, one per element, each a statement a document
 either meets or does not. Write them so that a careful reader with no
@@ -46,11 +46,11 @@ well as what was eligible.}
 A \code{gr_protocol}.
 }
 \description{
-A protocol fixes the three decisions that must not be made while reading:
+A protocol fixes three decisions before you start reading:
 which documents count, what to collect from them, and what the write-up has to
 cover. Pass one to \code{\link[=gr_extract]{gr_extract()}} in place of a schema.
 }
-\section{Criteria are not free text}{
+\section{Inclusion and exclusion stay apart}{
 
 \code{include} and \code{exclude} are separate, and both are kept, because a document
 can meet an inclusion criterion and still be excluded, and a review has to

@@ -9,10 +9,10 @@
 #' The gathered chunks that fit one prompt, whole.
 #'
 #' `iterative` used to paste everything gathered and call `hr_truncate_tokens()`
-#' on the result, which was wrong twice over. It cut the TAIL, so the chunks from
+#' on the result, which failed in two ways. It cut the TAIL, so the chunks from
 #' the most recent round were the ones dropped. In a reader whose whole premise
 #' is "that did not answer it, go and get more", it discarded the material it had
-#' just decided it needed. And it cut mid-chunk, which breaks the audit chain: a
+#' decided it needed. And it cut mid-chunk, which breaks the audit chain: a
 #' chunk cut in half no longer contains the sentence an answer quotes from it, so
 #' `verified` comes back false for a reason that has nothing to do with the
 #' document.

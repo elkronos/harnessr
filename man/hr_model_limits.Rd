@@ -11,8 +11,8 @@ hr_model_limits(model = NULL)
 }
 \value{
 A list with exactly two elements: \code{context_window} and
-\code{output_tokens}. (Note the second name differs from \code{\link[=hr_model_info]{hr_model_info()}}'s
-\code{max_output}.)
+\code{output_tokens}. The second name differs from \code{\link[=hr_model_info]{hr_model_info()}}'s
+\code{max_output}.
 }
 \description{
 A two-field convenience wrapper over \code{\link[=hr_model_info]{hr_model_info()}}.

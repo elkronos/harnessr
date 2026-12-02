@@ -13,15 +13,15 @@ gr_chunk_stats(chunks)
 A one-row data frame: \code{method}, \code{n}, \code{total_tokens}, \code{min}, \code{median},
 \code{mean}, \code{max}, \code{over_cap}. \code{method} reports any fallback that occurred.
 \code{total_tokens} exceeds the document's own token count when overlap is on;
-that difference is the duplication overlap buys you.
+the difference is the text overlap repeats.
 }
 \description{
-Useful for comparing segmentation strategies before spending any API budget.
+Use it to compare segmentation strategies before you spend any API budget.
 }
 \examples{
 doc <- gr_ingest(gr_example())
 
-# What overlap actually costs, before any model call.
+# The tokens overlap adds, before any model call.
 do.call(rbind, lapply(c(0, 30, 60), function(ov)
   gr_chunk_stats(gr_segment(doc, list(method = "sentence", max_tokens = 120,
                                       overlap_tokens = ov)))))

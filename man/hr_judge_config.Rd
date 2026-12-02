@@ -19,13 +19,13 @@ hr_judge_config(
 \arguments{
 \item{model}{The judge's model, one string.}
 
-\item{rubric}{What the judge is to decide: one string in words, or, for
+\item{rubric}{The question the judge decides: one string in words, or, for
 mode \code{"grade"}, an \code{\link[=hr_rubric]{hr_rubric()}}.}
 
 \item{mode}{\code{"select"} (choose one of several candidates), \code{"grade"}
 (grade one response against a reference) or \code{"pairwise"} (A, B or a tie).}
 
-\item{orders}{How many presentation orders each item is judged in.}
+\item{orders}{The number of presentation orders the judge sees each item in.}
 
 \item{schema}{\code{NULL} for the default reply schema, or a JSON schema (a
 list) with a string \code{verdict} property.}
@@ -79,7 +79,7 @@ package renders from it in a fixed layout: the criterion, then the
 anchors in level order (under \verb{Grades:}, or \verb{Grades, best first:} on an
 ordinal scale), then each example with its input, output, grade and why.
 Empty example fields are left out, and so are the anchor and example
-blocks when the rubric has none. The rubric from \code{vignette("evaluate")},
+blocks when the rubric has none. The rubric from \code{vignette("judges")},
 section "Rubrics", reads:
 
 \if{html}{\out{<div class="sourceCode">}}\preformatted{Does the response give the reference's answer?

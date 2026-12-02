@@ -382,9 +382,9 @@ model_entry <- function(id, given, as_of = NULL) {
 #' A row that gives both `context_window` and `max_output` registers the
 #' model in full, and a blank column takes [hr_register_model()]'s default.
 #' A row that leaves either limit blank changes the model's current entry,
-#' built in or registered, and keeps every value the row leaves blank. So a
-#' row with only `id`, `input_usd` and `output_usd` prices a built-in model
-#' and keeps its limits:
+#' built in or registered, and keeps every value the row leaves blank. A row
+#' with only `id`, `input_usd` and `output_usd` therefore prices a built-in
+#' model and keeps its limits:
 #'
 #' \preformatted{
 #' id,input_usd,output_usd,as_of

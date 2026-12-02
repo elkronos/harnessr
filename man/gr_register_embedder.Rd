@@ -14,15 +14,15 @@ the \code{"embedding_source"} recorded on the result.}
 row per input. \code{params} carries \code{client}, \code{model}, \code{batch_size}, \code{cache}
 and \code{trace}. Rows should be L2-normalised: everything downstream treats the
 cross-product as cosine similarity. Signal failure by raising; the caller
-applies its own \code{fallback} policy, which is not the embedder's business.}
+applies its own \code{fallback} policy, so the embedder need not.}
 
 \item{description}{One line, shown by \code{\link[=gr_embedders]{gr_embedders()}}.}
 
 \item{deterministic}{\code{TRUE} if the same text always gives the same vector in
-any session on any machine. \strong{Say so only if it is true.} It is what lets a
-\code{\link[=hr_replay_client]{hr_replay_client()}} reproduce a run's chunk ranking instead of degrading to
-lexical vectors, and claiming it wrongly turns a replay from a recording
-into a plausible-looking fiction.}
+any session on any machine. Set it only when that holds. A
+\code{\link[=hr_replay_client]{hr_replay_client()}} then reproduces a run's chunk ranking instead of
+falling back to lexical vectors; a wrong \code{TRUE} gives a replay that looks
+faithful but ranks chunks differently from the recorded run.}
 }
 \value{
 The name, invisibly.
@@ -34,7 +34,7 @@ embeds (the \code{semantic} segmenter, the \code{retrieve} and \code{iterative} 
 uses it, with no change to any of them.
 }
 \examples{
-# A local model, a company service, anything: it is a function of texts.
+# Any function of texts can embed, such as a local model or a company service.
 gr_register_embedder("first-letters",
   fn = function(texts, params) {
     m <- t(vapply(texts, function(tx) {

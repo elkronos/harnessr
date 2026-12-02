@@ -70,8 +70,8 @@ The id of the item added (by \code{hr_ledger_add()} and
 \code{hr_ledger_supersede()}) or changed (by \code{hr_ledger_edit()}), invisibly.
 }
 \description{
-These functions are how you write the decisions ledger of a conversation
-started with \code{hr_conversation(ledger = TRUE)}. Each change is one delta:
+You write the decisions ledger of a conversation started with
+\code{hr_conversation(ledger = TRUE)} with these functions. Each change is one delta:
 \code{hr_ledger_add()} adds an item, \code{hr_ledger_edit()} changes one, and
 \code{hr_ledger_supersede()} replaces one with a new item and marks the old
 one \code{"superseded"}. Nothing is deleted. Every item cites the turns it

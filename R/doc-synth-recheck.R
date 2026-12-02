@@ -160,7 +160,7 @@ clause_points <- function(clauses, claim) {
 #' The checks are those of `gr_synthesise()`. A marker naming a row that
 #' does not exist, or a study the section under whose heading it stands was
 #' not shown, is left as a marker and counted; one the check cannot read is
-#' counted. Each is warned about (`gr_recheck_citations`). A heading the
+#' counted. `gr_recheck()` warns about each (`gr_recheck_citations`). A heading the
 #' write-up did not have is checked against every study any section was
 #' shown. A study cited honestly under one heading keeps its rendered
 #' citation and its reference even where another heading cites it without

@@ -26,7 +26,7 @@
 #'
 #' At each step pick the candidate maximising
 #' `lambda * relevance - (1 - lambda) * max similarity to anything already picked`.
-#' `lambda = 1` is exactly top-k, which is why it is the default everywhere.
+#' `lambda = 1` is top-k, so it is the default everywhere.
 #'
 #' Similarity is computed against the last selection only and folded into a
 #' running maximum, so this is O(n*k) rather than the O(n^2) an explicit

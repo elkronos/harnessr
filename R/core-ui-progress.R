@@ -11,7 +11,7 @@
 # warning, an error or an interrupt raised while it is showing clears it first,
 # so R never prints on the same line.
 
-#' Is anyone watching?
+#' Whether a person is watching the session.
 #' @noRd
 progress_wanted <- function() {
   session_interactive() && isTRUE(hr_options("verbose")) &&

@@ -17,8 +17,8 @@ hr_contract_version <- function() "0.2"
 
 #' Check a module against a set of rules
 #'
-#' Runs a module once and reports which of a list of rules it breaks. It is a
-#' report and nothing more: registering a module does not run it, and a
+#' `hr_check_module()` runs a module once and reports which of a list of
+#' rules it breaks. Registering a module does not run this check, and a
 #' module that breaks a rule is still registered and still runs.
 #' [gr_check_reader()] and [gr_check_segmenter()] use it with the rules for
 #' readers and segmenters.

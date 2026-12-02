@@ -29,8 +29,8 @@ so a long session or a Shiny server does not need this to stay within
 memory. It is for starting again from nothing: to give the memory back at
 once, or to time or test a run as a fresh session would see it.
 
-Not to be confused with \code{\link[=hr_cache_clear]{hr_cache_clear()}}, which deletes the model
-\emph{responses} an \code{\link[=hr_cache]{hr_cache()}} keeps in a directory on disk. Neither touches
+\code{\link[=hr_cache_clear]{hr_cache_clear()}} does something else: it deletes the model \emph{responses}
+an \code{\link[=hr_cache]{hr_cache()}} keeps in a directory on disk. Neither touches
 the other's cache: this leaves every stored response in place, and
 \code{\link[=hr_cache_clear]{hr_cache_clear()}} leaves every document and vector in memory.
 \code{hr_options(cache_documents = FALSE, cache_embeddings = FALSE)} turns the

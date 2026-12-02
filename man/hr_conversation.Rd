@@ -155,8 +155,7 @@ request) and \code{text} (the stored text, never the stub or the summary).
 A conversation keeps every turn of a chat with a model and sends each new
 user turn with the history before it. \code{\link[=hr_say]{hr_say()}} adds a turn, sends the
 request through \code{\link[=hr_call]{hr_call()}} and records the reply. The history is always
-kept whole; what a request sends is a view of it, built anew for each
-request. By default that view is the whole history in order, the same
+kept whole; each request sends a view of it, built anew. By default that view is the whole history in order, the same
 messages you would send by building the list by hand, so the request,
 its cache key and its replay key are the same as for that list. With
 \code{condense = "mask"}, old turns go out as ID stubs; see "Masking old
@@ -181,8 +180,21 @@ output or a document excerpt. The first candidate for condensing.
 The default for a turn added with \code{\link[=hr_add_turn]{hr_add_turn()}}.}
 }
 Each turn also records its origin: \code{"system"}, \code{"user"}, \code{"assistant"},
-\code{"tool"} or \code{"harness"}. The tag says how a turn may be condensed; the
-origin says who wrote it.
+\code{"tool"} or \code{"harness"}. The tag sets how a turn may be condensed; the
+origin records who wrote it.
+
+A conversation has one trace and one governor. Every request is an
+ordinary \code{\link[=hr_call]{hr_call()}} recorded in \code{trace} under \code{label}, so the governor's
+limits and reserves, an \code{\link[=hr_cache_client]{hr_cache_client()}} and an \code{\link[=hr_replay_client]{hr_replay_client()}}
+apply to each turn as to any other call. With \code{trace = NULL} the
+conversation starts its own, as \code{hr_trace(governor = governor)}. Given a
+trace with no governor and a \code{governor}, \code{hr_conversation()} attaches the
+governor to that trace. A trace that already has a different governor is
+an error.
+
+The conversation is an environment: \code{\link[=hr_say]{hr_say()}} and \code{\link[=hr_add_turn]{hr_add_turn()}} change
+it in place. \code{as.data.frame()} lists its turns, and \verb{$trace} is its
+trace.
 }
 \section{Masking old turns}{
 
@@ -204,8 +216,8 @@ that got a reply (the newest batch: the reply to it, turns added with
 and any turn the new user turn names as "turn 7" or in a list such as
 "turns 3 and 7". A masked turn the new user turn names is sent whole
 again from that request on. A turn is masked only when its stub is
-shorter. No model takes part in any of this: the numbers you set and the
-tags decide.
+shorter. Masking calls no model: it follows only the numbers you set and
+the tags.
 
 Masking changes a request only at two points: when the history passes
 the trigger, and when a turn is unmasked. A masked turn stays masked in
@@ -235,10 +247,10 @@ first, each with one summary, until the history is at or under
 \code{summary_keep} of the budget. With \code{condense = "mask_then_summary"},
 masking runs first, under the \code{mask_} settings, and summaries follow only
 when the history is still over \code{summary_trigger}. The budget is the one
-masking uses. This is the one mode in which a model decides what a
-request keeps, and it is off by default: a summary is lossy, and in the
-study the package's plan cites, masking old tool output matched
-summaries at a lower cost (Lindenbauer et al. 2025).
+masking uses. In this mode alone a model decides what a request keeps,
+so it is off by default: a summary loses detail, and Lindenbauer et al.
+(2025) found that masking old tool output matched summaries at a lower
+cost.
 
 A segment is a run of consecutive turns that may be summarised: tagged
 in \code{summary_tags}, not masked, and not kept by the rules below. A pinned
@@ -255,12 +267,12 @@ pinned turns (the system prompt included), turns tagged outside
 \code{summary_tags}, masked turns, the turns added since the last request
 that got a reply, the newest \code{summary_recent} turns, and any turn the new
 user turn names as "turn 7". With the default \code{summary_tags = "refetchable"} only content you could supply again is summarised. Add
-\code{"verbatim"} to fold the model's replies too, which is how to get the
-compaction Claude Code applies to a long chat: replies lose their exact
+\code{"verbatim"} to fold the model's replies too, as Claude Code compacts a
+long chat: replies lose their exact
 wording, and a figure or quote the summariser leaves out is gone from
 every later request until you drop the summary.
 
-The summariser is chosen apart from the conversation: \code{summary_client}
+You choose the summariser apart from the conversation: \code{summary_client}
 (any client: another provider, an \code{\link[=hr_backend_client]{hr_backend_client()}}, an agent) and
 \code{summary_model} (a model id on that client, or on the conversation's
 client when \code{summary_client} is \code{NULL}), with its own \code{summary_effort}
@@ -320,8 +332,8 @@ reply, one more request per turn.
 
 Each request carries the active items and open questions as one user
 message just before the new user turn, headed "Decisions ledger:", with
-each item's id, text, turns, reason and rejected option. Superseded and
-dropped items are left out of it, not annotated. A ledger with no active
+each item's id, text, turns, reason and rejected option. The block leaves
+out superseded and dropped items. A ledger with no active
 item and no open question sends nothing. The ledger is not a turn: the
 history never stores it, and a request leaves out the copy the previous
 request carried. A provider's prompt cache therefore matches only up to
@@ -345,18 +357,6 @@ request, after masking, passes that share of the budget, and a restart
 made this way counts only once the request gets a reply. The stored
 history never changes, and each restart is a \code{"conversation.restart"}
 step in the trace. See \code{\link[=hr_restart]{hr_restart()}}.
-
-A conversation has one trace and one governor. Every request is an
-ordinary \code{\link[=hr_call]{hr_call()}} recorded in \code{trace} under \code{label}, so the governor's
-limits and reserves, an \code{\link[=hr_cache_client]{hr_cache_client()}} and an \code{\link[=hr_replay_client]{hr_replay_client()}}
-apply to each turn as to any other call. With \code{trace = NULL} the
-conversation starts its own, as \code{hr_trace(governor = governor)}. Given a
-trace with no governor and a \code{governor}, the governor is attached to that
-trace. A trace that already has a different governor is an error.
-
-The conversation is an environment: \code{\link[=hr_say]{hr_say()}} and \code{\link[=hr_add_turn]{hr_add_turn()}} change
-it in place. \code{as.data.frame()} lists its turns, and \verb{$trace} is its
-trace.
 }
 
 \examples{

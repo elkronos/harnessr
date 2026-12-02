@@ -310,19 +310,19 @@ log_cut <- function(trace, where, piece, keep, before, kept, n, marker, part) {
 #' merge findings to place them by the read's `context_order` as well; see
 #' [gr_read_spec()] for which packers those are.
 #'
-#' Three settings make a cut say what it removed. `marker` replaces the text
-#' that marks a cut piece, and may hold `{tokens_dropped}` and
-#' `{units_dropped}` (see [hr_truncate()]). `overflow = "stubs"` lists the
-#' pieces cut away entirely by name, with the titles the caller gives
+#' Three settings report in the request what a cut removed. `marker`
+#' replaces the text that marks a cut piece, and may hold
+#' `{tokens_dropped}` and `{units_dropped}` (see [hr_truncate()]).
+#' `overflow = "stubs"` lists the pieces cut away entirely by name, with the titles the caller gives
 #' [hr_context_fit()], in at most `stub_tokens` tokens, or as a count alone
-#' when that cannot hold one; fetching one by its name is left to the
-#' caller. `disclose_subset` adds one line when pieces
+#' when that cannot hold one; the caller fetches one by its name if it
+#' needs it. `disclose_subset` adds one line when pieces
 #' were cut away, such as "12 of 40 studies shown; do not state totals":
 #' `TRUE` writes "`{shown}` of `{total}` items shown; do not state totals.",
 #' and a string is used as the template. [hr_context_fit()] returns the
 #' list and the line as its `notice`, for the caller to place in the
-#' request. A policy that leaves these three at their defaults is the same
-#' object it was before they existed.
+#' request. A policy that leaves these three at their defaults has no
+#' `marker`, `overflow`, `stub_tokens` or `disclose_subset` field.
 #'
 #' A pinned piece is never cut by the policy. When the pinned pieces alone
 #' do not fit, [hr_context_fit()] says so (`fits = FALSE`) and leaves the
@@ -466,8 +466,8 @@ policy_keep <- function(policy, piece, scored = FALSE) {
 
 #' Fit named pieces of text into a token budget under a context policy
 #'
-#' When the pieces together are longer than `budget` tokens, cuts them under
-#' `policy` ([hr_context_policy()]): pinned pieces are never cut; the pieces
+#' `hr_context_fit()` cuts the pieces under `policy` ([hr_context_policy()])
+#' when together they are longer than `budget` tokens: pinned pieces are never cut; the pieces
 #' in `cut_order` are cut first, in order, and then the others, the last
 #' piece first. Each piece is cut only as far as the total needs, by
 #' [hr_truncate()] with the piece's keep rule and the policy's `marker`, and
@@ -483,8 +483,8 @@ policy_keep <- function(policy, piece, scored = FALSE) {
 #' hold one stub, the stubs shrink to the header and `"- and N more"`. The
 #' room set aside is at most half of `budget`, so the notice is `""` when
 #' nothing was cut away, when the policy asks for neither, or when that room
-#' cannot hold the subset line or that shortest list; placing it in the
-#' request is the caller's job.
+#' cannot hold the subset line or that shortest list; the caller places it
+#' in the request.
 #'
 #' @param pieces A named character vector (or a named list of single
 #'   strings), in the order the request carries them.

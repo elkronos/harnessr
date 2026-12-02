@@ -25,16 +25,16 @@ the order the labelled items have in \code{human_labels}.}
 
 \item{conf}{Confidence level.}
 
-\item{tune}{Whether to tune lambda (PPI++); see \code{\link[=hr_ppi]{hr_ppi()}}.}
+\item{tune}{\code{TRUE} to tune lambda (PPI++); see \code{\link[=hr_ppi]{hr_ppi()}}.}
 }
 \value{
 The one-row data frame of \code{\link[=hr_ppi]{hr_ppi()}}, with \code{judge_mean}, the
 uncorrected mean of \code{judge_scores}, added.
 }
 \description{
-A judge's accuracy figures are biased by its own errors. Given the judge's
-score on every item and human labels on a sample of them, this returns the
-prediction-powered estimate of the human-scored mean (Angelopoulos et al.
+A judge's own errors bias its accuracy figures. Given the judge's score on
+every item and human labels on a sample of them, \code{hr_judge_ppi()} returns
+the prediction-powered estimate of the human-scored mean (Angelopoulos et al.
 2023), through \code{\link[=hr_ppi]{hr_ppi()}}:
 
 \if{html}{\out{<div class="sourceCode">}}\preformatted{estimate = mean(judge on unlabelled) + mean(human - judge on labelled)
@@ -43,7 +43,7 @@ prediction-powered estimate of the human-scored mean (Angelopoulos et al.
 with PPI++ tuning by default.
 }
 \details{
-When \code{inclusion_prob} varies, the labelled
+If \code{inclusion_prob} varies, the labelled
 items were drawn with unequal probabilities and the correction is
 inverse-probability weighted, the design-based supervised learning form
 (Egami et al. 2023):

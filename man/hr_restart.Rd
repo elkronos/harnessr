@@ -65,8 +65,8 @@ under its own heading, and each reply cut off at the output cap adds the
 line "Did not complete: turn K, a reply cut off at the output cap."
 
 The stored history never changes: \code{as.data.frame(conv)} lists every
-turn and \code{\link[=hr_turn]{hr_turn()}} returns any of them. A later restart is built from
-the whole stored history again, not from the message before it. Each
+turn and \code{\link[=hr_turn]{hr_turn()}} returns any of them. Each later restart is built
+again from the whole stored history. Each
 restart starts a new epoch and is recorded in the trace as a
 \code{"conversation.restart"} step with the turns it carried, cut and left
 out. In a conversation that keeps a ledger, the request after a restart

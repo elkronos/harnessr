@@ -27,7 +27,7 @@ prop_row <- function(name, hits, total, conf = 0.95) {
 #'
 #' Intervals for `x` successes out of `n` trials, vectorised over both.
 #'
-#' Which method to use:
+#' Choose the method by purpose:
 #' * **Wilson** (the default) for descriptive rates: a sensitivity, a share of
 #'   records kept, an error rate reported alongside an estimate. It is close
 #'   to nominal coverage on average and does not collapse to a point at 0 or
@@ -37,8 +37,8 @@ prop_row <- function(name, hits, total, conf = 0.95) {
 #'   covers less than `conf`, where Wilson can dip below it when x or n - x is
 #'   0 to 3 (Brown, Cai and DasGupta 2001).
 #' * **Jeffreys**, the equal-tailed interval of the Beta(x + 1/2, n - x + 1/2)
-#'   posterior, as a middle ground when a one-number comparison with other
-#'   Bayesian summaries is wanted.
+#'   posterior, as a middle ground for comparison with other Bayesian
+#'   summaries.
 #'
 #' Wilson here has no continuity correction, so the two-sided interval is the
 #' one `prop.test(x, n, correct = FALSE)` reports, with the lower bound exactly

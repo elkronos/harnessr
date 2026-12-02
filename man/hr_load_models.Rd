@@ -46,9 +46,9 @@ older month, since the prices it leaves out are as old as before. A cost compute
 A row that gives both \code{context_window} and \code{max_output} registers the
 model in full, and a blank column takes \code{\link[=hr_register_model]{hr_register_model()}}'s default.
 A row that leaves either limit blank changes the model's current entry,
-built in or registered, and keeps every value the row leaves blank. So a
-row with only \code{id}, \code{input_usd} and \code{output_usd} prices a built-in model
-and keeps its limits:
+built in or registered, and keeps every value the row leaves blank. A row
+with only \code{id}, \code{input_usd} and \code{output_usd} therefore prices a built-in
+model and keeps its limits:
 
 \preformatted{
 id,input_usd,output_usd,as_of

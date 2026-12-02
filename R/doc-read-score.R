@@ -2,10 +2,9 @@
 
 #' Deterministic hashed bag-of-words vectors.
 #'
-#' An honest fallback: it measures lexical overlap, not meaning. Unlike the code
-#' it replaces, it is at least a function of the text's *content*, is
-#' deterministic without touching the RNG, and is labelled as non-semantic
-#' wherever it is used.
+#' A fallback that measures lexical overlap, not meaning. It depends on the
+#' text's *content* alone, is deterministic without touching the RNG, and is
+#' labelled non-semantic wherever it is used.
 #' @noRd
 lexical_embed <- function(texts, dim = 512L) {
   m <- t(vapply(texts, function(tx) {

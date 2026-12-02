@@ -56,7 +56,7 @@ changes it.
 Conditions, by claim:
 \itemize{
 \item \code{sensitivity} and \code{specificity}: the lower end of the interval must
-reach \code{sens_min} and \code{spec_min}. When the record holds design-weighted
+reach \code{sens_min} and \code{spec_min}. If the record holds design-weighted
 rates (\code{inclusion_prob} in \code{\link[=hr_judge_validate]{hr_judge_validate()}}), their bootstrap
 intervals are read in place of the Wilson intervals, since they estimate
 the population the sample was drawn from.
@@ -86,13 +86,14 @@ does not pass.
 
 Thresholds come from \code{registration}, or from \code{...} when there is none.
 Thresholds given in \code{...} are labelled post hoc, since they were chosen
-with the record at hand. So is a registration made after the scores were
-imported (the record's \code{labels_imported_utc}) or after the record was made
+with the record at hand. The same label goes on a registration made after
+the scores were imported (the record's \code{labels_imported_utc}) or after the record was made
 (\code{validated_at}), and one other than the registration the record was made
 under (\code{registration_sha256}). The record keeps the import time only when
 \code{\link[=hr_judge_validate]{hr_judge_validate()}} was given the registration; a registration given
-only here is compared with \code{validated_at} alone. The label shows order;
-it cannot stop a user who registers after looking.
+only here is compared with \code{validated_at} alone. The label records which
+came first; it cannot stop a user who registers after looking at the
+labels.
 }
 \section{Errors}{
 

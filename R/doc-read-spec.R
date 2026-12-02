@@ -2,10 +2,10 @@
 
 #' Register a reading strategy
 #'
-#' Axis 3 is a registry, so how the model is made to *read* a chunk set is
-#' yours to define. A registered reader is a first-class one: it appears in
-#' [gr_readers()], can be named in a [gr_recipe()] or an `ensemble`, and is
-#' subject to the same call and spending limits as the built-ins.
+#' Axis 3 is a registry: you define how the model *reads* a chunk set. A
+#' registered reader appears in [gr_readers()], can be named in a [gr_recipe()]
+#' or an `ensemble`, and runs under the same call and spending limits as the
+#' built-ins.
 #'
 #' @param name Reader name. Re-registering an existing name replaces it.
 #'   `"auto"` is reserved for [answer_document()].
@@ -111,9 +111,9 @@ gr_register_reader <- function(name, fn, signature, description = "", cost_calls
 
 #' List registered reading strategies
 #'
-#' The catalogue for axis 3, and the cheapest way to choose one: the `signature`
-#' column tells you how a reader traverses the chunks and `cost_calls` tells you
-#' what that costs, both before you spend anything.
+#' Lists the readers of axis 3. Use it to choose one before you spend anything:
+#' `signature` shows how a reader traverses the chunks, and `cost_calls` what
+#' that costs.
 #'
 #' @return A data frame with one row per registered reader: `name`, `signature`
 #'   (see [gr_reader_signature()]), `cost_calls` (a formula in N, the number
@@ -127,7 +127,7 @@ gr_register_reader <- function(name, fn, signature, description = "", cost_calls
 #' @family reading functions
 #' @export
 #' @examples
-#' # Grouped by how they select chunks, which is the real taxonomy:
+#' # Grouped by how they select chunks:
 #' # `all|...` readers see every chunk, `topk|...` readers see a selection.
 #' r <- gr_readers()
 #' r[order(r$signature), c("name", "signature", "cost_calls")]
@@ -161,16 +161,16 @@ with_calls <- function(df, reg) {
 
 #' The traversal signature of a reader
 #'
-#' The signature is how the package tells two reading *methodologies* apart from
-#' two names for the same thing. It encodes which chunks reach the model
+#' harnessr uses the signature to tell two reading *methodologies* apart from
+#' two names for one methodology. It encodes which chunks reach the model
 #' (`select`), the call pattern (`calls`), and whether information flows between
 #' calls (`state`).
 #'
 #' @param reader Reader name, or a `gr_read_spec`.
 #' @return A single string `"select|calls|state"`, e.g. `"topk|1|none"`. For
 #'   `ensemble` the member list is appended in braces
-#'   (`"ensemble|sum+1|none{map_reduce+retrieve}"`), so two ensembles with
-#'   different members are correctly seen as different experiments.
+#'   (`"ensemble|sum+1|none{map_reduce+retrieve}"`), so [gr_compare()] treats
+#'   two ensembles with different members as different experiments.
 #' @seealso [gr_readers()] for every signature at once, [gr_compare()] which
 #'   uses this to detect duplicate recipes, [gr_register_reader()]
 #' @family reading functions
@@ -222,16 +222,16 @@ gr_reader_signature <- function(reader) {
 #'   `mmr * relevance - (1 - mmr) * similarity to what is already picked`, so
 #'   three chunks saying the same thing do not all get in and pay for each other.
 #'   Costs nothing: the vectors are already computed. `0.7` is a reasonable
-#'   place to start; `0` selects for novelty alone and will happily pick
-#'   irrelevant chunks because they are different.
+#'   place to start; `0` selects for novelty alone and picks irrelevant chunks
+#'   because they differ.
 #' @param restate Whether to repeat the question before the excerpts as well as
 #'   after them: `"auto"` when the body is long enough to bury the first ask,
 #'   `"always"`, or `"never"`. `"window"` repeats it once the excerpts pass the
 #'   length the model attends to reliably, its effective window; no model's
 #'   effective window is measured yet, so it repeats the question before
-#'   excerpts longer than 50,000 tokens and warns (`gr_window_unmeasured`). A setting rather than a rule, because whether it
-#'   helps is a question about your corpus and your model. Point [gr_compare()]
-#'   at two recipes differing only in this and find out.
+#'   excerpts longer than 50,000 tokens and warns (`gr_window_unmeasured`). It is a setting because the benefit depends on
+#'   your corpus and your model: run [gr_compare()] on two recipes that differ
+#'   only in `restate`.
 #' @param context_order Where the selected chunks sit in the prompt.
 #'   `"relevance"` (default) is most relevant first; `"document"` restores the
 #'   order they appear in the document, which reads better when chunks are
@@ -259,10 +259,9 @@ gr_reader_signature <- function(reader) {
 #' @param preview_tokens For `preview`: the cap on the outline the planner sees.
 #'   The outline is built from section labels, sizes and short excerpts (never
 #'   the full text), and per-section excerpts shrink until the whole thing fits,
-#'   so every section stays visible to the planner rather than the outline being
-#'   truncated and some sections never being offered to it at all. The planner is
-#'   an LLM call about a long document and so prone to exactly the degradation
-#'   this package manages; keeping its input small is the mitigation.
+#'   so the planner sees every section; a truncated outline would hide the last
+#'   ones. The planner is itself a model call about a long document, and a small
+#'   outline keeps it short enough to read well.
 #' @param members For `ensemble`: the reader names to combine.
 #' @param cite Ask for chunk-level citations (`[chunk 3]`) in the answer. Map
 #'   those ids back to pages via `ans$evidence`. Forced off for `hierarchical`,
@@ -280,16 +279,16 @@ gr_reader_signature <- function(reader) {
 #'
 #'   The trace is complete either way: workers keep their own and the parent
 #'   absorbs them, in input order, so a parallel run reports the same calls,
-#'   tokens and cost as the same run made sequentially. So is what the client
-#'   keeps: a mock's or backend's `$calls()` and `$embeds()`, and the hit,
+#'   tokens and cost as the same run made sequentially. The client's records
+#'   match too: a mock's or backend's `$calls()` and `$embeds()`, and the hit,
 #'   miss and write counts of an attached cache, include the calls made in
 #'   workers, added back in input order. A replay client always runs one
 #'   request at a time, since it hands out its recording in order.
 #'
 #'   Two things do not cross the process boundary. The limits in
 #'   [hr_options()] are checked before a batch is sent and not inside it,
-#'   since a worker cannot see what the others spend. So the pre-flight check,
-#'   which runs in the parent, holds a parallel run to its worst case, every
+#'   since a worker cannot see what the others spend. The pre-flight check
+#'   therefore runs in the parent and holds a parallel run to its worst case, every
 #'   reply at its cap and as many merge or summary levels as replies that size
 #'   need, against both `max_calls` and `max_cost_usd`; and each batch goes to
 #'   the workers only when it fits what the run has left at its own worst
@@ -556,8 +555,8 @@ gr_reader_signature <- function(reader) {
 #' run with it. The other readers send exactly what they sent before.
 #'
 #' @section Out-of-range values:
-#' Numeric arguments are clamped into a usable range and the change is warned
-#' about, never applied silently: `top_k` \[1, 1e4\], `fan_in` \[2, 32\],
+#' `gr_read_spec()` clamps numeric arguments into a usable range and warns
+#' about every change: `top_k` \[1, 1e4\], `fan_in` \[2, 32\],
 #' `max_levels` \[1, 12\], `max_rounds` \[1, 20\], `rerank_candidates` \[1, 1e4\],
 #' `rerank_min_score` \[0, 10\], `preview_tokens` \[100, 1e5\],
 #' `delay_between_calls` \[0, 600\],
@@ -618,8 +617,8 @@ gr_reader_signature <- function(reader) {
 #' more than one level labels the levels below its final merge `.level1`,
 #' `.level2` and so on, which its own name covers.
 #'
-#' A starting point, not a default: low for the many mechanical calls and high
-#' for the few that judge.
+#' A map to start from, which no setting applies for you: low for the many
+#' mechanical calls and high for the few that judge.
 #'
 #' ```
 #' effort = c("extract.chunk" = "low", "skim.extract" = "low",
@@ -643,7 +642,7 @@ gr_reader_signature <- function(reader) {
 #' @examples
 #' gr_read_spec("retrieve", top_k = 8)$top_k
 #'
-#' # Out-of-range settings are corrected loudly, not quietly.
+#' # An out-of-range setting is clamped, with a warning.
 #' suppressWarnings(gr_read_spec("hierarchical", fan_in = 999)$fan_in)
 #'
 #' # Reasoning effort by stage: little for the per-chunk calls, more for the

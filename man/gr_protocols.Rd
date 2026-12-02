@@ -16,9 +16,9 @@ With \code{name}, a \code{\link[=gr_protocol]{gr_protocol()}}. Without, a data f
 for one registered with \code{\link[=hr_register]{hr_register()}}.
 }
 \description{
-Four starting points. They are \strong{templates, not standards}: the package
-knows the shape a protocol has, not what your criteria should be, and every
-field of a built-in is meant to be edited before it is used.
+Four starting points. They are templates: harnessr supplies the shape of a
+protocol, and you supply the criteria. Edit every field of a built-in before
+you use it.
 }
 \details{
 \describe{
@@ -30,11 +30,11 @@ outcome, effect. No synthesis outline; the table is the output.}
 \item{\code{claims}}{The same ground as \code{evidence_table}, coded so studies can be
 compared mechanically rather than only read: \code{design} and \code{finding} are
 enums, each paired with the paper's own wording or figures so the coding
-can be checked. \code{finding} is relative to \emph{your} question, so this template
-means nothing until you replace it.}
+can be checked. \code{finding} is relative to \emph{your} question, so replace it
+before you use the template.}
 \item{\code{systematic_review}}{Criteria, a schema and a write-up outline, in
-the shape a report following a standard like PRISMA expects. Filling it in
-is your work, not the package's.}
+the shape a report following a standard like PRISMA expects. You fill
+it in.}
 }
 }
 \examples{

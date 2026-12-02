@@ -90,27 +90,28 @@ test (a).}
 \code{detected}.}
 \item{\code{replicate_pairs}, \code{cross_pairs}}{The flip rate over items of each
 pair of frozen runs, and of each frozen run with each live run.}
-\item{\code{drift}}{Whether either test rejected.}
-\item{\code{alert_crossed}}{Whether the interval of test (a) lies wholly
+\item{\code{drift}}{\code{TRUE} when either test rejected.}
+\item{\code{alert_crossed}}{\code{TRUE} when the interval of test (a) lies wholly
 beyond the alert, a change at least that large; \code{NA} without \code{alert}
 or without an interval.}
-\item{\code{alert_not_ruled_out}}{Whether the interval of test (a) reaches
+\item{\code{alert_not_ruled_out}}{\code{TRUE} when the interval of test (a) reaches
 beyond the alert, so a change that large cannot be ruled out; \code{NA} as
 for \code{alert_crossed}.}
 \item{\code{live}}{The live \code{hr_bench}.}
-\item{\code{notes}}{What the reader should know about the result.}
+\item{\code{notes}}{Remarks on the result.}
 }
 }
 \description{
 Reruns \code{arm} live on the items of a frozen \code{\link[=hr_benchmark]{hr_benchmark()}} and compares
 the live runs with the frozen ones item by item. The live rerun is itself
 an \code{\link[=hr_benchmark]{hr_benchmark()}} of the arm, with the frozen benchmark's split and
-fresh draws, and is returned in \verb{$live}; it can be reported with
-\code{\link[=hr_report]{hr_report()}} or kept as the next frozen sample.
+fresh draws, and is returned in \verb{$live}; you can report it with
+\code{\link[=hr_report]{hr_report()}} or keep it as the next frozen sample.
 }
 \details{
-Two tests are run, with \code{alpha} and \code{alert} fixed in the call before
-anything is rerun, so neither can be chosen after the result is seen.
+\code{hr_drift_check()} runs two tests. You fix \code{alpha} and \code{alert} in the
+call, before anything is rerun, so you cannot choose either after seeing
+the result.
 
 \strong{(a) Accuracy change.} For item i, p_i is the share of the frozen runs
 that were correct and q_i the share of the live runs. The change is
@@ -135,9 +136,9 @@ unclustered McNemar test is not offered: it treats items from one document
 as independent and overstates the evidence.
 
 \strong{(b) Excess instability.} A model that answers differently from run to
-run flips items between any two runs, frozen or live. So the flips
-between frozen and live runs are compared with the flips among replicate
-runs. With R_f frozen runs of which k_i were correct on item i, and R_l
+run flips items between any two runs, frozen or live. Test (b) therefore
+compares the flips between frozen and live runs with the flips among
+replicate runs. With R_f frozen runs of which k_i were correct on item i, and R_l
 live runs of which m_i were,
 
 f_i = 2 k_i (R_f - k_i) / (R_f (R_f - 1))
@@ -181,11 +182,11 @@ not go unnoticed, and it is read two ways. The alert is crossed
 -\code{alert} or \code{alert}: a change at least that large is shown. A change of
 \code{alert} is not ruled out (\code{alert_not_ruled_out}) when the interval reaches
 beyond -\code{alert} or \code{alert}. A small or noisy frozen sample often cannot
-rule it out even with no change at all, which says the sample cannot
-vouch for the arm, not that the arm moved. Size the sample with
+rule it out even with no change at all; that shows the sample is too weak
+to vouch for the arm, and does not show that the arm moved. Size the sample with
 \code{\link[=hr_n_needed]{hr_n_needed()}}.
 
-\strong{What is refused.} Fewer than 5 frozen runs of the arm (class
+\strong{Refusals.} Fewer than 5 frozen runs of the arm (class
 \code{hr_drift_few_runs}): with fewer, the replicate flips are too few pairs to
 compare against. An arm whose hash is not the frozen arm's, a reference
 or scorer other than the frozen benchmark's (class \code{hr_drift_mismatch}):

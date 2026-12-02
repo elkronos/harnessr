@@ -35,21 +35,21 @@
 #' Draw a sample to screen by hand
 #'
 #' Picks documents out of a [gr_screen()] run for a person to judge without
-#' seeing what the model said, and writes them to a CSV to fill in. Feeding the
-#' completed file back to [gr_calibrate()] is what turns "we used an LLM" into a
-#' claim with a number attached.
+#' seeing what the model said, and writes them to a CSV to fill in.
+#' [gr_calibrate()] reads the completed file and reports the screener's
+#' performance as figures with intervals.
 #'
-#' @section Which rows to sample:
-#' `of = "excluded"` is usually the right answer and is not the obvious one.
-#' Sensitivity failures hide among the exclusions: a study the screener threw
-#' away is gone, and nothing downstream will ever mention it, while the records
+#' @section Choosing the rows to sample:
+#' Sample `of = "excluded"` in most reviews. Sensitivity failures hide among
+#' the exclusions: a study the screener threw away is gone, and no later stage
+#' sees it, while the records
 #' it kept are going to be read by a person anyway. Sampling everything at a
 #' realistic inclusion rate spends most of the sample confirming exclusions that
 #' were never in doubt, and leaves two or three positives to estimate
-#' sensitivity from, which is no estimate at all.
+#' sensitivity from, too few for an estimate.
 #'
-#' The design that matches how people actually work is to judge *every* record
-#' the screener kept, plus a sample of what it discarded. `of = "stacked"` draws
+#' A common design judges *every* record the screener kept, plus a sample of
+#' what it discarded. `of = "stacked"` draws
 #' exactly that in one sheet: every kept record, and `n` of the excluded ones.
 #' Each row records its stratum and its inclusion probability (1 for a kept
 #' record, `n` / N for an excluded one, N being the number excluded), and
@@ -84,8 +84,8 @@
 #'   re-drawable.
 #' @param path Where to write the CSV. `NULL` returns the frame without writing.
 #' @param blind Leave the model's decision and reason out of the file. On by
-#'   default: a person shown the answer agrees with it, and the resulting figure
-#'   measures nothing. A blind sheet does not name its frame either, since
+#'   default: a person shown the model's answer tends to agree with it, which
+#'   biases the figure toward the model. A blind sheet does not name its frame either, since
 #'   "excluded" on every row says what the model decided: `sampled_from` holds
 #'   an opaque key that [gr_calibrate()] reads back as the frame and its size.
 #'   With `blind = FALSE` the file has `model_decision`, `model_reason`, and the
@@ -321,24 +321,23 @@ as_screening_table <- function(screening) {
 #' sample is too small to say.
 #'
 #' @section Two sensitivities, and the gap between them:
-#' `"unclear"` is a deferral, not a miss. A record the screener could not settle
-#' goes to a person, so it is not lost, and counting it as a failure would
-#' punish the screener for the one behaviour that makes it safe.
+#' An `"unclear"` decision defers the record to a person, so the record is not
+#' lost. Counting it as a failure would penalise the screener for deferring.
 #'
-#' So two figures are reported. **Sensitivity as deployed** asks what fraction of
-#' the eligible studies survived: kept, whether by `"include"` or by
-#' `"unclear"`. That is the number that matters, because it is the one where a
-#' shortfall is permanent. **Strict sensitivity** asks what fraction were
+#' `gr_calibrate()` reports two figures. **Sensitivity as deployed** asks what
+#' fraction of the eligible studies survived: kept, whether by `"include"` or
+#' by `"unclear"`. It is the headline figure, because an eligible study lost
+#' there does not come back. **Strict sensitivity** asks what fraction were
 #' actively included. The gap between them is the reading a person still has to
 #' do, and reporting only the first would flatter a screener that defers
 #' everything.
 #'
-#' @section Why accuracy is not reported:
+#' @section Accuracy is not reported:
 #' Inclusion rates run at a few per cent, so a screener that excluded every
-#' record would score around 95% accurate and find nothing. Chance-corrected
-#' agreement is reported instead, and never as one number.
+#' record would score around 95% accurate and find nothing. `gr_calibrate()`
+#' reports chance-corrected agreement instead, and never as one number.
 #'
-#' @section Agreement, on the decision that matters:
+#' @section Agreement on kept against excluded:
 #' The primary agreement table is the one sensitivity uses: kept (`"include"`
 #' or `"unclear"`) against excluded, by the person's eligible against not. An
 #' `"unclear"` on an eligible record is agreement there, since the record was
@@ -361,14 +360,14 @@ as_screening_table <- function(screening) {
 #' stream is left as it was). The AC1 interval uses the variance of Gwet
 #' (2008), as the irrCAC package does, with a t quantile on n - 1 degrees of
 #' freedom. The PABAK interval is the Wilson interval on the observed
-#' agreement, mapped onto the same scale. Where the two raters agree on every
+#' agreement, mapped onto the same scale. If the two raters agree on every
 #' record, disagree on every record, or the sample has fewer than 10 records,
 #' the kappa and AC1 intervals would be a point or close to one, so they are
 #' left empty and `$agreement$kept$note` says why.
 #'
-#' 0.6.0 computed kappa on the screener's three labels against the person's
-#' two, so every `"unclear"` counted as a disagreement. That figure is no
-#' longer reported; it is not the screener's agreement with a person.
+#' `gr_calibrate()` does not report kappa on the screener's three labels
+#' against the person's two: that kappa counts every `"unclear"` as a
+#' disagreement.
 #'
 #' The rate of `"unclear"` decisions is the metric `"deferred to a person"`,
 #' with its interval, and the 3x2 counts behind both tables are in
@@ -378,7 +377,7 @@ as_screening_table <- function(screening) {
 #' the comparison uses the screener's own decision, from
 #' `screener_decision`, wherever the table has one.
 #'
-#' @section What a small sample cannot do:
+#' @section Small samples:
 #' Sensitivity is estimated from the eligible studies in the sample and from
 #' nothing else. Twelve hand-screened records containing two eligible studies
 #' estimate it from two observations, and "1.00" from two observations is not a
@@ -386,8 +385,8 @@ as_screening_table <- function(screening) {
 #' zero and one where the textbook interval collapses to a point, and
 #' `$adequate` says whether there was enough to support a claim at all.
 #'
-#' What "enough" means depends on the frame, because what the headline rate
-#' rests on does. In an `"all"` sample it is sensitivity, estimated from the
+#' The bar for "enough" depends on the frame, because the headline rate
+#' does. In an `"all"` sample it is sensitivity, estimated from the
 #' eligible studies alone, so the sample needs `min_positives` of them. In an
 #' `"excluded"` or `"kept"` sample the headline rate ("eligible among the
 #' excluded", "eligible among those kept") is taken over every row sampled, so
@@ -396,7 +395,7 @@ as_screening_table <- function(screening) {
 #' most 10 percentage points wide (`max_width`), or when every record in the
 #' stratum was judged (nothing is left to sample, and the rate is a count for
 #' this run).
-#' The bar is a floor, not a verdict: 10 points is wide for an omission rate
+#' The bar is a minimum: 10 points is wide for an omission rate
 #' near zero across a large pile of exclusions, and the projected count of lost
 #' studies, printed with its interval, is the figure to judge that by.
 #' `$adequacy$note` says in a sentence why a sample fell short.
@@ -425,7 +424,7 @@ as_screening_table <- function(screening) {
 #' On a sample of everything screened (`"all"`) the eligible records in the
 #' sample are a random sample of all of them, and recall is the share kept
 #' with a Clopper-Pearson bound (Lewis, Yang and Frieder 2021). That bound
-#' treats the frame as infinite. When the sample is every screened record
+#' treats the frame as infinite. If the sample is every screened record
 #' (`gr_reference(n = Inf)`) recall is known exactly, and the estimate is
 #' also both ends of the interval and the bound (`method = "census"`). A sample of
 #' the exclusions alone bounds M and the false-exclusion rate but not recall,
@@ -441,7 +440,8 @@ as_screening_table <- function(screening) {
 #' excluded (or kept), and n the rows of that stratum with a human decision.
 #' On a complete sheet that is the inclusion probability the sheet records; a
 #' sheet whose recorded probabilities disagree is weighted by the run, with a
-#' warning. Agreement statistics are not computed on a stacked reference,
+#' warning. `gr_calibrate()` does not compute agreement statistics on a
+#' stacked reference,
 #' since unweighted they are distorted in the same direction as unweighted
 #' sensitivity.
 #'
@@ -455,8 +455,8 @@ as_screening_table <- function(screening) {
 #' @section Several reviewers:
 #' A sheet with one `human_decision_<reviewer>` column per reviewer (from
 #' `gr_reference(reviewers = k)`), or a long sheet with a `reviewer` column, is
-#' compared on the reviewers' consensus. Where it has been formed with
-#' [gr_reference_consensus()] that is used; otherwise records the reviewers
+#' compared on the reviewers' consensus. A consensus formed with
+#' [gr_reference_consensus()] is used as it stands; otherwise records the reviewers
 #' agreed on take their decision, records they disagreed on take the
 #' `consensus` column, and the calibration stops if any disagreement has none,
 #' saying how many there were.
@@ -470,7 +470,7 @@ as_screening_table <- function(screening) {
 #' against the consensus, the share of consensus-eligible records they
 #' included and of consensus-ineligible records they excluded, which says what
 #' one person screening alone would have missed. A reviewer is scored on the
-#' records they judged. Note that a reviewer is part of the consensus they
+#' records they judged. A reviewer is part of the consensus they
 #' are scored against, so these figures are higher than against an
 #' independent reference, and more so with fewer reviewers.
 #'
@@ -512,8 +512,7 @@ as_screening_table <- function(screening) {
 #'   frame, it wins with a warning, and the file's frame size is not used.
 #' @param min_positives For an `"all"` sample: below this many eligible studies
 #'   the sensitivity estimate is reported but marked inadequate. A sample of
-#'   one stratum is judged by its interval instead; see "What a small sample
-#'   cannot do".
+#'   one stratum is judged by its interval instead; see "Small samples".
 #' @param recall_target The recall the screener should reach, strictly between
 #'   0 and 1.
 #' @param conf Confidence level of the recall and loss bounds.
@@ -1224,8 +1223,8 @@ frame_pad <- function(nonce, n) {
 #' write.csv() translates to the session's encoding before it writes, so in a C
 #' locale an accented name went out as "<U+00C9>vora.txt". That loss is
 #' irreversible, and gr_calibrate() then refused its own file. With
-#' fileEncoding = "UTF-8" it went out as nothing at all. So the cells are
-#' quoted here, as write.csv() quotes them, and written as bytes. The mark is
+#' fileEncoding = "UTF-8" it went out as nothing at all. This function therefore quotes the cells
+#' here, as write.csv() quotes them, and written as bytes. The mark is
 #' what makes Excel read the file as UTF-8 rather than as its own code page.
 #' @noRd
 write_reference_csv <- function(df, path) {
@@ -1256,7 +1255,7 @@ write_reference_csv <- function(df, path) {
 #' name came back as bytes match() did not equate with the marked name in the
 #' screening, a sheet Excel saved as Windows-1252 stopped with "invalid
 #' multibyte string", and a byte-order mark became part of the first column's
-#' name ("X...document"). So the bytes are read here: the mark dropped, each
+#' name ("X...document"). This function therefore reads the bytes: the mark dropped, each
 #' line kept as UTF-8 where it is valid and read as Windows-1252 where it is not
 #' (to_utf8()), and the text parsed from memory, which read.csv() marks UTF-8.
 #' `na.strings` and `...` go to read.csv(): a label sheet reads every column
@@ -1277,11 +1276,11 @@ read_reference_csv <- function(path, na.strings = c("", "NA"), ...) {
 
 #' Subsetting a reference frame gives a plain data frame.
 #'
-#' `[` on an object whose class extends `data.frame` keeps the CLASS and drops
-#' every other attribute, so `ref[, cols]` came back still claiming to be a
-#' `gr_reference_frame` while `of`, `frame_n`, `screened_n` and `seed` were gone,
-#' and gr_calibrate() then computed the corpus-wide metric set from a stratified
-#' sample. The same trap, and the same fix, as `[.gr_gaps`.
+#' The default `[` on a data frame subclass keeps the class and drops every
+#' other attribute, so a subset would claim to be a `gr_reference_frame`
+#' without its `of`, `frame_n`, `screened_n` and `seed`. This method returns a
+#' plain data frame, so [gr_calibrate()] cannot mistake a subset for a full
+#' reference frame.
 #' @param x A `gr_reference_frame`.
 #' @param ... Passed to the data frame method.
 #' @return A plain data frame.

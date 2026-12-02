@@ -81,9 +81,9 @@
 #'   uniform on log((1 - rho) / rho) covered 94.5% to 94.8% with misses still
 #'   lopsided (3.2% to 3.5% below, 2.0% above); counting items instead of
 #'   runs as trials made it more conservative (98.0% to 98.2% over 2000
-#'   replicates), not less lopsided. A prior chosen to hit 95% in one design
+#'   replicates) and left its misses lopsided. A prior chosen to hit 95% in one design
 #'   would not carry to others, so the model is kept as it was, as an
-#'   option, and a note gives its calibration when it is used. Note that mu
+#'   option, and a note gives its calibration when it is used. Here mu
 #'   is the mean of cluster accuracies, each cluster weighted alike, while
 #'   the estimate printed beside it weights clusters by their items.
 #'
@@ -102,19 +102,19 @@
 #' intervals are cut to \[0, 1\] (with few clusters the t quantile can reach
 #' past either end). It covered 94.7% (40 clusters) and
 #' 95.7% (10 clusters) in the coverage simulation, where the BCa cluster
-#' bootstrap it replaces covered 92.9% and 89.2%. When every cluster gives
+#' bootstrap it replaces covered 92.9% and 89.2%. If every cluster gives
 #' the same mean difference per item, V_d is 0 and the t interval is not
-#' defined. That is a property of the items, not evidence that the
-#' difference is known, so the interval then takes the items, not the
-#' clusters, as the sampling units: Tango's (1998) score interval for paired
+#' defined. A zero cluster variance comes from the items and does not show
+#' that the difference is known. The interval then takes items as the
+#' sampling units instead of clusters: Tango's (1998) score interval for paired
 #' proportions with the discordant shares q10 and q01 described under
 #' non-inferiority below, on n_eff = I x (z_(1 - a) / t_(C - 1, 1 - a))^2
 #' pairs for one-sided level a = (1 - conf) / 2, the I items scaled for the
 #' C - 1 degrees of freedom as Korn and Graubard's effective size is. Its
 #' `method` is `"tango_items"`, and a note says so.
 #'
-#' **Rankings.** No leaderboard by point estimate: arms are listed in the
-#' order of the benchmark. Simultaneous intervals over all pairwise
+#' **Rankings.** The report lists arms in benchmark order and does not rank
+#' them by point estimate. Simultaneous intervals over all pairwise
 #' differences use the single-step max-t method (Hothorn, Bretz and Westfall
 #' 2008) on the same cluster-robust t statistics: the critical value is the
 #' `conf` quantile of the largest absolute value of a multivariate t with
@@ -136,8 +136,7 @@
 #' whose correctness differs across runs; TARa is the share of items whose
 #' scored output (`outcome`, or the failure kind when there is none) is the
 #' same on every run; the run-level SD is the standard deviation over runs
-#' of each run's accuracy. Agreement of one arm with itself is stability, not
-#' accuracy.
+#' of each run's accuracy.
 #'
 #' **Reliability**: pass^k (Yao et al. 2024), the chance that k runs drawn
 #' without replacement from an item's runs are all correct, estimated without
@@ -153,7 +152,7 @@
 #'
 #' **Frontier**: the Pareto set on dollars per item and accuracy, and for each
 #' arm the share of bootstrap resamples in which it is on the frontier. The
-#' share is an extension of Kapoor et al., not a published standard.
+#' share extends Kapoor et al.; no published standard defines it.
 #'
 #' **Failures**: counts by failure kind. Every failure counts as wrong in the
 #' accuracy above; a sensitivity line gives accuracy with parse failures and
@@ -162,8 +161,8 @@
 #' **Variance components**, on the probability scale. With p_ia the accuracy
 #' of item i under arm a over runs, the within-item run variance is the mean
 #' of p_ia (1 - p_ia) over item-arm cells, and the between-item variance is
-#' the variance of p_ia over items, averaged over arms. When the within share
-#' exceeds 10%, runs = 10 is recommended.
+#' the variance of p_ia over items, averaged over arms. Above a within share
+#' of 10%, the report recommends runs = 10.
 #'
 #' **Non-inferiority.** With a `registration` from [hr_register_contrasts()],
 #' each registered contrast is tested. The verdict holds only if (1) the
@@ -189,8 +188,8 @@
 #' linearised standard error of the paired difference (the [hr_mdd()]
 #' formula with p_disc / n_eff taken from the data) and
 #' alpha' = alpha / (number of confirmatory contrasts), or alpha for an
-#' exploratory one; it is `NA` when V_d is 0, since the data then give no
-#' variance to base it on. A verdict that passed its registered test
+#' exploratory one. The achieved MDD is `NA` when V_d is 0, since the data
+#' then give no variance to base it on. A verdict that passed its registered test
 #' is shown as passed even when the achieved MDD exceeds the margin; a note
 #' says so. As a cross-check, Tango's (1998) score interval for paired
 #' proportions is computed on effective counts. The discordant shares are
@@ -256,7 +255,7 @@
 #'   default 5, untested: no simulation backs that number.
 #' @param x An `hr_bench_report`.
 #' @param digits Digits to print.
-#' @param pretty Whether to indent the JSON.
+#' @param pretty `TRUE` to indent the JSON.
 #' @param ... Ignored by `print()`; passed on by `as_json()`.
 #' @return An object of class `hr_bench_report`, a list with
 #' \describe{
@@ -308,8 +307,8 @@
 #'     floor. `NULL` without one.}
 #'   \item{`registration`}{The registration's hash, time and reference
 #'     hash, or `NULL`.}
-#'   \item{`notes`}{What the reader should know. Among them: how many runs
-#'     were graded by a judge on the arm's own model, when the benchmark's
+#'   \item{`notes`}{Remarks on the report, among them the number of runs
+#'     graded by a judge on the arm's own model when the benchmark's
 #'     `self_judged` column has any (see [hr_scorer_judge()]).}
 #' }
 #' @references

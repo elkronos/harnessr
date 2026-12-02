@@ -3,21 +3,22 @@
 #' A deterministic offline client for tests, demos and dry runs
 #'
 #' `handler` receives `(messages, params)` and returns either a string or a
-#' `gr_result`. Every call is recorded in `$calls()`, so tests can assert on the
-#' exact prompts a strategy produced, which is how you prove two reading
-#' strategies are actually different.
+#' `gr_result`. Every call is recorded in `$calls()`, so a test can assert on
+#' the exact prompts a strategy produced and show that two reading strategies
+#' differ.
 #'
-#' Three things to know about the mock. It registers two model ids
+#' The mock registers two model ids
 #' (`"mock-model"`, `"mock-embed"`) in the session's model registry the first
 #' time it is called, so they appear in [hr_models()] afterwards. Its default
 #' handler returns plain text, so readers that need JSON-schema output
 #' (`rerank`, `iterative`) take their documented degraded path unless your
-#' handler returns valid JSON for those prompts. And [hr_embed()] uses its
+#' handler returns valid JSON for those prompts. [hr_embed()] uses its
 #' `embed_handler` unless `hr_options(embedder =)` names a registered embedder
 #' (see the `embedder` argument of [hr_embed()]), reporting
 #' `embedding_source = "api"`, so an offline run gets semantic-shaped vectors
-#' rather than the lexical fallback. A mock embed handler that fails or returns
-#' the wrong number of rows is still caught and still degrades, like any other.
+#' rather than the lexical fallback. [hr_embed()] still catches a mock embed
+#' handler that fails or returns the wrong number of rows, and falls back as it
+#' does for any other.
 #'
 #' `mode` makes the mock misbehave the way a provider can, so you can test how
 #' your code copes offline. It changes chat replies only; embeddings are left

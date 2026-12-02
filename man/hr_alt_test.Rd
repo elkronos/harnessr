@@ -69,7 +69,7 @@ epsilon is the penalty paid by the human annotators for being slower and
 dearer. The authors' rule of thumb sets it by their expertise: 0.2 for
 experts, 0.15 for skilled annotators such as trained students, 0.1 for
 crowd workers, and lower than that when the people agree poorly with each
-other. \code{expertise} has no default so the choice is always made on purpose.
+other. \code{expertise} has no default, so you choose it in every call.
 Because the verdict depends on epsilon, omega is also reported for each
 epsilon from 0.05 to 0.20 in steps of 0.05.
 

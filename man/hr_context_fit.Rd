@@ -42,8 +42,8 @@ of the unpinned pieces cut away entirely) and \code{notice} (the subset line
 and stubs, or \code{""}).
 }
 \description{
-When the pieces together are longer than \code{budget} tokens, cuts them under
-\code{policy} (\code{\link[=hr_context_policy]{hr_context_policy()}}): pinned pieces are never cut; the pieces
+\code{hr_context_fit()} cuts the pieces under \code{policy} (\code{\link[=hr_context_policy]{hr_context_policy()}})
+when together they are longer than \code{budget} tokens: pinned pieces are never cut; the pieces
 in \code{cut_order} are cut first, in order, and then the others, the last
 piece first. Each piece is cut only as far as the total needs, by
 \code{\link[=hr_truncate]{hr_truncate()}} with the piece's keep rule and the policy's \code{marker}, and
@@ -60,8 +60,8 @@ within \code{budget} whenever the pinned pieces fit. When \code{stub_tokens} can
 hold one stub, the stubs shrink to the header and \code{"- and N more"}. The
 room set aside is at most half of \code{budget}, so the notice is \code{""} when
 nothing was cut away, when the policy asks for neither, or when that room
-cannot hold the subset line or that shortest list; placing it in the
-request is the caller's job.
+cannot hold the subset line or that shortest list; the caller places it
+in the request.
 }
 \examples{
 pieces <- c(question = "What was revenue?",

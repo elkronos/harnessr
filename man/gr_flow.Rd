@@ -13,8 +13,8 @@ gr_flow(screening = NULL, extraction = NULL, records = NULL, claims = NULL)
 
 \item{records}{A \code{\link[=gr_records]{gr_records()}}, so the counts begin where the search did:
 records identified, duplicates removed, reports sought and reports never
-retrieved. Without one the diagram starts at "sources given", which is
-already past the step that decides whether the review can be repeated.}
+retrieved. Without one the diagram starts at "sources given" and leaves
+out the search, which a reader needs in order to repeat the review.}
 
 \item{claims}{A \code{\link[=gr_claims]{gr_claims()}} result, to add the claim-level counts.}
 }
@@ -22,9 +22,9 @@ already past the step that decides whether the review can be repeated.}
 A data frame of \code{stage}, \code{n} and \code{note}.
 }
 \description{
-The numbers a flow diagram is made of, from what a run already recorded.
-Every source is accounted for at every stage it reached, so the arithmetic
-closes: nothing leaves the count without a row saying why.
+The counts for a flow diagram, taken from what a run already recorded.
+Every source appears at each stage it reached, and a source that leaves the
+count gets a row saying why, so the stages add up.
 }
 \details{
 For a screening, the records screened split into include, exclude, unclear,

@@ -1,0 +1,157 @@
+---
+title: "All articles"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{All articles}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+harnessr has two layers. The core, the `hr_` functions, sends requests to a
+model, holds them to limits and keeps the record of each one. The document
+layer, the `gr_` functions, reads files, cuts them into chunks and asks
+questions of them through the core. Each paragraph below names one guide and
+the functions it shows. Every guide runs offline with no API key, and once
+the package is installed each one is also in R as `vignette("name")`. This
+page describes the version below:
+
+```{r}
+packageVersion("harnessr")
+```
+
+## Get started
+
+**Get started with harnessr**, `vignette("harnessr")`. Start here. It gives
+the four ideas behind the package, then installing it, connecting to a model
+and practising offline with `hr_mock_client()`. After the core in brief comes a
+first question about a document with `answer_document()`, checked from start to
+finish: what the answer rests on, what it cost and which recipe to choose. A
+glossary closes it.
+
+## Core
+
+**The core: calls, clients and results**, `vignette("core")`. One call to a
+model with `hr_call()` and what its result holds, every kind of client
+(`hr_client()`, `hr_ellmer_client()`, `hr_backend_client()`,
+`hr_mock_client()`) and the trace that records a run (`hr_trace()`,
+`hr_trace_summary()`, `hr_trace_cost()`, `hr_trace_events()`). Later sections
+cover structured replies and the schemas that check settings, running a program
+to check a reply and the credentials that program cannot see, signals, and
+errors by class.
+
+**Models, prices and tokens**, `vignette("models")`. The model registry
+(`hr_models()`, `hr_model_info()`), adding a model with
+`hr_register_model()` or `hr_load_models()`, setting the prices you pay, cost
+estimates with `hr_estimate_cost()`, models with no price or old prices, and
+counting tokens with `hr_count_tokens()` and a tokenizer of your choice.
+
+**Context: budgets, fitting and cutting**, `vignette("context")`. The room a
+prompt has (`hr_budget()`), fitting its pieces into that room
+(`hr_context_fit()`, `hr_context_policy()`), cutting one piece
+(`hr_truncate()`), and what the provider does with a prompt that is too long.
+Conversations (`hr_conversation()`, `hr_say()`) keep, mask or summarise their
+history, keep a decisions ledger and restart from one message.
+
+**Effort: how hard the model reasons**, `vignette("effort")`. The models that
+take a reasoning effort, setting it per call or per stage, and its effect on
+cost and the cache. Effort can also rise only when a stage goes wrong
+(`hr_effort_escalate()`), and `hr_effort_check()` tests whether that pays.
+
+**Limits, caching and replay**, `vignette("runs")`. The record a document
+run keeps, the spending limits harnessr checks every request against, a
+governor for a benchmark or a batch (`hr_governor()`), paying once with a cache
+(`hr_cache()`, `hr_cache_client()`), repeated draws, replaying a run from its
+trace with `hr_replay_client()`, and what each recipe costs.
+
+**Saving and sharing runs**, `vignette("sharing")`. Keeping runs past the
+session and handing them on. Trace files (`hr_trace_save()`,
+`hr_trace_read()`), the HTML report of a run or a benchmark
+(`hr_trace_html()`), a methods paragraph for a paper (`gr_methods_text()`),
+the benchmark file (`hr_bench_save()`, `hr_bench_read()`) and the rubric,
+validation and registration files a judge needs. A run store (`hr_store()`,
+`hr_store_put()`, `hr_store_runs()`) keeps runs on one side and what they are
+scored against on the other, can keep numbers without text
+(`content = "none"`), and `hr_store_import()` copies it into a database. The
+last section gives the rules every newer file format follows, with test
+vectors.
+
+**Composing steps into chains**, `vignette("compose")`. Steps of your own and
+the built-in ones (`hr_step()`, `gr_step()`), chains run as one arm
+(`hr_chain()`), registering a step and checking a module, and deriving a chain
+by dropping or replacing a step. It also lists and sweeps settings by path
+(`hr_settings()`, `hr_set()`, `hr_sweep()`), defines skills (`hr_skill()`) and
+builds a draft, check and revise chain for code a model writes.
+
+**Measuring and comparing configurations**, `vignette("evaluate")`. Reference
+sets and their splits (`hr_reference()`, `gr_qa_reference()`,
+`hr_assign_splits()`), label sheets (`gr_label_sheet()`), arms and scorers,
+and a benchmark run under one spending limit (`hr_benchmark()`). Then the
+report and its intervals (`hr_report()`), errors the arms share, and planning
+the size of a comparison and testing non-inferiority (`hr_mdd()`,
+`hr_contrast()`). The rest covers checks that run a program
+(`hr_step_command()`) and how the code under test can forge them, baselines
+that use no model, drift (`hr_drift_check()`), calibrating signals and gate
+thresholds, and the statistics underneath.
+
+**Judges and human review**, `vignette("judges")`. A model judge
+(`hr_judge()`, `hr_judge_config()`), validating it against blind human labels
+(`hr_judge_validate()`), scoring a benchmark with it (`hr_scorer_judge()`)
+and correcting its accuracy with people's grades (`hr_judge_ppi()`). On the
+human side, it covers choosing the outputs people label (`hr_review_sample()`),
+rubrics (`hr_rubric()`), sharing and checking a validation record, and human
+scores read from a table, a CSV, a label sheet or Label Studio (`hr_scores()`,
+`gr_read_label_studio()`), with their consensus and agreement. It ends with
+blind review sheets (`gr_review_sheet()`) and with registering a claim and
+admitting a judge (`hr_judge_registration()`, `hr_judge_admit()`).
+
+**Comparing methods and settings**, `vignette("compare")`. Worked comparisons
+built from the evaluate and judges guides: readers on the same questions,
+segmenters and chunk sizes, one setting swept over its values, screening
+settings, and a judge against people's labels, each with its report, and a
+closing list of the limits those reports share.
+
+**Settings reference**, `vignette("settings")`. Every setting of every stage
+in one table (`gr_settings_table()`), with its default and where the default
+came from, and the extractors, cleaners, segmenters, readers, embedders and
+recipes. A setting with a walkthrough links to the guide section that tests
+it.
+
+## Documents
+
+**Getting text out of files**, `vignette("ingest")`. The files `gr_ingest()`
+reads: PDFs, Word files, web pages and scans with OCR; sections and headings;
+every cleaner (`gr_cleaners()`, `gr_clean()`); and surveying a folder with
+`gr_inventory()` before you spend anything.
+
+**Cutting documents into chunks**, `vignette("segment")`. The segmenters
+(`gr_segment()`, `gr_segmenters()`), chunk size, overlap, minimum size and
+context lines, segmenters that call a model, and comparing chunkings with
+`gr_chunk_stats()`, `gr_seg_pk()` and `gr_seg_recall()`.
+
+**Choosing how the model reads**, `vignette("readers")`. The reading
+strategies (`gr_read()`, `gr_readers()`) and the recipes built on them, what
+each costs, choosing and placing chunks, embeddings, citations and checking the
+evidence an answer quotes (`gr_verify_evidence()`), questions that assume
+something false, and the first checks to make when an answer surprises you.
+
+**Many documents and literature reviews**, `vignette("review")`. One question
+over many documents (`gr_read_many()`), and a review from a search export to an
+audit report: the protocol, screening (`gr_screen()`) with calibration and
+recall against a hand-screened sample, several reviewers, extraction
+(`gr_extract()`), claims, synthesis (`gr_synthesise()`) and the audit report
+(`gr_audit_report()`).
+
+**Extending harnessr**, `vignette("extending")`. Registering your own
+extractors, cleaners, segmenters, readers and embedders
+(`gr_register_reader()` and the others), declaring their calls and cost
+(`hr_cost()`), registering a module of any kind with `hr_register()`, and
+checking it against the contract (`gr_check_reader()`, `hr_check_module()`).
+
+## Upgrade
+
+**Upgrading from older versions**, `vignette("migrate")`. The old names from
+readgpt and v1, the names that replace them, and the behaviour that changed.

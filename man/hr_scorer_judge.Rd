@@ -72,8 +72,8 @@ sorted as \code{\link[=hr_scorer_exact]{hr_scorer_exact()}} sorts them, with no 
 
 The judge's requests are recorded in the scorer's own trace (\verb{$trace}),
 held to \code{governor}, and never in the runs' traces, so a benchmark's cost
-columns leave judging out. Accuracy estimated by a judge should be
-reported corrected against human labels, with \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}.
+columns leave judging out. Report judge-estimated accuracy corrected
+against human labels with \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}.
 }
 \section{Admission}{
 
@@ -98,9 +98,9 @@ the admission in \code{meta$admission} (\code{record_sha256} and \code{admitted}
 With \code{admission = NULL} the rows stay reportable, as before admission
 existed, and the first judge scorer built that way in a session warns
 with class \code{hr_judge_not_admitted}: the judge has no admission, so its
-accuracy is triage. Later scorers in the session do not warn again. This
-default is reviewed at the next minor release, which may make \code{NULL}
-mark the rows not reportable.
+accuracy is triage. Later scorers in the session do not warn again. The
+next minor release revisits this default and may make \code{NULL} mark the
+rows not reportable.
 }
 
 \section{Records from files}{

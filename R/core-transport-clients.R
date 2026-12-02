@@ -114,10 +114,10 @@ stop_if_no_credentials <- function(client) {
 
 #' Construct a model client
 #'
-#' The client is an object, not a global. Passing it explicitly is what lets a
-#' Shiny app serve two users with two different keys in one R process. The old
-#' code called `Sys.setenv(OPENAI_API_KEY = ...)`, which is process-wide, so the
-#' second user's key silently billed the first user's requests.
+#' Each client is a value you pass to [hr_call()], so a Shiny app can serve two
+#' users with two keys in one R process. `Sys.setenv(OPENAI_API_KEY = ...)`
+#' sets the key for the whole process, so one user's requests would be billed
+#' to the other user's key.
 #'
 #' @param model Default chat model id.
 #' @param api `"responses"` (default) or `"chat"`.
@@ -132,20 +132,20 @@ stop_if_no_credentials <- function(client) {
 #'   calls it covers.
 #' @param headers Named character vector of extra HTTP headers, for endpoints
 #'   that do not authenticate with a bearer token. Defaults to the `api_headers`
-#'   option. `NA` as a value suppresses a header rather than sending it, which
-#'   is how the automatic `Authorization` is dropped.
+#'   option. `NA` as a value suppresses a header, which is how you drop the
+#'   automatic `Authorization`.
 #' @section Endpoints behind a company gateway:
-#' `base_url` alone is enough when the gateway speaks the OpenAI shape and takes
-#' `Authorization: Bearer`. It is not enough anywhere else, and most corporate
-#' gateways are somewhere else: Azure OpenAI authenticates with `api-key`, API
-#' Management adds a subscription key, and many require a cost-centre or
-#' correlation id. `headers` covers those.
+#' `base_url` alone is enough when the gateway uses the OpenAI request shape and
+#' takes `Authorization: Bearer`. Most corporate gateways need more, and
+#' `headers` supplies it: Azure OpenAI authenticates with `api-key`, API
+#' Management adds a subscription key, and many gateways require a cost-centre
+#' or correlation id.
 #'
-#' Two rules make it predictable. A header you name replaces the automatic
+#' Two rules apply. A header you name replaces the automatic
 #' `Authorization` rather than joining it, matched without regard to case; and
-#' naming any header at all makes the API key optional, because nothing here can
-#' tell which of your headers is the credential. So a gateway with its own
-#' scheme needs no `OPENAI_API_KEY` set at all:
+#' naming any header at all makes the API key optional, because harnessr cannot
+#' tell which of your headers is the credential. A gateway with its own scheme
+#' therefore needs no `OPENAI_API_KEY`:
 #'
 #' ```r
 #' hr_client(
@@ -153,8 +153,8 @@ stop_if_no_credentials <- function(client) {
 #'   headers  = c("api-key" = Sys.getenv("GATEWAY_KEY"), Authorization = NA))
 #' ```
 #'
-#' Headers are credentials and routing metadata, not part of what answers, so
-#' they are excluded from the [hr_cache()] key for the same reason `api_key` is.
+#' Headers carry credentials and routing metadata, so harnessr leaves them out
+#' of the [hr_cache()] key, as it leaves out `api_key`.
 #' A rotating bearer or a per-request correlation id would otherwise make
 #' every cache lookup miss. If a header changes *which* model answers, give that
 #' client its own `base_url` or `model` so the cache can tell them apart.
@@ -167,16 +167,16 @@ stop_if_no_credentials <- function(client) {
 #'   for the defaults, [gr_result] for what a call returns
 #' @export
 #' @examples
-#' # A client is a value, not a global. Two of them, two keys, one R process.
-#' # That is what makes a Shiny app serving two users safe.
+#' # Two clients with two keys in one R process, as a Shiny app serving two
+#' # users needs.
 #' a <- hr_client(model = "gpt-4o",  api_key = "sk-user-a")
 #' b <- hr_client(model = "gpt-4.1", api_key = "sk-user-b", timeout = 30)
 #' vapply(list(a = a, b = b), function(cl) cl$model, character(1))
 #'
-#' # What that model can actually take.
+#' # The model's context window and output cap.
 #' unlist(hr_model_info(a$model)[c("context_window", "max_output")])
 #'
-#' # No key needed to develop against the pipeline.
+#' # A mock client needs no key.
 #' hr_call(hr_mock_client(function(m, p) "hi there"), "hello")$text
 #'
 #' \dontrun{

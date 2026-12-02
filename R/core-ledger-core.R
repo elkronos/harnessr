@@ -33,7 +33,7 @@
 #'   `actor` holds the five fields above. `config` is a snapshot of the
 #'   options in force when the trace was made ([hr_options()], with the values
 #'   of `api_headers` left out, since they can hold credentials) and the R
-#'   version, so a saved trace says what it ran under. [as_json()] writes
+#'   version, so a saved trace records the settings it ran under. [as_json()] writes
 #'   `started` in UTC, as ISO 8601 with a trailing `Z`. `utc_offset` is the
 #'   recording session's offset from UTC in seconds, which places a local
 #'   step's `at` (see [hr_trace_summary()]); [hr_trace_save()] writes it and
@@ -98,8 +98,8 @@
 #'     from an [hr_cache()] records what would have been sent, and one a replay
 #'     answered records what the recorded call sent.}
 #'   \item{`tokens`}{`input` and `output`, plus `reasoning` and
-#'     `cached_input` when the provider reported them (they are parts of
-#'     `output` and `input`, not additions), and `provenance`: `"reported"`
+#'     `cached_input` when the provider reported them (both are counted
+#'     inside `output` and `input`), and `provenance`: `"reported"`
 #'     when the provider gave the counts, `"counted"` when they were counted
 #'     here with the `"tiktoken"` tokenizer, `"estimated"` when they were
 #'     estimated with another one, and `NA` for a reply cached or recorded
@@ -339,7 +339,7 @@ usage_cost <- function(model, usage) {
 #' saved exactly in 15 digits: a price such as 1234 tokens at $2.50 plus 56 at
 #' $10 per million needs 17, and one such figure made as_json() write the whole
 #' trace twice (see needs_more_digits()). A replay adds up the saved figures,
-#' so it adds the very numbers the recorded run added.
+#' so it adds the same numbers the recorded run added.
 #' @noRd
 usd12 <- function(x) {
   if (length(x) != 1L || !is.finite(x) || x == 0) return(x)
@@ -503,7 +503,7 @@ trace_push_steps <- function(trace, new) {
 
 #' Mark the failures recorded from error `from` on as recovered.
 #'
-#' For a caller that has just recovered from them without losing any input, as
+#' For a caller that has recovered from them without losing any input, as
 #' hr_embed() does when its lexical fallback replaces a failed embeddings
 #' request. A document-level check (failed_note() in corpus.R) passes over a
 #' recovered failure: the document was read in full, on the fallback, and the
@@ -671,8 +671,8 @@ trace_stamp <- function(trace, from, source = NULL, recipe = NULL) {
 #' should accumulate; the counter must not, or screening's calls are charged
 #' against the write-up's per-stage ceiling and every section comes back blank.
 #'
-#' So a `trace` argument on a STAGE means "the parent to fold this stage's
-#' accounting into". The stage still runs on its own, exactly as each document
+#' A `trace` argument on a stage therefore means "the parent to fold this stage's
+#' accounting into". The stage still runs on its own, as each document
 #' inside gr_read_many() does, and `$trace` on the result is the stage's own.
 #' @noRd
 as_parent_trace <- function(trace, arg = "trace") {
@@ -703,18 +703,18 @@ as_parent_trace <- function(trace, arg = "trace") {
 #'
 #'   `cached` is how many of those calls were answered from an [hr_cache()] or a
 #'   [hr_replay_client()]. Their tokens are still counted in `tokens_in` and
-#'   `tokens_out`, because that is how large the prompts and replies were; they
-#'   were simply not paid for again. A run with `cached == calls` cost nothing,
-#'   so feeding its token counts to [hr_estimate_cost()] gives you what the run
-#'   *would* have cost, not what it did.
+#'   `tokens_out`, because that is how large the prompts and replies were; the
+#'   run did not pay for them again. A run with `cached == calls` cost nothing,
+#'   and [hr_estimate_cost()] on its token counts gives the cost of the same
+#'   run with no cache.
 #'
 #'   `errors` counts every failed request, including any the run recovered
 #'   from (see `errors` in [hr_trace()]).
 #'
 #'   `tokens_reasoning` and `tokens_cached_in` are the reasoning tokens and
 #'   cached input tokens the provider reported for the model calls, 0 where it
-#'   reported none. They are parts of `tokens_out` and `tokens_in`, not
-#'   additions to them. `usage_estimated` is the share of requests whose token
+#'   reported none. Both are counted inside `tokens_out` and `tokens_in`.
+#'   `usage_estimated` is the share of requests whose token
 #'   counts were estimated locally because the provider reported none (see
 #'   `tokens` under "Steps" in [hr_trace()]), from 0 to 1, or `NA` when no
 #'   request says. The share of input tokens the provider served from its

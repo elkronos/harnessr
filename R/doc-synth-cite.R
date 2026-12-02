@@ -80,15 +80,15 @@ bib_columns <- function(tab, bib = NULL) {
 
 #' Surnames from a free-text author list, or NULL when it cannot be done safely.
 #'
-#' Reads the shapes that actually turn up: "Smith, J., Okafor, A., & Lee, K."
+#' Reads the shapes that turn up: "Smith, J., Okafor, A., & Lee, K."
 #' and its relatives, "Smith JA, Okafor AB" (Vancouver, which is how PubMed
 #' exports), "John Smith and Aisha Okafor", any of those separated by
 #' semicolons, and a corporate author such as "World Health Organization", which
 #' is one name and is kept whole.
 #'
 #' Anything it cannot read confidently comes back NULL, never as a best guess:
-#' bib_key() then has no key and the whole run falls back to markers. The best
-#' guesses were the fault. "Smith JA, Okafor AB" gave the surnames "JA" and
+#' bib_key() then has no key and the whole run falls back to markers. Best
+#' guesses caused these errors: "Smith JA, Okafor AB" gave the surnames "JA" and
 #' "AB"; the ", &" before an APA list's last author left an empty slot that
 #' swallowed that author; "John Smith, Mary Jones" was read as surname-comma-
 #' initials because "Mary" is four letters. Each came out as a rendered
@@ -98,7 +98,7 @@ bib_columns <- function(tab, bib = NULL) {
 #' carries `attr(, "et_al") = TRUE` and bib_key() cites it as "Smith et al."
 #' however many names are left. Counting only the names given cited "Smith et
 #' al." as "(Smith, 2020)" and "Smith J, Okafor A, et al." as a two-author paper.
-#' So does a list cut off with an ellipsis, "Smith J, Okafor A, ...", at its
+#' A list cut off with an ellipsis is read the same way, "Smith J, Okafor A, ...", at its
 #' end or in its middle: the ellipsis has no letter in it, so it was dropped as
 #' an empty slot and the paper cited as Smith and Okafor's alone.
 #' @noRd
@@ -611,11 +611,11 @@ render_citations <- function(text, used, keys, style, leave = integer(0)) {
   text
 }
 
-#' The reference list, from the rows actually cited.
+#' The reference list, from the rows cited.
 #'
 #' Only cited rows. A reference list carrying studies the text never mentions
 #' claims a breadth the write-up does not have, and is the easiest kind of
-#' padding to produce by accident here, where every row is right there.
+#' padding to produce by accident here, where every row is at hand.
 #' @noRd
 reference_list <- function(used, keys, cited, cols, style) {
   if (!length(cols) || !length(cited)) return(NULL)

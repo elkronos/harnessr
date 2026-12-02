@@ -17,8 +17,8 @@ An \code{hr_bench}. A file changed after it was written raises
 \code{hr_store_missing}.
 }
 \description{
-Reads a benchmark \code{\link[=hr_store_put]{hr_store_put()}} wrote and rebuilds it as an \code{hr_bench}
-that \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_signals]{hr_signals()}}, \code{\link[=hr_effort_check]{hr_effort_check()}} and, with its
+\code{hr_store_bench()} reads a benchmark \code{\link[=hr_store_put]{hr_store_put()}} wrote and rebuilds
+it as an \code{hr_bench} that \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_signals]{hr_signals()}}, \code{\link[=hr_effort_check]{hr_effort_check()}} and, with its
 reference, \code{\link[=hr_drift_check]{hr_drift_check()}} use as they use the original. The rows, with
 the type of every column, and the attributes come back \code{\link[=identical]{identical()}} to
 what was put, as from \code{\link[=hr_bench_read]{hr_bench_read()}}. Each run's trace is read from the

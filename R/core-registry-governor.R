@@ -20,14 +20,14 @@
 #' embeddings request in the package, goes through the same check, so a limit
 #' holds whether or not the code that makes the call looks at it.
 #'
-#' A request is checked against its worst case: the most prompt tokens it can
+#' The governor checks a request against its worst case: the most prompt tokens it can
 #' be billed for at the model's input price, plus its output cap as sent (for a
 #' reasoning model the raised cap; see [hr_call()]) at the output price. The
 #' prompt is counted as the trace counts it, with the JSON schema and extra
 #' body fields the request carries, a few tokens for each message's framing,
-#' and `safety_margin` (see [hr_options()]) on top. One that would take the run
-#' past `max_cost_usd` is refused, so a run ends at or under the limit rather
-#' than one request over it. That bound rests on two things the governor
+#' and `safety_margin` (see [hr_options()]) on top. It refuses one that would
+#' take the run past `max_cost_usd`, so a run ends at or under the limit. That
+#' bound rests on two things the governor
 #' cannot see: that a provider stops a reply at its cap (a
 #' [hr_mock_client()] or [hr_backend_client()] handler that returns more is
 #' charged for what it returned), and that the provider counts the prompt
@@ -40,8 +40,8 @@
 #' A refused request is not sent and is not a call: it adds nothing to the
 #' trace's `calls`, steps or spend. It comes back from [hr_call()] as a
 #' failed [gr_result] with `refused = TRUE` and an error that names the limit,
-#' and a condition of class `hr_budget_refused` is signalled, which a caller
-#' can catch with `withCallingHandlers()` or `tryCatch()` to stop instead. The
+#' and `hr_call()` signals a condition of class `hr_budget_refused`, which a
+#' caller can catch with `withCallingHandlers()` or `tryCatch()` to stop instead. The
 #' trace records the refusal in `refusals`, sets `budget_stop` and names the
 #' limit in `stop_reason`: `"calls"`, `"cost"`, `"tokens"` (the token
 #' ceiling), `"output"` (the per-call ceiling), `"model"` (not an allowed
@@ -71,7 +71,7 @@
 #' sent to be embedded. A request is refused when what the run has used plus
 #' its own worst case (prompt as above, reply at its cap) would pass it.
 #'
-#' A governor is attached to a run with `hr_trace(governor = )`, and then
+#' You attach a governor to a run with `hr_trace(governor = )`; it then
 #' governs the requests recorded into that trace. A stage that keeps a trace
 #' of its own and folds it into the one it is given ([gr_read_many()],
 #' [gr_claims()], [gr_outline()] and [gr_synthesise()]) holds its requests to
@@ -105,7 +105,7 @@
 #' calls. A request marked as closing may spend the reserve, up to the limit
 #' itself.
 #'
-#' A request is marked closing by the code that sends it, with
+#' The code that sends a request marks it closing with
 #' `hr_call(closing = TRUE)`. The readers mark their final request: the
 #' `iterative` reader's final answer (`iterative.final`), the `map_reduce`
 #' reader's last merge (`reduce`), the answer request of the
@@ -119,7 +119,7 @@
 #' changes it or marks a request.
 #'
 #' Both reserves default to 0, which holds nothing back: requests, refusals
-#' and cache keys are then what they were before the reserve existed. A
+#' and cache keys are then the same as with no reserve. A
 #' reserve larger than its limit is refused with an error of class
 #' `hr_bad_reserve`. A reserve with no limit to hold back from (`max_calls`
 #' or `max_cost_usd` `NULL`) has no effect. The requests of a parallel batch

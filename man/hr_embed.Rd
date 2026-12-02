@@ -37,10 +37,10 @@ embedded, on word overlap, so nothing was left unread.}
 
 \item{fallback}{What to do when the embedding request fails. \strong{Defaults to
 \code{"lexical"}}: hashed bag-of-words vectors that measure word overlap, not
-meaning, so \code{semantic} segmentation and \code{retrieve} ranking become markedly
-less accurate. The fallback runs the embedder registered as \code{"lexical"};
-if you replaced it and your function fails, the built-in one runs. The substitution warns and is recorded, but the run
-continues. Use \code{"error"} to fail fast, or \code{"none"} to get an empty matrix.
+meaning, so \code{semantic} segmentation and \code{retrieve} ranking become less
+accurate. The fallback runs the embedder registered as \code{"lexical"};
+if you replaced it and your function fails, the built-in one runs. harnessr warns about the substitution and records it,
+and the run continues. Use \code{"error"} to fail fast, or \code{"none"} to get an empty matrix.
 An embedder fails when it raises, or returns the wrong number of rows,
 vectors with no dimensions, or missing or non-finite values. The built-in
 \code{"api"} embedder also fails on a reply that leaves a text without a usable
@@ -54,12 +54,12 @@ the HTTP status and the provider's message. A refused key (HTTP 401 or
 allowed to chat and not to embed; a missing key stops the run.}
 
 \item{embedder}{A registered embedder name (see \code{\link[=gr_embedders]{gr_embedders()}}), or a
-function of \verb{(texts, params)}. When it is \code{NULL} the first of these is
-used: \code{hr_options("embedder")} when it names one, then the embed function
+function of \verb{(texts, params)}. If it is \code{NULL}, \code{hr_embed()} uses the
+first of these: \code{hr_options("embedder")} when it names one, then the embed function
 supplied with the client (an \code{\link[=hr_mock_client]{hr_mock_client()}}'s \code{embed_handler}, or the
 \code{embed} given to \code{\link[=hr_backend_client]{hr_backend_client()}} or \code{\link[=hr_ellmer_client]{hr_ellmer_client()}}), then the
-built-in \code{"api"}. So an embedder named in \code{\link[=hr_options]{hr_options()}} wins over the
-client's own embed function.}
+built-in \code{"api"}. An embedder named in \code{\link[=hr_options]{hr_options()}} therefore wins over
+the client's own embed function.}
 }
 \value{
 A numeric matrix, one row per input, carrying an \code{"embedding_source"}

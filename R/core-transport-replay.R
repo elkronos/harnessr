@@ -28,16 +28,16 @@
 #' when the file is read back in another time zone (see [hr_trace_read()]).
 #' `effort_state`, written only when an [hr_effort_escalate()] policy sent a
 #' request on the trace, is the policy's state at the end of the run, from
-#' which [hr_effort_log()] lists the raises of a trace read back. The file is
-#' everything [hr_replay_client()] needs, so this is how a run leaves the
-#' session it happened in.
+#' which [hr_effort_log()] lists the raises of a trace read back. The file
+#' holds everything [hr_replay_client()] needs, so save a trace to take a run
+#' out of the session that recorded it.
 #'
-#' The JSON goes to a temporary file in the same directory, which is then
-#' renamed to `path`, as [hr_cache()] writes its entries. An error or an
+#' `hr_trace_save()` writes the JSON to a temporary file in the same directory
+#' and then renames it to `path`, as [hr_cache()] writes its entries. An error or an
 #' interrupt during the write leaves any file already at `path` as it was and
 #' never leaves half a file there, and the temporary file is removed. A file
 #' already at `path` keeps its permissions, so a file you restricted to your
-#' own user stays that way. When `path` is a symbolic link, the file it points
+#' own user stays that way. If `path` is a symbolic link, the file it points
 #' to gets the new content and the link stays.
 #'
 #' With `hr_options(mask_secrets = TRUE)` key-shaped strings in the file
@@ -162,10 +162,9 @@ link_target <- function(path) {
 #' back (same answers, same evidence, same merge decisions) with no API key,
 #' no network and no spend.
 #'
-#' This is what makes a published result checkable. Ship the trace next to the
-#' paper and a reader can reproduce the run rather than take it on trust. It is
-#' also the cheapest possible bug report: a trace file is a re-runnable
-#' recording of exactly what went wrong.
+#' Publish the trace with a paper and readers can reproduce the run
+#' themselves. A trace file also makes a bug report someone else can re-run:
+#' it records each request and reply of the run that went wrong.
 #'
 #' @param source A `gr_trace`; a path to a file written by [hr_trace_save()];
 #'   the JSON text [as_json()] writes for a trace or for an answer (whose trace
@@ -180,9 +179,9 @@ link_target <- function(path) {
 #'   again and counts it in `$stats()$repeats`, which is what every replay did
 #'   before this argument existed.
 #' @param strict If `TRUE` (default), a prompt with no recorded response raises
-#'   a `gr_replay_miss` error. That is usually what you want: a miss means the
-#'   replay has diverged from the recording, and continuing would produce a
-#'   result that looks like the original but is not. With `FALSE` a miss returns
+#'   a `gr_replay_miss` error. A miss means the replay has diverged from the
+#'   recording, and continuing would produce a result that looks like the
+#'   original and differs from it. With `FALSE` a miss returns
 #'   a failed [gr_result] instead, so a partially recorded trace still runs.
 #' @return An object of class `gr_replay_client`, usable anywhere a
 #'   [hr_client()] is. It also carries `$stats()` and `$missed()`. A run read
@@ -198,16 +197,15 @@ link_target <- function(path) {
 #' the session default was filled in (none for a model that takes none), the
 #' output cap it asked for, and its JSON schema. These make up the key
 #' `harnessr-replay-v2`, which each step of a trace records as `replay_key`.
-#' So a replay under another effort, temperature, cap or schema misses rather
-#' than passing for the recording. A replay under the same effort
+#' A replay under another effort, temperature, cap or schema therefore misses
+#' instead of passing for the recording. A replay under the same effort
 #' matches even where this session's registry does not list a model as a
 #' reasoning model and the recording session's did (a gateway model
 #' registered with [hr_register_model()] there and not here), and a call
 #' through an ellmer chat, which sends no effort, is matched on the one it
-#' asked for. The model id can differ from the
-#' model the trace records as
-#' answering: an [hr_ellmer_client()] answers with its chat's model whatever the
-#' recipe asked for, and its runs replay all the same.
+#' asked for. The model id can differ from the model the trace records as
+#' answering. An [hr_ellmer_client()] answers with its chat's model whatever
+#' the recipe asked for, and its runs still replay.
 #'
 #' A step recorded before `replay_key` existed (readgpt 0.6.0, and harnessr
 #' before this key) is matched on the old key, `readgpt-replay-v1`: the
@@ -217,7 +215,7 @@ link_target <- function(path) {
 #' cannot then show that the temperature, cap and schema were the recorded
 #' ones. `$stats()$legacy_hits` counts these replies.
 #'
-#' The replay client's own model, which a read that names none asks for, is
+#' A read that names no model asks for the replay client's own model, which is
 #' the model the recorded reads asked for. One trace can hold reads through
 #' clients built for different models, and a recording made by readgpt 0.5.0
 #' asked for `hr_options("model")` on a read and for the client's model
@@ -228,9 +226,9 @@ link_target <- function(path) {
 #' misses.
 #'
 #' @section Repeated calls and draws:
-#' When a run issued the same request more than once (which happens at a
-#' temperature above zero, and in readers that revisit a chunk), the recorded
-#' responses are returned in the order they were produced. A call with a
+#' A run can send the same request more than once, at a temperature above zero
+#' or in a reader that revisits a chunk. The replay returns those recorded
+#' responses in the order the run received them. A call with a
 #' `draw_index` above 0 (see [hr_call()]) is answered with the reply recorded
 #' for that draw; in a recording that holds no draw indexes, draw k is the
 #' k-th reply recorded for the request. In a recording of [hr_benchmark()]
@@ -249,9 +247,9 @@ link_target <- function(path) {
 #' nothing, and so the `"needle"` recipe) therefore replays only when the
 #' recording used a **deterministic** embedder and the replay uses the
 #' **same** one: the vectors are then computed again, exactly. Both
-#' conditions, because replaying an API-embedded run with a deterministic
-#' local embedder would compute vectors the original never saw while looking
-#' exact. Anything else, including a run recorded with the default `"api"`
+#' conditions matter: replaying an API-embedded run with a deterministic local
+#' embedder would compute vectors the original never saw, and the result would
+#' still look exact. Anything else, including a run recorded with the default `"api"`
 #' embedder (or an [hr_mock_client()]'s embed handler), warns with class
 #' `gr_replay_no_embeddings` and falls back to hashed lexical vectors. Those
 #' place semantic cuts and rank chunks differently, so such a replay usually
@@ -265,7 +263,7 @@ link_target <- function(path) {
 #' A saved trace says whether a limit cut the run short (`budget_stop`,
 #' `stop_reason`), and a replay of such a run stops where it stopped when it
 #' runs under the limits it was recorded with. Replayed calls count against
-#' `max_calls` as they did when recorded. When the spending limit stopped the
+#' `max_calls` as they did when recorded. If the spending limit stopped the
 #' recorded run, each replayed call also counts what it cost when recorded
 #' against `max_cost_usd` (in the trace's `replayed_usd`; nothing is spent);
 #' for any other run it counts nothing, so a replay of an expensive run is not
@@ -277,13 +275,13 @@ link_target <- function(path) {
 #' @section The recipe "auto" chose:
 #' A recording of [answer_document()] with `recipe = "auto"` holds the recipe
 #' the choice picked for each document and question, and a replay of the same
-#' document and question repeats that choice rather than making it again. What
-#' the choice rests on (the token count, the registered models, the client's
-#' model) can differ between the session that recorded a run and the one
-#' replaying it, and a different choice would send prompts the recording does
+#' document and question repeats that choice rather than making it again. The
+#' inputs to the choice (the token count, the registered models, the client's
+#' model) can differ between the recording session and the replaying one,
+#' and a different choice would send prompts the recording does
 #' not have.
 #'
-#' @section What does not replay:
+#' @section Schemas in a recording:
 #' Traces do not store the JSON schema a call requested, only a hash of it in
 #' the step's key. In a recording made before `replay_key` existed, two calls
 #' that differ only by schema, temperature or output cap share a reply.
@@ -714,7 +712,7 @@ replay_most_frequent <- function(models) {
 #' The transcript holds each embeddings request but not the vectors it
 #' returned. `hr_embed()` does write a local note saying which embedder it
 #' used, and that is enough. A replay can reproduce a run's ranking only when
-#' it uses the SAME embedder and that embedder is deterministic. Without this the check was
+#' it uses the same embedder and that embedder is deterministic. Without this the check was
 #' "is the current embedder deterministic", which is not the same question: a
 #' run recorded through an API and replayed with a deterministic local embedder
 #' would have claimed to be exact while ranking chunks by different vectors.

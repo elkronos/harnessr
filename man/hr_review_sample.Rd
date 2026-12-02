@@ -22,7 +22,7 @@ hr_review_sample(
 \arguments{
 \item{x}{An \code{\link[=hr_benchmark]{hr_benchmark()}} result.}
 
-\item{n}{How many units to draw: a whole number from 1 to the number of
+\item{n}{The number of units to draw: a whole number from 1 to the number of
 units in the population.}
 
 \item{strata}{\code{NULL} for one stratum, the names of one or more columns of
@@ -82,9 +82,9 @@ items a signal routed to a person (\code{on_fail = "route_person"} in
 \code{\link[=hr_signal_policy]{hr_signal_policy()}}). Every row has \code{inclusion_prob = NA}, and the sample
 carries \code{reportable = FALSE}. \code{\link[=hr_ht_estimate]{hr_ht_estimate()}} and \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}
 refuse an \code{NA} probability, so a triage sample cannot become an estimate
-through them. Nothing stops you from passing \code{NULL} or a constant of your
-own as the probabilities of those functions instead; the figure is then
-yours to defend.
+through them. You can still pass \code{NULL} or a constant of your own as the
+probabilities of those functions; the package then cannot check the
+figure.
 
 A unit is one run (\code{unit = "run"}, one row of the benchmark) or one item
 (\code{unit = "item"}): a drawn item brings every arm and run on it, and each
@@ -144,9 +144,9 @@ the strata's probabilities differ enough to bias the plain rates of
 \code{\link[=hr_judge_validate]{hr_judge_validate()}},
 naming rounding as the cause under proportional allocation.
 It ends with the admission route the design supports for a claim that a
-judge stands in for people. Admission is that claim checked against
-people, which \code{\link[=hr_judge_admit]{hr_judge_admit()}} makes from a validation record; the
-print says which evidence the sample can hold. The ceiling route compares the judge's agreement with
+judge stands in for people. \code{\link[=hr_judge_admit]{hr_judge_admit()}} checks that claim against
+a validation record; the print says which route the sample's design
+supports. The ceiling route compares the judge's agreement with
 people (Cohen's kappa) with the kappa between one fixed pair of people on
 the double-labelled units, and needs at least 30 of them; under 50 the
 kappa interval is about plus or minus 0.2. The alternative annotator

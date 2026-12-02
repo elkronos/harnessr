@@ -54,8 +54,8 @@
 #' `tokens_cached` (integer), `usd` (double), `usd_provenance`, `seconds`
 #' (double), `ledger_id`, `self_judged`, `reportable`, `priced` and `certain`
 #' (logical) and `as_of` (character). The settings columns (`param.*`) stay
-#' with each benchmark; read it with [hr_store_bench()]. These are rows, not
-#' accuracy: to estimate accuracy, rebuild one benchmark and pass it to
+#' with each benchmark; read it with [hr_store_bench()]. To estimate
+#' accuracy from these rows, rebuild one benchmark and pass it to
 #' [hr_report()].
 #'
 #' @section hr_store_objects() columns:
@@ -254,8 +254,8 @@ hr_store_objects <- function(store, kind = NULL) {
 
 #' Rebuild a stored benchmark
 #'
-#' Reads a benchmark [hr_store_put()] wrote and rebuilds it as an `hr_bench`
-#' that [hr_report()], [hr_signals()], [hr_effort_check()] and, with its
+#' `hr_store_bench()` reads a benchmark [hr_store_put()] wrote and rebuilds
+#' it as an `hr_bench` that [hr_report()], [hr_signals()], [hr_effort_check()] and, with its
 #' reference, [hr_drift_check()] use as they use the original. The rows, with
 #' the type of every column, and the attributes come back [identical()] to
 #' what was put, as from [hr_bench_read()]. Each run's trace is read from the

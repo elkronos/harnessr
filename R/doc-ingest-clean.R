@@ -37,16 +37,16 @@
 #'   what [gr_clean()] was given, and `.blocks`, the whole document's blocks.
 #' @param stage `"early"` (structure-preserving, e.g. boilerplate removal) or
 #'   `"late"` (destructive normalisation, e.g. digit stripping). Early steps
-#'   always run before late steps regardless of the order the user lists them.
+#'   always run before late steps, whatever order you list them in.
 #' @param description One-line description.
 #' @param default_on Whether the step is enabled by the standard preset.
 #' @param scope `"block"` (default) applies the step to each text block
 #'   independently. `"document"` applies it once to all blocks joined together,
-#'   which is required for anything that reasons about position or repetition
-#'   across the whole document (dropping a trailing bibliography, or detecting
-#'   a running head by how often a line recurs). A document-scoped step that was
-#'   applied per block would simply never fire. Its result is matched back to
-#'   the blocks line by line, so such a step should remove whole lines, or cut
+#'   which a step needs when it works from position or repetition across the
+#'   whole document (dropping a trailing bibliography, or detecting a running
+#'   head by how often a line recurs). Applied per block, a document-scoped
+#'   step would never fire. harnessr matches its result back to the blocks
+#'   line by line, so such a step should remove whole lines, or cut
 #'   the text short (at the start of a line or inside one), and leave the
 #'   lines it keeps as they were: each block then keeps whichever of its lines
 #'   survived. A step that rewrites text inside lines is matched line for line
@@ -77,7 +77,7 @@ gr_register_cleaner <- function(name, fn, stage = c("early", "late"), descriptio
 #' `default_on` marks the steps the `"standard"` preset runs. Steps are always
 #' applied `"early"` stage first, whatever order you list them in.
 #'
-#' Two steps can only judge by what the document shows them. `hyphenation`
+#' Two steps work only from what the document itself contains. `hyphenation`
 #' cannot tell a word split at a line end from a compound broken at its own
 #' hyphen ("placebo-" / "controlled"); it keeps the hyphen when the document
 #' writes the compound whole somewhere, and otherwise joins the two halves.
@@ -119,18 +119,16 @@ gr_cleaners <- function() {
 
 #' Run the cleaning pipeline over a character vector
 #'
-#' Exposed separately from [gr_ingest()] so you can see exactly what a cleaning
-#' configuration does to your own text before committing a run to it. Cleaning
-#' is destructive and irreversible from the model's point of view: whatever is
-#' removed here, no reading strategy can recover.
+#' Call it apart from [gr_ingest()] to see what a cleaning configuration does
+#' to your own text before you commit a run to it. No reading strategy can
+#' recover text that cleaning removed.
 #'
 #' @param text Character vector of block texts.
-#' @param steps Character vector of cleaner **names** (see [gr_cleaners()]), or
+#' @param steps Character vector of cleaner names (see [gr_cleaners()]), or
 #'   `NULL` for the `default_on` set. Unlike [gr_ingest_spec()]'s `clean`
-#'   argument this does **not** accept preset names. Steps are reordered so every
-#'   `"early"` cleaner runs before every `"late"` one, regardless of the order
-#'   given. This is what stops digit removal from running before the page and
-#'   figure filters that need digits to match.
+#'   argument this does not accept preset names. `gr_clean()` reorders the
+#'   steps so every `"early"` cleaner runs before every `"late"` one. The reordering keeps digit removal from running before the page
+#'   and figure filters that need digits to match.
 #' @param opts Named list passed to every step. Each step also finds in it
 #'   `.blocks`, all the blocks as they stand before that step, for a step that
 #'   decides by what the rest of the document says (as `hyphenation` and
@@ -149,8 +147,8 @@ gr_cleaners <- function() {
 #'   [gr_ingest_spec()] to use a configuration in a real run
 #' @family ingest functions
 #' @examples
-#' # Listed late-then-early, but page_numbers still runs FIRST; otherwise
-#' # remove_numbers eats the "1" and "Page" survives as body text.
+#' # Listed late-then-early, but page_numbers still runs first; otherwise
+#' # remove_numbers would remove the "1" and leave "Page" as body text.
 #' out <- gr_clean(c("Page 1", "Revenue rose to 45.2 million in 2024."),
 #'                 steps = c("remove_numbers", "page_numbers"))
 #' out[]

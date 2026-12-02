@@ -32,7 +32,7 @@
 #' same revision could be shorter under one setting and not under another. A
 #' token count also moves when nothing a reader reads does: "[study 1] [study
 #' 2] [study 3]" written as "[studies 1-3]" is fewer tokens and the same
-#' sentence. And the reason is read by a person, who counts length in words.
+#' sentence. The reason is also read by a person, who counts length in words.
 #'
 #' Headings and citation markers are left out, as guard_reads() leaves them
 #' out, and so are list markers: deleting a heading, writing three markers as
@@ -64,8 +64,8 @@ prose_words <- function(text, word = "study") {
 #' draft repeats itself, which nothing here knows. A tight draft written
 #' section by section from its claims may have nothing to lose but filler, and
 #' "It is important to note that" is six words of an 800-word review, under
-#' 1%: any floor above that refuses the cut the prompt asked for. Nor would a
-#' floor buy what it seems to. A polish shortens too, by half in the count at
+#' 1%: any floor above that refuses the cut the prompt asked for. A floor
+#' would not tell a cut from a polish either. A polish shortens too, by half in the count at
 #' the top of this file, so no share of words tells a cut from a polish; what
 #' the length can show is a cut that removed nothing, and that is what is
 #' refused.

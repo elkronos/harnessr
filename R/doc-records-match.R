@@ -5,8 +5,8 @@
 #' Four routes, in order of how much they prove: the path the export itself
 #' recorded, a filename containing the DOI's suffix, a filename whose letters
 #' match the title's, and a filename naming the first author and the year.
-#' Nothing fuzzier: a wrong match attributes one paper's findings to another,
-#' which is worse than reporting the report as not retrieved.
+#' No fuzzier route is tried: a wrong match attributes one paper's findings to
+#' another, and a report marked not retrieved does no such harm.
 #' @noRd
 match_files <- function(recs, files) {
   n <- nrow(recs)

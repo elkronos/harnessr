@@ -68,7 +68,7 @@
 #'
 #' The file is one JSON object in canonical form (keys sorted, no spaces
 #' outside strings) with a final newline, in the envelope
-#' `vignette("runs")` describes under "Files harnessr writes": `format`,
+#' `vignette("sharing")` describes under "Files harnessr writes": `format`,
 #' `hr_schema_version` (1) and `harnessr` (the version that wrote it). It is
 #' written under a temporary name and then renamed, so a reader never sees
 #' half a file. Beside the envelope it holds the record's fields:
@@ -99,9 +99,9 @@
 #'
 #' A SHA-256 shows that a file was not changed after it was written. It does
 #' not show who wrote it, that a judge gave those verdicts or that people
-#' made the labels. So [hr_scorer_judge()] refuses a record read from a file
+#' made the labels. For that reason [hr_scorer_judge()] refuses a record read from a file
 #' unless you pass `trust = TRUE` or run the judge again with
-#' [hr_judge_revalidate()]. `vignette("evaluate")`, section "Sharing a
+#' [hr_judge_revalidate()]. `vignette("judges")`, section "Sharing a
 #' validation record", sets out the routes.
 #'
 #' The reader parses the JSON as plain data and nothing else: it runs no
@@ -112,7 +112,7 @@
 #' @param x For `hr_judge_validation_save()` and `as_json()`, an
 #'   `hr_judge_validation`. For `hr_judge_validation_read()`, a path to a
 #'   validation file, or its JSON as one string.
-#' @param path Where to write the file.
+#' @param path The file to write.
 #' @param pretty For `as_json()`, `TRUE` to indent the text; `FALSE` gives
 #'   the canonical text the file holds, without its final newline.
 #' @param ... Ignored.
@@ -127,7 +127,7 @@
 #' - a file over 5 MB, an R serialisation, a URL, text that is not UTF-8
 #'   JSON, another format's file, an `hr_schema_version` newer than 1, or a
 #'   field outside `extra` that the format does not define, with the classes
-#'   `vignette("runs")` lists under "Files harnessr writes";
+#'   `vignette("sharing")` lists under "Files harnessr writes";
 #' - a missing field, or a field of the wrong type, with `hr_file_invalid`;
 #' - a stored `record_sha256` that differs from the one computed again, with
 #'   `hr_judge_validation_hash_mismatch` (and `hr_file_corrupt`).
@@ -514,7 +514,7 @@ validation_from_file <- function(obj) {
 #' @param labels The label table, a data frame with the columns
 #'   [hr_judge_validate()] reads (`judge`, `human` and optionally
 #'   `consistent`, `outcome` and `config_hash`), in the record's row order.
-#' @param tolerance How far each end of the kappa interval may move, since a
+#' @param tolerance The distance each end of the kappa interval may move, since a
 #'   bootstrap can differ between R versions. 0.01 by default.
 #' @param x An `hr_judge_validation_check`.
 #' @param ... Ignored.
@@ -656,8 +656,8 @@ print.hr_judge_validation_check <- function(x, ...) {
 #' The judge must be the same: `judge_config` must have the hash the record
 #' names in `config_hash`, so the same model, rubric, schema, orders and
 #' positive grade. Another configuration is refused with an error of class
-#' `hr_judge_config_mismatch` before any request is sent. So are settings
-#' [hr_judge_validate()] would refuse (`B`, `seed`, `conf`, the minimums),
+#' `hr_judge_config_mismatch` before any request is sent. The function also
+#' refuses settings [hr_judge_validate()] would refuse (`B`, `seed`, `conf`, the minimums),
 #' with `gr_bad_setting`, and a `human` with fewer labels of a class than the
 #' record's minimum, with `hr_judge_too_few_labels`.
 #'

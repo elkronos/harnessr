@@ -84,7 +84,7 @@ corpus_store_path <- function(store, key) file.path(store, paste0(key, ".rds"))
 #' environment whose active bindings run code the moment a field is read, or
 #' anything at all carrying a class attribute, which is all `inherits()` and
 #' `is.data.frame()` look at. Checking the shape and then using the object
-#' therefore ran whatever the file's author chose, in this session. So nothing
+#' therefore ran whatever the file's author chose, in this session. Nothing
 #' in an entry is read until all of it is known to be plain data, and the row
 #' and the answer are rebuilt from it, not used as they came. Anything else is
 #' a miss and the document is read again, which is always safe.

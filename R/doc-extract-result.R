@@ -25,13 +25,13 @@
 #' per field, with a separate long table saying where every value came from.
 #'
 #' @param sources As [gr_read_many()]: file paths, a directory, or raw text,
-#'   and additionally a [gr_screen()] result. Passing the screening object
-#'   rather than `screened$included` is what carries the search forward, so
+#'   and additionally a [gr_screen()] result. Pass the screening object, not
+#'   `screened$included`: only the object carries the search forward, so
 #'   [gr_audit_report()] can show it and the bibliographic fields the export
 #'   supplied are joined to the table.
 #' @param fields A [gr_fields()] schema, or a [gr_protocol()]. A protocol
 #'   carries its own schema, question and recipe, so passing one is the same as
-#'   passing its three parts and it is the shorter way to say it.
+#'   passing its three parts.
 #' @param goal One sentence of context for the extraction, such as "screening trials
 #'   for a review of statins in primary prevention". It sharpens judgement calls
 #'   about what counts as the primary outcome; it does not decide what is
@@ -40,8 +40,8 @@
 #'   `extract`, whatever the recipe says, and a `reader =` override in `...`
 #'   is an error.
 #' @param client,store,on_error,max_total_usd,recursive As [gr_read_many()].
-#'   `store` is worth setting for anything longer than a coffee break: an
-#'   interrupted extraction resumes instead of restarting.
+#'   Set `store` for a long run: an interrupted extraction resumes instead of
+#'   restarting.
 #' @param max_total_calls,trace As [gr_read_many()].
 #' @param resolve What to do when two parts of one document give different values
 #'   for the same field. `"first"` (default) takes the earlier one and records
@@ -62,12 +62,12 @@
 #' @param require_quote Discard any value that is not verified: one with no
 #'   quote, a quote that is not verbatim in the chunk it cited, or a quote that
 #'   does not state the value (see "Verifying it" below). Off by default: an
-#'   extracted value is never thrown away without being asked for, and
-#'   `n_unverified` makes the same problem visible without destroying anything.
+#'   extracted value is never thrown away unless you ask, and `n_unverified`
+#'   counts the unverified values instead.
 #'   Turn it on for a protocol that says no quote, no datum.
 #' @param keep_answers Keep the underlying [gr_answer] objects in `$answers`.
-#'   They hold every chunk's source text, so for a large corpus this is what
-#'   runs you out of memory; the tables do not need them.
+#'   They hold every chunk's source text, so for a large corpus they can
+#'   exhaust memory; the tables do not need them.
 #' @param agreement_columns Add two columns per field to `table`, after the
 #'   field columns: `<field>_agreement`, how many of the chunks that reported
 #'   the field give its most common value, of all that reported it (`"2/3"`),
@@ -75,9 +75,9 @@
 #'   `FALSE` by default, which leaves the table as it was; it changes no
 #'   request. A field no chunk reported has agreement `NA` and conflict
 #'   `FALSE`. Untested.
-#' @param ... Recipe overrides, as in [gr_read_many()]. `max_tokens =` is the
-#'   one that matters here, because it decides how many chunks each document is
-#'   cut into and therefore how many calls it costs.
+#' @param ... Recipe overrides, as in [gr_read_many()]. `max_tokens =` sets
+#'   how many chunks each document is cut into, and so how many calls it
+#'   costs.
 #'
 #' @return An object of class `gr_extraction`:
 #'   \describe{
@@ -109,9 +109,9 @@
 #' @section NA means two different things:
 #' A cell is `NA` either because the document was looked at and does not report
 #' that field, or because the document was never successfully read. The `status`
-#' column tells them apart, and it matters: "not reported" is a finding you can
-#' publish, and "failed" is a job you have to redo. Filtering an extraction table
-#' without checking `status` silently turns the second into the first.
+#' column tells them apart: "not reported" is a finding you can publish, and
+#' "failed" is a job you have to redo. Filter an extraction table without
+#' checking `status` and a failed read passes for "not reported".
 #'
 #' A document where some of the extraction requests failed is `"incomplete"`,
 #' with the count in `error`: the values it has are real, but an `NA` there may
@@ -123,16 +123,16 @@
 #' `"ok"`: every excerpt was read. `error` names such a failure unless the
 #' pipeline recorded it as recovered.
 #'
-#' @section What it costs:
+#' @section Cost:
 #' One call per chunk per document: every chunk is read, because a schema field
 #' can be answered by a sentence anywhere in the paper and a retrieval step that
-#' looked at the top eight chunks would miss it silently. Reconciliation is free
+#' looked at the top eight chunks could miss it. Reconciliation is free
 #' unless a document contradicts itself. Cut the cost by segmenting more coarsely
 #' (`max_tokens =`), not by looking at fewer chunks.
 #'
 #' @section Verifying it:
-#' Every filled cell is asked for the sentence it came from, and that sentence is
-#' checked against the text of the chunk it was attributed to (the document's
+#' `gr_extract()` asks the model for the sentence behind every filled cell and
+#' checks that sentence against the text of the chunk it was attributed to (the document's
 #' own text, never a header or rewrite a model added to the chunk). It must
 #' also carry the value: a number must be one of the numbers the sentence
 #' states, the sentence must not start or end inside a word, and a one-word
@@ -146,28 +146,28 @@
 #' something: "no deaths" and "none" state zero, "no difference" does not,
 #' and "the first visit" states no 1. A quotation in Spanish, Portuguese,
 #' French, Italian, German or Dutch is read with that language's number words
-#' instead ("veinticuatro", "vierundzwanzig", "1,2 millions"). The one
-#' exception to all of this: a quotation in a script whose number words are
-#' not read (Cyrillic, Greek, Arabic and the like) that states no number
+#' instead ("veinticuatro", "vierundzwanzig", "1,2 millions"). A quotation
+#' in a script whose number words are not read (Cyrillic, Greek, Arabic and the like) that states no number
 #' that can be read is only checked for being in the chunk. A quotation made
 #' of several passages (separate lines, bullets, "[...]") is checked passage
 #' by passage, and what an elision leaves out, or what lies between two
 #' passages that follow each other within one sentence, may not be a
-#' negation. Nothing is ever discarded for failing: a paraphrase stays in
+#' negation. Unless `require_quote = TRUE`, a value that fails stays: a
+#' paraphrase stays in
 #' `$evidence` with `verified = FALSE` and the fraction of it that did match in
 #' `match`, and a real sentence that does not carry the value shows
-#' `verified = FALSE` with `match = 1`. When several
+#' `verified = FALSE` with `match = 1`. If several
 #' parts of a document give the same value, it is cited with the best quote
 #' any of them gave. A string field that comes back "None" or "N/A" is kept
 #' only when its quote verifies and says so itself ("Conflicts of interest:
 #' None."); otherwise it is the model reporting nothing, and so is not a
 #' value, and a real value from another part of the document replaces it.
 #'
-#' What the check establishes is that the sentence states the number, not that
-#' the number counts what the field describes: "The dose was 240 mg daily."
+#' The check establishes that the sentence states the number. It does not
+#' establish that the number counts what the field describes: "The dose was 240 mg daily."
 #' verifies `n = 240` as readily as "240 patients were randomised." does, and
 #' so does a quotation that joins such a sentence to another with "[...]".
-#' Where that matters, read the `quote` as well as `verified`.
+#' If that matters, read the `quote` as well as `verified`.
 #'
 #' `n_unverified` counts the cells in that row whose value could not be tied to a
 #' verbatim span, either because no quote was given, or because the quote is
@@ -175,15 +175,15 @@
 #' empty because the value given for it could not be read as the field's type
 #' ("120 (60 per arm)" or "3 million" for an integer, "unclear" for a boolean;
 #' see [gr_field()]): the document may well report it, so it is not listed as
-#' not reported. That column is the one to look at before believing a table:
+#' not reported. Check that column before you rely on a table:
 #' `n_unverified` of zero means every value in the row can be pointed at in the
-#' document. A row where it is not zero is not wrong, but it is unaudited, and
+#' document. A row where it is above zero may still be right; it is unaudited, and
 #' the answer is marked `partial` to say so. `require_quote = TRUE` turns the
 #' count into a policy and drops those values instead.
 #'
 #' See [gr_verify_evidence()] for the same check on a single answer.
 #'
-#' @section What to cite:
+#' @section Citing a value:
 #' In descending order of how long it stays true: the `quote`, which is verbatim
 #' text and findable in the document whatever anyone changes; `page` and
 #' `section`, which come from the document itself and are resolved per span, not
@@ -195,12 +195,12 @@
 #' chunk 7 a different piece of text. It is a pointer inside one run, useful
 #' for going back to `$answers`, and not a reference to publish.
 #'
-#' There is deliberately no attempt to guess a document's title or authors from
-#' its filename or its first few lines. A heuristic like that fails silently on
-#' preprints, reports and anything scanned, and a citation that is wrong without
-#' saying so is worse than none. Ask for them the same way as everything else:
+#' `gr_extract()` does not guess a document's title or authors from its
+#' filename or first lines. Such a guess fails without warning on preprints,
+#' reports and scanned documents. Ask for them the same way as everything else:
 #' `gr_fields(title = , authors = , year = , doi = )`. Each comes back with
-#' the sentence it was taken from and a check that the sentence is really there.
+#' the sentence it was taken from and a check that the sentence is in the
+#' document.
 #'
 #' @seealso [gr_fields()], [gr_protocol()], [gr_read_many()],
 #'   [gr_verify_evidence()], [hr_trace_cost()]

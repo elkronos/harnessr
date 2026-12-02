@@ -86,9 +86,9 @@
 #' entry keeps every value you leave out. That is how you price a built-in
 #' model without restating its limits.
 #'
-#' The entry's `as_of`, shown by [hr_models()], is the current month. When you
-#' change an entry that has prices without giving new ones, it keeps the
-#' month of those prices. When you give only some of its prices, such as
+#' The entry's `as_of`, shown by [hr_models()], is the current month. An entry
+#' you change without giving new prices keeps the month of its old ones. If
+#' you give only some of its prices, such as
 #' `cached_input_usd` alone, the prices you leave out are as old as before, so
 #' the entry keeps their month too. An alias such as `"chatgpt-4o-latest"`
 #' takes its entry from its target: set the prices on the target. Once prices are older than
@@ -104,8 +104,8 @@
 #'   estimates and the `max_cost_usd` limit. Give both or neither for a chat
 #'   model: one without the other is an error, since a cost with half its
 #'   price missing cannot be estimated. An embedding model needs only
-#'   `input_usd`. When you change an existing entry, a price you leave out
-#'   keeps its current value.
+#'   `input_usd`. A price you leave out keeps its current value if you change
+#'   an existing entry.
 #' @param reasoning Whether this is a reasoning model (affects prompt shape).
 #' @param supports_temperature Whether the API accepts `temperature`.
 #' @param kind `"chat"` or `"embedding"`.
@@ -161,7 +161,7 @@ hr_register_model <- function(id, context_window, max_output,
 #' Resolution order: user-registered exact id, built-in exact id, alias, family
 #' regex, then a conservative default. The returned list always carries
 #' `certain`, which is `FALSE` when the answer came from a regex or the default.
-#' Treat that as "verify before trusting for cost control".
+#' Verify such an entry before you rely on it for cost control.
 #'
 #' An alias (`"chatgpt-4o-latest"`, say) takes the entry of the model it names,
 #' a registered override of that model included, and reports the alias as its
@@ -175,8 +175,7 @@ hr_register_model <- function(id, context_window, max_output,
 #'   [hr_estimate_cost()]), `reasoning`, `supports_temperature`, `kind`,
 #'   `dimensions`, `as_of`, `certain`, and
 #'   `source` (`"registered"`, `"builtin"`, `"alias"`, `"pattern:..."` or
-#'   `"default"`). `certain` is `FALSE` when the answer came from a family regex
-#'   or the fallback; verify before relying on it for cost control.
+#'   `"default"`).
 #' @seealso [hr_register_model()], [hr_models()], [hr_budget()]
 #' @family cost and token functions
 #' @export
@@ -252,8 +251,8 @@ hr_model_info <- function(model = NULL) {
 #'
 #' @param model Model id.
 #' @return A list with exactly two elements: `context_window` and
-#'   `output_tokens`. (Note the second name differs from [hr_model_info()]'s
-#'   `max_output`.)
+#'   `output_tokens`. The second name differs from [hr_model_info()]'s
+#'   `max_output`.
 #' @seealso [hr_model_info()], [hr_budget()]
 #' @family cost and token functions
 #' @export
@@ -270,7 +269,8 @@ hr_model_limits <- function(model = NULL) {
 #'   `cached_input_usd_per_1m`. Built-in models have no prices, so their
 #'   price columns are `NA` until you set them. `as_of` is the month a
 #'   built-in model's limits were last checked, or the month a registered
-#'   entry was recorded; a stale date is a prompt to verify.
+#'   entry was recorded; check an entry with an old date against the
+#'   provider's figures.
 #' @seealso [hr_model_info()], [hr_register_model()], [hr_load_models()]
 #' @family cost and token functions
 #' @export
@@ -307,8 +307,7 @@ hr_models <- function() {
 #'   pricing in the registry, or no output price and `output_tokens` above zero
 #'   (an embedding model's missing output price counts as zero, since it
 #'   produces no output tokens). harnessr ships no prices: set them with
-#'   [hr_register_model()] or [hr_load_models()]. Treat the figure as an
-#'   estimate. When the model's prices are older than
+#'   [hr_register_model()] or [hr_load_models()]. If the model's prices are older than
 #'   `hr_options("price_max_age_days")` (120 days by default, counted from the
 #'   first day of their `as_of` month), the first figure computed from them in
 #'   a session warns with class `hr_stale_price`.
@@ -325,7 +324,7 @@ hr_models <- function() {
 #' @export
 #' @examples
 #' # harnessr ships no prices, so a built-in model's cost is NA until you set
-#' # them. Not 0: nothing says the run is free.
+#' # them; harnessr does not report an unpriced run as free.
 #' hr_estimate_cost("gpt-4o", input_tokens = 120000, output_tokens = 4000)
 #'
 #' # Set the prices you pay. These figures are illustrative: use your
@@ -333,7 +332,7 @@ hr_models <- function() {
 #' hr_register_model("gpt-4o", input_usd = 2.50, output_usd = 10)
 #' hr_estimate_cost("gpt-4o", input_tokens = 120000, output_tokens = 4000)
 #'
-#' # Where the figure's prices came from.
+#' # The source and month of the figure's prices.
 #' hr_estimate_cost("gpt-4o", 120000, 4000, detail = TRUE)
 hr_estimate_cost <- function(model, input_tokens, output_tokens = 0, cached_input_tokens = 0,
                              detail = FALSE) {

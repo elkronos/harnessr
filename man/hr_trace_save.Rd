@@ -22,17 +22,17 @@ session's offset from UTC in seconds, which places a local step's \code{at} time
 when the file is read back in another time zone (see \code{\link[=hr_trace_read]{hr_trace_read()}}).
 \code{effort_state}, written only when an \code{\link[=hr_effort_escalate]{hr_effort_escalate()}} policy sent a
 request on the trace, is the policy's state at the end of the run, from
-which \code{\link[=hr_effort_log]{hr_effort_log()}} lists the raises of a trace read back. The file is
-everything \code{\link[=hr_replay_client]{hr_replay_client()}} needs, so this is how a run leaves the
-session it happened in.
+which \code{\link[=hr_effort_log]{hr_effort_log()}} lists the raises of a trace read back. The file
+holds everything \code{\link[=hr_replay_client]{hr_replay_client()}} needs, so save a trace to take a run
+out of the session that recorded it.
 }
 \details{
-The JSON goes to a temporary file in the same directory, which is then
-renamed to \code{path}, as \code{\link[=hr_cache]{hr_cache()}} writes its entries. An error or an
+\code{hr_trace_save()} writes the JSON to a temporary file in the same directory
+and then renames it to \code{path}, as \code{\link[=hr_cache]{hr_cache()}} writes its entries. An error or an
 interrupt during the write leaves any file already at \code{path} as it was and
 never leaves half a file there, and the temporary file is removed. A file
 already at \code{path} keeps its permissions, so a file you restricted to your
-own user stays that way. When \code{path} is a symbolic link, the file it points
+own user stays that way. If \code{path} is a symbolic link, the file it points
 to gets the new content and the link stays.
 
 With \code{hr_options(mask_secrets = TRUE)} key-shaped strings in the file

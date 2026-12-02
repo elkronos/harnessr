@@ -76,8 +76,8 @@
 #'   that changes when the arm's code, settings or version do. The code is
 #'   hashed as text, with the values it names from the environment it was
 #'   made in: the workspace for an arm written at top level, or the function
-#'   of yours that built it. So an arm that reads a global prompt has a new
-#'   hash when that prompt changes, and the same arm has the same hash in
+#'   of yours that built it. An arm that reads a global prompt therefore has
+#'   a new hash when that prompt changes, and the same arm has the same hash in
 #'   every session and after [saveRDS()]. A function from a package is hashed
 #'   by its code and the package's name.
 #' @seealso [hr_benchmark()], [hr_reference()], [hr_scorer()]

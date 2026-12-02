@@ -11,8 +11,8 @@
 #'
 #' `hr_signal()` writes a value the package produced about its own work into
 #' a run's trace, and `hr_signals()` reads every recorded signal back as one
-#' table. Recording is all that happens: no signal changes what a reader does
-#' unless a calibration record and a passing threshold allow it (see
+#' table. Neither function changes what a reader does: a signal acts only
+#' when a calibration record and a passing threshold allow it (see
 #' [hr_calibrate_signal()], [hr_gate_threshold()] and [hr_apply_signal()]).
 #'
 #' A signal is stored as a local step labelled `"signal"`, with the name,
@@ -20,7 +20,7 @@
 #' so it is not a row of `as.data.frame(trace)`, is not counted in
 #' `trace$calls`, and changes no request or cache key.
 #'
-#' Three signals are recorded by the readers:
+#' The readers record three signals:
 #' \describe{
 #'   \item{`gr.iterative.can_answer`}{One per step of the `iterative` reader
 #'     whose reply parsed: `TRUE` when the step said it could answer.
@@ -29,7 +29,7 @@
 #'     reader's plan: `TRUE` for a section the plan marked skip.
 #'     `refs$section` is the section number and `refs$treatment` what the
 #'     plan said.}
-#'   \item{`gr.ensemble.adjudicate`}{How the `ensemble` reader settled its
+#'   \item{`gr.ensemble.adjudicate`}{The way the `ensemble` reader settled its
 #'     members: `"model"` when the adjudication request answered,
 #'     `"concatenated"` when it failed and the findings were joined, or
 #'     `"single member"` when only one member answered.}

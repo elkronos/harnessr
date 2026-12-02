@@ -247,8 +247,8 @@ hr_store_import <- function(store, con, uids = NULL, local = FALSE) {
 #' give each role access to one: the role a run uses reads the runs schema,
 #' and the scoring step uses a role that reads both. The roles cover only
 #' the database: the heldout store's directory still needs file permissions
-#' that keep it from a run. `vignette("runs")`, in "Querying a store with
-#' SQL", shows the statements.
+#' that keep it from a run. `vignette("sharing")`, in "Querying a store
+#' with SQL", shows the statements.
 #'
 #' @param con A DBI connection to a database [hr_store_import()] wrote. It
 #'   stays open; the store reads through it until you disconnect.

@@ -12,7 +12,7 @@ hr_rubric_read(x)
 \arguments{
 \item{rubric}{An \code{hr_rubric}.}
 
-\item{path}{Where to write the file.}
+\item{path}{The file to write.}
 
 \item{x}{A path to a rubric file, or its JSON as one string.}
 }
@@ -45,7 +45,7 @@ Each record is the object a \code{"harnessr-judge-validation"} file holds, and
 the reader reads it with \code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}}: its
 \code{record_sha256} is checked and it comes back with \code{origin = "file"}.
 \code{rubric_sha256} does not cover them. Fields of your own go under a top-level \code{extra}
-object, which is kept as read. \code{vignette("evaluate")}, section "Rubrics",
+object, which is kept as read. \code{vignette("judges")}, section "Rubrics",
 shows a file and a test vector.
 }
 \section{Errors}{
@@ -54,7 +54,7 @@ shows a file and a test vector.
 \itemize{
 \item a file over 5 MB, an R serialisation, a URL, text that is not UTF-8
 JSON, another format's file, or an \code{hr_schema_version} newer than 1,
-with the classes \code{vignette("runs")} lists under "Files harnessr writes";
+with the classes \code{vignette("sharing")} lists under "Files harnessr writes";
 \item a field outside \code{extra} that the format does not define, at the top
 level, in the rubric block or in an example, with \code{hr_bad_rubric} (and
 \code{hr_file_unknown_field}); a field named \code{criteria} is reserved and

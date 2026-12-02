@@ -3,7 +3,7 @@
 \name{hr_signal_policy}
 \alias{hr_signal_policy}
 \alias{hr_apply_signal}
-\title{What a signal may do, and what happens when it may not}
+\title{Set the action a signal may gate, and its fallback}
 \usage{
 hr_signal_policy(
   signal,
@@ -19,7 +19,7 @@ hr_apply_signal(sig, policy, cal = NULL, key = NULL)
 \item{action}{The action the signal would gate, as given to
 \code{\link[=hr_gate_threshold]{hr_gate_threshold()}}.}
 
-\item{on_fail}{Where an item goes when the signal does not gate it:
+\item{on_fail}{The route for an item the signal does not gate:
 \code{"route_check"} (an outside check, the default), \code{"route_person"} or
 \code{"ignore"}.}
 
@@ -54,7 +54,7 @@ holds: a calibration record is given, it is for this signal, its key
 matches the run's \code{key} (\code{\link[=hr_calibration_valid]{hr_calibration_valid()}}), its status is
 \code{"gating"}, and its gate was set for the policy's action. Otherwise the
 signal is advisory: \code{gated} is \code{FALSE}, the action is not taken, the item
-is routed by \code{on_fail}, and \code{reason} says which condition failed. When the
+is routed by \code{on_fail}, and \code{reason} says which condition failed. If the
 signal does gate, the action is taken for a value whose mapped probability
 is at or above the gate's threshold, and a value below it is routed by
 \code{on_fail}. No reader calls this yet, so nothing in the package gates on a

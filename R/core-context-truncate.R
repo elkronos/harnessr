@@ -7,17 +7,15 @@
 #' word where the text has whitespace. When the next unit is too long to be a
 #' word (a CJK run, base64, a data URI, minified JSON, a long URL: anything that
 #' alone would cost more than 16 tokens) the cut goes inside it at a character,
-#' so a long unbroken run fills the budget instead of being dropped whole;
-#' otherwise the cap would be unenforceable, or nearly all of it wasted, for
-#' exactly the inputs that most need it. Returns `""` for empty input and never
-#' returns `NA`.
+#' so a long unbroken run fills the budget instead of being dropped whole.
+#' Returns `""` for empty input and never returns `NA`.
 #'
 #' @param text A single string.
 #' @param n Maximum token count.
 #' @param marker Appended when truncation occurred; set `""` to suppress. It is
 #'   dropped when it would cost half the budget or more.
-#' @return A single string. `""` when `n <= 0` or the input is blank. This is
-#'   not treated as an error.
+#' @return A single string: `""` when `n <= 0` or the input is blank, with no
+#'   error.
 #' @seealso [hr_count_tokens()]
 #' @family cost and token functions
 #' @export

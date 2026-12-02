@@ -27,9 +27,9 @@ the end reads no document. A step makes its requests through its `ctx`, so
 the trace, the limits and the cache apply to them as to any call
 (`vignette("core")` and `vignette("runs")`).
 
-`hr_chain()` passes each step's output to the next step. A step's settings
-come from its schema and reach it as `ctx$step_params`. No step that is not
-held may follow a held command step:
+`hr_chain()` passes each step's output to the next step. A step's settings come
+from its schema and reach it as `ctx$step_params`. Only held steps may follow a
+held command step:
 
 ```{r composition, echo = FALSE, out.width = "100%", fig.alt = "hr_chain() runs ingest (document in, doc out), segment (doc in, chunks out), retrieve (chunks in, chunks out) and read (chunks in, answer out), each step handing its output to the next. Settings declared with hr_param() and hr_schema() pass through hr_step() and hr_validate() to ctx$step_params; hr_settings() lists them by path, hr_set() changes them and hr_sweep() makes one arm per row. A draft, check and revise chain runs draft, visible check, revise and held check, and the held command step comes last."}
 knitr::include_graphics("../man/figures/composition.svg")
@@ -123,7 +123,7 @@ aggregate(correct ~ arm + param.retrieve.top_k, bench, mean)
 head(hr_signals(bench, "judged")[, c("arm", "run", "item", "value")], 3)
 ```
 
-### What a chain checks when it is built
+### Checks when a chain is built {#what-a-chain-checks-when-it-is-built}
 
 `hr_chain()` warns with class `hr_chain_gap` when a step takes chunks and no
 step before it returns them. Without the warning, a read step would cut the
@@ -144,7 +144,7 @@ try(hr_chain(segment = gr_step("segment"), read = gr_step("read", reader = "stuf
 Step names cannot repeat, and they cannot contain a dot, because settings are
 named `"step.setting"`.
 
-### When two chains are the same
+### Chains with the same configuration {#when-two-chains-are-the-same}
 
 A chain's configuration is a hash of its steps' code, the values that code
 reads, and their resolved settings. Two chains with the same configuration
@@ -263,8 +263,8 @@ For a single step, the setting's own name is enough:
 
 `hr_sweep()` takes a chain and a grid whose columns are paths, and builds one
 chain per row with `hr_set()`. Each arm records its settings, so you can group
-the benchmark by its `param.retrieve.top_k` column. When a row builds the
-configuration of an earlier row, `hr_sweep()` drops it with a message of class
+the benchmark by its `param.retrieve.top_k` column. `hr_sweep()` drops a row
+that builds the configuration of an earlier row, with a message of class
 `hr_sweep_collapsed`.
 
 ```{r}
@@ -360,11 +360,11 @@ skilled$params
 identical(attr(baseline, "hr_config"), attr(skilled, "hr_config"))
 ```
 
-The skill's hash covers its header, instructions, references and every byte
-of its scripts. The hash is part of the step's fingerprint, so the two chains
-have different configurations. The chain records the skill as the setting
-`answer.skill`, and a benchmark shows it as `param.answer.skill`. When the
-skill has a version, the step takes that version.
+The skill's hash covers its header, instructions, references and every byte of
+its scripts. The hash is part of the step's fingerprint, so the two chains have
+different configurations. The chain records the skill as the setting
+`answer.skill`, and a benchmark shows it as `param.answer.skill`. A skill with a
+version gives the step that version.
 
 To test whether a skill does what it says, compare the chain with and without
 it on the same questions, using a scorer that checks the skill's rule. The
@@ -511,11 +511,11 @@ hr_signals(cb, "command.held")[1:2, c("arm", "run", "value")]
 unlink(work, recursive = TRUE)
 ```
 
-The two arms are not matched in cost. The chain sends a second request
-whenever the first draft fails, and no arm spends that request on a fresh
-draft instead, so the table cannot say whether revising beats drawing again.
-The example shows how to wire a chain arm beside a first-draft arm. A fair
-test also needs an arm that spends the extra request on a fresh draft.
+The two arms are not matched in cost. The chain sends a second request whenever
+the first draft fails, and no arm spends that request on a fresh draft instead,
+so the table does not show whether revising beats drawing again. The example
+shows how to wire a chain arm beside a first-draft arm. A fair test also needs
+an arm that spends the extra request on a fresh draft.
 
 For a testthat file, give the check `parse = "testthat"`. It reads the last
 `[ FAIL n | WARN n | SKIP n | PASS n ]` line the run printed, and a run with
@@ -536,8 +536,8 @@ would then score differently from one run to the next.
 
 The draft runs inside the program that reports its result, so it can make a
 check read `"passed"` ("A check the code under test can forge" in
-`vignette("evaluate")` shows how). Two guards need no change to harnessr.
-Neither closes the gap.
+`vignette("evaluate")` shows how). Two guards need no change to harnessr, and
+neither closes the gap.
 
 A static pre-check step reads the draft before any check runs and lists the
 calls that could end the program early or rewrite what it prints:
@@ -676,7 +676,9 @@ hr_options(old)
 
 - `vignette("compare")`: comparing arms, sweeping a setting over its values,
   and reading the report.
-- `vignette("evaluate")`: references, scorers, judges and signals.
+- `vignette("evaluate")`: references, scorers and signals.
+- `vignette("judges")`: a model judge as a scorer, and the people who check
+  it.
 - `vignette("core")`: the calls a step makes, and the trace that records them.
 - `vignette("runs")`: the limits, the cache and the replay a chain runs under.
 - `?hr_step` and `?hr_chain`: every argument, and what a chain records.

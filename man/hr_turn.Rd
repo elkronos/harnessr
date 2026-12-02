@@ -18,8 +18,8 @@ The turn's text, one string, as it was added.
 }
 \description{
 \code{hr_turn()} returns the stored text of one turn. A turn that masking or
-a summary left out of the requests is stored whole, so this is how you
-read what a stub or a summary stands for. See "Masking old turns" and
+a summary left out of the requests is stored whole, and \code{hr_turn()}
+returns the text a stub or a summary stands for. See "Masking old turns" and
 "Summarising old turns" in \code{\link[=hr_conversation]{hr_conversation()}}.
 }
 \examples{

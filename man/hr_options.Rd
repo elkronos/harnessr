@@ -22,8 +22,8 @@ sets them and invisibly returns the previous values, so it composes with
 \code{on.exit()}.
 }
 \details{
-Options are read at \emph{call} time, never captured at load time, so changing an
-option mid-session affects subsequent runs.
+harnessr reads each option when a function runs, so a change mid-session
+applies to the next run.
 }
 \section{Options}{
 
@@ -31,7 +31,7 @@ option mid-session affects subsequent runs.
 \item{\code{verbose} (TRUE)}{Print a line for each ingest, segment and read
 stage. In an interactive session, also keep one line up to date with how
 many chunks a long read has done and what the run has spent.}
-\item{\code{model} ("gpt-5.6-terra")}{Default chat model. Note the default is a
+\item{\code{model} ("gpt-5.6-terra")}{Default chat model. The default is a
 reasoning model, which does not accept \code{temperature}.}
 \item{\code{embedding_model} ("text-embedding-3-small")}{Default embedding model.}
 \item{\code{tokenizer} ("heuristic")}{Token counter: \code{"heuristic"} (conservative,
@@ -45,7 +45,7 @@ sent with every request, for gateways that do not authenticate with a
 bearer token. Inherited by every \code{\link[=hr_client]{hr_client()}} that does not name its
 own; see that function's \code{headers} argument for the rules.}
 \item{\code{temperature} (NULL)}{Default sampling temperature. \code{NULL} omits the
-field. Dropped automatically for models that reject it. Untested:
+field. A request leaves it out for a model that rejects it. Untested:
 \code{NULL} sends no temperature, so the model decides.}
 \item{\code{max_retries} (4)}{Retries for transient failures. HTTP 400 is never
 retried: a malformed request stays malformed. Untested: set when
@@ -59,7 +59,7 @@ absorb tokenizer error. Not a spending cap (see \code{max_cost_usd}).
 Untested: set to absorb the error of counting tokens locally, and not
 measured against it.}
 \item{\code{min_output_tokens} (256)}{Floor on the completion room \code{\link[=hr_budget]{hr_budget()}}
-reserves \emph{when \code{reserve_output} is not given explicitly}. An explicit
+reserves when no \code{reserve_output} is given. An explicit
 \code{reserve_output} is used between 1 token and the model's \code{max_output},
 unless it leaves no input room;
 then it drops to this floor, as the default reserve does. Untested: set
@@ -69,9 +69,9 @@ covers file size, mtime and every option that changes the output.}
 \item{\code{cache_embeddings} (TRUE)}{Cache embeddings per text + model.}
 \item{\code{embedder} (NULL)}{Which registered embedder to use. \code{NULL} means the
 one the client carries, if any, and otherwise \code{"api"}. Naming one here
-overrides both. See \code{\link[=gr_embedders]{gr_embedders()}}; recording a run with a
-\emph{deterministic} embedder is what lets an \code{\link[=hr_replay_client]{hr_replay_client()}} reproduce its
-chunk ranking.}
+overrides both. See \code{\link[=gr_embedders]{gr_embedders()}}; an \code{\link[=hr_replay_client]{hr_replay_client()}}
+reproduces a run's chunk ranking only when the run recorded a
+deterministic embedder.}
 \item{\code{cache_dir} (NULL)}{Directory \code{\link[=hr_cache]{hr_cache()}} stores model responses in.
 \code{NULL} means a per-session directory under \code{tempdir()}, which costs
 nothing and disappears with the session. Set it to a real path, such as
@@ -106,8 +106,8 @@ cap.}
 \item{\code{max_tokens_total} (NULL)}{Most tokens one run may use: the
 prompt and reply tokens of every call, cache hits included, and the
 text sent to be embedded. A request is refused when what the run has
-used plus its prompt and its reply at the cap would pass it. The limit
-that still bounds a run on a model with no price. \code{NULL} for no
+used plus its prompt and its reply at the cap would pass it. It still
+bounds a run on a model with no price. \code{NULL} for no
 limit.}
 \item{\code{max_output_tokens} (NULL)}{The largest output cap one request may
 be sent with. A request with a larger cap (for a reasoning model, the
@@ -277,9 +277,9 @@ The settings listed last above were constants in the code until they were
 options; each keeps the constant's value. A trace records them, and
 \code{price_max_age_days}, \code{reserve_calls}, \code{reserve_usd}, \code{on_overflow},
 \code{command_hide_env}, \code{command_env_keep}, \code{command_temp_home},
-\code{command_hide_url_credentials} and \code{mask_secrets}, (in its
+\code{command_hide_url_credentials} and \code{mask_secrets} (in its
 options snapshot) only when one is not its default, so a trace
-made at the defaults reads as it did before they existed. A function given
+made at the defaults holds none of them. A function given
 as \code{on_overflow} is recorded as \code{"<function>"}. Each tuning setting's entry
 above (\code{temperature}, \code{max_retries}, \code{retry_pause_base},
 \code{request_timeout}, \code{safety_margin}, \code{min_output_tokens}, \code{workers},
@@ -292,14 +292,15 @@ switches, limits and names, which are choices rather than tuned values.
 
 \section{Checked values}{
 
-Numeric options are checked when they are set, and the two kinds are treated
-differently because a wrong value costs different things.
+\code{hr_options()} checks numeric options when you set them, and treats
+ceilings and tuning settings differently because a wrong value costs
+something different in each.
 
 The ceilings, \code{max_cost_usd}, \code{max_calls}, \code{max_tokens_total} and
 \code{max_output_tokens}, refuse anything that is not a single number of zero or
 more (one or more for \code{max_output_tokens}), with an error of class
-\code{gr_bad_option}: a limit that cannot be compared is not a limit, and
-ignoring it spends money. \code{NULL} and \code{Inf} both mean "no limit".
+\code{gr_bad_option}, since ignoring a limit it cannot compare would leave the
+run's spending unbounded. \code{NULL} and \code{Inf} both mean "no limit".
 \code{allowed_models} must be \code{NULL} or a character
 vector of ids, and \code{allow_unpriced} \code{TRUE} or \code{FALSE}. The reserves,
 \code{reserve_calls} and \code{reserve_usd}, must be a single finite number of 0 or

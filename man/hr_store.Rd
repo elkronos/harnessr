@@ -144,7 +144,7 @@ only records (human scores hold rater ids, validation records hold labels,
 hashes and the judge's prompt), so \code{holds = "heldout"} with
 \code{content = "none"} is refused with the same class.
 
-This is not anonymisation of the numbers. Token counts, times and costs
+\code{content = "none"} does not anonymise the numbers. Token counts, times and costs
 are kept exactly, and a count can tell someone who knows the prompts
 which run is which.
 

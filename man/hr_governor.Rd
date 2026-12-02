@@ -55,14 +55,14 @@ embeddings request in the package, goes through the same check, so a limit
 holds whether or not the code that makes the call looks at it.
 }
 \details{
-A request is checked against its worst case: the most prompt tokens it can
+The governor checks a request against its worst case: the most prompt tokens it can
 be billed for at the model's input price, plus its output cap as sent (for a
 reasoning model the raised cap; see \code{\link[=hr_call]{hr_call()}}) at the output price. The
 prompt is counted as the trace counts it, with the JSON schema and extra
 body fields the request carries, a few tokens for each message's framing,
-and \code{safety_margin} (see \code{\link[=hr_options]{hr_options()}}) on top. One that would take the run
-past \code{max_cost_usd} is refused, so a run ends at or under the limit rather
-than one request over it. That bound rests on two things the governor
+and \code{safety_margin} (see \code{\link[=hr_options]{hr_options()}}) on top. It refuses one that would
+take the run past \code{max_cost_usd}, so a run ends at or under the limit. That
+bound rests on two things the governor
 cannot see: that a provider stops a reply at its cap (a
 \code{\link[=hr_mock_client]{hr_mock_client()}} or \code{\link[=hr_backend_client]{hr_backend_client()}} handler that returns more is
 charged for what it returned), and that the provider counts the prompt
@@ -75,8 +75,8 @@ it still has headroom that a smaller cap would have used.
 A refused request is not sent and is not a call: it adds nothing to the
 trace's \code{calls}, steps or spend. It comes back from \code{\link[=hr_call]{hr_call()}} as a
 failed \link{gr_result} with \code{refused = TRUE} and an error that names the limit,
-and a condition of class \code{hr_budget_refused} is signalled, which a caller
-can catch with \code{withCallingHandlers()} or \code{tryCatch()} to stop instead. The
+and \code{hr_call()} signals a condition of class \code{hr_budget_refused}, which a
+caller can catch with \code{withCallingHandlers()} or \code{tryCatch()} to stop instead. The
 trace records the refusal in \code{refusals}, sets \code{budget_stop} and names the
 limit in \code{stop_reason}: \code{"calls"}, \code{"cost"}, \code{"tokens"} (the token
 ceiling), \code{"output"} (the per-call ceiling), \code{"model"} (not an allowed
@@ -106,7 +106,7 @@ tokens of every call the trace records, cache hits included, and the text
 sent to be embedded. A request is refused when what the run has used plus
 its own worst case (prompt as above, reply at its cap) would pass it.
 
-A governor is attached to a run with \code{hr_trace(governor = )}, and then
+You attach a governor to a run with \code{hr_trace(governor = )}; it then
 governs the requests recorded into that trace. A stage that keeps a trace
 of its own and folds it into the one it is given (\code{\link[=gr_read_many]{gr_read_many()}},
 \code{\link[=gr_claims]{gr_claims()}}, \code{\link[=gr_outline]{gr_outline()}} and \code{\link[=gr_synthesise]{gr_synthesise()}}) holds its requests to
@@ -130,7 +130,7 @@ request is refused once it would reach into the reserve: with
 calls. A request marked as closing may spend the reserve, up to the limit
 itself.
 
-A request is marked closing by the code that sends it, with
+The code that sends a request marks it closing with
 \code{hr_call(closing = TRUE)}. The readers mark their final request: the
 \code{iterative} reader's final answer (\code{iterative.final}), the \code{map_reduce}
 reader's last merge (\code{reduce}), the answer request of the
@@ -144,7 +144,7 @@ one for the adjudication. You set the reserve; nothing a model returns
 changes it or marks a request.
 
 Both reserves default to 0, which holds nothing back: requests, refusals
-and cache keys are then what they were before the reserve existed. A
+and cache keys are then the same as with no reserve. A
 reserve larger than its limit is refused with an error of class
 \code{hr_bad_reserve}. A reserve with no limit to hold back from (\code{max_calls}
 or \code{max_cost_usd} \code{NULL}) has no effect. The requests of a parallel batch

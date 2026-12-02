@@ -2,7 +2,7 @@
 % Please edit documentation in R/doc-claims-gaps.R
 \name{gr_gaps}
 \alias{gr_gaps}
-\title{What a body of work does not cover}
+\title{Find what a body of work does not cover}
 \usage{
 gr_gaps(
   claims,
@@ -36,17 +36,17 @@ to the writing model, which is never told who wrote a study. The columns
 A data frame of class \code{gr_gaps}: \code{kind}, \code{dimension}, \code{detail}, \code{n}.
 }
 \description{
-Reviews are read for the gap, and a gap a model was asked to notice is an
-impression. This computes them instead, in R, from the extraction table and
-the claims: a declared category nobody studied, a dimension with no variation,
-an empty cell in a crosstab, a claim resting on one study that nobody has
-tried to replicate, a disagreement nothing in the table explains. Every row is
-a fact about the corpus that can be checked by counting.
+A model asked to notice gaps reports an impression. \code{gr_gaps()} computes
+gaps in R from the extraction table and the claims: a declared category
+nobody studied, a dimension with no variation, an empty cell in a crosstab,
+a claim resting on one study that nobody has tried to replicate, a
+disagreement nothing in the table explains. You can check every row by
+counting.
 }
 \details{
 No model is called. \code{\link[=gr_synthesise]{gr_synthesise()}} takes the result as \verb{gaps =} and hands
 it to the closing section with an instruction to state these and no others,
-which is what keeps the written gap list attached to the table.
+so the written list of gaps matches the table.
 }
 \examples{
 tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok",

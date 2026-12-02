@@ -26,14 +26,14 @@
 #'     entries: `step`, the step's name in the chain, and `step_params`, its
 #'     resolved settings. `ctx$params` is still the arm's `params`.}
 #'   \item{`build`}{A function of one argument, the step's settings as a
-#'     named list, that returns such a function. It is called here, so a
-#'     setting it checks is checked when the step is built, not on the first
-#'     run of a benchmark.}
+#'     named list, that returns such a function. `hr_step()` calls it at
+#'     once, so it checks a setting when you build the step, before any
+#'     benchmark runs.}
 #' }
 #'
-#' With a `schema` (an [hr_schema()]), the settings in `params` that the
-#' schema names are checked and resolved by [hr_validate()], and every
-#' setting the schema has is filled from its default. A setting the schema
+#' With a `schema` (an [hr_schema()]), [hr_validate()] checks and resolves
+#' the settings in `params` that the schema names and fills every other
+#' setting of the schema from its default. A setting the schema
 #' does not name is an error of class `hr_unknown_param` for a step given
 #' `fn`. A step given `build` keeps it as a fixed extra setting, which
 #' reaches `build` but is not part of the schema. Without a schema, `params`
@@ -192,10 +192,10 @@ print.hr_step <- function(x, ...) {
 #'
 #' Given a chain first, `hr_chain()` derives a new chain from it: `x = NULL`
 #' drops step `x`, `x = step` replaces step `x` where it stands, and a step
-#' under a new name is added at the end. So `hr_chain(checked, judge = NULL,
-#' name = "nojudge")` is `checked` without its judge.
+#' under a new name is added at the end. For example, `hr_chain(checked,
+#' judge = NULL, name = "nojudge")` is `checked` without its judge.
 #'
-#' The order is checked when the chain is built, from what each step
+#' `hr_chain()` checks the order as it builds the chain, from what each step
 #' declares it takes and returns. A step that takes `"chunks"` when no step
 #' before it returns chunks warns with class `hr_chain_gap`: a [gr_step()]
 #' read step would cut the document at the default settings without saying
@@ -433,7 +433,7 @@ hr_settings <- function(x) {
 #' does not name, which a step built with `build` keeps as a fixed extra, is
 #' refused the same way.
 #'
-#' The new values are checked by [hr_validate()] as when the step was built,
+#' [hr_validate()] checks the new values as it did when the step was built,
 #' so a number outside its range is moved to the nearest bound with a
 #' warning of class `hr_param_clamped` (also `gr_clamped`), and a value the
 #' step's constructor refuses, such as an unknown reader, is an error. Each step that changed is built again from its
@@ -441,12 +441,12 @@ hr_settings <- function(x) {
 #' constructor checks is checked here, and keeps its class: a [gr_step()]
 #' stays a `gr_step`.
 #'
-#' The chain is then built again by [hr_chain()] under its own name and
+#' [hr_chain()] then builds the chain again under its own name and
 #' version, with the changed steps in place, so its hash and configuration
 #' are those of the new settings. A setting changed to its default gives the
-#' configuration of the chain with that setting left out. [hr_sweep()]
-#' calls `hr_set()` for each row of its grid when given a chain, which is
-#' how a chain is swept by name.
+#' configuration of the chain with that setting left out. Given a chain,
+#' [hr_sweep()] calls `hr_set()` for each row of its grid, so you can sweep
+#' a chain's settings by name.
 #'
 #' @param x A step from [hr_step()], [gr_step()] or [gr_step_retrieve()], or
 #'   an arm built by [hr_chain()].

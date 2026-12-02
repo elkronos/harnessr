@@ -51,8 +51,8 @@
 #' @param cluster The cluster of each item, one per item, or one value for
 #'   all. Taken as text.
 #' @param split The split of each item, one per item, or one value for all:
-#'   `"dev"`, `"exploratory"`, `"calibration"`, `"test"` or `"final"`. When
-#'   `split` is not given, every item goes in `"dev"`.
+#'   `"dev"`, `"exploratory"`, `"calibration"`, `"test"` or `"final"`. Without
+#'   `split`, every item goes in `"dev"`.
 #' @param inclusion_prob The probability each item was drawn into the
 #'   reference, in (0, 1]: one per item or one for all.
 #' @param strata The sampling stratum of each item, or `NULL`.

@@ -30,7 +30,7 @@ hr_effort_check(
 
 \item{registration}{\code{NULL}, or an \code{\link[=hr_register_contrasts]{hr_register_contrasts()}} result.}
 
-\item{cost_test}{Whether a verdict also needs \code{candidate} to be cheaper
+\item{cost_test}{\code{TRUE} if a verdict also needs \code{candidate} to be cheaper
 (for contrasts built here).}
 
 \item{B, seed}{Bootstrap resamples and seed, passed to \code{\link[=hr_report]{hr_report()}}.}
@@ -72,8 +72,8 @@ tested, at their registered margins, and the result is confirmatory.
 Without one, the contrasts are built here from \code{candidate}, \code{comparators}
 and \code{margin}, all confirmatory so Holm's procedure covers them, and the
 result is marked post hoc (\code{post_hoc = TRUE}): the margin was stated after
-the benchmark was scored, so it is evidence for a decision to run a
-registered comparison, not a verdict. Either way the benchmark's rows must
+the benchmark was scored, so treat it as grounds to run a registered
+comparison. Either way the benchmark's rows must
 be on the test or final split, as \code{\link[=hr_report]{hr_report()}} requires for a test.
 
 The cost table reads each run's trace: the requests it sent, the raises

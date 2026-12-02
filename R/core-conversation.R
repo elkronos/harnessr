@@ -36,8 +36,7 @@
 #' A conversation keeps every turn of a chat with a model and sends each new
 #' user turn with the history before it. [hr_say()] adds a turn, sends the
 #' request through [hr_call()] and records the reply. The history is always
-#' kept whole; what a request sends is a view of it, built anew for each
-#' request. By default that view is the whole history in order, the same
+#' kept whole; each request sends a view of it, built anew. By default that view is the whole history in order, the same
 #' messages you would send by building the list by hand, so the request,
 #' its cache key and its replay key are the same as for that list. With
 #' `condense = "mask"`, old turns go out as ID stubs; see "Masking old
@@ -61,8 +60,21 @@
 #'     The default for a turn added with [hr_add_turn()].}
 #' }
 #' Each turn also records its origin: `"system"`, `"user"`, `"assistant"`,
-#' `"tool"` or `"harness"`. The tag says how a turn may be condensed; the
-#' origin says who wrote it.
+#' `"tool"` or `"harness"`. The tag sets how a turn may be condensed; the
+#' origin records who wrote it.
+#'
+#' A conversation has one trace and one governor. Every request is an
+#' ordinary [hr_call()] recorded in `trace` under `label`, so the governor's
+#' limits and reserves, an [hr_cache_client()] and an [hr_replay_client()]
+#' apply to each turn as to any other call. With `trace = NULL` the
+#' conversation starts its own, as `hr_trace(governor = governor)`. Given a
+#' trace with no governor and a `governor`, `hr_conversation()` attaches the
+#' governor to that trace. A trace that already has a different governor is
+#' an error.
+#'
+#' The conversation is an environment: [hr_say()] and [hr_add_turn()] change
+#' it in place. `as.data.frame()` lists its turns, and `$trace` is its
+#' trace.
 #'
 #' @section Masking old turns:
 #' With `condense = "mask"`, a request whose history passes `mask_trigger`
@@ -83,8 +95,8 @@
 #' and any turn the new user turn names as "turn 7" or in a list such as
 #' "turns 3 and 7". A masked turn the new user turn names is sent whole
 #' again from that request on. A turn is masked only when its stub is
-#' shorter. No model takes part in any of this: the numbers you set and the
-#' tags decide.
+#' shorter. Masking calls no model: it follows only the numbers you set and
+#' the tags.
 #'
 #' Masking changes a request only at two points: when the history passes
 #' the trigger, and when a turn is unmasked. A masked turn stays masked in
@@ -112,10 +124,10 @@
 #' `summary_keep` of the budget. With `condense = "mask_then_summary"`,
 #' masking runs first, under the `mask_` settings, and summaries follow only
 #' when the history is still over `summary_trigger`. The budget is the one
-#' masking uses. This is the one mode in which a model decides what a
-#' request keeps, and it is off by default: a summary is lossy, and in the
-#' study the package's plan cites, masking old tool output matched
-#' summaries at a lower cost (Lindenbauer et al. 2025).
+#' masking uses. In this mode alone a model decides what a request keeps,
+#' so it is off by default: a summary loses detail, and Lindenbauer et al.
+#' (2025) found that masking old tool output matched summaries at a lower
+#' cost.
 #'
 #' A segment is a run of consecutive turns that may be summarised: tagged
 #' in `summary_tags`, not masked, and not kept by the rules below. A pinned
@@ -133,12 +145,12 @@
 #' that got a reply, the newest `summary_recent` turns, and any turn the new
 #' user turn names as "turn 7". With the default `summary_tags =
 #' "refetchable"` only content you could supply again is summarised. Add
-#' `"verbatim"` to fold the model's replies too, which is how to get the
-#' compaction Claude Code applies to a long chat: replies lose their exact
+#' `"verbatim"` to fold the model's replies too, as Claude Code compacts a
+#' long chat: replies lose their exact
 #' wording, and a figure or quote the summariser leaves out is gone from
 #' every later request until you drop the summary.
 #'
-#' The summariser is chosen apart from the conversation: `summary_client`
+#' You choose the summariser apart from the conversation: `summary_client`
 #' (any client: another provider, an [hr_backend_client()], an agent) and
 #' `summary_model` (a model id on that client, or on the conversation's
 #' client when `summary_client` is `NULL`), with its own `summary_effort`
@@ -196,8 +208,8 @@
 #'
 #' Each request carries the active items and open questions as one user
 #' message just before the new user turn, headed "Decisions ledger:", with
-#' each item's id, text, turns, reason and rejected option. Superseded and
-#' dropped items are left out of it, not annotated. A ledger with no active
+#' each item's id, text, turns, reason and rejected option. The block leaves
+#' out superseded and dropped items. A ledger with no active
 #' item and no open question sends nothing. The ledger is not a turn: the
 #' history never stores it, and a request leaves out the copy the previous
 #' request carried. A provider's prompt cache therefore matches only up to
@@ -219,18 +231,6 @@
 #' made this way counts only once the request gets a reply. The stored
 #' history never changes, and each restart is a `"conversation.restart"`
 #' step in the trace. See [hr_restart()].
-#'
-#' A conversation has one trace and one governor. Every request is an
-#' ordinary [hr_call()] recorded in `trace` under `label`, so the governor's
-#' limits and reserves, an [hr_cache_client()] and an [hr_replay_client()]
-#' apply to each turn as to any other call. With `trace = NULL` the
-#' conversation starts its own, as `hr_trace(governor = governor)`. Given a
-#' trace with no governor and a `governor`, the governor is attached to that
-#' trace. A trace that already has a different governor is an error.
-#'
-#' The conversation is an environment: [hr_say()] and [hr_add_turn()] change
-#' it in place. `as.data.frame()` lists its turns, and `$trace` is its
-#' trace.
 #'
 #' @param client A client from [hr_client()], [hr_mock_client()] or another
 #'   client constructor.
@@ -546,16 +546,16 @@ conversation_pack <- function(conv, max_output = NULL, restart = conv$restart) {
 #' trace's governor, a cache and a replay apply to it as to any call.
 #'
 #' When the request fails or the governor refuses it (`ok = FALSE`), or
-#' [hr_call()] throws an error, the user's turn is taken out of the history
-#' again and no reply is added. The masks, the epoch and the trace steps
+#' [hr_call()] throws an error, `hr_say()` takes the user's turn out of the
+#' history again and adds no reply. The masks, the epoch and the trace steps
 #' masking would have made are left out too, so calling `hr_say()` again
 #' with the same text sends the same request. A
 #' reply cut off at the output cap has `ok = TRUE` and is kept, with
 #' `finish_reason = "length"` on the result.
 #'
-#' With `hr_conversation(restart_trigger = )`, a request over that share
-#' of the budget is first rebuilt from a restart (see [hr_restart()]), which
-#' counts only once the request gets a reply.
+#' With `hr_conversation(restart_trigger = )`, `hr_say()` first rebuilds a
+#' request over that share of the budget from a restart (see
+#' [hr_restart()]), which counts only once the request gets a reply.
 #'
 #' In a conversation that keeps a ledger, the request carries it just
 #' before the user's turn. With `ledger_propose = TRUE`, a reply is
@@ -659,8 +659,8 @@ hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
 #'
 #' The conversation.mask, .unmask, .summary and .restart steps name only the
 #' turns each change touched, not the turns a request carried, and a change
-#' hr_say() commits is recorded after the request it applied to. So the
-#' request step itself gets a `detail`: `turns`, the ids of the turns it
+#' hr_say() commits is recorded after the request it applied to. The
+#' request step itself therefore gets a `detail`: `turns`, the ids of the turns it
 #' carried (a restart's carried turns included); `masked` and `summarised`,
 #' those sent as a stub or inside a summary; and `restart`, the number of the
 #' restart in force, 0 for none. Only the last request step of the

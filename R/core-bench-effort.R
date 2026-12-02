@@ -21,8 +21,8 @@
 #' Without one, the contrasts are built here from `candidate`, `comparators`
 #' and `margin`, all confirmatory so Holm's procedure covers them, and the
 #' result is marked post hoc (`post_hoc = TRUE`): the margin was stated after
-#' the benchmark was scored, so it is evidence for a decision to run a
-#' registered comparison, not a verdict. Either way the benchmark's rows must
+#' the benchmark was scored, so treat it as grounds to run a registered
+#' comparison. Either way the benchmark's rows must
 #' be on the test or final split, as [hr_report()] requires for a test.
 #'
 #' The cost table reads each run's trace: the requests it sent, the raises
@@ -36,7 +36,7 @@
 #'   `NULL`.
 #' @param margin The non-inferiority margin, a proportion in (0, 1).
 #' @param registration `NULL`, or an [hr_register_contrasts()] result.
-#' @param cost_test Whether a verdict also needs `candidate` to be cheaper
+#' @param cost_test `TRUE` if a verdict also needs `candidate` to be cheaper
 #'   (for contrasts built here).
 #' @param B,seed Bootstrap resamples and seed, passed to [hr_report()].
 #' @param x An `hr_effort_check`.

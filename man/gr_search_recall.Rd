@@ -86,7 +86,7 @@ the search in \code{held_out}. They are left out of the figure and listed in
 
 A seed is matched exactly as \code{\link[=gr_records]{gr_records()}} merges duplicates (see its
 \code{dedupe} argument, \code{"doi+title"}): by DOI, or by title and year with the
-first author or the venue agreeing. Where those rules refuse a match, the
+first author or the venue agreeing. If those rules refuse a match, the
 seed counts as not found, and \verb{$missed} says why in \code{reason}:
 \describe{
 \item{\code{"short_title"}}{A record has the seed's title and year, but the

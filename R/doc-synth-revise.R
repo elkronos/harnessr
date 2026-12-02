@@ -21,12 +21,12 @@
 #' Words that weaken a claim, and words that strengthen one.
 #'
 #' Stems, matched at a word boundary and open at the end, so inflection does not
-#' matter: `\\bsuggest` catches "suggests" and "suggested". The boundary is the
-#' point. These were matched as bare substrings, which made "improved" an
+#' matter: `\\bsuggest` catches "suggests" and "suggested". The boundary
+#' matters: these were matched as bare substrings, which made "improved" an
 #' instance of the booster "prove", so a draft saying "outcomes improved"
-#' licensed a revision saying "proves the drug works", and a revision that ADDED
-#' the hedge "unproven" was rejected for introducing a booster. Both directions
-#' wrong, from one missing `\\b`.
+#' licensed a revision saying "proves the drug works", and a revision that added
+#' the hedge "unproven" was rejected for introducing a booster. One missing
+#' `\\b` caused both errors.
 #' @noRd
 .gr_hedges <- c("may", "might", "could", "suggest", "appear", "seem", "indicat",
                 "tend", "possibl", "potential", "prelimin", "tentativ", "unclear",
@@ -102,7 +102,7 @@ split_sentences <- function(txt) {
 #'
 #' "... a benefit in every adult. [study 1] [study 2]" splits after the full
 #' stop, and the markers became a "sentence" of their own: the only claim
-#' sentence, with no words in it. So the universal in the sentence they cite
+#' sentence, with no words in it, and the universal in the sentence they cite
 #' was never counted. Moving a marker past the full stop was enough to pass.
 #' @noRd
 measured_sentences <- function(text, word = "study") {
@@ -245,7 +245,7 @@ sentence_spans <- function(txt) {
 
 #' The sentences in a draft that make a claim.
 #'
-#' A claim-bearing sentence is one carrying a citation marker. The HEDGE rate is
+#' A claim-bearing sentence is one carrying a citation marker. The hedge rate is
 #' measured over these only: prose between them is what an editing pass is
 #' supposed to be free to rewrite, so holding it to a hedging rate would make the
 #' guard fire on the work it is meant to permit.
@@ -262,7 +262,7 @@ claim_sentences <- function(text, word = "study") {
 }
 
 #' Occurrences of each pattern, named, so a revision can be compared to a draft
-#' by COUNT and not by which patterns are present.
+#' by count, not by which patterns are present.
 #'
 #' `setdiff()` on the pattern sets let a revision say "demonstrates" five times
 #' where the draft said it once: the set of boosters was unchanged, so nothing
@@ -278,14 +278,14 @@ count_marks <- function(low, pats, prefix = TRUE) {
 
 #' Count hedges, boosters and universals.
 #'
-#' Hedges and universals over the claim-bearing sentences; BOOSTERS over all
+#' Hedges and universals over the claim-bearing sentences; boosters over all
 #' prose except headings. The asymmetry is deliberate. A universal has ordinary
 #' non-claim uses in framing ("the evidence, all of which is relevant"), so
 #' measuring it outside a claim would refuse the transitions an editing pass
-#' exists to rewrite. A booster does not: an editing pass has no business
-#' introducing "demonstrates", "confirms" or "conclusive" anywhere in a review,
+#' exists to rewrite. A booster does not: an editing pass should never
+#' introduce "demonstrates", "confirms" or "conclusive" anywhere in a review,
 #' and restricting the booster check to cited sentences left the one place such a
-#' sentence actually gets written (uncited framing prose between the claims)
+#' sentence gets written (uncited framing prose between the claims)
 #' entirely unguarded.
 #'
 #' `universals_all` is the universal count over all prose too, for the
@@ -311,28 +311,28 @@ claim_strength <- function(text, word = "study") {
 #'   * A universal quantifier that was not there before. "All trials" out of
 #'     "the trials" is the largest possible strengthening and the least likely to
 #'     be a legitimate edit.
-#'   * A booster stem that was not there before. An editing pass has no business
-#'     introducing "demonstrates" where the draft said "suggests".
+#'   * A booster stem that was not there before. An editing pass should never
+#'     introduce "demonstrates" where the draft said "suggests".
 #'   * Fewer hedges than the draft's rate implies, scaled by how much
 #'     claim-bearing prose survived. Shorter is allowed to carry fewer hedges
-#'     (that is the `cut` pass doing its job), but never NONE if the draft had
+#'     (that is the `cut` pass doing its job), but never none if the draft had
 #'     any: `floor()` made the implied minimum 0 whenever the revision had fewer
 #'     claim sentences than the draft, so merging two hedged sentences into one
 #'     unhedged sentence passed, which is the exact edit this guard exists to
-#'     catch. What it does NOT promise is that every legitimate cut passes: a
+#'     catch. It does not promise that every legitimate cut passes: a
 #'     pass that removes the most heavily hedged sentence lowers the rate, and is
 #'     refused. The cost of that is a discarded pass and a warning; the draft
 #'     stands.
 #'
 #' Universals are counted over the claim sentences, so that framing prose can
-#' say "all of which", unless the revision has FEWER claim sentences or MORE
+#' say "all of which", unless the revision has fewer claim sentences or more
 #' uncited ones than the draft. Then a claim may be sitting in uncited prose,
 #' its marker dropped or moved, and universals are counted over everything:
 #' "Participants over 65 had more adverse events [study 1]" came back as "All
 #' patients over 65 always suffer more adverse events", uncited, and no rule
 #' looked at it.
 #'
-#' And a text the guard cannot read (guard_reads()) is refused outright, the
+#' A text the guard cannot read (guard_reads()) is refused outright, the
 #' draft or the revision: counting English stems in French finds nothing to
 #' refuse.
 #' @noRd

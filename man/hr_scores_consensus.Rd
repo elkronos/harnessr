@@ -16,7 +16,7 @@ hr_scores_consensus(
 \arguments{
 \item{scores}{An \code{\link[=hr_scores]{hr_scores()}} table.}
 
-\item{rule}{How a disagreement is settled: \code{"majority"}, \code{"unanimous"} or
+\item{rule}{The rule that settles a disagreement: \code{"majority"}, \code{"unanimous"} or
 \code{"adjudicated"}.}
 
 \item{adjudication}{For \code{rule = "adjudicated"}, the adjudicator's value
@@ -46,7 +46,7 @@ the raters disagreed and the rule left \code{value} \code{NA}). Attributes: \cod
 \description{
 \code{hr_scores_consensus()} turns an \code{\link[=hr_scores]{hr_scores()}} table into one value per
 item. An item one rater scored takes that score, and an item whose raters
-agree takes the value they gave, under every rule. Where raters disagree:
+agree takes the value they gave, under every rule. On a disagreement, each rule gives:
 }
 \details{
 \itemize{
@@ -60,11 +60,11 @@ on an item they agreed on.
 }
 
 An item left \code{NA} has \code{conflict = TRUE}, and the \code{conflicts} attribute
-counts such items. Nothing is refused for being unsettled: settle them in
+counts such items. An unsettled item is not an error: settle them in
 \code{adjudication}, or leave them out of what you build from the result.
 
 The document layer's \code{\link[=gr_reference_consensus]{gr_reference_consensus()}} settles screening
-decisions differently on purpose. It knows the two levels \code{"include"} and
+decisions differently. It knows the two levels \code{"include"} and
 \code{"exclude"}, settles a tie as \code{"include"} so that a reference never drops
 a record half its reviewers kept, and stops on a disagreement no
 adjudicator settled. Scores here can be on any scale, and no level of an

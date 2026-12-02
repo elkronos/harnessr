@@ -4,18 +4,18 @@
 # What the corpus does not contain.
 # ---------------------------------------------------------------------------
 
-#' What a body of work does not cover
+#' Find what a body of work does not cover
 #'
-#' Reviews are read for the gap, and a gap a model was asked to notice is an
-#' impression. This computes them instead, in R, from the extraction table and
-#' the claims: a declared category nobody studied, a dimension with no variation,
-#' an empty cell in a crosstab, a claim resting on one study that nobody has
-#' tried to replicate, a disagreement nothing in the table explains. Every row is
-#' a fact about the corpus that can be checked by counting.
+#' A model asked to notice gaps reports an impression. `gr_gaps()` computes
+#' gaps in R from the extraction table and the claims: a declared category
+#' nobody studied, a dimension with no variation, an empty cell in a crosstab,
+#' a claim resting on one study that nobody has tried to replicate, a
+#' disagreement nothing in the table explains. You can check every row by
+#' counting.
 #'
 #' No model is called. [gr_synthesise()] takes the result as `gaps =` and hands
 #' it to the closing section with an instruction to state these and no others,
-#' which is what keeps the written gap list attached to the table.
+#' so the written list of gaps matches the table.
 #'
 #' @param claims A [gr_claims()] result.
 #' @param extraction The [gr_extract()] result the claims came from. Only its

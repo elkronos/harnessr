@@ -52,15 +52,15 @@
 #' - each example has all four fields, with `NA` or a missing `input`,
 #'   `output` or `why` written as `""`.
 #'
-#' The rubric's prompt text comes from a person, and a shared rubric from
-#' someone else. Printing a rubric shows its criterion, anchors and examples
+#' A person writes a rubric's prompt text, and someone other than you wrote
+#' a shared rubric. Printing a rubric shows its criterion, anchors and examples
 #' in full, with control characters and the marks that reorder text written
 #' as visible escape codes, so a terminal cannot hide any of it. Print a
 #' rubric you were sent and read all three before you use it.
 #' [hr_judge_config()] takes a rubric for a grade-mode judge and shows the
 #' text the judge reads.
 #'
-#' @param criterion What is judged, one non-blank string.
+#' @param criterion The criterion the judge applies, one non-blank string.
 #' @param levels The grades a judge may give, two or more distinct non-blank
 #'   strings. Whole numbers are allowed and stored as strings, so `5:1` gives
 #'   `"5"` to `"1"`. For an ordinal scale, list the best grade first.
@@ -620,11 +620,11 @@ as_json.hr_rubric <- function(x, pretty = TRUE, ...) {
 #' the reader reads it with [hr_judge_validation_read()]: its
 #' `record_sha256` is checked and it comes back with `origin = "file"`.
 #' `rubric_sha256` does not cover them. Fields of your own go under a top-level `extra`
-#' object, which is kept as read. `vignette("evaluate")`, section "Rubrics",
+#' object, which is kept as read. `vignette("judges")`, section "Rubrics",
 #' shows a file and a test vector.
 #'
 #' @param rubric An `hr_rubric`.
-#' @param path Where to write the file.
+#' @param path The file to write.
 #' @param x A path to a rubric file, or its JSON as one string.
 #' @return `hr_rubric_save()` returns `path`, invisibly. `hr_rubric_read()`
 #'   returns an `hr_rubric`.
@@ -633,7 +633,7 @@ as_json.hr_rubric <- function(x, pretty = TRUE, ...) {
 #'
 #' - a file over 5 MB, an R serialisation, a URL, text that is not UTF-8
 #'   JSON, another format's file, or an `hr_schema_version` newer than 1,
-#'   with the classes `vignette("runs")` lists under "Files harnessr writes";
+#'   with the classes `vignette("sharing")` lists under "Files harnessr writes";
 #' - a field outside `extra` that the format does not define, at the top
 #'   level, in the rubric block or in an example, with `hr_bad_rubric` (and
 #'   `hr_file_unknown_field`); a field named `criteria` is reserved and

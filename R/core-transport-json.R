@@ -127,7 +127,7 @@ schema_problem <- function(x, schema, path = "$", need_required = TRUE, own_scal
   NULL
 }
 
-#' Is a value parsed with `simplifyVector = FALSE` of this JSON Schema type?
+#' Whether a value parsed with `simplifyVector = FALSE` is of this JSON Schema type.
 #'
 #' Unparsed, every JSON scalar is a length-one vector, an array an unnamed
 #' list and an object a named one (`{}` too: it parses to a named empty list).
@@ -156,7 +156,7 @@ json_type_name <- function(x) {
   format(x)
 }
 
-#' Is a non-null scalar one of a schema's enum values?
+#' Whether a non-null scalar is one of a schema's enum values.
 #'
 #' Compared within one kind, so the string "1" is not the number 1. NA and
 #' NULL among the values are how this package writes JSON null there (see
@@ -174,13 +174,13 @@ json_in_enum <- function(x, enum) {
   FALSE
 }
 
-#' Under `allow_empty`: is this reply `{}`, or an object using the schema's
-#' own field names?
+#' Under `allow_empty`: whether this reply is `{}`, or an object using the
+#' schema's own field names.
 #'
 #' `allow_empty` is for the one caller where `{}` is a real answer rather than a
 #' broken one: `extract` asks each chunk what it can fill and an excerpt that
 #' can fill nothing is a finding. Without it the empty object was routed to the
-#' failure path, so a document that simply did not discuss the schema came back
+#' failure path, so a document that did not discuss the schema came back
 #' with every chunk counted as a failed call and the answer marked partial. It
 #' reported "we could not read this" for "it does not say".
 #'

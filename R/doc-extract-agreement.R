@@ -40,8 +40,8 @@ agreement_pair_columns <- function(nms) {
 #' Krippendorff's alpha at the level of measurement the field has.
 #'
 #' @param x,y The two tables: [gr_extract()] results, or data frames with a
-#'   `by` column and one column per field. Which is the reference does not
-#'   matter, since alpha and percent agreement are symmetric.
+#'   `by` column and one column per field. Either table can be the reference:
+#'   alpha and percent agreement are symmetric.
 #' @param fields Which fields to compare: a character vector of column names,
 #'   a [gr_fields()] schema or a [gr_protocol()]. A schema or protocol also
 #'   gives each field's type, from which its level and the way its values are
@@ -98,7 +98,7 @@ agreement_pair_columns <- function(nms) {
 #' no document counts twice. A data frame with a `status` column is read the
 #' same way.
 #'
-#' @section How values are compared:
+#' @section Comparing values:
 #' A `string` value is compared after folding case, quote marks, spaces and a
 #' trailing full stop, as [gr_extract()] does when two parts of one document
 #' give one value two ways. Nothing else is folded, so "RCT" and "randomised
@@ -116,7 +116,7 @@ agreement_pair_columns <- function(nms) {
 #' least 30 documents are compared and the field is not constant; otherwise it
 #' is `NA`, `note` says why, and percent agreement is the figure to read.
 #' Agreement between a model and a person measures how far the model's table
-#' could stand in for a person's, not which of the two is right.
+#' could stand in for a person's. It does not say which of the two is right.
 #'
 #' @references
 #' Hayes, A. F. and Krippendorff, K. (2007). Answering the call for a standard

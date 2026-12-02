@@ -17,7 +17,8 @@ warn.}
 
 \item{model}{Model id reported to this package. Defaults to the chat's own
 model. Register it with \code{\link[=hr_register_model]{hr_register_model()}} if it is not already known.
-The context window is what sizes your chunks, so a wrong one is not cosmetic.}
+The registered context window sizes your chunks, so a wrong value changes
+how the document is cut.}
 }
 \value{
 An \code{\link[=hr_backend_client]{hr_backend_client()}}.
@@ -26,13 +27,13 @@ An \code{\link[=hr_backend_client]{hr_backend_client()}}.
 Uses an \code{ellmer} \code{Chat} object as the transport, so every provider ellmer
 supports (Anthropic, Google, Bedrock, Azure, Ollama, Hugging Face, and the
 rest) becomes available to every reading strategy here, with this package's
-context budgeting, cost rails, traces, caching and replay unchanged around it.
+context budgeting, spending limits, traces, caching and replay unchanged.
 }
 \details{
 ellmer is a suggested dependency: this function is the only thing in the
 package that needs it. It needs ellmer 0.4.0 or later.
 
-The adapter is maintained on a best-effort basis. ellmer's API still
+harnessr maintains the adapter on a best-effort basis. ellmer's API still
 changes between releases, and the adapter reads parts of it that are not
 promised to stay (the slots of its model and turn objects, \code{Chat$new()}).
 A weekly check runs the adapter's tests against ellmer's development
@@ -43,23 +44,21 @@ release catches up. The built-in \code{\link[=hr_client]{hr_client()}} does not 
 
 The adapter calls \verb{$chat()}, \verb{$chat_structured()}, \verb{$clone()}, \verb{$set_turns()}
 and \verb{$set_system_prompt()}, and refuses a chat missing any of them
-(\code{gr_bad_backend}). \verb{$chat_structured()} is used by every schema-bearing call
-(each \code{rerank} score and each \code{iterative} round), so a chat without it
-would have failed mid-run rather than at construction.
-The last two are not conveniences: this package puts its
-instructions in the system prompt, and it clears turns so that one chunk's
-call cannot leak into the next. A chat that silently dropped either would
-produce unconstrained answers with nothing to show for it.
+(\code{gr_bad_backend}). Every schema-bearing call (each \code{rerank} score and each
+\code{iterative} round) uses \verb{$chat_structured()}, so the adapter checks for it
+at construction; a chat without it would otherwise fail mid-run.
+The adapter needs the last two because this package puts its instructions
+in the system prompt and clears turns so that one chunk's call cannot leak
+into the next. A chat that dropped either would answer without those
+instructions, and nothing in the result would show it.
 }
 
-\section{What does not carry over}{
+\section{Settings and the ellmer chat}{
 
-A few things, all worth knowing before you rely on them.
-
-\code{temperature} belongs to the chat object, not to the call. ellmer fixes
+\code{temperature} belongs to the chat object: ellmer fixes
 sampling parameters when the chat is constructed, so a \code{temperature} in a
-\code{\link[=gr_read_spec]{gr_read_spec()}} cannot be honoured per-call; it is ignored and warned about
-once (\code{gr_ellmer_temperature}). Build a second chat if you need a second
+\code{\link[=gr_read_spec]{gr_read_spec()}} cannot be honoured per-call; the adapter ignores it and
+warns once (\code{gr_ellmer_temperature}). Build a second chat if you need a second
 temperature.
 
 Reasoning effort is the same. An \code{effort} in a \code{\link[=gr_read_spec]{gr_read_spec()}}, or given to
@@ -68,9 +67,9 @@ ellmer chat; it is warned about once (\code{gr_effort_unsupported}) and the
 chat's own setting applies. Each trace step keeps the effort its call asked
 for as \code{params$unsent_effort}, not \code{params$effort}, so the \code{effort} column
 of \code{as.data.frame(trace)} and \code{\link[=gr_audit_report]{gr_audit_report()}} do not count it as sent.
-(Like every client, the adapter is handed an effort only for a model the
-registry lists as a reasoning model, so for any other there is nothing to
-warn about.)
+Like every client, the adapter receives an effort only for a model the
+registry lists as a reasoning model, so for any other model it has nothing
+to warn about.
 
 The output cap does carry over, with ellmer 0.5.0 or later: each call runs on
 a chat rebuilt from yours (same provider, settings, system prompt and tools)
@@ -89,8 +88,8 @@ Every schema this package sends converts.
 
 Each call is independent. An ellmer chat accumulates turns, and this package
 issues many unrelated calls per run, so every call runs against a fresh deep
-clone with its turns cleared. Your chat object is never mutated, and no
-conversation history leaks from one chunk's call into the next.
+clone with its turns cleared. The adapter never mutates your chat object,
+and no conversation history leaks from one chunk's call into the next.
 
 For \code{\link[=hr_cache]{hr_cache()}} and \code{\link[=gr_read_many]{gr_read_many()}}'s \code{store}, the client's identity covers
 the provider, endpoint, model, the chat's \code{params()} and \code{api_args}, and its
@@ -111,7 +110,7 @@ hr_register_model("claude-sonnet-4-5", context_window = 200000, max_output = 640
 cl <- hr_ellmer_client(chat_anthropic(model = "claude-sonnet-4-5"))
 ans <- answer_document("report.pdf", "What was revenue?", "thorough", client = cl)
 
-# Locally, for nothing. A local model has no price; register it at zero so
+# A local model through Ollama has no price; register it at zero so
 # the spending limit counts it without a warning.
 hr_register_model("llama3.1", context_window = 128000, max_output = 4096,
                   input_usd = 0, output_usd = 0)

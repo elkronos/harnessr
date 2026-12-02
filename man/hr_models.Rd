@@ -12,7 +12,8 @@ A data frame with \code{id}, \code{kind}, \code{context_window}, \code{max_outpu
 \code{cached_input_usd_per_1m}. Built-in models have no prices, so their
 price columns are \code{NA} until you set them. \code{as_of} is the month a
 built-in model's limits were last checked, or the month a registered
-entry was recorded; a stale date is a prompt to verify.
+entry was recorded; check an entry with an old date against the
+provider's figures.
 }
 \description{
 List every known model

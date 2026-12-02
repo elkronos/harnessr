@@ -30,9 +30,9 @@ A function of \verb{(input, ctx)} with class
 \code{gr_step()} builds one stage of a run as a step: a function of
 \verb{(input, ctx)} that ingests, segments or reads. \code{gr_step_retrieve()}
 builds a step that ranks the chunks against the question and keeps the
-best, as the \code{retrieve} reader does, without the answer request. The
-settings are checked when the step is built, by the spec constructors
-(\code{\link[=gr_ingest_spec]{gr_ingest_spec()}}, \code{\link[=gr_segment_spec]{gr_segment_spec()}}, \code{\link[=gr_read_spec]{gr_read_spec()}}), so a
+best, as the \code{retrieve} reader does, without the answer request. The spec
+constructors (\code{\link[=gr_ingest_spec]{gr_ingest_spec()}}, \code{\link[=gr_segment_spec]{gr_segment_spec()}}, \code{\link[=gr_read_spec]{gr_read_spec()}})
+check the settings when the step is built, so a
 misspelt or out-of-range setting fails there and not on the hundredth run
 of a benchmark.
 }
@@ -53,8 +53,8 @@ kept, best first, with their scores in a \code{score} column. \code{"read"} read
 same is a fold: \code{Reduce(function(x, step) step(x, ctx), steps, item)}.
 
 Each step is an \code{\link[=hr_step]{hr_step()}} with class \code{gr_step} added and the
-attributes \code{kind} and \code{spec}, which \code{print()} shows. Its settings are
-checked against the stage's schema: \code{\link[=gr_ingest_spec]{gr_ingest_spec()}}'s, \code{\link[=gr_segment_spec]{gr_segment_spec()}}'s
+attributes \code{kind} and \code{spec}, which \code{print()} shows. The step checks its
+settings against the stage's schema: \code{\link[=gr_ingest_spec]{gr_ingest_spec()}}'s, \code{\link[=gr_segment_spec]{gr_segment_spec()}}'s
 or \code{\link[=gr_read_spec]{gr_read_spec()}}'s for \code{gr_step()}, and for \code{gr_step_retrieve()} the
 ranking settings \code{top_k}, \code{min_score}, \code{mmr}, \code{fusion}, \code{rrf_k},
 \code{lexical_blend}, \code{bm25_k1} and \code{bm25_b}. Any other setting passed to
@@ -64,8 +64,9 @@ document and returns a doc, segment takes a doc and returns chunks,
 retrieve takes and returns chunks, and read takes chunks and returns the
 answer.
 
-These steps take no skill (\code{\link[=hr_skill]{hr_skill()}}): their requests are built by the
-stage, not sent through \code{ctx$call()}, so a skill would not reach them.
+These steps take no skill (\code{\link[=hr_skill]{hr_skill()}}): the stage builds their requests
+itself and never sends them through \code{ctx$call()}, so a skill would not
+reach them.
 Passing \code{skill} is an error of class \code{hr_bad_skill}.
 }
 \examples{

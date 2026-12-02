@@ -15,10 +15,10 @@
 
 #' Bind an ingestion, segmentation and reading configuration together
 #'
-#' A recipe is the unit [gr_compare()] treats as one experiment. Fixing two axes
-#' and varying the third is what makes a difference in the answer attributable
-#' to the change you made. That is exactly what the previous release could not
-#' do, because its modes shared one chunk object.
+#' A recipe is the unit [gr_compare()] treats as one experiment. Fix two axes
+#' and vary the third, and any difference in the answer comes from the change
+#' you made. The previous release could not do this: its modes shared one chunk
+#' object.
 #'
 #' @param name Label used in results and traces.
 #' @param ingest A `gr_ingest_spec`, preset name, or named list.
@@ -78,8 +78,8 @@ print.gr_recipe <- function(x, ...) {
 #'   of `gr_recipe`s.
 #'
 #' @section `"auto"`:
-#' [answer_document()] defaults to `recipe = "auto"`. It is not a recipe but a
-#' choice between two of these, made once the document is ingested: `"fast"`
+#' [answer_document()] defaults to `recipe = "auto"`, which chooses between two
+#' of these once the document is ingested: `"fast"`
 #' for a document of at most 50,000 tokens (less on a model with a small
 #' context window), `"thorough"` for anything longer. "Choosing the recipe" in
 #' [answer_document()] gives the whole rule. Functions that read several
@@ -88,7 +88,7 @@ print.gr_recipe <- function(x, ...) {
 #'   [gr_segmenters()] and [gr_readers()] for the pieces they are made of
 #' @export
 #' @examples
-#' # What each built-in actually is, in one table.
+#' # Each built-in recipe, in one table.
 #' do.call(rbind, lapply(names(gr_recipes()), function(n) {
 #'   r <- gr_recipes(n)
 #'   data.frame(recipe = n, clean = paste(as.character(r$ingest$clean), collapse = "+"),

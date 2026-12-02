@@ -23,8 +23,8 @@
 #' is the record of what people said; matrices and consensus labels are
 #' derived from it.
 #'
-#' The checks are strict. Every problem in the rows that count is collected,
-#' and then one error of class `hr_bad_scores` lists them all, each once. Its
+#' `hr_scores()` collects every problem in the rows that count, then raises
+#' one error of class `hr_bad_scores` that lists them all, each once. Its
 #' `problems` field is a data frame with columns `row`, `item`, `rater`,
 #' `value` and `reason`. A value outside the scale is an error and is never
 #' changed to fit.
@@ -61,12 +61,12 @@
 #'
 #' Every column not named in `item`, `rater`, `value`, `status`, `started`,
 #' `completed` or `seconds` is dropped unless it is listed in `keep`. Free
-#' text, such as a rater's comment, leaves only when you ask for it.
+#' text, such as a rater's comment, stays out unless you list it in `keep`.
 #'
 #' @param data A data frame with one row per score.
 #' @param item,rater,value The names of the columns that hold the item id,
 #'   the rater id and the score.
-#' @param scale What a value may be. An [hr_rubric()]: a value must be one of
+#' @param scale The allowed values. An [hr_rubric()]: a value must be one of
 #'   its levels, and `rubric_sha256` is recorded. A character vector of
 #'   allowed values (whole numbers are taken as strings, so `1:5` allows
 #'   `"1"` to `"5"`). `"numeric"`: a value must be a number and is stored as
@@ -845,7 +845,7 @@ hr_scores_coders <- function(scores) {
 #'
 #' `hr_scores_consensus()` turns an [hr_scores()] table into one value per
 #' item. An item one rater scored takes that score, and an item whose raters
-#' agree takes the value they gave, under every rule. Where raters disagree:
+#' agree takes the value they gave, under every rule. On a disagreement, each rule gives:
 #'
 #' - `"majority"`: the value more than half of the item's raters gave. With
 #'   no such value (a tie, or three raters with three values) the item gets
@@ -856,11 +856,11 @@ hr_scores_coders <- function(scores) {
 #'   on an item they agreed on.
 #'
 #' An item left `NA` has `conflict = TRUE`, and the `conflicts` attribute
-#' counts such items. Nothing is refused for being unsettled: settle them in
+#' counts such items. An unsettled item is not an error: settle them in
 #' `adjudication`, or leave them out of what you build from the result.
 #'
 #' The document layer's [gr_reference_consensus()] settles screening
-#' decisions differently on purpose. It knows the two levels `"include"` and
+#' decisions differently. It knows the two levels `"include"` and
 #' `"exclude"`, settles a tie as `"include"` so that a reference never drops
 #' a record half its reviewers kept, and stops on a disagreement no
 #' adjudicator settled. Scores here can be on any scale, and no level of an
@@ -868,7 +868,7 @@ hr_scores_coders <- function(scores) {
 #' counted.
 #'
 #' @param scores An [hr_scores()] table.
-#' @param rule How a disagreement is settled: `"majority"`, `"unanimous"` or
+#' @param rule The rule that settles a disagreement: `"majority"`, `"unanimous"` or
 #'   `"adjudicated"`.
 #' @param adjudication For `rule = "adjudicated"`, the adjudicator's value
 #'   for each item settled: a data frame with columns `item_id` and `value`,

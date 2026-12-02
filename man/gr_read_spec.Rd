@@ -85,8 +85,8 @@ default) is plain top-k. Below 1, chunks are picked greedily by
 \verb{mmr * relevance - (1 - mmr) * similarity to what is already picked}, so
 three chunks saying the same thing do not all get in and pay for each other.
 Costs nothing: the vectors are already computed. \code{0.7} is a reasonable
-place to start; \code{0} selects for novelty alone and will happily pick
-irrelevant chunks because they are different.}
+place to start; \code{0} selects for novelty alone and picks irrelevant chunks
+because they differ.}
 
 \item{context_order}{Where the selected chunks sit in the prompt.
 \code{"relevance"} (default) is most relevant first; \code{"document"} restores the
@@ -119,19 +119,18 @@ the recursion depth cap.}
 \item{preview_tokens}{For \code{preview}: the cap on the outline the planner sees.
 The outline is built from section labels, sizes and short excerpts (never
 the full text), and per-section excerpts shrink until the whole thing fits,
-so every section stays visible to the planner rather than the outline being
-truncated and some sections never being offered to it at all. The planner is
-an LLM call about a long document and so prone to exactly the degradation
-this package manages; keeping its input small is the mitigation.}
+so the planner sees every section; a truncated outline would hide the last
+ones. The planner is itself a model call about a long document, and a small
+outline keeps it short enough to read well.}
 
 \item{restate}{Whether to repeat the question before the excerpts as well as
 after them: \code{"auto"} when the body is long enough to bury the first ask,
 \code{"always"}, or \code{"never"}. \code{"window"} repeats it once the excerpts pass the
 length the model attends to reliably, its effective window; no model's
 effective window is measured yet, so it repeats the question before
-excerpts longer than 50,000 tokens and warns (\code{gr_window_unmeasured}). A setting rather than a rule, because whether it
-helps is a question about your corpus and your model. Point \code{\link[=gr_compare]{gr_compare()}}
-at two recipes differing only in this and find out.}
+excerpts longer than 50,000 tokens and warns (\code{gr_window_unmeasured}). It is a setting because the benefit depends on
+your corpus and your model: run \code{\link[=gr_compare]{gr_compare()}} on two recipes that differ
+only in \code{restate}.}
 
 \item{members}{For \code{ensemble}: the reader names to combine.}
 
@@ -153,16 +152,16 @@ relevance scoring; \code{summary_model} by \code{hierarchical}'s summarisation.}
 
 The trace is complete either way: workers keep their own and the parent
 absorbs them, in input order, so a parallel run reports the same calls,
-tokens and cost as the same run made sequentially. So is what the client
-keeps: a mock's or backend's \verb{$calls()} and \verb{$embeds()}, and the hit,
+tokens and cost as the same run made sequentially. The client's records
+match too: a mock's or backend's \verb{$calls()} and \verb{$embeds()}, and the hit,
 miss and write counts of an attached cache, include the calls made in
 workers, added back in input order. A replay client always runs one
 request at a time, since it hands out its recording in order.
 
 Two things do not cross the process boundary. The limits in
 \code{\link[=hr_options]{hr_options()}} are checked before a batch is sent and not inside it,
-since a worker cannot see what the others spend. So the pre-flight check,
-which runs in the parent, holds a parallel run to its worst case, every
+since a worker cannot see what the others spend. The pre-flight check
+therefore runs in the parent and holds a parallel run to its worst case, every
 reply at its cap and as many merge or summary levels as replies that size
 need, against both \code{max_calls} and \code{max_cost_usd}; and each batch goes to
 the workers only when it fits what the run has left at its own worst
@@ -462,8 +461,8 @@ run with it. The other readers send exactly what they sent before.
 
 \section{Out-of-range values}{
 
-Numeric arguments are clamped into a usable range and the change is warned
-about, never applied silently: \code{top_k} [1, 1e4], \code{fan_in} [2, 32],
+\code{gr_read_spec()} clamps numeric arguments into a usable range and warns
+about every change: \code{top_k} [1, 1e4], \code{fan_in} [2, 32],
 \code{max_levels} [1, 12], \code{max_rounds} [1, 20], \code{rerank_candidates} [1, 1e4],
 \code{rerank_min_score} [0, 10], \code{preview_tokens} [100, 1e5],
 \code{delay_between_calls} [0, 600],
@@ -571,8 +570,8 @@ The labels are the \code{stage} column of \code{as.data.frame(trace)}:
 more than one level labels the levels below its final merge \code{.level1},
 \code{.level2} and so on, which its own name covers.
 
-A starting point, not a default: low for the many mechanical calls and high
-for the few that judge.
+A map to start from, which no setting applies for you: low for the many
+mechanical calls and high for the few that judge.
 
 \if{html}{\out{<div class="sourceCode">}}\preformatted{effort = c("extract.chunk" = "low", "skim.extract" = "low",
            "rerank.score" = "low", segment = "low", "map.answer" = "low",
@@ -592,7 +591,7 @@ tokens whatever the effort, and the cost limits are checked at that cap.
 \examples{
 gr_read_spec("retrieve", top_k = 8)$top_k
 
-# Out-of-range settings are corrected loudly, not quietly.
+# An out-of-range setting is clamped, with a warning.
 suppressWarnings(gr_read_spec("hierarchical", fan_in = 999)$fan_in)
 
 # Reasoning effort by stage: little for the per-chunk calls, more for the
