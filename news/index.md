@@ -931,6 +931,48 @@
   registers a replacement claim before the sheets go out and ends with
   the admission, offline.
 
+### Admission gates scoring
+
+- **[`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+  gains `admission`.** Pass an
+  [`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+  result for the judge. With one that passed, the rows stay reportable.
+  With one that did not pass, the judge is a triage tool:
+  [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+  marks every row `reportable = FALSE`,
+  [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+  leaves them out of accuracy (and stops with class `hr_bench_triage`
+  when no reportable row is left, or when a confirmatory or registered
+  report meets the rows), and
+  [`print()`](https://rdrr.io/r/base/print.html) shows their accuracy in
+  a `triage` column. An admission made for another configuration or from
+  another validation record stops with class
+  `hr_judge_admission_mismatch`, and one changed after it was made with
+  `hr_judge_admission_hash_mismatch`. The scorer’s trace names the
+  admission in `meta$admission`.
+- **The default, `admission = NULL`, keeps the rows reportable as
+  before.** The first judge scorer built without an admission in a
+  session warns with class `hr_judge_not_admitted` that its accuracy is
+  triage; later ones do not. This default is reviewed at the next minor
+  release, which may make `NULL` mark the rows not reportable.
+- **[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+  records the scorer’s provenance** in a `scorer_provenance` attribute:
+  its kind (`"exact"`, `"judge"` or `"custom"`), its name, `fn_sha256`,
+  a SHA-256 of its code, and for a judge its configuration hash, its
+  validation record’s `record_sha256`, its admission’s `record_sha256`
+  and whether the admission passed. The code hash is over the function
+  as [`deparse()`](https://rdrr.io/r/base/deparse.html) writes it with
+  source references removed, so it stays the same across sessions, with
+  `keep.source` on or off and with or without byte compiling.
+  [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+  writes the attribute with the others.
+- An admission for a scoring claim read back from its text (as the run
+  store will read it) is no longer refused: the reader took `routes` for
+  the missing `route`, so the `record_sha256` check failed.
+- “From a review sample to a corrected estimate” in
+  [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+  scores with a passing and a failing admission.
+
 ### Benchmark files
 
 - **[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)

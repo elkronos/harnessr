@@ -296,8 +296,8 @@
 <td>test-core-bench-file.R</td>
 <td>Writes any benchmark, its column types, attributes and traces to one JSON file.</td>
 </tr><tr><td><code><a href="reference/hr_benchmark.html">hr_benchmark()</a></code></td>
-<td>test-core-bench.R and the other test-core-bench files</td>
-<td>Runs any arms against a reference set.</td>
+<td>test-core-bench.R, the other test-core-bench files, test-scorer-provenance.R</td>
+<td>Runs any arms against a reference set and records the scorer’s provenance.</td>
 </tr><tr><td><code><a href="reference/hr_calibrate_signal.html">hr_calibrate_signal()</a></code></td>
 <td>test-core-signals.R, test-labels.R</td>
 <td>Calibrates a self-signal against graded items, for any module.</td>
@@ -410,8 +410,8 @@
 <td>test-core-bench.R, test-core-judge.R</td>
 <td>A scoring rule for exact matches, for any outputs.</td>
 </tr><tr><td><code><a href="reference/hr_scorer_judge.html">hr_scorer_judge()</a></code></td>
-<td>test-core-judge.R, test-judge-rubric.R</td>
-<td>Scores benchmark runs with a validated judge.</td>
+<td>test-core-judge.R, test-judge-rubric.R, test-admission-gate.R</td>
+<td>Scores benchmark runs with a validated judge, gated by its admission.</td>
 </tr><tr><td><code><a href="reference/hr_scores_agreement.html">hr_scores_agreement()</a></code></td>
 <td>test-core-scores-views.R</td>
 <td>Krippendorff’s alpha between the raters of any scores, through <code><a href="reference/hr_agreement.html">hr_agreement()</a></code>.</td>

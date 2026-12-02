@@ -198,7 +198,9 @@ they graded the run's answers, they did not make them. The match is exact, so
 note <code><a href="hr_report.html">hr_report()</a></code> adds.</p></dd>
 
 <dt><code>reportable</code></dt>
-<dd><p><code>FALSE</code> for rows on the dev split.</p></dd>
+<dd><p><code>FALSE</code> for rows on the dev split, and for every
+row when the scorer is a judge whose admission did not pass (see
+<code><a href="hr_scorer_judge.html">hr_scorer_judge()</a></code>).</p></dd>
 
 <dt><code>priced</code>, <code>as_of</code>, <code>certain</code></dt>
 <dd><p>Where the run's <code>usd</code> came from,
@@ -217,13 +219,55 @@ single values is written as text. A benchmark of arms made by
 
 
 </dl><p>Attributes record the arms (<code>arms</code>: name, version, hash, derived_from),
-the reference hash, <code>runs</code>, <code>split</code>, <code>seed</code>, the scorer's name, and the
-traces. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows each arm's accuracy over the reportable rows, the
+the reference hash, <code>runs</code>, <code>split</code>, <code>seed</code>, the scorer's name, the
+scorer's provenance and the traces. <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows each arm's accuracy
+over the reportable rows, the
 mean over runs within each item and then over items, leaving out items
 with no label; the dev split's accuracy, when there is one, is shown apart
-in its own column. It adds failures and cost, with the month of the prices
-or the models that have none, and is descriptive only: no interval.
-To keep a benchmark, traces included, for a later report or as the frozen
+in its own column, and so is the accuracy of rows scored by a judge that
+failed admission, in a <code>triage</code> column. It adds failures and cost, with
+the month of the prices
+or the models that have none, and is descriptive only: no interval.</p>
+<p>The <code>scorer_provenance</code> attribute is a list that says which scorer made
+the scores:</p><dl><dt><code>kind</code></dt>
+<dd><p><code>"exact"</code> for <code><a href="hr_scorer.html">hr_scorer_exact()</a></code>, <code>"judge"</code> for
+<code><a href="hr_scorer_judge.html">hr_scorer_judge()</a></code>, <code>"custom"</code> for any other <code><a href="hr_scorer.html">hr_scorer()</a></code>.</p></dd>
+
+<dt><code>name</code></dt>
+<dd><p>The scorer's name, as in the <code>scorer</code> attribute.</p></dd>
+
+<dt><code>fn_sha256</code></dt>
+<dd><p>The SHA-256 of the scorer function's code.</p></dd>
+
+<dt><code>fn_hash_method</code></dt>
+<dd><p>How <code>fn_sha256</code> was made: <code>"deparse"</code>, the
+function's arguments and body as <code><a href="https://rdrr.io/r/base/deparse.html" class="external-link">deparse()</a></code> writes them once
+<code><a href="https://rdrr.io/r/utils/removeSource.html" class="external-link">utils::removeSource()</a></code> has taken out the source references, lines
+joined with a newline. The code, not the source text or the
+serialised function, so the hash stays the same across sessions, with
+<code>options(keep.source)</code> on or off, and with or without byte compiling.
+Comments and spacing do not change it. The function's environment is
+left out, so two scorers with the same code and different captured
+values share a hash. Two things can change it: another R version can
+write some code differently, and <code><a href="https://rdrr.io/r/base/deparse.html" class="external-link">deparse()</a></code> writes a non-ASCII
+character in the code by the session's locale, so a scorer whose code
+holds one hashes differently under <code>LC_ALL=C</code> and a UTF-8 locale.
+A <code>\u</code> escape does not help, since R reads it as the character;
+build the string with <code><a href="https://rdrr.io/r/base/utf8Conversion.html" class="external-link">intToUtf8()</a></code> to keep the code ASCII.</p></dd>
+
+<dt><code>config_hash</code>, <code>validation_sha256</code></dt>
+<dd><p>For a judge: its
+configuration's hash and its validation record's <code>record_sha256</code>.
+<code>NA</code> for other scorers.</p></dd>
+
+<dt><code>admission_sha256</code>, <code>admitted</code></dt>
+<dd><p>For a judge with an admission,
+the admission's <code>record_sha256</code> and whether it passed. <code>NA</code>
+otherwise.</p></dd>
+
+
+</dl><p><code><a href="hr_bench_save.html">hr_bench_save()</a></code> writes the attribute with the others.</p>
+<p>To keep a benchmark, traces included, for a later report or as the frozen
 sample of a drift check, save it with <code><a href="hr_bench_save.html">hr_bench_save()</a></code> and read it back
 with <code><a href="hr_bench_save.html">hr_bench_read()</a></code>.</p>
     </div>

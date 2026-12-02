@@ -205,7 +205,7 @@ content.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu">hr_store</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"store-example"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">s</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_store&gt; runs side, content full, not masked</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   /tmp/RtmpacX10R/store-example</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   /tmp/Rtmplblxl5/store-example</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   0 run(s), 0 benchmark(s), 0 other object(s)</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">cl</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">m</span>, <span class="va">p</span><span class="op">)</span> <span class="st">"Revenue was 45.2 million dollars."</span><span class="op">)</span></span></span>
@@ -214,7 +214,7 @@ content.</p>
 <span class="r-in"><span><span class="va">uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">s</span>, <span class="va">tr</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">s</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"run_id"</span>, <span class="st">"calls"</span>, <span class="st">"tokens_in"</span>, <span class="st">"spent_usd"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                          run_id calls tokens_in spent_usd</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 run_20261202062459.340_c925a3     1         7         0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 run_20261202080522.332_f2a2b5     1         7         0</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A heldout store holds what the runs are scored against.</span></span></span>
 <span class="r-in"><span><span class="va">held</span> <span class="op">&lt;-</span> <span class="fu">hr_store</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"heldout-example"</span><span class="op">)</span>, holds <span class="op">=</span> <span class="st">"heldout"</span><span class="op">)</span></span></span>

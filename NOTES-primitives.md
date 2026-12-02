@@ -102,7 +102,7 @@ documents, which is why they are core. Each has tests of its own.
 | [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md) | test-core-bench-review.R | Reads the reply text of any benchmark run from its trace, and refuses a trace that keeps none. |
 | [`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md) | test-core-bench-file.R | Reads any benchmark file back as the benchmark it was saved from. |
 | [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md) | test-core-bench-file.R | Writes any benchmark, its column types, attributes and traces to one JSON file. |
-| [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md) | test-core-bench.R and the other test-core-bench files | Runs any arms against a reference set. |
+| [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md) | test-core-bench.R, the other test-core-bench files, test-scorer-provenance.R | Runs any arms against a reference set and records the scorer’s provenance. |
 | [`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md) | test-core-signals.R, test-labels.R | Calibrates a self-signal against graded items, for any module. |
 | [`hr_calibration_valid()`](https://elkronos.github.io/harnessr/reference/hr_calibration_valid.md) | test-core-signals.R | Says whether a calibration record is valid for a run. |
 | [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md) | test-compose.R | Runs any steps in order as one arm, and derives a chain by dropping or replacing a step. |
@@ -140,7 +140,7 @@ documents, which is why they are core. Each has tests of its own.
 | [`hr_rubric_read()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md) | test-core-rubric.R, test-judge-validation-file.R | Reads a rubric file as plain data and checks its SHA-256. |
 | [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md) | test-core-rubric.R | Writes a rubric as a canonical JSON file another language can check. |
 | [`hr_scorer_exact()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md) | test-core-bench.R, test-core-judge.R | A scoring rule for exact matches, for any outputs. |
-| [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md) | test-core-judge.R, test-judge-rubric.R | Scores benchmark runs with a validated judge. |
+| [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md) | test-core-judge.R, test-judge-rubric.R, test-admission-gate.R | Scores benchmark runs with a validated judge, gated by its admission. |
 | [`hr_scores_agreement()`](https://elkronos.github.io/harnessr/reference/hr_scores_agreement.md) | test-core-scores-views.R | Krippendorff’s alpha between the raters of any scores, through [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md). |
 | [`hr_scores_coders()`](https://elkronos.github.io/harnessr/reference/hr_scores_coders.md) | test-core-scores-views.R | Spreads any scores into the items by raters matrix the agreement, alternative annotator and reference functions take. |
 | [`hr_scores_consensus()`](https://elkronos.github.io/harnessr/reference/hr_scores_consensus.md) | test-core-scores-views.R | One value per item from several raters on any scale; ties and unsettled disagreements stay `NA` and are counted. |

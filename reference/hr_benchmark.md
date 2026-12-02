@@ -157,7 +157,9 @@ item x arm x run and the columns
 
 - `reportable`:
 
-  `FALSE` for rows on the dev split.
+  `FALSE` for rows on the dev split, and for every row when the scorer
+  is a judge whose admission did not pass (see
+  [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)).
 
 - `priced`, `as_of`, `certain`:
 
@@ -182,15 +184,72 @@ item x arm x run and the columns
   alone has none.
 
 Attributes record the arms (`arms`: name, version, hash, derived_from),
-the reference hash, `runs`, `split`, `seed`, the scorer's name, and the
-traces. [`print()`](https://rdrr.io/r/base/print.html) shows each arm's
-accuracy over the reportable rows, the mean over runs within each item
-and then over items, leaving out items with no label; the dev split's
-accuracy, when there is one, is shown apart in its own column. It adds
-failures and cost, with the month of the prices or the models that have
-none, and is descriptive only: no interval. To keep a benchmark, traces
-included, for a later report or as the frozen sample of a drift check,
-save it with
+the reference hash, `runs`, `split`, `seed`, the scorer's name, the
+scorer's provenance and the traces.
+[`print()`](https://rdrr.io/r/base/print.html) shows each arm's accuracy
+over the reportable rows, the mean over runs within each item and then
+over items, leaving out items with no label; the dev split's accuracy,
+when there is one, is shown apart in its own column, and so is the
+accuracy of rows scored by a judge that failed admission, in a `triage`
+column. It adds failures and cost, with the month of the prices or the
+models that have none, and is descriptive only: no interval.
+
+The `scorer_provenance` attribute is a list that says which scorer made
+the scores:
+
+- `kind`:
+
+  `"exact"` for
+  [`hr_scorer_exact()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
+  `"judge"` for
+  [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md),
+  `"custom"` for any other
+  [`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md).
+
+- `name`:
+
+  The scorer's name, as in the `scorer` attribute.
+
+- `fn_sha256`:
+
+  The SHA-256 of the scorer function's code.
+
+- `fn_hash_method`:
+
+  How `fn_sha256` was made: `"deparse"`, the function's arguments and
+  body as [`deparse()`](https://rdrr.io/r/base/deparse.html) writes them
+  once
+  [`utils::removeSource()`](https://rdrr.io/r/utils/removeSource.html)
+  has taken out the source references, lines joined with a newline. The
+  code, not the source text or the serialised function, so the hash
+  stays the same across sessions, with `options(keep.source)` on or off,
+  and with or without byte compiling. Comments and spacing do not change
+  it. The function's environment is left out, so two scorers with the
+  same code and different captured values share a hash. Two things can
+  change it: another R version can write some code differently, and
+  [`deparse()`](https://rdrr.io/r/base/deparse.html) writes a non-ASCII
+  character in the code by the session's locale, so a scorer whose code
+  holds one hashes differently under `LC_ALL=C` and a UTF-8 locale. A
+  `\u` escape does not help, since R reads it as the character; build
+  the string with
+  [`intToUtf8()`](https://rdrr.io/r/base/utf8Conversion.html) to keep
+  the code ASCII.
+
+- `config_hash`, `validation_sha256`:
+
+  For a judge: its configuration's hash and its validation record's
+  `record_sha256`. `NA` for other scorers.
+
+- `admission_sha256`, `admitted`:
+
+  For a judge with an admission, the admission's `record_sha256` and
+  whether it passed. `NA` otherwise.
+
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+writes the attribute with the others.
+
+To keep a benchmark, traces included, for a later report or as the
+frozen sample of a drift check, save it with
 [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
 and read it back with
 [`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md).

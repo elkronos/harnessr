@@ -85,7 +85,8 @@ decisions are not evidence of accuracy.</p>
 <span>  governor <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  draw_index <span class="op">=</span> <span class="fl">0L</span>,</span>
 <span>  judge_model <span class="op">=</span> <span class="va">judge_config</span><span class="op">$</span><span class="va">model</span>,</span>
-<span>  trust <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  trust <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  admission <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -130,11 +131,20 @@ can match it. <code>NA</code> records no comparison.</p></dd>
 a file; <code>TRUE</code> accepts one and writes it to the scorer's trace. See
 "Records from files". Ignored for a record made in this session.</p></dd>
 
+
+<dt id="arg-admission">admission<a class="anchor" aria-label="anchor" href="#arg-admission"></a></dt>
+<dd><p><code>NULL</code> (the default), or an <code><a href="hr_judge_admit.html">hr_judge_admit()</a></code> result for
+this judge's <code>validation</code> record. See "Admission".</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An <code>hr_scorer</code> with three more elements: <code>trace</code>, the judge's
-<code>gr_trace</code>, <code>config_hash</code> and <code>judge_model</code>.</p>
+    <p>An <code>hr_scorer</code> with more elements: <code>trace</code>, the judge's
+<code>gr_trace</code>, <code>config_hash</code>, <code>judge_model</code>, <code>kind</code> (<code>"judge"</code>),
+<code>validation_sha256</code> (the validation record's <code>record_sha256</code>),
+<code>admission_sha256</code> (the admission's <code>record_sha256</code>, <code>NA</code> without one)
+and <code>admitted</code> (<code>TRUE</code> or <code>FALSE</code>, <code>NA</code> without an admission).
+<code><a href="hr_benchmark.html">hr_benchmark()</a></code> records these in its <code>scorer_provenance</code> attribute.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -152,6 +162,33 @@ sorted as <code><a href="hr_scorer.html">hr_scorer_exact()</a></code> sorts them
 held to <code>governor</code>, and never in the runs' traces, so a benchmark's cost
 columns leave judging out. Accuracy estimated by a judge should be
 reported corrected against human labels, with <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="admission">Admission<a class="anchor" aria-label="anchor" href="#admission"></a></h2>
+
+
+<p>An admission from <code><a href="hr_judge_admit.html">hr_judge_admit()</a></code> decides whether the judge's scores
+count as accuracy. With one that passed, <code><a href="hr_benchmark.html">hr_benchmark()</a></code> keeps the rows
+reportable. With one that did not pass, the judge is a triage tool: every
+row of the benchmark gets <code>reportable = FALSE</code>, and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows their
+accuracy in a <code>triage</code> column. <code><a href="hr_report.html">hr_report()</a></code> leaves triage rows out of
+accuracy with a note when reportable rows sit beside them; since every
+row of such a benchmark is triage, it stops there with an error of class
+<code>hr_bench_triage</code>. An admission for either claim, <code>"scoring"</code> or
+<code>"replacement"</code>, counts.</p>
+<p>The admission must be for this judge. One made for another configuration
+(its <code>config_hash</code>) or from another validation record (its
+<code>validation_record_sha256</code>, compared with the record's <code>record_sha256</code>)
+stops with an error of class <code>hr_judge_admission_mismatch</code>. One changed
+after it was made, so that its own <code>record_sha256</code> no longer matches,
+stops with <code>hr_judge_admission_hash_mismatch</code>. The scorer's trace names
+the admission in <code>meta$admission</code> (<code>record_sha256</code> and <code>admitted</code>).</p>
+<p>With <code>admission = NULL</code> the rows stay reportable, as before admission
+existed, and the first judge scorer built that way in a session warns
+with class <code>hr_judge_not_admitted</code>: the judge has no admission, so its
+accuracy is triage. Later scorers in the session do not warn again. This
+default is reviewed at the next minor release, which may make <code>NULL</code>
+mark the rows not reportable.</p>
     </div>
     <div class="section level2">
     <h2 id="records-from-files">Records from files<a class="anchor" aria-label="anchor" href="#records-from-files"></a></h2>
@@ -226,6 +263,7 @@ a different model to it.</p>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">'{"verdict": "%s", "reason": "."}'</span>, <span class="kw">if</span> <span class="op">(</span><span class="va">ok</span><span class="op">)</span> <span class="st">"pass"</span> <span class="kw">else</span> <span class="st">"fail"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">sc</span> <span class="op">&lt;-</span> <span class="fu">hr_scorer_judge</span><span class="op">(</span><span class="va">cfg</span>, <span class="va">v</span>, <span class="va">grader</span><span class="op">)</span></span></span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>This judge scorer has no admission, so its accuracy is triage: no registered thresholds were checked against its validation record. Its rows stay reportable for now; pass `admission = hr_judge_admit(...)` to hr_scorer_judge() to check them. Shown once per session.</span>
 <span class="r-in"><span><span class="va">sc</span><span class="op">$</span><span class="fu">fn</span><span class="op">(</span><span class="st">"Capital of France?"</span>, <span class="st">"Paris"</span>, <span class="st">"Paris"</span><span class="op">)</span><span class="op">$</span><span class="va">correct</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
 <span class="r-in"><span><span class="va">sc</span><span class="op">$</span><span class="fu">fn</span><span class="op">(</span><span class="st">"Capital of France?"</span>, <span class="st">"Lyon"</span>, <span class="st">"Paris"</span><span class="op">)</span><span class="op">$</span><span class="va">correct</span></span></span>
@@ -237,11 +275,17 @@ a different model to it.</p>
 <span class="r-in"><span><span class="va">shared</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_judge_validation_save.html">hr_judge_validation_read</a></span><span class="op">(</span><span class="va">path</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu">hr_scorer_judge</span><span class="op">(</span><span class="va">cfg</span>, <span class="va">shared</span>, <span class="va">grader</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Error in hr_scorer_judge(cfg, shared, grader) : </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   This validation record was read from a file (record_sha256 318657ed17fd). Its SHA-256 shows the file was not changed, not who made it or that a judge gave those verdicts. Run the judge again on the shared items with hr_judge_revalidate(), which gives a record of your own, or pass `trust = TRUE` to use the record as it is; the trace then says so.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   This validation record was read from a file (record_sha256 f97736ae87df). Its SHA-256 shows the file was not changed, not who made it or that a judge gave those verdicts. Run the judge again on the shared items with hr_judge_revalidate(), which gives a record of your own, or pass `trust = TRUE` to use the record as it is; the trace then says so.</span>
 <span class="r-in"><span><span class="va">trusted</span> <span class="op">&lt;-</span> <span class="fu">hr_scorer_judge</span><span class="op">(</span><span class="va">cfg</span>, <span class="va">shared</span>, <span class="va">grader</span>, trust <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">trusted</span><span class="op">$</span><span class="va">trace</span><span class="op">$</span><span class="va">meta</span><span class="op">$</span><span class="va">validation</span><span class="op">$</span><span class="va">trusted</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">path</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Admit the judge for scoring and score with it.</span></span></span>
+<span class="r-in"><span><span class="va">adm</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_judge_admit.html">hr_judge_admit</a></span><span class="op">(</span><span class="va">v</span>, sens_min <span class="op">=</span> <span class="fl">0.75</span>, spec_min <span class="op">=</span> <span class="fl">0.70</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">admitted</span> <span class="op">&lt;-</span> <span class="fu">hr_scorer_judge</span><span class="op">(</span><span class="va">cfg</span>, <span class="va">v</span>, <span class="va">grader</span>, admission <span class="op">=</span> <span class="va">adm</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">admitted</span><span class="op">$</span><span class="va">admitted</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

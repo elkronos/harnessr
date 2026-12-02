@@ -854,10 +854,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-02T06:28:08.791Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-02T08:09:37.033Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash 39fb7123a43b
+#>   Margins and MDD in points; reference d453122a93af; hash 321faba3a6e5
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -968,7 +968,7 @@ judged[c(5, 70)] <- NA       # unresolved by the judge
 v <- hr_judge_validate(cfg, data.frame(judge = judged, human = human), B = 200)
 v
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
-#>   origin: session, record_sha256 f3e2fc7d91dc
+#>   origin: session, record_sha256 c735b316e6ae
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
@@ -1011,9 +1011,19 @@ grader_judge <- hr_mock_client(function(messages, params) {
   sprintf('{"verdict": "%s", "reason": "Compared."}', if (ok) "pass" else "fail")
 })
 judge_scorer <- hr_scorer_judge(cfg, v, grader_judge)
+#> Warning in hr_scorer_judge(cfg, v, grader_judge): This judge scorer has no
+#> admission, so its accuracy is triage: no registered thresholds were checked
+#> against its validation record. Its rows stay reportable for now; pass
+#> `admission = hr_judge_admit(...)` to hr_scorer_judge() to check them. Shown
+#> once per session.
 judge_scorer$fn("What was revenue?", "It came to 45.2 million dollars.", "45.2 million")$correct
 #> [1] TRUE
 ```
+
+The warning comes once per session: this scorer has no admission, so its
+rows count as accuracy only because the default keeps them reportable.
+“From a review sample to a corrected estimate” below admits a judge and
+scores with the admission.
 
 Accuracy scored by a judge carries the judge’s own errors.
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
@@ -1229,7 +1239,7 @@ identical(back$rubric_sha256, rubric$rubric_sha256)
 as_json(back)
 #> {
 #>   "author": "A. Person",
-#>   "created_utc": "2026-12-02T06:28:23Z",
+#>   "created_utc": "2026-12-02T08:09:55Z",
 #>   "format": "harnessr-rubric",
 #>   "harnessr": "0.7.0.9000",
 #>   "hr_schema_version": 1,
@@ -1432,7 +1442,7 @@ hr_judge_validation_save(v, record_path)
 shared <- hr_judge_validation_read(record_path)
 shared
 #> <hr_judge_validation> config e9b61470aa4b (grade, mock-judge)
-#>   origin: file, record_sha256 f3e2fc7d91dc
+#>   origin: file, record_sha256 c735b316e6ae
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]
@@ -1708,7 +1718,7 @@ ls_scores
 #>   scale: rubric faithful-answer, rubric_sha256 db80a095c2be
 #>   status: column `was_cancelled`, kept submitted; dropped none
 #>   rater ids: HMAC-SHA256 under a key not stored
-#>   source: "/tmp/RtmpMM8DN8/file2c51443286b7.json", source_sha256 af5165d53d5e
+#>   source: "/tmp/Rtmpc658tI/file2d6cf8fbc1a.json", source_sha256 af5165d53d5e
 #>  item_id                                                         rater_id value
 #>        1 0345b64b4f441fc964e49d80250f1930027a633a606b8c970c4f6b6f204d3a78  pass
 #>        1 4ae4d09c3afe10f3984fef1d8f909c8d84ed2b6a35943065f312cb8e139ebc66  fail
@@ -1847,7 +1857,7 @@ panel_labels <- hr_scores_judge_labels(panel, panel_verdicts, consensus = settle
                                        judge_config = graded)
 hr_judge_validate(graded, panel_labels, B = 200)
 #> <hr_judge_validation> config 6ee3f529e08f (grade, mock-judge)
-#>   origin: session, record_sha256 f344923b17c0
+#>   origin: session, record_sha256 59f2b4feee76
 #>   task: not given, labels_sha256 58ed7f31721a
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative
@@ -2028,7 +2038,7 @@ sums_registration <- hr_judge_registration(sens_min = 0.85, spec_min = 0.50,
                                            task = "sums")
 sums_registration
 #> <hr_judge_registration> replacement claim, route ceiling
-#>   origin: session, record_sha256 2a23b2076b36, created 2026-12-02T06:28:28.266Z
+#>   origin: session, record_sha256 ac6964a9c8e6, created 2026-12-02T08:10:02.647Z
 #>   task: sums
 #>   sensitivity lower bound >= 0.85, specificity lower bound >= 0.50
 #>   swap inconsistency <= 0.10
@@ -2175,7 +2185,7 @@ review_pairs <- hr_scores_judge_labels(review_scores, on_sheet, consensus = revi
                                        judge_config = graded)
 hr_judge_validate(graded, review_pairs, B = 200)
 #> <hr_judge_validation> config 6ee3f529e08f (grade, mock-judge)
-#>   origin: session, record_sha256 4b1f0de29526
+#>   origin: session, record_sha256 68981d876089
 #>   task: not given, labels_sha256 e2450ec010f3
 #>   items: 160 labelled (89 positive, 71 negative), 0 unresolved, 0 dropped
 #>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative
@@ -2228,9 +2238,9 @@ admit_validation <- hr_judge_validate(graded, review_pairs, B = 200, ceiling = r
                                       registration = sums_registration)
 admit_validation
 #> <hr_judge_validation> config 6ee3f529e08f (grade, mock-judge)
-#>   origin: session, record_sha256 76b1a79a50bc
+#>   origin: session, record_sha256 ea6cfce358bc
 #>   task: not given, labels_sha256 e2450ec010f3
-#>   registration: record_sha256 2a23b2076b36; labels imported: 2026-12-02T06:28:28Z
+#>   registration: record_sha256 ac6964a9c8e6; labels imported: 2026-12-02T08:10:03Z
 #>   items: 160 labelled (89 positive, 71 negative), 0 unresolved, 0 dropped
 #>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative
 #>   kappa:       0.713 [0.598, 0.807]
@@ -2251,8 +2261,8 @@ condition, and leaves the record as it was:
 
 hr_judge_admit(admit_validation, hr_judge_registration_read(registration_path))
 #> <hr_judge_admission> not admitted for a replacement claim by the ceiling route
-#>   thresholds: registered (from the registration); the registration was made at 2026-12-02T06:28:28.266Z, in the second the scores were imported (2026-12-02T06:28:28Z, kept to the second); their order within that second is not shown
-#>   record: config 6ee3f529e08f, record_sha256 76b1a79a50bc, task sums
+#>   thresholds: registered (from the registration); the registration was made at 2026-12-02T08:10:02.647Z, before the scores were imported at 2026-12-02T08:10:03Z
+#>   record: config 6ee3f529e08f, record_sha256 ea6cfce358bc, task sums
 #>   sensitivity pass       lower bound of the Wilson interval 0.939 is at or above 0.85
 #>   specificity pass       lower bound of the Wilson interval 0.590 is at or above 0.50
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10
@@ -2280,7 +2290,7 @@ directly, with the record at hand, the bounds are labelled post hoc:
 hr_judge_admit(admit_validation, sens_min = 0.85, spec_min = 0.50)
 #> <hr_judge_admission> admitted for a scoring claim
 #>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand
-#>   record: config 6ee3f529e08f, record_sha256 76b1a79a50bc
+#>   record: config 6ee3f529e08f, record_sha256 ea6cfce358bc
 #>   sensitivity pass       lower bound of the Wilson interval 0.939 is at or above 0.85
 #>   specificity pass       lower bound of the Wilson interval 0.590 is at or above 0.50
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10
@@ -2291,6 +2301,78 @@ hr_judge_admit(admit_validation, sens_min = 0.85, spec_min = 0.50)
 
 For the label to read “registered”, register the scoring claim before
 the sheets go out, as the replacement claim was here.
+
+An admission decides whether the judge’s scores count as accuracy. Pass
+it to
+[`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+with the record it was made from. The judge grades each of the 400 runs
+in two orders, so give it a governor with room for 800 calls. With the
+scoring admission, which passed, the benchmark’s rows stay reportable:
+
+``` r
+
+judge_limits <- function() hr_governor(max_calls = 800)
+scoring <- hr_judge_admit(admit_validation, sens_min = 0.85, spec_min = 0.50)
+admitted_judge <- hr_scorer_judge(graded, admit_validation, lenient,
+                                  governor = judge_limits(), admission = scoring)
+hr_benchmark(list(careful, hasty), sums, runs = 5, client = adder, scorer = admitted_judge)
+#> <hr_bench> 2 arm(s) x 40 item(s) in 10 cluster(s) x 5 run(s); split test; scorer judge_6ee3f529e08f
+#>  arm     accuracy runs wrong failed budget_stop usd   
+#>  careful 0.950    200   10   0      0           0.0000
+#>  hasty   0.400    200  120   0      0           0.0000
+#>   cost: $0.0000 across mock-model, prices as of 2026-12
+#>   Descriptive only: accuracy is the mean over runs within each item, then over labelled items, with no interval.
+```
+
+With the replacement admission, which failed, the judge is a triage
+tool. Every row gets `reportable = FALSE`, the print moves the accuracy
+to a `triage` column, and
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+refuses a benchmark with no reportable rows:
+
+``` r
+
+replacement <- hr_judge_admit(admit_validation,
+                              hr_judge_registration_read(registration_path))
+triage_judge <- hr_scorer_judge(graded, admit_validation, lenient,
+                                governor = judge_limits(), admission = replacement)
+triage_bench <- hr_benchmark(list(careful, hasty), sums, runs = 5, client = adder,
+                             scorer = triage_judge)
+triage_bench
+#> <hr_bench> 2 arm(s) x 40 item(s) in 10 cluster(s) x 5 run(s); split test; scorer judge_6ee3f529e08f
+#>  arm     accuracy triage runs wrong failed budget_stop usd   
+#>  careful -        0.950  200   10   0      0           0.0000
+#>  hasty   -        0.400  200  120   0      0           0.0000
+#>   cost: $0.0000 across mock-model, prices as of 2026-12
+#>   400 row(s) were scored by a judge that failed admission (admission 10f3e71423c7): their accuracy is triage, the triage column alone, and is not reportable.
+#>   Descriptive only: accuracy is the mean over runs within each item, then over labelled items, with no interval.
+try(hr_report(triage_bench, B = 200))
+#> Error in report_design(bench) : 
+#>   `bench` has no reportable rows: its judge failed admission, so its scores are triage, not evidence. Score with an admitted judge to report accuracy.
+```
+
+An admission made from another record or for another configuration stops
+with class `hr_judge_admission_mismatch`, and one changed after it was
+made with `hr_judge_admission_hash_mismatch`. Without an admission the
+rows stay reportable, and the first such scorer in a session warns with
+class `hr_judge_not_admitted` that its accuracy is triage. That default
+is reviewed at the next minor release. The benchmark keeps the scorer’s
+kind, the hash of its code, and the judge’s configuration, validation
+and admission hashes in its `scorer_provenance` attribute:
+
+``` r
+
+str(attr(triage_bench, "scorer_provenance"))
+#> List of 8
+#>  $ kind             : chr "judge"
+#>  $ name             : chr "judge_6ee3f529e08f"
+#>  $ fn_sha256        : chr "8971a0e6d746538c6c80753256afd00e85c866a95332fa3836fbc890945156fc"
+#>  $ fn_hash_method   : chr "deparse"
+#>  $ config_hash      : chr "6ee3f529e08f95cd589b87f48ce52fcdb122d1890fb91913f3f92e89ca889d78"
+#>  $ validation_sha256: chr "ea6cfce358bcd8b6afd446252cace43315e14b13e94ed03952d10d68e0d16c6b"
+#>  $ admission_sha256 : chr "10f3e71423c771e865ea409bf3bc776605a0e7ecefd4d2bb0fcced5940c115c1"
+#>  $ admitted         : logi FALSE
+```
 
 ## Checks that run a program
 

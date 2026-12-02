@@ -740,7 +740,7 @@ v_pair <- hr_judge_validate(cfg_pair, data.frame(judge = verdicts, human = label
                             positive = "A", B = 200)
 v_pair
 #> <hr_judge_validation> config 9c12c6f5550d (pairwise, mock-judge)
-#>   origin: session, record_sha256 dda23a7f501a
+#>   origin: session, record_sha256 fb2a0fa355a6
 #>   task: not given, labels_sha256 53c4d3bb8dc5
 #>   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped
 #>   kappa:       0.814 [0.719, 0.897]
@@ -789,6 +789,11 @@ grader <- hr_mock_client(function(messages, params) {
 judged <- hr_benchmark(readers[3], qa, runs = 10, client = reader,
                        scorer = hr_scorer_judge(cfg_grade, v_grade, grader),
                        governor = hr_governor(max_calls = 32 * 10, max_cost_usd = 1))
+#> Warning in hr_scorer_judge(cfg_grade, v_grade, grader): This judge scorer has
+#> no admission, so its accuracy is triage: no registered thresholds were checked
+#> against its validation record. Its rows stay reportable for now; pass
+#> `admission = hr_judge_admit(...)` to hr_scorer_judge() to check them. Shown
+#> once per session.
 table(judged$self_judged, useNA = "ifany")
 #> 
 #> TRUE 
@@ -799,6 +804,14 @@ cat(hr_report(judged, B = 200)$notes, sep = "\n")
 #> Cost, pass^k, frontier share and rank intervals come from the cluster bootstrap, which can undercover below 300 items or 30 clusters; read them as rough.
 #> The frontier share (how often an arm is on the cost-accuracy frontier over resamples) is an extension, not a published standard.
 ```
+
+The warning comes once per session: this judge scorer has no admission,
+so its rows count as accuracy only because the default keeps them
+reportable. “From a review sample to a corrected estimate” in
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+admits a judge with
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+and passes it as `admission`.
 
 All 320 runs (32 questions times 10) are marked `self_judged`, and the
 first note says so. At 5 runs the notes put run-to-run variance at 82%

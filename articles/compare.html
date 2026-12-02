@@ -752,7 +752,7 @@ negative:</p>
 <span>                            positive <span class="op">=</span> <span class="st">"A"</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="va">v_pair</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config 9c12c6f5550d (pairwise, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 dda23a7f501a</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 fb2a0fa355a6</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 53c4d3bb8dc5</span></span>
 <span><span class="co">#&gt;   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   kappa:       0.814 [0.719, 0.897]</span></span>
@@ -795,6 +795,11 @@ the model the arm reads with. Its validation record is simulated, as in
 <span><span class="va">judged</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="va">readers</span><span class="op">[</span><span class="fl">3</span><span class="op">]</span>, <span class="va">qa</span>, runs <span class="op">=</span> <span class="fl">10</span>, client <span class="op">=</span> <span class="va">reader</span>,</span>
 <span>                       scorer <span class="op">=</span> <span class="fu"><a href="../reference/hr_scorer_judge.html">hr_scorer_judge</a></span><span class="op">(</span><span class="va">cfg_grade</span>, <span class="va">v_grade</span>, <span class="va">grader</span><span class="op">)</span>,</span>
 <span>                       governor <span class="op">=</span> <span class="fu"><a href="../reference/hr_governor.html">hr_governor</a></span><span class="op">(</span>max_calls <span class="op">=</span> <span class="fl">32</span> <span class="op">*</span> <span class="fl">10</span>, max_cost_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning in hr_scorer_judge(cfg_grade, v_grade, grader): This judge scorer has</span></span>
+<span><span class="co">#&gt; no admission, so its accuracy is triage: no registered thresholds were checked</span></span>
+<span><span class="co">#&gt; against its validation record. Its rows stay reportable for now; pass</span></span>
+<span><span class="co">#&gt; `admission = hr_judge_admit(...)` to hr_scorer_judge() to check them. Shown</span></span>
+<span><span class="co">#&gt; once per session.</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">judged</span><span class="op">$</span><span class="va">self_judged</span>, useNA <span class="op">=</span> <span class="st">"ifany"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; TRUE </span></span>
@@ -804,6 +809,12 @@ the model the arm reads with. Its validation record is simulated, as in
 <span><span class="co">#&gt; More than 5% of the cost of retrieve rests on estimated token counts; read its cost as approximate.</span></span>
 <span><span class="co">#&gt; Cost, pass^k, frontier share and rank intervals come from the cluster bootstrap, which can undercover below 300 items or 30 clusters; read them as rough.</span></span>
 <span><span class="co">#&gt; The frontier share (how often an arm is on the cost-accuracy frontier over resamples) is an extension, not a published standard.</span></span></code></pre></div>
+<p>The warning comes once per session: this judge scorer has no
+admission, so its rows count as accuracy only because the default keeps
+them reportable. “From a review sample to a corrected estimate” in
+<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> admits a judge with
+<code><a href="../reference/hr_judge_admit.html">hr_judge_admit()</a></code> and passes it as
+<code>admission</code>.</p>
 <p>All 320 runs (32 questions times 10) are marked
 <code>self_judged</code>, and the first note says so. At 5 runs the
 notes put run-to-run variance at 82% of the total and asked for 10, so

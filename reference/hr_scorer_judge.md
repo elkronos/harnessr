@@ -19,7 +19,8 @@ hr_scorer_judge(
   governor = NULL,
   draw_index = 0L,
   judge_model = judge_config$model,
-  trust = FALSE
+  trust = FALSE,
+  admission = NULL
 )
 ```
 
@@ -70,10 +71,21 @@ hr_scorer_judge(
   `TRUE` accepts one and writes it to the scorer's trace. See "Records
   from files". Ignored for a record made in this session.
 
+- admission:
+
+  `NULL` (the default), or an
+  [`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+  result for this judge's `validation` record. See "Admission".
+
 ## Value
 
-An `hr_scorer` with three more elements: `trace`, the judge's
-`gr_trace`, `config_hash` and `judge_model`.
+An `hr_scorer` with more elements: `trace`, the judge's `gr_trace`,
+`config_hash`, `judge_model`, `kind` (`"judge"`), `validation_sha256`
+(the validation record's `record_sha256`), `admission_sha256` (the
+admission's `record_sha256`, `NA` without one) and `admitted` (`TRUE` or
+`FALSE`, `NA` without an admission).
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+records these in its `scorer_provenance` attribute.
 
 ## Details
 
@@ -95,6 +107,38 @@ held to `governor`, and never in the runs' traces, so a benchmark's cost
 columns leave judging out. Accuracy estimated by a judge should be
 reported corrected against human labels, with
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md).
+
+## Admission
+
+An admission from
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+decides whether the judge's scores count as accuracy. With one that
+passed,
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+keeps the rows reportable. With one that did not pass, the judge is a
+triage tool: every row of the benchmark gets `reportable = FALSE`, and
+[`print()`](https://rdrr.io/r/base/print.html) shows their accuracy in a
+`triage` column.
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+leaves triage rows out of accuracy with a note when reportable rows sit
+beside them; since every row of such a benchmark is triage, it stops
+there with an error of class `hr_bench_triage`. An admission for either
+claim, `"scoring"` or `"replacement"`, counts.
+
+The admission must be for this judge. One made for another configuration
+(its `config_hash`) or from another validation record (its
+`validation_record_sha256`, compared with the record's `record_sha256`)
+stops with an error of class `hr_judge_admission_mismatch`. One changed
+after it was made, so that its own `record_sha256` no longer matches,
+stops with `hr_judge_admission_hash_mismatch`. The scorer's trace names
+the admission in `meta$admission` (`record_sha256` and `admitted`).
+
+With `admission = NULL` the rows stay reportable, as before admission
+existed, and the first judge scorer built that way in a session warns
+with class `hr_judge_not_admitted`: the judge has no admission, so its
+accuracy is triage. Later scorers in the session do not warn again. This
+default is reviewed at the next minor release, which may make `NULL`
+mark the rows not reportable.
 
 ## Records from files
 
@@ -180,6 +224,7 @@ grader <- hr_mock_client(function(messages, params) {
   sprintf('{"verdict": "%s", "reason": "."}', if (ok) "pass" else "fail")
 })
 sc <- hr_scorer_judge(cfg, v, grader)
+#> Warning: This judge scorer has no admission, so its accuracy is triage: no registered thresholds were checked against its validation record. Its rows stay reportable for now; pass `admission = hr_judge_admit(...)` to hr_scorer_judge() to check them. Shown once per session.
 sc$fn("Capital of France?", "Paris", "Paris")$correct
 #> [1] TRUE
 sc$fn("Capital of France?", "Lyon", "Paris")$correct
@@ -191,9 +236,15 @@ hr_judge_validation_save(v, path)
 shared <- hr_judge_validation_read(path)
 try(hr_scorer_judge(cfg, shared, grader))
 #> Error in hr_scorer_judge(cfg, shared, grader) : 
-#>   This validation record was read from a file (record_sha256 318657ed17fd). Its SHA-256 shows the file was not changed, not who made it or that a judge gave those verdicts. Run the judge again on the shared items with hr_judge_revalidate(), which gives a record of your own, or pass `trust = TRUE` to use the record as it is; the trace then says so.
+#>   This validation record was read from a file (record_sha256 f97736ae87df). Its SHA-256 shows the file was not changed, not who made it or that a judge gave those verdicts. Run the judge again on the shared items with hr_judge_revalidate(), which gives a record of your own, or pass `trust = TRUE` to use the record as it is; the trace then says so.
 trusted <- hr_scorer_judge(cfg, shared, grader, trust = TRUE)
 trusted$trace$meta$validation$trusted
 #> [1] TRUE
 unlink(path)
+
+# Admit the judge for scoring and score with it.
+adm <- hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70)
+admitted <- hr_scorer_judge(cfg, v, grader, admission = adm)
+admitted$admitted
+#> [1] TRUE
 ```
