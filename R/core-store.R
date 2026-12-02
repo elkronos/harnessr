@@ -75,12 +75,13 @@
 #' A benchmark keeps its numeric and logical columns and the columns
 #' `cluster`, `item`, `arm`, `split`, `failure_kind`, `usd_provenance`,
 #' `ledger_id` and `as_of`. Every other text column, `outcome` (what the
-#' scorer saw) among them, is written as NA. Its attributes keep `runs`,
-#' `split`, `seed`, `scorer` and each arm's name, version and parent arm;
-#' `reference_hash` is NA. Item, cluster and arm names and run ids are kept
-#' as the keys of the tables, so do not put personal data in them. The
-#' `name` and `tags` you pass to [hr_store_put()] are written as you give
-#' them.
+#' scorer saw) among them, is written as NA, and row names you set are
+#' dropped. Its attributes keep `runs`, `split`, `seed` and each arm's name,
+#' and an arm's parent arm when it is another arm of the table;
+#' `reference_hash` is NA. An arm's version and the scorer's name are
+#' dropped. Item, cluster and arm names and run ids are kept as the keys of
+#' the tables, so do not put personal data in them. The `name` and `tags`
+#' you pass to [hr_store_put()] are written as you give them.
 #'
 #' A run from such a store is marked `replayable = FALSE`.
 #' [hr_replay_client()] refuses it with an error of class

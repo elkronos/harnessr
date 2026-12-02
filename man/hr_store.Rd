@@ -114,12 +114,13 @@ the reference hash and the arms' hashes of a benchmark.
 A benchmark keeps its numeric and logical columns and the columns
 \code{cluster}, \code{item}, \code{arm}, \code{split}, \code{failure_kind}, \code{usd_provenance},
 \code{ledger_id} and \code{as_of}. Every other text column, \code{outcome} (what the
-scorer saw) among them, is written as NA. Its attributes keep \code{runs},
-\code{split}, \code{seed}, \code{scorer} and each arm's name, version and parent arm;
-\code{reference_hash} is NA. Item, cluster and arm names and run ids are kept
-as the keys of the tables, so do not put personal data in them. The
-\code{name} and \code{tags} you pass to \code{\link[=hr_store_put]{hr_store_put()}} are written as you give
-them.
+scorer saw) among them, is written as NA, and row names you set are
+dropped. Its attributes keep \code{runs}, \code{split}, \code{seed} and each arm's name,
+and an arm's parent arm when it is another arm of the table;
+\code{reference_hash} is NA. An arm's version and the scorer's name are
+dropped. Item, cluster and arm names and run ids are kept as the keys of
+the tables, so do not put personal data in them. The \code{name} and \code{tags}
+you pass to \code{\link[=hr_store_put]{hr_store_put()}} are written as you give them.
 
 A run from such a store is marked \code{replayable = FALSE}.
 \code{\link[=hr_replay_client]{hr_replay_client()}} refuses it with an error of class

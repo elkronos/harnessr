@@ -62,7 +62,8 @@
   costs. Prompts and replies, error messages, the run's `meta`, document
   paths, actor fields, step labels, conversation notes, other settings,
   replay keys and every hash of content are dropped, and a benchmark's text
-  columns such as `outcome` are written as NA. The readers give the counts,
+  columns such as `outcome` are written as NA. An arm's version, the
+  scorer's name and row names are dropped too. The readers give the counts,
   tokens, costs and times a full store gives, and `hr_report()` works on a
   benchmark rebuilt from it. Its runs are `replayable = FALSE`:
   `hr_replay_client()` refuses them with `hr_store_unreplayable`, and

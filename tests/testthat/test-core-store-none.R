@@ -12,7 +12,9 @@ none_tmp <- function(content = "none", env = parent.frame()) {
 none_markers <- c(prompt = "PROMPTMARK", response = "RESPMARK", meta = "METAQMARK",
                   path = "PATHMARK", actor = "ACTORMARK", turn = "TURNMARK",
                   error = "ERRMARK", ledger = "LEDGERMARK",
-                  config = "CONFIGMARK", label = "LABELMARK", outcome = "outcomemark")
+                  config = "CONFIGMARK", label = "LABELMARK", outcome = "outcomemark",
+                  version = "VERSIONMARK", scorer = "SCORERNAMEMARK",
+                  rowname = "ROWMARK", detail = "DETAILMARK")
 
 none_reply <- function(m, p) {
   last <- m[[length(m)]]$content
@@ -23,7 +25,8 @@ none_reply <- function(m, p) {
 # A run with a marker in every place a run keeps text: the prompt and reply,
 # meta (a question and a document path), every actor field, a conversation
 # turn and its ledger, an error, a step label, a setting and, through a
-# folded-in child trace, a step's `source`.
+# folded-in child trace, a step's `source`, and text under the keys of a
+# local step's detail that the allowlist keeps for their numbers.
 none_run <- function(cl) {
   tr <- hr_trace(meta = list(question = "METAQMARK: what was revenue?",
                              source = "/home/someone/PATHMARK.pdf"),
@@ -39,6 +42,9 @@ none_run <- function(cl) {
   child <- hr_trace(meta = list(source = "/docs/PATHMARK-2.pdf", recipe = "PATHMARK-recipe"))
   invisible(hr_call(cl, "PROMPTMARK: and costs?", trace = child))
   harnessr:::trace_absorb(tr, child)
+  harnessr:::trace_note(tr, "summarise", list(
+    n = 3L, level = "DETAILMARK", turns = "DETAILMARK turn text",
+    quotes = list(list(id = 1L, text = "DETAILMARK quote")), id = list(n = "DETAILMARK")))
   tr
 }
 
@@ -46,10 +52,15 @@ none_bench <- function(cl) {
   ref <- hr_reference(items = list(q1 = "France", q2 = "Peru", q3 = "Chad", q4 = "Fiji"),
                       labels = c("Paris", "Lima", "N'Djamena", "Suva"),
                       cluster = c("a", "a", "b", "b"), split = "test")
-  ask <- hr_arm("ask", function(item, ctx) {
+  run <- function(item, ctx) {
     paste("outcomemark", ctx$call(paste0("PROMPTMARK capital of ", item))$text)
-  })
-  hr_benchmark(ask, ref, runs = 5, client = cl)
+  }
+  ask <- hr_arm("ask", run, version = "VERSIONMARK: Jane Doe's arm")
+  ask2 <- hr_arm("ask2", run, derived_from = "ask", version = "VERSIONMARK 2")
+  sc <- hr_scorer(function(item, output, label) {
+    list(correct = grepl(label, output, fixed = TRUE), outcome = output)
+  }, name = "SCORERNAMEMARK")
+  hr_benchmark(list(ask, ask2), ref, runs = 5, client = cl, scorer = sc)
 }
 
 # Every file of a store, as text read from its bytes, named by its path.
@@ -103,6 +114,8 @@ test_that("planted text appears in no byte of a content = \"none\" store", {
   cl <- none_setup()
   tr <- none_run(cl)
   bench <- none_bench(cl)
+  # Row names a caller set, such as a participant id.
+  rownames(bench) <- paste0("ROWMARK-", seq_len(nrow(bench)))
   # Every marker is in the run or the benchmark, so the check below finds a
   # marker the store keeps.
   full <- none_tmp("full")
@@ -224,6 +237,35 @@ test_that("replay and hr_bench_outputs() refuse a run from a content = \"none\" 
   expect_identical(hr_store_put(s, b), bu)
 })
 
+test_that("a local step keeps the numbers of its detail and no text under a kept key", {
+  cl <- none_setup()
+  s <- none_tmp()
+  back <- hr_store_get(s, hr_store_put(s, none_run(cl)))
+  local <- Filter(function(st) identical(st$kind, "local") && !is.null(st$detail$level),
+                  back$steps)
+  expect_length(local, 0L)
+  noted <- Filter(function(st) identical(st$kind, "local") && identical(st$detail$n, 3L),
+                  back$steps)
+  expect_length(noted, 1L)
+  expect_identical(names(noted[[1]]$detail), "n")
+})
+
+test_that("a benchmark keeps derived_from only when it names an arm of the table", {
+  cl <- none_setup()
+  ref <- hr_reference(items = list(q1 = "France", q2 = "Peru"), labels = c("Paris", "Lima"),
+                      cluster = c("a", "b"), split = "test")
+  run <- function(item, ctx) ctx$call(paste("capital of", item))$text
+  arms <- list(hr_arm("ask", run), hr_arm("ask2", run, derived_from = "DERIVEDMARK"),
+               hr_arm("ask3", run, derived_from = "ask", version = "2.0.0"))
+  expect_warning(bench <- hr_benchmark(arms, ref, runs = 5, client = cl), "DERIVEDMARK")
+  s <- none_tmp()
+  b <- hr_store_bench(s, hr_store_put(s, bench))
+  expect_identical(attr(b, "arms")$derived_from, c(NA, NA, "ask"))
+  expect_false("version" %in% names(attr(b, "arms")))
+  expect_null(attr(b, "scorer"))
+  expect_false(any(grepl("DERIVEDMARK", none_files(s), fixed = TRUE)))
+})
+
 test_that("a content = \"none\" store refuses every kind of record", {
   s <- none_tmp()
   r <- hr_rubric("Does the response give the reference's answer?",
@@ -250,7 +292,8 @@ test_that("the allowlist gives a reason for every field it keeps", {
   listed <- unlist(lapply(keep, names), use.names = FALSE)
   for (f in c("prompt", "response", "error", "label", "replay_key", "source", "recipe",
               "question", "base_url", "schema_hash", "extra_body_hash", "api_base", "cache_dir",
-              "api_headers", "why", "message", "outcome", "hash", ".client_id")) {
+              "api_headers", "why", "message", "outcome", "hash", ".client_id", "version",
+              "scorer")) {
     expect_false(f %in% listed, info = f)
   }
 })

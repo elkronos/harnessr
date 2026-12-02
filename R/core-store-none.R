@@ -178,13 +178,13 @@
     reference_hash = "written as NA: it is a hash of the reference's content",
     runs = "a count",
     split = "the reference split",
-    seed = "a number",
-    scorer = "the scorer's name"
+    seed = "a number"
   ),
+  # The `arms` table. An arm's version and the scorer's name are free text
+  # that no table needs as a key, so they are dropped.
   arms = c(
     arm = "an arm's name, as in the score table",
-    version = "an arm's version number",
-    derived_from = "the name of the arm it was derived from"
+    derived_from = "kept only when it names another arm of this table, else NA"
   )
 )
 
@@ -247,8 +247,9 @@ store_none_step <- function(st) {
 }
 
 #' A benchmark with its text taken out: character and factor columns not on
-#' the allowlist set to NA, attributes not on it dropped, the reference hash
-#' and the arms' hashes set to NA. The traces are left for store_run_parts()
+#' the allowlist set to NA, row names set to 1 to n, attributes not on it
+#' dropped, the reference hash set to NA and the arms' columns not on it
+#' dropped. The traces are left for store_run_parts()
 #' to strip, as runs of their own.
 #' @noRd
 store_none_bench <- function(bench) {
@@ -262,6 +263,8 @@ store_none_bench <- function(bench) {
       bench[[col]] <- rep(NA_character_, n)
     }
   }
+  # Row names a caller set hold text, such as a participant id.
+  attr(bench, "row.names") <- .set_row_names(n)
   at <- attributes(bench)
   structural <- c("names", "row.names", "class", "trace", "traces")
   for (a in setdiff(names(at), c(structural, names(.hr_store_none_keep$bench_attributes)))) {
@@ -270,7 +273,12 @@ store_none_bench <- function(bench) {
   if (!is.null(at[["reference_hash"]])) attr(bench, "reference_hash") <- NA_character_
   arms <- at[["arms"]]
   if (is.data.frame(arms)) {
-    attr(bench, "arms") <- arms[intersect(names(arms), names(.hr_store_none_keep$arms))]
+    arms <- arms[intersect(names(arms), names(.hr_store_none_keep$arms))]
+    if (is.character(arms$derived_from)) {
+      arms$derived_from[!arms$derived_from %in% arms$arm] <- NA_character_
+    }
+    attr(arms, "row.names") <- .set_row_names(nrow(arms))
+    attr(bench, "arms") <- arms
   } else if (!is.null(arms)) {
     attr(bench, "arms") <- NULL
   }
