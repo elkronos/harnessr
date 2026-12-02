@@ -7,7 +7,7 @@
 #'   * A study number that is not in the table is removed. This is the same check
 #'     `cited_ids()` makes on finished prose, one link earlier, and it is the
 #'     one that matters most, because everything downstream trusts these numbers.
-#'     So is one that is in the table but was not in the batch the claim came
+#'     The check also removes one that is in the table but was not in the batch the claim came
 #'     from (`.shown`, when the rows carry it): the model never saw that study,
 #'     so naming it is the same fabrication with a number that happens to exist.
 #'   * A claim left with no supporting study is dropped.
@@ -15,7 +15,7 @@
 #'     from the contradicting side and noted.
 #'   * A `moderator` naming a column the table does not have is cleared. The
 #'     claim may still be sound; the explanation was invented, and an invented
-#'     explanation for a real disagreement is hard for a reader to catch. So is a moderator that names a real column which
+#'     explanation for a real disagreement is hard for a reader to catch. The check also clears a moderator that names a real column which
 #'     does not tell the claim's two sides apart; see moderator_split().
 #' @noRd
 claims_verify <- function(got, used, cols = study_fields(used)) {

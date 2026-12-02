@@ -23,7 +23,7 @@
 
 #' Write down what a review is looking for
 #'
-#' A protocol fixes the three decisions that must not be made while reading:
+#' A protocol fixes three decisions before you start reading:
 #' which documents count, what to collect from them, and what the write-up has to
 #' cover. Pass one to [gr_extract()] in place of a schema.
 #'
@@ -290,7 +290,7 @@ criteria_vector <- function(x, what) {
 #' perfectly good outline and demanding names for it is bureaucracy.
 #'
 #' A heading is how a section is told apart, in a saved protocol and in the
-#' claims gr_outline() assigns to each. So `warn = TRUE` (a protocol being
+#' claims gr_outline() assigns to each, and `warn = TRUE` (a protocol being
 #' built) says when one is used twice.
 #' @noRd
 outline_vector <- function(x, warn = FALSE) {

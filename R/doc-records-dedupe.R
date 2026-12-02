@@ -336,7 +336,7 @@ record_venue_words <- function(v) {
 #' Whether two venue names, as record_venue_words() gives them, are one journal.
 #'
 #' `loose` is the test for records that have no authors to compare: one name
-#' contained in the other, as before, or one an abbreviation of the other. The
+#' contained in the other (the earlier test), or one an abbreviation of the other. The
 #' strict test, for a merge the title key alone never made (see
 #' dedupe_records()), drops containment. "BMJ" is in "BMJ Open", and "Sleep"
 #' in "Sleep Medicine", and neither is the same journal. It keeps the same

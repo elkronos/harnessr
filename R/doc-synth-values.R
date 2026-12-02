@@ -15,7 +15,7 @@
 #'
 #' `extraction` is what gr_claims() or gr_synthesise() was given. Only a
 #' gr_extraction carries `$evidence`; a bare table has no quotes, and its
-#' values get no status (NA), which render_studies() shows as before. Only the
+#' values get no status (NA), which render_studies() shows with no check or quote. Only the
 #' schema's fields get a status: a column joined from the records (a title, a
 #' DOI) was never extracted, so there is nothing to verify.
 #'

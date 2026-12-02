@@ -4,9 +4,9 @@
 # What the corpus does not contain.
 # ---------------------------------------------------------------------------
 
-#' What a body of work does not cover
+#' Find what a body of work does not cover
 #'
-#' A gap a model is asked to notice is an impression. `gr_gaps()` computes
+#' A model asked to notice gaps reports an impression. `gr_gaps()` computes
 #' gaps in R from the extraction table and the claims: a declared category
 #' nobody studied, a dimension with no variation, an empty cell in a crosstab,
 #' a claim resting on one study that nobody has tried to replicate, a

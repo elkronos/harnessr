@@ -131,8 +131,8 @@
 #' (`max_tokens =`), not by looking at fewer chunks.
 #'
 #' @section Verifying it:
-#' Every filled cell is asked for the sentence it came from, and that sentence is
-#' checked against the text of the chunk it was attributed to (the document's
+#' `gr_extract()` asks the model for the sentence behind every filled cell and
+#' checks that sentence against the text of the chunk it was attributed to (the document's
 #' own text, never a header or rewrite a model added to the chunk). It must
 #' also carry the value: a number must be one of the numbers the sentence
 #' states, the sentence must not start or end inside a word, and a one-word
@@ -146,9 +146,8 @@
 #' something: "no deaths" and "none" state zero, "no difference" does not,
 #' and "the first visit" states no 1. A quotation in Spanish, Portuguese,
 #' French, Italian, German or Dutch is read with that language's number words
-#' instead ("veinticuatro", "vierundzwanzig", "1,2 millions"). The one
-#' exception to all of this: a quotation in a script whose number words are
-#' not read (Cyrillic, Greek, Arabic and the like) that states no number
+#' instead ("veinticuatro", "vierundzwanzig", "1,2 millions"). A quotation
+#' in a script whose number words are not read (Cyrillic, Greek, Arabic and the like) that states no number
 #' that can be read is only checked for being in the chunk. A quotation made
 #' of several passages (separate lines, bullets, "[...]") is checked passage
 #' by passage, and what an elision leaves out, or what lies between two
@@ -157,7 +156,7 @@
 #' paraphrase stays in
 #' `$evidence` with `verified = FALSE` and the fraction of it that did match in
 #' `match`, and a real sentence that does not carry the value shows
-#' `verified = FALSE` with `match = 1`. When several
+#' `verified = FALSE` with `match = 1`. If several
 #' parts of a document give the same value, it is cited with the best quote
 #' any of them gave. A string field that comes back "None" or "N/A" is kept
 #' only when its quote verifies and says so itself ("Conflicts of interest:
@@ -168,7 +167,7 @@
 #' establish that the number counts what the field describes: "The dose was 240 mg daily."
 #' verifies `n = 240` as readily as "240 patients were randomised." does, and
 #' so does a quotation that joins such a sentence to another with "[...]".
-#' Where that matters, read the `quote` as well as `verified`.
+#' If that matters, read the `quote` as well as `verified`.
 #'
 #' `n_unverified` counts the cells in that row whose value could not be tied to a
 #' verbatim span, either because no quote was given, or because the quote is
@@ -178,7 +177,7 @@
 #' see [gr_field()]): the document may well report it, so it is not listed as
 #' not reported. Check that column before you rely on a table:
 #' `n_unverified` of zero means every value in the row can be pointed at in the
-#' document. A row where it is not zero is not wrong, but it is unaudited, and
+#' document. A row where it is above zero may still be right; it is unaudited, and
 #' the answer is marked `partial` to say so. `require_quote = TRUE` turns the
 #' count into a policy and drops those values instead.
 #'

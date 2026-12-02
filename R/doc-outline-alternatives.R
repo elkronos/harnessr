@@ -125,7 +125,7 @@ outline_distance <- function(a, b) {
 #' finish_outline() puts in so the claims are not lost. That is the fallback
 #' for having no outline, not a proposal. Asked of the reply rather than of
 #' the verified outline because, with no closing section, that stand-in cannot
-#' be told afterwards from a reply that proposed one section. So the rules are
+#' be told afterwards from a reply that proposed one section. The rules are therefore
 #' finish_outline()'s: the first `max_sections` sections, numbers that name a
 #' claim, and no gap claims when there is a closing section.
 #' @noRd

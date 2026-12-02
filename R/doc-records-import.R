@@ -107,7 +107,7 @@ empty_records <- function() {
 #' lost, and "HER2-negative disease ..." was cut out of the abstract as a tag of
 #' its own. One space before the hyphen is still read, but only for a tag the
 #' RIS specification defines and only with a space or nothing after the
-#' hyphen, which is not how a wrapped sentence looks. And an `ER` with nothing
+#' hyphen, which is not how a wrapped sentence looks. An `ER` with nothing
 #' after it ends a record however it is spaced.
 #' @noRd
 ris_tags <- function(lines) {
@@ -329,7 +329,7 @@ bib_entries <- function(txt) {
 #' replaced allowed one level of braces inside a value, and real exports nest
 #' deeper: `M{\"{u}}ller` (how Web of Science and BibDesk write an umlaut) and
 #' `{{DNA}}` are two. The value then fell back to "up to the first comma", the
-#' rest of it was rescanned for fields, and the last one seen won. So an
+#' rest of it was rescanned for fields, and the last one seen won. As a result an
 #' author list lost everyone after the first accented name, a title stopped at
 #' its comma, and "year = 1999" in an abstract replaced the real year.
 #'
@@ -637,7 +637,7 @@ finish_records <- function(df) {
 #' An export also supplies citations. [gr_synthesise()] cites by author and
 #' year, and without an export those come from a model reading a title page.
 #' Author and year must be exact, and a model's reading is the loosest
-#' guarantee in the pipeline. From an export they are data.
+#' guarantee in the pipeline. An export supplies them as recorded data.
 #'
 #' @param exports Paths to `.ris`, `.txt`, `.bib`, `.bibtex` or `.nbib` files,
 #'   or directories containing them. Several exports from several databases is
@@ -876,7 +876,7 @@ print.gr_records <- function(x, ...) {
 
 #' Record how the search was run
 #'
-#' The part of a review that no tool can infer and every review must state:
+#' Every review must state how its search ran, and no tool can infer it:
 #' which databases were searched, with what query, on what date, and what limits
 #' were applied. PRISMA items 6 and 7 ask for it, and item 7 asks for the full
 #' strategy for at least one database *so that it could be repeated*.

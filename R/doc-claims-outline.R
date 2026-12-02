@@ -58,15 +58,15 @@
 #' claims
 #' that one puts in the same section and the other does not, 0 for the same
 #' grouping under other headings and 1 for groupings that agree about no pair.
-#' An alternative at 0 from an earlier one is dropped. So is one whose call
-#' failed or was cut off, or none of whose sections held a claim once
-#' verified, rather than replaced by a single section the way a failed first
-#' outline is. None is requested when the first outline is such a single
+#' `gr_outline()` drops an alternative at 0 from an earlier one. It also drops
+#' one whose call failed or was cut off, or none of whose sections held a
+#' claim once verified; a failed first outline is replaced by a single
+#' section instead. None is requested when the first outline is such a single
 #' section, or once the run reaches its call or cost limit. A warning
 #' (`gr_outline_alternatives_short`) says when fewer outlines came back
 #' distinct than were asked for, and why.
 #'
-#' The outlines are not ranked, by a model or otherwise. The first proposal
+#' Nothing ranks the outlines, neither a model nor R. The first proposal
 #' is returned as it would be alone, carrying `attr(, "comparison")`, one row
 #' per outline asked for: `alternative`, `sections`, `claims_per_section` and
 #' `contested_per_section` (claims with a contradicting study, per section, in

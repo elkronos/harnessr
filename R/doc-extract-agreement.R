@@ -98,7 +98,7 @@ agreement_pair_columns <- function(nms) {
 #' no document counts twice. A data frame with a `status` column is read the
 #' same way.
 #'
-#' @section How values are compared:
+#' @section Comparing values:
 #' A `string` value is compared after folding case, quote marks, spaces and a
 #' trailing full stop, as [gr_extract()] does when two parts of one document
 #' give one value two ways. Nothing else is folded, so "RCT" and "randomised

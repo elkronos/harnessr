@@ -29,8 +29,8 @@ study_fields <- function(used, hide = character(0)) {
 #' so the writer can tell a value the document was found to state from one it
 #' was not. `withhold` (withheld_values()) names the values left out entirely,
 #' by study: gr_claims() leaves out the unverified ones by default. A table
-#' with no evidence (a bare data frame) has no `values`, and is shown as
-#' before.
+#' with no evidence (a bare data frame) has no `values`, and its values are
+#' shown with no check or quote.
 #' @noRd
 render_studies <- function(used, hide = character(0), values = NULL, withhold = list()) {
   fields <- study_fields(used, hide)

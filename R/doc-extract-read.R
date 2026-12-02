@@ -426,7 +426,7 @@ pieces_back_value <- function(value, passages, src, field) {
 #' marks) are separate quotations, and each may start anywhere in a
 #' sentence: "- The trial enrolled adults.\n- 240 patients were randomised."
 #' quotes "... adults. In total, 240 patients were randomised." faithfully.
-#' But two that follow each other within one sentence of the document are an
+#' Two that follow each other within one sentence of the document, though, are an
 #' elision with no marker, and are held to elision_gap_ok() the same way:
 #' "- the drug did\n- reduce mortality" does not verify against "the drug did
 #' not reduce mortality". `src` is a match_source().

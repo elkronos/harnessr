@@ -199,8 +199,8 @@ form_consensus <- function(wide, rule, calling = "gr_reference_consensus") {
 #' document per reviewer, a `reviewer` column and `human_decision`, is read
 #' too.
 #'
-#' Where the reviewers who judged a record agree, that is its decision, under
-#' every rule; a record only one reviewer judged takes theirs. Where they
+#' If the reviewers who judged a record agree, their decision stands under
+#' every rule; a record only one reviewer judged takes theirs. If they
 #' disagree:
 #' * `"majority"`: the decision of more than half of them. A tie is settled by
 #'   the `consensus` column where it is filled, and otherwise as `"include"`,

@@ -90,8 +90,8 @@
 #' @param coherence Revision passes over the finished draft: `TRUE` for all
 #'   three, `FALSE` for none, or any of `"structure"` (reorder and merge),
 #'   `"cut"` (remove repetition) and `"register"` (polish sentences) by name.
-#'   Each pass is forbidden from doing the others' job, and each is discarded
-#'   (with `$draft` kept, and the reason in `$coherence`) if it changed which
+#'   Each pass's prompt forbids the other passes' work, and harnessr discards
+#'   a pass (with `$draft` kept, and the reason in `$coherence`) if it changed which
 #'   studies are cited, wrote a citation the check cannot read, cited a study
 #'   more often than the draft did, or took the citation marker off a claim
 #'   sentence that stays (each a `gr_coherence_rejected` warning); if it
@@ -159,7 +159,7 @@
 #'   each round revises the text the round before it kept, and the pass stops
 #'   at the first round that is discarded or changes nothing. Every round is
 #'   checked as a single pass is, and is a request. A whole number in
-#'   \[1, 10\]; default 1, one round per pass, as before the setting existed.
+#'   \[1, 10\]; default 1, one round per pass.
 #'   Untested: paper-orchestra runs up to 3 refinement rounds, with no
 #'   recorded evidence for that number, and nothing has measured more than
 #'   one round here.
@@ -171,15 +171,15 @@
 #'   `c(about = 0.10, over = 0.25, under = 0.25)`, set when the check was
 #'   written and untested. Each is in \[0, 1\]. The check sends nothing, so
 #'   this changes what `$figures` reports, never a request.
-#' @param prominence How much of the writing prompt's sentence budget the
-#'   claims of a section get, by rank: `c(top = , middle = )`, the shares of a
-#'   section's claims (ranked by the sign test of their direction tally, lowest
-#'   p first, with a claim more of whose studies contradict it than support it
-#'   last, then by the weight of the studies behind them; see
-#'   [gr_claims()], "Direction of effect") asked for "two or three sentences"
-#'   and "one or two
-#'   sentences"; the rest get "one sentence", and a section of three claims
-#'   or fewer gives each "two or three". Default `c(top = 1/3, middle = 1/3)`,
+#' @param prominence How much of the writing prompt's sentence budget each
+#'   claim of a section gets, by rank: `c(top = , middle = )`. `top` is the
+#'   share of a section's claims asked for "two or three sentences" and
+#'   `middle` the share asked for "one or two sentences"; the rest get "one
+#'   sentence". A section of three claims or fewer gives each "two or three".
+#'   Claims are ranked by the sign test of their direction tally, lowest p
+#'   first, with a claim more of whose studies contradict it than support it
+#'   last, then by the weight of the studies behind them (see [gr_claims()],
+#'   "Direction of effect"). Default `c(top = 1/3, middle = 1/3)`,
 #'   thirds, set when claims were added and untested. Each share is in
 #'   \[0, 1\] and the two add up to at most 1. At least one claim is always
 #'   in the top tier. Used only with `claims`.
@@ -195,7 +195,7 @@
 #'   non-negative number per row. Used only with `claims`.
 #' @param revision_check What checks a kept revision pass beyond the
 #'   citation, figure and length checks. `"lexicon"` (the default) is the
-#'   word-counting guard against a stronger claim, as before. `"judge"` adds,
+#'   word-counting guard against a stronger claim. `"judge"` adds,
 #'   behind it, a model judge ([hr_judge()], on `model`, its requests held to
 #'   the run's limits) that grades each sentence the revision changed against
 #'   the draft sentences it came from (those citing the same study, else the
@@ -204,15 +204,15 @@
 #'   one request per changed sentence. The judge is advisory: a flagged
 #'   sentence is warned about (`gr_revision_flagged`), counted in the
 #'   `flagged` column of `$coherence` and listed in `$revision_flags`, and the
-#'   revision is kept as it was. The judge is not validated against people's
-#'   labels (see [hr_judge_validate()]), so its flags are for a person to
-#'   read. Untested.
+#'   revision is kept as it was. No validation record compares the judge
+#'   with people's labels (see [hr_judge_validate()]), so a person should
+#'   read its flags. Untested.
 #' @param context_policy `NULL` (the default), or an [hr_context_policy()]
 #'   (or a named list of its arguments) for what the write-up cuts when its
 #'   text does not fit: the gaps, and batch drafts too long for a merge. See
-#'   "Context policy". `NULL` makes the cuts described above, as before.
+#'   "Context policy". `NULL` makes the cuts described above.
 #' @param context_order Where a section's claims sit in its prompt, with
-#'   `claims`: `"relevance"` (the default) in their rank, as before;
+#'   `claims`: `"relevance"` (the default) in their rank;
 #'   `"document"` by claim number; `"edges"` with the highest ranked at the
 #'   start and the next at the end, the lowest in the middle. The rank and
 #'   the sentence budget each claim gets do not change. Under a
@@ -312,8 +312,8 @@
 #'       from the final cited set (the one the reference list follows):
 #'       `study`, `document`, `document_id` and `shown`, whether any section's
 #'       prompt held the study. A study shown and left uncited is one the
-#'       writer passed over; one not shown was never in front of it. A count,
-#'       not a quota: nothing asks that every study be cited.}
+#'       writer passed over; one not shown was never in front of it. The
+#'       column is a count: nothing requires every study to be cited.}
 #'     \item{`contradictions`}{With `claims`, sentences that state a claim
 #'       and cite a study on its contradicting side with no hedge ("may",
 #'       "suggest") and no word of contrast ("however", "mixed"): `section`,
@@ -374,9 +374,9 @@
 #'
 #' @section Context policy:
 #' A write-up never leaves a study out to fit a prompt: a section too large
-#' for one is drafted in batches and merged. Two things are cut. The gaps
-#' are cut to a quarter of the model's input room, and a batch draft longer
-#' than a merge's room is cut before the merge. `context_policy` sets both
+#' for one is drafted in batches and merged. The write-up cuts two things:
+#' the gaps, to a quarter of the model's input room, and any batch draft
+#' longer than a merge's room, before the merge. `context_policy` sets both
 #' cuts (see [hr_context_policy()] and `vignette("context")`):
 #'
 #' * The gaps are fitted line by line by [hr_context_fit()], each line a
@@ -415,7 +415,7 @@
 #' matches by chance are common, so a figure found there counts only when
 #' its `chance` is below 0.05 or the sentence names, for that figure, the
 #' field it matched ("n = 236" for a field `n` of 236; a one-letter field
-#' just before the figure, a longer name in the same clause, so "(n = 410),
+#' immediately before the figure, a longer name in the same clause, so "(n = 410),
 #' 57 dropped out" names `n` for 410 and not for 57). An uncited "63%" among 40 numbers,
 #' with a chance of about 0.59, is unbacked; and a figure qualified by
 #' "about" or "more than" counts as near a row's value only in a sentence
@@ -433,19 +433,22 @@
 #' `12` for "twelve", and rounded to the places it is written to (0.61 or 0.6
 #' for 0.613, never 0.62). A row's percentage read as a proportion, or its
 #' scaled figure at full value, must match exactly: rounded as well, a pooled
-#' estimate no study reported matched a row's unrelated percentage. A figure
-#' is also allowed when it is the total of a numeric field over the rows the
-#' sentence cites; worked out from two other figures of the same sentence
-#' ("120 of 1,020 (11.8%)"), or from a ratio in it read as a change from 1
-#' ("HR 0.78, a 22% lower hazard"); a difference in points between two figures
-#' of one field of a cited row, or two percentages of one cited row; a year a
-#' cited row carries in any column; the number of studies the sentence cites,
+#' estimate no study reported matched a row's unrelated percentage.
+#'
+#' A figure also counts when it is the total of a numeric field over the rows
+#' the sentence cites. It counts when it is worked out from two other figures
+#' of the same sentence ("120 of 1,020 (11.8%)"), or from a ratio in it read
+#' as a change from 1 ("HR 0.78, a 22% lower hazard"). It counts as a
+#' difference in points between two figures of one field of a cited row, or
+#' between two percentages of one cited row. A year a cited row carries in
+#' any column counts, and so does the number of studies the sentence cites,
 #' its section was shown or the review was written from, or how many of those
-#' rows share a field's value ("10 were randomised trials"); or, after
-#' "about", "more than", "fewer than" and their like, within a tenth (about)
-#' or a quarter (a bound) of a value it could have come from (`figure_bands`
-#' changes these shares). Not read as
-#' figures: a citation's ids, written bare as well ("studies 12 to 15"), a
+#' rows share a field's value ("10 were randomised trials"). After "about",
+#' "more than", "fewer than" and their like, a figure counts within a tenth
+#' (about) or a quarter (a bound) of a value it could have come from;
+#' `figure_bands` changes these shares.
+#'
+#' The check does not read these as figures: a citation's ids, written bare as well ("studies 12 to 15"), a
 #' whole number below ten that is not a percentage or scaled (a review writes
 #' "2 of the trials" as it likes), a number joined to a name ("COVID-19",
 #' "IL-6"), an ordinal, a decade ("1990s", "in their 60s"), an interval's
@@ -459,9 +462,9 @@
 #' a pooled estimate no study reported, or a number the writer made up, and
 #' nothing here can tell which. A found figure was copied from a row, which
 #' does not make it right: the cited row can carry a figure that is wrong for
-#' the sentence. The section
-#' is not marked partial, because `partial` is about whether its citations
-#' can be trusted, and those are checked apart.
+#' the sentence. The figure check does not mark the section partial:
+#' `partial` says whether its citations can be trusted, and the citation
+#' check covers those.
 #'
 #' @seealso [gr_extract()], [gr_protocol()], [gr_screen()], [gr_recheck()] to
 #'   check and render an edited `text_marked` again

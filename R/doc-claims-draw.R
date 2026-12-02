@@ -88,7 +88,7 @@
 #' number that fails either is dropped and counted in `$dropped`, a claim
 #' left with no supporting study is dropped entirely, and a `moderator` naming a
 #' column the model was not shown is cleared: it is an invented explanation for
-#' a real disagreement. So is a moderator that does not tell the two sides of a
+#' a real disagreement. The check also clears a moderator that does not tell the two sides of a
 #' contested claim apart by counting: a column the table does not report for
 #' the studies on one side, a value reported on both sides, or numbers whose
 #' ranges overlap. `$dropped` records each removal, so you can tell a claims
@@ -104,7 +104,7 @@
 #' the whole corpus comes back once per batch with disjoint support, which reads
 #' as several narrow claims instead of one broad one. The reconcile pass may only
 #' group claims that already exist: a claim it does not place stays as a claim
-#' of its own. When it cannot run (a call or cost limit, a
+#' of its own. If it cannot run (a call or cost limit, a
 #' failed or cut-off reply, a reply that is not a list of groups, or more claims
 #' than fit one prompt), the claims are kept unmerged, with a warning, and
 #' `$unmerged` is `TRUE`.
@@ -112,8 +112,8 @@
 #' The reconcile pass cannot check meaning. A merged claim keeps one
 #' member's wording and the union of every member's studies, so if the model
 #' groups two claims that say different things, the studies behind one are
-#' listed as supporting the other's wording. Two such errors are refused by
-#' reading words: findings that point different ways, and claims naming
+#' listed as supporting the other's wording. `gr_claims()` refuses two such
+#' errors by reading words: findings that point different ways, and claims naming
 #' different populations (adults, children, adolescents, infants, older
 #' people, women, men, students), read from the claim and its scope, are kept
 #' apart whatever the reply grouped, with a warning (`gr_claims_kept_apart`)

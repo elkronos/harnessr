@@ -228,7 +228,7 @@ worst_case_recall <- function(of, kept, eligible, rows, tab, recall_target, conf
        })
 }
 
-#' How many records to judge by hand to show a recall target
+#' Size a hand-screened sample for a recall target
 #'
 #' Sizes a reference sample for [gr_calibrate()] so that, if the sample turns
 #' up no missed eligible record, the one-sided bound clears the target at the
@@ -267,7 +267,7 @@ worst_case_recall <- function(of, kept, eligible, rows, tab, recall_target, conf
 #' @section A finite frame:
 #' For `frame = "all"`, [gr_calibrate()] bounds a sample smaller than the frame
 #' with Clopper-Pearson, which treats the frame as infinite, so the eligible
-#' records needed do not fall with the frame's size. When the whole frame is
+#' records needed do not fall with the frame's size. If the whole frame is
 #' judged, recall is known exactly and is its own bound. With `frame_n`
 #' given, `n` is therefore the binomial draw when it fits in the frame, and otherwise
 #' `frame_n` itself: at 95% recall, 95% confidence and 5% prevalence, a frame

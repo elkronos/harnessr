@@ -41,11 +41,11 @@
 #'   when the other objects carry its pieces: the criteria as *written* are what
 #'   a reader checks the decisions against. The report compares it with what
 #'   each stage recorded using (the screening's question and criteria, the
-#'   extraction's schema, the write-up's question and outline). Where they
-#'   differ, as they do for a protocol edited after the run, it says so at the
+#'   extraction's schema, the write-up's question and outline). If they
+#'   differ, as they do for a protocol edited after the run, the report says so at the
 #'   top of the protocol section and shows what each stage used, so edited
 #'   criteria do not appear as the ones fixed in advance.
-#'   Where no stage recorded anything to compare it with, it says that too.
+#'   If no stage recorded anything to compare it with, the report says that too.
 #' @param title A heading for the report.
 #' @return `path`, invisibly.
 #'
@@ -70,9 +70,10 @@
 #' credited to, so an unverified quote shown with a page was not found on it.
 #'
 #' @section Failures come first:
-#' Unverified quotes, documents that could not be read, screening calls the model
-#' declined to make, fields nothing supported and citations pointing at rows that
-#' do not exist are all counted near the top, before the results.
+#' The report counts unverified quotes, documents that could not be read,
+#' screening calls the model declined to make, fields nothing supported and
+#' citations pointing at rows that do not exist near the top, before the
+#' results.
 #'
 #' @param calibration A [gr_calibrate()] result, to add a section saying how good
 #'   the screening is: sensitivity, specificity, kappa, and how many eligible
@@ -95,7 +96,7 @@
 #' @param recall A [gr_search_recall()] result, to add how many of a set of
 #'   papers already known to be relevant the search found, as relative
 #'   recall with its interval, and which seeds it missed. It is the last
-#'   argument, so calls that pass arguments by position work as before.
+#'   argument, so calls that pass arguments by position keep working.
 #'
 #' @section Stage times and versions:
 #' Under the title, the report gives the time it was written and the harnessr
@@ -116,7 +117,7 @@
 #' value or a sentence is right.
 #'
 #' @section Files and their records:
-#' When the screening, the extraction or a `gr_corpus` was read from a
+#' If the screening, the extraction or a `gr_corpus` was read from a
 #' [gr_records()], a section says how many files name their record's title
 #' or DOI in their opening text and lists those that do not (the `identity`
 #' column of [gr_read_many()]).
@@ -131,8 +132,9 @@
 #'     the chunk it came from. One that is not in that chunk is listed under it
 #'     and flagged.
 #'   \item A chunk a reader sent whole (`stuff`, `retrieve`, `rerank`) is shown
-#'     with the numbers from the answer highlighted where they occur. That shows
-#'     where to look, not that the chunk supports the answer. A chunk the answer
+#'     with the numbers from the answer highlighted where they occur. The
+#'     highlights show where to look; they do not show that the chunk supports
+#'     the answer. A chunk the answer
 #'     cites as `[chunk n]` is marked as cited.
 #'   \item `map_reduce` answers each chunk and then combines the answers. Its
 #'     answer from each chunk is shown as such: the model's words, not the
@@ -143,14 +145,14 @@
 #' request, is cut to the text around what is highlighted, with each cut shown
 #' as "\[...\]".
 #' Last comes one row per request, from `as.data.frame()` on the answer's
-#' trace (see [hr_trace()]), without the prompts and replies. Where the answer
+#' trace (see [hr_trace()]), without the prompts and replies. If the answer
 #' records which steps of a trace shared with other runs are its own, the
-#' requests, the rows and the cost are those steps only.
+#' report limits the requests, the rows and the cost to those steps.
 #'
 #' A `gr_corpus` gives one row per document, then each document's answer and
 #' passages. Answers are there only if the run kept them (`keep_answers`).
 #'
-#' "Not partial" is said only when the reader did not mark the answer partial
+#' The report says "not partial" only when the reader did not mark the answer partial
 #' and no request on its trace failed. A failed request is flagged even when
 #' the reader did not count it; a trace shared with other runs flags their
 #' failures too, because an error cannot always be put in one run. An answer
@@ -167,16 +169,16 @@
 #'
 #' @section Claims and the write-up:
 #' The claims table has a `section` column only when the synthesis recorded
-#' which section each claim was given to. When a revision pass
+#' which section each claim was given to. If a revision pass
 #' (`coherence`) was kept, "What was written" shows the published text and the
 #' studies each of its headings cites, then the sections as first drafted,
 #' with their checks, under "Draft before revision", and the passes that ran,
-#' with the words of prose each was given and gave back. When the outline was
+#' with the words of prose each was given and gave back. If the outline was
 #' one of several [gr_outline()] compared and chosen with [gr_outline_pick()],
 #' "What was written" says which one, and how far its grouping of the claims
 #' lies from the first proposal's.
 #' The cost table includes the calls [gr_claims()] made and, when the
-#' write-up's outline came from it, those [gr_outline()] made. When any request was sent
+#' write-up's outline came from it, those [gr_outline()] made. If any request was sent
 #' with a reasoning effort (`effort` in [gr_read_spec()]), the cost table says
 #' which efforts each stage's requests carried, and the table of requests has
 #' an `effort` column.
@@ -915,8 +917,8 @@ audit_contradictions <- function(synthesis) {
 #' to another while citing the same studies overall, and `$text` is then the
 #' revision, not the sections. Shown as "what was written", the draft put
 #' headings, text and citation placements in front of a reader that the
-#' published review does not have. So with a kept pass the published text
-#' comes first, with the studies each of its headings cites, and the draft
+#' published review does not have. With a kept pass the published text
+#' therefore comes first, with the studies each of its headings cites, and the draft
 #' follows under its own heading with the checks that ran on it.
 #' @noRd
 audit_synthesis <- function(synthesis) {

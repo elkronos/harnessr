@@ -285,7 +285,7 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #'   `seen_tokens` columns say what the model read.
 #' @param criteria_schema What each screening reply holds. `"decision"` (the
 #'   default) asks for a decision, a reason, the deciding criterion and a
-#'   quote, as before. `"per_criterion"` also asks, for every criterion,
+#'   quote. `"per_criterion"` also asks, for every criterion,
 #'   whether the excerpt shows it `"met"`, `"not_met"` or `"not_reported"`,
 #'   and adds a `criteria_status` column to the table (`"criterion: status"`
 #'   pairs, separated by `"; "`). An exclusion then needs an inclusion
@@ -295,7 +295,7 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #'   with a reason that says so. It changes the request (the schema and the
 #'   criteria message). Untested.
 #' @param samples How many times each document's screening request is sent,
-#'   from 1 to 20. At 1 (the default) it is sent once, as before. Above 1 it
+#'   from 1 to 20. At 1 (the default) it is sent once. Above 1 it
 #'   is sent that many times, each a separate draw (a cache keeps each), and
 #'   the draws are combined by `sample_rule`; the table gains
 #'   `sample_decisions` (each draw's decision, `"none"` for one not read) and
@@ -354,8 +354,7 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #' `decision` is `"include"`, `"exclude"` or `"unclear"`. `"unclear"` is the
 #' answer when the excerpt does not settle the question, and it keeps an
 #' uncertain call from being recorded as a confident one. Those documents are
-#' for a person to look at. Published evaluations of automated screening find
-#' it reliable on easy calls and not yet reliable alone on hard ones.
+#' for a person to look at.
 #'
 #' A document that could not be read at all gets `status = "failed"` and no
 #' decision. It stays in the table as outstanding work, so the review's
@@ -524,7 +523,7 @@ check_sample_k <- function(sample_k, sample_rule, samples) {
 #'
 #' The sources, not summary$document, which is a display label with no way
 #' back to a file: gr_extract(screened$included) then failed with "file not
-#' found" on every row. And distinct: a duplicate is the same study, so
+#' found" on every row. The sources are distinct, because a duplicate is the same study, so
 #' extracting it again buys nothing but the chance of counting it twice.
 #' `forward` holds the unclear records as well as the included ones, because
 #' "unclear" sends a record to a person; leaving it out of the next stage

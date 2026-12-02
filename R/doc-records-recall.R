@@ -42,7 +42,7 @@
 #' @section Seeds that cannot be matched:
 #' A seed is matched exactly as [gr_records()] merges duplicates (see its
 #' `dedupe` argument, `"doi+title"`): by DOI, or by title and year with the
-#' first author or the venue agreeing. Where those rules refuse a match, the
+#' first author or the venue agreeing. If those rules refuse a match, the
 #' seed counts as not found, and `$missed` says why in `reason`:
 #' \describe{
 #'   \item{`"short_title"`}{A record has the seed's title and year, but the

@@ -212,13 +212,13 @@ corpus_models_have <- function(models) {
 #' `NA` when it reported nothing contradicting it. Such a row's `answer` is that
 #' sentence and its `not_found` is `FALSE`.
 #'
-#' When the sources come from a [gr_records()], or a [gr_screen()] result
+#' If the sources come from a [gr_records()], or a [gr_screen()] result
 #' that carries one, there is one more column, last: `identity`, whether the
-#' file is the paper its record names. The first 6,000 characters of the
-#' cleaned text are searched for the record's DOI, as a whole DOI, and for its
+#' file is the paper its record names. `gr_read_many()` searches the first
+#' 6,000 characters of the cleaned text for the record's DOI, as a whole DOI, and for its
 #' title, compared as deduplication compares titles (letters and digits only,
 #' case and accents folded, HTML markup such as `<i>` taken out of the
-#' record's title). When the recipe's cleaning removes digits
+#' record's title). If the recipe's cleaning removes digits
 #' (`remove_numbers`, as the legacy preset does), the DOI is not looked for
 #' and the title is compared without its digits. `TRUE` when either is there; `FALSE` when the record has
 #' a title of 12 or more letters or digits and neither is there, which warns
@@ -250,8 +250,8 @@ corpus_models_have <- function(models) {
 #' (see below). A document that `max_calls` or `max_cost_usd` stopped before it
 #' was read in full is `"failed"` too, with the limit in `error` and its partial
 #' answer in `answers`; it is not written to `store`, so a resumed run with a
-#' higher limit reads it again. So is a document one of whose model requests
-#' failed (a network error, a 5xx or 429 after the retries, a refusal, a reply
+#' higher limit reads it again. A document is also `"failed"` when one of its
+#' model requests failed (a network error, a 5xx or 429 after the retries, a refusal, a reply
 #' that was not the JSON asked for): `error` says how many and gives the first
 #' error, the partial answer is in `answers`, and a resumed run reads it again
 #' rather than restoring what the failure left. A request the pipeline recovered
@@ -274,8 +274,8 @@ corpus_models_have <- function(models) {
 #' of unread pages) is identical to one already read this run is not read
 #' again: its row is filled in from the first copy, except for `warnings`,
 #' which are its own; `status` is `"duplicate"` and `duplicate_of`
-#' names the row it repeats. That is decided afresh in every run, a restored
-#' row included: a copy whose first copy is not in this run is the first copy
+#' names the row it repeats. Each run decides this afresh, for a restored
+#' row too: a copy whose first copy is not in this run is the first copy
 #' now. Nothing is dropped (every source you passed still
 #' has a row), so `subset(x$summary, is.na(duplicate_of))` is the deduplicated
 #' set and `sum(!is.na(x$summary$duplicate_of))` is the number to report as

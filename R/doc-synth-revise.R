@@ -21,12 +21,12 @@
 #' Words that weaken a claim, and words that strengthen one.
 #'
 #' Stems, matched at a word boundary and open at the end, so inflection does not
-#' matter: `\\bsuggest` catches "suggests" and "suggested". The boundary is the
-#' point. These were matched as bare substrings, which made "improved" an
+#' matter: `\\bsuggest` catches "suggests" and "suggested". The boundary
+#' matters: these were matched as bare substrings, which made "improved" an
 #' instance of the booster "prove", so a draft saying "outcomes improved"
 #' licensed a revision saying "proves the drug works", and a revision that added
-#' the hedge "unproven" was rejected for introducing a booster. Both directions
-#' wrong, from one missing `\\b`.
+#' the hedge "unproven" was rejected for introducing a booster. One missing
+#' `\\b` caused both errors.
 #' @noRd
 .gr_hedges <- c("may", "might", "could", "suggest", "appear", "seem", "indicat",
                 "tend", "possibl", "potential", "prelimin", "tentativ", "unclear",
@@ -102,7 +102,7 @@ split_sentences <- function(txt) {
 #'
 #' "... a benefit in every adult. [study 1] [study 2]" splits after the full
 #' stop, and the markers became a "sentence" of their own: the only claim
-#' sentence, with no words in it. So the universal in the sentence they cite
+#' sentence, with no words in it, and the universal in the sentence they cite
 #' was never counted. Moving a marker past the full stop was enough to pass.
 #' @noRd
 measured_sentences <- function(text, word = "study") {
@@ -282,8 +282,8 @@ count_marks <- function(low, pats, prefix = TRUE) {
 #' prose except headings. The asymmetry is deliberate. A universal has ordinary
 #' non-claim uses in framing ("the evidence, all of which is relevant"), so
 #' measuring it outside a claim would refuse the transitions an editing pass
-#' exists to rewrite. A booster does not: an editing pass has no business
-#' introducing "demonstrates", "confirms" or "conclusive" anywhere in a review,
+#' exists to rewrite. A booster does not: an editing pass should never
+#' introduce "demonstrates", "confirms" or "conclusive" anywhere in a review,
 #' and restricting the booster check to cited sentences left the one place such a
 #' sentence gets written (uncited framing prose between the claims)
 #' entirely unguarded.
@@ -311,8 +311,8 @@ claim_strength <- function(text, word = "study") {
 #'   * A universal quantifier that was not there before. "All trials" out of
 #'     "the trials" is the largest possible strengthening and the least likely to
 #'     be a legitimate edit.
-#'   * A booster stem that was not there before. An editing pass has no business
-#'     introducing "demonstrates" where the draft said "suggests".
+#'   * A booster stem that was not there before. An editing pass should never
+#'     introduce "demonstrates" where the draft said "suggests".
 #'   * Fewer hedges than the draft's rate implies, scaled by how much
 #'     claim-bearing prose survived. Shorter is allowed to carry fewer hedges
 #'     (that is the `cut` pass doing its job), but never none if the draft had
@@ -332,7 +332,7 @@ claim_strength <- function(text, word = "study") {
 #' patients over 65 always suffer more adverse events", uncited, and no rule
 #' looked at it.
 #'
-#' And a text the guard cannot read (guard_reads()) is refused outright, the
+#' A text the guard cannot read (guard_reads()) is refused outright, the
 #' draft or the revision: counting English stems in French finds nothing to
 #' refuse.
 #' @noRd
