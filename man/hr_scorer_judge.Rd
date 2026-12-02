@@ -80,10 +80,12 @@ reported corrected against human labels, with \code{\link[=hr_judge_ppi]{hr_judg
 An admission from \code{\link[=hr_judge_admit]{hr_judge_admit()}} decides whether the judge's scores
 count as accuracy. With one that passed, \code{\link[=hr_benchmark]{hr_benchmark()}} keeps the rows
 reportable. With one that did not pass, the judge is a triage tool: every
-row of the benchmark gets \code{reportable = FALSE}, \code{\link[=hr_report]{hr_report()}} leaves the
-rows out of accuracy, and \code{print()} shows their accuracy in a \code{triage}
-column. An admission for either claim, \code{"scoring"} or \code{"replacement"},
-counts.
+row of the benchmark gets \code{reportable = FALSE}, and \code{print()} shows their
+accuracy in a \code{triage} column. \code{\link[=hr_report]{hr_report()}} leaves triage rows out of
+accuracy with a note when reportable rows sit beside them; since every
+row of such a benchmark is triage, it stops there with an error of class
+\code{hr_bench_triage}. An admission for either claim, \code{"scoring"} or
+\code{"replacement"}, counts.
 
 The admission must be for this judge. One made for another configuration
 (its \code{config_hash}) or from another validation record (its

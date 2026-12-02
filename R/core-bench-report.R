@@ -15,6 +15,10 @@
 #' runs, pass^k, cost, the cost-accuracy frontier, failure counts and
 #' variance components. Only rows with `reportable = TRUE` are used, so the
 #' dev split never enters a report, and items with no label are left out.
+#' Rows scored by a judge that failed admission (see [hr_scorer_judge()]) are
+#' triage: they are left out with a note, and a benchmark with no other rows
+#' stops with an error of class `hr_bench_triage`. A confirmatory or
+#' registered report stops with that class whenever it meets triage rows.
 #'
 #' **Accuracy.** For each arm, the mean correctness over runs within each
 #' item, then the mean over items.
