@@ -22,3 +22,5 @@
 ^NOTES-primitives\.md$
 ^_
 ^AGENTS\.md$
+^tests/testthat/testthat-problems\.rds$
+^tests/testthat/_problems$
