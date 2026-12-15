@@ -760,4 +760,3 @@ print.hr_config <- function(x, ...) {
   cat(format(x, ...), sep = "\n")
   invisible(x)
 }
-

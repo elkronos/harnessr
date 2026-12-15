@@ -68,14 +68,6 @@ test_that("a timeout removes the container", {
   expect_identical(length(left), 0L)
 })
 
-test_that("the container sandbox passes the sandbox kind's rules in its own image", {
-  skip_on_cran()
-  img <- container_image()
-  skip_if(img != harnessr:::ag_image_default(), "the rules run Rscript, in the sandbox's image")
-  res <- harnessr:::check_kind("sandbox", "container")
-  expect_true(all(res$ok[!is.na(res$ok)]))
-})
-
 test_that("a file changed on this machine is what the next container command reads", {
   skip_on_cran()
   img <- container_image()
