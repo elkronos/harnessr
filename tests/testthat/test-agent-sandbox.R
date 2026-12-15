@@ -120,8 +120,13 @@ test_that("a timeout stops the command and every process it started", {
   expect_true(took < 15, label = sprintf("took %.1f s", took))
   expect_false(identical(res$status, "passed"))
   Sys.sleep(0.5)
-  left <- suppressWarnings(system2("pgrep", c("-f", tag), stdout = TRUE))
-  expect_identical(length(left), 0L)
+  # Listed with ps rather than `pgrep -f tag`: system2() runs pgrep through
+  # sh -c, and on Linux that shell stays alive with the tag in its own
+  # command line, so pgrep found itself. A killed process waiting to be
+  # reaped (state Z) is not left running either.
+  procs <- suppressWarnings(system2("ps", c("-eo", "stat=,args="), stdout = TRUE))
+  left <- procs[grepl(tag, procs, fixed = TRUE) & !grepl("^Z", trimws(procs))]
+  expect_identical(left, character(0))
 })
 
 test_that("the copy sandbox passes the sandbox kind's rules", {
