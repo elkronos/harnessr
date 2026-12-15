@@ -230,16 +230,51 @@ ag_shell_parse <- function(cmd) {
 #' @param named_outer Whether a command this one is nested in names a
 #'   protected path.
 #' @param depth Nesting depth of `sh -c` and `eval`.
+#' @param roots The workspace's absolute names, or NULL when not known. When
+#'   known, a literal absolute path outside them is not a protected path, and
+#'   after `cd` to such a place neither is a relative one.
+#' @param away Whether an earlier `cd` left the workspace.
 #' @return A list: `deny` and `inside`.
 #' @noRd
 ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
-                                      named_outer = FALSE, depth = 0L) {
+                                      named_outer = FALSE, depth = 0L, roots = NULL,
+                                      away = FALSE) {
   names_protected <- function(x) {
     x <- x[nzchar(x)]
     if (!length(x)) return(FALSE)
     any(vapply(protected, function(pr) {
       stem <- gsub("([][{}()+*^$|\\\\.?])", "\\\\\\1", sub("/+$", "", pr))
       any(grepl(paste0("(?i)(^|[^A-Za-z0-9_.-]|\\./)", stem, "([/'\"\\s;&|)]|$)"), x, perl = TRUE))
+    }, logical(1)))
+  }
+  # Where a literal path lies: "outside" the workspace, the path relative
+  # to its root, or NA when it cannot be told (a glob, a ".." step, an
+  # absolute path with no roots known), which is judged by name.
+  roots <- sub("/+$", "", roots[nzchar(roots %ag||% character(0))])
+  locate <- function(x) {
+    x <- gsub("/+", "/", x)
+    if (grepl("[*?[{]", x) || grepl("(^|/)\\.\\.(/|$)", x)) return(NA_character_)
+    if (grepl("^[/~]", x)) {
+      if (!length(roots)) return(NA_character_)
+      under <- roots[x == roots | startsWith(x, paste0(roots, "/"))]
+      if (!length(under)) return("outside")
+      x <- sub("^/+", "", substring(x, nchar(under[1]) + 1L))
+    } else if (away) {
+      return("outside")
+    }
+    sub("^(\\./)+", "", x)
+  }
+  # A literal path is protected when it lies at or under a protected path,
+  # read from the root: "t/DESCRIPTION" is not "DESCRIPTION".
+  literal_protected <- function(x) {
+    any(vapply(x, function(one) {
+      at <- locate(one)
+      if (is.na(at)) return(names_protected(one))
+      if (identical(at, "outside")) return(FALSE)
+      at <- tolower(at)
+      any(vapply(tolower(sub("/+$", "", protected)), function(pr) {
+        at == pr || startsWith(at, paste0(pr, "/"))
+      }, logical(1)))
     }, logical(1)))
   }
   sinks <- c("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty")
@@ -283,7 +318,8 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
     keep <- !paths %in% sinks
     paths <- paths[keep]
     dyn <- dyn[keep]
-    names_protected(paths) || (inside && any(relative(paths))) || suspect(paths, dyn)
+    (length(paths) && literal_protected(paths[!dyn])) || names_protected(paths[dyn]) ||
+      (inside && any(relative(paths))) || suspect(paths, dyn)
   }
   opts_with_arg <- list(
     env = c("-u", "-C", "-S"), timeout = c("-s", "-k", "--signal", "--kill-after"),
@@ -368,6 +404,14 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       if (named_any || inside) deny <- TRUE
     } else if (verb %in% c("cd", "pushd")) {
       if (names_protected(args)) inside <- TRUE
+      # Where the shell now is: known for one literal folder, absolute or
+      # relative without "..", and otherwise taken to be the workspace, so
+      # relative writes are judged as before.
+      to <- args[!startsWith(args, "-")]
+      at <- if (length(to) == 1L && !adyn[match(to, args)]) locate(to) else NA_character_
+      if (is.na(at)) away <- FALSE
+      else if (identical(at, "outside")) away <- TRUE
+      else if (grepl("^/", to)) away <- FALSE
     } else if (verb %in% any_verbs) {
       o <- operands(verb, args, adyn)
       if (hits_fed(o$w, o$d)) deny <- TRUE
@@ -436,7 +480,8 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       }
       if (nzchar(inner)) {
         sub_res <- ag_shell_writes_protected(inner, protected, inside = inside,
-                                             named_outer = named_any, depth = depth + 1L)
+                                             named_outer = named_any, depth = depth + 1L,
+                                             roots = roots, away = away)
         if (sub_res$deny) deny <- TRUE
         if (fed && (inside || names_protected(piped)) &&
             ag_shell_any_write(inner)) deny <- TRUE

@@ -10,7 +10,8 @@ ag_policy(
   max_denials = 5L,
   automated = TRUE,
   rules = list(),
-  allowlist = NULL
+  allowlist = NULL,
+  new_tests = FALSE
 )
 }
 \arguments{
@@ -37,6 +38,11 @@ one, rule \code{allowlist} asks a person about any command not on it, and
 about an interpreter given inline code (\code{Rscript -e}, \code{python -c},
 \code{sh -c}, \code{node -e}, \code{perl -e}), which can run anything; in an automated
 run that is a denial. It is checked after the default denials.}
+
+\item{new_tests}{Whether the model may add test files of its own: the
+\code{create} tool may make a new \verb{tests/testthat/test-*.R}, though the rest
+of \verb{tests/} stays protected. \code{\link[=ag_run]{ag_run()}} takes such files out before the
+hidden tests run and out of the patch. Off by default.}
 }
 \value{
 An object of class \code{ag_policy}.

@@ -166,7 +166,7 @@ test_that("the conversation is planned for the smallest of window, effective win
   expect_identical(budget(), 128000L)
   expect_identical(budget(max_context = 40000), 40000L)
   expect_identical(budget(max_context = 100), 4000L)
-  expect_identical(hr_config("automated")$values[["context.max_tokens"]], 1e5)
+  expect_identical(hr_config("automated")$values[["context.max_tokens"]], 2.4e5)
 })
 
 test_that("the experiment runner passes sandbox settings to every run", {

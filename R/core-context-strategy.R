@@ -34,6 +34,7 @@
 .hr_cleared_prefix <- "[Tool output cleared"
 .hr_constraints_prefix <- "Constraints that still hold:"
 .hr_summary_prefix <- "Summary of earlier work:"
+.hr_snapshot_prefix <- "State of the work so far:"
 
 #' Constraints a run must keep
 #'
@@ -87,6 +88,13 @@ print.hr_constraints <- function(x, ...) {
 #'     are still over `keep`, the oldest are folded into one summary message
 #'     written by `client`. Without a client, or when the summary request
 #'     fails, it stops after clearing and says so in its events.}
+#'   \item{`"state_snapshot"`}{Clears first the tool results a later call
+#'     made stale: an earlier read of a file that was read or changed again,
+#'     or an earlier test run. Then, if the messages are still over `keep`,
+#'     the oldest results go as in `"clear_tool_outputs"`. Last, one user
+#'     message (source `"snapshot"`) states the current state: each file the
+#'     calls touched, with the last call that did, and the start of the last
+#'     test run's result. A snapshot from an earlier request is replaced.}
 #' }
 #'
 #' When the messages change and `constraints` holds any, one user message at
@@ -291,6 +299,102 @@ context_clear_tool_outputs <- function(messages, ctx) {
   list(messages = messages, events = events)
 }
 
+#' The file a tool call names, from its `path` argument, or NA. A call to a
+#' tool whose name says it runs tests is keyed "(tests)".
+#' @noRd
+context_call_key <- function(call) {
+  if (grepl("test", as_chr1(call$name, ""), fixed = TRUE)) return("(tests)")
+  args <- tryCatch(jsonlite::fromJSON(as_chr1(call$arguments, "{}"), simplifyVector = FALSE),
+                   error = function(e) list())
+  p <- if (is.list(args)) args[["path", exact = TRUE]] else NULL
+  if (is.character(p) && length(p) == 1L && !is.na(p) && nzchar(p)) p else NA_character_
+}
+
+#' The "state_snapshot" strategy: past the trigger, clear the tool results a
+#' later call on the same file (or a later test run) made stale, then the
+#' oldest results while still over the keep share, and end with one message
+#' that states where the work stands.
+#' @noRd
+context_state_snapshot <- function(messages, ctx) {
+  is_snap <- vapply(messages, function(m) {
+    identical(m$role, "user") && startsWith(as_chr1(m$content, ""), .hr_snapshot_prefix)
+  }, logical(1))
+  total <- context_tokens(messages[!is_snap], ctx$model)
+  if (total <= ctx$trigger * ctx$budget) return(list(messages = messages, events = list()))
+  messages <- messages[!is_snap]
+  # Every call in order: id, tool, the file or test key, where its result is.
+  calls <- list()
+  for (i in seq_along(messages)) {
+    for (cl in messages[[i]][["tool_calls", exact = TRUE]] %||% list()) {
+      calls[[length(calls) + 1L]] <- list(id = as_chr1(cl$id, ""), name = as_chr1(cl$name, ""),
+                                          key = context_call_key(cl))
+    }
+  }
+  result_at <- vapply(messages, function(m) {
+    if (identical(m$role, "tool")) as_chr1(m$tool_call_id, "") else ""
+  }, character(1))
+  keys <- vapply(calls, function(cl) cl$key, character(1))
+  ids <- vapply(calls, function(cl) cl$id, character(1))
+  cuttable <- context_cuttable(messages, ctx$recent)
+  stale <- character(0)
+  saved <- 0L
+  for (k in seq_along(calls)) {
+    if (is.na(keys[[k]]) || !any(keys[-seq_len(k)] == keys[[k]], na.rm = TRUE)) next
+    i <- match(ids[[k]], result_at)
+    if (is.na(i) || !cuttable[[i]] || startsWith(messages[[i]]$content, .hr_cleared_prefix)) next
+    later <- ids[k + which(keys[-seq_len(k)] == keys[[k]])[[1L]]]
+    full <- context_tokens(list(messages[[i]]), ctx$model)
+    stub <- sprintf("%s: the result of call %s, %d tokens, was left out: call %s on %s came later.]",
+                    .hr_cleared_prefix, ids[[k]], full, later, keys[[k]])
+    stub_tokens <- context_tokens(list(list(role = "tool", content = stub)), ctx$model)
+    if (stub_tokens >= full) next
+    messages[[i]]$content <- stub
+    saved <- saved + full - stub_tokens
+    stale <- c(stale, ids[[k]])
+  }
+  events <- list()
+  if (length(stale)) {
+    events[[1L]] <- list(point = "compaction", choice = "clear_stale_outputs", cleared = stale,
+                         tokens_saved = saved, budget = ctx$budget, trigger = ctx$trigger)
+  }
+  # Still over the keep share: clear the oldest results, as clear_tool_outputs.
+  rest <- context_clear_tool_outputs(messages, utils::modifyList(ctx, list(trigger = ctx$keep)))
+  messages <- rest$messages
+  events <- c(events, Filter(function(e) !identical(e$choice, "nothing_to_clear"), rest$events))
+  snap <- context_snapshot_text(calls, keys, messages, result_at)
+  if (!is.null(snap)) {
+    messages <- c(messages, list(list(role = "user", content = snap, source = "snapshot")))
+    events[[length(events) + 1L]] <- list(point = "compaction", choice = "state_snapshot",
+                                          files = sum(!is.na(keys) & keys != "(tests)"))
+  }
+  list(messages = messages, events = events)
+}
+
+#' The text of the state snapshot: each file the calls touched with the
+#' last call on it, and the first lines of the last test run's result.
+#' NULL when the calls touched nothing.
+#' @noRd
+context_snapshot_text <- function(calls, keys, messages, result_at) {
+  files <- unique(keys[!is.na(keys) & keys != "(tests)"])
+  lines <- character(0)
+  for (f in files) {
+    k <- max(which(keys == f))
+    lines <- c(lines, sprintf("- %s: last %s, call %s.", f, calls[[k]]$name, calls[[k]]$id))
+  }
+  if (any(keys == "(tests)", na.rm = TRUE)) {
+    k <- max(which(keys == "(tests)"))
+    i <- match(calls[[k]]$id, result_at)
+    out <- if (is.na(i)) "no result yet" else {
+      first <- utils::head(strsplit(as_chr1(messages[[i]]$content, ""), "\n")[[1]], 3L)
+      paste(first, collapse = " / ")
+    }
+    lines <- c(lines, sprintf("- Last test run, call %s: %s", calls[[k]]$id, out))
+  }
+  if (!length(lines)) return(NULL)
+  paste0(.hr_snapshot_prefix, "\n", paste(lines, collapse = "\n"),
+         "\nAn older result above may be stale; these were the latest calls when this was written.")
+}
+
 #' The "clear_then_summary" strategy: clear tool outputs, and if the messages
 #' are still over the keep share, fold the oldest cuttable run into one
 #' summary. The run ends before a tool result whose call it would leave
@@ -480,6 +584,8 @@ register_builtin_context_strategies <- function() {
   register_context_strategy("clear_then_summary", context_clear_then_summary,
                             description = "Clears old tool results, then folds the oldest messages into a summary.",
                             conversation = summary_pack)
+  register_context_strategy("state_snapshot", context_state_snapshot,
+                            description = "Clears tool results a later call made stale, then states the current state in one message.")
   register_context_strategy("summary", NULL,
                             description = "A conversation's summary mode: runs of old turns folded into summaries.",
                             conversation = summary_pack)

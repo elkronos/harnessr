@@ -182,7 +182,11 @@ sandbox_object <- function(prep, kind, isolates, runner) {
     sb$pending <- character(0)
     if (isTRUE(isolates)) runner(argv, timeout, parse, sync) else runner(argv, timeout, parse)
   }
-  sb$path <- function(path) ag_sandbox_path(sb$root, path)
+  # Absolute paths that name the workspace itself: its folder here and, for
+  # a container, the folder its commands run in. A path under one is read
+  # as relative to the root, since the model learns it from `pwd`.
+  sb$aliases <- prep$root
+  sb$path <- function(path) ag_sandbox_path(sb$root, path, sb$aliases)
   sb$exists <- function(path) file.exists(sb$path(path))
   sb$read <- function(path) {
     p <- sb$path(path)
@@ -248,11 +252,28 @@ sandbox_object <- function(prep, kind, isolates, runner) {
 
 #' The full path of `path` inside the workspace `root`, or an error of class
 #' ag_path_escape when it would leave it: an absolute path, a ".." step, or
-#' a link anywhere on the way that resolves outside.
+#' a link anywhere on the way that resolves outside. An absolute path under
+#' one of `aliases`, the absolute names of the workspace, is taken relative
+#' to it.
 #' @noRd
-ag_sandbox_path <- function(root, path) {
-  if (!ag_is_string(path)) ag_abort("A path must be one non-empty string.", "ag_path_escape")
+ag_sandbox_path <- function(root, path, aliases = character(0)) {
+  if (!ag_is_string(path)) {
+    ag_abort("A path must be one non-empty string, relative to the root, such as \"R/a.R\".",
+             "ag_path_escape")
+  }
   path <- gsub("\\\\", "/", path)
+  for (a in aliases) {
+    a <- sub("/+$", "", gsub("\\\\", "/", a))
+    if (nzchar(a) && (identical(path, a) || startsWith(path, paste0(a, "/")))) {
+      path <- sub("^/+", "", substring(path, nchar(a) + 1L))
+      if (!nzchar(path)) path <- "."
+      break
+    }
+  }
+  if (path %in% c("/dev/null", "NUL", "nul")) {
+    ag_abort(paste0("'", path, "' is not a file in the workspace. To make a new file use ",
+                    "create; to empty or remove text, edit the file itself."), "ag_path_escape")
+  }
   if (startsWith(path, "/") || grepl("^[A-Za-z]:", path) || startsWith(path, "~")) {
     ag_abort(sprintf("'%s' is not a path inside the workspace; give it relative to the root.",
                      path), "ag_path_escape")
@@ -565,6 +586,7 @@ sandbox_container <- function(repo, ref = "HEAD", dir = NULL, image = ag_image_d
     sandbox_container_after(res, bin, host, cname, memory)
   }
   sb <- sandbox_object(prep, "container", TRUE, runner)
+  sb$aliases <- c(sb$aliases, "/work")
   sb$resources <- c(list(memory = memory, cpus = cpus %ag||% NA_real_, image = image,
                          image_id = sandbox_container_image_id(bin, image, host)),
                     sandbox_container_host_size(bin, host))

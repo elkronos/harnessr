@@ -48,8 +48,12 @@ library and runs those test files only.}
 }
 }
 \details{
-A commit whose files are not all UTF-8 text (a test fixture in another
-encoding) is skipped, since a task set is JSON and cannot keep it.
+A file under \verb{tests/} that the commit changed stays hidden only when the
+hidden test files can use it: helper and setup files, those tests'
+snapshots, and files whose name or folder their text names. Any other is
+left as it was at the start. A commit whose hidden files are not all
+UTF-8 text (a test fixture in another encoding) is skipped, since a task
+set is JSON and cannot keep it.
 
 A commit is taken when it has one parent, changes 1 to \code{max_r_files}
 files under \verb{R/} with at most \code{max_r_lines} lines added and removed

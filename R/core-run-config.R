@@ -72,6 +72,13 @@ config_schema_build <- function() hr_schema(
            evidence = ev_config("untested",
                                 "guess: off until an experiment arm shows it helps",
                                 "guess")),
+  hr_param("tools.view_unchanged", "boolean", default = FALSE,
+           help = paste0("Whether view, asked again for the same lines of a file that has not ",
+                         "changed, says so in one line instead of repeating them. Asked a ",
+                         "third time, it shows them."),
+           evidence = ev_config("untested",
+                                "guess: off until an experiment arm shows it helps",
+                                "guess")),
   hr_param("tools.output_tokens", "integer", default = 2000L, min = 200, max = 1e5,
            help = "Tokens of a tool's output kept inline, head and tail; the rest goes to a file.",
            evidence = ev_config("cited", "common practice", "tested")),
@@ -85,7 +92,7 @@ config_schema_build <- function() hr_schema(
                                 "guess")),
   # Context.
   hr_param("context.strategy", "enum",
-           choices = c("clear_tool_outputs", "clear_then_summary", "none"),
+           choices = c("clear_tool_outputs", "clear_then_summary", "state_snapshot", "none"),
            help = "How old context is cut when the window fills.",
            evidence = ev_config("cited", "common practice", "inferred")),
   hr_param("context.trigger_fraction", "number", default = 0.7, min = 0.5, max = 0.95,
@@ -93,15 +100,18 @@ config_schema_build <- function() hr_schema(
            help = paste("Share of the model's window at which the harness compacts. A model",
                         "may change it during a run only within params.model_bounds."),
            evidence = ev_config("untested", "guess", "guess")),
-  hr_param("context.max_tokens", "number", default = 100000, min = 4000, max = Inf,
+  hr_param("context.max_tokens", "number", default = 240000, min = 4000, max = Inf,
            resolve = config_resolve_window,
            help = paste0("Most tokens the conversation is planned for, whatever the window: ",
                          "compaction triggers at its trigger share. \"window\" (or Inf) ",
                          "plans for the model's whole window: the measured effective window ",
                          "when there is one, else the listed window, less the reply. ",
-                         "At least 4000: a smaller value is raised to it."),
+                         "At least 4000: a smaller value is raised to it. A model ",
+                         "whose window is smaller gets its window less the reply."),
            evidence = ev_config("untested",
-                                "guess: a cap below the largest windows, checked in calibration",
+                                paste("common practice: at the default trigger share,",
+                                      "compaction starts near 168,000 tokens, close to where",
+                                      "widely used coding agents compact"),
                                 "guess")),
   hr_param("context.restate_constraints", "boolean", default = TRUE, tighten_only = "higher",
            help = paste("Whether hard constraints are restated after compaction. Tighten-only:",
@@ -192,6 +202,16 @@ config_schema_build <- function() hr_schema(
                         "automated run still denies it. The container and seatbelt sandboxes",
                         "deny network use whatever this says."),
            evidence = ev_config("cited", "common practice: no network in the sandbox", "inferred")),
+  hr_param("safety.new_tests", "boolean", default = FALSE, tighten_only = "lower",
+           help = paste("Whether the model may add test files of its own: new files named",
+                        "tests/testthat/test-*.R, made with the create tool. Existing tests",
+                        "stay protected. Its files run in the visible test rounds, are taken",
+                        "out before the hidden tests run, and are left out of the patch; the",
+                        "run lists them in result.json and its report. Off: tests/ is",
+                        "protected whole."),
+           evidence = ev_config("untested",
+                                "guess: off until an experiment arm shows it helps",
+                                "guess")),
   hr_param("safety.unattended", "boolean", default = FALSE, tighten_only = "higher",
            help = paste("Whether no person is there to ask: every action the policy would",
                         "ask about is denied. Automated profiles are always unattended.",
@@ -698,7 +718,8 @@ hr_config_hash <- function(config) {
 #' defaults: hr_config_hash() leaves each out while it is at its default.
 #' @noRd
 config_late_defaults <- function() {
-  list(improve.mode = "off", improve.propose_tools = FALSE)
+  list(improve.mode = "off", improve.propose_tools = FALSE, tools.view_unchanged = FALSE,
+       safety.new_tests = FALSE)
 }
 
 #' The governor a run configuration sets

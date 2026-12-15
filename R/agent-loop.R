@@ -48,7 +48,8 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
                         stop_file = NULL, checkpoint = NULL, context_tokens = NULL,
                         near_budget = 0.9, nudge_empty = TRUE, tool_runner = NULL,
                         max_context = Inf, test_filter = FALSE, extra_tools = character(0),
-                        summary_model = NULL, search_max_hits = 100L, model_bounds = list(),
+                        summary_model = NULL, search_max_hits = 100L, view_unchanged = FALSE,
+                        model_bounds = list(),
                         effort = NULL, thinking = "auto", on_underspecified = "none",
                         knowledge = character(0), knowledge_max_tokens = 4000L) {
   tools <- ag_tool_defs(profile, test_filter = test_filter, extra = extra_tools)
@@ -87,7 +88,7 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
        max_output = max_output, spill_dir = spill_dir, stop_file = stop_file,
        checkpoint = checkpoint, context_tokens = as.integer(context_tokens),
        near_budget = near_budget, nudge_empty = nudge_empty,
-       search_max_hits = as.integer(search_max_hits),
+       search_max_hits = as.integer(search_max_hits), view_unchanged = isTRUE(view_unchanged),
        model_bounds = model_bounds, live = live,
        effort = if (identical(effort, "provider_default")) NULL else effort,
        thinking = thinking, on_underspecified = on_underspecified,
@@ -454,9 +455,46 @@ ag_loop_gate_hidden <- function(state, ctx) {
 #' @noRd
 ag_gate_tests <- function(ctx, hidden = FALSE) {
   sb <- ctx$sandbox
-  go <- function() sb$exec(ctx$test_argv, timeout = ctx$timeout, parse = "testthat")
+  argv <- if (hidden) ctx$test_argv else ag_visible_test_argv(ctx)
+  go <- function() sb$exec(argv, timeout = ctx$timeout, parse = "testthat")
+  # The model's own test files never run with the hidden tests.
+  if (hidden) go <- local({
+    run <- go
+    function() ag_without_own_tests(ctx, run())
+  })
   res <- ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, go()) else go())
   list(res = res, verdict = hr_tests_verdict(res))
+}
+
+#' The test files the model added with new_tests on, relative to the root.
+#' @noRd
+ag_own_tests <- function(ctx) {
+  sb <- ctx$sandbox
+  if (!isTRUE(ctx$policy$new_tests) || !is.function(sb$changed)) return(character(0))
+  ch <- sb$changed("tests/")
+  if (!NROW(ch)) return(character(0))
+  ch$path[ch$status == "A" & vapply(ch$path, ag_own_test_path, logical(1))]
+}
+
+#' Run `code` with the model's own test files out of the workspace, and put
+#' them back after.
+#' @noRd
+ag_without_own_tests <- function(ctx, code) {
+  sb <- ctx$sandbox
+  own <- ag_own_tests(ctx)
+  if (!length(own)) return(force(code))
+  saved <- lapply(own, sb$read)
+  sb$remove(own)
+  on.exit(for (i in seq_along(own)) sb$write(own[[i]], saved[[i]]), add = TRUE)
+  force(code)
+}
+
+#' The command that runs the tests the model may see. A task with hidden
+#' tests has a command aimed at those files, which are not in the workspace
+#' until the end, so its visible tests run through the whole suite instead.
+#' @noRd
+ag_visible_test_argv <- function(ctx) {
+  if (length(ctx$hidden)) ag_filtered_test_argv(ctx$sandbox, NULL) else ctx$test_argv
 }
 
 #' How many tests failed, for ranking attempts: 0 on a pass, the most there
@@ -520,6 +558,12 @@ ag_loop_protect <- function(ctx, call) {
   }
   changes <- sb$changed(protected)
   if (!NROW(changes)) return(changes)
+  if (isTRUE(ctx$policy$new_tests)) {
+    # New test files of the model's own stay; anything else is put back.
+    own <- changes$status == "A" & vapply(changes$path, ag_own_test_path, logical(1))
+    changes <- changes[!own, , drop = FALSE]
+    if (!NROW(changes)) return(changes)
+  }
   sb$restore(changes)
   hr_trace_event(ctx$trace, "guard", guard = "protected_diff", outcome = "reverted",
                  call_id = call$id, tool = call$name, paths = changes$path,

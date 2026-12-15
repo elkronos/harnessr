@@ -240,3 +240,25 @@ test_that("safety.command_allowlist reaches the run's policy and only tightens",
   expect_true(any(grepl("event=policy; action=bash; decision=deny; rule=allowlist", ev,
                         fixed = TRUE)))
 })
+
+test_that("protected paths are read from the workspace root, not anywhere in a path", {
+  prot <- harnessr:::ag_protected_default()
+  w <- function(cmd, roots = "/work") {
+    harnessr:::ag_shell_writes_protected(cmd, prot, roots = roots)$deny
+  }
+  # Outside the workspace, or not at its root: not protected.
+  expect_false(w("cd /tmp && mkdir -p t && printf 'x' > t/DESCRIPTION"))
+  expect_false(w("printf 'x' > /tmp/t/DESCRIPTION"))
+  expect_false(w("echo x > R/DESCRIPTION"))
+  expect_false(w("cd /tmp; echo x > DESCRIPTION"))
+  # At the root, by any name: still protected.
+  expect_true(w("echo x > DESCRIPTION"))
+  expect_true(w("echo x > ./tests/testthat/test-a.R"))
+  expect_true(w("echo x > /work/DESCRIPTION"))
+  expect_true(w("cd /tmp; cd /work; echo x > NAMESPACE"))
+  expect_true(w("cd R && echo x > ../DESCRIPTION"))
+  expect_true(w("echo x > *DESCRIPTION"))
+  expect_true(w("cd $D; echo x > DESCRIPTION"))
+  # With no roots known an absolute path is judged by name, as before.
+  expect_true(w("printf 'x' > /tmp/t/DESCRIPTION", roots = NULL))
+})

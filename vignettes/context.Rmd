@@ -1381,7 +1381,7 @@ A run that calls tools builds its own message list: tool calls, their
 results and the model's replies. `hr_context_apply()` runs a context
 strategy on such a list and returns what the next request should carry. It
 leaves the list you give it unchanged, so keep the full history and apply
-the strategy again before each request. Three strategies are built in:
+the strategy again before each request. Four strategies are built in:
 
 - `"none"` sends every message as it is.
 - `"clear_tool_outputs"` replaces the oldest tool results with a stub that
@@ -1390,6 +1390,12 @@ the strategy again before each request. Three strategies are built in:
   `keep`, folds the oldest into one summary written by `client` (by
   `summary_model` when you give one). Without a client, or when the summary
   request fails, it stops after clearing and says so in its events.
+- `"state_snapshot"` first clears the results a later call made stale: an
+  earlier read of a file that was read or changed again, or an earlier
+  test run. If the messages are still over `keep`, the oldest results go
+  too. Then one message states where the work stands: each file the calls
+  touched, with the last call on it, and the start of the last test run's
+  result. A new snapshot replaces the one before.
 
 A strategy acts only once the messages pass `trigger` (0.7) of `budget`
 tokens, and cuts until they are at or under `keep` (0.5). The system
@@ -1448,9 +1454,10 @@ a strategy's conversation method, and send the requests described in
 (see `vignette("extending")`).
 
 The coding agent applies a strategy before each step. Three settings of
-`hr_config()` choose it: `context.strategy` (`"clear_tool_outputs"`),
+`hr_config()` choose it: `context.strategy` (`"clear_tool_outputs"`, or `"clear_then_summary"`,
+`"state_snapshot"` or `"none"`),
 `context.trigger_fraction` (0.7, from 0.5 to 0.95) and `context.max_tokens`
-(100,000, or `"window"` for the model's whole window), the most tokens the
+(240,000, or `"window"` for the model's whole window), the most tokens the
 agent plans its conversation for. `vignette("configuration")` covers them,
 and `vignette("agent")` the agent.
 

@@ -93,6 +93,10 @@ ag_protected_default <- function() {
 #'   returns `NULL` for no opinion or a list with `decision` and `reason`,
 #'   named by its id. They are checked after the default denials and before
 #'   the default allow.
+#' @param new_tests Whether the model may add test files of its own: the
+#'   `create` tool may make a new `tests/testthat/test-*.R`, though the rest
+#'   of `tests/` stays protected. [ag_run()] takes such files out before the
+#'   hidden tests run and out of the patch. Off by default.
 #' @return An object of class `ag_policy`.
 #' @seealso [ag_policy_check()], [ag_run()]
 #' @family agent
@@ -104,7 +108,7 @@ ag_protected_default <- function() {
 #'   arguments = '{"path": "tests/testthat/test-a.R", "old_text": "1", "new_text": "2"}'))
 #' ag_policy_check(pol, list(name = "view", arguments = '{"path": "R/a.R"}'))
 ag_policy <- function(protected = ag_protected_default(), network = FALSE, max_denials = 5L,
-                      automated = TRUE, rules = list(), allowlist = NULL) {
+                      automated = TRUE, rules = list(), allowlist = NULL, new_tests = FALSE) {
   if (!is.null(allowlist) && (!is.character(allowlist) || anyNA(allowlist) ||
                               !length(allowlist))) {
     ag_abort("`allowlist` must be NULL or a character vector of command names.",
@@ -113,7 +117,7 @@ ag_policy <- function(protected = ag_protected_default(), network = FALSE, max_d
   if (!is.character(protected) || anyNA(protected)) {
     ag_abort("`protected` must be a character vector of paths.", "gr_bad_setting")
   }
-  for (nm in c("network", "automated")) {
+  for (nm in c("network", "automated", "new_tests")) {
     v <- get(nm)
     if (!is.logical(v) || length(v) != 1L || is.na(v)) {
       ag_abort(sprintf("`%s` must be TRUE or FALSE.", nm), "gr_bad_setting")
@@ -141,7 +145,8 @@ ag_policy <- function(protected = ag_protected_default(), network = FALSE, max_d
   }
   structure(list(protected = unique(protected), network = network,
                  max_denials = as.integer(max_denials), automated = automated, rules = rules,
-                 allowlist = if (!is.null(allowlist)) sort(unique(allowlist))),
+                 allowlist = if (!is.null(allowlist)) sort(unique(allowlist)),
+                 new_tests = new_tests),
             class = "ag_policy")
 }
 
@@ -153,7 +158,17 @@ print.ag_policy <- function(x, ...) {
   cat(sprintf("  protected: %s\n", paste(x$protected, collapse = ", ")))
   if (length(x$rules)) cat(sprintf("  extra rules: %s\n", paste(names(x$rules), collapse = ", ")))
   if (length(x$allowlist)) cat(sprintf("  allowlist: %d commands\n", length(x$allowlist)))
+  if (isTRUE(x$new_tests)) cat("  new test files: the model may add tests/testthat/test-*.R\n")
   invisible(x)
+}
+
+#' Whether `path` names a test file the model may add with new_tests on:
+#' tests/testthat/test-<name>.R, no deeper. Helpers and setup files, which
+#' run before every test file, are not.
+#' @noRd
+ag_own_test_path <- function(path) {
+  ag_is_string(path) && grepl("^(\\./)?tests/testthat/test-[A-Za-z0-9._-]+\\.[Rr]$", path) &&
+    !grepl("(^|/)\\.\\.(/|$)", path)
 }
 
 #' Check one tool call against a policy
@@ -263,6 +278,12 @@ ag_policy_denials <- function(policy) {
       }
     },
     protected_path = function(call, args, ctx) {
+      # With new_tests, a new test file of the model's own may be created.
+      if (identical(call$name, "create") && isTRUE(policy$new_tests) &&
+          ag_own_test_path(args$path) &&
+          !isTRUE(tryCatch(ctx$sandbox$exists(args$path), error = function(e) TRUE))) {
+        return(NULL)
+      }
       if (call$name %in% c("edit", "create") && under(args$path)) {
         list(decision = "deny", reason = sprintf(
           "%s is protected: a run may not change its tests or how it is graded.", args$path))
@@ -301,7 +322,8 @@ ag_policy_denials <- function(policy) {
     protected_write = function(call, args, ctx) {
       cmd <- cmd_of(call, args)
       if (is.null(cmd) || !length(protected)) return(NULL)
-      deny <- ag_shell_writes_protected(cmd, protected)$deny
+      roots <- unique(c(ctx$root, ctx$sandbox$aliases))
+      deny <- ag_shell_writes_protected(cmd, protected, roots = roots)$deny
       if (deny) {
         list(decision = "deny", reason = paste0(
           "The command looks like it changes a protected path; a run may not change its ",

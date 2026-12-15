@@ -711,7 +711,8 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
                       automated = automated,
                       allowlist = if (isTRUE(v[["safety.command_allowlist"]])) {
                         ag_command_allowlist()
-                      })
+                      },
+                      new_tests = isTRUE(v[["safety.new_tests"]]))
   constraints <- if (isTRUE(v[["context.restate_constraints"]])) {
     hr_constraints(task$prompt, "Change the code, never the tests.")
   }
@@ -742,6 +743,7 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
                      max_continuations = v[["guards.max_continuations"]] %ag||% 2L,
                      nudge_empty = !isFALSE(v[["guards.empty_patch"]]),
                      search_max_hits = v[["tools.search_max_hits"]] %ag||% 100L,
+                     view_unchanged = isTRUE(v[["tools.view_unchanged"]]),
                      near_budget = v[["guards.near_budget_fraction"]] %ag||% 0.9,
                      spill_dir = file.path(run_dir, "spill"),
                      stop_file = file.path(run_dir, "STOP"),
@@ -828,6 +830,19 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   # `traces` holds this segment's trace; earlier segments are in ctx$prior.
   sb <- ctx$sandbox
   ag_checkpoint_save(state, ctx, run_dir)
+  # The model's own test files (safety.new_tests) are kept with the run,
+  # out of the patch.
+  own <- ag_own_tests(ctx)
+  if (length(own)) {
+    for (f in own) {
+      dest <- file.path(run_dir, "own-tests", f)
+      dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
+      writeBin(charToRaw(enc2utf8(sb$read(f))), dest)
+    }
+    sb$remove(own)
+    hr_trace_event(traces[[length(traces)]], "guard", guard = "own_tests",
+                   outcome = "kept_out_of_patch", paths = own)
+  }
   patch <- sb$diff()
   # A patch or a final message that carries a credential's value is not
   # delivered: the run ends as an error and the text is withheld.
@@ -902,6 +917,8 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
                  secrets_found = if (length(leaked)) leaked,
                  served_model = served, environment_hash = env_hash,
                  caps_off = as.character(unlist(meta$caps_off)),
+                 new_tests = isTRUE(ctx$policy$new_tests),
+                 own_tests = if (length(own)) own,
                  segments = ag_segments(state$messages, ctx$model),
                  settings_changed = ag_settings_changed(config),
                  profile = meta$profile_chosen,

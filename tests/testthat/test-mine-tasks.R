@@ -69,7 +69,8 @@ test_that("mining takes the commits that fit and reads only", {
   writeBin(c(charToRaw("Author: S"), as.raw(0xf8), charToRaw("ren\n")),
            file.path(repo, "tests/testthat/latin1.txt"))
   writeLines("f <- function(x) x + 1 # one", file.path(repo, "R/f.R"))
-  writeLines("test_that('f adds one', expect_equal(f(5), 6))",
+  # The test reads the fixture, so the fixture is part of the hidden check.
+  writeLines("test_that('f adds one', { readLines(test_path('latin1.txt')); expect_equal(f(5), 6) })",
              file.path(repo, "tests/testthat/test-f.R"))
   harnessr:::ag_git(c("-C", repo, "add", "-A"))
   harnessr:::ag_git(c("-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.org",
@@ -162,4 +163,15 @@ test_that("a test run that cannot give a verdict is diagnosed from its output", 
   expect_identical(cause(run(stdout = inst, status = "failed")),
                    "the package did not install: dependency 'zzz' is not available for package 'p'")
   expect_true(is.na(cause(run(stdout = "[ FAIL 2 | WARN 0 | SKIP 0 | PASS 3 ]", status = "failed"))))
+})
+
+test_that("a mined task hides only the files its hidden tests can use", {
+  paths <- c("tests/testthat/test-load.R", "tests/testthat/helper-x.R",
+             "tests/testthat/_snaps/load.md", "tests/testthat/_snaps/other.md",
+             "tests/testthat/testLoadCode/R/a.r", "tests/testthat/fixtures/data.csv",
+             "tests/testthat/fixtures/boundary/layers.csv")
+  text <- list("tests/testthat/test-load.R" =
+                 "test_that('x', { load_all(test_path('testLoadCode')); read.csv('data.csv') })")
+  used <- harnessr:::ag_mine_hidden_used(paths, text)
+  expect_identical(used, c(TRUE, TRUE, TRUE, FALSE, TRUE, TRUE, FALSE))
 })

@@ -178,3 +178,49 @@ test_that("the baseline marks a task invalid when its hidden tests already pass"
   on_disk <- jsonlite::fromJSON(file.path(res2$run_dir, "result.json"))
   expect_identical(on_disk$baseline$which, "visible")
 })
+
+test_that("with safety.new_tests the model's own test file runs visibly, never with the hidden tests", {
+  skip_if_no_agent()
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "own",
+                  hidden = list("tests/testthat/test-hidden.R" =
+                                  "test_that('hidden', expect_equal(f(1), 2))\n"))
+  # The model's file fails on purpose: if it ran with the hidden tests, the
+  # run could not pass.
+  script <- list(
+    ag_turn(ag_tc("c1", "create", path = "tests/testthat/test-mine.R",
+                  content = "test_that('mine', expect_true(FALSE))\n")),
+    ag_turn(ag_tc("c2", "edit", path = "R/a.R", old_text = "x + 0", new_text = "x + 1")),
+    "Fixed f.")
+  run <- function(cfg) {
+    ag_run(task, hr_script_client(script, fallback = function(messages, params) "Done."), cfg,
+           model = "mock-model", run_dir = tempfile("ag-run-"))
+  }
+  # Tighten-only: an automated configuration may not turn it on; a person's may.
+  expect_error(hr_config("automated", safety.new_tests = TRUE), class = "hr_loosened")
+  on <- run(hr_config(safety.new_tests = TRUE, repair.rounds = 0))
+  expect_identical(on$status, "passed")
+  expect_identical(on$denials, 0L)
+  expect_identical(unlist(on$own_tests), "tests/testthat/test-mine.R")
+  expect_true(file.exists(file.path(on$run_dir, "own-tests/tests/testthat/test-mine.R")))
+  patch <- paste(readLines(file.path(on$run_dir, "patch.diff")), collapse = "\n")
+  expect_false(grepl("test-mine", patch, fixed = TRUE))
+  expect_match(patch, "x + 1", fixed = TRUE)
+  expect_match(paste(readLines(file.path(on$run_dir, "report.html")), collapse = "\n"),
+               "The model could add test files", fixed = TRUE)
+  # Off, the default: the create is denied and nothing of it is kept.
+  off <- run(hr_config(repair.rounds = 0))
+  expect_identical(off$denials, 1L)
+  expect_null(off$own_tests)
+  expect_false(isTRUE(off$new_tests))
+})
+
+test_that("new_tests allows only a new test-*.R file under tests/testthat", {
+  p <- harnessr:::ag_own_test_path
+  expect_true(p("tests/testthat/test-mine.R"))
+  expect_true(p("./tests/testthat/test-a.b.r"))
+  expect_false(p("tests/testthat/helper-x.R"))
+  expect_false(p("tests/testthat/setup.R"))
+  expect_false(p("tests/testthat/sub/test-x.R"))
+  expect_false(p("tests/testthat/../../R/test-x.R"))
+  expect_false(p("tests/test-x.R"))
+})

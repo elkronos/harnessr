@@ -421,3 +421,86 @@ test_that("a run ends in error when a read-only tool writes to the workspace", {
   expect_identical(res$status, "error")
   expect_match(res$stop_reason, "changed the workspace", fixed = TRUE)
 })
+
+test_that("run_tests runs the visible tests when the task's command is aimed at hidden ones", {
+  skip_if_no_git()
+  skip_if_not_installed("testthat")
+  ctx <- tool_ctx()
+  # The task's command filters to a hidden file that is not in the workspace.
+  ctx$test_argv <- harnessr:::ag_filtered_test_argv(ctx$sandbox, "^hidden$")
+  expect_identical(run_tool(ctx, "run_tests", "{}")$data$verdict, "error")
+  ctx$hidden <- list("tests/testthat/test-hidden.R" = "test_that('h', expect_true(TRUE))\n")
+  o <- run_tool(ctx, "run_tests", "{}")
+  expect_identical(o$data$verdict, "passed")
+  expect_false(ctx$sandbox$exists("tests/testthat/test-hidden.R"))
+})
+
+test_that("file tools take an absolute path that names the workspace", {
+  skip_if_no_git()
+  ctx <- tool_ctx()
+  root <- ctx$sandbox$root
+  o <- run_tool(ctx, "view", list(path = file.path(root, "R/a.R")))
+  expect_true(o$ok)
+  expect_match(o$text, "x + 1", fixed = TRUE)
+  o <- run_tool(ctx, "edit", list(path = paste0(root, "/R/a.R"), old_text = "x + 1",
+                                  new_text = "x + 2"))
+  expect_true(o$ok)
+  expect_match(ctx$sandbox$read("R/a.R"), "x + 2", fixed = TRUE)
+  expect_identical(run_tool(ctx, "view", list(path = "/etc/passwd"))$kind, "path_escape")
+  expect_identical(run_tool(ctx, "view", list(path = paste0(root, "/../x")))$kind, "path_escape")
+})
+
+test_that("the repair gate runs the visible tests of a task with hidden tests", {
+  skip_if_no_git()
+  skip_if_not_installed("testthat")
+  ctx <- tool_ctx()
+  run_tool(ctx, "edit", list(path = "R/a.R", old_text = "x + 1", new_text = "x + 5"))
+  ctx$test_argv <- harnessr:::ag_filtered_test_argv(ctx$sandbox, "^hidden$")
+  ctx$hidden <- list("tests/testthat/test-hidden.R" = "test_that('h', expect_true(TRUE))\n")
+  # The visible test fails, so a repair round can follow; the hidden test passes.
+  expect_identical(harnessr:::ag_gate_tests(ctx)$verdict$status, "failed")
+  expect_identical(harnessr:::ag_gate_tests(ctx, hidden = TRUE)$verdict$status, "passed")
+})
+
+test_that("view takes an empty path as the root, and /dev/null gets a clear refusal", {
+  skip_if_no_git()
+  ctx <- tool_ctx()
+  o <- run_tool(ctx, "view", list(path = ""))
+  expect_true(o$ok)
+  expect_match(o$text, "R/", fixed = TRUE)
+  o <- run_tool(ctx, "edit", list(path = "/dev/null", old_text = "a", new_text = "b"))
+  expect_identical(o$kind, "path_escape")
+  expect_match(o$text, "use create", fixed = TRUE)
+})
+
+test_that("a failed edit points at the closest lines, or at spacing", {
+  skip_if_no_git()
+  ctx <- tool_ctx()
+  o <- run_tool(ctx, "edit", list(path = "R/b.R", old_text = "g <- function(y) {",
+                                  new_text = "x"))
+  expect_identical(o$kind, "no_match")
+  expect_match(o$text, "closest lines", fixed = TRUE)
+  expect_match(o$text, "1  g <- function(x) {", fixed = TRUE)
+  o <- run_tool(ctx, "edit", list(path = "R/b.R", old_text = "x  *  2", new_text = "x"))
+  expect_match(o$text, "spaces, tabs or line ends", fixed = TRUE)
+  o <- run_tool(ctx, "edit", list(path = "R/b.R", old_text = "nothing like it at all here",
+                                  new_text = "x"))
+  expect_false(grepl("closest", o$text))
+})
+
+test_that("with view_unchanged, a repeat view of an unchanged file is one line, once", {
+  skip_if_no_git()
+  ctx <- tool_ctx()
+  # Each result is kept first: expect_match() reads its argument twice.
+  view <- function(...) run_tool(ctx, "view", list(...))$text
+  off <- c(view(path = "R/a.R"), view(path = "R/a.R"))
+  expect_true(all(grepl("x + 1", off, fixed = TRUE)))
+  ctx$view_unchanged <- TRUE
+  seq3 <- c(view(path = "R/a.R"), view(path = "R/a.R"), view(path = "R/a.R"))
+  expect_match(seq3[[1]], "x + 1", fixed = TRUE)
+  expect_match(seq3[[2]], "has not changed since you last viewed it", fixed = TRUE)
+  expect_match(seq3[[3]], "x + 1", fixed = TRUE)
+  run_tool(ctx, "edit", list(path = "R/a.R", old_text = "x + 1", new_text = "x + 2"))
+  after <- c(view(path = "R/a.R"), view(path = "R/a.R", start = 1, end = 1))
+  expect_true(all(grepl("x + 2", after, fixed = TRUE)))
+})

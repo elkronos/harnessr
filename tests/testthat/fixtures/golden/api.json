@@ -21,7 +21,7 @@
       "type": "function"
     },
     "ag_policy": {
-      "formals": ["protected = ag_protected_default()", "network = FALSE", "max_denials = 5L", "automated = TRUE", "rules = list()", "allowlist = NULL"],
+      "formals": ["protected = ag_protected_default()", "network = FALSE", "max_denials = 5L", "automated = TRUE", "rules = list()", "allowlist = NULL", "new_tests = FALSE"],
       "type": "function"
     },
     "ag_policy_check": {

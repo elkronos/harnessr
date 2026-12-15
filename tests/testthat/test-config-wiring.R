@@ -152,7 +152,7 @@ test_that("context.max_tokens takes no less than the loop uses", {
   expect_identical(harnessr:::config_schema()[["context.max_tokens"]]$min, 4000)
   expect_warning(cfg <- hr_config(context.max_tokens = 3000), class = "hr_param_clamped")
   expect_identical(cfg$values$context.max_tokens, 4000)
-  expect_identical(hr_config()$values$context.max_tokens, 1e5)
+  expect_identical(hr_config()$values$context.max_tokens, 2.4e5)
 })
 
 test_that("improve.mode and improve.propose_tools reach the monitor and the drafter", {

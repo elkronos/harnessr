@@ -181,3 +181,18 @@ test_that("building the sandbox image runs docker build on the package's folder"
   withr::local_envvar(FAKE_STATUS = "1")
   expect_error(ag_sandbox_image("my-image", docker = bin), class = "ag_sandbox_error")
 })
+
+test_that("a path under one of the workspace's absolute names is read as relative", {
+  root <- withr::local_tempdir()
+  dir.create(file.path(root, "R"))
+  writeLines("x", file.path(root, "R", "a.R"))
+  root <- normalizePath(root, winslash = "/")
+  p <- harnessr:::ag_sandbox_path
+  expect_identical(p(root, "/work/R/a.R", "/work"), file.path(root, "R/a.R"))
+  expect_identical(p(root, "/work", "/work"), root)
+  expect_identical(p(root, "/work/", c("/work/")), root)
+  expect_error(p(root, "/workshop/a.R", "/work"), class = "ag_path_escape")
+  expect_error(p(root, "/work/../etc", "/work"), class = "ag_path_escape")
+  expect_error(p(root, "/work/R/a.R"), class = "ag_path_escape")
+  expect_error(p(root, ""), "relative to the root", class = "ag_path_escape")
+})

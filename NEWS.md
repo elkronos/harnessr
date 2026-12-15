@@ -1,5 +1,56 @@
 # harnessr 0.7.0.9000
 
+## Coding agent: test runs, paths and context
+
+* `run_tests` now runs the repository's visible tests when the task's own
+  test command is aimed at hidden tests. Before, that command looked only
+  for the hidden files, which are not in the workspace until the end, so
+  the model got "No test files found" and never saw a test result. The
+  repair gate had the same fault: it read that answer as an error, not a
+  failure, so a task with hidden tests never had a repair round. Both now
+  run the visible tests.
+* The file tools take an absolute path that names the workspace, such as
+  `/work/R/a.R` inside the container or the workspace's folder on this
+  machine, and read it as relative to the root. Other absolute paths are
+  still refused.
+* `view` with an empty path lists the root. A path of `/dev/null` is
+  refused with a message that points to `create`, or to editing the file.
+* A failed `edit` says when `old_text` differs from the file only in
+  spaces, tabs or line ends, and otherwise shows up to three numbered lines
+  closest to its first line, so the model need not view the file again.
+* New setting `tools.view_unchanged`, off by default: when on, `view` asked
+  again for the same lines of an unchanged file says so in one line
+  instead of repeating them; asked a third time, it shows them. While at
+  its default it leaves the configuration hash unchanged.
+* Protected paths are read from the workspace root. A shell command that
+  writes `t/DESCRIPTION`, `R/DESCRIPTION` or a file under `/tmp` is no
+  longer denied as if it changed the package's own `DESCRIPTION`; after
+  `cd` to a folder outside the workspace, relative writes are outside it
+  too. A path with `..`, a glob or a variable is still judged by name.
+* New setting `safety.new_tests`, off by default and tighten-only: when a
+  person turns it on, the model may create new test files named
+  `tests/testthat/test-*.R`. Existing tests stay protected, as do helper
+  and setup files. The model's files run in the visible test rounds, are
+  taken out before the hidden tests run and out of the patch, and are kept
+  in the run folder under `own-tests/`; `result.json` and the report say
+  the setting was on. `ag_policy()` gains `new_tests`.
+* `ag_mine_tasks()` hides only the files under `tests/` that a task's hidden
+  test files can use: those tests, helper and setup files, their snapshots,
+  and files whose name or folder the tests name. Other changed files, such
+  as a generated record, stay as they were at the start, so the model's
+  workspace keeps them.
+* New context strategy `"state_snapshot"`, opt-in through
+  `context.strategy`: past the trigger it clears tool results a later call
+  made stale (an earlier read of a file read or changed again, an earlier
+  test run), then the oldest results if still needed, and adds one message
+  stating the current state of each file and the last test run.
+* The default `context.max_tokens` is now 240,000 (was 100,000), so at the
+  default trigger share compaction starts near 168,000 tokens rather than
+  70,000, or at the model's window less its reply if that is smaller. This
+  changes the configuration hash of a default configuration, so the pinned
+  reference configuration (`ag_reference_config()`) moved with it: results
+  run against the old reference are not comparable with new ones.
+
 ## Effort for every model, and settings that now take effect
 
 * harnessr now knows the current Claude models: their limits, their family,

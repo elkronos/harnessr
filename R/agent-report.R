@@ -129,6 +129,15 @@ ag_report_summary <- function(r) {
                      "This run had no limit on them.</p>\n"),
               ag_html(paste(r$caps_off, collapse = ", ")))
     },
+    if (isTRUE(r$new_tests)) {
+      sprintf(paste0("<p class=\"new-tests\"><strong>The model could add test files</strong> ",
+                     "(safety.new_tests). %s They ran in the visible rounds only, not with ",
+                     "the hidden tests, and are not in the patch.</p>\n"),
+              if (length(r$own_tests)) {
+                ag_html(sprintf("It added %s, kept in own-tests/.",
+                                paste(unlist(r$own_tests), collapse = ", ")))
+              } else "It added none.")
+    },
     "<table>\n",
     paste(c(row("Task", r$task %ag||% ""),
             row("Stopped because", r$stop_reason %ag||% ""),

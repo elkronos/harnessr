@@ -509,6 +509,8 @@ tool_search <- function(args, ctx) {
 #' @noRd
 tool_view <- function(args, ctx) {
   sb <- ctx$sandbox
+  # No path, or an empty one, is the root: models ask for it that way.
+  if (is.null(args$path) || identical(args$path, "")) args$path <- "."
   p <- sb$path(args$path)
   if (dir.exists(p)) {
     entries <- list.files(p, all.files = TRUE, no.. = TRUE)
@@ -517,6 +519,10 @@ tool_view <- function(args, ctx) {
     return(ag_observation(if (length(marks)) sort(marks, method = "radix") else "(empty folder)"))
   }
   txt <- sb$read(args$path)
+  if (isTRUE(ctx$view_unchanged)) {
+    note <- ag_view_unchanged(sb, args, txt)
+    if (!is.null(note)) return(ag_observation(note))
+  }
   lines <- strsplit(txt, "\n", fixed = TRUE)[[1]]
   n <- length(lines)
   from <- max(1L, as.integer(args$start %ag||% 1L))
@@ -524,6 +530,27 @@ tool_view <- function(args, ctx) {
   if (!n) return(ag_observation("(empty file)"))
   if (from > to) return(ag_observation(sprintf("The file has %d lines.", n), FALSE, "bad_args"))
   ag_observation(sprintf("%6d  %s", from:to, lines[from:to]))
+}
+
+#' With tools.view_unchanged: the one-line note for a view of the same
+#' lines of an unchanged file, or NULL to show them. The note is given once
+#' in a row; asked again, the lines are shown. What was viewed is kept on
+#' the sandbox, which lives as long as the run.
+#' @noRd
+ag_view_unchanged <- function(sb, args, txt) {
+  key <- paste(args$path, args$start %ag||% "", args$end %ag||% "", sep = "|")
+  sum <- txt  # the text itself: a file read once a step is small enough to keep
+  seen <- sb$views[[key]]
+  if (!is.null(seen) && identical(seen$sum, sum) && !isTRUE(seen$noted)) {
+    sb$views[[key]]$noted <- TRUE
+    return(sprintf(paste0("%s%s has not changed since you last viewed it; that output is ",
+                          "above. View it again to see it once more."), args$path,
+                   if (is.null(args$start) && is.null(args$end)) "" else
+                     sprintf(" (lines %s to %s)", args$start %ag||% 1, args$end %ag||% "end")))
+  }
+  if (is.null(sb$views)) sb$views <- list()
+  sb$views[[key]] <- list(sum = sum, noted = FALSE)
+  NULL
 }
 
 #' edit: replace one exact string in a file. It must occur exactly once.
@@ -538,8 +565,9 @@ tool_edit <- function(args, ctx) {
   hits <- gregexpr(args$old_text, txt, fixed = TRUE)[[1]]
   n <- sum(hits > 0L)
   if (n == 0L) {
-    return(ag_observation(sprintf(paste0("`old_text` does not occur in %s. View the file and ",
-                                         "copy the text exactly, spaces included."), args$path),
+    return(ag_observation(c(sprintf(paste0("`old_text` does not occur in %s. View the file and ",
+                                           "copy the text exactly, spaces included."), args$path),
+                            ag_edit_near(txt, args$old_text)),
                           FALSE, "no_match"))
   }
   if (n > 1L) {
@@ -552,6 +580,27 @@ tool_edit <- function(args, ctx) {
                 substr(txt, at + attr(hits, "match.length")[1], nchar(txt)))
   sb$write(args$path, new)
   ag_observation(sprintf("Edited %s.", args$path))
+}
+
+#' Where `old_text` nearly occurs in `txt`, for a failed edit: a note when
+#' it differs only in spaces, else the lines closest to its first line,
+#' numbered. character(0) when nothing is close.
+#' @noRd
+ag_edit_near <- function(txt, old) {
+  squash <- function(x) gsub("[ \t]+", " ", gsub("\r", "", x))
+  if (grepl(trimws(squash(old)), squash(txt), fixed = TRUE)) {
+    return("It occurs if spaces, tabs or line ends are ignored: copy them exactly from view.")
+  }
+  first <- trimws(strsplit(old, "\n", fixed = TRUE)[[1]])
+  first <- first[nzchar(first)]
+  lines <- strsplit(txt, "\n", fixed = TRUE)[[1]]
+  if (!length(first) || !length(lines) || length(lines) > 20000L) return(character(0))
+  probe <- substr(first[[1]], 1L, 200L)
+  d <- as.vector(utils::adist(probe, substr(trimws(lines), 1L, 200L)))
+  ok <- which(d <= max(2L, floor(nchar(probe) * 0.4)))
+  if (!length(ok)) return(character(0))
+  best <- utils::head(ok[order(d[ok])], 3L)
+  c("The closest lines to its first line:", sprintf("%6d  %s", best, lines[best]))
 }
 
 #' create: write a new file. An existing file is not replaced.
@@ -572,7 +621,10 @@ tool_run_tests <- function(args, ctx) {
   if (is.null(ctx$test_argv)) {
     return(ag_observation("This task has no test command.", FALSE, "error"))
   }
-  argv <- ctx$test_argv
+  # A task with hidden tests has a test command aimed at those files, which
+  # are not in the workspace until the end: the model gets the visible
+  # tests instead, or it could never see a test result.
+  argv <- ag_visible_test_argv(ctx)
   if (!is.null(args$filter)) {
     f <- args$filter
     if (!nzchar(trimws(f)) || nchar(f) > 200L) {

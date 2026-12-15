@@ -75,6 +75,13 @@ its id stay, so the model can ask for the output again.}
 are still over \code{keep}, the oldest are folded into one summary message
 written by \code{client}. Without a client, or when the summary request
 fails, it stops after clearing and says so in its events.}
+\item{\code{"state_snapshot"}}{Clears first the tool results a later call
+made stale: an earlier read of a file that was read or changed again,
+or an earlier test run. Then, if the messages are still over \code{keep},
+the oldest results go as in \code{"clear_tool_outputs"}. Last, one user
+message (source \code{"snapshot"}) states the current state: each file the
+calls touched, with the last call that did, and the start of the last
+test run's result. A snapshot from an earlier request is replaced.}
 }
 
 When the messages change and \code{constraints} holds any, one user message at

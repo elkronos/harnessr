@@ -26,8 +26,12 @@
 #'     [ag_task_set_verify()]; the model never sees it.}
 #' }
 #'
-#' A commit whose files are not all UTF-8 text (a test fixture in another
-#' encoding) is skipped, since a task set is JSON and cannot keep it.
+#' A file under `tests/` that the commit changed stays hidden only when the
+#' hidden test files can use it: helper and setup files, those tests'
+#' snapshots, and files whose name or folder their text names. Any other is
+#' left as it was at the start. A commit whose hidden files are not all
+#' UTF-8 text (a test fixture in another encoding) is skipped, since a task
+#' set is JSON and cannot keep it.
 #'
 #' A commit is taken when it has one parent, changes 1 to `max_r_files`
 #' files under `R/` with at most `max_r_lines` lines added and removed
@@ -226,6 +230,10 @@ ag_mine_one <- function(top, sha, parents, subject, body, max_r_files, max_r_lin
     paste(ag_git(c("-C", top, "show", paste0(sha, ":", p))), collapse = "\n")
   })
   names(hidden) <- hidden_paths
+  # Only what the hidden test files can use stays hidden; a file they never
+  # name (a generated record, say) is left as it was at the start, so the
+  # model's workspace keeps it.
+  hidden <- hidden[ag_mine_hidden_used(names(hidden), hidden[tests])]
   solution <- paste(ag_git(c("-C", top, "diff", "--no-renames", parents, sha, "--", "R/")),
                     collapse = "\n")
   short <- substr(sha, 1L, 10L)
@@ -233,6 +241,26 @@ ag_mine_one <- function(top, sha, parents, subject, body, max_r_files, max_r_lin
        test = ag_mine_test_command(tests), ref = parents, hidden = hidden, repo = TRUE,
        cluster = paste0(prefix, short),
        source = list(commit = sha, subject = subject, solution = paste0(solution, "\n")))
+}
+
+#' Which of a task's hidden paths its hidden test files can use: the test
+#' files themselves, helper and setup files, the snapshots of those tests,
+#' and any other file whose name, or the name of a folder it is in, appears
+#' in their text. TRUE for each used path.
+#' @noRd
+ag_mine_hidden_used <- function(paths, test_text) {
+  tests <- paths[grepl("^tests/testthat/test-[^/]*[.][Rr]$", paths)]
+  stems <- sub("^test-", "", sub("[.][Rr]$", "", basename(tests)))
+  text <- paste(unlist(test_text), collapse = "\n")
+  named <- function(x) nchar(x) > 2L && grepl(x, text, fixed = TRUE)
+  vapply(paths, function(p) {
+    if (p %in% tests || grepl("^tests/testthat/(helper|setup)[^/]*$", p)) return(TRUE)
+    snap <- sub("^tests/testthat/_snaps/", "", p)
+    if (!identical(snap, p) &&
+        sub("[.]md$", "", sub("/.*$", "", snap)) %in% stems) return(TRUE)
+    parts <- strsplit(sub("^tests/testthat/", "", p), "/", fixed = TRUE)[[1]]
+    any(vapply(c(parts, tools::file_path_sans_ext(basename(p))), named, logical(1)))
+  }, logical(1), USE.NAMES = FALSE)
 }
 
 #' The request of a mined task: the commit message without pull-request

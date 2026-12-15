@@ -134,6 +134,14 @@ offers `bash` alone. With `tools.test_filter` on, `run_tests` takes an
 optional `filter`, a regular expression for the test files to run, and the
 system prompt suggests running only the tests that cover a change.
 
+Without a filter, `run_tests` runs the task's test command; for a task
+with hidden tests it runs the visible tests instead, since the hidden ones
+are not in the workspace until the end. The file tools take paths relative
+to the root, or an absolute path that names the workspace, such as
+`/work/R/a.R` inside the container. With `tools.view_unchanged` on (it is
+off by default), `view` asked again for the same lines of a file that has
+not changed answers in one line, and shows the lines if asked once more.
+
 Another layer or package can add a tool with `hr_register("tool", ...)`.
 A run offers it only when `tools.extra` names it, and only if it is
 read-only. `hr_config()` refuses a `tools.extra` name that no layer
@@ -280,9 +288,10 @@ res <- ag_run(task, client, hr_config("automated"),
               model = "claude-sonnet-5-5", sandbox = "container")
 ```
 
-The conversation is planned for at most `context.max_tokens` (100,000) tokens,
-or the model's window if that is smaller, and never fewer than 4,000: past
-the trigger share of it, old tool output is cleared. With no `model` and
+The conversation is planned for at most `context.max_tokens` (240,000) tokens,
+or the model's window less its reply if that is smaller, and never fewer
+than 4,000: past the trigger share of it (0.7, so about 168,000 tokens), old
+tool output is cleared. With no `model` and
 no `model.actor`, the window and the reply limit are those of the
 client's own model. A window of a million tokens would otherwise never
 reach its trigger, and every step would resend everything.

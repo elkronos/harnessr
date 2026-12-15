@@ -20,9 +20,10 @@ coding_history <- function() {
 test_that("the core registers the strategy kind and its built-ins", {
   expect_true("context_strategy" %in% names(harnessr:::hr_kinds()))
   m <- hr_modules("context_strategy")
-  expect_identical(m$name, c("clear_then_summary", "clear_tool_outputs", "none", "summary"))
-  expect_identical(m$messages, c(TRUE, TRUE, TRUE, FALSE))
-  expect_true(all(m$conversations))
+  expect_identical(m$name, c("clear_then_summary", "clear_tool_outputs", "none",
+                             "state_snapshot", "summary"))
+  expect_identical(m$messages, c(TRUE, TRUE, TRUE, TRUE, FALSE))
+  expect_identical(m$conversations, c(TRUE, TRUE, TRUE, FALSE, TRUE))
 })
 
 test_that("below the trigger nothing changes and nothing is restated", {
@@ -103,7 +104,7 @@ test_that("clear_then_summary without a client stops after clearing and says so"
 })
 
 test_that("each strategy that takes messages passes its conformance check", {
-  for (nm in c("none", "clear_tool_outputs")) {
+  for (nm in c("none", "clear_tool_outputs", "state_snapshot")) {
     res <- harnessr:::check_kind("context_strategy", nm)
     expect_true(all(res$ok %in% c(TRUE, NA)), info = paste(nm, paste(res$detail, collapse = ";")))
     expect_identical(attr(res, "contract"), harnessr:::hr_contract_version())
@@ -159,4 +160,65 @@ test_that("a conversation condenses through the strategy its mode names", {
     hr_say(conv, "Hello")
   }
   expect_identical(used, c("none", "clear_tool_outputs"))
+})
+
+snapshot_history <- function() {
+  call <- function(id, name, path = NULL) {
+    args <- if (is.null(path)) "{}" else sprintf("{\"path\":\"%s\"}", path)
+    list(role = "assistant", content = "",
+         tool_calls = list(list(id = id, name = name, arguments = args)))
+  }
+  list(list(role = "system", content = "You fix bugs."),
+       list(role = "user", content = "Fix the failing test."),
+       call("c1", "view", "R/a.R"),
+       list(role = "tool", tool_call_id = "c1", content = long_output()),
+       call("c2", "run_tests"),
+       list(role = "tool", tool_call_id = "c2", content = paste("Tests: failed.", long_output())),
+       call("c3", "edit", "R/a.R"),
+       list(role = "tool", tool_call_id = "c3", content = "Replaced 1 line in R/a.R."),
+       call("c4", "run_tests"),
+       list(role = "tool", tool_call_id = "c4", content = paste("Tests: passed.", long_output(20))),
+       list(role = "assistant", content = "Done."))
+}
+
+test_that("state_snapshot clears stale results first and states the current state", {
+  out <- hr_context_apply("state_snapshot", snapshot_history(), budget = 900, recent = 1,
+                          keep = 0.6, constraints = hr_constraints("Never edit tests/."))
+  expect_true(out$changed)
+  m <- out$messages
+  # The read of R/a.R and the first test run were made stale by c3 and c4.
+  expect_match(m[[4]]$content, "call c1.*call c3 on R/a.R came later")
+  expect_match(m[[6]]$content, "call c2.*call c4 on \\(tests\\) came later")
+  expect_identical(m[[4]]$tool_call_id, "c1")
+  # The latest results stay.
+  expect_match(m[[10]]$content, "^Tests: passed")
+  choices <- vapply(out$events, function(e) e$choice, "")
+  expect_identical(choices, c("clear_stale_outputs", "state_snapshot", "restate_constraints"))
+  snap <- m[[length(m) - 1L]]
+  expect_identical(snap$source, "snapshot")
+  expect_match(snap$content, "^State of the work so far:")
+  expect_match(snap$content, "R/a.R: last edit, call c3", fixed = TRUE)
+  expect_match(snap$content, "Last test run, call c4: Tests: passed.", fixed = TRUE)
+  expect_match(m[[length(m)]]$content, "^Constraints that still hold:")
+  expect_lt(out$tokens_after, out$tokens_before)
+})
+
+test_that("state_snapshot keeps one snapshot, and acts only past the trigger", {
+  first <- hr_context_apply("state_snapshot", snapshot_history(), budget = 900, recent = 1,
+                            keep = 0.6)
+  again <- hr_context_apply("state_snapshot",
+                            c(first$messages, list(list(role = "user", content = long_output()))),
+                            budget = 900, recent = 1, keep = 0.6)
+  snaps <- vapply(again$messages, function(m) identical(m$source, "snapshot"), logical(1))
+  expect_identical(sum(snaps), 1L)
+  quiet <- hr_context_apply("state_snapshot", snapshot_history(), budget = 1e6)
+  expect_false(quiet$changed)
+})
+
+test_that("state_snapshot clears the oldest results too when stale ones are not enough", {
+  out <- hr_context_apply("state_snapshot", coding_history(), budget = 400, recent = 1)
+  m <- out$messages
+  expect_match(m[[4]]$content, "^\\[Tool output cleared")
+  expect_true("clear_tool_outputs" %in% vapply(out$events, function(e) e$choice, ""))
+  expect_lte(out$tokens_after, 400)
 })
