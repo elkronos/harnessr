@@ -1,0 +1,98 @@
+# Agent runs as experiment runs
+
+Makes the `runner`
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+calls for coding-agent runs: each arm is an
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+each task an
+[`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md),
+and each run an
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) in
+the run folder the experiment gives it. A run counts as solved when it
+ends `"passed"`, as unscored (`NA`) when the task has no tests
+(`"submitted"`), and as not solved otherwise.
+
+## Usage
+
+``` r
+ag_experiment_runner(client, model = NULL, sandbox = NULL, ...)
+```
+
+## Arguments
+
+- client:
+
+  The client every run uses, or a function `(arm, seed)` that returns
+  one, for arms that differ in model.
+
+- model:
+
+  The model to ask, or `NULL` for each configuration's `model.actor`.
+
+- sandbox:
+
+  The sandbox kind, as in
+  [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md).
+
+- ...:
+
+  Passed to every run's sandbox, such as `memory` and `cpus` for
+  `"container"` (see
+  [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)
+  and
+  [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md)).
+
+## Value
+
+A function `(arm, task, seed, run_dir)` returning the run's record:
+`correct`, `status`, `stop_reason`, `spent_usd`, `steps`, `calls`,
+`rounds` (test rounds), `denials`, `patch_lines`, and the metrics of
+`result.json` (tokens, seconds, compactions, refusals), with `cap_hit`
+naming the cap that stopped a `"budget"` run.
+
+## See also
+
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+
+Other agent:
+[`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
+[`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
+[`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
+[`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
+[`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
+[`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
+[`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
+[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
+[`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
+[`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
+[`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
+[`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md),
+[`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
+[`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
+[`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+runner <- ag_experiment_runner(hr_client(model = "m", api = "chat"))
+arms <- list(ref = hr_config("automated"),
+             ref_rerun = hr_config("automated"),
+             bash_only = hr_config("automated", tools.catalog = "bash_only"))
+tasks <- ag_task_set_tasks(ag_task_set_read(
+  system.file("agent-tasks", "toy.json", package = "harnessr")))
+ex <- hr_experiment(arms, tasks, runner, "my-experiment", seeds = 1:5,
+                    max_usd = 10, run_usd = 0.5)
+hr_experiment_report(ex, "ref", rerun = "ref_rerun")
+} # }
+```

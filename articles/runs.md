@@ -31,9 +31,9 @@ deterministic word-overlap vectors in place of an embeddings endpoint.
 A mock costs nothing, so the spending limits below would have nothing to
 count. The examples give it a price instead.
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
-registers the model id `"priced-mock"` at \$2 per million input tokens
-and \$8 per million output tokens. Runs that name that model are priced
-at those rates, and most runs below do.
+registers the model id `"priced-mock"` at 2 US dollars per million input
+tokens and 8 US dollars per million output tokens. Runs that name that
+model are priced at those rates, and most runs below do.
 
 ``` r
 
@@ -146,12 +146,16 @@ hr_estimate_cost("priced-mock", 120000, 4000, detail = TRUE)
 Each request is one entry in `trace$steps`. Besides its label, prompt,
 reply and the model requested, a step records:
 
-- `params`, what the call asked for, and `params_sent`, the request as
+- `params`, what the call asked for (with the temperature resolved as
+  the request resolves it, and a temperature the Messages API was not
+  sent kept as `unsent_temperature`), and `params_sent`, the request as
   it went out with every default resolved: the model, `api`, `base_url`,
   the output cap sent, the temperature (`NA` when none was sent), the
   effort, the schema name, and SHA-256 hashes of the JSON schema and of
   any extra body fields. A small cap sent to a reasoning model is raised
-  to 2048, and `params_sent` shows the raised cap.
+  to the `reasoning_floor` option, 2048 tokens by default
+  ([`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md)),
+  and `params_sent` shows the raised cap.
 - `served_model`, `response_id` and `fingerprint`, where the provider
   returns them. `model` keeps the model requested, and the step is
   priced and replayed by that model.
@@ -171,7 +175,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-12-02T16:46:36.301Z"
+#>  $ started_utc: chr "2026-12-15T13:50:24.331Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -258,10 +262,10 @@ out the values of `api_headers`, since they can hold credentials.
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261202164636.877_d82acf>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261215135024.769_0de29e>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-12-02T16:46:36.877Z
+#>   started: 2026-12-15T13:50:24.770Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```
@@ -291,6 +295,19 @@ Errors are classed, so you can catch a specific failure:
   with no price.
 - `hr_dim_mismatch` when two vectors of different lengths are compared,
   such as a lexical fallback vector against an API embedding.
+- `hr_bad_reserve` for a reserve larger than its limit, and
+  `hr_offline_only` for a request refused under `offline_only = TRUE`
+  (both below).
+- `hr_secret_outbound` when `hr_options(secret_guard = TRUE)` refuses a
+  request that carries the value of a credential variable; nothing is
+  sent
+  ([`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)).
+- `gr_trace_readonly` for a request recorded on a trace read back from a
+  file
+  ([`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)).
+- `hr_context_overflow`, signalled when a provider refuses a prompt
+  longer than its window (“A provider that refuses a long prompt” in
+  [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)).
 
 Degradations are classed warnings:
 
@@ -320,7 +337,8 @@ also reports the spend so far before each document.
 
 ## Limits
 
-Two limits are on by default: a run may spend \$5 and make 400 calls.
+Two limits are on by default: a run may spend 5 US dollars and make 400
+calls.
 
 ``` r
 
@@ -363,9 +381,9 @@ sent, so a run ends at or under its limit rather than one request over
 it.
 
 Under a limit of one cent, the five chunk requests below go out and the
-merge does not. The merge’s reply cap is 1500 tokens, which at \$8 per
-million could cost more than the run has left, so the answer comes back
-partial:
+merge does not. The merge’s reply cap is 1500 tokens, which at 8 US
+dollars per million could cost more than the run has left, so the answer
+comes back partial:
 
 ``` r
 
@@ -416,8 +434,8 @@ The check sits on the call path itself, so it covers every request:
 readers, judges, the ensemble’s adjudication, conflict resolution in
 [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md),
 context and proposition segmentation, claims, outlines, screening,
-synthesis, embeddings, and any request a custom reader or a script makes
-with
+synthesis, embeddings, the tool loop below, and any request a custom
+reader or a script makes with
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md).
 
 ### A governor for one run
@@ -437,7 +455,25 @@ at each check.
 | `allowed_models` | the model ids the run may call, text and embedding models alike | any |
 | `allow_unpriced` | whether a model with no registered price may be called under a spending limit | `TRUE` |
 
-Each limit is also an option of the same name:
+Two more limits are for agent loops, and are not options: `max_steps`,
+the loop steps a run may take, which
+[`hr_governor_tick()`](https://elkronos.github.io/harnessr/reference/hr_governor_tick.md)
+counts before each step, and `max_wall_clock_s`, the seconds a run may
+last from the start of its trace. Past the time limit no request is sent
+and no step starts. Both are off unless set.
+
+A coding-agent run takes its limits from a run configuration instead.
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+caps each run at 100 steps, 3 US dollars, 30 minutes, 120 calls and 2
+million tokens, all on by default, and
+[`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md)
+turns those caps into a governor with all five set. A person may switch
+a cap off with an explicit `caps` argument, and the run then says so in
+its record and its report.
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
+covers the caps and who may change them.
+
+Each of the six in the table is also an option of the same name:
 `hr_options(max_tokens_total = 50000)` sets it for every run, and each
 trace’s config snapshot lists all six. `NULL` or `Inf` removes a limit.
 A limit that cannot be compared is refused as soon as you set it:
@@ -474,10 +510,10 @@ holds the whole comparison to `max_cost_usd` and `max_tokens_total`.
 
 ### A reserve for the closing request
 
-A reader that works in rounds answers in one last request. When the
-rounds use up the limit, that request is refused, and the rounds already
-paid for end with no answer. `reserve_calls` and `reserve_usd` hold part
-of `max_calls` and `max_cost_usd` back for such a request. An ordinary
+A reader that works in rounds answers in one last request. If the rounds
+use up the limit, that request is refused, and the rounds already paid
+for end with no answer. `reserve_calls` and `reserve_usd` hold part of
+`max_calls` and `max_cost_usd` back for such a request. An ordinary
 request is refused once it would reach into the reserve; a request sent
 with `hr_call(closing = TRUE)` may spend it. The readers mark their
 final request this way, such as the `iterative` reader’s final answer
@@ -532,6 +568,67 @@ be stopped part way. The limits apply to them like this:
 - Batch items make one request each. An item that made more, and had a
   later one refused by its share, warns with class `gr_parallel_share`,
   and the run is not marked as stopped.
+
+### Limits in a tool loop
+
+[`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md)
+lets a model call read-only tools until it answers. It has three caps of
+its own, counted from the start of the loop: `max_steps` model requests
+(8 by default), `max_usd` (0.5 US dollars) and `max_tokens` (200,000).
+The dollar and token caps join the trace’s governor while the loop runs,
+so a request that would pass either is refused before it is sent, like
+any other. Each tool call is recorded as a `"tool"` event and a cap
+reached as a `"cap"` event. Here a scripted model asks for the clock
+again and again, and the loop stops at its third request:
+
+``` r
+
+clock <- hr_tool_fn(hr_tool("clock", "The current time."), function(args) "12:00")
+ask_clock <- list(reply = "", tool_calls = list(list(id = "c1", name = "clock",
+                                                     arguments = "{}")))
+loop <- hr_tool_loop(hr_script_client(rep(list(ask_clock), 5)),
+                     list(list(role = "user", content = "What time is it?")), clock,
+                     model = "priced-mock", max_steps = 3)
+c(stop = loop$stop, steps = loop$steps)
+#>    stop   steps 
+#> "steps"     "3"
+hr_trace_events(loop$trace)[, c("label", "note")]
+#>        label               note
+#> 1 event.tool       clock c1: ok
+#> 2 event.tool       clock c1: ok
+#> 3 event.tool       clock c1: ok
+#> 4  event.cap steps reached at 3
+```
+
+Each cap must be a finite number, so a loop always has all three. Their
+defaults are new in this release and provisional: a measurement study
+now under way will inform them, and any change will be announced in
+NEWS. See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
+The `agentic` reader runs such a loop over a document, with
+`max_tool_steps` as its step cap
+([`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)).
+
+### Refusing every request to a model
+
+`hr_options(offline_only = TRUE)` refuses any request that would reach a
+model, with an error of class `hr_offline_only`, before anything is sent
+and before the price checks. A mock or a replay still answers, so a test
+or a replay runs as before and nothing in it can spend money. It is
+`FALSE` by default, and a coding-agent run with an offline client turns
+it on for the run.
+
+``` r
+
+prev <- hr_options(offline_only = TRUE)
+hr_call(cl, "What was revenue?", model = "priced-mock")$text
+#> [1] "Revenue was 45.2 million dollars."
+live <- hr_client(api_key = "not-a-real-key")
+tryCatch(hr_call(live, "What was revenue?", model = "priced-mock"),
+         hr_offline_only = function(e) "refused before sending")
+#> [1] "refused before sending"
+hr_options(prev)
+```
 
 ## Paying once
 
@@ -600,6 +697,17 @@ reports entries, bytes, hits, misses and writes, and
 [`hr_cache_clear()`](https://elkronos.github.io/harnessr/reference/hr_cache_clear.md)
 empties a cache. Set `write = FALSE` to run against a frozen cache, or
 `read = FALSE` to refresh entries already stored.
+
+[`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
+lives on your disk. A provider’s prompt cache is a separate thing: the
+provider bills the part of a prompt it has seen before at a lower rate,
+and the call still goes out. `hr_client(api = "messages")` marks
+requests for Anthropic’s prompt cache (`prompt_cache = "5m"` by
+default). The trace records the tokens read from that cache as
+`cached_input` and those written to it as `cache_write`, and prices them
+at the model’s `cached_input_usd` and `cache_write_usd` when you set
+them
+([`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)).
 
 ### Repeated draws
 
@@ -828,21 +936,24 @@ not. A refusal with `stop_reason = "output"` means a request’s output
 cap was larger than `max_output_tokens` allows. Lower the reader’s caps
 (`max_answer_tokens`, `max_chunk_tokens`) to fit it.
 
-**Where the defaults came from.** \$5 and 400 calls are limits for one
-read, chosen so a mistake costs little. No measurement backs them, and
-`gr_settings_table("options")` declares no evidence for them. The other
-limits are off by default. `allow_unpriced` is `TRUE` because harnessr
-ships no prices: `FALSE` would refuse every request to a built-in model
-until you set its prices. Set it to `FALSE` when every request must
-count against the spending limit. The reserves are 0, so nothing is held
-back unless you ask. No test backs that default. Set `reserve_calls = 1`
-when a run that works in rounds ends with no answer and `stop_reason`
-set.
+**Where the defaults came from.** 5 US dollars and 400 calls are limits
+for one read, chosen so a mistake costs little. No measurement backs
+them, and `gr_settings_table("options")` declares no evidence for them.
+The other limits are off by default. `allow_unpriced` is `TRUE` because
+harnessr ships no prices: `FALSE` would refuse every request to a
+built-in model until you set its prices. Set it to `FALSE` when every
+request must count against the spending limit. The reserves are 0, so
+nothing is held back unless you ask. Set `reserve_calls = 1` when a run
+that works in rounds ends with no answer and `stop_reason` set. The
+reserves are new in this release, and their defaults are provisional: a
+measurement study now under way will inform them, and any change will be
+announced in NEWS. See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test them.** A limit applies to the whole run, so a sweep can
 only test which settings fit under it. A reader’s output caps set how
 much of the limit each request reserves, so sweep the merge’s cap and
-hold each arm’s five runs to the same \$0.02:
+hold each arm’s five runs to the same 0.02 US dollars:
 
 ``` r
 
@@ -863,9 +974,9 @@ vapply(arms, function(arm) {
 #> usd                            0.013344                        0.01485
 ```
 
-With the merge’s reply capped at 1500 tokens, each merge reserves
-\$0.012 of output, so 3 of the 5 runs were stopped before their merge.
-Capped at 500, all five finished within the same limit.
+With the merge’s reply capped at 1500 tokens, each merge reserves 0.012
+US dollars of output, so 3 of the 5 runs were stopped before their
+merge. Capped at 500, all five finished within the same limit.
 [`suppressWarnings()`](https://rdrr.io/r/base/warning.html) hides the
 `hr_budget_stopped` warning each benchmark gives; read it in your own
 runs.

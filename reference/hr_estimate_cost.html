@@ -41,6 +41,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -72,7 +78,8 @@
 <span>  <span class="va">input_tokens</span>,</span>
 <span>  output_tokens <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  cached_input_tokens <span class="op">=</span> <span class="fl">0</span>,</span>
-<span>  detail <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  detail <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  cache_write_tokens <span class="op">=</span> <span class="fl">0</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -98,6 +105,13 @@ when it has one, and as other input tokens when it does not.</p></dd>
 <dt id="arg-detail">detail<a class="anchor" aria-label="anchor" href="#arg-detail"></a></dt>
 <dd><p><code>FALSE</code> (the default) for the figure alone; <code>TRUE</code> for a
 data frame that also says where the prices came from.</p></dd>
+
+
+<dt id="arg-cache-write-tokens">cache_write_tokens<a class="anchor" aria-label="anchor" href="#arg-cache-write-tokens"></a></dt>
+<dd><p>How many of <code>input_tokens</code> the provider wrote to
+its prompt cache. They are priced at the model's <code>cache_write_usd</code> when it
+has one, and as other input tokens when it does not. Cached and written
+tokens together are at most <code>input_tokens</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -128,6 +142,7 @@ model's registry entry is a family guess or the default; see
 <code><a href="hr_model_info.html">hr_model_info()</a></code>,
 <code><a href="hr_model_limits.html">hr_model_limits()</a></code>,
 <code><a href="hr_models.html">hr_models()</a></code>,
+<code><a href="hr_probe_window.html">hr_probe_window()</a></code>,
 <code><a href="hr_register_model.html">hr_register_model()</a></code>,
 <code><a href="hr_set_tokenizer.html">hr_set_tokenizer()</a></code>,
 <code><a href="hr_tokenizer.html">hr_tokenizer()</a></code>,

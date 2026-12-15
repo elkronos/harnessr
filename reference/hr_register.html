@@ -49,6 +49,12 @@ here as it is there. hr_modules() lists the kinds and what each holds."></head><
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -147,18 +153,26 @@ step's own version.</p></dd>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The kinds the package brings, and the function each one goes through:
+    <p>The kinds the package brings, in the order <code><a href="hr_modules.html">hr_modules()</a></code> lists them:</p><ul><li><p>from the document layer, each through its own registration function:
 <code>"extractor"</code> (<code><a href="gr_register_extractor.html">gr_register_extractor()</a></code>), <code>"cleaner"</code>
 (<code><a href="gr_register_cleaner.html">gr_register_cleaner()</a></code>), <code>"segmenter"</code> (<code><a href="gr_register_segmenter.html">gr_register_segmenter()</a></code>),
 <code>"reader"</code> (<code><a href="gr_register_reader.html">gr_register_reader()</a></code>), <code>"embedder"</code>
-(<code><a href="gr_register_embedder.html">gr_register_embedder()</a></code>), <code>"protocol"</code> (<code><a href="gr_register_protocol.html">gr_register_protocol()</a></code>) and
-<code>"step"</code>. For a protocol, <code>fn</code> is the protocol object from
-<code><a href="gr_protocol.html">gr_protocol()</a></code>. For a step, <code>fn</code> is a step from <code><a href="hr_step.html">hr_step()</a></code>, or a
+(<code><a href="gr_register_embedder.html">gr_register_embedder()</a></code>) and <code>"protocol"</code> (<code><a href="gr_register_protocol.html">gr_register_protocol()</a></code>).
+For a protocol, <code>fn</code> is the protocol object from <code><a href="gr_protocol.html">gr_protocol()</a></code>.</p></li>
+<li><p>from the core: <code>"step"</code>, where <code>fn</code> is a step from <code><a href="hr_step.html">hr_step()</a></code>, or a
 function of <code>(input, ctx)</code> that <code>hr_register()</code> passes to <code><a href="hr_step.html">hr_step()</a></code>
-with the name and the arguments in <code>...</code>.</p>
+with the name and the arguments in <code>...</code>; <code>"verifier"</code>, a function of
+<code>(candidate, ctx)</code> that returns an <code><a href="hr_verdict.html">hr_verdict()</a></code> (see <code><a href="hr_verify.html">hr_verify()</a></code>);
+and <code>"context_strategy"</code>, a strategy <code><a href="hr_context_apply.html">hr_context_apply()</a></code> runs.</p></li>
+<li><p>from the coding-agent layer: <code>"tool"</code>, <code>"sandbox"</code> and <code>"loop"</code> (see
+<code><a href="../articles/agent.html">vignette("agent")</a></code> and "A read-only tool for the coding agent" in
+<code><a href="../articles/extending.html">vignette("extending")</a></code>). Any layer may register a read-only tool.</p></li>
+</ul><p><code><a href="hr_register_kind.html">hr_register_kind()</a></code> adds a kind. The kinds of record the run store keeps
+are a separate registry, extended with <code><a href="hr_register_store_kind.html">hr_register_store_kind()</a></code>; they
+are not modules, and <code><a href="hr_modules.html">hr_modules()</a></code> does not list them.</p>
 <p>A module registered here records two more fields: <code>version</code>, the version
 you give, and <code>contract</code>, the version of the module contract the package
-implements, 0.2 in this release. Every listing shows them as its last two
+implements, 0.3 in this release. Every listing shows them as its last two
 columns. A module registered through a kind's own function has <code>NA</code> in
 both, and its conformance check stays advisory.</p>
     </div>
@@ -168,7 +182,9 @@ both, and its conformance check stays advisory.</p>
 <p>Other harness:
 <code><a href="gr_arm.html">gr_arm()</a></code>,
 <code><a href="gr_condensation_check.html">gr_condensation_check()</a></code>,
+<code><a href="gr_experiment_runner.html">gr_experiment_runner()</a></code>,
 <code><a href="gr_qa_reference.html">gr_qa_reference()</a></code>,
+<code><a href="gr_reading_set.html">gr_reading_set()</a></code>,
 <code><a href="gr_reverse_text.html">gr_reverse_text()</a></code>,
 <code><a href="gr_scorer_answer.html">gr_scorer_answer()</a></code>,
 <code><a href="hr_arm.html">hr_arm()</a></code>,
@@ -176,25 +192,62 @@ both, and its conformance check stays advisory.</p>
 <code><a href="hr_benchmark.html">hr_benchmark()</a></code>,
 <code><a href="hr_chain.html">hr_chain()</a></code>,
 <code><a href="hr_command_digest.html">hr_command_digest()</a></code>,
+<code><a href="hr_config.html">hr_config()</a></code>,
+<code><a href="hr_config_diff.html">hr_config_diff()</a></code>,
+<code><a href="hr_config_governor.html">hr_config_governor()</a></code>,
+<code><a href="hr_config_hash.html">hr_config_hash()</a></code>,
+<code><a href="hr_config_options.html">hr_config_options()</a></code>,
+<code><a href="hr_config_profile.html">hr_config_profile()</a></code>,
+<code><a href="hr_config_profile_apply.html">hr_config_profile_apply()</a></code>,
+<code><a href="hr_constraints.html">hr_constraints()</a></code>,
+<code><a href="hr_context_apply.html">hr_context_apply()</a></code>,
 <code><a href="hr_contrast.html">hr_contrast()</a></code>,
+<code><a href="hr_data_framing.html">hr_data_framing()</a></code>,
+<code><a href="hr_decisions.html">hr_decisions()</a></code>,
+<code><a href="hr_design_study.html">hr_design_study()</a></code>,
 <code><a href="hr_dialogue_check.html">hr_dialogue_check()</a></code>,
+<code><a href="hr_draft_patch.html">hr_draft_patch()</a></code>,
 <code><a href="hr_drift_check.html">hr_drift_check()</a></code>,
 <code><a href="hr_effort_check.html">hr_effort_check()</a></code>,
 <code><a href="hr_effort_escalate.html">hr_effort_escalate()</a></code>,
 <code><a href="hr_effort_event.html">hr_effort_event()</a></code>,
 <code><a href="hr_effort_log.html">hr_effort_log()</a></code>,
+<code><a href="hr_experiment.html">hr_experiment()</a></code>,
+<code><a href="hr_experiment_bench.html">hr_experiment_bench()</a></code>,
+<code><a href="hr_experiment_metrics.html">hr_experiment_metrics()</a></code>,
+<code><a href="hr_experiment_read.html">hr_experiment_read()</a></code>,
+<code><a href="hr_experiment_report.html">hr_experiment_report()</a></code>,
+<code><a href="hr_findings.html">hr_findings()</a></code>,
+<code><a href="hr_gate.html">hr_gate()</a></code>,
+<code><a href="hr_instructions.html">hr_instructions()</a></code>,
 <code><a href="hr_mdd.html">hr_mdd()</a></code>,
 <code><a href="hr_modules.html">hr_modules()</a></code>,
+<code><a href="hr_monitor.html">hr_monitor()</a></code>,
+<code><a href="hr_observation_cap.html">hr_observation_cap()</a></code>,
+<code><a href="hr_profile_choose.html">hr_profile_choose()</a></code>,
+<code><a href="hr_profiles.html">hr_profiles()</a></code>,
+<code><a href="hr_propose.html">hr_propose()</a></code>,
 <code><a href="hr_reference.html">hr_reference()</a></code>,
+<code><a href="hr_register_kind.html">hr_register_kind()</a></code>,
+<code><a href="hr_register_profile.html">hr_register_profile()</a></code>,
 <code><a href="hr_report.html">hr_report()</a></code>,
 <code><a href="hr_scorer.html">hr_scorer()</a></code>,
+<code><a href="hr_secrets_found.html">hr_secrets_found()</a></code>,
 <code><a href="hr_set.html">hr_set()</a></code>,
 <code><a href="hr_settings.html">hr_settings()</a></code>,
+<code><a href="hr_signoff.html">hr_signoff()</a></code>,
 <code><a href="hr_skill.html">hr_skill()</a></code>,
 <code><a href="hr_step.html">hr_step()</a></code>,
 <code><a href="hr_step_command.html">hr_step_command()</a></code>,
 <code><a href="hr_sweep.html">hr_sweep()</a></code>,
-<code><a href="hr_sweep_check.html">hr_sweep_check()</a></code></p></div>
+<code><a href="hr_sweep_check.html">hr_sweep_check()</a></code>,
+<code><a href="hr_tests_verdict.html">hr_tests_verdict()</a></code>,
+<code><a href="hr_tool.html">hr_tool()</a></code>,
+<code><a href="hr_tool_fn.html">hr_tool_fn()</a></code>,
+<code><a href="hr_tool_loop.html">hr_tool_loop()</a></code>,
+<code><a href="hr_trace_event.html">hr_trace_event()</a></code>,
+<code><a href="hr_verdict.html">hr_verdict()</a></code>,
+<code><a href="hr_verify.html">hr_verify()</a></code></p></div>
     </div>
 
     <div class="section level2">
@@ -207,7 +260,7 @@ both, and its conformance check stays advisory.</p>
 <span class="r-in"><span>  <span class="op">}</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="fu"><a href="hr_modules.html">hr_modules</a></span><span class="op">(</span><span class="st">"segmenter"</span><span class="op">)</span>, <span class="va">name</span> <span class="op">==</span> <span class="st">"by_line"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kind"</span>, <span class="st">"name"</span>, <span class="st">"cost"</span>, <span class="st">"contract"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        kind    name cost contract</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2 segmenter by_line free      0.2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 segmenter by_line free      0.3</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="fu"><a href="gr_segment.html">gr_segment</a></span><span class="op">(</span><span class="fu"><a href="gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"by_line"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">chunks</span><span class="op">)</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Using cached ingestion for this document + settings.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'by_line' (cap 1200 tokens, overlap 0).</span>
@@ -218,12 +271,12 @@ both, and its conformance check stays advisory.</p>
 <span class="r-in"><span>  input <span class="op">=</span> <span class="st">"answer"</span>, output <span class="op">=</span> <span class="st">"state"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="hr_modules.html">hr_modules</a></span><span class="op">(</span><span class="st">"step"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"input"</span>, <span class="st">"output"</span>, <span class="st">"version"</span>, <span class="st">"contract"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    name  input output version contract</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 shout answer  state   0.0.1      0.2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 shout answer  state   0.0.1      0.3</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A kind the package does not know is refused.</span></span></span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu">hr_register</span><span class="op">(</span><span class="st">"ranker"</span>, <span class="st">"mine"</span>, fn <span class="op">=</span> <span class="va">identity</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Error in kind_access(kind, "set") : </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Unknown kind of module 'ranker'. Kinds you can register: extractor, cleaner, segmenter, reader, embedder, protocol, step.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Error in hr_register("ranker", "mine", fn = identity) : </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Unknown kind of module 'ranker'. Kinds you can register: extractor, cleaner, segmenter, reader, embedder, protocol, step, verifier, context_strategy, tool, sandbox, loop.</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

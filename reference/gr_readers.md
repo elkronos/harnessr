@@ -40,6 +40,7 @@ Other reading functions:
 [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md),
 [`gr_reader_signature()`](https://elkronos.github.io/harnessr/reference/gr_reader_signature.md),
 [`gr_register_reader()`](https://elkronos.github.io/harnessr/reference/gr_register_reader.md),
+[`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md),
 [`gr_step()`](https://elkronos.github.io/harnessr/reference/gr_step.md),
 [`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md),
 [`new_answer()`](https://elkronos.github.io/harnessr/reference/new_answer.md)
@@ -52,31 +53,33 @@ Other reading functions:
 r <- gr_readers()
 r[order(r$signature), c("name", "signature", "cost_calls")]
 #>            name             signature
-#> 13        stuff            all|1|none
-#> 12         skim          all|N+1|none
-#> 2       extract  all|N+conflicts|none
-#> 6    map_reduce       all|N+logN|tree
-#> 3  hierarchical     all|N+tree+1|tree
-#> 8        refine         all|N|forward
-#> 1      ensemble   ensemble|sum+1|none
-#> 11       screen           head|1|none
-#> 5         loose            one|1|none
-#> 7       preview    planned|1+s+1|none
-#> 10     retrieve           topk|1|none
-#> 9        rerank         topk|m+1|none
-#> 4     iterative topk|rounds*2|forward
+#> 14        stuff            all|1|none
+#> 13         skim          all|N+1|none
+#> 3       extract  all|N+conflicts|none
+#> 7    map_reduce       all|N+logN|tree
+#> 4  hierarchical     all|N+tree+1|tree
+#> 9        refine         all|N|forward
+#> 2      ensemble   ensemble|sum+1|none
+#> 12       screen           head|1|none
+#> 6         loose            one|1|none
+#> 8       preview    planned|1+s+1|none
+#> 1       agentic   tools|steps|forward
+#> 11     retrieve           topk|1|none
+#> 10       rerank         topk|m+1|none
+#> 5     iterative topk|rounds*2|forward
 #>                                    cost_calls
-#> 13                                          1
-#> 12                                      N + 1
-#> 2  N (+1 per conflict with resolve = 'model')
-#> 6                                  N + merges
-#> 3                       N + fan-in levels + 1
-#> 8                                           N
-#> 1                          sum of members + 1
-#> 11                                          1
-#> 5                                            
-#> 7                    1 + skimmed sections + 1
-#> 10                             1 + embeddings
-#> 9                                       m + 1
-#> 4                        up to 2 x max_rounds
+#> 14                                          1
+#> 13                                      N + 1
+#> 3  N (+1 per conflict with resolve = 'model')
+#> 7                                  N + merges
+#> 4                       N + fan-in levels + 1
+#> 9                                           N
+#> 2                          sum of members + 1
+#> 12                                          1
+#> 6                                            
+#> 8                    1 + skimmed sections + 1
+#> 1                        up to max_tool_steps
+#> 11                             1 + embeddings
+#> 10                                      m + 1
+#> 5                        up to 2 x max_rounds
 ```

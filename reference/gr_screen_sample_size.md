@@ -68,10 +68,10 @@ Clopper-Pearson lower bound on recall is alpha^(1/k), where alpha = 1 -
     k >= ln(alpha) / ln(T)
 
 eligible records have been judged: 29 for T = 0.90, 59 for 0.95 and 299
-for 0.99 at 95% confidence (Lewis, Yang and Frieder 2021). Divided by
-the expected `prevalence` it gives the number of records to draw (59 /
-0.05 = 1180). The ten eligible records 0.6.0 asked for support a lower
-bound of only 0.74, even with all ten found.
+for 0.99 at 95% confidence. Divided by the expected `prevalence` it
+gives the number of records to draw (59 / 0.05 = 1180). The ten eligible
+records 0.6.0 asked for support a lower bound of only 0.74, even with
+all ten found.
 
 ## Every kept record plus a sample of the exclusions
 
@@ -105,16 +105,6 @@ holds about 25 eligible records, fewer than the 59 needed, and only
 judging all 500 can show the target. `n_exact` is `NA` for
 `frame = "all"`.
 
-## References
-
-Lewis, D. D., Yang, E. and Frieder, O. (2021). Certifying one-phase
-technology-assisted reviews. *Proceedings of the 30th ACM International
-Conference on Information and Knowledge Management*, 893-902.
-
-Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
-fiducial limits illustrated in the case of the binomial. *Biometrika*
-26(4), 404-413.
-
 ## See also
 
 [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md),
@@ -126,9 +116,11 @@ Other corpus functions:
 [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md),
 [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md),
 [`gr_reference_consensus()`](https://elkronos.github.io/harnessr/reference/gr_reference_consensus.md),
+[`gr_repair()`](https://elkronos.github.io/harnessr/reference/gr_repair.md),
 [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md),
 [`gr_search()`](https://elkronos.github.io/harnessr/reference/gr_search.md),
-[`gr_search_recall()`](https://elkronos.github.io/harnessr/reference/gr_search_recall.md)
+[`gr_search_recall()`](https://elkronos.github.io/harnessr/reference/gr_search_recall.md),
+[`gr_validate_stage()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
 
 ## Examples
 

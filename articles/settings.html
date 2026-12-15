@@ -55,6 +55,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
@@ -89,10 +95,11 @@
     
     
 <p>This page lists every setting in harnessr: the core’s first, then the
-document layer’s, stage by stage, and last the building blocks the
-document settings choose between. harnessr builds the tables from
-<code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> and the registries at knit time, so
-they match the installed code.</p>
+document layer’s, stage by stage, then the coding agent’s run settings,
+and last the building blocks the document settings choose between.
+harnessr builds the tables from <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code>,
+<code><a href="../reference/hr_config.html">hr_config()</a></code> and the registries at knit time, so they match
+the installed code.</p>
 <p>A setting with a walkthrough links to it. The walkthrough is a
 section of a guide that covers what the setting trades off, the signs
 that you should change it, where its default came from and how to test a
@@ -107,12 +114,12 @@ change.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">settings</span><span class="op">$</span><span class="va">stage</span>, <span class="va">settings</span><span class="op">$</span><span class="va">tier</span><span class="op">)</span><span class="op">[</span><span class="va">stages</span>, <span class="op">]</span></span>
 <span><span class="co">#&gt;               </span></span>
 <span><span class="co">#&gt;                advanced basic</span></span>
-<span><span class="co">#&gt;   options            38     5</span></span>
+<span><span class="co">#&gt;   options            41     5</span></span>
 <span><span class="co">#&gt;   evaluate           21    10</span></span>
 <span><span class="co">#&gt;   conversation       24     1</span></span>
-<span><span class="co">#&gt;   ingest             18     3</span></span>
+<span><span class="co">#&gt;   ingest             19     3</span></span>
 <span><span class="co">#&gt;   segment            17     3</span></span>
-<span><span class="co">#&gt;   read               42     8</span></span>
+<span><span class="co">#&gt;   read               44     8</span></span>
 <span><span class="co">#&gt;   screen             23    11</span></span>
 <span><span class="co">#&gt;   extract             7     3</span></span>
 <span><span class="co">#&gt;   synthesise         26     5</span></span></code></pre></div>
@@ -141,6 +148,32 @@ declared, as for switches, limits and most function arguments.</li>
 behind each status. For the full help, see <code><a href="../reference/gr_read_spec.html">?gr_read_spec</a></code>,
 <code><a href="../reference/gr_segment_spec.html">?gr_segment_spec</a></code>, <code><a href="../reference/gr_ingest_spec.html">?gr_ingest_spec</a></code> and
 <code><a href="../reference/hr_options.html">?hr_options</a></code>.</p>
+</div>
+<div class="section level2">
+<h2 id="where-defaults-come-from">Where defaults come from<a class="anchor" aria-label="anchor" href="#where-defaults-come-from"></a>
+</h2>
+<p>Every default on this page is the value the installed code uses. The
+<code>status</code> column, and the evidence label in the run settings
+below, say how firm each one is:</p>
+<ul>
+<li>A <code>measured</code> (or <code>tested</code>) default rests on a
+comparison of the options.</li>
+<li>A <code>cited</code> default follows common practice or a design
+rule. The safety settings belong here: caps on, network off, a person
+asked before anything leaves the workspace. These are choices, and
+harnessr keeps them whatever a measurement shows.</li>
+<li>An <code>untested</code> (or <code>guess</code>) default is a
+starting value nobody has compared with the alternatives yet. Caps,
+thresholds and token limits mostly sit here.</li>
+</ul>
+<p>The untested defaults, and the defaults that depend on the model, are
+provisional. A measurement study now under way will inform them, on more
+than one model and with the coding agent’s own task sets. When it
+changes a default, NEWS will say which one, its old and new value, and
+why, and a setting you pass yourself keeps your value. To check a
+default on your own work before then, compare it with the alternatives
+as <code><a href="../articles/compare.html">vignette("compare")</a></code> and
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code> describe.</p>
 <p>Each stage takes its settings in one place. You set options for the
 session with <code><a href="../reference/hr_options.html">hr_options()</a></code>. Ingest, segment and read
 settings go in a spec (<code>gr_read_spec(top_k = 4)</code>), in a
@@ -192,12 +225,12 @@ reserve in <code><a href="../articles/context.html">vignette("context")</a></cod
 <code><a href="../articles/runs.html">vignette("runs")</a></code>.</p>
 <table class="table">
 <colgroup>
-<col width="9%">
-<col width="4%">
 <col width="8%">
+<col width="4%">
+<col width="7%">
 <col width="2%">
 <col width="2%">
-<col width="70%">
+<col width="73%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
@@ -268,7 +301,8 @@ token.</td>
 <td align="left"><code>responses</code></td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">“responses” or “chat” request shape.</td>
+<td align="left">“responses” or “chat” request shape, or “messages” for
+Anthropic’s Messages API (see hr_client()).</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="core.html#set-temperature"><code>temperature</code></a></td>
@@ -502,6 +536,29 @@ command step keeps, the file hr_trace_save() writes, and a printed
 trace.</td>
 </tr>
 <tr class="even">
+<td align="left"><code>secret_guard</code></td>
+<td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
+<td align="left"><code>FALSE</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">Whether hr_call() refuses, with an error of class
+hr_secret_outbound, a request whose messages or tools carry the value of
+a credential variable: a variable hr_step_command() hides as a
+credential, such as OPENAI_API_KEY, with a value of 8 characters or
+more.</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>offline_only</code></td>
+<td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
+<td align="left"><code>FALSE</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">Whether a request that would reach a model is refused,
+with an error of class hr_offline_only: one sent over HTTP, through an
+ellmer chat, or to a backend function, and an embeddings request
+(hr_embed()’s fallback then decides).</td>
+</tr>
+<tr class="even">
 <td align="left"><a href="models.html#set-price-age"><code>price_max_age_days</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>120</code></td>
@@ -550,6 +607,14 @@ fill at most this share of the input room hr_budget() leaves on every
 model of the run.</td>
 </tr>
 <tr class="odd">
+<td align="left"><code>auto_threshold</code></td>
+<td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
+<td align="left"><code>fixed</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">How that choice sets its cut-off.</td>
+</tr>
+<tr class="even">
 <td align="left"><a href="effort.html#set-reasoning-floor"><code>reasoning_floor</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>2048</code></td>
@@ -558,7 +623,7 @@ model of the run.</td>
 <td align="left">The smallest output cap a request to a reasoning model
 is sent with.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="context.html#set-reply-reserve"><code>output_reserve_share</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>0.25</code></td>
@@ -568,7 +633,7 @@ is sent with.</td>
 the reply when no reserve_output is given, between min_output_tokens and
 the model’s output limit.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>near_verbatim_sim</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>0.9</code></td>
@@ -579,7 +644,7 @@ near_verbatim_short_chars characters (after normalising), and one
 shorter than that, needs for the edit-distance matcher to score it
 near_verbatim (see gr_verify_evidence()).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>near_verbatim_sim_short</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>0.95</code></td>
@@ -590,7 +655,7 @@ near_verbatim_short_chars characters (after normalising), and one
 shorter than that, needs for the edit-distance matcher to score it
 near_verbatim (see gr_verify_evidence()).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>near_verbatim_short_chars</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>40</code></td>
@@ -1218,6 +1283,15 @@ under their parent’s name, as
 never.</td>
 </tr>
 <tr class="even">
+<td align="left"><code>hidden_text</code></td>
+<td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
+<td align="left"><code>off</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">Look for text a reader would not see: off, flag it, or
+drop it.</td>
+</tr>
+<tr class="odd">
 <td align="left"><code>layout</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>auto</code></td>
@@ -1225,7 +1299,7 @@ never.</td>
 <td align="left">untested</td>
 <td align="left">How a PDF page’s text is put in reading order.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="ingest.html#set-clean"><code>clean</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>standard</code></td>
@@ -1233,7 +1307,7 @@ never.</td>
 <td align="left">untested</td>
 <td align="left">A cleaning preset, or cleaner names.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="ingest.html#set-ocr"><code>ocr_lang</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>eng</code></td>
@@ -1241,7 +1315,7 @@ never.</td>
 <td align="left">untested</td>
 <td align="left">Tesseract language code.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="ingest.html#set-ocr"><code>ocr_dpi</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>300</code></td>
@@ -1249,7 +1323,7 @@ never.</td>
 <td align="left">cited</td>
 <td align="left">Render density for PDF OCR.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="ingest.html#set-ocr"><code>ocr_min_chars</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>40</code></td>
@@ -1258,7 +1332,7 @@ never.</td>
 <td align="left">A page with fewer characters is OCRed under ocr =
 ‘auto’.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>min_chars</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>20</code></td>
@@ -1267,7 +1341,7 @@ never.</td>
 <td align="left">Refuse the document if less text than this
 survives.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>extractor</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -1276,7 +1350,7 @@ survives.</td>
 <td align="left">Force an extractor instead of choosing by file
 type.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>parallel</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -1284,7 +1358,7 @@ type.</td>
 <td align="left">untested</td>
 <td align="left">Parallelise page-level OCR.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="ingest.html#set-clean"><code>cleaner_opts</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
@@ -1292,7 +1366,7 @@ type.</td>
 <td align="left">untested</td>
 <td align="left">Extra options passed to individual cleaners.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>layout_opts</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
@@ -1301,7 +1375,7 @@ type.</td>
 <td align="left">Settings of the PDF running-head pass under layout =
 ‘auto’.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="ingest.html#set-ocr"><code>ocr_trigger</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>raw_text</code></td>
@@ -1310,7 +1384,7 @@ type.</td>
 <td align="left">Which text of a PDF page ocr_min_chars is counted on
 under ocr = ‘auto’.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="ingest.html#set-ocr"><code>ocr_confidence</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>FALSE</code></td>
@@ -1319,7 +1393,7 @@ under ocr = ‘auto’.</td>
 <td align="left">Record Tesseract’s confidence on a PDF page’s OCR
 blocks (a second pass).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="ingest.html#set-clean"><code>cleaner_opts.references_after</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>0.4</code></td>
@@ -1328,7 +1402,7 @@ blocks (a second pass).</td>
 <td align="left">For the references cleaner: the share of the text after
 which a References heading ends the text.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="ingest.html#set-clean"><code>cleaner_opts.header_max_chars</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>80</code></td>
@@ -1337,7 +1411,7 @@ which a References heading ends the text.</td>
 <td align="left">For the headers_footers cleaner: the longest line that
 can be taken for a running head or foot.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="ingest.html#set-clean"><code>cleaner_opts.header_min_repeats</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>3</code></td>
@@ -1346,7 +1420,7 @@ can be taken for a running head or foot.</td>
 <td align="left">For headers_footers: how many times a line must recur
 to be taken for a running head; values below 3 are read as 3.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>layout_opts.depth</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>2</code></td>
@@ -1355,7 +1429,7 @@ to be taken for a running head; values below 3 are read as 3.</td>
 <td align="left">Lines at each edge of a PDF page that are candidates
 for a running head or foot.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>layout_opts.share</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>0.4</code></td>
@@ -1364,7 +1438,7 @@ for a running head or foot.</td>
 <td align="left">The share of pages a line must recur on to be dropped
 as a running head or foot.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>layout_opts.min_pages</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>3</code></td>
@@ -1373,7 +1447,7 @@ as a running head or foot.</td>
 <td align="left">The fewest pages a document needs before any line is
 dropped, and the fewest a line must recur on.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>layout_opts.max_chars</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>200</code></td>
@@ -1382,7 +1456,7 @@ dropped, and the fewest a line must recur on.</td>
 <td align="left">The longest line, in characters, that can be a running
 head or foot.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>layout_opts.max_words</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>5</code></td>
@@ -1787,6 +1861,15 @@ discarded.</td>
 <td align="left">For iterative: retrieve-assess cycles.</td>
 </tr>
 <tr class="odd">
+<td align="left"><code>max_tool_steps</code></td>
+<td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
+<td align="left"><code>8</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">For agentic: the most model requests of its tool
+loop.</td>
+</tr>
+<tr class="even">
 <td align="left"><code>preview_tokens</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>1200</code></td>
@@ -1795,7 +1878,7 @@ discarded.</td>
 <td align="left">For preview: the cap on the outline the planner
 sees.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>members</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -1803,7 +1886,7 @@ sees.</td>
 <td align="left">untested</td>
 <td align="left">For ensemble: the reader names to combine.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="readers.html#set-verify"><code>cite</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>FALSE</code></td>
@@ -1811,7 +1894,7 @@ sees.</td>
 <td align="left">untested</td>
 <td align="left">Ask for chunk-level citations in the answer.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="readers.html#set-reader"><code>skim_model</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -1820,7 +1903,7 @@ sees.</td>
 <td align="left">A cheaper model for skim’s extraction and rerank’s
 scoring.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="readers.html#set-reader"><code>summary_model</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -1828,7 +1911,7 @@ scoring.</td>
 <td align="left">untested</td>
 <td align="left">A cheaper model for hierarchical’s summaries.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>parallel</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -1836,7 +1919,7 @@ scoring.</td>
 <td align="left">untested</td>
 <td align="left">Run per-chunk calls in parallel.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>delay_between_calls</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>0</code></td>
@@ -1844,7 +1927,7 @@ scoring.</td>
 <td align="left">untested</td>
 <td align="left">Seconds to sleep between sequential calls.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="readers.html#set-verify"><code>accept_near_verbatim</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>FALSE</code></td>
@@ -1853,7 +1936,7 @@ scoring.</td>
 <td align="left">Under verify, let a near-verbatim quotation stop the
 iterative reader.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="readers.html#set-merge-levels"><code>max_merge_levels</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>6</code></td>
@@ -1862,7 +1945,7 @@ iterative reader.</td>
 <td align="left">Most merge levels a reader runs before it returns its
 findings unmerged.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="readers.html#set-context-order"><code>restate_tokens</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>1200</code></td>
@@ -1871,7 +1954,7 @@ findings unmerged.</td>
 <td align="left">Under restate = ‘auto’, the body length above which the
 question is repeated.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="readers.html#set-lexical"><code>bm25_k1</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>1.5</code></td>
@@ -1880,7 +1963,7 @@ question is repeated.</td>
 <td align="left">BM25 term-frequency saturation, for rerank’s prefilter
 and lexical retrieve.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="readers.html#set-lexical"><code>bm25_b</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>0.75</code></td>
@@ -1889,7 +1972,7 @@ and lexical retrieve.</td>
 <td align="left">BM25 length normalisation, for rerank’s prefilter and
 lexical retrieve.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="readers.html#set-lexical"><code>lexical_blend</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>0.5</code></td>
@@ -1898,7 +1981,7 @@ lexical retrieve.</td>
 <td align="left">For retrieve on lexical embeddings: the weight of
 cosine against BM25.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="readers.html#set-preview"><code>unskip_k</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>0</code></td>
@@ -1907,7 +1990,7 @@ cosine against BM25.</td>
 <td align="left">For preview: the sections that best match the
 question’s words, read even when the plan skips them.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="readers.html#set-preview"><code>reread_on</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>never</code></td>
@@ -1916,7 +1999,7 @@ question’s words, read even when the plan skips them.</td>
 <td align="left">For preview: under “not_found”, an answer that found
 nothing reads the sections not read in full in one more request.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="readers.html#set-low-score"><code>low_score</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>not_found</code></td>
@@ -1926,7 +2009,7 @@ nothing reads the sections not read in full in one more request.</td>
 rerank_min_score, answer not found, or send the 5 best to the answer
 request.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="readers.html#set-lexical"><code>fusion</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>default</code></td>
@@ -1935,7 +2018,7 @@ request.</td>
 <td align="left">For retrieve and iterative: how embedding similarity
 and BM25 are combined into one ranking.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="readers.html#set-lexical"><code>rrf_k</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>60</code></td>
@@ -1944,7 +2027,7 @@ and BM25 are combined into one ranking.</td>
 <td align="left">Under fusion = ‘rrf’: the constant k in 1 / (k +
 rank).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="readers.html#set-answer-format"><code>answer_format</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>parsed</code></td>
@@ -1953,7 +2036,7 @@ rank).</td>
 <td align="left">How answering requests report their outcome: parsed
 from free text, or in a JSON schema the request forces.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="readers.html#set-premise"><code>premise_verdict</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>sentence</code></td>
@@ -1962,6 +2045,16 @@ from free text, or in a JSON schema the request forces.</td>
 <td align="left">Under premise = TRUE: the verdict as a sentence in the
 reply, or as schema fields with a quote that is checked against the
 excerpts.</td>
+</tr>
+<tr class="even">
+<td align="left"><code>findings</code></td>
+<td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
+<td align="left"><code>text</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">What map_reduce’s map step returns: a free-text answer
+per chunk, or findings with a quote checked against the chunk and its
+chunk id.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-context-policy"><code>context_policy</code></a></td>
@@ -2825,6 +2918,88 @@ end, the lowest in the middle.</td>
 </div>
 </div>
 <div class="section level2">
+<h2 id="run-settings">Coding-agent run settings<a class="anchor" aria-label="anchor" href="#run-settings"></a>
+</h2>
+<p>A coding-agent run reads its settings from a run configuration,
+<code><a href="../reference/hr_config.html">hr_config()</a></code>, not from <code><a href="../reference/hr_options.html">hr_options()</a></code>. Printing
+one lists every setting with its current value and evidence label.
+Settings the evidence backs come first; the provisional ones follow
+under “guesses, to calibrate”.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;hr_config 0.3&gt; profile laptop, hash b48b755a34b8</span></span>
+<span><span class="co">#&gt; Settings with evidence:</span></span>
+<span><span class="co">#&gt;   model.actor                    NULL                   inferred</span></span>
+<span><span class="co">#&gt;   model.summarizer               NULL                   inferred</span></span>
+<span><span class="co">#&gt;   model.effort                   provider_default       inferred</span></span>
+<span><span class="co">#&gt;   model.thinking                 auto                   inferred</span></span>
+<span><span class="co">#&gt;   loop.kind                      react_min              inferred</span></span>
+<span><span class="co">#&gt;   loop.max_tool_retries          3                      inferred</span></span>
+<span><span class="co">#&gt;   tools.catalog                  bash_plus_atomic       inferred</span></span>
+<span><span class="co">#&gt;   tools.output_tokens            2000                   tested</span></span>
+<span><span class="co">#&gt;   context.strategy               clear_tool_outputs     inferred</span></span>
+<span><span class="co">#&gt;   context.restate_constraints    TRUE                   inferred</span></span>
+<span><span class="co">#&gt;   verifier.kind                  tests                  inferred</span></span>
+<span><span class="co">#&gt;   verifier.baseline              FALSE                  inferred</span></span>
+<span><span class="co">#&gt;   repair.rounds                  3                      inferred</span></span>
+<span><span class="co">#&gt;   repair.keep_best               TRUE                   inferred</span></span>
+<span><span class="co">#&gt;   guards.near_budget_fraction    0.9                    practice</span></span>
+<span><span class="co">#&gt;   guards.continue_truncated      TRUE                   inferred</span></span>
+<span><span class="co">#&gt;   guards.max_continuations       2                      practice</span></span>
+<span><span class="co">#&gt;   guards.empty_patch             TRUE                   practice</span></span>
+<span><span class="co">#&gt;   safety.sandbox                 auto                   inferred</span></span>
+<span><span class="co">#&gt;   safety.command_allowlist       FALSE                  inferred</span></span>
+<span><span class="co">#&gt;   safety.network                 FALSE                  inferred</span></span>
+<span><span class="co">#&gt;   safety.unattended              FALSE                  inferred</span></span>
+<span><span class="co">#&gt;   safety.mask_secrets            TRUE                   inferred</span></span>
+<span><span class="co">#&gt;   safety.secret_guard            TRUE                   inferred</span></span>
+<span><span class="co">#&gt;   safety.apply_patch             FALSE                  practice</span></span>
+<span><span class="co">#&gt;   objective.goal                 quality                inferred</span></span>
+<span><span class="co">#&gt;   controller.mode                off                    inferred</span></span>
+<span><span class="co">#&gt;   oversight.on_underspecified    none                   inferred</span></span>
+<span><span class="co">#&gt;   instructions.files             AGENTS.md, CLAUDE.md   inferred</span></span>
+<span><span class="co">#&gt;   knowledge.sources                                     inferred</span></span>
+<span><span class="co">#&gt;   scratch.file                   NULL                   inferred</span></span>
+<span><span class="co">#&gt;   instructions.precedence        none                   inferred</span></span>
+<span><span class="co">#&gt;   params.model_may_set           FALSE                  inferred</span></span>
+<span><span class="co">#&gt; Settings that are guesses, to calibrate:</span></span>
+<span><span class="co">#&gt;   tools.extra                                           guess</span></span>
+<span><span class="co">#&gt;   tools.test_filter              FALSE                  guess</span></span>
+<span><span class="co">#&gt;   tools.view_unchanged           FALSE                  guess</span></span>
+<span><span class="co">#&gt;   tools.search_max_hits          100                    guess</span></span>
+<span><span class="co">#&gt;   tools.timeout_s                300                    guess</span></span>
+<span><span class="co">#&gt;   context.trigger_fraction       0.7                    guess</span></span>
+<span><span class="co">#&gt;   context.max_tokens             240000                 guess</span></span>
+<span><span class="co">#&gt;   guards.repeat_threshold        3                      guess</span></span>
+<span><span class="co">#&gt;   budget.max_steps               100                    guess</span></span>
+<span><span class="co">#&gt;   budget.max_usd                 3                      guess</span></span>
+<span><span class="co">#&gt;   budget.max_wall_clock_s        1800                   guess</span></span>
+<span><span class="co">#&gt;   budget.max_calls               120                    guess</span></span>
+<span><span class="co">#&gt;   budget.max_tokens              2e+06                  guess</span></span>
+<span><span class="co">#&gt;   safety.new_tests               FALSE                  guess</span></span>
+<span><span class="co">#&gt;   safety.data_framing            FALSE                  guess</span></span>
+<span><span class="co">#&gt;   safety.max_denials             5                      guess</span></span>
+<span><span class="co">#&gt;   objective.max_quality_loss     0.02                   guess</span></span>
+<span><span class="co">#&gt;   controller.rules                                      guess</span></span>
+<span><span class="co">#&gt;   knowledge.max_tokens           4000                   guess</span></span>
+<span><span class="co">#&gt;   improve.mode                   off                    guess</span></span>
+<span><span class="co">#&gt;   improve.propose_tools          FALSE                  guess</span></span>
+<span><span class="co">#&gt;   instructions.max_tokens        4000                   guess</span></span>
+<span><span class="co">#&gt;   params.model_bounds                                   guess</span></span></code></pre></div>
+<p>The caps above apply under every profile. <code>"laptop"</code> and
+<code>"automated"</code> use the values as listed;
+<code>"automated"</code> marks the run as one nobody watches, so no
+person is asked and a tighten-only setting may only be made stricter.
+<code>"scale"</code> is automated too, and changes one value:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_config_profile.html">hr_config_profile</a></span><span class="op">(</span><span class="st">"scale"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; $safety.sandbox</span></span>
+<span><span class="co">#&gt; [1] "container"</span></span></code></pre></div>
+<p><code><a href="../articles/configuration.html">vignette("configuration")</a></code> covers who may change each
+setting, the caps and how to switch one off on purpose, and
+<code><a href="../articles/agent.html">vignette("agent")</a></code> shows a run.</p>
+</div>
+<div class="section level2">
 <h2 id="building-blocks">Building blocks<a class="anchor" aria-label="anchor" href="#building-blocks"></a>
 </h2>
 <p>Some document settings choose a module from a registry:
@@ -2841,7 +3016,7 @@ the registries as installed, so a module you register with
 <p>An extractor turns one kind of file into text. harnessr picks it by
 the file’s extension unless you name one with
 <code>extractor</code>.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_extractors.html">gr_extractors</a></span><span class="op">(</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"extensions"</span>, <span class="st">"needs"</span>, <span class="st">"description"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <table class="table">
 <colgroup>
@@ -2912,7 +3087,7 @@ OCRs embedded images</td>
 <code>default_on</code> run unless the preset or list you give leaves
 them out. <code>early</code> cleaners run before <code>late</code> ones,
 whatever order you name them in.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_cleaners.html">gr_cleaners</a></span><span class="op">(</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"stage"</span>, <span class="st">"default_on"</span>, <span class="st">"description"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <table class="table">
 <colgroup>
@@ -3036,7 +3211,7 @@ destroys sentence boundaries</td>
 </table>
 <p>A preset is a named list of cleaners. This table shows the steps each
 preset runs, read from what it did to the example report:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">presets</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"minimal"</span>, <span class="st">"standard"</span>, <span class="st">"academic"</span>, <span class="st">"scan"</span>, <span class="st">"legacy"</span><span class="op">)</span></span>
 <span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>preset <span class="op">=</span> <span class="va">presets</span>, cleaners <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">presets</span>, <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">steps</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_ingest.html">gr_ingest</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="fu"><a href="../reference/gr_ingest_spec.html">gr_ingest_spec</a></span><span class="op">(</span>clean <span class="op">=</span> <span class="va">p</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">stats</span><span class="op">$</span><span class="va">clean_log</span><span class="op">)</span></span>
@@ -3089,7 +3264,7 @@ remove_numbers, collapse_whitespace</td>
 <p>A segmenter decides where chunks are cut. <code>cost</code> says what
 it spends: <code>free</code>, <code>embedding</code> for one embedding
 pass, or <code>llm</code> for model requests.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_segmenters.html">gr_segmenters</a></span><span class="op">(</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"cost"</span>, <span class="st">"needs_client"</span>, <span class="st">"description"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <table class="table">
 <colgroup>
@@ -3179,14 +3354,14 @@ section title.</td>
 <code>signature</code> records which chunks it sends, how many requests
 it makes, and how information passes between them.
 <code>cost_calls</code> is the number of requests.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_readers.html">gr_readers</a></span><span class="op">(</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"signature"</span>, <span class="st">"cost_calls"</span>, <span class="st">"description"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <table class="table">
 <colgroup>
-<col width="6%">
-<col width="17%">
-<col width="22%">
-<col width="53%">
+<col width="5%">
+<col width="14%">
+<col width="19%">
+<col width="60%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">name</th>
@@ -3196,83 +3371,91 @@ it makes, and how information passes between them.
 </tr></thead>
 <tbody>
 <tr class="odd">
+<td align="left">agentic</td>
+<td align="left">tools|steps|forward</td>
+<td align="left">up to max_tool_steps</td>
+<td align="left">The model reads the document with tools: it searches
+the chunks, reads the ones it chooses, and answers. Untested; off unless
+chosen.</td>
+</tr>
+<tr class="even">
 <td align="left">ensemble</td>
 <td align="left">ensemble|sum+1|none</td>
 <td align="left">sum of members + 1</td>
 <td align="left">Run several distinct readers and adjudicate. Members
 must have different signatures.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">extract</td>
 <td align="left">all|N+conflicts|none</td>
 <td align="left">N (+1 per conflict with resolve = ‘model’)</td>
 <td align="left">Fill a typed schema from every chunk, then reconcile.
 Needs <code>fields</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">hierarchical</td>
 <td align="left">all|N+tree+1|tree</td>
 <td align="left">N + fan-in levels + 1</td>
 <td align="left">Recursively summarise until the summaries fit, then
 answer. Truly recursive.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">iterative</td>
 <td align="left">topk|rounds*2|forward</td>
 <td align="left">up to 2 x max_rounds</td>
 <td align="left">Agentic loop: the model names what it still needs and
 that drives the next retrieval.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">map_reduce</td>
 <td align="left">all|N+logN|tree</td>
 <td align="left">N + merges</td>
 <td align="left">Answer each chunk independently, then tree-reduce.
 Parallel, order-independent.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">preview</td>
 <td align="left">planned|1+s+1|none</td>
 <td align="left">1 + skimmed sections + 1</td>
 <td align="left">Plan from an outline first, then read only what the
 plan says to. Sections it skips are named.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">refine</td>
 <td align="left">all|N|forward</td>
 <td align="left">N</td>
 <td align="left">Sequential draft-and-revise down the document. Order
 matters; not parallelisable.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">rerank</td>
 <td align="left">topk|m+1|none</td>
 <td align="left">m + 1</td>
 <td align="left">BM25 prefilter, then the model scores candidates, then
 answer from the winners.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">retrieve</td>
 <td align="left">topk|1|none</td>
 <td align="left">1 + embeddings</td>
 <td align="left">Embed, rank by cosine similarity, answer from the top
 k. Cost independent of length.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">screen</td>
 <td align="left">head|1|none</td>
 <td align="left">1</td>
 <td align="left">Decide whether one document meets a review’s criteria,
 from its opening. Needs <code>include</code>/<code>exclude</code>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">skim</td>
 <td align="left">all|N+1|none</td>
 <td align="left">N + 1</td>
 <td align="left">Extract verbatim evidence per chunk, then answer once
 from the evidence.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">stuff</td>
 <td align="left">all|1|none</td>
 <td align="left">1</td>
@@ -3289,7 +3472,7 @@ truncates if it does not fit.</td>
 <code>iterative</code> readers and the <code>semantic</code> segmenter.
 A deterministic embedder gives the same vectors every run, which a
 replay needs.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_embedders.html">gr_embedders</a></span><span class="op">(</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"deterministic"</span>, <span class="st">"description"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <table class="table">
 <colgroup>
@@ -3323,7 +3506,7 @@ meaning</td>
 <p>A recipe names an ingestion, a segmentation and a reader, with their
 settings. The table shows the values each built-in recipe sets, and you
 can override any of them by name.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_recipes.html">gr_recipes</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">n</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_recipes.html">gr_recipes</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>recipe <span class="op">=</span> <span class="va">n</span>, clean <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">r</span><span class="op">$</span><span class="va">ingest</span><span class="op">$</span><span class="va">clean</span>, collapse <span class="op">=</span> <span class="st">", "</span><span class="op">)</span>,</span>
@@ -3459,6 +3642,9 @@ above.</li>
 <code><a href="../articles/compare.html">vignette("compare")</a></code>: how to test a setting on a
 reference with dev and test splits, and read the result with
 intervals.</li>
+<li>
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code>: the coding agent’s run
+settings, profiles and caps.</li>
 <li>
 <code><a href="../reference/gr_settings_table.html">?gr_settings_table</a></code>: how the table is built, and its
 columns.</li>

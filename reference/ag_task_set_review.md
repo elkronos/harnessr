@@ -1,0 +1,132 @@
+# Check that task prompts state what their hidden tests need
+
+`ag_task_set_review()` reads each task of a set and finds what its
+hidden tests need that its prompt never states, in two ways:
+
+- interface check:
+
+  Always, and free: the functions and arguments the task's solution adds
+  (found by parsing the code under `R/` at the task's start and after
+  the solution) that the hidden tests use and the prompt does not name.
+  Code is parsed, never run.
+
+- model review:
+
+  Only when `client` is given: a model reads the prompt and the hidden
+  tests and lists what the tests require that a careful developer could
+  not tell from the prompt, as names, exact wording or behaviour. One
+  call per task, under a cap of `max_usd`.
+
+## Usage
+
+``` r
+ag_task_set_review(
+  set,
+  repo,
+  apply = c("none", "tag", "state"),
+  client = NULL,
+  model = NULL,
+  max_usd = 1,
+  name = set$name
+)
+```
+
+## Arguments
+
+- set:
+
+  An
+  [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
+  usually from
+  [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md).
+
+- repo:
+
+  The repository its tasks run on.
+
+- apply:
+
+  `"none"` (the default) to report only, `"tag"` or `"state"`.
+
+- client:
+
+  A client for the model review, or `NULL` (the default) for none.
+  Nothing is sent to a model without one.
+
+- model:
+
+  The model for the review.
+
+- max_usd:
+
+  The most the review may spend, in US dollars.
+
+- name:
+
+  The name of the returned set.
+
+## Value
+
+A list of class `ag_task_review` with `review`, a data frame with one
+row per task (`id`, `unstated`, the names the interface check found
+unstated, joined with `"; "`, `model_findings`, the model's items as
+`kind: detail` joined with `"; "`, `""` when the review found nothing,
+and `NA` when there was no review; `review_error`, `NA` or why a review
+is missing, such as a failed call; and `tags`, the tags given), `set`,
+the set with `apply` applied, `spent_usd` and `stopped`, `TRUE` when the
+cap stopped the review early.
+
+## Details
+
+With `apply = "tag"`, a task with an unstated name is tagged
+`"unstated_names"`, and model findings tag `"unstated_names"`,
+`"exact_wording"` or `"unstated_behaviour"`. With `apply = "state"`, the
+names the interface check found are written into the prompt instead (a
+sentence before the closing one), and the tag stays only for names the
+model found and the check did not. A model's findings never change a
+prompt: they are not checked against the code, so a person reads them.
+[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
+reports tagged tasks apart.
+
+A task without `source$solution` (a toy task) is not checked.
+
+## See also
+
+[`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
+[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
+
+Other agent:
+[`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
+[`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
+[`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
+[`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
+[`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
+[`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
+[`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
+[`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
+[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
+[`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
+[`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
+[`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
+[`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md),
+[`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
+[`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+set <- ag_task_set_read("dev/agent-tasks/mine-0123456789ab.json")
+r <- ag_task_set_review(set, ".")
+r$review[nzchar(r$review$unstated), ]
+fixed <- ag_task_set_review(set, ".", apply = "state")$set
+} # }
+```

@@ -15,10 +15,10 @@ covers judges and the human review behind them. This guide uses them for
 five comparisons: readers, segmenters and chunk sizes, one setting swept
 over its values, screening settings, and a judge against people’s
 labels. Each runs offline on a stand-in model and ends in a report, with
-what that report shows and what it leaves open. The last section repeats
-the steps on your own documents. Four of the five compare settings of
-the document layer. The same steps apply to any arm, a chain of your own
-included
+what that report shows and what it leaves open. The `top_k` comparison
+then runs again as an experiment over a versioned reading set, which a
+long paid run can resume. The last section repeats the steps on your own
+documents. The same steps apply to any arm, a chain of your own included
 ([`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)).
 
 ## Setting up
@@ -164,20 +164,23 @@ default and where it came from:
 ``` r
 
 rs <- as.data.frame(gr_settings("read"))
-rs[rs$name %in% c("top_k", "lexical_blend", "bm25_k1"), c("name", "default", "status", "source")]
-#>             name default   status
-#> 13         top_k       6 untested
-#> 31       bm25_k1     1.5    cited
-#> 33 lexical_blend     0.5 untested
-#>                                                                                                                                            source
-#> 13                                                                                         A common starting value for retrieval; not tuned here.
-#> 31 Robertson and Zaragoza (2009), "The Probabilistic Relevance Framework: BM25 and Beyond", give k1 between 1.2 and 2.0 as usual; not tuned here.
-#> 33                                                                                          An even blend, set when the offline path was written.
+rs[rs$name %in% c("top_k", "lexical_blend", "max_tool_steps"), c("name", "default", "status", "source")]
+#>              name default   status
+#> 13          top_k       6 untested
+#> 21 max_tool_steps       8 untested
+#> 34  lexical_blend     0.5 untested
+#>                                                                                                                         source
+#> 13                                                                      A common starting value for retrieval; not tuned here.
+#> 21 Enough for a few searches and reads and the answer; not tuned. Searches can take much of a run's cost, so steps are capped.
+#> 34                                                                       An even blend, set when the offline path was written.
 ```
 
 Most defaults are `untested`: someone picked them without measuring
-them, which makes them worth comparing. You can give any setting in
-these schemas to
+them, which makes them worth comparing. These defaults are provisional:
+a measurement study now under way will inform them, and any change will
+be announced in NEWS. See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
+You can give any setting in these schemas to
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md) in
 `settings`, which takes what
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
@@ -534,6 +537,128 @@ smaller true difference less often, and here it detected one. The
 interval rests on what these two arms did. Plan with values measured in
 a pilot on dev, and read the result from the report.
 
+## The same comparison as an experiment
+
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+keeps its runs in memory until it returns. A comparison on a paid model
+can run for hours, and a crash or a spent budget would lose it.
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+writes one line per finished run to `results.jsonl` in a folder you
+name. Called again with that folder, in the same R session or a new one,
+it skips the runs already recorded and refuses an arm whose
+configuration changed under the same name (class
+`hr_experiment_changed`).
+
+Its questions come from a *reading set*.
+[`gr_reading_set()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+freezes each question with its accepted answers and the passage of the
+document that holds the answer, copied word for word. The set’s version
+is a hash of the questions and of each document’s content, so an edited
+document makes a new version. The set records the documents’ hashes and
+leaves the documents where they are. Here the eight test reports become
+files, and their 32 questions a set:
+
+``` r
+
+set_root <- file.path(tempdir(), "compare-reports")
+dir.create(set_root, showWarnings = FALSE)
+for (p in co$place) writeLines(docs[[p]], file.path(set_root, paste0(p, ".txt")))
+test_q <- grid_q[grid_q$place %in% co$place[5:12], ]
+reading_set <- gr_reading_set(lapply(seq_len(nrow(test_q)), function(i) {
+  p <- test_q$place[i]
+  topic <- test_q$topic[i]
+  list(id = paste(p, topic, sep = "_"), document = paste0(p, ".txt"),
+       question = qs[[topic]], answers = answer_of(p, topic),
+       quote = regmatches(docs[[p]], regexpr(pattern[[topic]], docs[[p]])))
+}), name = "annual-reports", root = set_root)
+reading_set
+#> <gr_reading_set> annual-reports, version a24a5302b004, 32 question(s) over 8 document(s), 0 unanswerable
+#>   Elstow_revenue               What was revenue in fiscal 2024?
+#>   Elstow_units                 How many units did the plant make?
+#>   Elstow_staff                 How many staff were there at year end?
+#>   Elstow_exports               By how much did exports rise?
+#>   Fenwick_revenue              What was revenue in fiscal 2024?
+#>   Fenwick_units                How many units did the plant make?
+#>   Fenwick_staff                How many staff were there at year end?
+#>   Fenwick_exports              By how much did exports rise?
+#>   ... and 24 more
+all(gr_reading_set_verify(reading_set, set_root)$ok)
+#> [1] TRUE
+```
+
+[`gr_reading_set_verify()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+checks that each document still has the hash the set recorded, that each
+passage is in its document and that the passage holds an accepted
+answer.
+[`gr_reading_set_write()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+saves the set as `<name>-<version>.json`, and
+[`gr_reading_set_read()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+refuses a file whose content no longer matches its version (class
+`gr_reading_set_changed`).
+
+[`gr_reading_tasks()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+turns the set into tasks.
+[`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md)
+runs one arm on one task under its own caps (0.5 US dollars and 50 calls
+by default), scores the answer with
+[`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md),
+and records in `evidence_verified` the share of the answer’s evidence
+found word for word in the document. The third arm below is the
+reference run again under another name. `reruns` declares it, and the
+report uses it to measure how often a rerun alone changes a result:
+
+``` r
+
+top_k_4 <- top_k_arms[[3]]
+set.seed(6)
+exp_dir <- file.path(tempdir(), "compare-experiment")
+ex <- hr_experiment(list(top_k_2 = top_k_arms[[2]], top_k_4 = top_k_4,
+                         top_k_4_rerun = top_k_4),
+                    gr_reading_tasks(reading_set, set_root),
+                    gr_experiment_runner(reader, max_usd = 0.05),
+                    dir = exp_dir, seeds = 1:5, max_usd = 1, reruns = "top_k_4_rerun")
+hr_experiment_metrics(ex)[, c("arm", "runs", "solved", "usd")]
+#>             arm runs solved    usd
+#> 1       top_k_2  160  0.900 0.0307
+#> 2       top_k_4  160  0.887 0.0399
+#> 3 top_k_4_rerun  160  0.919 0.0399
+hr_experiment_report(ex, reference = "top_k_4", rerun = "top_k_4_rerun", icc = 0.1, B = 200)
+#> <hr_experiment_report> 2 arm(s) against 'top_k_4', 32 task(s), 5 seed(s)
+#>   top_k_2             +1.2 points [ -7.3,  +9.8]  MDD 28.5  not detected
+#>   top_k_4_rerun       +3.1 points [ -8.7, +14.9]  MDD 28.0  not detected (rerun)
+#>   At 32 task(s) the smallest difference the design detects is 28
+#>     points, above the 10-point margin, so no comparison is called
+#>     equivalent: "not detected" there means the experiment is too small
+#>     to tell, not that the arms are alike. 
+#>   The rerun flipped 18% of task and seed pairs; a difference no larger
+#>     than the rerun's (+3.1 points) is noise. 
+#>   Run-to-run variance is 79% of the total, above 10%: use runs = 10. 
+#>   Cost, pass^k, frontier share and rank intervals come from the cluster
+#>     bootstrap, which can undercover below 300 items or 30 clusters;
+#>     read them as rough. 
+#>   The frontier share (how often an arm is on the cost-accuracy frontier
+#>     over resamples) is an extension, not a published standard.
+```
+
+Here `top_k = 2` solves 0.900 of the runs and `top_k = 4` 0.887. The
+report labels the difference, 1.2 points from -7.3 to 9.8, “not
+detected”. The rerun of `top_k = 4` moved by 3.1 points and flipped 18%
+of task and seed pairs, so a difference that size is noise. The
+benchmark above measured 6.9 points at 10 runs; these are 5 other draws
+of the stand-in, and the report’s notes ask for 10 runs, as the
+benchmark’s did.
+
+[`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md)
+turns the finished runs into the table
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+reads, so every report above works on an experiment too. `workers` runs
+up to four at a time.
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
+covers experiments on the coding agent and the proposals and gates built
+on them, and “Calibrating the automatic choice” in
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
+runs readers over a reading set by document length.
+
 ## Screening settings
 
 An arm can be any function, so you compare a screening setting the same
@@ -621,10 +746,9 @@ r_scr$cost[, c("arm", "usd_per_item", "tokens_per_item")]
 At 40 tokens the allocation sentence fits in the excerpt for 3 of the 16
 records, and the screener says `unclear` about the other 13. Accuracy is
 0.188, with an interval from 0.059 to 0.460, against 1.000 at 80 tokens.
-That second interval, 0.714 to 1.000, is Korn and Graubard’s, one-sided
-because every run was right. The cap saves little, 352 tokens per record
-against 363, since the instructions and criteria are most of each
-request.
+That second interval, 0.714 to 1.000, is one-sided because every run was
+right. The cap saves little, 352 tokens per record against 363, since
+the instructions and criteria are most of each request.
 
 This guide counts an `unclear` decision as wrong. It is not an
 exclusion, since a person settles it, but it costs that person a look. A
@@ -737,15 +861,19 @@ A tie and a B both count as negative:
 
 cfg_pair <- hr_judge_config("mock-judge", rubric, mode = "pairwise")
 v_pair <- hr_judge_validate(cfg_pair, data.frame(judge = verdicts, human = labels$preferred),
-                            positive = "A", B = 200)
+                            positive = "A", B = 200, cluster = co$place[pick])
 v_pair
 #> <hr_judge_validation> config 9c12c6f5550d (pairwise, mock-judge)
-#>   origin: session, record_sha256 2f0b34a48193
+#>   origin: session, record_sha256 12c700a0fe65
 #>   task: not given, labels_sha256 53c4d3bb8dc5
 #>   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped
 #>   kappa:       0.814 [0.719, 0.897]
 #>   sensitivity: 0.767 [0.646, 0.856], n = 60, half-width 0.105
 #>   specificity: 1.000 [0.969, 1.000], n = 120
+#>   clustered (12 clusters, whole clusters resampled):
+#>     kappa:       0.814 [0.727, 0.897]
+#>     sensitivity: 0.767 [0.666, 0.867]
+#>     specificity: 1.000 [1.000, 1.000]
 #>   swap inconsistency: 0.322 [0.258, 0.394], 58 of 180
 ```
 
@@ -758,6 +886,14 @@ judge whose verdict changes on a third of pairs needs a better rubric or
 model before you use its scores. With `positive = "A"` a tie is
 negative, so a judge that calls a tie where people preferred A has
 missed it.
+
+`cluster` names the report each pair came from. Pairs about one report
+are not independent, so the record gains a `clustered` block: intervals
+from a bootstrap that resamples whole reports, 12 clusters here.
+[`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md)
+and
+[`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
+take `cluster` too, for a cluster-robust interval.
 
 ### A judge that grades its own model
 
@@ -823,9 +959,17 @@ with no model request is `NA`. The match is exact: if the provider names
 its model differently from the one you asked for, give the served model
 id.
 
+A judge from another model of the same developer is a weaker check as
+well. Each model has a `family` (`hr_register_model(family = )`, read
+from the id’s prefix for the built-in providers), and
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+warns once, with class `hr_judge_same_family`, when the judge shares its
+family with a model it judges. The stand-in models here have no family,
+so nothing warns.
+
 ## Limits every comparison shares
 
-The five reports above share these limits.
+The reports above share these limits.
 
 - **Read the interval of the difference, not the two accuracies.** A
   contrast whose interval covers 0 has not shown a difference. With more

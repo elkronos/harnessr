@@ -18,7 +18,8 @@ gr_ingest_spec(
   layout = c("auto", "raw"),
   layout_opts = list(),
   ocr_trigger = c("raw_text", "after_running_lines"),
-  ocr_confidence = FALSE
+  ocr_confidence = FALSE,
+  hidden_text = c("off", "flag", "drop")
 )
 ```
 
@@ -132,6 +133,25 @@ gr_ingest_spec(
   `FALSE` (the default) skips that pass, so OCR runs once per page, and
   the blocks have no such column. Untested.
 
+- hidden_text:
+
+  Text a reader of the document would not see but a model would. `"off"`
+  (the default) does not look. `"flag"` looks and keeps it: characters
+  that print nothing or reorder what prints (bidi controls, zero-width
+  characters other than the joiners scripts and emoji need, and Unicode
+  tag characters, reported with the text they spell), HTML elements
+  marked hidden (the `hidden` and `aria-hidden` attributes, and inline
+  `display:none`, `visibility:hidden` or a zero font size), Word runs
+  marked hidden, and PDF words under 2 points tall or wholly outside the
+  page. Each finding goes to the document's `stats$hidden_text` (`kind`,
+  `page`, `chars`, `text`, `removed`), the trace's ingest step and a
+  warning of class `gr_hidden_text`. `"drop"` also takes it out of the
+  text; a PDF finding is removed only where its words are found together
+  in the page's text, and `removed` says so. Hiding that needs rendering
+  to see (white text on white, text behind an image, hiding by a style
+  sheet or script) is not found. This reports and makes no safety claim.
+  Stored in the spec only when it is not `"off"`.
+
 ## Value
 
 A list of class `gr_ingest_spec`.
@@ -144,6 +164,9 @@ in
 
 - `ocr` (default `"auto"`, basic): untested. OCR only where a page has
   no text layer; not compared.
+
+- `hidden_text` (default `"off"`, advanced): untested. Off until
+  measured.
 
 - `layout` (default `"auto"`, advanced): untested. The layout pass is
   on; checked on the PDFs in the tests, with no measured comparison

@@ -41,6 +41,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -80,7 +86,8 @@
 <span>  <span class="va">...</span>,</span>
 <span>  effort <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  draw_index <span class="op">=</span> <span class="fl">0L</span>,</span>
-<span>  closing <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  closing <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  tools <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -115,8 +122,17 @@ cap, and the provider bills the extra tokens if the model uses them.</p></dd>
 
 
 <dt id="arg-temperature">temperature<a class="anchor" aria-label="anchor" href="#arg-temperature"></a></dt>
-<dd><p>Sampling temperature. <code>hr_call()</code> drops it for reasoning
-models that reject it.</p></dd>
+<dd><p>Sampling temperature, or <code>NULL</code> (the default) for
+<code>hr_options("temperature")</code>. <code>hr_call()</code> drops it for reasoning models
+and other models that reject it (see <code><a href="hr_model_info.html">hr_model_info()</a></code>), and on the
+Messages API (<code>api = "messages"</code> in <code><a href="hr_client.html">hr_client()</a></code>), which takes none: the
+trace then records it as <code>unsent_temperature</code> in the step's <code>params</code>, and
+<code>params_sent</code> has no temperature. An <code><a href="hr_mock_client.html">hr_mock_client()</a></code>,
+<code><a href="hr_backend_client.html">hr_backend_client()</a></code> or <code><a href="hr_ellmer_client.html">hr_ellmer_client()</a></code> handler finds in
+<code>params$temperature</code> the temperature an HTTP request would carry, so
+<code>NULL</code> when it would carry none. On the Messages API the temperature is
+left out of the <code><a href="hr_cache.html">hr_cache()</a></code> key, so requests that differ only by it share
+an entry; the <code><a href="hr_replay_client.html">hr_replay_client()</a></code> key keeps it.</p></dd>
 
 
 <dt id="arg-schema">schema<a class="anchor" aria-label="anchor" href="#arg-schema"></a></dt>
@@ -143,7 +159,8 @@ models that reject it.</p></dd>
 <dd><p>Reasoning effort for this call, or <code>NULL</code> (the default) to
 send none. One string, or a character vector named by label prefix,
 resolved against <code>label</code> as <code><a href="gr_read_spec.html">gr_read_spec()</a></code> describes. Sent only when
-<code>model</code> is a reasoning model (see <code><a href="hr_model_info.html">hr_model_info()</a></code>), as <code>reasoning = {effort}</code> on the Responses API and <code>reasoning_effort</code> on Chat Completions;
+<code>model</code> is a reasoning model (see <code><a href="hr_model_info.html">hr_model_info()</a></code>), as <code>reasoning = {effort}</code> on the Responses API, <code>reasoning_effort</code> on Chat Completions
+and <code>output_config = {effort}</code> on the Messages API;
 an <code><a href="hr_mock_client.html">hr_mock_client()</a></code> or <code><a href="hr_backend_client.html">hr_backend_client()</a></code> handler finds it in
 <code>params$effort</code>. Must be named in full, since it follows <code>...</code>. It may
 also be an <code><a href="hr_effort_escalate.html">hr_effort_escalate()</a></code> policy, which sends the call at its
@@ -171,6 +188,19 @@ governor holds back with <code>reserve_calls</code> and <code>reserve_usd</code>
 refused once it would reach into them. The request, the trace and the
 cache and replay keys stay as they are. Must be named in full, since it
 follows <code>...</code>.</p></dd>
+
+
+<dt id="arg-tools">tools<a class="anchor" aria-label="anchor" href="#arg-tools"></a></dt>
+<dd><p>Tools the model may ask to call: a list of <code><a href="hr_tool.html">hr_tool()</a></code>
+definitions, or one. <code>NULL</code> (the default) offers none, and the request
+and its keys are what they were before tools existed. A model that asks
+for tools returns them in the result's <code>tool_calls</code>, each with <code>id</code>,
+<code>name</code> and <code>arguments</code> (the JSON text it wrote); nothing runs them. To
+answer, send the conversation back with the assistant message carrying
+<code>tool_calls</code> and one message per call with role <code>"tool"</code>, its
+<code>tool_call_id</code> and the result as <code>content</code>. A client that cannot send
+tools refuses such a request with an error of class
+<code>hr_tools_unsupported</code>. Must be named in full, since it follows <code>...</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

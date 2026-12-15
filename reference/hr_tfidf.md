@@ -56,15 +56,6 @@ benchmark reference or a screening set has (a few thousand texts by at
 most `max_features` terms is tens of megabytes). For a corpus of
 millions, use a sparse tool.
 
-## References
-
-Salton, G. and Buckley, C. (1988). Term-weighting approaches in
-automatic text retrieval. *Information Processing and Management* 24(5),
-513-523.
-
-Pedregosa, F. et al. (2011). Scikit-learn: machine learning in Python.
-*Journal of Machine Learning Research* 12, 2825-2830.
-
 ## See also
 
 Other baselines:

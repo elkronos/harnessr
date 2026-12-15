@@ -47,6 +47,12 @@ trained on the same labels costs no model calls."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -160,8 +166,7 @@ from a test text reach its model.</p>
 against the first. Its coefficients maximise
 sum_i log L_i - (lambda / 2) * sum_j beta_j^2, with the intercept not
 penalised, fitted by iteratively reweighted least squares (each step a
-weighted ridge solve on the working response; Hastie, Tibshirani and
-Friedman 2009, section 4.4) with step halving. <code>lambda = 1</code> is the same
+weighted ridge solve on the working response) with step halving. <code>lambda = 1</code> is the same
 penalty as scikit-learn's <code>LogisticRegression</code> default (<code>C = 1</code>). For more
 than two labels, one model per label against the rest, with the
 probabilities divided by their sum; a label missing from a training fold
@@ -172,13 +177,6 @@ one, with a Wilson interval from <code><a href="hr_prop_ci.html">hr_prop_ci()</a
 as independent; with <code>cluster</code>, read it as too narrow when clusters are
 large, and use the out-of-fold predictions in a benchmark report for a
 clustered interval.</p>
-    </div>
-    <div class="section level2">
-    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Hastie, T., Tibshirani, R. and Friedman, J. (2009). <em>The Elements of
-Statistical Learning</em>, 2nd edition. Springer.</p>
-<p>le Cessie, S. and van Houwelingen, J. C. (1992). Ridge estimators in
-logistic regression. <em>Applied Statistics</em> 41(1), 191-201.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

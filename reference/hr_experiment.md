@@ -1,0 +1,265 @@
+# Run an experiment: arms x tasks x seeds, resumable
+
+Runs every arm on every task once per seed, through `runner`, and writes
+each finished run as one line of `results.jsonl` in `dir`. Run it again
+with the same `dir` and it skips the runs already written, so an
+interrupted experiment picks up where it stopped and no run is recorded
+twice.
+
+## Usage
+
+``` r
+hr_experiment(
+  arms,
+  tasks,
+  runner,
+  dir,
+  seeds = 1:5,
+  max_usd = NULL,
+  run_usd = NULL,
+  workers = 1L,
+  worker_setup = NULL,
+  reruns = NULL
+)
+
+# S3 method for class 'hr_experiment'
+print(x, ...)
+```
+
+## Arguments
+
+- arms:
+
+  A named list of arm configurations, each passed to `runner` as it is:
+  an
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  (hashed with
+  [`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md)),
+  an
+  [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md)
+  (by its own `hash`) or any other value (hashed with its content).
+
+- tasks:
+
+  A list of tasks, each passed to `runner` as it is. Their ids are the
+  list's names or each task's `id`; a task's `cluster`, when it has one,
+  groups related tasks for the report, and defaults to its id; its
+  `tags`, a character vector, label it for
+  [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
+  which reports tagged tasks apart.
+
+- runner:
+
+  A function `(arm, task, seed, run_dir)` that does one run and returns
+  a list with at least `correct`.
+
+- dir:
+
+  The experiment's folder, created when missing.
+
+- seeds:
+
+  The seeds: whole numbers, one run of each arm on each task per seed. A
+  seed is passed to the runner and recorded, and it labels a repeat; it
+  does not make a model's reply the same twice. Providers sample, so
+  repeats of a run can differ, and that spread is what several seeds
+  measure.
+
+- max_usd:
+
+  The budget for the whole experiment in US dollars, or `NULL` for none.
+
+- run_usd:
+
+  The most one run may cost in US dollars, or `NULL`.
+
+- workers:
+
+  Runs at a time, 1 to 4.
+
+- worker_setup:
+
+  A function with no arguments run once on each worker before its first
+  run, or `NULL`. Used only when `workers` is above 1.
+
+- reruns:
+
+  Names of arms meant to repeat an earlier arm with the same hash, to
+  measure rerun noise, or `NULL`.
+
+- x:
+
+  An `hr_experiment`.
+
+- ...:
+
+  Ignored.
+
+## Value
+
+An object of class `hr_experiment`: the data frame
+[`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md)
+returns, with the attributes `dir`, `stopped` (`"done"` or `"budget"`),
+`not_started` (the runs the budget left out, as `arm`, `task` and
+`seed`) and `spent_usd`.
+
+## Details
+
+**Order.** Runs go seed by seed, task by task, and within a task arm by
+arm, so at any moment every arm has had the same tasks, give or take
+one. A budget that runs out therefore stops all arms at the same place,
+and
+[`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md)
+keeps only the task and seed pairs every arm finished: the arms are
+compared on the same work.
+
+**Budget.** `max_usd` caps the whole experiment, runs already written
+included. A run starts only while the spend so far plus `run_usd` (the
+most one run may cost, such as the per-run cap of its configuration)
+stays within `max_usd`; without `run_usd` a run starts while anything is
+left. When the budget stops the experiment, the result says so and lists
+the runs not started. The runs themselves are held to their own caps by
+the runner.
+
+**Workers.** With `workers` above 1, runs go to that many worker R
+sessions at a time, and this process writes each finished batch. A batch
+is sent only when all of it fits the budget at `run_usd` each; otherwise
+the runs go one at a time. Without `run_usd`, a budgeted experiment runs
+one at a time. On a laptop use 2; more than 4 is refused.
+
+The workers are new R sessions (a socket cluster), not forks of this
+one: on macOS a forked R process that makes an HTTPS request aborts, so
+forked runs could not reach a model there. Each worker loads the
+installed harnessr, and `runner` and everything it refers to are sent to
+it; what this session set up some other way (a model registered with
+[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md))
+is not. Give `worker_setup`, a function with no arguments, to set that
+up: it runs once on each worker before its first run. A worker that dies
+has its runs recorded as errors and is replaced.
+
+**What a run records.** `runner(arm, task, seed, run_dir)` does one run
+in its own empty folder `run_dir` and returns a list. `correct` (`TRUE`,
+`FALSE`, or `NA` when the task cannot be scored) is required; numbers
+and strings among `status`, `stop_reason`, `spent_usd`, `steps`,
+`calls`, `seconds`, `tokens_in`, `tokens_out`, `tokens_cached`,
+`tokens_reasoning`, `rounds`, `denials`, `patch_lines`, `compactions`,
+`refusals` and `cap_hit` are kept, and so is any other single value. A
+runner that raises an error records the run as `status = "error"`,
+`correct = FALSE`, with the message. Each line also holds the arm, its
+hash, the task, its cluster, the seed, the run folder and the times, and
+the task's tags when it has any.
+
+**Spend of a run that fails.** A run that raises an error, or whose
+worker dies, has no result to report its cost. A runner that writes its
+running spend in US dollars, one number, to `spent_usd.txt` in `run_dir`
+as it goes has that counted instead of 0; the coding agent's runs do.
+
+**What may not change.** The first run writes `experiment.json` with
+each arm's hash and the tasks. A restart whose arm of the same name has
+another hash is refused (class `hr_experiment_changed`): its runs would
+mix two configurations under one name. Adding arms, tasks or seeds is
+allowed.
+
+**Arms that repeat another.** Two arms with the same hash run the same
+configuration, so a difference between them is rerun noise. That is
+refused (class `hr_experiment_duplicate_arm`) unless the later arm is
+named in `reruns`, and an arm named in `reruns` must repeat an earlier
+one.
+
+## See also
+
+[`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
+[`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md),
+[`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md),
+[`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
+
+Other harness:
+[`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
+[`gr_condensation_check()`](https://elkronos.github.io/harnessr/reference/gr_condensation_check.md),
+[`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md),
+[`gr_qa_reference()`](https://elkronos.github.io/harnessr/reference/gr_qa_reference.md),
+[`gr_reading_set()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md),
+[`gr_reverse_text()`](https://elkronos.github.io/harnessr/reference/gr_reverse_text.md),
+[`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md),
+[`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
+[`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
+[`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md),
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+[`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md),
+[`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md),
+[`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md),
+[`hr_config_options()`](https://elkronos.github.io/harnessr/reference/hr_config_options.md),
+[`hr_config_profile()`](https://elkronos.github.io/harnessr/reference/hr_config_profile.md),
+[`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md),
+[`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md),
+[`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
+[`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
+[`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md),
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
+[`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md),
+[`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md),
+[`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md),
+[`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md),
+[`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md),
+[`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md),
+[`hr_effort_event()`](https://elkronos.github.io/harnessr/reference/hr_effort_event.md),
+[`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md),
+[`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md),
+[`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md),
+[`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
+[`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
+[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
+[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
+[`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
+[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+[`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
+[`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
+[`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),
+[`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
+[`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
+[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
+[`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md),
+[`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md),
+[`hr_register_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_kind.md),
+[`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md),
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
+[`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
+[`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md),
+[`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
+[`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md),
+[`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md),
+[`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md),
+[`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md),
+[`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md),
+[`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md),
+[`hr_sweep_check()`](https://elkronos.github.io/harnessr/reference/hr_sweep_check.md),
+[`hr_tests_verdict()`](https://elkronos.github.io/harnessr/reference/hr_tests_verdict.md),
+[`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md),
+[`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md),
+[`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md),
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md),
+[`hr_verdict()`](https://elkronos.github.io/harnessr/reference/hr_verdict.md),
+[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md)
+
+## Examples
+
+``` r
+tasks <- list(t1 = list(answer = 2), t2 = list(answer = 3), t3 = list(answer = 4))
+arms <- list(plain = list(bonus = 0), bonus = list(bonus = 1))
+runner <- function(arm, task, seed, run_dir) {
+  guess <- task$answer + arm$bonus * (seed %% 2)
+  list(correct = guess == task$answer, spent_usd = 0.01, steps = 3L)
+}
+dir <- tempfile("exp-")
+ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:2)
+ex[, c("arm", "task", "seed", "correct")]
+#> <hr_experiment> 12 run(s) in ?
+#>   plain                  6 run(s), 100% solved, 0 US dollars
+#>   bonus                  6 run(s), 50% solved, 0 US dollars
+# A second call skips what is written.
+nrow(hr_experiment(arms, tasks, runner, dir, seeds = 1:2))
+#> [1] 12
+```

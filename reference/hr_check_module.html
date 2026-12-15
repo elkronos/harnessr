@@ -49,6 +49,12 @@ readers and segmenters."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -143,7 +149,7 @@ raises an error is reported as broken, with the error as its detail. When
 <span class="r-in"><span>  rules <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>numeric <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">is.numeric</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>               above_three <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ok <span class="op">=</span> <span class="va">v</span> <span class="op">&gt;</span> <span class="fl">3</span>, detail <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"got %s"</span>, <span class="va">v</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  kind <span class="op">=</span> <span class="st">"function"</span>, name <span class="op">=</span> <span class="st">"double_it"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_conformance&gt; function 'double_it', contract 0.2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_conformance&gt; function 'double_it', contract 0.3</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   passes all 4 rules</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   ok    is_function</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   ok    runs</span>

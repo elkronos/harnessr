@@ -55,6 +55,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
@@ -88,14 +94,17 @@
 
     
     
-<p>harnessr has two layers. The core, the <code>hr_</code> functions,
-sends requests to a model, holds them to limits and keeps the record of
-each one. The document layer, the <code>gr_</code> functions, reads
-files, cuts them into chunks and asks questions of them through the
-core. Each paragraph below names one guide and the functions it shows.
-Every guide runs offline with no API key, and once the package is
-installed each one is also in R as <code>vignette("name")</code>. This
-page describes the version below:</p>
+<p>harnessr has a core and two layers on it. The core, the
+<code>hr_</code> functions, sends requests to a model, holds them to
+limits and keeps the record of each one. The document layer, the
+<code>gr_</code> functions, reads files, cuts them into chunks and asks
+questions of them through the core. The coding-agent layer, the
+<code>ag_</code> functions, runs a model on a task in a copy of a
+repository, also through the core. Each paragraph below names one guide
+and the functions it shows. Every guide runs offline with no API key,
+and once the package is installed each one is also in R as
+<code>vignette("name")</code>. This page describes the version
+below:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/packageDescription.html" class="external-link">packageVersion</a></span><span class="op">(</span><span class="st">"harnessr"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] '0.7.0.9000'</span></span></code></pre></div>
@@ -217,7 +226,9 @@ list of the limits those reports share.</p>
 table (<code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code>), with its default and where the
 default came from, and the extractors, cleaners, segmenters, readers,
 embedders and recipes. A setting with a walkthrough links to the guide
-section that tests it.</p>
+section that tests it. “Where defaults come from” says which defaults
+are provisional, and the coding agent’s run settings
+(<code><a href="../reference/hr_config.html">hr_config()</a></code>) are listed with their values.</p>
 </div>
 <div class="section level2">
 <h2 id="documents">Documents<a class="anchor" aria-label="anchor" href="#documents"></a>
@@ -257,6 +268,49 @@ calls and cost (<code><a href="../reference/hr_cost.html">hr_cost()</a></code>),
 kind with <code><a href="../reference/hr_register.html">hr_register()</a></code>, and checking it against the
 contract (<code><a href="../reference/gr_check_reader.html">gr_check_reader()</a></code>,
 <code><a href="../reference/hr_check_module.html">hr_check_module()</a></code>).</p>
+</div>
+<div class="section level2">
+<h2 id="coding-agent">Coding agent<a class="anchor" aria-label="anchor" href="#coding-agent"></a>
+</h2>
+<p><strong>Coding agent: runs from task to patch</strong>,
+<code><a href="../articles/agent.html">vignette("agent")</a></code>. A coding task (<code><a href="../reference/ag_task.html">ag_task()</a></code>)
+run to a terminal state (<code><a href="../reference/ag_run.html">ag_run()</a></code>): the sandbox
+(<code><a href="../reference/ag_sandbox.html">ag_sandbox()</a></code>), the tools, the policy on every call
+(<code><a href="../reference/ag_policy.html">ag_policy()</a></code>), the test gate and repair rounds, the caps,
+stopping a run with a STOP file, resuming it (<code><a href="../reference/ag_resume.html">ag_resume()</a></code>),
+replaying it (<code><a href="../reference/ag_replay.html">ag_replay()</a></code>), the report
+(<code><a href="../reference/ag_report.html">ag_report()</a></code>), diagnosing finished runs
+(<code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code>), and the container a real-model run needs
+(<code><a href="../reference/ag_sandbox_image.html">ag_sandbox_image()</a></code>).</p>
+<p><strong>Run configuration: profiles, caps and who sets what</strong>,
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code>. The settings a coding-agent run
+reads (<code><a href="../reference/hr_config.html">hr_config()</a></code>), with their defaults; the three
+profiles (<code><a href="../reference/hr_config_profile.html">hr_config_profile()</a></code>); the hash that names a
+configuration (<code><a href="../reference/hr_config_hash.html">hr_config_hash()</a></code>) and the difference between
+two (<code><a href="../reference/hr_config_diff.html">hr_config_diff()</a></code>); the caps a run holds to
+(<code><a href="../reference/hr_config_governor.html">hr_config_governor()</a></code>) and how a person switches one off on
+purpose; settings that may only be made stricter; and settings a model
+may set.</p>
+<p><strong>Coding agent safety: policy, sandboxes and caps</strong>,
+<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>. The policy rules
+(<code><a href="../reference/ag_policy.html">ag_policy()</a></code>, <code><a href="../reference/ag_policy_check.html">ag_policy_check()</a></code>), the check of
+protected paths after every call, what the copy, container and macOS
+sandboxes each isolate, the credentials hidden from commands, auditing
+runs with canaries (<code><a href="../reference/ag_audit.html">ag_audit()</a></code>), and running the agent from
+a script (<code><a href="../reference/ag_run_file.html">ag_run_file()</a></code>).</p>
+<p><strong>Experiments, calibration and proposals</strong>,
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code>. Comparing settings over tasks and
+seeds (<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code>,
+<code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code>), task sets and tasks mined from a
+package’s history (<code><a href="../reference/ag_task_set.html">ag_task_set_read()</a></code>,
+<code><a href="../reference/ag_mine_tasks.html">ag_mine_tasks()</a></code>), calibration
+(<code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code>), and the path from runs to a change:
+findings (<code><a href="../reference/hr_findings.html">hr_findings()</a></code>), a proposal registered before
+scoring (<code><a href="../reference/hr_propose.html">hr_propose()</a></code>), a held-out gate
+(<code><a href="../reference/hr_gate.html">hr_gate()</a></code>), sign-off (<code><a href="../reference/hr_signoff.html">hr_signoff()</a></code>), a
+drafted patch (<code><a href="../reference/hr_draft_patch.html">hr_draft_patch()</a></code>), monitoring
+(<code><a href="../reference/hr_monitor.html">hr_monitor()</a></code>) and planning a study
+(<code><a href="../reference/hr_design_study.html">hr_design_study()</a></code>).</p>
 </div>
 <div class="section level2">
 <h2 id="upgrade">Upgrade<a class="anchor" aria-label="anchor" href="#upgrade"></a>

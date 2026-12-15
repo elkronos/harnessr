@@ -1,9 +1,11 @@
 # All articles
 
-harnessr has two layers. The core, the `hr_` functions, sends requests
-to a model, holds them to limits and keeps the record of each one. The
-document layer, the `gr_` functions, reads files, cuts them into chunks
-and asks questions of them through the core. Each paragraph below names
+harnessr has a core and two layers on it. The core, the `hr_` functions,
+sends requests to a model, holds them to limits and keeps the record of
+each one. The document layer, the `gr_` functions, reads files, cuts
+them into chunks and asks questions of them through the core. The
+coding-agent layer, the `ag_` functions, runs a model on a task in a
+copy of a repository, also through the core. Each paragraph below names
 one guide and the functions it shows. Every guide runs offline with no
 API key, and once the package is installed each one is also in R as
 `vignette("name")`. This page describes the version below:
@@ -199,7 +201,11 @@ Every setting of every stage in one table
 ([`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)),
 with its default and where the default came from, and the extractors,
 cleaners, segmenters, readers, embedders and recipes. A setting with a
-walkthrough links to the guide section that tests it.
+walkthrough links to the guide section that tests it. “Where defaults
+come from” says which defaults are provisional, and the coding agent’s
+run settings
+([`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md))
+are listed with their values.
 
 ## Documents
 
@@ -265,6 +271,82 @@ registering a module of any kind with
 and checking it against the contract
 ([`gr_check_reader()`](https://elkronos.github.io/harnessr/reference/gr_check_reader.md),
 [`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)).
+
+## Coding agent
+
+**Coding agent: runs from task to patch**,
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
+A coding task
+([`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md))
+run to a terminal state
+([`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)):
+the sandbox
+([`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)),
+the tools, the policy on every call
+([`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md)),
+the test gate and repair rounds, the caps, stopping a run with a STOP
+file, resuming it
+([`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)),
+replaying it
+([`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md)),
+the report
+([`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)),
+diagnosing finished runs
+([`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)),
+and the container a real-model run needs
+([`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md)).
+
+**Run configuration: profiles, caps and who sets what**,
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md).
+The settings a coding-agent run reads
+([`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)),
+with their defaults; the three profiles
+([`hr_config_profile()`](https://elkronos.github.io/harnessr/reference/hr_config_profile.md));
+the hash that names a configuration
+([`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md))
+and the difference between two
+([`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md));
+the caps a run holds to
+([`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md))
+and how a person switches one off on purpose; settings that may only be
+made stricter; and settings a model may set.
+
+**Coding agent safety: policy, sandboxes and caps**,
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md).
+The policy rules
+([`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
+[`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md)),
+the check of protected paths after every call, what the copy, container
+and macOS sandboxes each isolate, the credentials hidden from commands,
+auditing runs with canaries
+([`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md)),
+and running the agent from a script
+([`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md)).
+
+**Experiments, calibration and proposals**,
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md).
+Comparing settings over tasks and seeds
+([`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+[`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)),
+task sets and tasks mined from a package’s history
+([`ag_task_set_read()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
+[`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md)),
+calibration
+([`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)),
+and the path from runs to a change: findings
+([`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)),
+a proposal registered before scoring
+([`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)),
+a held-out gate
+([`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)),
+sign-off
+([`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)),
+a drafted patch
+([`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md)),
+monitoring
+([`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md))
+and planning a study
+([`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)).
 
 ## Upgrade
 

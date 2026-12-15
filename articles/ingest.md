@@ -2,9 +2,10 @@
 
 Before a model can read a document, harnessr has to get the text out of
 the file. This step is *ingestion*. Text that ingestion loses, or that a
-cleaner removes, is gone: no later step restores it. Below are the
-formats harnessr reads, what it keeps and removes, and how to check a
-folder before you spend anything on it.
+cleaner removes, is gone: no later step restores it. Check what
+ingestion kept, and check a whole folder with
+[`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md),
+before you spend anything on it.
 
 Ingestion makes no model calls, so it rests on only two pieces of the
 core. The token counts in `doc$stats` and in
@@ -99,7 +100,7 @@ gr_extractors()[, c("name", "extensions", "available")]
 
 | extractor | what it keeps | needs |
 |----|----|----|
-| `txt` | paragraphs, split at blank lines | nothing |
+| `txt` | paragraphs, split at blank lines; `.csv`, `.tsv` and `.log` files are read the same way, as plain text | nothing |
 | `md` | paragraphs, plus headings as sections and code blocks and tables marked as such | nothing |
 | `html` | the text of the page in reading order, with `<h1>` to `<h6>` as sections and each table row as one block, its cells joined by a vertical bar; scripts, styles, navigation bars and footers are dropped | `xml2` |
 | `docx` | paragraphs, with headings as sections in any interface language; each table row as one block, its cells joined by a vertical bar; footnotes and endnotes after the paragraph that cites them; images inside the file are read by OCR when `tesseract` is installed | `xml2` |
@@ -107,7 +108,7 @@ gr_extractors()[, c("name", "extensions", "available")]
 | `image` | the text in a picture, by OCR | `tesseract` |
 
 harnessr does not read a file whose extension no extractor claims, such
-as an old `.doc` or a spreadsheet.
+as an old `.doc` or an `.xlsx` spreadsheet.
 [`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md),
 below, finds those files before a run, not during one.
 
@@ -401,6 +402,50 @@ as.character(cleaned)
 
 The second line shows why `remove_numbers` is off by default.
 
+## Text a reader would not see
+
+A file can hold text that a person reading it never sees but a model
+does: zero-width and bidirectional control characters, Unicode tag
+characters that spell words out of sight, HTML elements marked hidden,
+Word runs marked hidden, and PDF words too small to read or placed off
+the page. Such text can carry instructions meant for the model.
+`hidden_text` in
+[`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)
+looks for it:
+
+- `"off"`, the default, does not look;
+- `"flag"` keeps the text, warns with class `gr_hidden_text`, and
+  records each finding in `doc$stats$hidden_text` and in the trace’s
+  ingest step;
+- `"drop"` records it the same way and also removes it from the text.
+
+``` r
+
+spec <- gr_ingest_spec(hidden_text = "flag")
+flagged <- gr_ingest("Revenue rose to 45.2 million dollars.\u200b\n\nHeadcount grew to 1,204.",
+                     spec)
+#> Warning: '<inline text>' holds text a reader would not see: 1 zero_width. It
+#> was kept (hidden_text = "flag"). See `stats$hidden_text` of the document.
+flagged$stats$hidden_text
+#>         kind page chars                                           text removed
+#> 1 zero_width   NA     1 near: Revenue rose to 45.2 million dollars.<?>   FALSE
+```
+
+The `"standard"` preset’s `control_chars` cleaner removes zero-width
+characters later in any case, so here the finding is the only trace of
+the character. Hiding that only rendering shows, such as white text on a
+white page or text behind an image, is not found.
+[`?gr_ingest_spec`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)
+lists what each format is checked for. The setting reports what it finds
+and makes no claim that a document is safe.
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)
+covers planted instructions in what a coding agent reads.
+
+The setting is new in this release, and its default is provisional: a
+measurement study now under way will inform it, and any change will be
+announced in NEWS. See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
+
 ## When too little text is left
 
 harnessr refuses a document with almost no text after cleaning (a scan
@@ -463,7 +508,7 @@ invisible(file.create(file.path(inbox, "empty.txt")))
 
 inv <- gr_inventory(inbox)
 inv
-#> <gr_inventory> /tmp/Rtmp0S7OK4/inbox
+#> <gr_inventory> /tmp/RtmpNNUBqC/inbox
 #>   4 file(s), 1.9 KB; 2 readable
 #>   2 ready, 1 no_extractor, 1 empty
 #>   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12
@@ -544,6 +589,11 @@ point to changing it, where its default came from and how to test it.
 
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
 lists every ingest setting with its default.
+
+These defaults are provisional: a measurement study now under way will
+inform them, and any change will be announced in NEWS. See “Where
+defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 The tests use
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md),

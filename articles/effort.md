@@ -60,13 +60,20 @@ gives one model’s flag:
 
 m <- hr_models()
 m$id[m$reasoning %in% TRUE]
-#>  [1] "gpt-5"         "gpt-5-mini"    "gpt-5-nano"    "gpt-5.4"      
-#>  [5] "gpt-5.4-mini"  "gpt-5.5"       "gpt-5.6-luna"  "gpt-5.6-sol"  
-#>  [9] "gpt-5.6-terra" "reasoner"
+#>  [1] "claude-fable-5"    "claude-fable-5-1"  "claude-fable-5-2" 
+#>  [4] "claude-haiku-5-5"  "claude-opus-4-6"   "claude-opus-4-7"  
+#>  [7] "claude-opus-4-8"   "claude-opus-5"     "claude-opus-5-5"  
+#> [10] "claude-sonnet-4-6" "claude-sonnet-5"   "claude-sonnet-5-5"
+#> [13] "gpt-5"             "gpt-5-mini"        "gpt-5-nano"       
+#> [16] "gpt-5.4"           "gpt-5.4-mini"      "gpt-5.5"          
+#> [19] "gpt-5.6-luna"      "gpt-5.6-sol"       "gpt-5.6-terra"    
+#> [22] "reasoner"
 hr_model_info("gpt-5.6-luna")$reasoning
 #> [1] TRUE
 hr_model_info("gpt-4o")$reasoning
 #> [1] FALSE
+hr_model_info("claude-opus-5-5")$reasoning
+#> [1] TRUE
 ```
 
 A model you register is a reasoning model when you say so with
@@ -97,9 +104,12 @@ trace records the effort each request carried (see [Effort in the
 trace](#trace)).
 
 A model the registry does not list is guessed. An id that matches a
-family pattern takes the family’s flag, so a new `gpt-5` model counts as
-reasoning, and any other id gets the default entry, with
-`reasoning = FALSE`, and is sent no effort until you register it:
+family pattern takes the family’s flag, so a new `gpt-5` or Claude model
+counts as reasoning, and any other id gets the default entry, with
+`reasoning = FALSE`, and is sent no effort until you register it. Since
+that entry is a guess, the first call per model that asks it for an
+effort warns with class `hr_effort_unsent` and names the registration
+that fixes it:
 
 ``` r
 
@@ -111,10 +121,15 @@ suppressWarnings(c(new_gpt5 = hr_model_info("gpt-5.9-preview")$reasoning,
 
 ### The levels
 
-harnessr knows six levels: `"none"`, `"minimal"`, `"low"`, `"medium"`,
-`"high"` and `"xhigh"`. The provider decides which of them a model
-accepts. `"none"` is a level the request carries, asking for no
-reasoning; leaving `effort` unset sends no level at all.
+harnessr knows seven levels: `"none"`, `"minimal"`, `"low"`, `"medium"`,
+`"high"`, `"xhigh"` and `"max"`. The provider decides which of them a
+model accepts. Where the registry lists a model’s levels, as it does for
+the Claude models, a level outside the list is refused with class
+`gr_bad_setting` before the request is sent (“Efforts and thinking per
+model” in
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)).
+`"none"` is a level the request carries, asking for no reasoning;
+leaving `effort` unset sends no level at all.
 
 A level harnessr does not know is sent as given, since providers add
 levels, with a warning of class `gr_effort_unknown`. If the level is
@@ -129,7 +144,7 @@ res <- withCallingHandlers(
     message(conditionMessage(w))
     invokeRestart("muffleWarning")
   })
-#> Reasoning effort 'hihg' is not one of none, minimal, low, medium, high, xhigh, but 'high' is. It is sent as given, since a provider can add levels, and a provider that does not know it will refuse every request it is sent with.
+#> Reasoning effort 'hihg' is not one of none, minimal, low, medium, high, xhigh, max, but 'high' is. It is sent as given, since a provider can add levels, and a provider that does not know it will refuse every request it is sent with.
 res$text
 #> [1] "effort: hihg"
 ```
@@ -155,9 +170,11 @@ so name it in full.
 An
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
 puts the effort in the field its API reads:
-`reasoning = list(effort = ...)` on the Responses API, and
-`reasoning_effort` on Chat Completions. A mock or backend handler finds
-it in `params$effort`, as above.
+`reasoning = list(effort = ...)` on the Responses API,
+`reasoning_effort` on Chat Completions, and
+`output_config = list(effort = ...)` on Anthropic’s Messages API
+(`api = "messages"`). A mock or backend handler finds it in
+`params$effort`, as above.
 
 A client can carry a default effort of its own in `extra_body`, which
 goes on every request it sends. The `effort` of a call is more specific,
@@ -209,6 +226,22 @@ the effort is a setting of each call. To keep one effort across your
 code, hold it in one place and pass it to each call, for example as an
 arm’s setting that each call reads (see [Testing whether more effort
 pays](#check)), or as a client’s `extra_body`.
+
+The coding agent takes its effort from its run configuration instead.
+`model.effort` in
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+sets the effort of the agent’s requests: `"provider_default"`, the
+default, sends none, and `"low"`, `"medium"`, `"high"`, `"xhigh"` or
+`"max"` sends that level to a reasoning model. `model.thinking`
+(`"auto"`, `"on"` or `"off"`) asks for thinking on the Messages API
+alone; `"auto"` sends nothing, and on another API a run warns once with
+class `ag_thinking_dropped`. `"off"` sends what the model’s registry
+entry says turns thinking off, and a run on a model that cannot turn it
+off stops before its first request.
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
+covers both, and a conversation’s summariser has its own
+`summary_effort` (see
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)).
 
 Calls in a run differ. A run that reads forty chunks and then writes one
 answer makes forty small requests and one that judges. Name each call
@@ -802,6 +835,13 @@ before you change a default.
 
 Two settings belong to effort: the option `reasoning_floor`, and
 `effort_mode`, a setting of a document read.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+lists both as untested.
+
+> These defaults are provisional: a measurement study now under way will
+> inform them, and any change will be announced in NEWS. See “Where
+> defaults come from” in
+> [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 ### The output cap floor: `reasoning_floor`
 
@@ -1019,3 +1059,5 @@ calls, high for the few that judge.
   benchmarks, references and the non-inferiority test
   [`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md)
   uses.
+- [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md):
+  the effort and thinking settings of a coding agent’s run.

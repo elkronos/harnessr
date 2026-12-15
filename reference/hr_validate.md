@@ -8,7 +8,7 @@ schema order.
 ## Usage
 
 ``` r
-hr_validate(schema, values = list())
+hr_validate(schema, values = list(), loosen = TRUE)
 ```
 
 ## Arguments
@@ -22,6 +22,13 @@ hr_validate(schema, values = list())
 
   A named list of settings. A name the schema does not have is an error
   of class `hr_unknown_param`.
+
+- loosen:
+
+  Whether a value may be on the loose side of the default for a
+  parameter declared with `tighten_only`. With `FALSE`, such a value is
+  an error of class `hr_loosened`, as in automated runs, where safety
+  settings may only be tightened.
 
 ## Value
 

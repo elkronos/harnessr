@@ -67,6 +67,13 @@ fields:
   [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md)
   does with a vector of statuses.
 
+- `tool_calls`:
+
+  Tools the reply asks to have run: a list of calls, each a list with
+  `id`, `name` and `arguments` (JSON text or a list), as
+  [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+  returns them. With it, `reply` may be `""`.
+
 - `usage`:
 
   A list with any of `input`, `output` and `cached_input`, the token

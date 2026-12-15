@@ -55,6 +55,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
@@ -106,8 +112,8 @@ and its output is descriptive only.</p>
 arms and the rule that scores them, run a benchmark under one spending
 limit, read the report, and size the comparison before you run it. Later
 sections cover checks that run a program, baselines without a model,
-drift, the signals the package records about its own work, and the
-statistics underneath.</p>
+drift, experiments over tasks and seeds, the signals the package records
+about its own work, and the statistics underneath.</p>
 <p>Three other guides carry on from here.
 <code><a href="../articles/judges.html">vignette("judges")</a></code> covers scoring with a model judge and
 the human review behind it: rubrics, validation records, human scores,
@@ -125,7 +131,7 @@ agreement between extraction tables belong to a review, so
 for the model, and <code>embedder = "lexical"</code> keeps retrieval
 free and deterministic. The setup gives two mock model ids prices, so
 the benchmarks below have a cost to compare: <code>mock-small</code> at
-$0.20 and $0.80 per million input and output tokens, and
+0.20 and 0.80 US dollars per million input and output tokens, and
 <code>mock-large</code> at ten times that.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/elkronos/harnessr" class="external-link">harnessr</a></span><span class="op">)</span></span>
@@ -577,13 +583,11 @@ treats items or runs as independent trials.
 <code>method = "exact"</code> (Clopper-Pearson on the effective number
 of items) and <code>method = "bayes"</code> (a beta-binomial model with
 a cluster random effect) are there on request.</p>
-<p>These defaults come from simulation. In
-<code>dev/sim-coverage.R</code> (2000 replicates) the studentised
-bootstrap covered 95.5% and 95.0% with 386 items in 40 clusters, where
-the BCa bootstrap it replaced covered 93.5%. The cluster-robust t
-interval covered 95.7% and 95.8% with 50 items in 10 clusters. The
-workflow <code>validation.yaml</code> reruns that simulation, and the
-one behind <code><a href="../reference/hr_mdd.html">hr_mdd()</a></code>, every night.</p>
+<p>The package’s coverage simulation, <code>dev/sim-coverage.R</code>,
+chose these intervals and the thresholds between them;
+<code><a href="../reference/hr_report.html">?hr_report</a></code> gives its figures. The workflow
+<code>validation.yaml</code> reruns that simulation, and the one behind
+<code><a href="../reference/hr_mdd.html">hr_mdd()</a></code>, every night.</p>
 <p>Paired differences are taken item by item, so each one compares the
 arms on the same question. Each difference gets a cluster-robust t
 interval at every size, with simultaneous intervals over all pairs
@@ -605,13 +609,13 @@ run;</li>
 runs drawn from an item’s runs are all right, estimated without bias.
 Here an arm right 75% of the time is right on all five runs of an item
 only 25% of the time.</p>
-<p>Cost comes in dollars and tokens per item and per correct item, since
-a cheap arm that is often wrong can cost more per right answer than a
-dearer arm that is seldom wrong. The report flags an arm when more than
-5% of its spend rests on estimated token counts. The mock reports no
-token counts, so both arms are flagged here. The frontier is the set of
-arms no other arm beats on both dollars per item and accuracy, with each
-arm’s share of resamples on it.</p>
+<p>Cost comes in US dollars and tokens per item and per correct item,
+since a cheap arm that is often wrong can cost more per right answer
+than a dearer arm that is seldom wrong. The report flags an arm when
+more than 5% of its spend rests on estimated token counts. The mock
+reports no token counts, so both arms are flagged here. The frontier is
+the set of arms no other arm beats on both dollars per item and
+accuracy, with each arm’s share of resamples on it.</p>
 <p>The report counts failures by kind, and each one counts as wrong.
 Beside them, the report gives accuracy recomputed without parse failures
 and refusals. The variance line splits the spread into within-item (run
@@ -649,8 +653,10 @@ items.</p>
 strata, a sample of ten and reading only held-out rows were set when the
 metric was added and have not been compared. <code>strata = NULL</code>
 reads difficulty from the same runs, and <code>seed</code> only makes
-the hand-check sample repeatable. All five are
-<code>untested</code>.</p>
+the hand-check sample repeatable. All five are <code>untested</code>.
+These defaults are provisional: a measurement study now under way will
+inform them, and any change will be announced in NEWS. See “Where
+defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
 <p><strong>How to test it.</strong> Here three arms share a blind spot
 on the first three items and each also fails items of its own, built
 with <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code>:</p>
@@ -822,10 +828,9 @@ the items needed for a margin:</p>
 <span><span class="co">#&gt; &lt;hr_n_needed&gt; 8.0 points at 80% power, one-sided alpha 0.002778 (0.025 / 9 contrasts, Holm worst case)</span></span>
 <span><span class="co">#&gt;   n_eff 419 effective items; DE 2, so 840 items in 140 clusters of 6</span></span></code></pre></div>
 <p>Both use t quantiles on C - 1 degrees of freedom, the ones the report
-tests with. In the power simulation <code>dev/sim-power.R</code> the
-formula’s MDD came within 0.25 points of the simulated one. With normal
-quantiles it fell up to 0.41 points below it at 80 clusters, so both
-functions use t quantiles.</p>
+tests with. Normal quantiles would understate the MDD when clusters are
+few; the power simulation <code>dev/sim-power.R</code> checks the
+formula, and <code><a href="../reference/hr_mdd.html">?hr_mdd</a></code> gives its figures.</p>
 <p><code><a href="../reference/hr_contrast.html">hr_contrast()</a></code> states a contrast: the new arm, the
 reference arm, the margin and whether the new arm must also be cheaper.
 <code><a href="../reference/hr_contrast.html">hr_register_contrasts()</a></code> fixes the contrasts against the
@@ -848,10 +853,10 @@ begun to score, with class
 <span><span class="va">design</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mdd.html">hr_mdd</a></span><span class="op">(</span><span class="va">n</span>, n_clusters <span class="op">=</span> <span class="fl">50</span>, icc <span class="op">=</span> <span class="fl">0.1</span>, p_disc <span class="op">=</span> <span class="fl">0.15</span><span class="op">)</span></span>
 <span><span class="va">reg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_contrast.html">hr_register_contrasts</a></span><span class="op">(</span><span class="va">plan</span>, <span class="fu"><a href="../reference/hr_contrast.html">hr_contrast</a></span><span class="op">(</span><span class="st">"small"</span>, <span class="st">"large"</span>, margin <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span>, <span class="va">design</span><span class="op">)</span></span>
 <span><span class="va">reg</span></span>
-<span><span class="co">#&gt; &lt;hr_contrast_registration&gt; 1 contrast(s), 1 confirmatory; registered 2026-12-02T16:43:51.142Z</span></span>
+<span><span class="co">#&gt; &lt;hr_contrast_registration&gt; 1 contrast(s), 1 confirmatory; registered 2026-12-15T13:47:28.218Z</span></span>
 <span><span class="co">#&gt;  contrast       label        margin mdd cost_test</span></span>
 <span><span class="co">#&gt;  small vs large confirmatory 10.0   7.8 yes      </span></span>
-<span><span class="co">#&gt;   Margins and MDD in points; reference d453122a93af; hash f90bb41dd8f2</span></span></code></pre></div>
+<span><span class="co">#&gt;   Margins and MDD in points; reference d453122a93af; hash 156dbde6779f</span></span></code></pre></div>
 <p>Here the stand-in model finds each item easier or harder by document
 and by item, and <code>mock-small</code> is a little worse on every one.
 The governor allows the 3000 calls the benchmark needs:</p>
@@ -904,7 +909,18 @@ about an output. <code><a href="../reference/hr_step_command.html">hr_step_comma
 one program you name, such as <code>Rscript</code> on a test file, and
 reads its result as <code>"passed"</code> or <code>"failed"</code>. Put
 it in a chain (see <code><a href="../articles/compose.html">vignette("compose")</a></code>) after the step that
-writes what it checks.</p>
+writes what it checks. The built-in <code>"tests"</code> verifier runs
+the same step under <code>parse = "testthat"</code> and returns a
+verdict through <code><a href="../reference/hr_verify.html">hr_verify()</a></code>, where a run that reports no
+expectations is an <code>"error"</code>, never a pass.
+<code><a href="../reference/hr_verify.html">?hr_verify</a></code> covers the verifiers, and “Registering any kind
+with hr_register()” in <code><a href="../articles/extending.html">vignette("extending")</a></code> registers your
+own.</p>
+<p>The settings of a command step in the sections below are
+<code>untested</code>. These defaults are provisional: a measurement
+study now under way will inform them, and any change will be announced
+in NEWS. See “Where defaults come from” in
+<code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
 <p>The step runs the program with your own privileges, through
 <code><a href="https://rdrr.io/r/base/system2.html" class="external-link">system2()</a></code>. Each element of <code>argv</code> is one
 argument, never split on spaces. There is no default command, and the
@@ -1024,9 +1040,9 @@ Without <code>stop_on_failure = TRUE</code> the exit code is 0, so
 <span>                   <span class="va">one</span>, runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="cn">NULL</span>, scorer <span class="op">=</span> <span class="va">status_is</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">pb</span><span class="op">$</span><span class="va">arm</span>, <span class="va">pb</span><span class="op">$</span><span class="va">outcome</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                             </span></span>
-<span><span class="co">#&gt;                              error passed</span></span>
-<span><span class="co">#&gt;   tests:check.parse=exit         0      5</span></span>
-<span><span class="co">#&gt;   tests:check.parse=testthat     5      0</span></span></code></pre></div>
+<span><span class="co">#&gt;                              failed passed</span></span>
+<span><span class="co">#&gt;   tests:check.parse=exit          0      5</span></span>
+<span><span class="co">#&gt;   tests:check.parse=testthat      5      0</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="set-command-expect-pass">The exact count a run must pass<a class="anchor" aria-label="anchor" href="#set-command-expect-pass"></a>
@@ -1066,8 +1082,8 @@ wrong one fails, though the tests are the same:</p>
 <span>  <span class="fu"><a href="../reference/hr_step_command.html">hr_step_command</a></span><span class="op">(</span><span class="st">"check"</span>, <span class="va">two</span>, parse <span class="op">=</span> <span class="st">"testthat"</span>, expect_pass <span class="op">=</span> <span class="va">n</span><span class="op">)</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>right <span class="op">=</span> <span class="fu">counted</span><span class="op">(</span><span class="fl">2</span><span class="op">)</span><span class="op">$</span><span class="va">check</span><span class="op">$</span><span class="va">status</span>, wrong <span class="op">=</span> <span class="fu">counted</span><span class="op">(</span><span class="fl">3</span><span class="op">)</span><span class="op">$</span><span class="va">check</span><span class="op">$</span><span class="va">status</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   right   wrong </span></span>
-<span><span class="co">#&gt; "error" "error"</span></span>
+<span><span class="co">#&gt;    right    wrong </span></span>
+<span><span class="co">#&gt; "passed" "failed"</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">tf2</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
@@ -1186,8 +1202,8 @@ the tests, so a held check reads the same:</p>
 <div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fake</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">wrong</span>, <span class="st">"cat('[ FAIL 0 | WARN 0 | SKIP 0 | PASS 9 ]\\n')"</span>, <span class="st">"quit(status = 0)"</span><span class="op">)</span></span>
 <span><span class="fu">statuses</span><span class="op">(</span><span class="va">wrong</span>, <span class="st">"testthat"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; visible    held </span></span>
-<span><span class="co">#&gt; "error" "error"</span></span>
+<span><span class="co">#&gt;  visible     held </span></span>
+<span><span class="co">#&gt; "failed" "failed"</span></span>
 <span><span class="fu">statuses</span><span class="op">(</span><span class="va">fake</span>, <span class="st">"testthat"</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  visible     held </span></span>
 <span><span class="co">#&gt; "passed" "passed"</span></span></code></pre></div>
@@ -1210,7 +1226,7 @@ draft:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>fake_9 <span class="op">=</span> <span class="fu">one_pass</span><span class="op">(</span><span class="va">fake</span><span class="op">)</span>, fake_1 <span class="op">=</span> <span class="fu">one_pass</span><span class="op">(</span><span class="va">fake_1</span><span class="op">)</span>,</span>
 <span>  right <span class="op">=</span> <span class="fu">one_pass</span><span class="op">(</span><span class="st">"clamp &lt;- function(x, lo, hi) max(lo, min(x, hi))"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   fake_9   fake_1    right </span></span>
-<span><span class="co">#&gt; "failed" "passed"  "error"</span></span>
+<span><span class="co">#&gt; "failed" "passed" "passed"</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">forge</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p>An exact count stops only a forger who does not know it. The count
 can be guessed, since small test files hold few expectations, or read
@@ -1338,7 +1354,7 @@ wrong:</p>
 <span><span class="va">drift</span></span>
 <span><span class="co">#&gt; &lt;hr_drift_check&gt; arm 'capital': 5 frozen run(s) vs 5 live, 6 item(s) in 3 cluster(s); alpha 0.05</span></span>
 <span><span class="co">#&gt; (a) Accuracy: frozen 1.000, live 0.667, change -0.333 [-0.500, -0.167], p 0.0122; changed: yes</span></span>
-<span><span class="co">#&gt;     Clustered McNemar (Obuchowski): X^2 4.000, p 0.0455; agrees: yes</span></span>
+<span><span class="co">#&gt;     Clustered McNemar: X^2 4.000, p 0.0455; agrees: yes</span></span>
 <span><span class="co">#&gt; (b) Flips: between frozen runs 0.000, between live runs 0.000, frozen vs live 0.333, excess 0.333 (one-sided lower 0.000), p 0.333; in excess: no</span></span>
 <span><span class="co">#&gt;     Frozen pairs flip 0.000 to 0.000; frozen-live pairs 0.333 to 0.333</span></span>
 <span><span class="co">#&gt; Drift: yes; alert at 0.100: crossed</span></span>
@@ -1364,6 +1380,37 @@ gives the same check as the one in your session.</p>
 changed arm, another reference or scorer, and a live rerun answered from
 a cache or a recording. That last one would return the frozen reply
 again instead of the model’s answer today.</p>
+</div>
+<div class="section level2">
+<h2 id="experiments-over-tasks-and-seeds">Experiments over tasks and seeds<a class="anchor" aria-label="anchor" href="#experiments-over-tasks-and-seeds"></a>
+</h2>
+<p>A benchmark runs arms on items inside one R session.
+<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> runs arms on tasks once per seed through a
+runner function you give, such as a coding-agent run, and writes each
+finished run as one line of <code>results.jsonl</code> in a folder.
+Called again with the same folder, it skips the runs already written, so
+an interrupted experiment resumes. Runs go seed by seed and task by
+task, every arm in turn, so a budget (<code>max_usd</code>) that runs
+out stops every arm at the same place.</p>
+<p><code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code> compares each arm with a
+reference arm through <code><a href="../reference/hr_report.html">hr_report()</a></code>, on the task and seed
+pairs every arm finished. It labels each comparison “detected: better”,
+“detected: worse”, “equivalent within margin”, “not detected” or
+“descriptive only”, and claims equivalence only when <code>margin</code>
+(0.10 by default) is at least the design’s MDD from
+<code><a href="../reference/hr_mdd.html">hr_mdd()</a></code>. A rerun arm, the reference run a second time,
+shows how often a result flips by chance. These defaults are
+provisional: a measurement study now under way will inform them, and any
+change will be announced in NEWS. See “Where defaults come from” in
+<code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
+<p>An experiment’s runs also feed the path a proposed change takes:
+<code><a href="../reference/hr_findings.html">hr_findings()</a></code> says what the runs show,
+<code><a href="../reference/hr_propose.html">hr_propose()</a></code> registers a change before it is tested, and
+<code><a href="../reference/hr_gate.html">hr_gate()</a></code> decides it on held-out tasks within a fixed
+budget. <code><a href="../reference/hr_design_study.html">hr_design_study()</a></code> sizes such a study with
+<code><a href="../reference/hr_mdd.html">hr_n_needed()</a></code>. <code><a href="../articles/experiments.html">vignette("experiments")</a></code> covers
+all of these, and <code><a href="../articles/agent.html">vignette("agent")</a></code> the runner for
+coding-agent runs.</p>
 </div>
 <div class="section level2">
 <h2 id="signals-calibration-and-gate-thresholds">Signals, calibration and gate thresholds<a class="anchor" aria-label="anchor" href="#signals-calibration-and-gate-thresholds"></a>
@@ -1513,9 +1560,9 @@ from a sample drawn with known inclusion probabilities, optionally by
 stratum. Screening recall on a stacked reference is weighted with it.
 <code><a href="../reference/hr_ppi.html">hr_ppi()</a></code> is the prediction-powered estimate behind
 <code><a href="../reference/hr_judge_ppi.html">hr_judge_ppi()</a></code>. <code><a href="../reference/hr_alt_test.html">hr_alt_test()</a></code> runs the
-alternative annotator test of Calderon, Reichart and Dror (2025), which
-tests whether a model’s labels can stand in for those of three or more
-people, with the margin set by the people’s declared expertise
+alternative annotator test (<code><a href="../reference/hr_alt_test.html">?hr_alt_test</a></code> gives its source),
+which tests whether a model’s labels can stand in for those of three or
+more people, with the margin set by the people’s declared expertise
 (<code>expertise</code> has no default):</p>
 <div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span></span>
@@ -1557,6 +1604,9 @@ a benchmark relies on.</li>
 <li>
 <code><a href="../articles/core.html">vignette("core")</a></code>: the calls an arm makes, and the trace
 that records them.</li>
+<li>
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code>: experiments over tasks and
+seeds, findings, proposals and the gate that decides them.</li>
 <li>
 <code><a href="../articles/effort.html">vignette("effort")</a></code>: <code><a href="../reference/hr_effort_check.html">hr_effort_check()</a></code>,
 which reads a benchmark to test whether effort that starts low answers

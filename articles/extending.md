@@ -2,7 +2,11 @@
 
 Each axis of harnessr is a registry: extractors and cleaners for ingest,
 segmenters, readers, embedders, and models. You can list each registry,
-swap one entry for another, and add your own.
+swap one entry for another, and add your own. The core and the
+coding-agent layer keep registries of the same kind (verifiers, context
+strategies, tools, sandboxes and loops), and the run store keeps one of
+the kinds of object it can hold, so another package can extend those
+too.
 
 harnessr treats your addition as it treats a built-in. Your module gets
 the same token caps, provenance and reporting, and it runs under the
@@ -364,6 +368,8 @@ has more fields than `calls`:
 - `sends` lists input every run must send, as `list(tokens =, model =)`,
   so the pre-flight check refuses a run that cannot finish under the
   spending limit before it starts.
+- `batched = TRUE` declares requests that go out in parallel batches. A
+  batch cannot stop part way, so the check holds it to its worst case.
 
 ``` r
 
@@ -507,7 +513,17 @@ hr_register("reader", "shortest", signature = "one|1|none", cost_calls = "1",
 ```
 
 The kinds are `"extractor"`, `"cleaner"`, `"segmenter"`, `"reader"`,
-`"embedder"`, `"protocol"` and `"step"`. For any other kind,
+`"embedder"`, `"protocol"`, `"step"`, `"verifier"`,
+`"context_strategy"`, `"tool"`, `"sandbox"` and `"loop"`. A verifier
+checks a candidate and returns a verdict
+([`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md));
+a context strategy decides what a request carries once its history grows
+([`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)).
+The last three belong to the coding-agent layer: what a model may call,
+where it runs, and how a run proceeds
+([`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)).
+The sections after this one register a tool, a verifier and a kind of
+stored object. For a kind that is not registered,
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
 raises an error of class `hr_unknown_kind`. It also refuses a module
 that the kind’s own function would refuse:
@@ -526,13 +542,15 @@ stores an entry with its version and contract, and a lookup such as
 finds the entry by name and calls its function:
 
 ![hr_register(kind, name, fn, ..., version) stores an entry in the
-registry under one of seven kinds: extractor, cleaner, segmenter,
-reader, embedder, protocol and step. hr_register() stamps each entry it
-stores with its version and module contract 0.2. A lookup such as
-gr_read() calls registry_get() with the kind and name and calls the
-entry's fn; an unknown name raises gr_unknown_method and an unknown kind
-hr_unknown_kind. Signal calibrations keep their own contract,
-0.1.](../reference/figures/registry.svg)
+registry under one of twelve kinds: extractor, cleaner, segmenter,
+reader, embedder, protocol, step, verifier, context_strategy, tool,
+sandbox and loop. The document layer registers the first six, the core
+the next three and the coding-agent layer the last three. hr_register()
+stamps each entry it stores with its version and module contract 0.3. A
+lookup such as gr_read() calls registry_get() with the kind and name and
+calls the entry's fn; an unknown name raises gr_unknown_method and an
+unknown kind hr_unknown_kind. Signal calibrations keep their own
+contract, 0.1.](../reference/figures/registry.svg)
 
 `hr_modules("reader")` lists the readers with the columns of their kind
 and the call stems each declares:
@@ -542,8 +560,8 @@ and the call stems each declares:
 r <- hr_modules("reader")
 r[r$name %in% c("longest", "shortest"), c("name", "signature", "calls")]
 #>        name  signature           calls
-#> 6   longest one|1|none  longest.answer
-#> 13 shortest one|1|none shortest.answer
+#> 7   longest one|1|none  longest.answer
+#> 14 shortest one|1|none shortest.answer
 ```
 
 Listings such as
@@ -569,8 +587,8 @@ hr_register("reader", "shortest", signature = "one|1|none", cost_calls = "1",
 r <- gr_readers()
 r[r$name %in% c("longest", "shortest"), c("name", "version", "contract")]
 #>        name version contract
-#> 6   longest    <NA>     <NA>
-#> 13 shortest   1.1.0      0.2
+#> 7   longest    <NA>     <NA>
+#> 14 shortest   1.1.0      0.3
 ```
 
 A step from
@@ -587,7 +605,255 @@ requests carry, or `""` when the spec sends none. With it, your
 segmenter receives only the effort for that label from a run’s `effort`
 map, as the built-in `contextual` and `proposition` segmenters do.
 Without `effort_label`, your segmenter gets the whole map and picks its
-own labels from it.
+own labels from it. When a recipe’s read spec names a `model` or a
+`temperature`, the segment spec your function receives carries them as
+`spec$model` and `spec$temperature`, unless `effort_label` returns `""`;
+pass them to
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+so the recipe’s model answers your segmenter’s requests.
+
+## A read-only tool for the coding agent
+
+The coding agent
+([`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md))
+offers its model a catalog of tools. Another layer or package adds a
+tool to that registry through the core, with `hr_register("tool", ...)`,
+and never calls into the agent layer. The document layer adds
+`search_docs` and `read_document` this way.
+
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+makes a tool from a plain R function. Each argument of the function
+becomes an argument of the tool, typed from its default, and `args`
+gives a type or a JSON schema where the default says nothing. An
+argument named `.ctx` is not offered to the model; it receives the
+workspace:
+
+``` r
+
+count_lines <- function(path, .ctx) {
+  sprintf("%s has %d lines.", path, length(readLines(.ctx$path(path))))
+}
+ag_tool("count_lines", count_lines, "Count the lines of a file in the repository.",
+        args = list(path = list(type = "string", description = "A file, relative to the root.")))
+```
+
+Registered directly, a tool is a function of `(args, ctx)` with its
+definition for the model from
+[`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md),
+`mutates = FALSE`, and an `example` call for its conformance check:
+
+``` r
+
+hr_register("tool", "word_count", description = "Count the words of a file.",
+  version = "1.0.0", mutates = FALSE, example = list(path = "R/a.R"),
+  tool = hr_tool("word_count", "Count the words of a file in the repository.",
+                 list(type = "object", properties = list(path = list(type = "string")),
+                      required = list("path"))),
+  fn = function(args, ctx) {
+    words <- scan(ctx$path(args$path), what = "", quiet = TRUE)
+    sprintf("%s has %d words.", args$path, length(words))
+  })
+
+t <- hr_modules("tool")
+t[t$name %in% c("bash", "count_lines", "word_count"), c("name", "mutates", "version", "contract")]
+#>           name mutates      version contract
+#> 1         bash    TRUE         <NA>     <NA>
+#> 2  count_lines   FALSE 0dc826489f2b      0.3
+#> 13  word_count   FALSE        1.0.0      0.3
+```
+
+A tool from outside the agent layer works under these rules:
+
+- `ctx` holds only `root` (the workspace folder), `path(p)` (the full
+  path of `p` inside it, refusing one that leaves it) and `timeout`, in
+  seconds. The tool never sees the client, the policy or the sandbox.
+- The tool returns its text as a character vector, or
+  `list(text = , ok = FALSE)` to report a failure. An error goes back to
+  the model as a failed call with its message, and the run goes on.
+- A run offers the tool only when the configuration’s `tools.extra`
+  names it, and its prompt then names the tool.
+  [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+  refuses to offer one registered with `mutates = TRUE` that way. The
+  tool runs in your R session, outside the sandbox, so after each call
+  the run compares the workspace with what it was. A tool that changed
+  it raises an error of class `ag_tool_wrote`, which stops the run.
+- `run.json` keeps the name, version and description of each tool
+  offered this way, and
+  [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+  refuses, with class `ag_config_mismatch`, to go on with a tool whose
+  version or description changed.
+  [`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+  takes a hash of the function’s code as the version unless you give
+  one.
+
+``` r
+
+cfg <- hr_config("automated", tools.extra = c("count_lines", "word_count"))
+cfg$values[["tools.extra"]]
+#> [1] "count_lines" "word_count"
+```
+
+No extra tool is offered by default. This default is provisional: a
+measurement study now under way will inform it, and any change will be
+announced in NEWS. See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
+covers the run configuration, and
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)
+what the sandbox and the policy guard against.
+
+## A verifier
+
+A verifier checks one candidate and returns a verdict from
+[`hr_verdict()`](https://elkronos.github.io/harnessr/reference/hr_verdict.md):
+`"passed"`, `"failed"`, or `"error"` when it could not tell. It is a
+function of `(candidate, ctx)`. Give it `controls`, a candidate it must
+pass and one it must fail, so its conformance check can catch a verifier
+that passes everything:
+
+``` r
+
+in_range <- function(candidate, ctx) {
+  v <- candidate$value
+  if (!is.numeric(v) || length(v) != 1L || is.na(v)) {
+    return(hr_verdict("error", "no number to check"))
+  }
+  ok <- v >= candidate$lower && v <= candidate$upper
+  hr_verdict(if (ok) "passed" else "failed",
+             sprintf("%s against [%s, %s]", v, candidate$lower, candidate$upper))
+}
+hr_register("verifier", "in_range", fn = in_range, version = "1.0.0",
+  description = "A number lies within its bounds.",
+  controls = list(pass = list(value = 5, lower = 0, upper = 10),
+                  fail = list(value = 50, lower = 0, upper = 10)))
+
+hr_verify("in_range", list(value = 45.2, lower = 40, upper = 50))
+#> <hr_verdict> passed: 45.2 against [40, 50]
+hr_verify("in_range", list(value = "n/a", lower = 40, upper = 50))
+#> <hr_verdict> error: no number to check
+```
+
+[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md)
+never stops its caller for the verifier’s sake: a verifier that raises
+an error, or returns something other than a verdict, gives an `"error"`
+verdict that says so. A verifier takes no settings beyond `controls`,
+`description`, `calls` and `version`; anything else it needs arrives in
+`ctx`. The built-in `"tests"`, `"quote"` and `"entailment"` verifiers
+are described in
+[`?hr_verify`](https://elkronos.github.io/harnessr/reference/hr_verify.md).
+`hr_modules("verifier")` lists them with a `has_controls` column:
+
+``` r
+
+hr_modules("verifier")[, c("name", "has_controls", "version", "contract")]
+#>         name has_controls version contract
+#> 1 entailment         TRUE    <NA>     <NA>
+#> 2   in_range         TRUE   1.0.0      0.3
+#> 3      quote         TRUE    <NA>     <NA>
+#> 4      tests         TRUE    <NA>     <NA>
+```
+
+## Sandboxes and loops
+
+The other two kinds of the agent layer register the same way, but a run
+uses them under tighter conditions.
+
+A sandbox is a function of `(repo, ref, dir, ...)` that prepares a
+workspace and returns an object of class `ag_sandbox`, with the fields
+and functions
+[`?ag_sandbox`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)
+lists. Register it with `isolates = TRUE` only when it stops network use
+and writes outside the workspace:
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+lets a real model run only in a sandbox that isolates. The sandbox’s
+conformance rules (`is_sandbox`, `fresh_from_base`, `refuses_escape`,
+`write_shows_in_diff`, `exec_runs`) do not test network isolation, so
+harnessr takes `isolates` at its word. `ag_sandbox(kind = )` and
+`ag_run(sandbox = )` take the name of a registered sandbox; the
+configuration’s `safety.sandbox` takes only `"auto"`, `"container"` and
+`"copy"`.
+
+A loop is a function of `(state, ctx)` that runs a prepared task to a
+result. A run takes its loop from the configuration’s `loop.kind`, whose
+only value in this release is `"react_min"`. A loop you register is
+listed by `hr_modules("loop")` and has a conformance check
+(`returns_result`, `stops_at_cap`, `records_events`), but no run uses it
+yet.
+
+## A kind of object in the run store
+
+The run store
+([`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md),
+“A run store” in
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md))
+holds traces, benchmarks and the records it knows.
+[`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md)
+adds a kind for objects of another class. Give it the class, a
+`to_record()` function that returns the object’s rows as a data frame,
+an optional `from_record()` that rebuilds the object from them, the side
+of the store (`"runs"` or `"heldout"`) and a name. In a package,
+register the kind in `.onLoad()` and remove it in `.onUnload()`:
+
+``` r
+
+.onLoad <- function(libname, pkgname) {
+  harnessr::hr_register_store_kind("wordtally", to_record = function(x) x$rows,
+    from_record = function(rows) structure(list(rows = rows), class = "wordtally"),
+    side = "runs", name = "word_tally")
+}
+.onUnload <- function(libpath) harnessr::hr_unregister_store_kind("word_tally")
+```
+
+The store then writes, checks and reads the kind as it does its own
+records:
+
+``` r
+
+hr_register_store_kind("wordtally", to_record = function(x) x$rows,
+  from_record = function(rows) structure(list(rows = rows), class = "wordtally"),
+  side = "runs", name = "word_tally")
+
+tally <- structure(list(rows = data.frame(word = c("revenue", "costs"), n = c(3L, 1L))),
+                   class = "wordtally")
+s <- hr_store(file.path(tempdir(), "extending-store"))
+uid <- hr_store_put(s, tally)
+identical(hr_store_get(s, uid), tally)
+#> [1] TRUE
+hr_store_objects(s)$kind
+#> [1] "word_tally"
+
+hr_unregister_store_kind("word_tally")
+unlink(s$path, recursive = TRUE)
+```
+
+A name or class registered twice, or one of the store’s own kinds, is
+refused with an error of class `hr_store_kind_exists`. harnessr keeps a
+registration after the package that made it unloads; without
+[`hr_unregister_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_unregister_store_kind.md),
+the next load of that package is refused. The document layer registers
+two kinds this way: `"corpus_summary"`, the summary rows of a
+[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+result, on the runs side, and `"label_sheet"`, a sheet from
+[`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md),
+on the heldout side.
+
+## A kind of module of your own
+
+[`hr_register_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_kind.md)
+tells the core about a new kind of module. The layer that owns the kind
+keeps its registry and gives the core three functions:
+[`get()`](https://rdrr.io/r/base/get.html), which returns the entries as
+a named list;
+`set(name, fn, ..., description, calls, version, contract)`, which
+checks and files one module; and `check(name, client, path, input)`,
+which runs the kind’s conformance check.
+[`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
+and
+[`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md)
+then work for the kind as for the built-in ones. The agent layer
+registers its three kinds this way, and
+[`?hr_register_kind`](https://elkronos.github.io/harnessr/reference/hr_register_kind.md)
+shows a small kind of your own.
 
 ## Parameter schemas
 
@@ -624,7 +890,7 @@ The `longest` reader above passes all nine reader rules:
 ``` r
 
 gr_check_reader("longest")
-#> <hr_conformance> reader 'longest', contract 0.2
+#> <hr_conformance> reader 'longest', contract 0.3
 #>   passes all 9 rules
 #>   ok    is_function
 #>   ok    runs
@@ -654,7 +920,7 @@ gr_register_reader("loose", signature = "one|2|none", calls = "loose.answer",
   })
 
 gr_check_reader("loose")
-#> <hr_conformance> reader 'loose', contract 0.2
+#> <hr_conformance> reader 'loose', contract 0.3
 #>   fails 3 of 9 rules
 #>   FAIL  chunks_used: chunk id(s) 99 are not in the chunks
 #>   FAIL  calls_declared: label(s) 'other.answer' not under the declared stems loose.answer
@@ -689,7 +955,7 @@ has to split it:
 ``` r
 
 gr_check_segmenter("by_bullet")
-#> <hr_conformance> segmenter 'by_bullet', contract 0.2
+#> <hr_conformance> segmenter 'by_bullet', contract 0.3
 #>   fails 1 of 8 rules
 #>   FAIL  within_cap: 1 chunk(s) over the 150-token cap
 #>   ok    is_function
@@ -713,7 +979,7 @@ gr_register_segmenter("by_bullet", description = "one chunk per bullet or paragr
   })
 
 gr_check_segmenter("by_bullet")
-#> <hr_conformance> segmenter 'by_bullet', contract 0.2
+#> <hr_conformance> segmenter 'by_bullet', contract 0.3
 #>   passes all 8 rules
 #>   ok    is_function
 #>   ok    runs
@@ -758,7 +1024,7 @@ every request is rate limited:
 ``` r
 
 gr_check_reader("longest", client = hr_mock_client(mode = 429))
-#> <hr_conformance> reader 'longest', contract 0.2
+#> <hr_conformance> reader 'longest', contract 0.3
 #>   passes all 9 rules
 #>   ok    is_function
 #>   ok    runs
@@ -776,7 +1042,64 @@ Both checks use the core helper
 which checks a module of any kind against rules you write. “Checking a
 module” in
 [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
-covers it.
+covers it. The checks of the other kinds are internal, and the package’s
+conformance tests run them on every registered module. To check a tool,
+a verifier or another kind of module in your own package’s tests, run
+[`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)
+with rules of your own:
+
+``` r
+
+hr_check_module(in_range, function() {
+  list(pass = in_range(list(value = 5, lower = 0, upper = 10), list()),
+       fail = in_range(list(value = 50, lower = 0, upper = 10), list()))
+}, rules = list(passes_control = function(out) out$pass$status == "passed",
+                fails_control = function(out) out$fail$status == "failed"),
+   kind = "verifier", name = "in_range")
+#> <hr_conformance> verifier 'in_range', contract 0.3
+#>   passes all 4 rules
+#>   ok    is_function
+#>   ok    runs
+#>   ok    passes_control
+#>   ok    fails_control
+```
+
+### Module contract 0.3
+
+The module contract is what the core requires of a module and what a
+conformance report says about it. Its version is 0.3, and it covers four
+things:
+
+- the kinds of module, the twelve listed in “Registering any kind with
+  hr_register()”;
+- the entry fields `version` and `contract`, which every listing shows
+  as its last two columns;
+- the conformance report: an `hr_conformance` data frame with `rule`,
+  `ok` and `detail`, the attributes `kind`, `name`, `contract` and
+  `warnings`, and `is_function` and `runs` as its first two rows;
+- the rules of each kind.
+
+Version 0.3 added the verifier, context strategy, tool, sandbox and loop
+kinds with their rules, and the entry fields only those kinds have, such
+as a verifier’s `has_controls`. Nothing else changed. A module
+registered with
+[`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
+records the version in its `contract` field, and every report records it
+in its `contract` attribute:
+
+``` r
+
+attr(gr_check_reader("longest"), "contract")
+#> [1] "0.3"
+```
+
+Any change to the kinds, the entry fields, the report or a rule raises
+the minor version. Signal calibrations
+([`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md))
+keep a contract of their own, at 0.1, so a calibration saved earlier
+keeps its key when the module contract moves. `CONTRACT.md` in the
+source repository lists every rule of every kind and the changes of each
+version.
 
 ## Next
 
@@ -800,3 +1123,9 @@ covers it.
   limits, the pre-flight check, and replaying a run.
 - [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md):
   effort, by stage or raised when a stage goes wrong.
+- [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md):
+  the coding agent that offers your tools, and
+  [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md):
+  the sandbox and policy around them.
+- [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md):
+  the run store your stored kinds go into.

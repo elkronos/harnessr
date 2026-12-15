@@ -438,8 +438,11 @@ An object of class `gr_synthesis`:
   records: studies with at least one value whose quote verified),
   `linked` (`TRUE` when it cites at least one verified record; `NA` when
   the table cannot say) and `flag`: `"cites no study"`,
-  `"cites no verified record"`, or NA. A flag marks nothing partial; it
-  says where to look. With a bare table, a study is a verified record
+  `"cites no verified record"`, or NA. When the extraction carried its
+  evidence, also `document_ids`, `chunk_ids` and `pages`: where the
+  verified records it cites hold their verified values, chunks and pages
+  written `study:chunk` and `study:page`. A flag marks nothing partial;
+  it says where to look. With a bare table, a study is a verified record
   when `n_filled` is above `n_unverified`.
 
 - `uncited`:
@@ -678,8 +681,8 @@ cl <- hr_mock_client(function(messages, params) {
 f <- tempfile(fileext = ".txt")
 writeLines("We ran a randomised trial. We enrolled 120 people.", f)
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1c07472c4f19.txt
-#> Extracting 'file1c07472c4f19.txt' with the 'txt' extractor.
+#> [1/1] file1ea23bd1da19.txt
+#> Extracting 'file1ea23bd1da19.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).

@@ -113,9 +113,7 @@ no label (every `correct` `NA`) are left out.
   For each pair, of the items both got wrong where both gave an answer
   (`outcome` not `NA`), the share where they gave the same wrong answer
   (each arm's most frequent wrong outcome on the item, compared after
-  case and surrounding space are set aside). Kim et al. (2025,
-  "Correlated errors in large language models") report this rate for
-  models that share a provider or architecture.
+  case and surrounding space are set aside).
 
 - Hand-check sample:
 

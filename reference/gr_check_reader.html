@@ -49,6 +49,12 @@ gr_register_reader()."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -160,6 +166,7 @@ registered without <code>cost</code>.</p></dd>
 <code><a href="gr_reader_signature.html">gr_reader_signature()</a></code>,
 <code><a href="gr_readers.html">gr_readers()</a></code>,
 <code><a href="gr_register_reader.html">gr_register_reader()</a></code>,
+<code><a href="gr_route_calibrate.html">gr_route_calibrate()</a></code>,
 <code><a href="gr_step.html">gr_step()</a></code>,
 <code><a href="is_not_found.html">is_not_found()</a></code>,
 <code><a href="new_answer.html">new_answer()</a></code></p></div>
@@ -171,7 +178,7 @@ registered without <code>cost</code>.</p></dd>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Using cached ingestion for this document + settings.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'paragraph' (cap 150 tokens, overlap 0).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'stuff' (all|1|none) over 5 chunk(s).</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_conformance&gt; reader 'stuff', contract 0.2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_conformance&gt; reader 'stuff', contract 0.3</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   passes all 9 rules</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   ok    is_function</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   ok    runs</span>
@@ -194,7 +201,7 @@ registered without <code>cost</code>.</p></dd>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Using cached ingestion for this document + settings.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'paragraph' (cap 150 tokens, overlap 0).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'loose' (one|1|none) over 5 chunk(s).</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_conformance&gt; reader 'loose', contract 0.2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_conformance&gt; reader 'loose', contract 0.3</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   fails 1 of 9 rules</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   FAIL  calls_declared: label(s) 'other.answer' not under the declared stems loose.answer</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   skip  calls_within_cost: not checked: no cost function declared</span>

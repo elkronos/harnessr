@@ -55,6 +55,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
@@ -168,11 +174,15 @@ would record on it, such as <code><a href="../reference/hr_call.html">hr_call()<
 <span><span class="co">#&gt; [1] "refused"</span></span></code></pre></div>
 <p><code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code> can save it again, to mask a copy with
 <code>hr_options(mask_secrets = TRUE)</code>; the copy keeps its
-<code>run_id</code>. A file written before <code>utc_offset</code> was
-saved has its local steps placed by the offset its requests show; with
-no request, they cannot be placed, and <code>elapsed_s</code> is the
-time the requests and local steps measured. <code>back$tz</code> says
-which applies.</p>
+<code>run_id</code>. When an <code><a href="../reference/hr_effort_escalate.html">hr_effort_escalate()</a></code> policy
+sent a request on the trace, the file also keeps the policy’s state as
+<code>effort_state</code>, so <code><a href="../reference/hr_effort_log.html">hr_effort_log()</a></code> on the trace
+read back lists the raises the run made
+(<code><a href="../articles/effort.html">vignette("effort")</a></code>). A file written before
+<code>utc_offset</code> was saved has its local steps placed by the
+offset its requests show; with no request, they cannot be placed, and
+<code>elapsed_s</code> is the time the requests and local steps
+measured. <code>back$tz</code> says which applies.</p>
 <p><code><a href="../reference/hr_trace_read.html">hr_trace_read()</a></code> reads only JSON. It does not read a
 trace saved with <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS()</a></code>, since reading an
 <code>.rds</code> file safely needs a reader that rebuilds the trace
@@ -202,13 +212,19 @@ browser opens, with no R, server or key needed to read it:</p>
 <code class="sourceCode R"><span><span class="va">report</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace_html.html">hr_trace_html</a></span><span class="op">(</span><span class="va">small</span>, path <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".html"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.exists</a></span><span class="op">(</span><span class="va">report</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
-<p>The page starts with the run’s id, start time, models and the version
-that recorded it, then the summary, the cost by model, any refusals,
-budget stop and errors, one closed disclosure per request and the events
-table <code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code> gives (“Events of a run” in
-<code><a href="../articles/core.html">vignette("core")</a></code>). The file holds no JavaScript, images or
-remote resources. Key-shaped strings are masked in every report,
-whatever <code>hr_options("mask_secrets")</code> says.</p>
+<p>The page starts with the run’s id, start time, models, the version
+that recorded it and the counts of masked strings, then the summary, the
+cost by model, any refusals, budget stop and errors, one closed
+disclosure per request and the events table
+<code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code> gives (“Events of a run” in
+<code><a href="../articles/core.html">vignette("core")</a></code>). Each type of typed event the run
+recorded with <code><a href="../reference/hr_trace_event.html">hr_trace_event()</a></code>, such as tool calls,
+compactions and caps reached, gets a section of its own. A reply from a
+model other than the one asked for adds a section that names both; a
+dated snapshot of the same model, such as
+<code>gpt-4o-2024-08-06</code>, counts as the same. The file holds no
+JavaScript, images or remote resources. Key-shaped strings are masked in
+every report, whatever <code>hr_options("mask_secrets")</code> says.</p>
 <p>By default the report leaves out every prompt, reply and event
 detail, the actor names, and the paths and addresses the run was
 configured with. The report keeps errors and refusal reasons as
@@ -280,8 +296,9 @@ and their hashes, the reference hash, the seed, and every run’s trace.
 <code><a href="../reference/hr_bench_save.html">hr_bench_save()</a></code> writes all of it to one JSON file, and
 <code><a href="../reference/hr_bench_save.html">hr_bench_read()</a></code> reads the file back as an
 <code>hr_bench</code> that <code><a href="../reference/hr_report.html">hr_report()</a></code>,
-<code><a href="../reference/hr_signal.html">hr_signals()</a></code>, <code><a href="../reference/hr_effort_check.html">hr_effort_check()</a></code> and
-<code><a href="../reference/hr_drift_check.html">hr_drift_check()</a></code> take as they take the original:</p>
+<code><a href="../reference/hr_signal.html">hr_signals()</a></code>, <code><a href="../reference/hr_effort_check.html">hr_effort_check()</a></code>,
+<code><a href="../reference/hr_dialogue_check.html">hr_dialogue_summary()</a></code> and <code><a href="../reference/hr_drift_check.html">hr_drift_check()</a></code>
+take as they take the original:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">kept</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".json"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_bench_save.html">hr_bench_save</a></span><span class="op">(</span><span class="va">quiz</span>, <span class="va">kept</span><span class="op">)</span></span>
@@ -381,7 +398,7 @@ store cannot change a request.</p>
 <span><span class="va">uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">first</span><span class="op">$</span><span class="va">trace</span>, name <span class="op">=</span> <span class="st">"revenue, thorough"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">store</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"run_id"</span>, <span class="st">"name"</span>, <span class="st">"calls"</span>, <span class="st">"cached"</span>, <span class="st">"spent_usd"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;                          run_id              name calls cached spent_usd</span></span>
-<span><span class="co">#&gt; 1 run_20261202164705.385_49d77b revenue, thorough     1      0  0.001318</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 run_20261215135050.070_2e71cb revenue, thorough     1      0  0.001318</span></span></code></pre></div>
 <p><code><a href="../reference/hr_store_put.html">hr_store_put()</a></code> returns the run’s uid, the SHA-256 of
 what it wrote. Put the same trace again and nothing is written: you get
 the same uid back. A trace put again after more requests were recorded
@@ -454,7 +471,7 @@ side refuses the other’s objects:</p>
 <span><span class="va">ref_uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">heldout</span>, <span class="va">capitals</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_objects</a></span><span class="op">(</span><span class="va">heldout</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kind"</span>, <span class="st">"stored_utc"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;        kind          stored_utc</span></span>
-<span><span class="co">#&gt; 1 reference 2026-12-02 16:47:08</span></span>
+<span><span class="co">#&gt; 1 reference 2026-12-15 13:50:52</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">capitals</span><span class="op">)</span>,</span>
 <span>         hr_store_wrong_side <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="st">"refused: a reference belongs on the heldout side"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "refused: a reference belongs on the heldout side"</span></span></code></pre></div>
@@ -496,11 +513,42 @@ sheet:</p>
 <span><span class="va">sheet_uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">heldout</span>, <span class="va">sheet</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_get.html">hr_store_get</a></span><span class="op">(</span><span class="va">heldout</span>, <span class="va">sheet_uid</span><span class="op">)</span>, <span class="va">sheet</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="kinds-of-your-own">Kinds of your own<a class="anchor" aria-label="anchor" href="#kinds-of-your-own"></a>
+</h3>
 <p>A package adds its own objects to the store with
-<code><a href="../reference/hr_register_store_kind.html">hr_register_store_kind()</a></code>, and removes the kind with
-<code><a href="../reference/hr_unregister_store_kind.html">hr_unregister_store_kind()</a></code> when it unloads. The files of
-that kind stay in the store, and <code><a href="../reference/hr_store_get.html">hr_store_get()</a></code> refuses
-them until the kind is registered again.</p>
+<code><a href="../reference/hr_register_store_kind.html">hr_register_store_kind()</a></code>, called from its
+<code>.onLoad()</code>. Give it the class, a <code>to_record()</code>
+function that turns an object into a data frame of rows, an optional
+<code>from_record()</code> that rebuilds the object from them, the side
+and a name. The store writes the rows under
+<code>objects/&lt;name&gt;/</code>, with the type of every column, and
+checks their hash like any record:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_register_store_kind.html">hr_register_store_kind</a></span><span class="op">(</span></span>
+<span>  <span class="st">"wordtally"</span>,</span>
+<span>  to_record <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="va">x</span><span class="op">$</span><span class="va">rows</span>,</span>
+<span>  from_record <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">rows</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/structure.html" class="external-link">structure</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>rows <span class="op">=</span> <span class="va">rows</span><span class="op">)</span>, class <span class="op">=</span> <span class="st">"wordtally"</span><span class="op">)</span>,</span>
+<span>  side <span class="op">=</span> <span class="st">"runs"</span>, name <span class="op">=</span> <span class="st">"word_tally"</span><span class="op">)</span></span>
+<span><span class="va">tally</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/structure.html" class="external-link">structure</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>rows <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>word <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"revenue"</span>, <span class="st">"costs"</span><span class="op">)</span>, n <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3L</span>, <span class="fl">1L</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                   class <span class="op">=</span> <span class="st">"wordtally"</span><span class="op">)</span></span>
+<span><span class="va">kinds</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store.html">hr_store</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"harnessr-kinds-store"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">tally_uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">kinds</span>, <span class="va">tally</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_get.html">hr_store_get</a></span><span class="op">(</span><span class="va">kinds</span>, <span class="va">tally_uid</span><span class="op">)</span>, <span class="va">tally</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span>
+<span><span class="fu"><a href="../reference/hr_unregister_store_kind.html">hr_unregister_store_kind</a></span><span class="op">(</span><span class="st">"word_tally"</span><span class="op">)</span></span></code></pre></div>
+<p>Call <code><a href="../reference/hr_unregister_store_kind.html">hr_unregister_store_kind()</a></code> from the package’s
+<code>.onUnload()</code>. harnessr keeps a registration after the
+package that made it unloads, so without it the next load, or a
+<code>devtools::load_all()</code>, is refused with
+<code>hr_store_kind_exists</code>. A name or class registered twice, or
+one of the store’s own kinds, is refused the same way. The files of an
+unregistered kind stay in the store, and <code><a href="../reference/hr_store_get.html">hr_store_get()</a></code>
+refuses them with <code>hr_store_unknown_kind</code> until the package
+that registers the kind is loaded again.
+<code>hr_store_objects(kind = )</code> still lists the kinds you
+name.</p>
 </div>
 <div class="section level3">
 <h3 id="masking">Masking<a class="anchor" aria-label="anchor" href="#masking"></a>
@@ -543,7 +591,7 @@ replies, error messages, the run’s <code>meta</code>, document paths,
 actor names, step labels, conversation notes, replay keys and every hash
 of content stay out. <code><a href="../reference/hr_store.html">?hr_store</a></code> lists what it keeps and
 drops.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">counts_only</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store.html">hr_store</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"harnessr-counts-store"</span><span class="op">)</span>, content <span class="op">=</span> <span class="st">"none"</span><span class="op">)</span></span>
 <span><span class="va">quiz_uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">counts_only</span>, <span class="va">quiz</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">counts_only</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"calls"</span>, <span class="st">"tokens_in"</span>, <span class="st">"spent_usd"</span>, <span class="st">"replayable"</span><span class="op">)</span><span class="op">]</span></span>
@@ -568,7 +616,8 @@ row names you set are dropped. The store refuses records (rubrics,
 registrations, reports and every heldout record), since each holds text,
 ids or a hash of its content. It keeps the numbers exactly, so the store
 is not anonymous: a token count can still tell someone who knows the
-prompts which run is which.</p>
+prompts which run is which. <code>content = "hashed"</code> is reserved
+for a later version and refused with <code>hr_store_not_yet</code>.</p>
 </div>
 <div class="section level3">
 <h3 id="what-the-writer-guard-does">The writer guard<a class="anchor" aria-label="anchor" href="#what-the-writer-guard-does"></a>
@@ -624,7 +673,7 @@ fails partway keeps the objects before the failure and nothing of the
 one that failed. An object the database already holds is skipped: import
 again after each <code><a href="../reference/hr_store_put.html">hr_store_put()</a></code> and only the new objects go
 in.</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">con</span> <span class="op">&lt;-</span> <span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbConnect.html" class="external-link">dbConnect</a></span><span class="op">(</span><span class="fu">RSQLite</span><span class="fu">::</span><span class="fu"><a href="https://rsqlite.r-dbi.org/reference/SQLite.html" class="external-link">SQLite</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">":memory:"</span><span class="op">)</span></span>
 <span><span class="va">added</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_import.html">hr_store_import</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">con</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">added</span><span class="op">$</span><span class="va">kind</span><span class="op">)</span></span>
@@ -651,6 +700,7 @@ summary or a label sheet, and any kind a package adds with
 <code><a href="../reference/hr_register_store_kind.html">hr_register_store_kind()</a></code>, is an <code>objects</code> row
 whose <code>json</code> holds its rows; <code><a href="../reference/hr_store_get.html">hr_store_get()</a></code> on
 the <code><a href="../reference/hr_store_db.html">hr_store_db()</a></code> returns it as the directory does.
+Importing or reading a package’s kind needs that kind registered.
 <code>runs</code> holds every snapshot, as
 <code>hr_store_runs(all = TRUE)</code> returns them: a trace you put
 again after more calls has a row for each put, and <code>steps</code>
@@ -658,10 +708,10 @@ repeats the earlier steps under the later uid. A <code>SUM()</code> over
 all of <code>runs</code> counts that run once per put. The query above
 keeps the latest snapshot of each run, as <code><a href="../reference/hr_store_runs.html">hr_store_runs()</a></code>
 does, and a month’s spend needs the same filter:</p>
-<div class="sourceCode" id="cb18"><pre class="sourceCode sql"><code class="sourceCode sql"><span id="cb18-1"><a href="#cb18-1" tabindex="-1"></a><span class="kw">SELECT</span> <span class="fu">SUM</span>(calls) <span class="kw">AS</span> calls, <span class="fu">SUM</span>(spent_usd) <span class="kw">AS</span> spent_usd</span>
-<span id="cb18-2"><a href="#cb18-2" tabindex="-1"></a><span class="kw">FROM</span> runs</span>
-<span id="cb18-3"><a href="#cb18-3" tabindex="-1"></a><span class="kw">WHERE</span> <span class="fu">uid</span> <span class="kw">NOT</span> <span class="kw">IN</span> (<span class="kw">SELECT</span> supersedes <span class="kw">FROM</span> runs <span class="kw">WHERE</span> supersedes <span class="kw">IS</span> <span class="kw">NOT</span> <span class="kw">NULL</span>)</span>
-<span id="cb18-4"><a href="#cb18-4" tabindex="-1"></a>  <span class="kw">AND</span> started_utc <span class="op">&gt;=</span> <span class="st">'2026-11-01'</span> <span class="kw">AND</span> started_utc <span class="op">&lt;</span> <span class="st">'2026-12-01'</span></span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode sql"><code class="sourceCode sql"><span id="cb19-1"><a href="#cb19-1" tabindex="-1"></a><span class="kw">SELECT</span> <span class="fu">SUM</span>(calls) <span class="kw">AS</span> calls, <span class="fu">SUM</span>(spent_usd) <span class="kw">AS</span> spent_usd</span>
+<span id="cb19-2"><a href="#cb19-2" tabindex="-1"></a><span class="kw">FROM</span> runs</span>
+<span id="cb19-3"><a href="#cb19-3" tabindex="-1"></a><span class="kw">WHERE</span> <span class="fu">uid</span> <span class="kw">NOT</span> <span class="kw">IN</span> (<span class="kw">SELECT</span> supersedes <span class="kw">FROM</span> runs <span class="kw">WHERE</span> supersedes <span class="kw">IS</span> <span class="kw">NOT</span> <span class="kw">NULL</span>)</span>
+<span id="cb19-4"><a href="#cb19-4" tabindex="-1"></a>  <span class="kw">AND</span> started_utc <span class="op">&gt;=</span> <span class="st">'2026-11-01'</span> <span class="kw">AND</span> started_utc <span class="op">&lt;</span> <span class="st">'2026-12-01'</span></span></code></pre></div>
 <p><code>benches</code>, <code>arms</code> and <code>signals</code> hold
 a benchmark’s attributes, its arms and the signals of each run. Times
 are UTC text and flags are 0 or 1. A heldout store’s human scores fill
@@ -671,7 +721,7 @@ the view <code>human_scores</code>, one row per item and rater.
 They give the data frames they give from the directory and check each
 file’s hash as they do there, so a row changed in the database is
 refused as corrupt:</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">db</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_db.html">hr_store_db</a></span><span class="op">(</span><span class="va">con</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">db</span><span class="op">)</span>, <span class="fu"><a href="../reference/hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">store</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span>
@@ -698,24 +748,24 @@ store’s directory, which stays the record, so it still needs the file
 permissions “The writer guard” above describes. Put each side in its own
 schema, let one role import each, and let the scoring step read
 both:</p>
-<div class="sourceCode" id="cb20"><pre class="sourceCode sql"><code class="sourceCode sql"><span id="cb20-1"><a href="#cb20-1" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">SCHEMA</span> runs_side;</span>
-<span id="cb20-2"><a href="#cb20-2" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">SCHEMA</span> heldout_side;</span>
-<span id="cb20-3"><a href="#cb20-3" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">ROLE</span> runs_import LOGIN;</span>
-<span id="cb20-4"><a href="#cb20-4" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">ROLE</span> heldout_import LOGIN;</span>
-<span id="cb20-5"><a href="#cb20-5" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">ROLE</span> scoring LOGIN;</span>
-<span id="cb20-6"><a href="#cb20-6" tabindex="-1"></a><span class="kw">GRANT</span> <span class="kw">USAGE</span>, <span class="kw">CREATE</span> <span class="kw">ON</span> <span class="kw">SCHEMA</span> runs_side <span class="kw">TO</span> runs_import;</span>
-<span id="cb20-7"><a href="#cb20-7" tabindex="-1"></a><span class="kw">GRANT</span> <span class="kw">USAGE</span>, <span class="kw">CREATE</span> <span class="kw">ON</span> <span class="kw">SCHEMA</span> heldout_side <span class="kw">TO</span> heldout_import;</span>
-<span id="cb20-8"><a href="#cb20-8" tabindex="-1"></a><span class="kw">GRANT</span> <span class="kw">USAGE</span> <span class="kw">ON</span> <span class="kw">SCHEMA</span> runs_side, heldout_side <span class="kw">TO</span> scoring;</span>
-<span id="cb20-9"><a href="#cb20-9" tabindex="-1"></a><span class="kw">ALTER</span> <span class="kw">DEFAULT</span> <span class="kw">PRIVILEGES</span> <span class="cf">FOR</span> <span class="kw">ROLE</span> runs_import <span class="kw">IN</span> <span class="kw">SCHEMA</span> runs_side</span>
-<span id="cb20-10"><a href="#cb20-10" tabindex="-1"></a>  <span class="kw">GRANT</span> <span class="kw">SELECT</span> <span class="kw">ON</span> <span class="kw">TABLES</span> <span class="kw">TO</span> scoring;</span>
-<span id="cb20-11"><a href="#cb20-11" tabindex="-1"></a><span class="kw">ALTER</span> <span class="kw">DEFAULT</span> <span class="kw">PRIVILEGES</span> <span class="cf">FOR</span> <span class="kw">ROLE</span> heldout_import <span class="kw">IN</span> <span class="kw">SCHEMA</span> heldout_side</span>
-<span id="cb20-12"><a href="#cb20-12" tabindex="-1"></a>  <span class="kw">GRANT</span> <span class="kw">SELECT</span> <span class="kw">ON</span> <span class="kw">TABLES</span> <span class="kw">TO</span> scoring;</span></code></pre></div>
+<div class="sourceCode" id="cb21"><pre class="sourceCode sql"><code class="sourceCode sql"><span id="cb21-1"><a href="#cb21-1" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">SCHEMA</span> runs_side;</span>
+<span id="cb21-2"><a href="#cb21-2" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">SCHEMA</span> heldout_side;</span>
+<span id="cb21-3"><a href="#cb21-3" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">ROLE</span> runs_import LOGIN;</span>
+<span id="cb21-4"><a href="#cb21-4" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">ROLE</span> heldout_import LOGIN;</span>
+<span id="cb21-5"><a href="#cb21-5" tabindex="-1"></a><span class="kw">CREATE</span> <span class="kw">ROLE</span> scoring LOGIN;</span>
+<span id="cb21-6"><a href="#cb21-6" tabindex="-1"></a><span class="kw">GRANT</span> <span class="kw">USAGE</span>, <span class="kw">CREATE</span> <span class="kw">ON</span> <span class="kw">SCHEMA</span> runs_side <span class="kw">TO</span> runs_import;</span>
+<span id="cb21-7"><a href="#cb21-7" tabindex="-1"></a><span class="kw">GRANT</span> <span class="kw">USAGE</span>, <span class="kw">CREATE</span> <span class="kw">ON</span> <span class="kw">SCHEMA</span> heldout_side <span class="kw">TO</span> heldout_import;</span>
+<span id="cb21-8"><a href="#cb21-8" tabindex="-1"></a><span class="kw">GRANT</span> <span class="kw">USAGE</span> <span class="kw">ON</span> <span class="kw">SCHEMA</span> runs_side, heldout_side <span class="kw">TO</span> scoring;</span>
+<span id="cb21-9"><a href="#cb21-9" tabindex="-1"></a><span class="kw">ALTER</span> <span class="kw">DEFAULT</span> <span class="kw">PRIVILEGES</span> <span class="cf">FOR</span> <span class="kw">ROLE</span> runs_import <span class="kw">IN</span> <span class="kw">SCHEMA</span> runs_side</span>
+<span id="cb21-10"><a href="#cb21-10" tabindex="-1"></a>  <span class="kw">GRANT</span> <span class="kw">SELECT</span> <span class="kw">ON</span> <span class="kw">TABLES</span> <span class="kw">TO</span> scoring;</span>
+<span id="cb21-11"><a href="#cb21-11" tabindex="-1"></a><span class="kw">ALTER</span> <span class="kw">DEFAULT</span> <span class="kw">PRIVILEGES</span> <span class="cf">FOR</span> <span class="kw">ROLE</span> heldout_import <span class="kw">IN</span> <span class="kw">SCHEMA</span> heldout_side</span>
+<span id="cb21-12"><a href="#cb21-12" tabindex="-1"></a>  <span class="kw">GRANT</span> <span class="kw">SELECT</span> <span class="kw">ON</span> <span class="kw">TABLES</span> <span class="kw">TO</span> scoring;</span></code></pre></div>
 <p>Run each import as its role, with the schema first on the search
 path. The runs import can run where the benchmarks run. Run the heldout
 import as <code>heldout_import</code> on the machine that holds the
 heldout directory, and the scoring step as <code>scoring</code>, with
 one connection per side:</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Where the benchmarks run:</span></span>
 <span><span class="va">runs_con</span> <span class="op">&lt;-</span> <span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbConnect.html" class="external-link">dbConnect</a></span><span class="op">(</span><span class="fu">RPostgres</span><span class="fu">::</span><span class="fu">Postgres</span><span class="op">(</span><span class="op">)</span>, dbname <span class="op">=</span> <span class="st">"evals"</span>, user <span class="op">=</span> <span class="st">"runs_import"</span><span class="op">)</span></span>
 <span><span class="fu">DBI</span><span class="fu">::</span><span class="fu"><a href="https://dbi.r-dbi.org/reference/dbExecute.html" class="external-link">dbExecute</a></span><span class="op">(</span><span class="va">runs_con</span>, <span class="st">"SET search_path TO runs_side"</span><span class="op">)</span></span>
@@ -890,17 +940,17 @@ parses it as a second document.</li>
 </ul>
 <p>A file for one run of one arm on one item, with three of its columns
 and the trace text cut short:</p>
-<div class="sourceCode" id="cb22"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb22-1"><a href="#cb22-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"attribute_order"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"names"</span><span class="ot">,</span><span class="st">"row.names"</span><span class="ot">,</span><span class="st">"class"</span><span class="ot">,</span><span class="st">"arms"</span><span class="ot">,</span><span class="st">"reference_hash"</span><span class="ot">,</span><span class="st">"runs"</span><span class="ot">,</span><span class="st">"split"</span><span class="ot">,</span><span class="st">"seed"</span><span class="ot">,</span><span class="st">"scorer"</span><span class="ot">,</span><span class="st">"trace"</span><span class="ot">,</span><span class="st">"traces"</span><span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb22-2"><a href="#cb22-2" tabindex="-1"></a> <span class="dt">"attributes"</span><span class="fu">:</span><span class="ot">[</span><span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"runs"</span><span class="fu">,</span><span class="dt">"value"</span><span class="fu">:{</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"integer"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">1</span><span class="ot">]</span><span class="fu">}}</span><span class="ot">,</span></span>
-<span id="cb22-3"><a href="#cb22-3" tabindex="-1"></a>               <span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"seed"</span><span class="fu">,</span><span class="dt">"value"</span><span class="fu">:{</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"double"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">1</span><span class="ot">]</span><span class="fu">}}</span><span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb22-4"><a href="#cb22-4" tabindex="-1"></a> <span class="dt">"class"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"hr_bench"</span><span class="ot">,</span><span class="st">"data.frame"</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"format"</span><span class="fu">:</span><span class="st">"harnessr-bench"</span><span class="fu">,</span><span class="dt">"harnessr"</span><span class="fu">:</span><span class="st">"0.7.0.9000"</span><span class="fu">,</span></span>
-<span id="cb22-5"><a href="#cb22-5" tabindex="-1"></a> <span class="dt">"hr_schema_version"</span><span class="fu">:</span><span class="dv">1</span><span class="fu">,</span></span>
-<span id="cb22-6"><a href="#cb22-6" tabindex="-1"></a> <span class="dt">"rows"</span><span class="fu">:{</span><span class="dt">"columns"</span><span class="fu">:</span><span class="ot">[</span><span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"run"</span><span class="fu">,</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"integer"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">1</span><span class="ot">]</span><span class="fu">}</span><span class="ot">,</span></span>
-<span id="cb22-7"><a href="#cb22-7" tabindex="-1"></a>                    <span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"failure_kind"</span><span class="fu">,</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"character"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="kw">null</span><span class="ot">]</span><span class="fu">}</span><span class="ot">,</span></span>
-<span id="cb22-8"><a href="#cb22-8" tabindex="-1"></a>                    <span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"usd"</span><span class="fu">,</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"double"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">0</span><span class="ot">]</span><span class="fu">}</span><span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb22-9"><a href="#cb22-9" tabindex="-1"></a>         <span class="dt">"n"</span><span class="fu">:</span><span class="dv">1</span><span class="fu">,</span><span class="dt">"row_names"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">},</span></span>
-<span id="cb22-10"><a href="#cb22-10" tabindex="-1"></a> <span class="dt">"trace"</span><span class="fu">:</span><span class="st">"{</span><span class="ch">\"</span><span class="st">run_id</span><span class="ch">\"</span><span class="st">:</span><span class="ch">\"</span><span class="st">run_20261130...</span><span class="ch">\"</span><span class="st">,...}"</span><span class="fu">,</span></span>
-<span id="cb22-11"><a href="#cb22-11" tabindex="-1"></a> <span class="dt">"traces"</span><span class="fu">:{</span><span class="dt">"names"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"run_20261130...:1"</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"{</span><span class="ch">\"</span><span class="st">run_id</span><span class="ch">\"</span><span class="st">:...}"</span><span class="ot">]</span><span class="fu">}}</span></span></code></pre></div>
+<div class="sourceCode" id="cb23"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb23-1"><a href="#cb23-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"attribute_order"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"names"</span><span class="ot">,</span><span class="st">"row.names"</span><span class="ot">,</span><span class="st">"class"</span><span class="ot">,</span><span class="st">"arms"</span><span class="ot">,</span><span class="st">"reference_hash"</span><span class="ot">,</span><span class="st">"runs"</span><span class="ot">,</span><span class="st">"split"</span><span class="ot">,</span><span class="st">"seed"</span><span class="ot">,</span><span class="st">"scorer"</span><span class="ot">,</span><span class="st">"trace"</span><span class="ot">,</span><span class="st">"traces"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb23-2"><a href="#cb23-2" tabindex="-1"></a> <span class="dt">"attributes"</span><span class="fu">:</span><span class="ot">[</span><span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"runs"</span><span class="fu">,</span><span class="dt">"value"</span><span class="fu">:{</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"integer"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">1</span><span class="ot">]</span><span class="fu">}}</span><span class="ot">,</span></span>
+<span id="cb23-3"><a href="#cb23-3" tabindex="-1"></a>               <span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"seed"</span><span class="fu">,</span><span class="dt">"value"</span><span class="fu">:{</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"double"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">1</span><span class="ot">]</span><span class="fu">}}</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb23-4"><a href="#cb23-4" tabindex="-1"></a> <span class="dt">"class"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"hr_bench"</span><span class="ot">,</span><span class="st">"data.frame"</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"format"</span><span class="fu">:</span><span class="st">"harnessr-bench"</span><span class="fu">,</span><span class="dt">"harnessr"</span><span class="fu">:</span><span class="st">"0.7.0.9000"</span><span class="fu">,</span></span>
+<span id="cb23-5"><a href="#cb23-5" tabindex="-1"></a> <span class="dt">"hr_schema_version"</span><span class="fu">:</span><span class="dv">1</span><span class="fu">,</span></span>
+<span id="cb23-6"><a href="#cb23-6" tabindex="-1"></a> <span class="dt">"rows"</span><span class="fu">:{</span><span class="dt">"columns"</span><span class="fu">:</span><span class="ot">[</span><span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"run"</span><span class="fu">,</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"integer"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">1</span><span class="ot">]</span><span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb23-7"><a href="#cb23-7" tabindex="-1"></a>                    <span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"failure_kind"</span><span class="fu">,</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"character"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="kw">null</span><span class="ot">]</span><span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb23-8"><a href="#cb23-8" tabindex="-1"></a>                    <span class="fu">{</span><span class="dt">"name"</span><span class="fu">:</span><span class="st">"usd"</span><span class="fu">,</span><span class="dt">"type"</span><span class="fu">:</span><span class="st">"double"</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">0</span><span class="ot">]</span><span class="fu">}</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb23-9"><a href="#cb23-9" tabindex="-1"></a>         <span class="dt">"n"</span><span class="fu">:</span><span class="dv">1</span><span class="fu">,</span><span class="dt">"row_names"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">},</span></span>
+<span id="cb23-10"><a href="#cb23-10" tabindex="-1"></a> <span class="dt">"trace"</span><span class="fu">:</span><span class="st">"{</span><span class="ch">\"</span><span class="st">run_id</span><span class="ch">\"</span><span class="st">:</span><span class="ch">\"</span><span class="st">run_20261130...</span><span class="ch">\"</span><span class="st">,...}"</span><span class="fu">,</span></span>
+<span id="cb23-11"><a href="#cb23-11" tabindex="-1"></a> <span class="dt">"traces"</span><span class="fu">:{</span><span class="dt">"names"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"run_20261130...:1"</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"values"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"{</span><span class="ch">\"</span><span class="st">run_id</span><span class="ch">\"</span><span class="st">:...}"</span><span class="ot">]</span><span class="fu">}}</span></span></code></pre></div>
 <p>The file itself is written as canonical JSON on one line; the line
 breaks here are for reading, and the other attributes
 (<code>arms</code>, <code>reference_hash</code>, <code>split</code>,
@@ -953,6 +1003,12 @@ positive.</li>
 <code>labels_sha256</code>: the SHA-256 of the label table,
 below.</li>
 <li>
+<code>clustered</code>: written only when the validation was given
+<code>cluster</code>. An array of objects with <code>statistic</code>,
+<code>estimate</code>, <code>lower</code>, <code>upper</code> and
+<code>clusters</code>. It is part of <code>record_sha256</code>, not of
+<code>hash</code>.</li>
+<li>
 <code>task</code>: the task the labels came from, when given.</li>
 <li>
 <code>sensitivity_weighted</code> and
@@ -986,12 +1042,12 @@ read, from <code>judge</code>, <code>human</code>,
 <code>config_hash</code>, each holding the column’s values in row order.
 Other columns are left out, and a factor is written as its text. This
 table, as <code><a href="../reference/hr_judge_validate.html">hr_judge_validate()</a></code> gets it,</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="cn">NA</span>, <span class="cn">FALSE</span>, <span class="cn">TRUE</span><span class="op">)</span>, human <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="cn">FALSE</span>, <span class="cn">FALSE</span>, <span class="cn">FALSE</span><span class="op">)</span>,</span>
 <span>           outcome <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"answered"</span>, <span class="st">"unresolved"</span>, <span class="st">"answered"</span>, <span class="st">"answered"</span><span class="op">)</span>,</span>
 <span>           note <span class="op">=</span> <span class="st">"left out"</span><span class="op">)</span></span></code></pre></div>
 <p>is written</p>
-<div class="sourceCode" id="cb24"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb24-1"><a href="#cb24-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"human"</span><span class="fu">:</span><span class="ot">[</span><span class="kw">true</span><span class="ot">,</span><span class="kw">false</span><span class="ot">,</span><span class="kw">false</span><span class="ot">,</span><span class="kw">false</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"judge"</span><span class="fu">:</span><span class="ot">[</span><span class="kw">true</span><span class="ot">,</span><span class="kw">null</span><span class="ot">,</span><span class="kw">false</span><span class="ot">,</span><span class="kw">true</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"outcome"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"answered"</span><span class="ot">,</span><span class="st">"unresolved"</span><span class="ot">,</span><span class="st">"answered"</span><span class="ot">,</span><span class="st">"answered"</span><span class="ot">]</span><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb25"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb25-1"><a href="#cb25-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"human"</span><span class="fu">:</span><span class="ot">[</span><span class="kw">true</span><span class="ot">,</span><span class="kw">false</span><span class="ot">,</span><span class="kw">false</span><span class="ot">,</span><span class="kw">false</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"judge"</span><span class="fu">:</span><span class="ot">[</span><span class="kw">true</span><span class="ot">,</span><span class="kw">null</span><span class="ot">,</span><span class="kw">false</span><span class="ot">,</span><span class="kw">true</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"outcome"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"answered"</span><span class="ot">,</span><span class="st">"unresolved"</span><span class="ot">,</span><span class="st">"answered"</span><span class="ot">,</span><span class="st">"answered"</span><span class="ot">]</span><span class="fu">}</span></span></code></pre></div>
 <p>and its <code>labels_sha256</code> is
 <code>fe8b3b7640b16bbdda6961daabb16844f1f9eb290a7d818c68334e7b07cf7fff</code>.
 Outside harnessr, <code>sha256sum</code> on the text gives the same
@@ -1038,53 +1094,53 @@ under the registration stores this value as
 that text. Outside harnessr, <code>sha256sum</code> on the text gives
 each hash, and the package’s tests check the same vectors.</p>
 <p>Nested objects:</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>z <span class="op">=</span> <span class="cn">TRUE</span>, y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fl">1L</span>, <span class="st">"two"</span><span class="op">)</span><span class="op">)</span>, a <span class="op">=</span> <span class="st">"x"</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb26"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb26-1"><a href="#cb26-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"a"</span><span class="fu">:</span><span class="st">"x"</span><span class="fu">,</span><span class="dt">"b"</span><span class="fu">:{</span><span class="dt">"y"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">1</span><span class="ot">,</span><span class="st">"two"</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"z"</span><span class="fu">:</span><span class="kw">true</span><span class="fu">}}</span></span></code></pre></div>
+<div class="sourceCode" id="cb27"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb27-1"><a href="#cb27-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"a"</span><span class="fu">:</span><span class="st">"x"</span><span class="fu">,</span><span class="dt">"b"</span><span class="fu">:{</span><span class="dt">"y"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">1</span><span class="ot">,</span><span class="st">"two"</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"z"</span><span class="fu">:</span><span class="kw">true</span><span class="fu">}}</span></span></code></pre></div>
 <p>SHA-256:
 <code>2f9f93ece8a24b44224a0c7a4bc55a52b17c6f9469d44051fc2e4b7c5bf0f364</code></p>
 <p>One-element arrays, marked with <code><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I()</a></code> in R:</p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>tags <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="st">"only"</span><span class="op">)</span>, ids <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fl">7L</span><span class="op">)</span>, none <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>, scalar <span class="op">=</span> <span class="st">"only"</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb28"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb28-1"><a href="#cb28-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"ids"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">7</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"none"</span><span class="fu">:</span><span class="ot">[]</span><span class="fu">,</span><span class="dt">"scalar"</span><span class="fu">:</span><span class="st">"only"</span><span class="fu">,</span><span class="dt">"tags"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"only"</span><span class="ot">]</span><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb29"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb29-1"><a href="#cb29-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"ids"</span><span class="fu">:</span><span class="ot">[</span><span class="dv">7</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"none"</span><span class="fu">:</span><span class="ot">[]</span><span class="fu">,</span><span class="dt">"scalar"</span><span class="fu">:</span><span class="st">"only"</span><span class="fu">,</span><span class="dt">"tags"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"only"</span><span class="ot">]</span><span class="fu">}</span></span></code></pre></div>
 <p>SHA-256:
 <code>e41a830c6f955e535d8021d30aa533013aef0ba5a847325271489efe258502e4</code></p>
 <p>Integers, whole doubles and minus zero:</p>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>count <span class="op">=</span> <span class="fl">42L</span>, neg <span class="op">=</span> <span class="op">-</span><span class="fl">7L</span>, whole <span class="op">=</span> <span class="fl">3</span>, zero <span class="op">=</span> <span class="op">-</span><span class="fl">0</span>, big <span class="op">=</span> <span class="fl">2</span><span class="op">^</span><span class="fl">53</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb30"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb30-1"><a href="#cb30-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"big"</span><span class="fu">:</span><span class="dv">9007199254740992</span><span class="fu">,</span><span class="dt">"count"</span><span class="fu">:</span><span class="dv">42</span><span class="fu">,</span><span class="dt">"neg"</span><span class="fu">:</span><span class="dv">-7</span><span class="fu">,</span><span class="dt">"whole"</span><span class="fu">:</span><span class="dv">3</span><span class="fu">,</span><span class="dt">"zero"</span><span class="fu">:</span><span class="dv">0</span><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb31"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb31-1"><a href="#cb31-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"big"</span><span class="fu">:</span><span class="dv">9007199254740992</span><span class="fu">,</span><span class="dt">"count"</span><span class="fu">:</span><span class="dv">42</span><span class="fu">,</span><span class="dt">"neg"</span><span class="fu">:</span><span class="dv">-7</span><span class="fu">,</span><span class="dt">"whole"</span><span class="fu">:</span><span class="dv">3</span><span class="fu">,</span><span class="dt">"zero"</span><span class="fu">:</span><span class="dv">0</span><span class="fu">}</span></span></code></pre></div>
 <p>SHA-256:
 <code>4722b928eb89c377055a75d02d098584a2ffa5b735bebd3ec52eb94515d4e3f9</code></p>
 <p>Numbers that are not whole, and an exponent:</p>
-<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>p <span class="op">=</span> <span class="fl">0.1</span>, third <span class="op">=</span> <span class="fl">1</span><span class="op">/</span><span class="fl">3</span>, small <span class="op">=</span> <span class="fl">1e-7</span>, mean <span class="op">=</span> <span class="fl">2.5</span>, large <span class="op">=</span> <span class="fl">1e15</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb32"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb32-1"><a href="#cb32-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"large"</span><span class="fu">:</span><span class="dv">1e+15</span><span class="fu">,</span><span class="dt">"mean"</span><span class="fu">:</span><span class="fl">2.5</span><span class="fu">,</span><span class="dt">"p"</span><span class="fu">:</span><span class="fl">0.1</span><span class="fu">,</span><span class="dt">"small"</span><span class="fu">:</span><span class="dv">1e-07</span><span class="fu">,</span><span class="dt">"third"</span><span class="fu">:</span><span class="fl">0.3333333333333333</span><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb33"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb33-1"><a href="#cb33-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"large"</span><span class="fu">:</span><span class="dv">1e+15</span><span class="fu">,</span><span class="dt">"mean"</span><span class="fu">:</span><span class="fl">2.5</span><span class="fu">,</span><span class="dt">"p"</span><span class="fu">:</span><span class="fl">0.1</span><span class="fu">,</span><span class="dt">"small"</span><span class="fu">:</span><span class="dv">1e-07</span><span class="fu">,</span><span class="dt">"third"</span><span class="fu">:</span><span class="fl">0.3333333333333333</span><span class="fu">}</span></span></code></pre></div>
 <p>SHA-256:
 <code>c7e572cd9cb67b1e812a32f6d0ca1135b031e9b477aa85f2828380e47001d931</code></p>
 <p>Non-ASCII text, escaped characters and a CRLF:</p>
-<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>text <span class="op">=</span> <span class="st">"café 日本"</span>, quote <span class="op">=</span> <span class="st">"say \"hi\" \\ /"</span>, ctl <span class="op">=</span> <span class="st">"tab\there\r\nline\u0001"</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb34"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb34-1"><a href="#cb34-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"ctl"</span><span class="fu">:</span><span class="st">"tab</span><span class="ch">\t</span><span class="st">here</span><span class="ch">\n</span><span class="st">line</span><span class="ch">\u0001</span><span class="st">"</span><span class="fu">,</span><span class="dt">"quote"</span><span class="fu">:</span><span class="st">"say </span><span class="ch">\"</span><span class="st">hi</span><span class="ch">\"</span><span class="st"> </span><span class="ch">\\</span><span class="st"> /"</span><span class="fu">,</span><span class="dt">"text"</span><span class="fu">:</span><span class="st">"café 日本"</span><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb35"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb35-1"><a href="#cb35-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"ctl"</span><span class="fu">:</span><span class="st">"tab</span><span class="ch">\t</span><span class="st">here</span><span class="ch">\n</span><span class="st">line</span><span class="ch">\u0001</span><span class="st">"</span><span class="fu">,</span><span class="dt">"quote"</span><span class="fu">:</span><span class="st">"say </span><span class="ch">\"</span><span class="st">hi</span><span class="ch">\"</span><span class="st"> </span><span class="ch">\\</span><span class="st"> /"</span><span class="fu">,</span><span class="dt">"text"</span><span class="fu">:</span><span class="st">"café 日本"</span><span class="fu">}</span></span></code></pre></div>
 <p>SHA-256:
 <code>ed70aa8f526b44eb9c6a5777bff14b157341b21c74d42d7e68f58da0a8b85116</code></p>
 <p>Key order by bytes:</p>
-<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>b <span class="op">=</span> <span class="fl">1L</span>, a <span class="op">=</span> <span class="fl">2L</span>, B <span class="op">=</span> <span class="fl">3L</span>, <span class="st">"é"</span> <span class="op">=</span> <span class="fl">4L</span>, Z <span class="op">=</span> <span class="fl">5L</span>, <span class="st">"a b"</span> <span class="op">=</span> <span class="fl">6L</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb36"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb36-1"><a href="#cb36-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"B"</span><span class="fu">:</span><span class="dv">3</span><span class="fu">,</span><span class="dt">"Z"</span><span class="fu">:</span><span class="dv">5</span><span class="fu">,</span><span class="dt">"a"</span><span class="fu">:</span><span class="dv">2</span><span class="fu">,</span><span class="dt">"a b"</span><span class="fu">:</span><span class="dv">6</span><span class="fu">,</span><span class="dt">"b"</span><span class="fu">:</span><span class="dv">1</span><span class="fu">,</span><span class="dt">"é"</span><span class="fu">:</span><span class="dv">4</span><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb37"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb37-1"><a href="#cb37-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"B"</span><span class="fu">:</span><span class="dv">3</span><span class="fu">,</span><span class="dt">"Z"</span><span class="fu">:</span><span class="dv">5</span><span class="fu">,</span><span class="dt">"a"</span><span class="fu">:</span><span class="dv">2</span><span class="fu">,</span><span class="dt">"a b"</span><span class="fu">:</span><span class="dv">6</span><span class="fu">,</span><span class="dt">"b"</span><span class="fu">:</span><span class="dv">1</span><span class="fu">,</span><span class="dt">"é"</span><span class="fu">:</span><span class="dv">4</span><span class="fu">}</span></span></code></pre></div>
 <p>SHA-256:
 <code>c3ea39e19a92cc01c94c5ed1bf004ee41c38cb4878225082d5c87988364e19e7</code></p>
 <p>Missing values and empty containers:</p>
-<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>missing <span class="op">=</span> <span class="cn">NA</span>, none <span class="op">=</span> <span class="cn">NULL</span>, empty <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, obj <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb38"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb38-1"><a href="#cb38-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"empty"</span><span class="fu">:</span><span class="ot">[]</span><span class="fu">,</span><span class="dt">"missing"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"none"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"obj"</span><span class="fu">:{}}</span></span></code></pre></div>
+<div class="sourceCode" id="cb39"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb39-1"><a href="#cb39-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"empty"</span><span class="fu">:</span><span class="ot">[]</span><span class="fu">,</span><span class="dt">"missing"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"none"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"obj"</span><span class="fu">:{}}</span></span></code></pre></div>
 <p>SHA-256:
 <code>c1aacb504100f4547f348a663b1908dd8736f1464c4c4e2a9da52d8e220d6682</code></p>
 <p>Whole numbers by value. An integer and a double of the same value are
 written alike, and a JSON integer such as <code>1000000000000000</code>
 from another writer is written <code>1e+15</code>:</p>
-<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>int <span class="op">=</span> <span class="fl">7L</span>, dbl <span class="op">=</span> <span class="fl">7</span>, max_int <span class="op">=</span> <span class="fl">2147483647L</span>, e15 <span class="op">=</span> <span class="fl">1000000000000000</span>, e15_plus_1 <span class="op">=</span> <span class="fl">1000000000000001</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb40"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb40-1"><a href="#cb40-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"dbl"</span><span class="fu">:</span><span class="dv">7</span><span class="fu">,</span><span class="dt">"e15"</span><span class="fu">:</span><span class="dv">1e+15</span><span class="fu">,</span><span class="dt">"e15_plus_1"</span><span class="fu">:</span><span class="dv">1000000000000001</span><span class="fu">,</span><span class="dt">"int"</span><span class="fu">:</span><span class="dv">7</span><span class="fu">,</span><span class="dt">"max_int"</span><span class="fu">:</span><span class="dv">2147483647</span><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb41"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb41-1"><a href="#cb41-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"dbl"</span><span class="fu">:</span><span class="dv">7</span><span class="fu">,</span><span class="dt">"e15"</span><span class="fu">:</span><span class="dv">1e+15</span><span class="fu">,</span><span class="dt">"e15_plus_1"</span><span class="fu">:</span><span class="dv">1000000000000001</span><span class="fu">,</span><span class="dt">"int"</span><span class="fu">:</span><span class="dv">7</span><span class="fu">,</span><span class="dt">"max_int"</span><span class="fu">:</span><span class="dv">2147483647</span><span class="fu">}</span></span></code></pre></div>
 <p>SHA-256:
 <code>9878408c5aa86562a27ec9c63c5e0fac2172466e9ccb731478e2e24c685763a9</code></p>
 </div>
@@ -1106,9 +1162,12 @@ drift.</li>
 <code><a href="../articles/judges.html">vignette("judges")</a></code>: rubrics, validation records, human
 scores and admitting a judge.</li>
 <li>
+<code><a href="../articles/agent.html">vignette("agent")</a></code>: the folder a coding-agent run
+writes, with its trace.</li>
+<li>
 <code><a href="../reference/hr_store.html">?hr_store</a></code>, <code><a href="../reference/hr_store_import.html">?hr_store_import</a></code>,
-<code><a href="../reference/hr_bench_save.html">?hr_bench_save</a></code> and <code><a href="../reference/hr_trace_html.html">?hr_trace_html</a></code>: the full
-rules.</li>
+<code><a href="../reference/hr_register_store_kind.html">?hr_register_store_kind</a></code>, <code><a href="../reference/hr_bench_save.html">?hr_bench_save</a></code> and
+<code><a href="../reference/hr_trace_html.html">?hr_trace_html</a></code>: the full rules.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

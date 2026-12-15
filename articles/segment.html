@@ -55,6 +55,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
@@ -509,6 +515,12 @@ makes one call per chunk, as above.</li>
 each batch into standalone factual statements, with pronouns resolved
 and numbers kept as written.</li>
 </ul>
+<p>These requests go to the client’s model. When a recipe’s read spec
+names a <code>model</code> or a <code>temperature</code>,
+<code>contextual</code> and <code>proposition</code> send their requests
+with them too, as they do with its <code>effort</code>.
+<code>semantic</code> calls an embedder, and neither setting changes
+it.</p>
 <p>With <code>proposition_context_tokens</code> above 0, each
 <code>proposition</code> request also carries that many tokens from the
 end of the batch before it, so the model can resolve what the batch
@@ -611,6 +623,11 @@ signs that point to changing it, where its default came from and how to
 test it.</p>
 <p><code><a href="../articles/settings.html">vignette("settings")</a></code> lists every segmentation setting
 with its default.</p>
+<p>These defaults are provisional: a measurement study now under way
+will inform them, and any change will be announced in NEWS. See “Where
+defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>. Every
+segmentation setting is <code>untested</code> in
+<code>gr_settings_table("segment")</code>.</p>
 <p>Test a chunking first with the free statistics:
 <code><a href="../reference/gr_chunk_stats.html">gr_chunk_stats()</a></code> above, and <code><a href="../reference/gr_seg_recall.html">gr_seg_recall()</a></code>
 and <code><a href="../reference/gr_seg_pk.html">gr_seg_pk()</a></code> in <code><a href="../articles/compare.html">vignette("compare")</a></code>. To
@@ -807,13 +824,13 @@ windows into cuts.</p>
 <code>semantic_percentile</code> of them all. At the default of 90,
 about one gap in ten is cut whether the text changes topic or not.</li>
 <li>
-<code>"texttiling"</code> cuts by depth score, the rule of
-TextTiling (Hearst 1997). It compares the <code>semantic_window</code>
-sentences before each gap with those after it and finds the valleys of
-that similarity. It cuts a valley only when the valley is deep by two
-tests: Hearst’s cutoff, and a depth greater than the spread of the
-similarities. A text on one topic then gets at most about one cut, and a
-change of topic gets one.</li>
+<code>"texttiling"</code> cuts by depth score, the TextTiling rule.
+It compares the <code>semantic_window</code> sentences before each gap
+with those after it and finds the valleys of that similarity. It cuts a
+valley only when the valley is deep by two tests: TextTiling’s own
+cutoff, and a depth greater than the spread of the similarities. A text
+on one topic then gets at most about one cut, and a change of topic gets
+one.</li>
 </ul>
 <p>Both rules use the same embeddings, so they send the same
 requests.</p>
@@ -1044,6 +1061,17 @@ like the built-ins: it appears in <code><a href="../reference/gr_segmenters.html
 named in a recipe, and is held to the same cap.
 <code><a href="../reference/new_chunks.html">new_chunks()</a></code> builds the object it must return.
 <code><a href="../articles/extending.html">vignette("extending")</a></code> has a worked example.</p>
+<p><code><a href="../reference/gr_validate_stage.html">gr_validate_chunks()</a></code> checks a chunk set before a reader
+takes it, and stops with an error of class <code>gr_invalid_stage</code>
+that names the field at fault. <code><a href="../reference/gr_read.html">gr_read()</a></code> runs it on every
+chunk set it is handed, so a malformed set from your own segmenter fails
+at the hand-off with that message:</p>
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">broken</span> <span class="op">&lt;-</span> <span class="va">ch</span></span>
+<span><span class="va">broken</span><span class="op">$</span><span class="va">chunks</span><span class="op">$</span><span class="va">text</span> <span class="op">&lt;-</span> <span class="cn">NULL</span></span>
+<span><span class="fu"><a href="../reference/gr_validate_stage.html">gr_validate_chunks</a></span><span class="op">(</span><span class="va">broken</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;">:</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> This chunks object is malformed: `chunks$text` is missing: the table needs it.</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

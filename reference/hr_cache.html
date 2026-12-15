@@ -61,6 +61,12 @@ other."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -194,7 +200,7 @@ directory stays readable by the version that wrote it.</p>
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">cache</span> <span class="op">&lt;-</span> <span class="fu">hr_cache</span><span class="op">(</span>dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"harnessr-example-cache"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">cache</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;gr_cache&gt; /tmp/RtmpOU1MqJ/harnessr-example-cache</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;gr_cache&gt; /tmp/RtmpYjlwa6/harnessr-example-cache</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   0 entries, 0.0 B on disk; 0 hit(s), 0 miss(es), 0 write(s)</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Nothing is written until a call is cached.</span></span></span>

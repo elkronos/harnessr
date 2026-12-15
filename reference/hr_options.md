@@ -55,7 +55,9 @@ applies to the next run.
 
 - `api` ("responses"):
 
-  `"responses"` or `"chat"` request shape.
+  `"responses"` or `"chat"` request shape, or `"messages"` for
+  Anthropic's Messages API (see
+  [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)).
 
 - `api_base` ("https://api.openai.com/v1"):
 
@@ -89,8 +91,11 @@ applies to the next run.
 
 - `request_timeout` (120):
 
-  Per-request timeout, seconds. Untested: set when the HTTP client was
-  written.
+  Per-request timeout, seconds. A request that asks for many output
+  tokens waits longer: at least 60 seconds plus one per 30 tokens asked
+  for, up to an hour, since a reply that is not streamed sends nothing
+  until it is done. Untested: set when the HTTP client was written; the
+  longer wait was added after replies of 32,768 tokens timed out.
 
 - `safety_margin` (0.10):
 
@@ -336,6 +341,32 @@ applies to the next run.
   changed, such as base64 encoded, URL encoded or split across lines, is
   not masked; it is not a security boundary. Untested: a choice.
 
+- `secret_guard` (FALSE):
+
+  Whether
+  [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+  refuses, with an error of class `hr_secret_outbound`, a request whose
+  messages or tools carry the value of a credential variable: a variable
+  [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)
+  hides as a credential, such as `OPENAI_API_KEY`, with a value of 8
+  characters or more. The error names the variable, never the value.
+  Nothing is sent and nothing is spent. The automated run profiles turn
+  it on (see
+  [`hr_config_options()`](https://elkronos.github.io/harnessr/reference/hr_config_options.md)).
+  Like masking, it matches exact text and is not a security boundary.
+  Untested: a choice.
+
+- `offline_only` (FALSE):
+
+  Whether a request that would reach a model is refused, with an error
+  of class `hr_offline_only`: one sent over HTTP, through an ellmer
+  chat, or to a backend function, and an embeddings request
+  ([`hr_embed()`](https://elkronos.github.io/harnessr/reference/hr_embed.md)'s
+  `fallback` then decides). Mock, script and replay clients still
+  answer. A coding-agent run with an offline client turns it on, so a
+  mock whose handler calls a real client cannot spend money in a run
+  that has no dollar cap.
+
 - `price_max_age_days` (120):
 
   How old a price may be, in days, before a cost computed from it warns
@@ -378,6 +409,21 @@ applies to the next run.
   [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
   leaves on every model of the run. Untested: the other half was left
   for the error of counting tokens locally.
+
+- `auto_threshold` ("fixed"):
+
+  How that choice sets its cut-off. `"fixed"` uses `auto_max_tokens`.
+  `"effective_window"` uses, in its place, the smallest effective window
+  of the run's models, the length at which
+  [`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md)
+  found the model still reads reliably and which
+  [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
+  records; the `auto_room_share` condition still applies. When a model
+  of the run has no effective window recorded, the choice falls back to
+  `auto_max_tokens` and its trace note says so.
+  [`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md)
+  measures where the recipes' answers diverge on a reading set and
+  proposes a cut-off. Untested.
 
 - `reasoning_floor` (2048):
 
@@ -423,14 +469,14 @@ The settings listed last above were constants in the code until they
 were options; each keeps the constant's value. A trace records them, and
 `price_max_age_days`, `reserve_calls`, `reserve_usd`, `on_overflow`,
 `command_hide_env`, `command_env_keep`, `command_temp_home`,
-`command_hide_url_credentials` and `mask_secrets` (in its options
-snapshot) only when one is not its default, so a trace made at the
-defaults holds none of them. A function given as `on_overflow` is
+`command_hide_url_credentials`, `mask_secrets` and `secret_guard` (in
+its options snapshot) only when one is not its default, so a trace made
+at the defaults holds none of them. A function given as `on_overflow` is
 recorded as `"<function>"`. Each tuning setting's entry above
 (`temperature`, `max_retries`, `retry_pause_base`, `request_timeout`,
 `safety_margin`, `min_output_tokens`, `workers`, `price_max_age_days`
 and the settings listed last) says where its default came from, as do
-those of `allow_unpriced`, the reserves, `on_overflow` and the five
+those of `allow_unpriced`, the reserves, `on_overflow` and the six
 credential settings; "untested" means no measurement backs the value.
 The other entries are switches, limits and names, which are choices
 rather than tuned values.

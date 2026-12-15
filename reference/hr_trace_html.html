@@ -47,6 +47,12 @@ does not use R."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -143,8 +149,11 @@ locale.</p>
 time (UTC), models, the version of harnessr that recorded it, the name of
 the file it was read from and two masking counts; a summary table; the
 cost by model; the refusals, budget stop and errors, when the run had any;
-each request in a disclosure you open with a click; the events of
-<code><a href="hr_trace_events.html">hr_trace_events()</a></code>; and a conversation section when there is one (see
+the requests another model answered than the one asked for, when there are
+any; each request in a disclosure you open with a click; the events of
+<code><a href="hr_trace_events.html">hr_trace_events()</a></code>; a section for each type of event recorded with
+<code><a href="hr_trace_event.html">hr_trace_event()</a></code>, such as tool calls and policy decisions, when there
+are any; and a conversation section when there is one (see
 "Conversation" below). The report prices costs with the prices registered
 in your session when you write it, as <code><a href="hr_trace_cost.html">hr_trace_cost()</a></code> does. A
 signal is listed only as an event, with its advisory note: the page holds

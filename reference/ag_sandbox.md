@@ -1,0 +1,116 @@
+# Prepare a sandbox for a run
+
+`ag_sandbox()` makes a fresh workspace from a git repository at a commit
+and returns a sandbox the agent's tools run in. Your repository is read
+with `git archive`; nothing in it is changed, and untracked files are
+not copied.
+
+## Usage
+
+``` r
+ag_sandbox(repo, ref = "HEAD", kind = "copy", dir = NULL, ...)
+```
+
+## Arguments
+
+- repo:
+
+  A folder inside a git repository.
+
+- ref:
+
+  The commit to start from. `"HEAD"` by default.
+
+- kind:
+
+  `"copy"`, `"container"` or, on macOS, `"seatbelt"`, or the name of a
+  sandbox you registered with `hr_register("sandbox", ...)`.
+  `"seatbelt"` is the copy workspace with each command run under macOS's
+  `sandbox-exec` (see
+  [`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md)):
+  no network, no writes outside the workspace, and no reads of the files
+  that usually hold credentials. It does not hide the rest of the
+  machine, so like `"copy"` it is for offline clients only.
+
+- dir:
+
+  Where to make the sandbox. A new temporary folder by default.
+
+- ...:
+
+  Passed to the sandbox's own function. For `"container"`: `image`;
+  `memory`, the memory limit (`"4g"` by default); `cpus`, a CPU limit
+  (none by default); and `measure`, whether each command reports the
+  most memory it used (see
+  [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md)).
+  A command the container kills for running out of memory has status
+  `"error"` and `oom = TRUE` in its result.
+
+## Value
+
+An object of class `ag_sandbox`. Its fields: `root` (the workspace),
+`base` (the commit), `kind` and `isolates`; its functions:
+`exec(argv, timeout, parse)`, `read(path)`, `write(path, text)`,
+`exists(path)`, `files()`, [`diff()`](https://rdrr.io/r/base/diff.html),
+`reset(patch)`, `rebase(message)` (make the workspace as it stands the
+base later diffs are taken against) and `dispose()`. A container sandbox
+also has `resources`: its limits and its machine's CPUs and memory,
+which
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+keeps in `run.json`.
+
+## Details
+
+`"copy"` runs commands on this machine, with the credential variables
+hidden (see
+[`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md))
+and `HOME` pointed at an empty folder. It does not stop network use or
+reads by absolute path, so
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+allows it only with an offline client. `"container"` runs each command
+in a container with no network and a read-only root, the workspace its
+only writable mount; it needs a running Docker daemon, such as colima,
+and the image
+[`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md)
+builds.
+
+## See also
+
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+
+Other agent:
+[`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
+[`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
+[`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
+[`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
+[`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
+[`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
+[`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
+[`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
+[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
+[`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
+[`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
+[`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md),
+[`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
+[`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
+[`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+sb <- ag_sandbox(".")
+sb$files()[1:5]
+sb$write("NOTES.txt", "a note")
+cat(sb$diff())
+sb$dispose()
+} # }
+```

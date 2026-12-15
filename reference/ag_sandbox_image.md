@@ -1,0 +1,66 @@
+# Build the container sandbox's image
+
+`ag_sandbox_image()` builds the image the `"container"` sandbox runs
+commands in, from the Dockerfile shipped in
+`system.file("agent-sandbox", package = "harnessr")`: R with testthat,
+and digest, httr and jsonlite for tasks mined from packages that import
+them. Building it downloads the base image (about 1 GB) the first time,
+so run it once, yourself, when you are ready to; run it again after the
+Dockerfile changes.
+
+## Usage
+
+``` r
+ag_sandbox_image(name = ag_image_default(), docker = "docker")
+```
+
+## Arguments
+
+- name:
+
+  The image's name.
+
+- docker:
+
+  The docker program.
+
+## Value
+
+`name`, invisibly.
+
+## See also
+
+[`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)
+
+Other agent:
+[`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
+[`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
+[`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
+[`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
+[`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
+[`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
+[`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
+[`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
+[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
+[`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
+[`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
+[`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md),
+[`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
+[`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
+[`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+ag_sandbox_image()
+} # }
+```

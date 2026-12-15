@@ -1,0 +1,253 @@
+# Report an experiment against a reference arm and a rerun
+
+Compares every arm of an
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+with the `reference` arm, on the tasks and seeds every arm finished,
+through
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
+and labels each comparison:
+
+- `"detected: better"` / `"detected: worse"`:
+
+  The interval of the difference in solved share leaves out 0.
+
+- `"equivalent within margin"`:
+
+  The interval lies inside (-`margin`, `margin`) and `margin` is at
+  least the design MDD.
+
+- `"not detected"`:
+
+  Neither. When `margin` is below the design MDD the row says so: at
+  this many tasks an equivalence claim at that margin would say more
+  than the tasks hold, so it is never made.
+
+- `"descriptive only"`:
+
+  Fewer than `min_runs` seeds, or one cluster: no interval.
+
+## Usage
+
+``` r
+hr_experiment_report(
+  x,
+  reference,
+  rerun = NULL,
+  margin = 0.1,
+  icc = NULL,
+  conf = 0.95,
+  B = 2000,
+  seed = 1,
+  min_runs = 5L
+)
+
+# S3 method for class 'hr_experiment_report'
+print(x, ...)
+```
+
+## Arguments
+
+- x:
+
+  An
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  or
+  [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md)
+  result.
+
+- reference:
+
+  The name of the reference arm.
+
+- rerun:
+
+  The name of the rerun arm, or `NULL`.
+
+- margin:
+
+  The equivalence margin, a share in (0, 1): 0.05 for cheap components,
+  0.10 at laptop scale.
+
+- icc:
+
+  The intra-cluster correlation for
+  [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+  needed only when some cluster holds more than one task.
+
+- conf:
+
+  The confidence level.
+
+- B:
+
+  Bootstrap resamples for
+  [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md).
+
+- seed:
+
+  The seed of the resamples.
+
+- min_runs:
+
+  The fewest seeds for intervals, as in
+  [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md).
+
+- ...:
+
+  Ignored.
+
+## Value
+
+An object of class `hr_experiment_report`, a list with
+
+- `comparisons`:
+
+  One row per arm other than the reference: `arm`, `reference`, `rerun`
+  (whether it is the rerun arm), `estimate`, `lower`, `upper`, `p_disc`,
+  `mdd`, `margin`, `margin_below_mdd`, `label`, and `usd_per_solved` of
+  the arm and of the reference.
+
+- `rerun`:
+
+  `flip_rate` and `estimate` of the rerun against the reference, or
+  `NULL`.
+
+- `metrics`:
+
+  [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md)
+  of the runs compared.
+
+- `report`:
+
+  The
+  [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+  behind it.
+
+- `notes`:
+
+  What was left out and why, and how to read the labels.
+
+## Details
+
+The `rerun` arm is the reference's configuration run again under another
+name. Its comparison with the reference measures rerun noise: the report
+gives the share of task and seed pairs whose outcome flipped between the
+two, and a difference no larger than the rerun's is read as noise. An
+experiment without a rerun arm warns (class `hr_no_rerun`), and a rerun
+arm whose hash differs from the reference's warns (class
+`hr_rerun_differs`).
+
+The design MDD comes from
+[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
+with the tasks as items, their clusters, the share of task and seed
+pairs on which the two arms' outcomes differ as `p_disc` (at least one
+pair's worth), one-sided alpha `(1 - conf) / 2`, power 0.8 and Holm over
+the comparisons other than the rerun. Clustered tasks (more than one per
+cluster) need `icc`.
+
+## See also
+
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
+[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
+
+Other harness:
+[`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
+[`gr_condensation_check()`](https://elkronos.github.io/harnessr/reference/gr_condensation_check.md),
+[`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md),
+[`gr_qa_reference()`](https://elkronos.github.io/harnessr/reference/gr_qa_reference.md),
+[`gr_reading_set()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md),
+[`gr_reverse_text()`](https://elkronos.github.io/harnessr/reference/gr_reverse_text.md),
+[`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md),
+[`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
+[`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
+[`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md),
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+[`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md),
+[`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md),
+[`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md),
+[`hr_config_options()`](https://elkronos.github.io/harnessr/reference/hr_config_options.md),
+[`hr_config_profile()`](https://elkronos.github.io/harnessr/reference/hr_config_profile.md),
+[`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md),
+[`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md),
+[`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
+[`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
+[`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md),
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
+[`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md),
+[`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md),
+[`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md),
+[`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md),
+[`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md),
+[`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md),
+[`hr_effort_event()`](https://elkronos.github.io/harnessr/reference/hr_effort_event.md),
+[`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md),
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+[`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md),
+[`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md),
+[`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
+[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
+[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
+[`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
+[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+[`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
+[`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
+[`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),
+[`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
+[`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
+[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
+[`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md),
+[`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md),
+[`hr_register_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_kind.md),
+[`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md),
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
+[`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
+[`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md),
+[`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
+[`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md),
+[`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md),
+[`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md),
+[`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md),
+[`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md),
+[`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md),
+[`hr_sweep_check()`](https://elkronos.github.io/harnessr/reference/hr_sweep_check.md),
+[`hr_tests_verdict()`](https://elkronos.github.io/harnessr/reference/hr_tests_verdict.md),
+[`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md),
+[`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md),
+[`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md),
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md),
+[`hr_verdict()`](https://elkronos.github.io/harnessr/reference/hr_verdict.md),
+[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md)
+
+## Examples
+
+``` r
+set.seed(1)
+tasks <- stats::setNames(lapply(1:20, function(i) list(p = runif(1))), paste0("t", 1:20))
+runner <- function(arm, task, seed, run_dir) {
+  list(correct = stats::runif(1) < min(1, task$p + arm$lift), spent_usd = 0.01)
+}
+arms <- list(ref = list(lift = 0), ref_rerun = list(lift = 0, again = TRUE),
+             better = list(lift = 0.4))
+ex <- hr_experiment(arms, tasks, runner, tempfile("exp-"), seeds = 1:5)
+rpt <- suppressWarnings(hr_experiment_report(ex, "ref", rerun = "ref_rerun", B = 200))
+rpt
+#> <hr_experiment_report> 2 arm(s) against 'ref', 20 task(s), 5 seed(s)
+#>   ref_rerun           +6.0 points [ -7.6, +19.6]  MDD 42.8  not detected (rerun)
+#>   better             +34.0 points [+20.7, +47.3]  MDD 39.6  detected: better
+#>   The rerun arm's configuration differs from the reference's. 
+#>   At 20 task(s) the smallest difference the design detects is 39.6
+#>     points, above the 10-point margin, so no comparison is called
+#>     equivalent: "not detected" there means the experiment is too small
+#>     to tell, not that the arms are alike. 
+#>   The rerun flipped 42% of task and seed pairs; a difference no larger
+#>     than the rerun's (+6.0 points) is noise. 
+#>   Run-to-run variance is 56% of the total, above 10%: use runs = 10. 
+#>   Cost, pass^k, frontier share and rank intervals come from the cluster
+#>     bootstrap, which can undercover below 300 items or 30 clusters;
+#>     read them as rough. 
+#>   The frontier share (how often an arm is on the cost-accuracy frontier
+#>     over resamples) is an extension, not a published standard. 
+```

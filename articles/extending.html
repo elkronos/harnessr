@@ -55,6 +55,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
@@ -90,7 +96,11 @@
     
 <p>Each axis of harnessr is a registry: extractors and cleaners for
 ingest, segmenters, readers, embedders, and models. You can list each
-registry, swap one entry for another, and add your own.</p>
+registry, swap one entry for another, and add your own. The core and the
+coding-agent layer keep registries of the same kind (verifiers, context
+strategies, tools, sandboxes and loops), and the run store keeps one of
+the kinds of object it can hold, so another package can extend those
+too.</p>
 <p>harnessr treats your addition as it treats a built-in. Your module
 gets the same token caps, provenance and reporting, and it runs under
 the same call and spending limits. You can name it in a recipe, put it
@@ -408,6 +418,10 @@ endpoint.</li>
 <code>sends</code> lists input every run must send, as
 <code>list(tokens =, model =)</code>, so the pre-flight check refuses a
 run that cannot finish under the spending limit before it starts.</li>
+<li>
+<code>batched = TRUE</code> declares requests that go out in
+parallel batches. A batch cannot stop part way, so the check holds it to
+its worst case.</li>
 </ul>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_cost.html">hr_cost</a></span><span class="op">(</span>calls <span class="op">=</span> <span class="fl">4</span>, calls_max <span class="op">=</span> <span class="fl">6</span><span class="op">)</span><span class="op">$</span><span class="va">calls_max</span></span>
@@ -526,10 +540,19 @@ reader answers from the shortest chunk:</p>
 <span>  fn <span class="op">=</span> <span class="va">shortest</span><span class="op">)</span></span></code></pre></div>
 <p>The kinds are <code>"extractor"</code>, <code>"cleaner"</code>,
 <code>"segmenter"</code>, <code>"reader"</code>,
-<code>"embedder"</code>, <code>"protocol"</code> and
-<code>"step"</code>. For any other kind, <code><a href="../reference/hr_register.html">hr_register()</a></code>
-raises an error of class <code>hr_unknown_kind</code>. It also refuses a
-module that the kind’s own function would refuse:</p>
+<code>"embedder"</code>, <code>"protocol"</code>, <code>"step"</code>,
+<code>"verifier"</code>, <code>"context_strategy"</code>,
+<code>"tool"</code>, <code>"sandbox"</code> and <code>"loop"</code>. A
+verifier checks a candidate and returns a verdict
+(<code><a href="../reference/hr_verify.html">hr_verify()</a></code>); a context strategy decides what a request
+carries once its history grows (<code><a href="../reference/hr_context_apply.html">hr_context_apply()</a></code>). The
+last three belong to the coding-agent layer: what a model may call,
+where it runs, and how a run proceeds (<code><a href="../articles/agent.html">vignette("agent")</a></code>).
+The sections after this one register a tool, a verifier and a kind of
+stored object. For a kind that is not registered,
+<code><a href="../reference/hr_register.html">hr_register()</a></code> raises an error of class
+<code>hr_unknown_kind</code>. It also refuses a module that the kind’s
+own function would refuse:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_register.html">hr_register</a></span><span class="op">(</span><span class="st">"reader"</span>, <span class="st">"auto"</span>, fn <span class="op">=</span> <span class="va">identity</span>, signature <span class="op">=</span> <span class="st">"one|1|none"</span><span class="op">)</span>,</span>
 <span>         gr_reserved_name <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">)</span></span>
@@ -538,15 +561,15 @@ module that the kind’s own function would refuse:</p>
 <code><a href="../reference/hr_register.html">hr_register()</a></code> stores an entry with its version and
 contract, and a lookup such as <code><a href="../reference/gr_read.html">gr_read()</a></code> finds the entry by
 name and calls its function:</p>
-<p><img src="../reference/figures/registry.svg" class="r-plt" alt="hr_register(kind, name, fn, ..., version) stores an entry in the registry under one of seven kinds: extractor, cleaner, segmenter, reader, embedder, protocol and step. hr_register() stamps each entry it stores with its version and module contract 0.2. A lookup such as gr_read() calls registry_get() with the kind and name and calls the entry's fn; an unknown name raises gr_unknown_method and an unknown kind hr_unknown_kind. Signal calibrations keep their own contract, 0.1." width="100%"></p>
+<p><img src="../reference/figures/registry.svg" class="r-plt" alt="hr_register(kind, name, fn, ..., version) stores an entry in the registry under one of twelve kinds: extractor, cleaner, segmenter, reader, embedder, protocol, step, verifier, context_strategy, tool, sandbox and loop. The document layer registers the first six, the core the next three and the coding-agent layer the last three. hr_register() stamps each entry it stores with its version and module contract 0.3. A lookup such as gr_read() calls registry_get() with the kind and name and calls the entry's fn; an unknown name raises gr_unknown_method and an unknown kind hr_unknown_kind. Signal calibrations keep their own contract, 0.1." width="100%"></p>
 <p><code>hr_modules("reader")</code> lists the readers with the columns
 of their kind and the call stems each declares:</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_modules.html">hr_modules</a></span><span class="op">(</span><span class="st">"reader"</span><span class="op">)</span></span>
 <span><span class="va">r</span><span class="op">[</span><span class="va">r</span><span class="op">$</span><span class="va">name</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"longest"</span>, <span class="st">"shortest"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"signature"</span>, <span class="st">"calls"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;        name  signature           calls</span></span>
-<span><span class="co">#&gt; 6   longest one|1|none  longest.answer</span></span>
-<span><span class="co">#&gt; 13 shortest one|1|none shortest.answer</span></span></code></pre></div>
+<span><span class="co">#&gt; 7   longest one|1|none  longest.answer</span></span>
+<span><span class="co">#&gt; 14 shortest one|1|none shortest.answer</span></span></code></pre></div>
 <p>Listings such as <code><a href="../reference/gr_readers.html">gr_readers()</a></code> keep their own columns. A
 module you register with <code><a href="../reference/hr_register.html">hr_register()</a></code> appears in them as
 one registered with the kind’s own function does. Each listing ends with
@@ -569,8 +592,8 @@ and the listings show which version of your module is in place:</p>
 <span><span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_readers.html">gr_readers</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">r</span><span class="op">[</span><span class="va">r</span><span class="op">$</span><span class="va">name</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"longest"</span>, <span class="st">"shortest"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"version"</span>, <span class="st">"contract"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;        name version contract</span></span>
-<span><span class="co">#&gt; 6   longest    &lt;NA&gt;     &lt;NA&gt;</span></span>
-<span><span class="co">#&gt; 13 shortest   1.1.0      0.2</span></span></code></pre></div>
+<span><span class="co">#&gt; 7   longest    &lt;NA&gt;     &lt;NA&gt;</span></span>
+<span><span class="co">#&gt; 14 shortest   1.1.0      0.3</span></span></code></pre></div>
 <p>A step from <code><a href="../reference/hr_step.html">hr_step()</a></code> registers the same way, under the
 kind <code>"step"</code>; “Registering a step” in
 <code><a href="../articles/compose.html">vignette("compose")</a></code> shows it.</p>
@@ -582,7 +605,225 @@ receives only the effort for that label from a run’s <code>effort</code>
 map, as the built-in <code>contextual</code> and
 <code>proposition</code> segmenters do. Without
 <code>effort_label</code>, your segmenter gets the whole map and picks
-its own labels from it.</p>
+its own labels from it. When a recipe’s read spec names a
+<code>model</code> or a <code>temperature</code>, the segment spec your
+function receives carries them as <code>spec$model</code> and
+<code>spec$temperature</code>, unless <code>effort_label</code> returns
+<code>""</code>; pass them to <code><a href="../reference/hr_call.html">hr_call()</a></code> so the recipe’s
+model answers your segmenter’s requests.</p>
+</div>
+<div class="section level2">
+<h2 id="tool">A read-only tool for the coding agent<a class="anchor" aria-label="anchor" href="#tool"></a>
+</h2>
+<p>The coding agent (<code><a href="../articles/agent.html">vignette("agent")</a></code>) offers its model a
+catalog of tools. Another layer or package adds a tool to that registry
+through the core, with <code>hr_register("tool", ...)</code>, and never
+calls into the agent layer. The document layer adds
+<code>search_docs</code> and <code>read_document</code> this way.</p>
+<p><code><a href="../reference/ag_tool.html">ag_tool()</a></code> makes a tool from a plain R function. Each
+argument of the function becomes an argument of the tool, typed from its
+default, and <code>args</code> gives a type or a JSON schema where the
+default says nothing. An argument named <code>.ctx</code> is not offered
+to the model; it receives the workspace:</p>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">count_lines</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">path</span>, <span class="va">.ctx</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"%s has %d lines."</span>, <span class="va">path</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">.ctx</span><span class="op">$</span><span class="fu">path</span><span class="op">(</span><span class="va">path</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu"><a href="../reference/ag_tool.html">ag_tool</a></span><span class="op">(</span><span class="st">"count_lines"</span>, <span class="va">count_lines</span>, <span class="st">"Count the lines of a file in the repository."</span>,</span>
+<span>        args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>path <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>type <span class="op">=</span> <span class="st">"string"</span>, description <span class="op">=</span> <span class="st">"A file, relative to the root."</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>Registered directly, a tool is a function of <code>(args, ctx)</code>
+with its definition for the model from <code><a href="../reference/hr_tool.html">hr_tool()</a></code>,
+<code>mutates = FALSE</code>, and an <code>example</code> call for its
+conformance check:</p>
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_register.html">hr_register</a></span><span class="op">(</span><span class="st">"tool"</span>, <span class="st">"word_count"</span>, description <span class="op">=</span> <span class="st">"Count the words of a file."</span>,</span>
+<span>  version <span class="op">=</span> <span class="st">"1.0.0"</span>, mutates <span class="op">=</span> <span class="cn">FALSE</span>, example <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>path <span class="op">=</span> <span class="st">"R/a.R"</span><span class="op">)</span>,</span>
+<span>  tool <span class="op">=</span> <span class="fu"><a href="../reference/hr_tool.html">hr_tool</a></span><span class="op">(</span><span class="st">"word_count"</span>, <span class="st">"Count the words of a file in the repository."</span>,</span>
+<span>                 <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>type <span class="op">=</span> <span class="st">"object"</span>, properties <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>path <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>type <span class="op">=</span> <span class="st">"string"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                      required <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"path"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  fn <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">args</span>, <span class="va">ctx</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">words</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/scan.html" class="external-link">scan</a></span><span class="op">(</span><span class="va">ctx</span><span class="op">$</span><span class="fu">path</span><span class="op">(</span><span class="va">args</span><span class="op">$</span><span class="va">path</span><span class="op">)</span>, what <span class="op">=</span> <span class="st">""</span>, quiet <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"%s has %d words."</span>, <span class="va">args</span><span class="op">$</span><span class="va">path</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">words</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="op">}</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">t</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_modules.html">hr_modules</a></span><span class="op">(</span><span class="st">"tool"</span><span class="op">)</span></span>
+<span><span class="va">t</span><span class="op">[</span><span class="va">t</span><span class="op">$</span><span class="va">name</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"bash"</span>, <span class="st">"count_lines"</span>, <span class="st">"word_count"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"mutates"</span>, <span class="st">"version"</span>, <span class="st">"contract"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;           name mutates      version contract</span></span>
+<span><span class="co">#&gt; 1         bash    TRUE         &lt;NA&gt;     &lt;NA&gt;</span></span>
+<span><span class="co">#&gt; 2  count_lines   FALSE 0dc826489f2b      0.3</span></span>
+<span><span class="co">#&gt; 13  word_count   FALSE        1.0.0      0.3</span></span></code></pre></div>
+<p>A tool from outside the agent layer works under these rules:</p>
+<ul>
+<li>
+<code>ctx</code> holds only <code>root</code> (the workspace
+folder), <code>path(p)</code> (the full path of <code>p</code> inside
+it, refusing one that leaves it) and <code>timeout</code>, in seconds.
+The tool never sees the client, the policy or the sandbox.</li>
+<li>The tool returns its text as a character vector, or
+<code>list(text = , ok = FALSE)</code> to report a failure. An error
+goes back to the model as a failed call with its message, and the run
+goes on.</li>
+<li>A run offers the tool only when the configuration’s
+<code>tools.extra</code> names it, and its prompt then names the tool.
+<code><a href="../reference/ag_run.html">ag_run()</a></code> refuses to offer one registered with
+<code>mutates = TRUE</code> that way. The tool runs in your R session,
+outside the sandbox, so after each call the run compares the workspace
+with what it was. A tool that changed it raises an error of class
+<code>ag_tool_wrote</code>, which stops the run.</li>
+<li>
+<code>run.json</code> keeps the name, version and description of
+each tool offered this way, and <code><a href="../reference/ag_resume.html">ag_resume()</a></code> refuses, with
+class <code>ag_config_mismatch</code>, to go on with a tool whose
+version or description changed. <code><a href="../reference/ag_tool.html">ag_tool()</a></code> takes a hash of
+the function’s code as the version unless you give one.</li>
+</ul>
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">cfg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, tools.extra <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"count_lines"</span>, <span class="st">"word_count"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">cfg</span><span class="op">$</span><span class="va">values</span><span class="op">[[</span><span class="st">"tools.extra"</span><span class="op">]</span><span class="op">]</span></span>
+<span><span class="co">#&gt; [1] "count_lines" "word_count"</span></span></code></pre></div>
+<p>No extra tool is offered by default. This default is provisional: a
+measurement study now under way will inform it, and any change will be
+announced in NEWS. See “Where defaults come from” in
+<code><a href="../articles/settings.html">vignette("settings")</a></code>.
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code> covers the run configuration, and
+<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code> what the sandbox and the policy
+guard against.</p>
+</div>
+<div class="section level2">
+<h2 id="verifier">A verifier<a class="anchor" aria-label="anchor" href="#verifier"></a>
+</h2>
+<p>A verifier checks one candidate and returns a verdict from
+<code><a href="../reference/hr_verdict.html">hr_verdict()</a></code>: <code>"passed"</code>, <code>"failed"</code>,
+or <code>"error"</code> when it could not tell. It is a function of
+<code>(candidate, ctx)</code>. Give it <code>controls</code>, a
+candidate it must pass and one it must fail, so its conformance check
+can catch a verifier that passes everything:</p>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">in_range</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">candidate</span>, <span class="va">ctx</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">v</span> <span class="op">&lt;-</span> <span class="va">candidate</span><span class="op">$</span><span class="va">value</span></span>
+<span>  <span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">is.numeric</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="op">||</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="op">!=</span> <span class="fl">1L</span> <span class="op">||</span> <span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="kw"><a href="https://rdrr.io/r/base/function.html" class="external-link">return</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_verdict.html">hr_verdict</a></span><span class="op">(</span><span class="st">"error"</span>, <span class="st">"no number to check"</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="op">}</span></span>
+<span>  <span class="va">ok</span> <span class="op">&lt;-</span> <span class="va">v</span> <span class="op">&gt;=</span> <span class="va">candidate</span><span class="op">$</span><span class="va">lower</span> <span class="op">&amp;&amp;</span> <span class="va">v</span> <span class="op">&lt;=</span> <span class="va">candidate</span><span class="op">$</span><span class="va">upper</span></span>
+<span>  <span class="fu"><a href="../reference/hr_verdict.html">hr_verdict</a></span><span class="op">(</span><span class="kw">if</span> <span class="op">(</span><span class="va">ok</span><span class="op">)</span> <span class="st">"passed"</span> <span class="kw">else</span> <span class="st">"failed"</span>,</span>
+<span>             <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"%s against [%s, %s]"</span>, <span class="va">v</span>, <span class="va">candidate</span><span class="op">$</span><span class="va">lower</span>, <span class="va">candidate</span><span class="op">$</span><span class="va">upper</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu"><a href="../reference/hr_register.html">hr_register</a></span><span class="op">(</span><span class="st">"verifier"</span>, <span class="st">"in_range"</span>, fn <span class="op">=</span> <span class="va">in_range</span>, version <span class="op">=</span> <span class="st">"1.0.0"</span>,</span>
+<span>  description <span class="op">=</span> <span class="st">"A number lies within its bounds."</span>,</span>
+<span>  controls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>pass <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>value <span class="op">=</span> <span class="fl">5</span>, lower <span class="op">=</span> <span class="fl">0</span>, upper <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>,</span>
+<span>                  fail <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>value <span class="op">=</span> <span class="fl">50</span>, lower <span class="op">=</span> <span class="fl">0</span>, upper <span class="op">=</span> <span class="fl">10</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="../reference/hr_verify.html">hr_verify</a></span><span class="op">(</span><span class="st">"in_range"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>value <span class="op">=</span> <span class="fl">45.2</span>, lower <span class="op">=</span> <span class="fl">40</span>, upper <span class="op">=</span> <span class="fl">50</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;hr_verdict&gt; passed: 45.2 against [40, 50]</span></span>
+<span><span class="fu"><a href="../reference/hr_verify.html">hr_verify</a></span><span class="op">(</span><span class="st">"in_range"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>value <span class="op">=</span> <span class="st">"n/a"</span>, lower <span class="op">=</span> <span class="fl">40</span>, upper <span class="op">=</span> <span class="fl">50</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;hr_verdict&gt; error: no number to check</span></span></code></pre></div>
+<p><code><a href="../reference/hr_verify.html">hr_verify()</a></code> never stops its caller for the verifier’s
+sake: a verifier that raises an error, or returns something other than a
+verdict, gives an <code>"error"</code> verdict that says so. A verifier
+takes no settings beyond <code>controls</code>,
+<code>description</code>, <code>calls</code> and <code>version</code>;
+anything else it needs arrives in <code>ctx</code>. The built-in
+<code>"tests"</code>, <code>"quote"</code> and <code>"entailment"</code>
+verifiers are described in <code><a href="../reference/hr_verify.html">?hr_verify</a></code>.
+<code>hr_modules("verifier")</code> lists them with a
+<code>has_controls</code> column:</p>
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_modules.html">hr_modules</a></span><span class="op">(</span><span class="st">"verifier"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"has_controls"</span>, <span class="st">"version"</span>, <span class="st">"contract"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;         name has_controls version contract</span></span>
+<span><span class="co">#&gt; 1 entailment         TRUE    &lt;NA&gt;     &lt;NA&gt;</span></span>
+<span><span class="co">#&gt; 2   in_range         TRUE   1.0.0      0.3</span></span>
+<span><span class="co">#&gt; 3      quote         TRUE    &lt;NA&gt;     &lt;NA&gt;</span></span>
+<span><span class="co">#&gt; 4      tests         TRUE    &lt;NA&gt;     &lt;NA&gt;</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="sandbox-loop">Sandboxes and loops<a class="anchor" aria-label="anchor" href="#sandbox-loop"></a>
+</h2>
+<p>The other two kinds of the agent layer register the same way, but a
+run uses them under tighter conditions.</p>
+<p>A sandbox is a function of <code>(repo, ref, dir, ...)</code> that
+prepares a workspace and returns an object of class
+<code>ag_sandbox</code>, with the fields and functions
+<code><a href="../reference/ag_sandbox.html">?ag_sandbox</a></code> lists. Register it with
+<code>isolates = TRUE</code> only when it stops network use and writes
+outside the workspace: <code><a href="../reference/ag_run.html">ag_run()</a></code> lets a real model run only
+in a sandbox that isolates. The sandbox’s conformance rules
+(<code>is_sandbox</code>, <code>fresh_from_base</code>,
+<code>refuses_escape</code>, <code>write_shows_in_diff</code>,
+<code>exec_runs</code>) do not test network isolation, so harnessr takes
+<code>isolates</code> at its word. <code>ag_sandbox(kind = )</code> and
+<code>ag_run(sandbox = )</code> take the name of a registered sandbox;
+the configuration’s <code>safety.sandbox</code> takes only
+<code>"auto"</code>, <code>"container"</code> and
+<code>"copy"</code>.</p>
+<p>A loop is a function of <code>(state, ctx)</code> that runs a
+prepared task to a result. A run takes its loop from the configuration’s
+<code>loop.kind</code>, whose only value in this release is
+<code>"react_min"</code>. A loop you register is listed by
+<code>hr_modules("loop")</code> and has a conformance check
+(<code>returns_result</code>, <code>stops_at_cap</code>,
+<code>records_events</code>), but no run uses it yet.</p>
+</div>
+<div class="section level2">
+<h2 id="store-kind">A kind of object in the run store<a class="anchor" aria-label="anchor" href="#store-kind"></a>
+</h2>
+<p>The run store (<code><a href="../reference/hr_store.html">hr_store()</a></code>, “A run store” in
+<code><a href="../articles/sharing.html">vignette("sharing")</a></code>) holds traces, benchmarks and the
+records it knows. <code><a href="../reference/hr_register_store_kind.html">hr_register_store_kind()</a></code> adds a kind for
+objects of another class. Give it the class, a <code>to_record()</code>
+function that returns the object’s rows as a data frame, an optional
+<code>from_record()</code> that rebuilds the object from them, the side
+of the store (<code>"runs"</code> or <code>"heldout"</code>) and a name.
+In a package, register the kind in <code>.onLoad()</code> and remove it
+in <code>.onUnload()</code>:</p>
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">.onLoad</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">libname</span>, <span class="va">pkgname</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu">harnessr</span><span class="fu">::</span><span class="fu"><a href="../reference/hr_register_store_kind.html">hr_register_store_kind</a></span><span class="op">(</span><span class="st">"wordtally"</span>, to_record <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="va">x</span><span class="op">$</span><span class="va">rows</span>,</span>
+<span>    from_record <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">rows</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/structure.html" class="external-link">structure</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>rows <span class="op">=</span> <span class="va">rows</span><span class="op">)</span>, class <span class="op">=</span> <span class="st">"wordtally"</span><span class="op">)</span>,</span>
+<span>    side <span class="op">=</span> <span class="st">"runs"</span>, name <span class="op">=</span> <span class="st">"word_tally"</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">.onUnload</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">libpath</span><span class="op">)</span> <span class="fu">harnessr</span><span class="fu">::</span><span class="fu"><a href="../reference/hr_unregister_store_kind.html">hr_unregister_store_kind</a></span><span class="op">(</span><span class="st">"word_tally"</span><span class="op">)</span></span></code></pre></div>
+<p>The store then writes, checks and reads the kind as it does its own
+records:</p>
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_register_store_kind.html">hr_register_store_kind</a></span><span class="op">(</span><span class="st">"wordtally"</span>, to_record <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="va">x</span><span class="op">$</span><span class="va">rows</span>,</span>
+<span>  from_record <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">rows</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/structure.html" class="external-link">structure</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>rows <span class="op">=</span> <span class="va">rows</span><span class="op">)</span>, class <span class="op">=</span> <span class="st">"wordtally"</span><span class="op">)</span>,</span>
+<span>  side <span class="op">=</span> <span class="st">"runs"</span>, name <span class="op">=</span> <span class="st">"word_tally"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">tally</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/structure.html" class="external-link">structure</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>rows <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>word <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"revenue"</span>, <span class="st">"costs"</span><span class="op">)</span>, n <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3L</span>, <span class="fl">1L</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                   class <span class="op">=</span> <span class="st">"wordtally"</span><span class="op">)</span></span>
+<span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store.html">hr_store</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"extending-store"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">s</span>, <span class="va">tally</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_get.html">hr_store_get</a></span><span class="op">(</span><span class="va">s</span>, <span class="va">uid</span><span class="op">)</span>, <span class="va">tally</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span>
+<span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_objects</a></span><span class="op">(</span><span class="va">s</span><span class="op">)</span><span class="op">$</span><span class="va">kind</span></span>
+<span><span class="co">#&gt; [1] "word_tally"</span></span>
+<span></span>
+<span><span class="fu"><a href="../reference/hr_unregister_store_kind.html">hr_unregister_store_kind</a></span><span class="op">(</span><span class="st">"word_tally"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">path</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<p>A name or class registered twice, or one of the store’s own kinds, is
+refused with an error of class <code>hr_store_kind_exists</code>.
+harnessr keeps a registration after the package that made it unloads;
+without <code><a href="../reference/hr_unregister_store_kind.html">hr_unregister_store_kind()</a></code>, the next load of that
+package is refused. The document layer registers two kinds this way:
+<code>"corpus_summary"</code>, the summary rows of a
+<code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> result, on the runs side, and
+<code>"label_sheet"</code>, a sheet from <code><a href="../reference/gr_label_sheet.html">gr_label_sheet()</a></code>,
+on the heldout side.</p>
+</div>
+<div class="section level2">
+<h2 id="new-kind">A kind of module of your own<a class="anchor" aria-label="anchor" href="#new-kind"></a>
+</h2>
+<p><code><a href="../reference/hr_register_kind.html">hr_register_kind()</a></code> tells the core about a new kind of
+module. The layer that owns the kind keeps its registry and gives the
+core three functions: <code><a href="https://rdrr.io/r/base/get.html" class="external-link">get()</a></code>, which returns the entries as a
+named list;
+<code>set(name, fn, ..., description, calls, version, contract)</code>,
+which checks and files one module; and
+<code>check(name, client, path, input)</code>, which runs the kind’s
+conformance check. <code><a href="../reference/hr_register.html">hr_register()</a></code> and
+<code><a href="../reference/hr_modules.html">hr_modules()</a></code> then work for the kind as for the built-in
+ones. The agent layer registers its three kinds this way, and
+<code><a href="../reference/hr_register_kind.html">?hr_register_kind</a></code> shows a small kind of your own.</p>
 </div>
 <div class="section level2">
 <h2 id="parameter-schemas">Parameter schemas<a class="anchor" aria-label="anchor" href="#parameter-schemas"></a>
@@ -607,9 +848,9 @@ them, and a module that breaks a rule stays registered and runs as
 before. Every built-in reader and segmenter passes.</p>
 <p>The <code>longest</code> reader above passes all nine reader
 rules:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_check_reader.html">gr_check_reader</a></span><span class="op">(</span><span class="st">"longest"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_conformance&gt; reader 'longest', contract 0.2</span></span>
+<span><span class="co">#&gt; &lt;hr_conformance&gt; reader 'longest', contract 0.3</span></span>
 <span><span class="co">#&gt;   passes all 9 rules</span></span>
 <span><span class="co">#&gt;   ok    is_function</span></span>
 <span><span class="co">#&gt;   ok    runs</span></span>
@@ -623,7 +864,7 @@ rules:</p>
 <p>This one does not. It sends a call under a label it did not declare,
 makes two requests where its cost function promised one, and names a
 chunk that does not exist:</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_register_reader.html">gr_register_reader</a></span><span class="op">(</span><span class="st">"loose"</span>, signature <span class="op">=</span> <span class="st">"one|2|none"</span>, calls <span class="op">=</span> <span class="st">"loose.answer"</span>,</span>
 <span>  cost <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">input_stats</span>, <span class="va">params</span><span class="op">)</span> <span class="fu"><a href="../reference/hr_cost.html">hr_cost</a></span><span class="op">(</span>calls <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,</span>
 <span>  fn <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">chunks</span>, <span class="va">question</span>, <span class="va">client</span>, <span class="va">spec</span>, <span class="va">trace</span><span class="op">)</span> <span class="op">{</span></span>
@@ -635,7 +876,7 @@ chunk that does not exist:</p>
 <span>  <span class="op">}</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/gr_check_reader.html">gr_check_reader</a></span><span class="op">(</span><span class="st">"loose"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_conformance&gt; reader 'loose', contract 0.2</span></span>
+<span><span class="co">#&gt; &lt;hr_conformance&gt; reader 'loose', contract 0.3</span></span>
 <span><span class="co">#&gt;   fails 3 of 9 rules</span></span>
 <span><span class="co">#&gt;   FAIL  chunks_used: chunk id(s) 99 are not in the chunks</span></span>
 <span><span class="co">#&gt;   FAIL  calls_declared: label(s) 'other.answer' not under the declared stems loose.answer</span></span>
@@ -673,9 +914,9 @@ without <code>cost</code>.</li>
 example document has no bullets, so <code>by_bullet</code> returns it as
 a single chunk over the 150-token cap the check cuts with, and
 <code><a href="../reference/gr_segment.html">gr_segment()</a></code> has to split it:</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_check_segmenter.html">gr_check_segmenter</a></span><span class="op">(</span><span class="st">"by_bullet"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_conformance&gt; segmenter 'by_bullet', contract 0.2</span></span>
+<span><span class="co">#&gt; &lt;hr_conformance&gt; segmenter 'by_bullet', contract 0.3</span></span>
 <span><span class="co">#&gt;   fails 1 of 8 rules</span></span>
 <span><span class="co">#&gt;   FAIL  within_cap: 1 chunk(s) over the 150-token cap</span></span>
 <span><span class="co">#&gt;   ok    is_function</span></span>
@@ -687,7 +928,7 @@ a single chunk over the 150-token cap the check cuts with, and
 <span><span class="co">#&gt;   ok    calls_declared: no model calls</span></span></code></pre></div>
 <p>Splitting on blank lines as well as bullets keeps every chunk under
 the cap:</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_register_segmenter.html">gr_register_segmenter</a></span><span class="op">(</span><span class="st">"by_bullet"</span>, description <span class="op">=</span> <span class="st">"one chunk per bullet or paragraph"</span>,</span>
 <span>  fn <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">doc</span>, <span class="va">spec</span>, <span class="va">client</span>, <span class="va">trace</span><span class="op">)</span> <span class="op">{</span></span>
 <span>    <span class="va">units</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/strsplit.html" class="external-link">strsplit</a></span><span class="op">(</span><span class="va">doc</span><span class="op">$</span><span class="va">text</span>, <span class="st">"\n(?=[-*])|\n\\s*\n"</span>, perl <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
@@ -695,7 +936,7 @@ the cap:</p>
 <span>  <span class="op">}</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/gr_check_segmenter.html">gr_check_segmenter</a></span><span class="op">(</span><span class="st">"by_bullet"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_conformance&gt; segmenter 'by_bullet', contract 0.2</span></span>
+<span><span class="co">#&gt; &lt;hr_conformance&gt; segmenter 'by_bullet', contract 0.3</span></span>
 <span><span class="co">#&gt;   passes all 8 rules</span></span>
 <span><span class="co">#&gt;   ok    is_function</span></span>
 <span><span class="co">#&gt;   ok    runs</span></span>
@@ -716,7 +957,7 @@ Pass <code>client =</code> to check it against another client.</p>
 <code>rule</code>, <code>ok</code> and <code>detail</code> columns. If
 you maintain a package of modules, its tests can assert on that data
 frame:</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_check_reader.html">gr_check_reader</a></span><span class="op">(</span><span class="st">"loose"</span><span class="op">)</span></span>
 <span><span class="va">res</span><span class="op">$</span><span class="va">rule</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">ok</span><span class="op">)</span> <span class="op">&amp;</span> <span class="op">!</span><span class="va">res</span><span class="op">$</span><span class="va">ok</span><span class="op">]</span></span>
 <span><span class="co">#&gt; [1] "chunks_used"       "calls_declared"    "calls_within_cost"</span></span></code></pre></div>
@@ -736,9 +977,9 @@ first two calls and answers every one after.</li>
 </ul>
 <p>The <code>longest</code> reader still finishes, and stays within its
 cost, when every request is rate limited:</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_check_reader.html">gr_check_reader</a></span><span class="op">(</span><span class="st">"longest"</span>, client <span class="op">=</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span>mode <span class="op">=</span> <span class="fl">429</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_conformance&gt; reader 'longest', contract 0.2</span></span>
+<span><span class="co">#&gt; &lt;hr_conformance&gt; reader 'longest', contract 0.3</span></span>
 <span><span class="co">#&gt;   passes all 9 rules</span></span>
 <span><span class="co">#&gt;   ok    is_function</span></span>
 <span><span class="co">#&gt;   ok    runs</span></span>
@@ -751,7 +992,58 @@ cost, when every request is rate limited:</p>
 <span><span class="co">#&gt;   ok    calls_within_cost: 1 request(s) made, at most 1 expected</span></span></code></pre></div>
 <p>Both checks use the core helper <code><a href="../reference/hr_check_module.html">hr_check_module()</a></code>, which
 checks a module of any kind against rules you write. “Checking a module”
-in <code><a href="../articles/compose.html">vignette("compose")</a></code> covers it.</p>
+in <code><a href="../articles/compose.html">vignette("compose")</a></code> covers it. The checks of the other
+kinds are internal, and the package’s conformance tests run them on
+every registered module. To check a tool, a verifier or another kind of
+module in your own package’s tests, run <code><a href="../reference/hr_check_module.html">hr_check_module()</a></code>
+with rules of your own:</p>
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_check_module.html">hr_check_module</a></span><span class="op">(</span><span class="va">in_range</span>, <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>pass <span class="op">=</span> <span class="fu">in_range</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>value <span class="op">=</span> <span class="fl">5</span>, lower <span class="op">=</span> <span class="fl">0</span>, upper <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>       fail <span class="op">=</span> <span class="fu">in_range</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>value <span class="op">=</span> <span class="fl">50</span>, lower <span class="op">=</span> <span class="fl">0</span>, upper <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span>, rules <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>passes_control <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">out</span><span class="op">)</span> <span class="va">out</span><span class="op">$</span><span class="va">pass</span><span class="op">$</span><span class="va">status</span> <span class="op">==</span> <span class="st">"passed"</span>,</span>
+<span>                fails_control <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">out</span><span class="op">)</span> <span class="va">out</span><span class="op">$</span><span class="va">fail</span><span class="op">$</span><span class="va">status</span> <span class="op">==</span> <span class="st">"failed"</span><span class="op">)</span>,</span>
+<span>   kind <span class="op">=</span> <span class="st">"verifier"</span>, name <span class="op">=</span> <span class="st">"in_range"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;hr_conformance&gt; verifier 'in_range', contract 0.3</span></span>
+<span><span class="co">#&gt;   passes all 4 rules</span></span>
+<span><span class="co">#&gt;   ok    is_function</span></span>
+<span><span class="co">#&gt;   ok    runs</span></span>
+<span><span class="co">#&gt;   ok    passes_control</span></span>
+<span><span class="co">#&gt;   ok    fails_control</span></span></code></pre></div>
+<div class="section level3">
+<h3 id="contract">Module contract 0.3<a class="anchor" aria-label="anchor" href="#contract"></a>
+</h3>
+<p>The module contract is what the core requires of a module and what a
+conformance report says about it. Its version is 0.3, and it covers four
+things:</p>
+<ul>
+<li>the kinds of module, the twelve listed in “Registering any kind with
+hr_register()”;</li>
+<li>the entry fields <code>version</code> and <code>contract</code>,
+which every listing shows as its last two columns;</li>
+<li>the conformance report: an <code>hr_conformance</code> data frame
+with <code>rule</code>, <code>ok</code> and <code>detail</code>, the
+attributes <code>kind</code>, <code>name</code>, <code>contract</code>
+and <code>warnings</code>, and <code>is_function</code> and
+<code>runs</code> as its first two rows;</li>
+<li>the rules of each kind.</li>
+</ul>
+<p>Version 0.3 added the verifier, context strategy, tool, sandbox and
+loop kinds with their rules, and the entry fields only those kinds have,
+such as a verifier’s <code>has_controls</code>. Nothing else changed. A
+module registered with <code><a href="../reference/hr_register.html">hr_register()</a></code> records the version in
+its <code>contract</code> field, and every report records it in its
+<code>contract</code> attribute:</p>
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_check_reader.html">gr_check_reader</a></span><span class="op">(</span><span class="st">"longest"</span><span class="op">)</span>, <span class="st">"contract"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "0.3"</span></span></code></pre></div>
+<p>Any change to the kinds, the entry fields, the report or a rule
+raises the minor version. Signal calibrations
+(<code><a href="../reference/hr_calibrate_signal.html">hr_calibrate_signal()</a></code>) keep a contract of their own, at
+0.1, so a calibration saved earlier keeps its key when the module
+contract moves. <code>CONTRACT.md</code> in the source repository lists
+every rule of every kind and the changes of each version.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="next">Next<a class="anchor" aria-label="anchor" href="#next"></a>
@@ -780,6 +1072,13 @@ replaying a run.</li>
 <li>
 <code><a href="../articles/effort.html">vignette("effort")</a></code>: effort, by stage or raised when a
 stage goes wrong.</li>
+<li>
+<code><a href="../articles/agent.html">vignette("agent")</a></code>: the coding agent that offers your
+tools, and <code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>: the sandbox and policy
+around them.</li>
+<li>
+<code><a href="../articles/sharing.html">vignette("sharing")</a></code>: the run store your stored kinds go
+into.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

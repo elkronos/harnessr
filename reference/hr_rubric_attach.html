@@ -51,6 +51,12 @@ the time you use it."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -172,7 +178,7 @@ with <code>hr_rubric_mismatch</code> (and <code>hr_bad_rubric</code>).</p>
 <span class="r-in"><span><span class="va">back</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_rubric_save.html">hr_rubric_read</a></span><span class="op">(</span><span class="va">path</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">back</span><span class="op">$</span><span class="va">validations</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_validation&gt; config 1cd1336f69cd (grade, mock-model)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: file, record_sha256 5ed92f954810</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: file, record_sha256 3ce4c6f152d3</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: not given, labels_sha256 136262ce7a9c</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative</span>

@@ -1,10 +1,11 @@
 # Look up a model's capabilities
 
 Resolution order: user-registered exact id, built-in exact id, alias,
-family regex, then a conservative default. The returned list always
-carries `certain`, which is `FALSE` when the answer came from a regex or
-the default. Verify such an entry before you rely on it for cost
-control.
+the same three for the id without a gateway's prefix, family regex (on
+the id, then on the id without the prefix), then a conservative default.
+The returned list always carries `certain`, which is `FALSE` when the
+answer came from a regex or the default. Verify such an entry before you
+rely on it for cost control.
 
 ## Usage
 
@@ -24,10 +25,24 @@ A named list: `id`, `context_window`, `max_output`, `input_usd`,
 `output_usd` and `cached_input_usd` (per 1M tokens, used by
 [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)),
 `reasoning`, `supports_temperature`, `kind`, `dimensions`, `as_of`,
-`certain`, and `source` (`"registered"`, `"builtin"`, `"alias"`,
-`"pattern:..."` or `"default"`).
+`effective_window` (`NA` unless measured), `certain`, `source`
+(`"registered"`, `"builtin"`, `"alias"`, `"pattern:..."` or
+`"default"`), and `lookup_id`, the id the entry was found under: `id`
+itself, or `id` without a gateway's prefix.
 
 ## Details
+
+A gateway's prefix is what LiteLLM, OpenRouter or a cloud adds to a
+provider's id: everything up to the last `/` (`"openai/gpt-5"`,
+`"azure/gpt-5"`, `"anthropic/claude-opus-5-5"`), Amazon Bedrock's
+`"anthropic."` with or without a region in front (`"us."`, `"eu."`,
+`"global."`) and its version suffix (`"-v1:0"`), and Vertex AI's `@`
+date. The entry found under the bare id is returned with `id` the id as
+given, and `lookup_id` the bare id; the request still sends the id as
+given. A built-in entry found this way is `certain`. A registered one is
+not, and warns with class `gr_unknown_model`, because a gateway can
+charge another price than the one registered for the bare id: register
+the gateway's id to be sure.
 
 An alias (`"chatgpt-4o-latest"`, say) takes the entry of the model it
 names, a registered override of that model included, and reports the
@@ -51,6 +66,7 @@ Other cost and token functions:
 [`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md),
 [`hr_model_limits()`](https://elkronos.github.io/harnessr/reference/hr_model_limits.md),
 [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md),
+[`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md),
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
 [`hr_set_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_set_tokenizer.md),
 [`hr_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_tokenizer.md),
@@ -66,6 +82,21 @@ hr_model_info("gpt-4o")[c("context_window", "max_output", "certain")]
 #> 
 #> $max_output
 #> [1] 16384
+#> 
+#> $certain
+#> [1] TRUE
+#> 
+
+# A gateway's spelling of a known model finds the model's entry.
+hr_model_info("openai/gpt-5")[c("id", "lookup_id", "context_window", "certain")]
+#> $id
+#> [1] "openai/gpt-5"
+#> 
+#> $lookup_id
+#> [1] "gpt-5"
+#> 
+#> $context_window
+#> [1] 400000
 #> 
 #> $certain
 #> [1] TRUE

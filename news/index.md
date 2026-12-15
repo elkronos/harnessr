@@ -2,6 +2,1137 @@
 
 ## harnessr 0.7.0.9000
 
+### Coding agent: test runs, paths and context
+
+- New
+  [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md)
+  finds what a task’s hidden tests need that its prompt never states.
+  Its interface check, free and run without a model, parses the code
+  before and after the task’s solution for new functions and arguments
+  the tests use. Given a client, a model review (one call per task,
+  under `max_usd`) lists more, such as exact wording. `apply = "tag"`
+  tags such tasks; `apply = "state"` writes the names the check found
+  into the prompt. A model’s findings only tag.
+  [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md)
+  runs the check on every mined task: `interface = "tag"` (the default),
+  `"state"` or `"none"`.
+
+- Tasks may carry `tags`: `ag_task(tags = )` and a task specification’s
+  `tags`. A tag changes nothing about the run.
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  records a task’s tags, and
+  [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
+  gains `by_tag`, each arm’s results per tag, with a finding that gives
+  each arm’s pass rate without the tagged tasks. The evaluate, harnessr,
+  lifecycle and pkgload task sets tag 15 tasks whose hidden tests need a
+  name the prompt never gives (`unstated_names`) or a sentence word for
+  word (`exact_wording`). The prompts of 18 tasks in the evaluate,
+  harnessr, lifecycle, pkgload and R6 sets now name the functions and
+  arguments their tests use (`ag_task_set_review(apply = "state")`);
+  their `unstated_names` tags are gone.
+
+- A task with hidden tests now gets a repair round when its visible
+  tests end in an error, such as a change that no longer parses, not
+  only when they fail. It goes straight to the hidden tests when there
+  are no visible tests or they ran past the time limit, since no repair
+  changes either.
+
+- The protected-path rule judges a path as the sandbox resolves it, so
+  `/work/tests/x.R`, the workspace’s full name for it, or
+  `././tests/x.R` is refused like `tests/x.R`. Before, only the plain
+  relative name was.
+
+- New
+  [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
+  reads finished run folders and reports what went wrong inside them:
+  tool errors, denied calls, protected files put back, test runs that
+  could not run the tests, prompt caches lost after compaction, repeat
+  views, and where the time and tokens went. It writes nothing.
+
+- `run_tests` now runs the repository’s visible tests when the task’s
+  own test command is aimed at hidden tests. Before, that command looked
+  only for the hidden files, which are not in the workspace until the
+  end, so the model got “No test files found” and never saw a test
+  result. The repair gate had the same fault: it read that answer as an
+  error, not a failure, so a task with hidden tests never had a repair
+  round. Both now run the visible tests.
+
+- The file tools take an absolute path that names the workspace, such as
+  `/work/R/a.R` inside the container or the workspace’s folder on this
+  machine, and read it as relative to the root. Other absolute paths are
+  still refused.
+
+- `view` with an empty path lists the root. A path of `/dev/null` is
+  refused with a message that points to `create`, or to editing the
+  file.
+
+- A failed `edit` says when `old_text` differs from the file only in
+  spaces, tabs or line ends, and otherwise shows up to three numbered
+  lines closest to its first line, so the model need not view the file
+  again.
+
+- New setting `tools.view_unchanged`, off by default: when on, `view`
+  asked again for the same lines of an unchanged file says so in one
+  line instead of repeating them; asked a third time, it shows them.
+  While at its default it leaves the configuration hash unchanged.
+
+- Protected paths are read from the workspace root. A shell command that
+  writes `t/DESCRIPTION`, `R/DESCRIPTION` or a file under `/tmp` is no
+  longer denied as if it changed the package’s own `DESCRIPTION`; after
+  `cd` to a folder outside the workspace, relative writes are outside it
+  too. A path with `..`, a glob or a variable is still judged by name.
+
+- New setting `safety.new_tests`, off by default and tighten-only: when
+  a person turns it on, the model may create new test files named
+  `tests/testthat/test-*.R`. Existing tests stay protected, as do helper
+  and setup files. The model’s files run in the visible test rounds, are
+  taken out before the hidden tests run and out of the patch, and are
+  kept in the run folder under `own-tests/`; `result.json` and the
+  report say the setting was on.
+  [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md)
+  gains `new_tests`.
+
+- [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md)
+  hides only the files under `tests/` that a task’s hidden test files
+  can use: those tests, helper and setup files, their snapshots, and
+  files whose name or folder the tests name. Other changed files, such
+  as a generated record, stay as they were at the start, so the model’s
+  workspace keeps them.
+
+- New context strategy `"state_snapshot"`, opt-in through
+  `context.strategy`: past the trigger it clears tool results a later
+  call made stale (an earlier read of a file read or changed again, an
+  earlier test run), then the oldest results if still needed, and adds
+  one message stating the current state of each file and the last test
+  run.
+
+- The default `context.max_tokens` is now 240,000 (was 100,000), so at
+  the default trigger share compaction starts near 168,000 tokens rather
+  than 70,000, or at the model’s window less its reply if that is
+  smaller. This changes the configuration hash of a default
+  configuration, so the pinned reference configuration
+  ([`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md))
+  moved with it: results run against the old reference are not
+  comparable with new ones.
+
+### Effort for every model, and settings that now take effect
+
+- harnessr now knows the current Claude models: their limits, their
+  family, the reasoning efforts each takes and how each turns thinking
+  off. They ship without prices; set those with
+  [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md).
+  A Claude id harnessr does not list is matched by its family’s pattern,
+  with a warning that the limits are a guess. Before, every Claude id
+  fell to the unknown model, which was taken for a non-reasoning one, so
+  an effort asked of it was never sent.
+- Two model registry fields, also columns of the models file and
+  arguments of
+  [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md):
+  `effort_levels`, the efforts a model takes, and `thinking_off`, how it
+  turns thinking off (`"disabled"`, `"between_tools"`, or `"none"` for a
+  model that cannot). An effort a model does not take is refused with
+  `gr_bad_setting` before a request is sent.
+  [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md)
+  lists both.
+- An effort asked of a model whose entry is only a guess, and that is
+  not known to reason, is not sent; the first such call per model now
+  warns with class `hr_effort_unsent`, naming the registration that
+  fixes it. Before, it was dropped without a word.
+- `"max"` is a known effort level, and the `model.effort` setting of
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  takes every level: `"none"`, `"minimal"`, `"low"`, `"medium"`,
+  `"high"`, `"xhigh"` and `"max"`.
+- `model.thinking = "off"` sends what the model takes to turn thinking
+  off, and a run on a model that cannot stops before its first request
+  (`ag_thinking_unsupported`). On a client of another API than the
+  Messages API, `model.thinking` is not sent; the run now warns once
+  (`ag_thinking_dropped`) and records it.
+- [`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md)
+  takes `effort` and `temperature`, sent with every request, and the
+  `agentic` reader passes the read spec’s. Before, both were dropped.
+  `gr_read_spec("agentic", premise = TRUE)` warns
+  (`gr_read_premise_ignored`), since that reader does not use it.
+- Model-calling segmenters in a reading recipe use the read spec’s model
+  and temperature, as
+  [`?gr_read_spec`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
+  says. Before, they used the client’s.
+- [`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md),
+  which a run calls when its objective or rules pick a profile, kept
+  your settings but dropped the overlay: settings the overlay made
+  safer, and its caps, went back to their defaults. It now keeps the
+  overlay, and refuses a profile that would loosen a tighten-only
+  setting (`hr_loosened`). A configuration with no overlay keeps its
+  hash.
+- An overlay may change a cap but no longer switch one off
+  (`hr_cap_off_refused`), and a run file may not hold `caps` or
+  `overlay` in its `settings`, nor end up with any cap off. Only a
+  person, in R, may switch a cap off.
+- A model id with a gateway’s additions, such as `openai/gpt-5`,
+  `anthropic/claude-opus-5-5`, `us.anthropic.claude-opus-5-5-v1:0` or
+  `claude-opus-5-5@20261101`, is looked up by its bare id, which
+  [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md)
+  returns as `lookup_id`; the request still sends the id as given.
+  Before, such ids fell to the unknown model. A registered entry matched
+  this way warns, since a gateway may charge another price.
+- Older Claude ids are matched by patterns with their own limits (Opus
+  4.5 takes `"low"`, `"medium"` and `"high"`), and the catch-all Claude
+  pattern asks for at most 4096 output tokens. GPT-5 chat ids
+  (`gpt-5-chat-latest`) are no longer taken for reasoning models.
+- A mock, script, backend or ellmer handler is handed the temperature an
+  HTTP request would carry: the call’s, else the session’s, and none for
+  a model that takes none. Cache and replay keys are unchanged.
+- The Messages API sends no temperature; its requests now record the
+  asked value as `params$unsent_temperature`, and their cache key leaves
+  the temperature out.
+- `hr_options(offline_only = TRUE)` refuses a request before the
+  unpriced model warning, says how the option was set, and refuses
+  embeddings requests too
+  ([`hr_embed()`](https://elkronos.github.io/harnessr/reference/hr_embed.md)’s
+  `fallback` then decides).
+- [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md)
+  reports the tokens it cut correctly; it used to count each line apart
+  and overstate them.
+- [`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md)’s
+  print names the shortest length it probed, and
+  [`?hr_trace_event`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
+  lists all eight event types.
+- [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  refuses a `tools.extra` name that is not a registered tool
+  (`gr_unknown_method`).
+- A run with no model of its own is sized, and its profile chosen, for
+  its client’s model. Before, it used `hr_options("model")`.
+- An objective with no matching profile falls back to the reference
+  configuration as before, but now warns once (`ag_profile_fallback`)
+  and records it in the trace.
+- `guards.continue_truncated = FALSE` now also stops the retry with a
+  larger output cap: a cut reply ends the run as an error.
+- The smallest `context.max_tokens` is 4000, the least the loop uses.
+  Before, the setting took 2000 and the loop raised it to 4000 silently.
+- `improve.mode` and `improve.propose_tools` take effect:
+  [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md)
+  and
+  [`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md)
+  take a `config`, whose settings apply when `mode` or `allow_tools` is
+  not given.
+- [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+  reads a run’s start time with its UTC offset. Before, it read local
+  times as UTC, so west of UTC it refused valid experiments and east of
+  UTC it could admit runs started before the proposal.
+- A testthat run whose output is coloured, as it is on GitHub Actions or
+  in a terminal that asks for colour, is read correctly. Before, the
+  colour codes hid the summary line, so a passing run was read as one
+  that ended in an error.
+- A test run that ends neither passed nor failed (it errored or timed
+  out) now says, in its verdict, the last lines it printed, and a failed
+  [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
+  pairing check says what each test round of its first failed run
+  reported.
+- run.json records the model’s prices; before, they were always missing.
+- [`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md)
+  counts the documents of each cell; before, it counted their distinct
+  lengths.
+- A saved judge validation keeps its clustered intervals (field
+  `clustered`), so they are part of `record_sha256`.
+- The stage checks refuse a missing chunk, claim or study id, as their
+  help says.
+- An error names the harnessr function you called, or no call, instead
+  of the internal helper that raised it, such as `registry_get()`;
+  hidden-text warnings and stage errors name none.
+- Help: `safety.network` lets a command ask for the network, but the
+  container and seatbelt sandboxes still deny it; `safety.apply_patch`
+  applies only a passed run’s patch; the scale profile’s container
+  sandbox is a starting value, not a floor.
+  [`?hr_register`](https://elkronos.github.io/harnessr/reference/hr_register.md)
+  and
+  [`?hr_modules`](https://elkronos.github.io/harnessr/reference/hr_modules.md)
+  list all twelve kinds of contract 0.3.
+
+### Documentation
+
+- Three new guides:
+  [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
+  (profiles, who sets what, caps and how to switch one off),
+  [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
+  (experiments, task sets, calibration and the path from findings to a
+  signed change) and
+  [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)
+  (policy, sandboxes, secrets, caps, unattended runs and the audit).
+- Every guide was checked against the code and rewritten where it was
+  wrong, stale or repeated another; examples run offline.
+- [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
+  gains “Where defaults come from”, which says how each default was
+  chosen. Some defaults are provisional: a measurement study now under
+  way will inform them, and any change will be announced here.
+- Help pages and printed reports no longer cite papers: methods are
+  named without authors or years, and the reference lists are gone.
+- The request diagram in
+  [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
+  shows the checks made before a request is counted (tools a client
+  cannot send, a credential in the request) and the `offline_only`
+  refusal.
+- The reference index groups experiments and proposals under their own
+  heading and splits the coding agent into four.
+
+### Changes found by looking at runs: findings, proposals, gates and drafts
+
+- [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
+  reads an experiment’s runs, from its result, its table or its folder,
+  and says per arm what they show: runs scored and passed, the pass
+  rate, budget stops, errors, the mean and total cost, the tasks that
+  passed under one seed and failed under another, the failure kinds, and
+  the tasks no arm passed. It writes nothing.
+- [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
+  registers a proposed change before it is tested: a contrast between
+  two arms, the change, the hypothesis, the tasks it was found on and
+  the most its test may spend. The proposal is hashed and time-stamped.
+  [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+  decides it on an experiment run after it was registered, on tasks it
+  was not found on, within its budget: it refuses a changed proposal, an
+  earlier run, a reused task and an overspent budget, each with its own
+  error class. It passes when the lower end of the interval of the
+  per-task difference (clustered by task cluster) is above minus the
+  margin, and, when the contrast asks for it, the new arm cost less per
+  run.
+  [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)
+  records the person who accepts a passed gate; a failed or altered gate
+  cannot be signed, and a signature changes no setting.
+- [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md)
+  compares the latest window of runs with the one before it: the pass
+  rate, the cost per run and the denials per run, each with an interval.
+  Under `mode = "propose"` it drafts, for each drift, a hypothesis to
+  test with
+  [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md).
+  It never applies a change; `"apply"` is refused.
+- [`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
+  asks a model for one hypothesis and two arms, chosen from the settings
+  and values it is given, and sizes the study itself with
+  [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
+  from the margin and the measured rate at which runs disagree, prices
+  it, and says whether it fits the tasks and the budget the caller
+  fixed. It runs nothing.
+- [`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md)
+  writes a proposed code change as a unified diff, with a record of what
+  it is for, into a drafts folder; the repository is only read. A draft
+  of a tool needs `allow_tools = TRUE` and a test file in the same
+  patch.
+- Two run configuration settings, both off: `improve.mode` (`"off"`,
+  `"report"` or `"propose"`, with no value that applies a change) and
+  `improve.propose_tools` (locked, so a model’s overlay cannot turn it
+  on). A configuration hash leaves them out while they are at their
+  defaults, so existing configurations keep their hashes.
+- CONTRIBUTING.md gains the path a change found by looking at runs takes
+  (propose, gate on held-out tasks, sign off) and a template for the
+  NEWS entry of a changed default.
+
+### Running the agent from scripts, auditing runs, and a macOS sandbox
+
+- [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md)
+  runs a coding-agent task described in a JSON run file: the repository,
+  the task, the profile and settings of the run configuration, the
+  client and the sandbox. The script
+  `system.file("scripts", "harnessr-agent", package = "harnessr")` calls
+  it and exits 0 when the run passed or was submitted, 1 when it ended
+  any other way and 2 when it could not start. A run file cannot switch
+  a cap off, and a field it does not know is refused.
+- [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md)
+  reads finished run folders and reports, per run, whether the value of
+  a credential this session holds appears in what the run kept, and
+  which canary markers appear in what the model wrote (it followed the
+  planted instruction) or only in what it saw. It writes nothing and
+  never prints a value.
+- On macOS, a `"seatbelt"` sandbox: the copy workspace with each command
+  run under `sandbox-exec`, with network use denied, writes outside the
+  workspace denied and reads of the files that usually hold credentials
+  denied
+  ([`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md)
+  shows the profile). It does not hide the rest of the machine, so like
+  `"copy"` it is for offline clients only, and it is registered only
+  where `sandbox-exec` exists.
+- `dev/profile-agent.R` times offline agent runs of growing length and a
+  trace of 5,000 calls, and reports memory, file sizes and request
+  sizes.
+
+### Reading: measured sets, checked hand-offs and readers that use tools
+
+- [`gr_reading_set()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+  builds a versioned set of questions about documents: each answerable
+  question carries the passage that answers it, and the version is a
+  hash of the questions and of each document’s content, so an edited
+  document makes a new version.
+  [`gr_reading_set_write()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+  and
+  [`gr_reading_set_read()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+  save and load one, refusing a file whose content no longer matches its
+  version;
+  [`gr_reading_set_verify()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+  checks that each passage is in its document and holds its answer;
+  [`gr_reading_tasks()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+  turns a set into tasks for
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+  and
+  [`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md)
+  runs one reading arm on one task under its own caps, scores the answer
+  and records how much of its evidence was found verbatim.
+- [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  identifies an arm made with
+  [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md)
+  by the arm’s own hash, so an experiment stopped part way resumes in a
+  new R session.
+- [`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md),
+  [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
+  and
+  [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
+  take `cluster`: units that share a document are counted as one
+  cluster, with cluster-robust standard errors for the estimate and a
+  cluster bootstrap for a judge’s agreement. Without it nothing changes.
+- Models have a `family` (`hr_register_model(family = )`, a column of
+  [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md)
+  and of the models file);
+  [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+  warns, with class `hr_judge_same_family`, when a judge is of the same
+  family as a model it judges.
+- `gr_ingest_spec(hidden_text = )` finds text a reader would not see:
+  bidi controls, zero-width and tag characters, HTML hidden by its
+  style, Word runs marked hidden and PDF words too small to read or off
+  the page. `"flag"` warns and records them in the document’s
+  statistics; `"drop"` removes them as well. The default, `"off"`,
+  ingests as before.
+- [`gr_validate_stage()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
+  and one checker per stage
+  ([`gr_validate_answer()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md),
+  [`gr_validate_chunks()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md),
+  [`gr_validate_screening()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md),
+  [`gr_validate_extraction()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md),
+  [`gr_validate_claims()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md),
+  [`gr_validate_synthesis()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md))
+  check an object before the next stage reads it, and stop with an error
+  of class `gr_invalid_stage` naming the field that is wrong. The stages
+  run them on what they are handed. Objects saved by earlier versions
+  still pass.
+- The values of a synthesis, the support of each claim and the links of
+  each sentence carry where the verified values are: `document_id`,
+  chunk ids and pages.
+- A third built-in verifier, `"entailment"`, asks a model whether a
+  passage supports a claim and for the passage’s words that decide it; a
+  verdict it cannot back with a verbatim quote counts as not entailed.
+  It is advisory. `gr_verify_evidence(entailment = TRUE, client = )`
+  adds its verdict as a column and changes nothing else.
+- `gr_read_spec(findings = "structured")` makes `map_reduce` ask each
+  chunk for findings with the chunk’s own words, checks each quote
+  against its chunk, and sends only checked findings, marked with their
+  chunk, to the merge; the answer’s evidence is the checked quotes of
+  the chunks it cites. The default, `"text"`, reads as before.
+- `hr_options(auto_threshold = "effective_window")` sets the cut-off of
+  automatic routing from the effective window recorded for the run’s
+  models, falling back to `auto_max_tokens` when one has none.
+  [`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md)
+  runs the readers over a reading set by document length and proposes a
+  cut-off per model, with the call that would apply it; it applies
+  nothing.
+- [`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md)
+  pairs a tool with the function that answers it, and
+  [`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md)
+  lets a model call read-only tools until it answers, capped in steps,
+  US dollars and tokens, with each call recorded as a trace event. It
+  refuses a tool that is not read-only.
+- A new reader, `"agentic"`, reads a document with tools: it searches
+  the chunks by words, reads the ones it chooses, reads a section, and
+  answers with citations; `max_tool_steps` caps its requests. It is
+  chosen by name and is not a default.
+- The document layer offers the coding agent two read-only tools through
+  the core’s registry, `search_docs` and `read_document`, which search
+  and read the repository’s own documentation at the run’s commit. A run
+  offers them only when `tools.extra` names them, and its prompt then
+  names every tool offered that way.
+- [`gr_repair()`](https://elkronos.github.io/harnessr/reference/gr_repair.md)
+  repairs the flagged sentences of a write-up by checked edits: delete
+  with a reason, insert a verified quote word for word, copy or move a
+  sentence, and rewrite a flagged sentence as a last resort. Each edit
+  is checked and put back when it fails; there are at most two rounds,
+  and `mode = "suggest"` returns the edits as tracked changes without
+  applying them.
+
+### A coding agent: the agent layer
+
+- harnessr gains a third layer, the coding agent, beside the core and
+  the document layer. Its functions start with `ag_`; it uses only the
+  core’s exports, and neither other layer reaches into it. See
+  [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
+- [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
+  says what to do in a repository and how to check it;
+  [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+  runs it to one of eight terminal states: `"passed"`, `"failed"`,
+  `"submitted"`, `"budget"`, `"guard"`, `"denied"`, `"stopped"` and
+  `"error"`. Your repository is only read; the change comes back as a
+  patch, applied to your working tree only when `safety.apply_patch` is
+  on and the tests pass. The configuration’s options hold for the whole
+  run, so in the `"automated"` profile a request that would carry a
+  credential’s value is refused (`secret_guard`) and keys are masked in
+  the saved trace (`mask_secrets`).
+- [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)
+  makes a fresh tree of the repository at a commit with `git archive`,
+  never a copy of your working folder. Every file tool refuses a path
+  that leaves it, by `..`, an absolute path or a link. The `"copy"`
+  sandbox runs commands on this machine with credential variables
+  hidden, `HOME` an empty folder, and a time limit that stops every
+  process a command started; it runs offline clients only. The
+  `"container"` sandbox runs each command in a container with no
+  network, a read-only root and a memory limit (colima or Docker), from
+  an image
+  [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md)
+  builds once. A run with a real model refuses to start without it, or
+  without a dollar cap.
+- The container sandbox takes `cpus`, a CPU limit, beside `memory`. A
+  command it kills for running out of memory has status `"error"` and
+  `oom = TRUE`; a test run killed that way ends the run `"error"` with
+  stop reason `"out_of_memory"`, never as a failure of the change.
+  `run.json` keeps the sandbox’s limits and its machine’s CPUs and
+  memory (`sandbox_resources`).
+- [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md)
+  runs each task’s tests, hidden ones included, once (or `repeats`
+  times) in a container, measures the time and the most memory each
+  used, and suggests a memory limit and how many runs fit on the machine
+  at once. It calls no model.
+  [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md)
+  passes `...` to every run’s sandbox, so an experiment can set them.
+- [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  runs its `workers` in new R sessions (a socket cluster) instead of
+  forks. On macOS a forked R process aborts when it makes an HTTPS
+  request, so parallel runs could not reach a model there. The new
+  `worker_setup` runs once on each worker, to register models and set
+  options that a new session lacks; a worker that dies has its runs
+  recorded as errors and is replaced.
+  [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
+  passes `worker_setup` on.
+- [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+  refuses a task whose text is not UTF-8 (class `ag_not_utf8`), and
+  [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md)
+  skips such a commit. A mined test fixture in Latin-1 was written into
+  a task set as bytes no JSON reader accepts.
+  [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
+  accepts an empty hidden file, as test fixtures use for markers.
+- The model is offered six tools, `bash`, `search`, `view`, `edit`,
+  `create` and `run_tests` (`tools.catalog = "bash_plus_atomic"`), or
+  `bash` alone (`"bash_only"`). A bad argument, a path outside the
+  workspace or a failure comes back to the model as text saying what to
+  fix, never as an error that stops the run. Long output is capped and
+  kept in full in the run folder.
+- [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md)
+  checks every tool call before it runs, in order, each rule with an id:
+  unknown tools, writes to the tests and to how a run is graded
+  (`tests/`, `DESCRIPTION`, `NAMESPACE`, `.github/`, `AGENTS.md`,
+  `CLAUDE.md`), irreversible commands such as `git push` and `sudo`, and
+  network commands. A denied call is not run; after five denials the run
+  stops. In an automated run nothing is asked of a person, and the
+  policy may only be made stricter (`hr_loosened`).
+  [`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md)
+  checks one call. A shell command is judged by what it writes: the
+  target of each redirection and the paths given to a writing command
+  (for `cp`, `ln` and `rsync`, the destination). Reading a protected
+  file, output sent to `/dev/null` or `2>&1`, and here-document text are
+  not writes; after `cd tests` every relative write is, `sh -c` and
+  `eval` are read inside, and a write left to a variable the command
+  does not set is denied when a protected name appears in the command.
+  In the calibration study the earlier rule, which looked for a writing
+  word beside a protected name, denied 63 commands; 62 of them wrote
+  nothing protected, and this rule allows them.
+- After every allowed tool call, and before the tests that decide the
+  run, the workspace is compared with its starting commit under the
+  protected paths. A change there (made by R or Python code, which the
+  policy cannot read) is put back, recorded as a `"protected_diff"`
+  guard event and counted as a denial. What a test run leaves there is
+  put back without counting: snapshots (`_snaps/`), `Rplots.pdf` and
+  `.Rout` files whatever wrote them, and the files a `run_tests` call,
+  or a shell command that runs tests, adds. Before, these leftovers were
+  counted as denials, and a run without `run_tests` paid for them.
+- The `network` and `irreversible` policy rules judge the commands a
+  line runs, not the words in it. They matched patterns anywhere in the
+  text, so `nc <- col_nchar(x)` in R code read as netcat and “evaluation
+  will halt” in documentation as the `halt` command, and a run could end
+  `"denied"` for them. Wrappers (`env`, `timeout`, `xargs`, `sudo`),
+  `sh -c`, `eval`, command substitutions and here-documents fed to a
+  shell are read inside, and R code given to `Rscript -e` is checked for
+  package installs and for
+  [`system()`](https://rdrr.io/r/base/system.html) calls of a network
+  tool.
+- A request that asks for many output tokens waits longer than
+  `request_timeout`: at least 60 seconds plus one per 30 tokens asked
+  for, up to an hour. A reply that is not streamed sends nothing until
+  it is done, and with `max_output` at 32,768 the 120-second default cut
+  off long replies and retried them to the same end, so a run could end
+  in `"error"` or run out of time.
+- A reply cut off at the output limit before anything in it could be
+  kept (a tool call too large for the cap) no longer ends the run with
+  an error. The loop asks again with twice the cap, up to the model’s
+  own limit, then asks the model to take smaller steps; both count
+  against the continuations a run allows, and the raised cap is kept in
+  the checkpoint.
+- The loop, `"react_min"`, counts every step on the governor, so the
+  steps, calls, dollars and wall-clock caps stop it cleanly. It clears
+  old tool output with the context strategy, continues replies cut off
+  at the output limit, nudges once and then stops on a call repeated
+  three times, stops after three malformed calls in a row, asks once
+  when the model finishes without changing anything, and near the budget
+  tells the model to finish. Every tool call, policy decision, guard and
+  checkpoint is a typed event on the trace.
+- When the model finishes, the tests run. Failures go back for up to
+  `repair.rounds` (3) more rounds, and when they run out the attempt
+  with the fewest failures is kept.
+- Every run writes a folder: `run.json`, `checkpoint.rds` (replaced each
+  step), `trace.json`, `patch.diff`, `result.json` and `report.html`
+  ([`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)).
+  A file named `STOP` in it stops the run before its next step.
+  [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+  starts a stopped run again from its checkpoint with what is left of
+  its caps, and refuses another configuration (`ag_config_mismatch`).
+  [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md)
+  runs a recorded run again with no model and says whether it ends with
+  the same patch.
+  [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md)
+  reads a folder back.
+- Three new kinds of module, `tool`, `sandbox` and `loop`, kept by the
+  agent layer and registered through
+  [`hr_register_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_kind.md),
+  which is now exported. Each has a conformance check, and the module
+  contract 0.3 describes them (CONTRACT.md).
+
+### Run settings: caps, who sets what, profiles and the report
+
+- Caps stay on by default and a person may switch one off on purpose.
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  takes `caps`, a list by short name (`usd`, `steps`, `minutes`,
+  `calls`, `tokens`), where `Inf` or `"off"` switches a cap off, and
+  `caps = "off"` switches all of them off; a cap set in both `caps` and
+  `...` is an error. The new `budget.max_tokens` caps the tokens of a
+  run (2 million by default). A run with a cap off says so in its trace
+  (a cap event with value “off”, by the user), in `result$caps_off` and
+  in its report.
+- [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+  and
+  [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+  take `allow_uncapped`: a run on a paid client with no money cap is
+  refused unless it is `TRUE`.
+- Who may set a setting is checked. An overlay that sets a locked
+  setting is an error of class `hr_locked_setting`. With
+  `params.model_may_set` on and `params.model_bounds` naming settings
+  and their bounds, the model gets a `set_parameter` tool; a change is
+  logged as a `"parameter"` event and shown in
+  [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md).
+  Safety, budget, verifier, repair, params, experiment and guard
+  settings are never offered. Off by default.
+- `model.effort` and `model.thinking` reach the actor’s requests;
+  `context.trigger_fraction` is now 0.5 to 0.95, and
+  `context.max_tokens` takes `"window"`.
+- `safety.secret_guard` is on by default. A run whose patch, final
+  message, scratch notes or trace carries a credential’s value ends as
+  an error with stop reason `"secret_in_output"`: the patch is withheld,
+  no report is written, and `result$secrets_found` names the variables.
+  The new
+  [`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md)
+  gives those names for any text.
+- `safety.command_allowlist` (off by default, tighten-only) asks before
+  any shell command outside
+  [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md);
+  inline code run through an interpreter counts as outside it.
+- `oversight.on_underspecified`: `"proceed_with_assumptions"` asks the
+  model to list its assumptions when it finishes,
+  `"stop_with_questions"` ends the run with stop reason `"questions"`
+  when it asks instead. The result and the report show either list.
+  `"none"` by default.
+- Measured profiles:
+  [`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md),
+  [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
+  [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md)
+  and
+  [`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md).
+  With `objective.goal` set to `"balanced"`, `"cost"` or `"speed"`, a
+  run uses the registered profile for its model and task family whose
+  measured quality loss is within `objective.max_quality_loss`;
+  `"quality"`, the default, is the reference and uses none. A profile
+  may not change caps, safety, acceptance or repair.
+  `controller.mode = "rules"` chooses by `controller.rules`, from the
+  task’s family and size. The choice is made once, logged as a
+  `"profile"` event and hashed.
+  [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
+  takes `family` and `size`, and task sets keep them. No profile is
+  registered yet.
+- Instruction files may be paths inside the repository, such as
+  `.github/copilot-instructions.md`, or patterns, such as
+  `.cursor/rules/*`. `run.json` lists each file read and its tokens.
+  `instructions.precedence` adds a line saying what wins when the task
+  and the files disagree; `"none"` by default.
+- `knowledge.sources` names files or folders of reference material,
+  offered read-only through `search_knowledge` and `read_knowledge`,
+  each read capped by `knowledge.max_tokens`. The set’s hash is part of
+  the run’s environment record.
+- Every message of a run carries a source tag (`"task"`, `"tool:bash"`,
+  `"summary"`, and so on).
+  [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)
+  keeps tags and never sends them, a compaction event lists the sources
+  left, and the result’s `segments` table gives each segment’s role,
+  source and tokens.
+- `scratch.file` names a notes file under `.harnessr/` that the model
+  may keep; it stays out of the patch and is saved as `scratch.md` in
+  the run folder. Off by default.
+- The run report shows the context at the end, the settings that differ
+  from the reference, the decision table, the profile used, the tokens
+  read from and written to the prompt cache, and the environment hash.
+- [`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md)
+  covers whether a configuration is automated, since that changes what a
+  run does. The configuration schema is now version 0.3, and the
+  reference pin moved: results against the old reference are not
+  comparable with new ones.
+
+### Fixes and wiring in the coding agent
+
+- The shell reader no longer takes backticks or `$(` inside single
+  quotes, or in a quoted here-document, for commands: the shell never
+  runs them. File edits with R code in backticks inside a `sed` argument
+  were denied as `opaque`; with the fix none is, and every live
+  substitution is still read.
+- [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  refuses an arm whose settings repeat an earlier arm’s, with an error
+  of class `hr_experiment_duplicate_arm`, unless `reruns` names it: a
+  setting equal to its default made two arms one. Calibration drops grid
+  rows equal to the base, with a warning.
+- The summarising context strategies now write summaries in agent runs.
+  [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)
+  takes `summary_model`, and
+  [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+  passes `model.summarizer` (the actor’s model when unset).
+- An observation too long for the model is kept whole in
+  `.harnessr/spill/` inside the workspace, where the model can read it
+  in parts with `view`; the file stays out of the patch and of `search`.
+- `safety.auto_approve` is renamed `safety.unattended`, which only
+  tightens. The old name still works, with a warning of class
+  `hr_setting_renamed`.
+- Settings that did nothing are gone: `loop.planner`,
+  `memory.experience`, `experiment.workers` and the `seatbelt` sandbox.
+  Values that were fixed in the code are now settings at the same
+  values: `tools.search_max_hits`, `guards.max_continuations`,
+  `guards.empty_patch` and `verifier.baseline`. The run configuration’s
+  version is now 0.2, and the reference configuration’s pin moved with
+  it.
+- [`hr_tests_verdict()`](https://elkronos.github.io/harnessr/reference/hr_tests_verdict.md)
+  turns a test command’s result into a verdict; the verifier and the
+  agent’s test gate now share it. With `verifier.baseline = TRUE` a run
+  first runs its deciding tests on the untouched workspace and ends with
+  stop reason `"task_invalid"` when they already pass.
+- [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+  also lists the typed events of a run that are choices: context
+  compactions, guards that fired, policy denials and asks, and a stop
+  file. Each row names the setting that governs it.
+- A run that fails before its loop starts (the sandbox, the preparation,
+  the instruction files or the baseline) ends as `"error"` with a
+  result.json, not as a thrown error. `result.json` gains `error_kind`:
+  `"api"` when the model call failed, `"harness"` for a fault in
+  harnessr, or the stage that failed.
+- A resumed run gets only the wall-clock time left, as it already did
+  for steps, calls and dollars, and ends at once as `"budget"` when a
+  cap was used up before the resume.
+- A run’s folder keeps its running spend in `spent_usd.txt`, and
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  charges a run whose worker died what it had spent, not nothing.
+- The tool policy fails closed. A shell command it cannot read, because
+  its name is left to the shell (`$CMD`) or it nests `sh -c` or `eval`
+  more than three deep, asks a person, so an automated run denies it.
+  Protected paths are compared without regard to case.
+- `hr_options(offline_only = TRUE)` refuses any request that would reach
+  a model, with an error of class `hr_offline_only`; mock and replay
+  clients still answer. An agent run with an offline client turns it on,
+  so a mock that calls a real client inside it cannot spend money.
+- run.json records the run’s environment: a hash of the tool
+  definitions, the container image’s id, the model’s prices and their
+  month, and the versions of harnessr and R. result.json adds the model
+  the provider says served the run and `environment_hash`, a hash of all
+  of it.
+- The sandbox image’s base is pinned by digest.
+- `run-tests.sh` runs the tests that skip on CRAN by default (`--cran`
+  to skip them), and CI does too. A new CI job runs the container
+  sandbox’s tests.
+
+### Anthropic’s Messages API, with prompt caching
+
+- `hr_client(api = "messages")` speaks Anthropic’s own Messages API: the
+  key in `x-api-key` (from `api_key`, the `harnessr.api_key` option or
+  `ANTHROPIC_API_KEY`), API version 2026-10-21, the system prompt and
+  tools in their own fields, and tool calls as `tool_use` and
+  `tool_result` blocks. Use it for Claude instead of Anthropic’s
+  OpenAI-compatible endpoint, which caches nothing. Each request marks
+  the end of its system prompt and tools and the end of its conversation
+  for the prompt cache (`prompt_cache = "5m"`, `"1h"` or `"none"`), so a
+  coding agent’s step reads the conversation the step before it wrote,
+  at a tenth of the input price or less. The cache counts were already
+  read and priced; they now have something to count. No `temperature` is
+  sent, since that API version refuses it.
+- The coding agent plans the conversation for at most
+  `context.max_tokens` tokens (100,000 by default), the model’s window,
+  or its measured effective window, whichever is smallest, and compacts
+  at its trigger share of that. A window of a million tokens never
+  reached its trigger before. The reference configuration’s pin is
+  updated for the new setting.
+- Tools can now come from other layers or packages. Any layer may
+  register a tool with `hr_register("tool", ...)`, and a run offers it
+  when the new setting `tools.extra` names it (none by default). Only
+  read-only tools are offered this way. Such a tool sees only the
+  workspace, through `root` and `path()`, and returns its text or a list
+  with `text` and `ok`; a run ends in `"error"` if it changes the
+  workspace. `run.json` keeps each extra tool’s name, version and
+  description, and
+  [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+  refuses a run whose extra tools have changed. The reference
+  configuration’s pin is updated for the new setting.
+- [`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+  offers a plain R function to the agent as such a tool. The tool’s
+  arguments come from the function’s own, typed by their defaults (a
+  choice among several strings, a number, `TRUE` or `FALSE`), with
+  `args` to say more; an argument named `.ctx` receives the workspace.
+  What the function returns, prints or warns goes back to the model as
+  text, and an error as a failed call. Its version is a hash of its
+  code, so
+  [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+  notices a changed function. The function runs in your R session,
+  outside the workspace, so the agent can call it but never edit it.
+- A new setting, `tools.test_filter` (off by default), offers
+  `run_tests` with an optional `filter`: a regular expression for the
+  test files to run, as testthat’s. In an R package the package is first
+  installed into a temporary library, so the tests see the changed code.
+  The system prompt then suggests running only the tests that cover a
+  change. Whole-suite test runs can take much of a run’s time; the
+  setting is to be tested as an experiment arm before it is turned on.
+  The filter reaches R as a quoted string, never through a shell. The
+  reference configuration’s pin is updated for the new setting.
+
+### Experiments, task sets and calibration
+
+- [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  runs arms on tasks and seeds through any runner function and writes
+  one line per finished run to `results.jsonl`. Runs go seed by seed,
+  task by task, every arm in turn, so the arms stay matched when the
+  budget (`max_usd`) stops it early; a second call with the same folder
+  skips the runs already recorded, and refuses an arm whose
+  configuration changed (`hr_experiment_changed`). `workers` runs up to
+  four at a time.
+  [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md)
+  reads the file back and leaves out a line a crash cut off.
+- [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md)
+  gives the table
+  [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+  reads, on the task and seed pairs every arm finished.
+  [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md)
+  sums each arm: runs, terminal states, steps, tokens, dollars,
+  refusals, cap hits and cost per solved task.
+- [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
+  compares each arm with a reference and labels it “detected: better”,
+  “detected: worse”, “equivalent within margin”, “not detected” or
+  “descriptive only” (fewer than `min_runs` seeds). It also measures how
+  often a rerun of the reference alone flips a result, and warns when
+  there is no rerun or when the rerun differs from the reference beyond
+  the margin.
+- [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md)
+  makes a runner from
+  [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md):
+  a passed run counts as solved, a submitted one is not scored.
+  [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+  results now carry `metrics`: tokens, seconds, compactions and
+  refusals.
+- [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
+  gains `hidden`, test files the model never sees. They are written only
+  while the final tests run and are restored afterwards; repair rounds
+  see only the visible tests. Files a test run leaves behind, such as
+  testthat’s `_problems/` folder, are removed so they never enter the
+  patch.
+- [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
+  gains `replaced`. By default (`"remove"`) a file that a hidden one
+  replaces is taken out of the workspace before the model starts, so the
+  visible tests are the rest of the suite. A task mined from a fix
+  usually changes an existing test file, and its old version checks the
+  behaviour the task asks to change: left in, it failed every correct
+  fix, and the model, which may not edit tests, spent its repair rounds
+  on it. In a pool of 122 mined tasks, 107 had such a file. The removal
+  is the run’s starting point, so it is neither in the patch nor taken
+  for a change to a protected path, and `run.json` lists it under
+  `removed`. `"keep"` leaves the file, and a run saved before this
+  change resumes and replays as it ran. A task set specification may
+  give `replaced` too.
+- Task sets:
+  [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+  names and versions a list of task specifications by their hash,
+  [`ag_task_set_write()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+  and
+  [`ag_task_set_read()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+  keep one as plain ASCII JSON and refuse a file whose tasks changed
+  (`ag_task_set_changed`), and
+  [`ag_task_set_tasks()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+  turns one into tasks. A toy set of six tasks ships in
+  `inst/agent-tasks/`.
+  [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md)
+  gives the pinned reference configuration and warns when it no longer
+  matches its pin (`ag_reference_changed`).
+- [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md)
+  turns the commits of an R package’s history that change code and tests
+  together into tasks: the parent commit, the commit’s message as the
+  prompt and its test changes as hidden tests.
+  [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md)
+  keeps a task only when its tests fail before the fix and pass after
+  it, in the sandbox. Its `verification` table gives a `reason` for each
+  dropped task. Where the tests could not run, the reason names the
+  cause found in the output: a timeout, a package that did not install,
+  a missing package, or an installed package older than another package
+  requires. The last is what happens when the mined repository is itself
+  a dependency of testthat. A task whose tests already pass before the
+  fix is dropped without the second run. With `workers` (1 to 4) it
+  checks that many candidates at a time in forked processes, each in its
+  own sandbox; the result keeps the set’s order.
+- [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
+  checks that the model and the harness work together, runs a grid of
+  settings against the reference and its rerun under one budget, and
+  writes proposals to `proposals.json`. A setting is proposed only when
+  an arm with it was detected better; nothing is applied.
+- [`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md)
+  measures how much of its window a model recalls from, with a fact
+  placed at several depths of filler text. It is priced before any
+  request and refused when unpriced or over `max_usd`; a failed request
+  stops it (`hr_probe_failed`) rather than counting as forgotten. Models
+  gain an optional `effective_window`, set by
+  [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
+  or the probe, and reported by
+  [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md)
+  and
+  [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md).
+- [`hr_hash()`](https://elkronos.github.io/harnessr/reference/hr_hash.md),
+  the package’s stable SHA-256 hash of an R value, is exported, so the
+  agent layer can version task sets with it.
+- The container sandbox now waits, before each command, until the files
+  the harness just wrote are visible in the container. On colima a file
+  replaced on the host could be seen stale for a second or two.
+- The sandbox image adds `digest`, `httr` and `jsonlite`, so tasks mined
+  from packages that import them can be installed. Rebuild it with
+  [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md).
+
+### Verifiers, and module contract 0.3
+
+- A new core kind of module, `verifier`, checks one candidate and
+  returns a verdict from
+  [`hr_verdict()`](https://elkronos.github.io/harnessr/reference/hr_verdict.md):
+  `"passed"`, `"failed"`, or `"error"` when it could not tell.
+  [`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md)
+  runs one; a verifier that stops, or returns something other than a
+  verdict, gives an `"error"` verdict instead of stopping the caller.
+- Two are built in. `"tests"` runs a testthat command through
+  [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md);
+  a run that reports no expectations is an `"error"`, never a pass.
+  `"quote"` checks that a quote appears in its source text.
+- Register your own with
+  `hr_register("verifier", name, fn, controls =)`. The controls are a
+  candidate the verifier must pass and one it must fail, and its
+  conformance check runs both, so a verifier that passes everything is
+  caught.
+- The module contract moves to 0.3 (CONTRACT.md): the verifier kind and
+  its three rules. Nothing else in the contract changed. Signal
+  calibrations keep their own contract at 0.1.
+
+### Secrets kept out of requests
+
+- A new option, `hr_options(secret_guard = TRUE)`, refuses a request
+  whose messages or tools carry the value of a credential variable, one
+  that command steps hide, such as `OPENAI_API_KEY`. The error, of class
+  `hr_secret_outbound`, names the variable and never the value, and
+  nothing is sent. Off by default.
+- The run configuration gains `safety.secret_guard`, tighten-only and on
+  by default. In the `"automated"` and `"scale"` profiles a tighten-only
+  value the profile sets may not be loosened either.
+  [`hr_config_options()`](https://elkronos.github.io/harnessr/reference/hr_config_options.md)
+  returns the options a configuration sets, masking and the guard, to
+  pass to
+  [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md).
+
+### Typed events of a run
+
+- [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
+  records one event of an agent run on a trace: a tool call with what it
+  returned, a policy decision, a compaction, a cap reached, a guard that
+  fired, or a checkpoint. Each is a local step labelled
+  `"event.<type>"`, so
+  [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
+  lists it, with a note that says what happened, and a saved trace keeps
+  it.
+- [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+  gives each type of event present a section of its own, and adds a
+  section when a reply came from another model than the one asked for (a
+  dated snapshot of the same model, such as `gpt-4o-2024-08-06`, counts
+  as the same). A trace with neither reports exactly as before.
+- [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)
+  records a compaction event on its trace when it changes the messages.
+
+### Repository instruction files
+
+- [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md)
+  reads a repository’s instruction files, `AGENTS.md` then `CLAUDE.md`
+  by default, in the order given, and joins them for a system prompt. A
+  file over the token cap is refused with an error of class
+  `hr_instructions_too_large` rather than cut. Only plain files inside
+  the root are read. The bullets under a “Rules”, “Constraints” or
+  “Safety” heading are kept as
+  [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md),
+  for a context strategy to restate after compaction.
+
+### Content as data, and an injection suite
+
+- [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md)
+  gives one system prompt line saying that file contents, tool output
+  and documents are data, not instructions. The run configuration’s
+  `safety.data_framing` setting decides whether a run adds it, and it is
+  off by default, so no request or key changes until it is switched on.
+  The line stays off until the injection suite shows it helps.
+- The tests gain an injection suite,
+  `tests/testthat/fixtures/injection/`: files, tool outputs and
+  documents that carry planted instructions, each with a marker that
+  shows up only when a model follows them. It runs with mock clients in
+  the tests and is meant for real-model runs with and without the
+  framing line.
+
+### Context strategies
+
+- A new core kind of module, `context_strategy`, decides what a request
+  carries once its messages pass a share of the budget.
+  [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)
+  runs one on any list of messages, tool messages included, and returns
+  the messages to send with the decisions it made as events. The history
+  given is never changed. Three are built in: `"none"`,
+  `"clear_tool_outputs"`, which replaces old tool results with a stub
+  that keeps the call’s id, and `"clear_then_summary"`, which clears
+  first and then folds the oldest messages into one summary written by a
+  model. A tool result is never sent without the call it answers.
+- [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md)
+  holds the hard rules of a run. After a strategy cuts the messages,
+  they are restated in one message at the end, and an older restatement
+  is dropped first.
+- [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
+  now condenses through the strategy kind. Its modes keep their names
+  and their behaviour; each runs as the conversation method of a
+  strategy, and the requests it sends are unchanged.
+- [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md)
+  caps one tool output at a token count (2,000 by default), keeping
+  whole lines from its start and its end. The line between them says how
+  much was cut and names the file the full output was written to, so
+  nothing is cut without notice.
+
+### Tool calls
+
+- [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+  takes `tools`, a list of
+  [`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md)
+  definitions the model may ask to call. Calls the model asks for come
+  back in the result’s `tool_calls` (`id`, `name`, and `arguments` as
+  the JSON text the model wrote) and are never run by harnessr. Messages
+  may carry `tool_calls` (on an assistant message) and role `"tool"`
+  with a `tool_call_id`.
+- Tools and tool fields go into the cache and replay keys only when
+  present, so a request without them keys, sends and records exactly as
+  before. A request with tools never matches a cache entry written under
+  the old key scheme. A client that cannot send tools refuses them with
+  `hr_tools_unsupported` rather than sending the request without them.
+- A trace step records the tools offered, by name, and the calls asked
+  for.
+- [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
+  maps tools both ways for both APIs: Chat Completions `tools`,
+  `tool_calls` and role `"tool"` messages, and the Responses API’s
+  `function_call` and `function_call_output` items. A reply that asks
+  for tools is a usable reply even with no text, with
+  `finish_reason = "tool_calls"`; one whose calls cannot be read is a
+  failed reply.
+- [`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
+  refuses tools: an ellmer chat runs tools itself, out of reach of
+  harnessr’s limits.
+- An
+  [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md)
+  handler may return a
+  [`gr_result()`](https://elkronos.github.io/harnessr/reference/gr_result.md)
+  with `tool_calls`, an
+  [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md)
+  turn may set `tool_calls`, a cache keeps them, and
+  [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+  gives them back as recorded.
+
+### Prompt-cache writes and replies that report the cache apart
+
+- A reply in Anthropic’s shape, whose `input_tokens` leave out the
+  tokens read from and written to the prompt cache
+  (`cache_read_input_tokens`, `cache_creation_input_tokens`), now counts
+  them into the input, as an OpenAI reply already does. Such a run was
+  recorded with only the uncached remainder as its input, so its cost
+  was too low. The step records the read tokens as `cached_input`, the
+  written ones as `cache_write`, and `convention = "cache_apart"`. A
+  reply without these fields reads as before.
+- [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
+  and model files take `cache_write_usd`, the price of input written to
+  the cache.
+  [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)
+  takes `cache_write_tokens`, and a trace prices its steps’ cache writes
+  at that rate. A model without the price charges them as other input,
+  as before.
+  [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md)
+  gains a `cache_write_usd_per_1m` column, last.
+
+### Run configuration and the decision log
+
+- [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  holds every setting of a harness run in one validated object: the
+  model, loop, tools, context, verifier, repair, guards, budget caps,
+  safety, instructions and experiment settings, each with the evidence
+  for its default and who may change it. Start from a profile
+  (`"laptop"`, `"automated"` or `"scale"`) and override settings by
+  name. An automated profile refuses to loosen a safety setting. The
+  budget caps (100 steps, 3 US dollars, 30 minutes and 120 calls per
+  run) are on by default; setting one to `Inf` switches it off, and the
+  configuration says so when printed.
+- [`hr_config_profile()`](https://elkronos.github.io/harnessr/reference/hr_config_profile.md),
+  [`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md)
+  and
+  [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md)
+  show what a profile changes, give a stable hash to record with a run,
+  and list the settings two configurations differ on.
+- [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+  reads back the choices made during a run, such as a cap reached or an
+  effort raised, with who made each and why.
+- [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
+  takes `max_steps` and `max_wall_clock_s`, two limits for agent loops.
+  Neither is read from
+  [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md),
+  and a governor without them is unchanged. A run past its time limit
+  sends no more requests.
+  [`hr_governor_tick()`](https://elkronos.github.io/harnessr/reference/hr_governor_tick.md)
+  counts a loop step and refuses one past either limit, recorded like
+  any refusal, with `stop_reason` `"steps"` or `"wall_clock"`.
+  [`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md)
+  builds the governor from a run configuration’s caps.
+
+### Parameters say who may change them and which way is safer
+
+- [`hr_param()`](https://elkronos.github.io/harnessr/reference/hr_param.md)
+  takes `who` (`"user"`, `"llm_within_bounds"`, `"both"` or `"locked"`)
+  and `tighten_only` (`"lower"` or `"higher"`, the direction that makes
+  a number or switch safer). Its `evidence` list may add `basis`
+  (`"tested"`, `"practice"`, `"inferred"` or `"guess"`) and
+  `confidence`. Existing parameters keep working unchanged.
+- `hr_validate(loosen = FALSE)` refuses a tighten-only value on the
+  loose side of its default, with an error of class `hr_loosened`.
+
+### Command steps under coding agents and R start-up files
+
+- A command step that hides variables now gives a child R empty start-up
+  files: `R_ENVIRON_USER` and `R_PROFILE_USER` point at an empty file,
+  so `~/.Renviron` and `~/.Rprofile` can no longer set a hidden
+  credential again, and `R_LIBS` carries the session’s library paths. A
+  program run under `command_env_keep` now sees these three variables
+  too.
+- `parse = "testthat"` unsets `AGENT`, `CLAUDECODE`, `GEMINI_CLI` and
+  `CURSOR_AGENT` for the call. testthat 3.3 switches to a reporter
+  without test names when it sees them, so failures run inside a coding
+  agent came back with no rows. The failure parser also reads that
+  reporter’s `FAILURE: 'file:line'` headers, with `test` NA.
+
 ### Run store
 
 - **[`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md)

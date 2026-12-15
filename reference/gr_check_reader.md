@@ -106,6 +106,7 @@ Other reading functions:
 [`gr_reader_signature()`](https://elkronos.github.io/harnessr/reference/gr_reader_signature.md),
 [`gr_readers()`](https://elkronos.github.io/harnessr/reference/gr_readers.md),
 [`gr_register_reader()`](https://elkronos.github.io/harnessr/reference/gr_register_reader.md),
+[`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md),
 [`gr_step()`](https://elkronos.github.io/harnessr/reference/gr_step.md),
 [`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md),
 [`new_answer()`](https://elkronos.github.io/harnessr/reference/new_answer.md)
@@ -117,7 +118,7 @@ gr_check_reader("stuff")
 #> Using cached ingestion for this document + settings.
 #> Segmenting with 'paragraph' (cap 150 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 5 chunk(s).
-#> <hr_conformance> reader 'stuff', contract 0.2
+#> <hr_conformance> reader 'stuff', contract 0.3
 #>   passes all 9 rules
 #>   ok    is_function
 #>   ok    runs
@@ -140,7 +141,7 @@ gr_check_reader("loose")
 #> Using cached ingestion for this document + settings.
 #> Segmenting with 'paragraph' (cap 150 tokens, overlap 0).
 #> Reading with 'loose' (one|1|none) over 5 chunk(s).
-#> <hr_conformance> reader 'loose', contract 0.2
+#> <hr_conformance> reader 'loose', contract 0.3
 #>   fails 1 of 9 rules
 #>   FAIL  calls_declared: label(s) 'other.answer' not under the declared stems loose.answer
 #>   skip  calls_within_cost: not checked: no cost function declared

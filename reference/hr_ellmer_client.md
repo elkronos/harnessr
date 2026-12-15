@@ -73,9 +73,14 @@ it.
 `temperature` belongs to the chat object: ellmer fixes sampling
 parameters when the chat is constructed, so a `temperature` in a
 [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
-cannot be honoured per-call; the adapter ignores it and warns once
-(`gr_ellmer_temperature`). Build a second chat if you need a second
-temperature.
+or an
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
+or set with `hr_options(temperature =)`, cannot be honoured per-call;
+the adapter ignores it and warns once (`gr_ellmer_temperature`). A model
+that takes no temperature (see
+[`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md))
+is given none, so it is not warned about. Build a second chat if you
+need a second temperature.
 
 Reasoning effort is the same. An `effort` in a
 [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md),
@@ -124,6 +129,17 @@ chat's [`params()`](https://ellmer.tidyverse.org/reference/params.html)
 and `api_args`, and its system prompt, so two chats that differ in any
 of them never share answers. A chat whose settings cannot be read gets
 an identity that lasts only for the session.
+
+## Tools
+
+An ellmer chat runs the tools registered on it by itself, inside its own
+loop, where no limit, policy or sandbox of this package can see them. So
+a request with `tools`, or with tool messages, is refused before
+anything is sent, with an error of class `hr_tools_unsupported`; use
+[`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
+for tool calls, which returns them unrun. Tools you register on the chat
+yourself are carried onto each call's copy as before, and ellmer runs
+them.
 
 ## See also
 

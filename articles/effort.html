@@ -55,6 +55,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
@@ -134,13 +140,20 @@ and <code><a href="../reference/hr_model_info.html">hr_model_info()</a></code> g
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_models.html">hr_models</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">m</span><span class="op">$</span><span class="va">id</span><span class="op">[</span><span class="va">m</span><span class="op">$</span><span class="va">reasoning</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="cn">TRUE</span><span class="op">]</span></span>
-<span><span class="co">#&gt;  [1] "gpt-5"         "gpt-5-mini"    "gpt-5-nano"    "gpt-5.4"      </span></span>
-<span><span class="co">#&gt;  [5] "gpt-5.4-mini"  "gpt-5.5"       "gpt-5.6-luna"  "gpt-5.6-sol"  </span></span>
-<span><span class="co">#&gt;  [9] "gpt-5.6-terra" "reasoner"</span></span>
+<span><span class="co">#&gt;  [1] "claude-fable-5"    "claude-fable-5-1"  "claude-fable-5-2" </span></span>
+<span><span class="co">#&gt;  [4] "claude-haiku-5-5"  "claude-opus-4-6"   "claude-opus-4-7"  </span></span>
+<span><span class="co">#&gt;  [7] "claude-opus-4-8"   "claude-opus-5"     "claude-opus-5-5"  </span></span>
+<span><span class="co">#&gt; [10] "claude-sonnet-4-6" "claude-sonnet-5"   "claude-sonnet-5-5"</span></span>
+<span><span class="co">#&gt; [13] "gpt-5"             "gpt-5-mini"        "gpt-5-nano"       </span></span>
+<span><span class="co">#&gt; [16] "gpt-5.4"           "gpt-5.4-mini"      "gpt-5.5"          </span></span>
+<span><span class="co">#&gt; [19] "gpt-5.6-luna"      "gpt-5.6-sol"       "gpt-5.6-terra"    </span></span>
+<span><span class="co">#&gt; [22] "reasoner"</span></span>
 <span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="st">"gpt-5.6-luna"</span><span class="op">)</span><span class="op">$</span><span class="va">reasoning</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span>
 <span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="st">"gpt-4o"</span><span class="op">)</span><span class="op">$</span><span class="va">reasoning</span></span>
-<span><span class="co">#&gt; [1] FALSE</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] FALSE</span></span>
+<span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="st">"claude-opus-5-5"</span><span class="op">)</span><span class="op">$</span><span class="va">reasoning</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
 <p>A model you register is a reasoning model when you say so with
 <code>reasoning = TRUE</code>, as <code>"reasoner"</code> above.
 <code><a href="../articles/models.html">vignette("models")</a></code> covers registering a model.</p>
@@ -161,9 +174,12 @@ model, and leaving it out lets one setting cover a run that sends some
 requests to a cheap model that does not reason and others to one that
 does. The trace records the effort each request carried (see <a href="#trace">Effort in the trace</a>).</p>
 <p>A model the registry does not list is guessed. An id that matches a
-family pattern takes the family’s flag, so a new <code>gpt-5</code>
-model counts as reasoning, and any other id gets the default entry, with
-<code>reasoning = FALSE</code>, and is sent no effort until you register
+family pattern takes the family’s flag, so a new <code>gpt-5</code> or
+Claude model counts as reasoning, and any other id gets the default
+entry, with <code>reasoning = FALSE</code>, and is sent no effort until
+you register it. Since that entry is a guess, the first call per model
+that asks it for an effort warns with class
+<code>hr_effort_unsent</code> and names the registration that fixes
 it:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>new_gpt5 <span class="op">=</span> <span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="st">"gpt-5.9-preview"</span><span class="op">)</span><span class="op">$</span><span class="va">reasoning</span>,</span>
@@ -173,12 +189,16 @@ it:</p>
 <div class="section level3">
 <h3 id="the-levels">The levels<a class="anchor" aria-label="anchor" href="#the-levels"></a>
 </h3>
-<p>harnessr knows six levels: <code>"none"</code>,
+<p>harnessr knows seven levels: <code>"none"</code>,
 <code>"minimal"</code>, <code>"low"</code>, <code>"medium"</code>,
-<code>"high"</code> and <code>"xhigh"</code>. The provider decides which
-of them a model accepts. <code>"none"</code> is a level the request
-carries, asking for no reasoning; leaving <code>effort</code> unset
-sends no level at all.</p>
+<code>"high"</code>, <code>"xhigh"</code> and <code>"max"</code>. The
+provider decides which of them a model accepts. Where the registry lists
+a model’s levels, as it does for the Claude models, a level outside the
+list is refused with class <code>gr_bad_setting</code> before the
+request is sent (“Efforts and thinking per model” in
+<code><a href="../articles/models.html">vignette("models")</a></code>). <code>"none"</code> is a level the
+request carries, asking for no reasoning; leaving <code>effort</code>
+unset sends no level at all.</p>
 <p>A level harnessr does not know is sent as given, since providers add
 levels, with a warning of class <code>gr_effort_unknown</code>. If the
 level is close to a known one, the warning names it, because the
@@ -190,7 +210,7 @@ provider would refuse every request a typo goes out with:</p>
 <span>    <span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">message</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">w</span><span class="op">)</span><span class="op">)</span></span>
 <span>    <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">invokeRestart</a></span><span class="op">(</span><span class="st">"muffleWarning"</span><span class="op">)</span></span>
 <span>  <span class="op">}</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Reasoning effort 'hihg' is not one of none, minimal, low, medium, high, xhigh, but 'high' is. It is sent as given, since a provider can add levels, and a provider that does not know it will refuse every request it is sent with.</span></span>
+<span><span class="co">#&gt; Reasoning effort 'hihg' is not one of none, minimal, low, medium, high, xhigh, max, but 'high' is. It is sent as given, since a provider can add levels, and a provider that does not know it will refuse every request it is sent with.</span></span>
 <span><span class="va">res</span><span class="op">$</span><span class="va">text</span></span>
 <span><span class="co">#&gt; [1] "effort: hihg"</span></span></code></pre></div>
 <p>A setting of the wrong shape stops before anything is sent, with an
@@ -210,8 +230,10 @@ name given twice.</p>
 </h2>
 <p>An <code><a href="../reference/hr_client.html">hr_client()</a></code> puts the effort in the field its API
 reads: <code>reasoning = list(effort = ...)</code> on the Responses API,
-and <code>reasoning_effort</code> on Chat Completions. A mock or backend
-handler finds it in <code>params$effort</code>, as above.</p>
+<code>reasoning_effort</code> on Chat Completions, and
+<code>output_config = list(effort = ...)</code> on Anthropic’s Messages
+API (<code>api = "messages"</code>). A mock or backend handler finds it
+in <code>params$effort</code>, as above.</p>
 <p>A client can carry a default effort of its own in
 <code>extra_body</code>, which goes on every request it sends. The
 <code>effort</code> of a call is more specific, so it wins for that
@@ -254,6 +276,21 @@ goes out at that level. harnessr has no session-wide effort option in
 one effort across your code, hold it in one place and pass it to each
 call, for example as an arm’s setting that each call reads (see <a href="#check">Testing whether more effort pays</a>), or as a client’s
 <code>extra_body</code>.</p>
+<p>The coding agent takes its effort from its run configuration instead.
+<code>model.effort</code> in <code><a href="../reference/hr_config.html">hr_config()</a></code> sets the effort of
+the agent’s requests: <code>"provider_default"</code>, the default,
+sends none, and <code>"low"</code>, <code>"medium"</code>,
+<code>"high"</code>, <code>"xhigh"</code> or <code>"max"</code> sends
+that level to a reasoning model. <code>model.thinking</code>
+(<code>"auto"</code>, <code>"on"</code> or <code>"off"</code>) asks for
+thinking on the Messages API alone; <code>"auto"</code> sends nothing,
+and on another API a run warns once with class
+<code>ag_thinking_dropped</code>. <code>"off"</code> sends what the
+model’s registry entry says turns thinking off, and a run on a model
+that cannot turn it off stops before its first request.
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code> covers both, and a conversation’s
+summariser has its own <code>summary_effort</code> (see
+<code><a href="../articles/context.html">vignette("context")</a></code>).</p>
 <p>Calls in a run differ. A run that reads forty chunks and then writes
 one answer makes forty small requests and one that judges. Name each
 call with <code>label</code>, and give <code>effort</code> a character
@@ -800,7 +837,13 @@ so run the check on your own task before you change a default.</p>
 </h2>
 <p>Two settings belong to effort: the option
 <code>reasoning_floor</code>, and <code>effort_mode</code>, a setting of
-a document read.</p>
+a document read. <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> lists both as
+untested.</p>
+<blockquote>
+<p>These defaults are provisional: a measurement study now under way
+will inform them, and any change will be announced in NEWS. See “Where
+defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
+</blockquote>
 <div class="section level3">
 <h3 id="set-reasoning-floor">The output cap floor: <code>reasoning_floor</code><a class="anchor" aria-label="anchor" href="#set-reasoning-floor"></a>
 </h3>
@@ -997,6 +1040,9 @@ registering one.</li>
 <li>
 <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>: benchmarks, references and the
 non-inferiority test <code><a href="../reference/hr_effort_check.html">hr_effort_check()</a></code> uses.</li>
+<li>
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code>: the effort and thinking
+settings of a coding agent’s run.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

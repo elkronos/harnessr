@@ -47,6 +47,12 @@ context budgeting, spending limits, traces, caching and replay unchanged."></hea
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -137,8 +143,10 @@ instructions, and nothing in the result would show it.</p>
 
 <p><code>temperature</code> belongs to the chat object: ellmer fixes
 sampling parameters when the chat is constructed, so a <code>temperature</code> in a
-<code><a href="gr_read_spec.html">gr_read_spec()</a></code> cannot be honoured per-call; the adapter ignores it and
-warns once (<code>gr_ellmer_temperature</code>). Build a second chat if you need a second
+<code><a href="gr_read_spec.html">gr_read_spec()</a></code> or an <code><a href="hr_call.html">hr_call()</a></code>, or set with <code>hr_options(temperature =)</code>,
+cannot be honoured per-call; the adapter ignores it and warns once
+(<code>gr_ellmer_temperature</code>). A model that takes no temperature (see
+<code><a href="hr_model_info.html">hr_model_info()</a></code>) is given none, so it is not warned about. Build a second chat if you need a second
 temperature.</p>
 <p>Reasoning effort is the same. An <code>effort</code> in a <code><a href="gr_read_spec.html">gr_read_spec()</a></code>, or given to
 <code><a href="gr_claims.html">gr_claims()</a></code>, <code><a href="gr_outline.html">gr_outline()</a></code> or <code><a href="gr_synthesise.html">gr_synthesise()</a></code>, is not sent through an
@@ -171,6 +179,17 @@ the provider, endpoint, model, the chat's <code><a href="https://ellmer.tidyvers
 system prompt, so two chats that differ in any of them never share answers.
 A chat whose settings cannot be read gets an identity that lasts only for the
 session.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="tools">Tools<a class="anchor" aria-label="anchor" href="#tools"></a></h2>
+
+
+<p>An ellmer chat runs the tools registered on it by itself, inside its own
+loop, where no limit, policy or sandbox of this package can see them. So a
+request with <code>tools</code>, or with tool messages, is refused before anything is
+sent, with an error of class <code>hr_tools_unsupported</code>; use <code><a href="hr_client.html">hr_client()</a></code> for
+tool calls, which returns them unrun. Tools you register on the chat
+yourself are carried onto each call's copy as before, and ellmer runs them.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

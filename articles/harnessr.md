@@ -1,17 +1,27 @@
 # Get started with harnessr
 
-harnessr is a harness for calls to large language models. Its core (the
-`hr_` functions) sends each request, checks it against your spending
-limits before it goes, can cache the reply, records it in a trace and
-checks what came back. The document layer (the `gr_` functions) is built
-on the core. It asks a model questions about your documents (a report, a
-contract, a folder of research papers) and returns the answer with a
-record of how it was reached: which parts of the document the model saw,
-what it was asked, what it said, and what that cost. You need no
-experience with language models.
+harnessr is a harness for calls to large language models. It has three
+layers:
 
-Every example below runs offline on a stand-in model, so it needs no
-account and costs nothing.
+- The core (the `hr_` functions) sends each request, checks it against
+  your spending limits before it goes, can cache the reply, records it
+  in a trace and checks what came back.
+- The document layer (the `gr_` functions) asks a model questions about
+  your documents (a report, a contract, a folder of research papers) and
+  returns the answer with a record of how it was reached: which parts of
+  the document the model saw, what it was asked, what it said, and what
+  that cost.
+- The coding-agent layer (the `ag_` functions) gives a model a task in a
+  git repository, runs it in a sandbox under caps, and returns the
+  change as a patch with a record of every step.
+
+The document and agent layers are built on the core and use only its
+exported functions. Most of this guide covers the core and the document
+layer; “The coding-agent layer” near the end points to the guides for
+the third. You need no experience with language models.
+
+The examples below that run use a stand-in model offline, so they need
+no account and cost nothing.
 
 ## A few ideas first
 
@@ -175,9 +185,9 @@ it at zero:
 
 library(ellmer)
 
-hr_register_model("claude-sonnet-4-5", context_window = 200000, max_output = 64000,
-                  input_usd = 3, output_usd = 15)
-cl <- hr_ellmer_client(chat_anthropic(model = "claude-sonnet-4-5"))
+# A built-in model needs only its prices; its limits are known.
+hr_register_model("claude-opus-5-5", input_usd = 4, output_usd = 20)
+cl <- hr_ellmer_client(chat_anthropic(model = "claude-opus-5-5"))
 answer_document("report.pdf", "What was revenue?", "thorough", client = cl)
 
 hr_register_model("llama3.1", context_window = 128000, max_output = 4096,
@@ -299,10 +309,10 @@ hr_estimate_cost(hr_options("model"), input_tokens = 120000, output_tokens = 400
 covers the model registry, how to set the prices of many models from a
 file and what happens to a model with no price.
 
-Two safety limits are on from the start: \$5 and 400 requests per run.
-harnessr checks each request before sending it, against what the run has
-spent plus the most that request could cost, and does not send one that
-could pass a limit.
+Two safety limits are on from the start: 5 US dollars and 400 requests
+per run. harnessr checks each request before sending it, against what
+the run has spent plus the most that request could cost, and does not
+send one that could pass a limit.
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
 then returns a result with `refused = TRUE`, and its `error` names the
 limit.
@@ -410,7 +420,13 @@ The built-in entries:
 
 - Ingest has 6 extractors and 14 individually toggleable cleaners.
 - Segment has 9 segmenters.
-- Read has 12 strategies, each with a distinct traversal signature.
+- Read has 13 strategies, each with a distinct traversal signature.
+
+One strategy, `agentic`, gives the model read-only tools: it searches
+the chunks by words, opens the ones it picks and answers with citations,
+under a cap of `max_tool_steps` requests. No recipe uses it; name it in
+[`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
+to try it.
 
 Any ingest composes with any segmenter and any reader.
 [`gr_recipe()`](https://elkronos.github.io/harnessr/reference/gr_recipe.md)
@@ -592,7 +608,7 @@ ans$evidence[, c("chunk_id", "page", "section")]
 
 On a long document there is a row for every chunk used, and `page` and
 `section` tell you where to find the passage. The contents of each row’s
-`text` depend on the reading strategy. When the model is asked to quote
+`text` depend on the reading strategy. If the model is asked to quote
 the document, harnessr checks every quotation against the text and marks
 the answer `partial` if one is not there.
 [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
@@ -643,7 +659,7 @@ one is marked partial, and printing it names the limit that stopped it.
 
 harnessr also refuses, before the first request, a run that could not
 finish inside the limits: one that would need more than 400 requests, or
-one whose chunks would cost more than \$5 to send once.
+one whose chunks would cost more than 5 US dollars to send once.
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
 covers the pre-flight check and how to cache a run so you pay for it
 once.
@@ -749,22 +765,22 @@ settings <- gr_settings_table()
 table(factor(settings$stage, unique(settings$stage)))
 #> 
 #>       ingest      segment         read       screen      extract   synthesise 
-#>           21           20           50           34           10           31 
+#>           22           20           52           34           10           31 
 #>     evaluate conversation      options 
-#>           31           25           43
+#>           31           25           46
 ```
 
 | stage | settings | where you set it | guide |
 |----|----|----|----|
-| ingest | 21 | [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md), or by name in [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md) | [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md) |
+| ingest | 22 | [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md), or by name in [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md) | [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md) |
 | segment | 20 | [`gr_segment_spec()`](https://elkronos.github.io/harnessr/reference/gr_segment_spec.md), or by name | [`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md) |
-| read | 50 | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md), or by name; [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md) for a folder | [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md) |
+| read | 52 | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md), or by name; [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md) for a folder | [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md) |
 | screen | 34 | the arguments of [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) and the functions beside it | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
 | extract | 10 | the arguments of [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
 | synthesise | 31 | the arguments of [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) and the functions beside it | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
 | evaluate | 31 | the arguments of [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md), [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md) and [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md) | [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md), [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md), [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md) |
 | conversation | 25 | the arguments of [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md), [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md) and [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md) | [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md) |
-| options | 43 | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md), for the whole session | [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md), [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md), [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md), [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md), [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md) |
+| options | 46 | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md), for the whole session | [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md), [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md), [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md), [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md), [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md) |
 
 Most runs change a few of them, and
 [`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
@@ -796,8 +812,15 @@ first, with their defaults and when to change each:
 | options | `max_cost_usd` (5) and `max_calls` (400) | a run is stopped that should finish, or you want a mistake to stop sooner |
 | options | `cache_dir` (a temporary directory) | a long run should be paid for once and survive the session |
 
+Most of these defaults are provisional: a measurement study now under
+way will inform them, and any change will be announced in NEWS. See
+“Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
+The spending limits are the exception: they are safety rules and stay
+on.
+
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
-lists all 265 with their defaults and where each default came from, and
+lists all 271 with their defaults and where each default came from, and
 [`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
 returns them in R. The settings page links each setting that has a
 walkthrough to it; the walkthroughs sit at the end of ten guides. Each
@@ -824,6 +847,38 @@ writes up the findings with each statement citing the study it came
 from.
 [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
 covers each of these.
+
+## The coding-agent layer
+
+The `ag_` functions point a model at a git repository.
+[`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
+says what to change and which tests check it, and
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+runs the task in a sandbox: a fresh tree of the repository at a commit,
+never your working folder. The model works through a small set of tools
+(`bash`, `search`, `view`, `edit`, `create` and `run_tests`), and
+[`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md)
+checks every call before it runs. A run ends in one of eight states,
+such as `"passed"` or `"budget"`, and returns its change as a patch.
+Your working tree changes only when you turn on applying patches and the
+tests pass.
+
+A run is set up by a run configuration from
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md).
+Its money, step, time, call and token caps are on by default. You can
+switch a cap off with an explicit argument, and the run then says so in
+its record and its report.
+
+- [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md):
+  tasks, sandboxes, tools and what a run returns.
+- [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md):
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+  its profiles, its caps and who may change each setting.
+- [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md):
+  running arms over a task set, reading what the runs show, and testing
+  a proposed change on held-out tasks before anyone adopts it.
+- [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md):
+  the sandbox, the policy and what keeps credentials out of a run.
 
 ## Next
 
@@ -882,6 +937,14 @@ The document guides:
 - [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md):
   adding your own extractors, cleaners, segmenters, readers and
   embedders.
+
+The coding-agent guides are
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md),
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
+and
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md),
+listed in “The coding-agent layer” above.
 
 `browseVignettes("harnessr")` lists all the guides.
 

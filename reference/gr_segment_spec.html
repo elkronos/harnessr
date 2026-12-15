@@ -41,6 +41,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -199,16 +205,14 @@ of each batch's request. [100, 1e6], default 2000. Untested.</p></dd>
 chosen. <code>"percentile"</code> (the default) cuts wherever the distance between
 two consecutive windows reaches the <code>semantic_percentile</code> of all of them,
 so about one gap in ten is cut whatever the text is about.
-<code>"texttiling"</code> cuts by depth score, as TextTiling does (Hearst, M. A.
-1997, "TextTiling: segmenting text into multi-paragraph subtopic
-passages", Computational Linguistics 23(1), 33-64): each gap's
+<code>"texttiling"</code> cuts by depth score, as TextTiling does: each gap's
 similarity is the cosine between the <code>semantic_window</code> sentences before
 it and the <code>semantic_window</code> after it (the same windows, so no extra
 embedding request), its depth is how far that similarity sits below the
 nearest peak on each side, summed, and a gap is cut when it is a valley
-whose depth exceeds Hearst's cutoff (the mean depth less half its
+whose depth exceeds TextTiling's cutoff (the mean depth less half its
 standard deviation) and also exceeds the spread of the similarities
-(largest less smallest). That second test is added here, not Hearst's,
+(largest less smallest). That second test is added here, not TextTiling's,
 so a text on one topic gets at most about one cut. <code>semantic_percentile</code>
 is not used under <code>"texttiling"</code>. Untested.</p></dd>
 

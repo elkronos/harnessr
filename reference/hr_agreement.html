@@ -43,6 +43,12 @@ number of coders at a declared level of measurement."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -139,13 +145,13 @@ frame with columns <code>statistic</code>, <code>estimate</code>, <code>se</code
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p><strong>Two raters</strong> (<code>x</code> and <code>y</code>, nominal). The result holds the count table
 and, from it:</p><ul><li><p><code>po</code>, the observed agreement, with a Wilson interval;</p></li>
-<li><p>Cohen's kappa, its large-sample standard error (Fleiss, Cohen and Everitt
-1969) and a percentile bootstrap interval over items;</p></li>
-<li><p>the prevalence index PI = (a - d) / n and bias index BI = (b - c) / n of
-Byrt, Bishop and Carlin (1993), for two categories only;</p></li>
+<li><p>Cohen's kappa, its large-sample standard error and a percentile
+bootstrap interval over items;</p></li>
+<li><p>the prevalence index PI = (a - d) / n and bias index BI = (b - c) / n,
+for two categories only;</p></li>
 <li><p>PABAK = (k po - 1) / (k - 1) for k categories (2 po - 1 for two), whose
 interval is the Wilson interval on po mapped the same way;</p></li>
-<li><p>Gwet's AC1 with the variance of Gwet (2008) and a t interval on n - 1
+<li><p>Gwet's AC1 with its linearised variance and a t interval on n - 1
 degrees of freedom, held to between -1 and 1;</p></li>
 <li><p>positive and negative specific agreement, 2a / (2a + b + c) and
 2d / (2d + b + c), for two categories;</p></li>
@@ -163,7 +169,7 @@ is <code>positive</code> when it is given (otherwise the first level), so a is "
 positive", b "x positive only", c "y positive only" and d "both negative".</p>
 <p>Kappa is never reported alone. At a low prevalence it moves with the
 marginals as much as with agreement, so two raters who agree on 95 of 100
-items can score a kappa near zero (Feinstein and Cicchetti 1990); AC1 has
+items can score a kappa near zero; AC1 has
 the opposite weakness, a value near 1 from shared absence. The print method
 always shows the table and the full set together.</p>
 <p><code>paradox_flag</code> is TRUE when abs(PI) &gt; 0.8, or when po &gt;= 0.8 and
@@ -173,7 +179,7 @@ published source sets them.</p>
 <p><strong>Several coders</strong> (a matrix or data frame in <code>coders</code>, or in <code>x</code> with <code>y</code>
 left out; items in rows, coders in columns, <code>NA</code> where a coder did not label
 an item), or two raters at a level other than nominal. The result is
-Krippendorff's alpha from the coincidence matrix (Krippendorff 2011) with
+Krippendorff's alpha from the coincidence matrix with
 the difference function of <code>level</code>:</p><ul><li><p>nominal: 0 for equal values, 1 otherwise;</p></li>
 <li><p>ordinal: the squared number of values ranked between the two, counting
 each end as half, (sum of n_g from c to k - (n_c + n_k) / 2)^2;</p></li>
@@ -184,7 +190,7 @@ percentile bootstrap interval over items. Below 30 pairable items, or when
 every value is the same so that alpha is undefined, alpha is <code>NA</code> and only
 percent agreement (the share of matching pairs, from the coincidence
 matrix) is reported, with a note saying why: alpha from a handful of items
-is too unstable to be read (Hayes and Krippendorff 2007).</p>
+is too unstable to be read.</p>
 <p>Ordinal levels follow the factor levels when the labels are a factor, and
 sorted order otherwise. If coders' factors carry different level sets
 (one coder never used "mid" and its factor has only low and high), the
@@ -193,24 +199,6 @@ high give low, mid, high. Levels that conflict, or that leave the order of
 two levels open, are an error for the ordinal level. Interval and ratio levels need numeric labels.</p>
 <p>The bootstrap runs under <code>seed</code>, so the same data give the same interval
 every time, and the caller's random state is left as it was.</p>
-    </div>
-    <div class="section level2">
-    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Byrt, T., Bishop, J. and Carlin, J. B. (1993). Bias, prevalence and kappa.
-<em>Journal of Clinical Epidemiology</em> 46(5), 423-429.</p>
-<p>Feinstein, A. R. and Cicchetti, D. V. (1990). High agreement but low kappa:
-I. The problems of two paradoxes. <em>Journal of Clinical Epidemiology</em> 43(6),
-543-549.</p>
-<p>Fleiss, J. L., Cohen, J. and Everitt, B. S. (1969). Large sample standard
-errors of kappa and weighted kappa. <em>Psychological Bulletin</em> 72(5), 323-327.</p>
-<p>Gwet, K. L. (2008). Computing inter-rater reliability and its variance in
-the presence of high agreement. <em>British Journal of Mathematical and
-Statistical Psychology</em> 61(1), 29-48.</p>
-<p>Hayes, A. F. and Krippendorff, K. (2007). Answering the call for a standard
-reliability measure for coding data. <em>Communication Methods and Measures</em>
-1(1), 77-89.</p>
-<p>Krippendorff, K. (2011). Computing Krippendorff's alpha-reliability.
-University of Pennsylvania, Annenberg School for Communication.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

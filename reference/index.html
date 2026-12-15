@@ -41,6 +41,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -80,6 +86,27 @@
 
         </dt>
         <dd>Call a model</dd>
+
+        <dt>
+
+          <code><a href="hr_tool.html">hr_tool()</a></code>
+
+        </dt>
+        <dd>Define a tool a model may ask to call</dd>
+
+        <dt>
+
+          <code><a href="hr_tool_fn.html">hr_tool_fn()</a></code>
+
+        </dt>
+        <dd>A tool with the function that runs it</dd>
+
+        <dt>
+
+          <code><a href="hr_tool_loop.html">hr_tool_loop()</a></code>
+
+        </dt>
+        <dd>Let a model call read-only tools until it answers</dd>
 
         <dt>
 
@@ -243,6 +270,13 @@
 
         </dt>
         <dd>Context and output limits for a model</dd>
+
+        <dt>
+
+          <code><a href="hr_probe_window.html">hr_probe_window()</a></code> <code><a href="hr_probe_window.html">print(<i>&lt;hr_window_probe&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Measure a model's effective context window</dd>
 
         <dt>
 
@@ -476,6 +510,13 @@
 
         <dt>
 
+          <code><a href="hr_governor_tick.html">hr_governor_tick()</a></code>
+
+        </dt>
+        <dd>Count a loop step against the run's limits</dd>
+
+        <dt>
+
           <code><a href="hr_cache.html">hr_cache()</a></code>
 
         </dt>
@@ -508,6 +549,13 @@
 
         </dt>
         <dd>A client that answers from a recorded run</dd>
+
+        <dt>
+
+          <code><a href="hr_hash.html">hr_hash()</a></code>
+
+        </dt>
+        <dd>A stable hash of an R value</dd>
       </dl></div><div class="section level2">
 
       <h3 id="store">Store<a class="anchor" aria-label="anchor" href="#store"></a></h3>
@@ -634,10 +682,166 @@
 
         <dt>
 
+          <code><a href="hr_verify.html">hr_verify()</a></code>
+
+        </dt>
+        <dd>Run a verifier on a candidate</dd>
+
+        <dt>
+
+          <code><a href="hr_verdict.html">hr_verdict()</a></code>
+
+        </dt>
+        <dd>A verifier's verdict</dd>
+
+        <dt>
+
+          <code><a href="hr_tests_verdict.html">hr_tests_verdict()</a></code>
+
+        </dt>
+        <dd>The verdict on a test run's result</dd>
+
+        <dt>
+
+          <code><a href="hr_context_apply.html">hr_context_apply()</a></code>
+
+        </dt>
+        <dd>Apply a context strategy to the messages of a request</dd>
+
+        <dt>
+
+          <code><a href="hr_constraints.html">hr_constraints()</a></code>
+
+        </dt>
+        <dd>Constraints a run must keep</dd>
+
+        <dt>
+
+          <code><a href="hr_observation_cap.html">hr_observation_cap()</a></code>
+
+        </dt>
+        <dd>Cap a tool output, keeping its start and end, and spill the rest to a file</dd>
+
+        <dt>
+
+          <code><a href="hr_data_framing.html">hr_data_framing()</a></code>
+
+        </dt>
+        <dd>The framing line: content is data, not instructions</dd>
+
+        <dt>
+
+          <code><a href="hr_secrets_found.html">hr_secrets_found()</a></code>
+
+        </dt>
+        <dd>Credentials found in text</dd>
+
+        <dt>
+
+          <code><a href="hr_instructions.html">hr_instructions()</a></code>
+
+        </dt>
+        <dd>Read a repository's instruction files</dd>
+
+        <dt>
+
+          <code><a href="hr_trace_event.html">hr_trace_event()</a></code>
+
+        </dt>
+        <dd>Record a typed event of a run</dd>
+
+        <dt>
+
           <code><a href="hr_skill.html">hr_skill()</a></code>
 
         </dt>
         <dd>Read a skill folder</dd>
+      </dl></div><div class="section level2">
+
+      <h3 id="run-configuration">Run configuration<a class="anchor" aria-label="anchor" href="#run-configuration"></a></h3>
+      <div class="section-desc"><p>Hold every setting of a harness run in one validated object, with the evidence for each default and who may change it; start from a profile, compare two configurations and hash one for the record. Read back the choices a run made, with their reasons. See <code><a href="../articles/configuration.html">vignette("configuration")</a></code>, and “Coding-agent run settings” in <code><a href="../articles/settings.html">vignette("settings")</a></code> for every default.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="hr_config.html">hr_config()</a></code>
+
+        </dt>
+        <dd>A run configuration</dd>
+
+        <dt>
+
+          <code><a href="hr_config_profile.html">hr_config_profile()</a></code>
+
+        </dt>
+        <dd>The settings of a profile</dd>
+
+        <dt>
+
+          <code><a href="hr_register_profile.html">hr_register_profile()</a></code> <code><a href="hr_register_profile.html">hr_unregister_profile()</a></code>
+
+        </dt>
+        <dd>Register a measured profile</dd>
+
+        <dt>
+
+          <code><a href="hr_profiles.html">hr_profiles()</a></code>
+
+        </dt>
+        <dd>The registered profiles</dd>
+
+        <dt>
+
+          <code><a href="hr_profile_choose.html">hr_profile_choose()</a></code>
+
+        </dt>
+        <dd>Choose a registered profile</dd>
+
+        <dt>
+
+          <code><a href="hr_config_profile_apply.html">hr_config_profile_apply()</a></code>
+
+        </dt>
+        <dd>Use a registered profile in a run configuration</dd>
+
+        <dt>
+
+          <code><a href="hr_config_hash.html">hr_config_hash()</a></code>
+
+        </dt>
+        <dd>The hash of a run configuration</dd>
+
+        <dt>
+
+          <code><a href="hr_config_diff.html">hr_config_diff()</a></code>
+
+        </dt>
+        <dd>The settings two run configurations differ on</dd>
+
+        <dt>
+
+          <code><a href="hr_config_governor.html">hr_config_governor()</a></code>
+
+        </dt>
+        <dd>The governor a run configuration sets</dd>
+
+        <dt>
+
+          <code><a href="hr_config_options.html">hr_config_options()</a></code>
+
+        </dt>
+        <dd>The options a run configuration sets</dd>
+
+        <dt>
+
+          <code><a href="hr_decisions.html">hr_decisions()</a></code>
+
+        </dt>
+        <dd>The decisions of a run</dd>
       </dl></div><div class="section level2">
 
       <h3 id="modules-and-the-registry">Modules and the registry<a class="anchor" aria-label="anchor" href="#modules-and-the-registry"></a></h3>
@@ -654,6 +858,13 @@
 
         </dt>
         <dd>Register a module of any kind</dd>
+
+        <dt>
+
+          <code><a href="hr_register_kind.html">hr_register_kind()</a></code>
+
+        </dt>
+        <dd>Tell the core about a kind of module</dd>
 
         <dt>
 
@@ -775,6 +986,99 @@
 
         </dt>
         <dd>Assign reference items to splits by cluster</dd>
+      </dl></div><div class="section level2">
+
+      <h3 id="experiments-and-proposals">Experiments and proposals<a class="anchor" aria-label="anchor" href="#experiments-and-proposals"></a></h3>
+      <div class="section-desc"><p>Run arms over tasks and seeds and compare each with a reference and a rerun of it; then turn what the runs show into a change: findings, a proposal registered before scoring, a gate on held-out tasks, a person’s sign-off, a drafted patch, monitoring that reports and never applies, and a plan for a study’s size. See <code><a href="../articles/experiments.html">vignette("experiments")</a></code>.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="hr_experiment.html">hr_experiment()</a></code> <code><a href="hr_experiment.html">print(<i>&lt;hr_experiment&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Run an experiment: arms x tasks x seeds, resumable</dd>
+
+        <dt>
+
+          <code><a href="hr_experiment_read.html">hr_experiment_read()</a></code>
+
+        </dt>
+        <dd>Read an experiment's results</dd>
+
+        <dt>
+
+          <code><a href="hr_experiment_bench.html">hr_experiment_bench()</a></code>
+
+        </dt>
+        <dd>An experiment as a benchmark table</dd>
+
+        <dt>
+
+          <code><a href="hr_experiment_metrics.html">hr_experiment_metrics()</a></code>
+
+        </dt>
+        <dd>Metrics of an experiment's runs, per arm</dd>
+
+        <dt>
+
+          <code><a href="hr_experiment_report.html">hr_experiment_report()</a></code> <code><a href="hr_experiment_report.html">print(<i>&lt;hr_experiment_report&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Report an experiment against a reference arm and a rerun</dd>
+
+        <dt>
+
+          <code><a href="hr_findings.html">hr_findings()</a></code>
+
+        </dt>
+        <dd>What an experiment's runs show, read-only</dd>
+
+        <dt>
+
+          <code><a href="hr_propose.html">hr_propose()</a></code>
+
+        </dt>
+        <dd>Propose a change, registered before it is tested</dd>
+
+        <dt>
+
+          <code><a href="hr_gate.html">hr_gate()</a></code>
+
+        </dt>
+        <dd>Decide a proposal on held-out tasks</dd>
+
+        <dt>
+
+          <code><a href="hr_signoff.html">hr_signoff()</a></code>
+
+        </dt>
+        <dd>Sign off a passed gate</dd>
+
+        <dt>
+
+          <code><a href="hr_draft_patch.html">hr_draft_patch()</a></code>
+
+        </dt>
+        <dd>Draft a code change as a patch, without applying it</dd>
+
+        <dt>
+
+          <code><a href="hr_monitor.html">hr_monitor()</a></code>
+
+        </dt>
+        <dd>Watch runs for drift: report, or propose an experiment</dd>
+
+        <dt>
+
+          <code><a href="hr_design_study.html">hr_design_study()</a></code>
+
+        </dt>
+        <dd>Design a study: the model proposes, the code sizes and prices it</dd>
       </dl></div><div class="section level2">
 
       <h3 id="judges">Judges<a class="anchor" aria-label="anchor" href="#judges"></a></h3>
@@ -1494,6 +1798,20 @@
 
         <dt>
 
+          <code><a href="gr_repair.html">gr_repair()</a></code>
+
+        </dt>
+        <dd>Repair the flagged sentences of a write-up</dd>
+
+        <dt>
+
+          <code><a href="gr_validate_stage.html">gr_validate_stage()</a></code> <code><a href="gr_validate_stage.html">gr_validate_answer()</a></code> <code><a href="gr_validate_stage.html">gr_validate_chunks()</a></code> <code><a href="gr_validate_stage.html">gr_validate_screening()</a></code> <code><a href="gr_validate_stage.html">gr_validate_extraction()</a></code> <code><a href="gr_validate_stage.html">gr_validate_claims()</a></code> <code><a href="gr_validate_stage.html">gr_validate_synthesis()</a></code>
+
+        </dt>
+        <dd>Check a stage object before the next stage reads it</dd>
+
+        <dt>
+
           <code><a href="gr_flow.html">gr_flow()</a></code>
 
         </dt>
@@ -1542,6 +1860,27 @@
 
         </dt>
         <dd>Score a reading recipe's answer against acceptable answers</dd>
+
+        <dt>
+
+          <code><a href="gr_reading_set.html">gr_reading_set()</a></code> <code><a href="gr_reading_set.html">print(<i>&lt;gr_reading_set&gt;</i>)</a></code> <code><a href="gr_reading_set.html">gr_reading_set_write()</a></code> <code><a href="gr_reading_set.html">gr_reading_set_read()</a></code> <code><a href="gr_reading_set.html">gr_reading_set_verify()</a></code> <code><a href="gr_reading_set.html">gr_reading_tasks()</a></code>
+
+        </dt>
+        <dd>Versioned reading sets</dd>
+
+        <dt>
+
+          <code><a href="gr_experiment_runner.html">gr_experiment_runner()</a></code>
+
+        </dt>
+        <dd>An experiment runner for reading arms</dd>
+
+        <dt>
+
+          <code><a href="gr_route_calibrate.html">gr_route_calibrate()</a></code>
+
+        </dt>
+        <dd>Measure where whole-document reading stops paying, per model</dd>
 
         <dt>
 
@@ -1686,6 +2025,215 @@
 
         </dt>
         <dd>Check a segmenter against the segmenter contract</dd>
+      </dl></div><div class="section level2">
+      <h2 id="coding-agent">Coding agent<a class="anchor" aria-label="anchor" href="#coding-agent"></a></h2>
+
+      <div class="section-desc"><p>The coding-agent layer, built on the core: the loop that runs a task to a tested patch, the sandboxes and the policy that hold it, the tools a model may call, and task sets and calibration that compare settings on your model.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+      <h3 id="tasks-and-runs">Tasks and runs<a class="anchor" aria-label="anchor" href="#tasks-and-runs"></a></h3>
+      <div class="section-desc"><p>Say what to do and how to check it, run it to one of eight terminal states, and read, report, diagnose, resume or replay the run folder. Run a task from a file or a script. See <code><a href="../articles/agent.html">vignette("agent")</a></code>.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="ag_task.html">ag_task()</a></code>
+
+        </dt>
+        <dd>A coding task</dd>
+
+        <dt>
+
+          <code><a href="ag_run.html">ag_run()</a></code>
+
+        </dt>
+        <dd>Run a coding task</dd>
+
+        <dt>
+
+          <code><a href="ag_run_file.html">ag_run_file()</a></code>
+
+        </dt>
+        <dd>Run a coding-agent task from a run file</dd>
+
+        <dt>
+
+          <code><a href="ag_result.html">ag_result()</a></code>
+
+        </dt>
+        <dd>The result of a run</dd>
+
+        <dt>
+
+          <code><a href="ag_report.html">ag_report()</a></code>
+
+        </dt>
+        <dd>The report of an agent run</dd>
+
+        <dt>
+
+          <code><a href="ag_diagnose.html">ag_diagnose()</a></code>
+
+        </dt>
+        <dd>Diagnose finished runs</dd>
+
+        <dt>
+
+          <code><a href="ag_resume.html">ag_resume()</a></code>
+
+        </dt>
+        <dd>Resume a stopped run</dd>
+
+        <dt>
+
+          <code><a href="ag_replay.html">ag_replay()</a></code>
+
+        </dt>
+        <dd>Replay a recorded run</dd>
+      </dl></div><div class="section level2">
+
+      <h3 id="sandboxes-policy-and-audit">Sandboxes, policy and audit<a class="anchor" aria-label="anchor" href="#sandboxes-policy-and-audit"></a></h3>
+      <div class="section-desc"><p>Where commands run and what they may touch, the rules every tool call passes, and a check of finished runs for leaked secrets. See <code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="ag_sandbox.html">ag_sandbox()</a></code>
+
+        </dt>
+        <dd>Prepare a sandbox for a run</dd>
+
+        <dt>
+
+          <code><a href="ag_sandbox_image.html">ag_sandbox_image()</a></code>
+
+        </dt>
+        <dd>Build the container sandbox's image</dd>
+
+        <dt>
+
+          <code><a href="ag_sandbox_size.html">ag_sandbox_size()</a></code>
+
+        </dt>
+        <dd>Measure how big a sandbox a set of tasks needs</dd>
+
+        <dt>
+
+          <code><a href="ag_seatbelt_profile.html">ag_seatbelt_profile()</a></code>
+
+        </dt>
+        <dd>The seatbelt profile for a workspace</dd>
+
+        <dt>
+
+          <code><a href="ag_policy.html">ag_policy()</a></code>
+
+        </dt>
+        <dd>A run's tool policy</dd>
+
+        <dt>
+
+          <code><a href="ag_policy_check.html">ag_policy_check()</a></code>
+
+        </dt>
+        <dd>Check one tool call against a policy</dd>
+
+        <dt>
+
+          <code><a href="ag_command_allowlist.html">ag_command_allowlist()</a></code>
+
+        </dt>
+        <dd>The commands an allowlist permits by default</dd>
+
+        <dt>
+
+          <code><a href="ag_audit.html">ag_audit()</a></code>
+
+        </dt>
+        <dd>Audit finished runs for leaks and followed canaries</dd>
+      </dl></div><div class="section level2">
+
+      <h3 id="tools">Tools<a class="anchor" aria-label="anchor" href="#tools"></a></h3>
+      <div class="section-desc"><p>Hand the agent a function of your own as a read-only tool. See “Tools and the policy” in <code><a href="../articles/agent.html">vignette("agent")</a></code>.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="ag_tool.html">ag_tool()</a></code>
+
+        </dt>
+        <dd>Offer an R function to the agent as a tool</dd>
+      </dl></div><div class="section level2">
+
+      <h3 id="task-sets-and-calibration">Task sets and calibration<a class="anchor" aria-label="anchor" href="#task-sets-and-calibration"></a></h3>
+      <div class="section-desc"><p>Task sets on disk, tasks mined from a package’s history and checked to fail before the fix, the reference configuration, a runner for <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code>, and a calibration over a grid of settings. See <code><a href="../articles/experiments.html">vignette("experiments")</a></code>.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="ag_task_set.html">ag_task_set()</a></code> <code><a href="ag_task_set.html">print(<i>&lt;ag_task_set&gt;</i>)</a></code> <code><a href="ag_task_set.html">ag_task_set_write()</a></code> <code><a href="ag_task_set.html">ag_task_set_read()</a></code> <code><a href="ag_task_set.html">ag_task_set_tasks()</a></code>
+
+        </dt>
+        <dd>Versioned task sets</dd>
+
+        <dt>
+
+          <code><a href="ag_task_set_verify.html">ag_task_set_verify()</a></code>
+
+        </dt>
+        <dd>Check mined tasks against their own solutions</dd>
+
+        <dt>
+
+          <code><a href="ag_task_set_review.html">ag_task_set_review()</a></code>
+
+        </dt>
+        <dd>Check that task prompts state what their hidden tests need</dd>
+
+        <dt>
+
+          <code><a href="ag_mine_tasks.html">ag_mine_tasks()</a></code>
+
+        </dt>
+        <dd>Mine coding tasks from a repository's history</dd>
+
+        <dt>
+
+          <code><a href="ag_reference_config.html">ag_reference_config()</a></code>
+
+        </dt>
+        <dd>The reference configuration</dd>
+
+        <dt>
+
+          <code><a href="ag_experiment_runner.html">ag_experiment_runner()</a></code>
+
+        </dt>
+        <dd>Agent runs as experiment runs</dd>
+
+        <dt>
+
+          <code><a href="ag_calibrate.html">ag_calibrate()</a></code> <code><a href="ag_calibrate.html">print(<i>&lt;ag_calibration&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Calibrate agent settings on your model</dd>
       </dl></div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>

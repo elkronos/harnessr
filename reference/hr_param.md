@@ -28,7 +28,9 @@ hr_param(
   since = NULL,
   kind = NULL,
   strict = TRUE,
-  resolve = NULL
+  resolve = NULL,
+  who = c("user", "llm_within_bounds", "both", "locked"),
+  tighten_only = NULL
 )
 ```
 
@@ -88,7 +90,11 @@ hr_param(
   which `source` names) or `"untested"` (nothing has measured it;
   `source` says how it was chosen), and `source`, one non-empty string.
   Anything else is an error of class `gr_bad_setting`. The package's own
-  spec parameters all declare it.
+  spec parameters all declare it. Two optional fields say more: `basis`,
+  one of `"tested"`, `"practice"`, `"inferred"` or `"guess"`, and
+  `confidence`, one of `"low"`, `"medium"` or `"high"`. Without `basis`,
+  `"measured"` reads as tested, `"cited"` as inferred and `"untested"`
+  as guess.
 
 - depends_on:
 
@@ -112,6 +118,22 @@ hr_param(
   `NULL`, or a function of `(value, param, params)` returning the
   resolved value, used instead of the type's rule. `params` holds the
   parameters resolved before this one.
+
+- who:
+
+  Who may change the parameter: `"user"` (the default),
+  `"llm_within_bounds"` (a model may set it within `min` and `max`, and
+  each change is logged), `"both"`, or `"locked"` (no one changes it
+  during a run, as for measurement and accounting settings).
+
+- tighten_only:
+
+  `NULL`, or the direction that makes an `integer`, `number` or
+  `boolean` parameter safer: `"lower"` or `"higher"` (for a boolean,
+  `TRUE` is higher).
+  [`hr_validate()`](https://elkronos.github.io/harnessr/reference/hr_validate.md)
+  with `loosen = FALSE` refuses a value on the other side of the
+  default.
 
 ## Value
 

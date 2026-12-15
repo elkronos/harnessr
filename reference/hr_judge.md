@@ -9,9 +9,7 @@ not sent. With `orders = 2` the order is swapped on the second request
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md));
 when the verdicts, mapped back to the candidates they name, differ
 between orders, the result is `"unresolved"` with
-`degradation = "judge_inconsistent"`, never a pick. Position bias of
-this kind is common in model judges (Zheng et al. 2023; Wang et al.
-2024).
+`degradation = "judge_inconsistent"`, never a pick.
 
 ## Usage
 
@@ -183,17 +181,6 @@ which count requests only, do not count the judge twice.
 
 A failed request, or a reply with no allowed verdict, makes the result
 `"failed"`.
-
-## References
-
-Wang, P., Li, L., Chen, L., Cai, Z., Zhu, D., Lin, B., Cao, Y., Kong,
-L., Liu, Q., Liu, T. and Sui, Z. (2024). Large language models are not
-fair evaluators. *Proceedings of ACL 2024*, 9440-9450.
-
-Zheng, L., Chiang, W.-L., Sheng, Y., Zhuang, S., Wu, Z., Zhuang, Y.,
-Lin, Z., Li, Z., Li, D., Xing, E. P., Zhang, H., Gonzalez, J. E. and
-Stoica, I. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot
-Arena. *Advances in Neural Information Processing Systems* 36.
 
 ## See also
 

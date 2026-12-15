@@ -6,16 +6,14 @@ under the letters A, B, ... only; their names, and so their source, are not
 sent. With orders = 2 the order is swapped on the second request (see
 hr_judge_config()); when the verdicts, mapped back to the candidates they
 name, differ between orders, the result is &quot;unresolved&quot; with
-degradation = &quot;judge_inconsistent&quot;, never a pick. Position bias of this
-kind is common in model judges (Zheng et al. 2023; Wang et al. 2024)."><meta property="og:description" content="Asks a model to choose between candidates (&quot;select&quot;), to compare two
+degradation = &quot;judge_inconsistent&quot;, never a pick."><meta property="og:description" content="Asks a model to choose between candidates (&quot;select&quot;), to compare two
 (&quot;pairwise&quot;) or to grade one against a reference (&quot;grade&quot;), once per
 presentation order, and combines the verdicts. The candidates are shown
 under the letters A, B, ... only; their names, and so their source, are not
 sent. With orders = 2 the order is swapped on the second request (see
 hr_judge_config()); when the verdicts, mapped back to the candidates they
 name, differ between orders, the result is &quot;unresolved&quot; with
-degradation = &quot;judge_inconsistent&quot;, never a pick. Position bias of this
-kind is common in model judges (Zheng et al. 2023; Wang et al. 2024)."></head><body>
+degradation = &quot;judge_inconsistent&quot;, never a pick."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -57,6 +55,12 @@ kind is common in model judges (Zheng et al. 2023; Wang et al. 2024)."></head><b
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -85,8 +89,7 @@ under the letters A, B, ... only; their names, and so their source, are not
 sent. With <code>orders = 2</code> the order is swapped on the second request (see
 <code><a href="hr_judge_config.html">hr_judge_config()</a></code>); when the verdicts, mapped back to the candidates they
 name, differ between orders, the result is <code>"unresolved"</code> with
-<code>degradation = "judge_inconsistent"</code>, never a pick. Position bias of this
-kind is common in model judges (Zheng et al. 2023; Wang et al. 2024).</p>
+<code>degradation = "judge_inconsistent"</code>, never a pick.</p>
     </div>
 
     <div class="section level2">
@@ -239,16 +242,6 @@ after them; it records no tokens, so cost summaries, which count requests
 only, do not count the judge twice.</p>
 <p>A failed request, or a reply with no allowed verdict, makes the result
 <code>"failed"</code>.</p>
-    </div>
-    <div class="section level2">
-    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Wang, P., Li, L., Chen, L., Cai, Z., Zhu, D., Lin, B., Cao, Y., Kong, L.,
-Liu, Q., Liu, T. and Sui, Z. (2024). Large language models are not fair
-evaluators. <em>Proceedings of ACL 2024</em>, 9440-9450.</p>
-<p>Zheng, L., Chiang, W.-L., Sheng, Y., Zhuang, S., Wu, Z., Zhuang, Y., Lin,
-Z., Li, Z., Li, D., Xing, E. P., Zhang, H., Gonzalez, J. E. and Stoica, I.
-(2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. <em>Advances
-in Neural Information Processing Systems</em> 36.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

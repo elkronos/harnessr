@@ -1,0 +1,124 @@
+# Measure how big a sandbox a set of tasks needs
+
+`ag_sandbox_size()` runs each task's tests, hidden ones included, in a
+fresh sandbox at the task's commit, and records how long they took and
+the most memory they used. From the largest it suggests a memory limit
+(half again the peak, rounded up to 512 MB, at least 1 GB) and how many
+runs fit on the machine at once (by its CPUs and by 85 percent of its
+memory). No model is called. It measures the tasks' own test runs; the
+commands an agent runs during a task (a whole test suite, a package
+check) can need more, so leave headroom above the suggestion.
+
+## Usage
+
+``` r
+ag_sandbox_size(
+  tasks,
+  memory = "8g",
+  cpus = NULL,
+  repeats = 1L,
+  sandbox = "container",
+  timeout = 900,
+  repo = NULL,
+  ...
+)
+```
+
+## Arguments
+
+- tasks:
+
+  A list of
+  [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)s,
+  or an
+  [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+  (with `repo`).
+
+- memory:
+
+  The memory limit to measure under, such as `"8g"`. Set it above what
+  you expect, so the measure is not cut short.
+
+- cpus:
+
+  The CPU limit to measure under, or `NULL` for none.
+
+- repeats:
+
+  How many times to run each task's tests.
+
+- sandbox:
+
+  The sandbox kind.
+
+- timeout:
+
+  Seconds each test run may take.
+
+- repo:
+
+  The repository of an
+  [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md).
+
+- ...:
+
+  Passed to the sandbox, such as `image`.
+
+## Value
+
+An object of class `ag_sandbox_size`: `runs`, a data frame with one row
+per test run (`task`, `repeat_n`, `status`, `seconds`, `memory_mb`,
+`oom`); `resources`, the sandbox's limits and its machine's CPUs and
+memory; and `suggest`, a list of `memory` (such as `"2g"`), `workers`
+and `note`.
+
+## Details
+
+Memory is measured in the `"container"` sandbox, which reads its
+cgroup's peak when the tests end. A run killed for running out of memory
+is marked `oom`; then no limit is suggested: raise `memory` and measure
+again. In
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+such a run ends `"error"` with stop reason `"out_of_memory"`, never as a
+failure of the change.
+
+## See also
+
+[`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+
+Other agent:
+[`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
+[`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
+[`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
+[`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
+[`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
+[`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
+[`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
+[`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
+[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
+[`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
+[`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
+[`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md),
+[`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
+[`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
+[`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+set <- ag_task_set_read("tasks.json")
+size <- ag_sandbox_size(set, memory = "8g", repo = ".")
+size
+size$runs
+} # }
+```

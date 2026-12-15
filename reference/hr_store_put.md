@@ -253,7 +253,7 @@ hr_call(hr_replay_client(back), "What was revenue?")$text
 # A heldout record is refused by a runs store.
 ref <- hr_reference(items = list(q1 = "France"), labels = "Paris", cluster = "a")
 try(hr_store_put(s, ref))
-#> Error in store_side_check(store, kind) : 
+#> Error in hr_store_put(s, ref) : 
 #>   A reference belongs in a heldout store, and this store holds the runs side. Keep what a run is scored against apart from the runs: open a store with holds = "heldout" for it.
 unlink(s$path, recursive = TRUE)
 ```

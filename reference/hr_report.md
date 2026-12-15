@@ -237,16 +237,15 @@ item accuracy: accuracy is the ratio estimator r = sum_c S_c / sum_c
 n_c, with S_c the summed item accuracy and n_c the items of cluster c,
 and its cluster-robust (linearised) variance is V = C / (C - 1) \* sum_c
 (S_c - r n_c)^2 / N^2, with the small-sample factor C / (C - 1) for C
-clusters and N items (Cochran 1977, chapter 6; Cameron and Miller 2015).
+clusters and N items.
 
 - At least 300 items and at least 30 clusters (`method = "bootstrap"`):
-  a studentised (bootstrap-t) cluster bootstrap (Efron and Tibshirani
-  1993, chapter 12; Davison and Hinkley 1997, chapters 2 and 5). Each of
-  the `B` resamples draws whole clusters with replacement, with all
-  their items, runs and arms, and gives t\* = (r\* - r) / se\*, with
-  se\* the linearised standard error of the resample. The interval is
-  \[r - q_hi se, r - q_lo se\], with q_lo and q_hi the (1 - conf) / 2
-  and (1 + conf) / 2 quantiles of t\* and se = sqrt(V), cut to \[0, 1\].
+  a studentised (bootstrap-t) cluster bootstrap. Each of the `B`
+  resamples draws whole clusters with replacement, with all their items,
+  runs and arms, and gives t\* = (r\* - r) / se\*, with se\* the
+  linearised standard error of the resample. The interval is \[r - q_hi
+  se, r - q_lo se\], with q_lo and q_hi the (1 - conf) / 2 and (1 +
+  conf) / 2 quantiles of t\* and se = sqrt(V), cut to \[0, 1\].
   Studentising corrects the skew of a proportion near a bound, where the
   BCa interval this replaces undercovered (93.5% at a true accuracy of
   0.75 in the coverage simulation of `dev/sim-coverage.R`, 386 items in
@@ -255,12 +254,11 @@ clusters and N items (Cochran 1977, chapter 6; Cameron and Miller 2015).
 - Below either threshold (`method = "cluster_t"`): a cluster-robust t
   interval on the logit scale, logit(r) plus and minus t\_(C - 1, (1 +
   conf) / 2) x sqrt(V) / (r (1 - r)), mapped back to (0, 1) (the delta
-  method on the logit scale, Agresti 2013; t quantiles with C - 1
-  degrees of freedom for few clusters, Cameron and Miller 2015). In the
-  coverage simulation (50 items in 10 clusters, 2000 replicates) it
-  covered 95.7% and 95.8%, and 95.2% and 95.8% over 6000 further
-  replicates: slightly conservative, as a t interval is when cluster
-  means are bounded.
+  method on the logit scale; t quantiles with C - 1 degrees of freedom
+  for few clusters). In the coverage simulation (50 items in 10
+  clusters, 2000 replicates) it covered 95.7% and 95.8%, and 95.2% and
+  95.8% over 6000 further replicates: slightly conservative, as a t
+  interval is when cluster means are bounded.
 
 - Where those intervals are not defined, because accuracy is 0 or 1 or
   every cluster has the same accuracy (V = 0), the arm gets the
@@ -269,34 +267,33 @@ clusters and N items (Cochran 1977, chapter 6; Cameron and Miller 2015).
 
 - `method = "exact"` selects instead a Clopper-Pearson interval on the
   effective number of items computed from cluster totals of item
-  accuracy, with Korn and Graubard's (1998) degrees-of-freedom
-  adjustment. Items, not runs, are the trials, since runs of one item
-  mostly agree. It is conservative: 98.4% to 98.8% coverage in the small
-  simulated design.
+  accuracy, with the Korn-Graubard degrees-of-freedom adjustment. Items,
+  not runs, are the trials, since runs of one item mostly agree. It is
+  conservative: 98.4% to 98.8% coverage in the small simulated design.
 
 - `method = "bayes"` selects a Bayesian beta-binomial model with a
-  cluster random effect (Bowyer et al. 2025). Cluster c has m_c scored
-  runs over its items, x_c of them correct. Its accuracy is Beta with
-  mean mu and intra-cluster correlation rho, so alpha = mu (1 - rho) /
-  rho and beta = (1 - mu) (1 - rho) / rho, and its runs are binomial
-  given it. The priors on mu and rho are flat (uniform on 0 to 1), the
-  posterior is computed on a grid, and the interval is the equal-tailed
-  credible interval of mu, one-sided from the bound when accuracy is 0
-  or 1. It is not the default: in the small simulated design it covered
-  96.5% to 96.6% and its misses fell mostly below the truth (2.9% to
-  3.2% below, 0.2% to 0.5% above). The prior on rho drives this: the
-  flat prior keeps much of its mass on strong clustering (posterior mean
-  of rho 0.23), which widens the interval and spreads mu toward 0.5. In
-  a check of 600 replicates, a Beta(1, 10) prior on rho balanced the
-  misses but undercovered (91.7% to 92.0%), and a prior uniform on
-  log((1 - rho) / rho) covered 94.5% to 94.8% with misses still lopsided
-  (3.2% to 3.5% below, 2.0% above); counting items instead of runs as
-  trials made it more conservative (98.0% to 98.2% over 2000 replicates)
-  and left its misses lopsided. A prior chosen to hit 95% in one design
-  would not carry to others, so the model is kept as it was, as an
-  option, and a note gives its calibration when it is used. Here mu is
-  the mean of cluster accuracies, each cluster weighted alike, while the
-  estimate printed beside it weights clusters by their items.
+  cluster random effect. Cluster c has m_c scored runs over its items,
+  x_c of them correct. Its accuracy is Beta with mean mu and
+  intra-cluster correlation rho, so alpha = mu (1 - rho) / rho and beta
+  = (1 - mu) (1 - rho) / rho, and its runs are binomial given it. The
+  priors on mu and rho are flat (uniform on 0 to 1), the posterior is
+  computed on a grid, and the interval is the equal-tailed credible
+  interval of mu, one-sided from the bound when accuracy is 0 or 1. It
+  is not the default: in the small simulated design it covered 96.5% to
+  96.6% and its misses fell mostly below the truth (2.9% to 3.2% below,
+  0.2% to 0.5% above). The prior on rho drives this: the flat prior
+  keeps much of its mass on strong clustering (posterior mean of rho
+  0.23), which widens the interval and spreads mu toward 0.5. In a check
+  of 600 replicates, a Beta(1, 10) prior on rho balanced the misses but
+  undercovered (91.7% to 92.0%), and a prior uniform on log((1 - rho) /
+  rho) covered 94.5% to 94.8% with misses still lopsided (3.2% to 3.5%
+  below, 2.0% above); counting items instead of runs as trials made it
+  more conservative (98.0% to 98.2% over 2000 replicates) and left its
+  misses lopsided. A prior chosen to hit 95% in one design would not
+  carry to others, so the model is kept as it was, as an option, and a
+  note gives its calibration when it is used. Here mu is the mean of
+  cluster accuracies, each cluster weighted alike, while the estimate
+  printed beside it weights clusters by their items.
 
 No interval treats items or runs as independent trials (the Wald
 interval on n items). `method = "bootstrap"` or `"cluster_t"` forces
@@ -309,62 +306,60 @@ paired difference is the ratio estimator of the cluster sums of item
 differences, and its interval is the cluster-robust t interval d plus
 and minus t\_(C - 1, (1 + conf) / 2) x sqrt(V_d), with V_d the
 linearised variance above applied to the differences, whatever the
-method for accuracy (Cameron and Miller 2015), cut to \[-1, 1\] as the
-accuracy intervals are cut to \[0, 1\] (with few clusters the t quantile
-can reach past either end). It covered 94.7% (40 clusters) and 95.7% (10
-clusters) in the coverage simulation, where the BCa cluster bootstrap it
-replaces covered 92.9% and 89.2%. If every cluster gives the same mean
-difference per item, V_d is 0 and the t interval is not defined. A zero
-cluster variance comes from the items and does not show that the
-difference is known. The interval then takes items as the sampling units
-instead of clusters: Tango's (1998) score interval for paired
-proportions with the discordant shares q10 and q01 described under
-non-inferiority below, on n_eff = I x (z\_(1 - a) / t\_(C - 1, 1 - a))^2
-pairs for one-sided level a = (1 - conf) / 2, the I items scaled for the
-C - 1 degrees of freedom as Korn and Graubard's effective size is. Its
-`method` is `"tango_items"`, and a note says so.
+method for accuracy, cut to \[-1, 1\] as the accuracy intervals are cut
+to \[0, 1\] (with few clusters the t quantile can reach past either
+end). It covered 94.7% (40 clusters) and 95.7% (10 clusters) in the
+coverage simulation, where the BCa cluster bootstrap it replaces covered
+92.9% and 89.2%. If every cluster gives the same mean difference per
+item, V_d is 0 and the t interval is not defined. A zero cluster
+variance comes from the items and does not show that the difference is
+known. The interval then takes items as the sampling units instead of
+clusters: Tango's score interval for paired proportions with the
+discordant shares q10 and q01 described under non-inferiority below, on
+n_eff = I x (z\_(1 - a) / t\_(C - 1, 1 - a))^2 pairs for one-sided level
+a = (1 - conf) / 2, the I items scaled for the C - 1 degrees of freedom
+as Korn and Graubard's effective size is. Its `method` is
+`"tango_items"`, and a note says so.
 
 **Rankings.** The report lists arms in benchmark order and does not rank
 them by point estimate. Simultaneous intervals over all pairwise
-differences use the single-step max-t method (Hothorn, Bretz and
-Westfall 2008) on the same cluster-robust t statistics: the critical
-value is the `conf` quantile of the largest absolute value of a
-multivariate t with C - 1 degrees of freedom and the correlation matrix
-of the linearised covariance of the differences, from 100000 draws of
-the private random stream. With one pair it is the t quantile of the
-paired interval. A pair whose V_d is 0 gets the Tango interval above at
-the Bonferroni level a = (1 - conf) / (2 x number of pairs), and the
-max-t critical value over the other pairs is then taken at 1 - (1 -
-conf) x (pairs with V_d \> 0) / (number of pairs), so the error rates of
-the two parts add up to at most 1 - conf over the whole family. With 3
-pairs of which 1 has V_d = 0 and conf = 0.95, the max-t part runs at 1 -
-0.05 x 2 / 3, about 0.967. These intervals are cut to \[-1, 1\] too.
-Rank intervals are the `(1 - conf) / 2` and `(1 + conf) / 2` quantiles
-of each arm's rank over the cluster bootstrap resamples (rank 1 is the
-most accurate).
+differences use the single-step max-t method on the same cluster-robust
+t statistics: the critical value is the `conf` quantile of the largest
+absolute value of a multivariate t with C - 1 degrees of freedom and the
+correlation matrix of the linearised covariance of the differences, from
+100000 draws of the private random stream. With one pair it is the t
+quantile of the paired interval. A pair whose V_d is 0 gets the Tango
+interval above at the Bonferroni level a = (1 - conf) / (2 x number of
+pairs), and the max-t critical value over the other pairs is then taken
+at 1 - (1 - conf) x (pairs with V_d \> 0) / (number of pairs), so the
+error rates of the two parts add up to at most 1 - conf over the whole
+family. With 3 pairs of which 1 has V_d = 0 and conf = 0.95, the max-t
+part runs at 1 - 0.05 x 2 / 3, about 0.967. These intervals are cut to
+\[-1, 1\] too. Rank intervals are the `(1 - conf) / 2` and
+`(1 + conf) / 2` quantiles of each arm's rank over the cluster bootstrap
+resamples (rank 1 is the most accurate).
 
-**Stability** (Atil et al. 2025): the flip rate is the share of items
-whose correctness differs across runs; TARa is the share of items whose
-scored output (`outcome`, or the failure kind when there is none) is the
-same on every run; the run-level SD is the standard deviation over runs
-of each run's accuracy.
+**Stability**: the flip rate is the share of items whose correctness
+differs across runs; TARa is the share of items whose scored output
+(`outcome`, or the failure kind when there is none) is the same on every
+run; the run-level SD is the standard deviation over runs of each run's
+accuracy.
 
-**Reliability**: pass^k (Yao et al. 2024), the chance that k runs drawn
-without replacement from an item's runs are all correct, estimated
-without bias as the mean over items of choose(c_i, k) / choose(R, k),
-with c_i the item's correct runs out of R. Values of `k` above the
-number of runs are left out. An item must be scored on every run or on
-none, so R is the same for every item.
+**Reliability**: pass^k, the chance that k runs drawn without
+replacement from an item's runs are all correct, estimated without bias
+as the mean over items of choose(c_i, k) / choose(R, k), with c_i the
+item's correct runs out of R. Values of `k` above the number of runs are
+left out. An item must be scored on every run or on none, so R is the
+same for every item.
 
-**Cost** (Kapoor et al. 2024): dollars and tokens (in plus out) per
-item, the mean over runs and then items, and per correct item, the total
-over runs divided by the correct runs. An arm whose dollars rest on
-estimated token counts for more than 5% of its spend is flagged.
+**Cost**: dollars and tokens (in plus out) per item, the mean over runs
+and then items, and per correct item, the total over runs divided by the
+correct runs. An arm whose dollars rest on estimated token counts for
+more than 5% of its spend is flagged.
 
 **Frontier**: the Pareto set on dollars per item and accuracy, and for
 each arm the share of bootstrap resamples in which it is on the
-frontier. The share extends Kapoor et al.; no published standard defines
-it.
+frontier. The share is harnessr's own addition.
 
 **Failures**: counts by failure kind. Every failure counts as wrong in
 the accuracy above; a sensitivity line gives accuracy with parse
@@ -391,9 +386,9 @@ the verdict and the printed interval agree. The cost bound is the BCa
 cluster bootstrap of the cost intervals. Each contrast's p-value is the
 smallest one-sided level at which both conditions hold (an
 intersection-union test, so each condition runs at that full level). The
-confirmatory contrasts are tested with Holm's (1979) step-down procedure
-at the registration's alpha: in order of their p-values, the j-th of k
-is tested at alpha / (k - j + 1), and the first that fails stops the
+confirmatory contrasts are tested with Holm's step-down procedure at the
+registration's alpha: in order of their p-values, the j-th of k is
+tested at alpha / (k - j + 1), and the first that fails stops the
 procedure. Exploratory contrasts are tested at alpha alone. Beside every
 verdict the report gives the design MDD the contrast was registered
 against and the achieved MDD, (t\_(C - 1, 1 - alpha') + t\_(C - 1,
@@ -405,17 +400,17 @@ formula with p_disc / n_eff taken from the data) and alpha' = alpha /
 achieved MDD is `NA` when V_d is 0, since the data then give no variance
 to base it on. A verdict that passed its registered test is shown as
 passed even when the achieved MDD exceeds the margin; a note says so. As
-a cross-check, Tango's (1998) score interval for paired proportions is
-computed on effective counts. The discordant shares are the means over
-items of the chance that a run of the new arm is right and a run of the
-reference wrong (q10), and the reverse (q01). The effective number of
-pairs is (q10 + q01 - estimate^2) / SE^2, the size of a simple paired
-sample with the linearised variance V_d (the effective size of Korn and
-Graubard 1998, applied to the paired difference), at most the number of
-items (runs of one item mostly agree, so they are not independent
-pairs); the counts are q10 and q01 times it. Tango's interval is
-reported at the level the contrast was tested at, beside whether it
-reaches the same accuracy conclusion, and is not used in the verdict.
+a cross-check, Tango's score interval for paired proportions is computed
+on effective counts. The discordant shares are the means over items of
+the chance that a run of the new arm is right and a run of the reference
+wrong (q10), and the reverse (q01). The effective number of pairs is
+(q10 + q01 - estimate^2) / SE^2, the size of a simple paired sample with
+the linearised variance V_d (the effective size of the Korn-Graubard
+interval, applied to the paired difference), at most the number of items
+(runs of one item mostly agree, so they are not independent pairs); the
+counts are q10 and q01 times it. Tango's interval is reported at the
+level the contrast was tested at, beside whether it reaches the same
+accuracy conclusion, and is not used in the verdict.
 
 A registration, or `confirmatory = TRUE`, makes the report evidence: a
 `bench` with any row outside the test and final splits (dev, exploratory
@@ -436,53 +431,6 @@ pass^k intervals (BCa), rank intervals and the frontier share come from
 the cluster bootstrap in both regimes; below the thresholds the report
 says to read them as rough.
 
-## References
-
-Atil, B. et al. (2025). Non-determinism of "deterministic" LLM settings.
-arXiv:2408.04667.
-
-Agresti, A. (2013). *Categorical Data Analysis*, 3rd edition. Wiley.
-
-Bowyer, S. et al. (2025). Position: Don't use the CLT in LLM evals with
-fewer than a few hundred datapoints. *ICML 2025*.
-
-Cameron, A. C. and Miller, D. L. (2015). A practitioner's guide to
-cluster-robust inference. *Journal of Human Resources* 50(2), 317-372.
-
-Cochran, W. G. (1977). *Sampling Techniques*, 3rd edition. Wiley.
-
-Davison, A. C. and Hinkley, D. V. (1997). *Bootstrap Methods and their
-Application*. Cambridge University Press.
-
-Efron, B. (1987). Better bootstrap confidence intervals. *Journal of the
-American Statistical Association* 82(397), 171-185.
-
-Efron, B. and Tibshirani, R. J. (1993). *An Introduction to the
-Bootstrap*. Chapman and Hall.
-
-Hothorn, T., Bretz, F. and Westfall, P. (2008). Simultaneous inference
-in general parametric models. *Biometrical Journal* 50(3), 346-363.
-
-Kapoor, S., Stroebl, B., Siegel, Z. S., Nadgir, N. and Narayanan, A.
-(2024). arXiv:2407.01502.
-
-Korn, E. L. and Graubard, B. I. (1998). Confidence intervals for
-proportions with small expected number of positive counts estimated from
-survey data. *Survey Methodology* 24(2), 193-201.
-
-Holm, S. (1979). A simple sequentially rejective multiple test
-procedure. *Scandinavian Journal of Statistics* 6(2), 65-70.
-
-Miller, E. (2024). Adding error bars to evals: a statistical approach to
-language model evaluations. arXiv:2411.00640.
-
-Tango, T. (1998). Equivalence test and confidence interval for the
-difference in proportions for the paired-sample design. *Statistics in
-Medicine* 17(8), 891-908.
-
-Yao, S., Shinn, N., Razavi, P. and Narasimhan, K. (2024). tau-bench.
-arXiv:2406.12045.
-
 ## See also
 
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
@@ -493,7 +441,9 @@ arXiv:2406.12045.
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
 [`gr_condensation_check()`](https://elkronos.github.io/harnessr/reference/gr_condensation_check.md),
+[`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md),
 [`gr_qa_reference()`](https://elkronos.github.io/harnessr/reference/gr_qa_reference.md),
+[`gr_reading_set()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md),
 [`gr_reverse_text()`](https://elkronos.github.io/harnessr/reference/gr_reverse_text.md),
 [`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md),
 [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
@@ -501,25 +451,62 @@ Other harness:
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
 [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md),
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+[`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md),
+[`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md),
+[`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md),
+[`hr_config_options()`](https://elkronos.github.io/harnessr/reference/hr_config_options.md),
+[`hr_config_profile()`](https://elkronos.github.io/harnessr/reference/hr_config_profile.md),
+[`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md),
+[`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md),
+[`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
+[`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md),
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
+[`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md),
 [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md),
+[`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md),
 [`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md),
 [`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md),
 [`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md),
 [`hr_effort_event()`](https://elkronos.github.io/harnessr/reference/hr_effort_event.md),
 [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md),
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+[`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md),
+[`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md),
+[`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
+[`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
+[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
+[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
+[`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
+[`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
+[`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),
+[`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
+[`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
+[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
 [`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md),
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md),
+[`hr_register_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_kind.md),
+[`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md),
 [`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
+[`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md),
 [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
 [`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md),
+[`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md),
 [`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md),
 [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md),
 [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md),
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md),
-[`hr_sweep_check()`](https://elkronos.github.io/harnessr/reference/hr_sweep_check.md)
+[`hr_sweep_check()`](https://elkronos.github.io/harnessr/reference/hr_sweep_check.md),
+[`hr_tests_verdict()`](https://elkronos.github.io/harnessr/reference/hr_tests_verdict.md),
+[`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md),
+[`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md),
+[`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md),
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md),
+[`hr_verdict()`](https://elkronos.github.io/harnessr/reference/hr_verdict.md),
+[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md)
 
 ## Examples
 

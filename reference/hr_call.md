@@ -18,7 +18,8 @@ hr_call(
   ...,
   effort = NULL,
   draw_index = 0L,
-  closing = FALSE
+  closing = FALSE,
+  tools = NULL
 )
 ```
 
@@ -54,8 +55,25 @@ hr_call(
 
 - temperature:
 
-  Sampling temperature. `hr_call()` drops it for reasoning models that
-  reject it.
+  Sampling temperature, or `NULL` (the default) for
+  `hr_options("temperature")`. `hr_call()` drops it for reasoning models
+  and other models that reject it (see
+  [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md)),
+  and on the Messages API (`api = "messages"` in
+  [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)),
+  which takes none: the trace then records it as `unsent_temperature` in
+  the step's `params`, and `params_sent` has no temperature. An
+  [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md),
+  [`hr_backend_client()`](https://elkronos.github.io/harnessr/reference/hr_backend_client.md)
+  or
+  [`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
+  handler finds in `params$temperature` the temperature an HTTP request
+  would carry, so `NULL` when it would carry none. On the Messages API
+  the temperature is left out of the
+  [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
+  key, so requests that differ only by it share an entry; the
+  [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+  key keeps it.
 
 - schema:
 
@@ -85,8 +103,9 @@ hr_call(
   [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
   describes. Sent only when `model` is a reasoning model (see
   [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md)),
-  as `reasoning = {effort}` on the Responses API and `reasoning_effort`
-  on Chat Completions; an
+  as `reasoning = {effort}` on the Responses API, `reasoning_effort` on
+  Chat Completions and `output_config = {effort}` on the Messages API;
+  an
   [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md)
   or
   [`hr_backend_client()`](https://elkronos.github.io/harnessr/reference/hr_backend_client.md)
@@ -123,6 +142,20 @@ hr_call(
   `FALSE` (the default) for any other request, which is refused once it
   would reach into them. The request, the trace and the cache and replay
   keys stay as they are. Must be named in full, since it follows `...`.
+
+- tools:
+
+  Tools the model may ask to call: a list of
+  [`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md)
+  definitions, or one. `NULL` (the default) offers none, and the request
+  and its keys are what they were before tools existed. A model that
+  asks for tools returns them in the result's `tool_calls`, each with
+  `id`, `name` and `arguments` (the JSON text it wrote); nothing runs
+  them. To answer, send the conversation back with the assistant message
+  carrying `tool_calls` and one message per call with role `"tool"`, its
+  `tool_call_id` and the result as `content`. A client that cannot send
+  tools refuses such a request with an error of class
+  `hr_tools_unsupported`. Must be named in full, since it follows `...`.
 
 ## Value
 

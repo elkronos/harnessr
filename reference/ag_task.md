@@ -1,0 +1,142 @@
+# A coding task
+
+`ag_task()` says what a run should do: the repository and commit it
+starts from, what to ask the model, and how to check the result.
+
+## Usage
+
+``` r
+ag_task(
+  repo,
+  prompt,
+  test = NULL,
+  ref = "HEAD",
+  id = NULL,
+  protected = NULL,
+  hidden = NULL,
+  cluster = NULL,
+  replaced = c("remove", "keep"),
+  family = NULL,
+  size = NULL,
+  tags = NULL
+)
+```
+
+## Arguments
+
+- repo:
+
+  A folder inside a git repository. It is only read.
+
+- prompt:
+
+  What to ask the model, as you would ask a person.
+
+- test:
+
+  How to check the result: `NULL` for no check, `"testthat"` to run
+  `testthat::test_dir("tests/testthat")`, or the command itself as a
+  character vector, run in the workspace.
+
+- ref:
+
+  The commit to start from.
+
+- id:
+
+  A short name for the task, used in the run's folder name.
+
+- protected:
+
+  Paths the run may not change, on top of the policy's defaults (see
+  [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md)).
+
+- hidden:
+
+  Files the model never sees, written into the workspace only while the
+  test gate runs: a named list of file contents, each name a path inside
+  the repository. A task mined from a fix uses it for the test the fix
+  added. The file a hidden one replaces, if any, is put back after, so
+  the patch holds only the model's changes. Their output is never sent
+  to the model: repair rounds use the visible tests, and the hidden ones
+  run once, at the end, to decide the run (a failure there ends it
+  `"failed"` with stop reason `"hidden_tests"`).
+
+- cluster:
+
+  The group the task belongs to, for experiment reports (see
+  [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md));
+  the task's id by default.
+
+- replaced:
+
+  What to do with a file that a hidden one replaces: `"remove"` (the
+  default) takes it out of the workspace before the model starts, so the
+  visible tests are the rest of the suite; `"keep"` leaves it. A task
+  mined from a fix usually changes an existing test file, and the old
+  version checks the behaviour the task asks to change: kept, it fails
+  on a correct fix and the model, which may not edit tests, spends its
+  repair rounds on it. The removal is part of the run's starting point,
+  so it is not in the patch and is not taken for a change to a protected
+  path.
+
+- family:
+
+  The kind of task, such as `"bugfix"` or `"feature"`, or `NULL`.
+  Profiles are measured per family, and the objective and the rules
+  controller choose by it (see `objective.goal` and `controller.mode` in
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)).
+
+- size:
+
+  The task's size, such as `"small"` or `"large"`, or `NULL`; the rules
+  controller can choose by it.
+
+- tags:
+
+  Labels for reporting, such as `"unstated_names"` for a task whose
+  tests call a function the prompt never names, or `NULL`. A tag changes
+  nothing about the run: experiment records carry it, and
+  [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
+  reports tagged tasks apart. Each is letters, digits, `.`, `_` and `-`.
+
+## Value
+
+An object of class `ag_task`.
+
+## See also
+
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+
+Other agent:
+[`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
+[`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
+[`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
+[`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
+[`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
+[`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
+[`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
+[`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
+[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
+[`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
+[`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
+[`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
+[`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
+[`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
+[`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+task <- ag_task(".", "Make add() return the sum of its arguments.", test = "testthat")
+} # }
+```

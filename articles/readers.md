@@ -90,31 +90,33 @@ differences below grow with it.
 
 gr_readers()[, c("name", "signature", "cost_calls")]
 #>            name             signature
-#> 1      ensemble   ensemble|sum+1|none
-#> 2       extract  all|N+conflicts|none
-#> 3  hierarchical     all|N+tree+1|tree
-#> 4     iterative topk|rounds*2|forward
-#> 5    map_reduce       all|N+logN|tree
-#> 6       preview    planned|1+s+1|none
-#> 7        refine         all|N|forward
-#> 8        rerank         topk|m+1|none
-#> 9      retrieve           topk|1|none
-#> 10       screen           head|1|none
-#> 11         skim          all|N+1|none
-#> 12        stuff            all|1|none
+#> 1       agentic   tools|steps|forward
+#> 2      ensemble   ensemble|sum+1|none
+#> 3       extract  all|N+conflicts|none
+#> 4  hierarchical     all|N+tree+1|tree
+#> 5     iterative topk|rounds*2|forward
+#> 6    map_reduce       all|N+logN|tree
+#> 7       preview    planned|1+s+1|none
+#> 8        refine         all|N|forward
+#> 9        rerank         topk|m+1|none
+#> 10     retrieve           topk|1|none
+#> 11       screen           head|1|none
+#> 12         skim          all|N+1|none
+#> 13        stuff            all|1|none
 #>                                    cost_calls
-#> 1                          sum of members + 1
-#> 2  N (+1 per conflict with resolve = 'model')
-#> 3                       N + fan-in levels + 1
-#> 4                        up to 2 x max_rounds
-#> 5                                  N + merges
-#> 6                    1 + skimmed sections + 1
-#> 7                                           N
-#> 8                                       m + 1
-#> 9                              1 + embeddings
-#> 10                                          1
-#> 11                                      N + 1
-#> 12                                          1
+#> 1                        up to max_tool_steps
+#> 2                          sum of members + 1
+#> 3  N (+1 per conflict with resolve = 'model')
+#> 4                       N + fan-in levels + 1
+#> 5                        up to 2 x max_rounds
+#> 6                                  N + merges
+#> 7                    1 + skimmed sections + 1
+#> 8                                           N
+#> 9                                       m + 1
+#> 10                             1 + embeddings
+#> 11                                          1
+#> 12                                      N + 1
+#> 13                                          1
 ```
 
 `cost_calls` gives the number of requests a reader makes as a formula in
@@ -134,7 +136,8 @@ the same at any document length.
 
 - **which chunks it looks at**: `all` of them; the `topk` most relevant;
   the `head` (opening) of the document; the chunks a `planned` reading
-  chose; or, for an `ensemble`, whatever its members looked at;
+  chose; the chunks the model asked for through its `tools`; or, for an
+  `ensemble`, whatever its members looked at;
 - **how many requests it makes**, the same formula in short;
 - **what carries over between requests**: `none` (each request stands
   alone), `tree` (answers are combined in stages), or `forward` (each
@@ -148,7 +151,8 @@ names.
 
 Each general-purpose reader below gets the same question on the same
 eight chunks. `extract` and `screen` are left out because they are built
-for literature reviews and need a schema or criteria.
+for literature reviews and need a schema or criteria, and `agentic`
+because it needs a model that calls tools (its own example is below).
 
 ``` r
 
@@ -314,6 +318,94 @@ signatures: the same method run twice gives no second opinion.
 
 **Use it for** high-stakes questions. **Recipe:** `"consensus"`.
 
+### `agentic`: the model reads with tools
+
+The other readers decide what the model sees. `agentic` hands that
+choice to the model. Its first request carries the question and an
+outline (the number of chunks and the section names), never the
+document. The model then calls three read-only tools: `search_document`
+returns the chunks that best match some words (BM25, with each chunk’s
+id and opening), `read_chunk` returns one chunk in full, and
+`read_section` returns every chunk of a section. It answers from what it
+read, citing `[chunk N]`, or with `NOT_IN_DOCUMENT`.
+
+Each request is one step of a tool loop, and `max_tool_steps` (8) caps
+the steps, searches, reads and answer together. The run’s own limits
+still hold, and the reader adds a backstop of 5 US dollars and 2 million
+tokens. A loop that reaches its step cap before an answer returns
+`NOT_IN_DOCUMENT`, marked partial. A tool call that fails, such as a
+chunk id that does not exist, returns the error to the model, which can
+try again; `notes$failed_tool_calls` counts them.
+
+The stand-in below is an
+[`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md):
+a script of replies, one per request, whose first two ask for a tool. It
+searches, reads chunk 2, and answers:
+
+``` r
+
+tool_user <- function() hr_script_client(list(
+  list(reply = "", tool_calls = list(list(id = "call_1", name = "search_document",
+                                          arguments = list(query = "revenue 2024")))),
+  list(reply = "", tool_calls = list(list(id = "call_2", name = "read_chunk",
+                                          arguments = list(chunk_id = 2)))),
+  "Revenue was 45.2 million dollars in fiscal 2024 [chunk 2]."))
+tr <- hr_trace()
+ans <- gr_read(chunks, "What was revenue in 2024?", tool_user(), "agentic", trace = tr)
+ans$answer
+#> [1] "Revenue was 45.2 million dollars in fiscal 2024 [chunk 2]."
+ans$notes[c("tool_steps", "searches", "chunks_read", "tool_stop")]
+#> $tool_steps
+#> [1] 3
+#> 
+#> $searches
+#> [1] 1
+#> 
+#> $chunks_read
+#> [1] 2
+#> 
+#> $tool_stop
+#> [1] "answered"
+as.data.frame(tr)$stage
+#> [1] "agentic.step.1" "agentic.step.2" "agentic.step.3"
+```
+
+The trace records each request as an `agentic.step` and each tool call
+as a `"tool"` event. `ans$evidence` holds the chunks the answer cites,
+word for word, or every chunk the model read in full when it cites none;
+a chunk it only saw as a search result is not evidence. With
+`max_tool_steps = 2` the same script runs out of steps before the
+answer:
+
+``` r
+
+short <- gr_read(chunks, "What was revenue in 2024?", tool_user(),
+                 gr_read_spec("agentic", max_tool_steps = 2))
+c(outcome = short$outcome, partial = short$partial, reason = short$notes$reason)
+#>                                outcome                                partial 
+#>                            "not_found"                                 "TRUE" 
+#>                                 reason 
+#> "the tool loop reached its step limit"
+```
+
+How well `agentic` reads depends on the model: one that searches badly,
+or answers without reading, does worse than a reader that sends every
+chunk. `agentic` runs only when you name it, and no recipe uses it. The
+spec’s `effort` and `temperature` reach each of its requests, which
+match the label `agentic`. It always asks for `[chunk N]` citations,
+whatever `cite` says, and `verify = TRUE` checks its evidence as for any
+reader; `premise = TRUE` has no effect on it, and the spec warns. The
+tool loop is
+[`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md),
+which any layer can use with tools of its own; it takes an `effort` and
+a `temperature` too, and refuses a tool that is not read-only.
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
+covers the coding agent, which reads a repository with tools in the same
+way.
+
+**Use it for** long documents where you cannot tell in advance which
+part answers, on a model you have measured with it. **Recipe:** none.
+
 ### `extract` and `screen`
 
 `extract` fills in a table of details (a *schema*) from every chunk, and
@@ -335,6 +427,7 @@ to the literature-review workflow in
 | several facts combined from different places | `iterative` | `"research"` | no, up to `max_rounds` (embeddings aside) |
 | long document, most sections irrelevant | `preview` | none | depends on the plan |
 | a wrong answer would be costly | `ensemble` | `"consensus"` | as its members |
+| you cannot tell which part answers, and the model searches well | `agentic` | none | no, up to `max_tool_steps` requests, each carrying what was read so far |
 
 If you are unsure, run two or three readers on a document whose answer
 you already know and compare them (see “Trying readers on your own
@@ -375,6 +468,73 @@ send every chunk, and `ans$recipe` names the one used.
 [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md),
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
 and the review functions take one fixed recipe and refuse `"auto"`.
+
+### Calibrating the automatic choice
+
+The cut-off of `"auto"` is `auto_max_tokens` in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md),
+50,000 tokens, and the document must also fill at most `auto_room_share`
+(0.5) of the input room on every model of the run.
+`hr_options(auto_threshold = "effective_window")` replaces the fixed
+number with the smallest effective window recorded for the run’s models:
+the length up to which
+[`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md)
+measured that a model still recalls a fact, or that
+`hr_register_model(effective_window = )` records. A model with none
+recorded falls back to `auto_max_tokens`, and the trace note says so.
+The default is `"fixed"`.
+
+[`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md)
+measures the cut-off instead of assuming it. It runs `stuff`, `retrieve`
+and `map_reduce` over a reading set
+([`gr_reading_set()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md),
+see “The same comparison as an experiment” in
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md)),
+groups the documents by length, and proposes the longest length at which
+`stuff` is, in every bucket up to it, within `tolerance` (0.05) of the
+best reader that reads in pieces. It applies nothing: the proposal
+carries the
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+call that would. The runs are paid requests, capped by `max_usd` (5 US
+dollars) for the whole calibration and `run_usd` (0.5) for each run.
+Here it runs offline on a two-question set over the example report:
+
+``` r
+
+example_set <- gr_reading_set(list(
+  list(id = "units", document = basename(gr_example()),
+       question = "How many units did the Sheffield plant produce in 2024?",
+       answers = "12,400", quote = "The Sheffield plant produced 12,400 units in 2024."),
+  list(id = "ceo", document = basename(gr_example()),
+       question = "Who is the chief executive?", answers = "NOT_IN_DOCUMENT")),
+  name = "northwind", root = dirname(gr_example()))
+units_reader <- hr_mock_client(function(messages, params) {
+  sent <- paste(vapply(messages, function(m) m$content, character(1)), collapse = "\n")
+  if (grepl("units did", sent) && grepl("Sheffield plant produced", sent)) {
+    return("The Sheffield plant produced 12,400 units.")
+  }
+  "NOT_IN_DOCUMENT"
+})
+cal_dir <- file.path(tempdir(), "route-calibration")
+gr_route_calibrate(example_set, dirname(gr_example()), units_reader, dir = cal_dir,
+                   seeds = 1:5, max_usd = 1)
+#> <gr_route_calibration> mock-model on northwind (0b62a8c53623)
+#>    bucket      route documents runs accuracy mean_usd max_tokens
+#>  [0,4000] map_reduce         2   10        1        0        574
+#>  [0,4000]   retrieve         2   10        1        0        574
+#>  [0,4000]      stuff         2   10        1        0        574
+#> Proposed cut-off: 574 tokens. Nothing is applied; to apply it:
+#>   hr_options(auto_threshold = "fixed", auto_max_tokens = 574L)
+```
+
+One document can only propose its own length. A useful set holds
+documents across the buckets (`buckets` defaults to 0, 4,000, 16,000 and
+64,000 tokens), with at least 10 scored runs in each cell: a cell with
+fewer warns with class `gr_route_small_sample`. Run with the same `dir`,
+a calibration stopped part way resumes. These defaults are provisional:
+a measurement study now under way will inform them, and any change will
+be announced in NEWS. See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 Printing a recipe shows every setting on all three steps:
 
@@ -498,7 +658,7 @@ Every request a reader makes carries a label naming its stage:
 | reader | one request per chunk | the rest |
 |----|----|----|
 | `stuff` | none | `stuff.answer` |
-| `map_reduce` | `map.answer` | `reduce` |
+| `map_reduce` | `map.answer`, or `map.findings` under `findings = "structured"` | `reduce` |
 | `refine` | `refine.draft`, then `refine.revise` | none (the last revision is the answer); `refine.answer` under `refine_state = "ledger"` |
 | `skim` | `skim.extract` | `skim.consolidate` (only if the passages do not fit), `skim.answer` |
 | `hierarchical` | `hier.summarise.L1` | `hier.summarise.L2` and up, `hier.answer` |
@@ -507,6 +667,7 @@ Every request a reader makes carries a label naming its stage:
 | `iterative` | none | `iterative.step` (one a round), `iterative.final` (only if no step could answer) |
 | `preview` | `preview.skim` (each skimmed section) | `preview.plan`, `preview.answer` |
 | `ensemble` | as its members | as its members, then `ensemble.adjudicate` |
+| `agentic` | none | `agentic.step` (one a step, numbered from `agentic.step.1`) |
 
 The per-chunk requests are many and each does a small job, so a lower
 effort saves most there;
@@ -580,8 +741,9 @@ The contents of `ans$evidence` depend on the reader:
 | reader | `evidence$text` holds |
 |----|----|
 | `stuff`, `retrieve`, `rerank`, `iterative` | the chunks, word for word |
+| `agentic` | the chunks it cites, or every chunk it read in full, word for word |
 | `skim` | passages the model copied out |
-| `map_reduce` | each chunk’s answer |
+| `map_reduce` | each chunk’s answer; under `findings = "structured"`, the checked quotes of the chunks the answer cites |
 | `refine`, `hierarchical` | nothing (the answer is built from drafts or summaries) |
 
 Chunks sent word for word are true copies of the document by
@@ -667,18 +829,112 @@ character edits, with numbers and negations required to be identical.
 Its statuses are `verbatim`, `near_verbatim`, `unverified`, and
 `not_checked` for a passage too long to score.
 
-On a labelled set of 343 true and 162 false quotations, the second
-matcher rejects 1.2% of true ones, against 36.4% for the existing check,
-and accepts none with a changed digit, number word, comparison sign or
-negation. It does accept 25 of 46 quotations with one content word
-swapped as `near_verbatim`, so in this release it decides nothing:
-`verified` and `match` still decide.
+The second matcher never accepts a quotation whose numbers, number
+words, comparison signs or negations differ from the source. A swapped
+content word (“Sheffield” for “Leipzig”) can still score
+`near_verbatim`, so in this release it decides nothing: `verified` and
+`match` still decide.
 
 The other columns of `ans$evidence` are `page`, filled in only for a
 PDF, `section`, `kind`, and `score`, which only `retrieve` (similarity)
 and `rerank` (the model’s 0 to 10) set. This check and the citation
 check above are string comparisons on text you already have, so they
 cost nothing and always run.
+
+### Checked findings from `map_reduce`
+
+By default each `map_reduce` chunk answers in free text, and the merge
+combines those answers; no check can verify an answer the way it
+verifies a quotation. `gr_read_spec(findings = "structured")` asks each
+chunk instead, through a JSON schema, for findings: a claim and the
+words of the chunk that state it. The reader checks each quote against
+its chunk when the reply comes back, and only findings whose quote is
+found go to the merge, each marked with its chunk. The answer’s evidence
+is then the checked quotes of the chunks it cites, as `"extracted"` rows
+that
+[`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md)
+can check:
+
+``` r
+
+finder <- hr_mock_client(function(messages, params) {
+  if (identical(params$schema_name, "findings")) {
+    excerpt <- messages[[length(messages)]]$content
+    quote <- regmatches(excerpt,
+                        regexpr("[^.\n]*revenue of [0-9.]+ million dollars[^.\n]*", excerpt))
+    if (!length(quote)) return('{"findings": []}')
+    return(sprintf('{"findings": [{"claim": "Revenue was 45.2 million dollars.", "quote": "%s"}]}',
+                   quote))
+  }
+  "Revenue was 45.2 million dollars [chunk 2]."
+})
+found <- gr_read(chunks, "What was revenue in 2024?", finder,
+                 gr_read_spec("map_reduce", findings = "structured"))
+found$notes[c("findings", "findings_unverified", "findings_cited")]
+#> $findings
+#> [1] 1
+#> 
+#> $findings_unverified
+#> [1] 0
+#> 
+#> $findings_cited
+#> [1] 2
+gr_verify_evidence(found, chunks)[, c("chunk_id", "kind", "verified", "match")]
+#>   chunk_id      kind verified match
+#> 1        2 extracted     TRUE     1
+```
+
+`notes$findings` counts the checked findings and
+`notes$findings_unverified` the ones dropped because their quote was not
+found. Only `map_reduce` reads the setting, and it cannot yet be
+combined with `premise = TRUE`. The default, `"text"`, reads as before.
+These defaults are provisional: a measurement study now under way will
+inform them, and any change will be announced in NEWS. See “Where
+defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
+
+### Does the passage support the claim?
+
+A quotation can be in the document and still not say what the answer
+claims. `gr_verify_evidence(entailment = TRUE, client = )` adds an
+`entailment` column: for each quoted span, a model in a fresh context
+reads the span and the answer and replies `"entailed"`, `"not_entailed"`
+or `"contradicted"`, with the span’s words that decide it. A verdict the
+model cannot back with a verbatim quote counts as `"not_entailed"`, and
+a reply that cannot be read is `"error"`. It costs one request per span,
+through the core’s `"entailment"` verifier
+([`?hr_verify`](https://elkronos.github.io/harnessr/reference/hr_verify.md)).
+A model from another family than the one that wrote the answer is the
+stronger check.
+
+``` r
+
+checker <- hr_mock_client(function(messages, params) {
+  paste0('{"verdict": "entailed", "quote": "reported revenue of 45.2 million dollars", ',
+         '"reason": "The passage states the figure."}')
+})
+gr_verify_evidence(found, chunks, entailment = TRUE,
+                   client = checker)[, c("chunk_id", "verified", "entailment")]
+#>   chunk_id verified entailment
+#> 1        2     TRUE   entailed
+```
+
+The column is advisory: it changes nothing else, and a model check
+passes answers a person would fail, so validate it on labelled pairs
+before you rely on it
+([`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md)).
+
+[`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md)
+also checks what passes between the stages. It checks the chunks it is
+handed with
+[`gr_validate_chunks()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
+and the answer a reader returns with
+[`gr_validate_answer()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md),
+and stops with an error of class `gr_invalid_stage` naming the field
+that is wrong. Call one yourself on chunks or an answer you built,
+edited or loaded from a file;
+[`?gr_validate_stage`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
+lists the checks.
 
 ## Questions that assume something false
 
@@ -701,7 +957,10 @@ A reader that answers in one request (`stuff`, `retrieve`, `rerank`,
 `map_reduce` passes a chunk that contradicts the question to its merge
 as a finding, and `ans$notes$premise_chunks` lists the chunks that said
 so, whatever the merge decided; `ensemble` does the same with its
-members (`ans$notes$premise_members`).
+members (`ans$notes$premise_members`). `agentic` does not check the
+premise, and
+[`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
+warns when it is asked to.
 [`?gr_read_spec`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
 describes the rest.
 
@@ -886,8 +1145,15 @@ the other way. An answer that misses how an argument develops points to
 defaults to `map_reduce` because it reads the whole document at any
 length. No comparison of readers is recorded (`untested`).
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
-chooses `"fast"` or `"thorough"` by length (`auto_max_tokens` in
-[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)).
+chooses `"fast"` or `"thorough"` by length (`auto_max_tokens` and
+`auto_threshold` in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md);
+[`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md)
+measures the cut-off, see “Calibrating the automatic choice”). `agentic`
+is never a default. These defaults are provisional: a measurement study
+now under way will inform them, and any change will be announced in
+NEWS. See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test it.** Sweep the reader on one segmentation:
 
@@ -1002,11 +1268,10 @@ embeddings these settings do nothing for `retrieve`, and
 [`hr_sweep_check()`](https://elkronos.github.io/harnessr/reference/hr_sweep_check.md)
 shows it.
 
-**Where the defaults came from.** Robertson and Zaragoza (2009) give
-`bm25_b = 0.75` as the usual value and `bm25_k1` between 1.2 and 2.0;
-1.5 lies inside that range (`cited`). Neither was tuned here.
-`lexical_blend = 0.5`, an even blend, was set when the offline path was
-written (`untested`).
+**Where the defaults came from.** `bm25_b = 0.75` is the value BM25 is
+usually run with, and `bm25_k1 = 1.5` lies inside its usual range of 1.2
+to 2.0 (`cited`). Neither was tuned here. `lexical_blend = 0.5`, an even
+blend, was set when the offline path was written (`untested`).
 
 **How to test them.**
 
@@ -1032,17 +1297,18 @@ Each value of `lexical_blend` picked different chunks here, while
 
 - `"default"` is the blend above, which `retrieve` applies only on
   lexical embeddings and `iterative` never did.
-- `"rrf"` is reciprocal rank fusion (Cormack, Clarke and Buettcher
-  2009), which adds `1 / (rrf_k + rank)` from each ranking, with any
-  embeddings. It works on ranks, so one ranking’s scale cannot swamp the
-  other’s, at the price of ignoring how far apart the scores are.
+- `"rrf"` is reciprocal rank fusion, which adds `1 / (rrf_k + rank)`
+  from each ranking, with any embeddings. It works on ranks, so one
+  ranking’s scale cannot swamp the other’s, at the price of ignoring how
+  far apart the scores are.
 
-The constant `rrf_k = 60` is the paper’s (`cited`); `fusion` itself is
-`untested`. Neither costs a request. A fused score lies between 0 and
-`2 / (rrf_k + 1)`, so a `min_score` set for cosine passes no chunk under
-`"rrf"`; `retrieve` then reads its best chunk alone and sets
-`notes$below_min_score`. Under `mmr` below 1, harnessr rescales the
-fused scores to 0 to 1 before weighing them against similarity.
+The constant `rrf_k = 60` is the one reciprocal rank fusion is usually
+run with (`cited`); `fusion` itself is `untested`. Neither costs a
+request. A fused score lies between 0 and `2 / (rrf_k + 1)`, so a
+`min_score` set for cosine passes no chunk under `"rrf"`; `retrieve`
+then reads its best chunk alone and sets `notes$below_min_score`. Under
+`mmr` below 1, harnessr rescales the fused scores to 0 to 1 before
+weighing them against similarity.
 
 ``` r
 
@@ -1135,9 +1401,8 @@ until checked.
 
 **Where the defaults came from.** Both are off, so a run sends the
 requests and accepts the answers it did before they existed
-(`untested`). `accept_near_verbatim` is off as well; on the labelled
-quotation set, 25 of 46 quotations with one content word swapped score
-`near_verbatim`.
+(`untested`). `accept_near_verbatim` is off as well, because a quotation
+with one content word swapped can score `near_verbatim`.
 
 **How to test them.**
 
@@ -1166,6 +1431,42 @@ requests as no check, because it acts on the reply. Its effect shows in
 which answers come back partial (`ans$partial`,
 `ans$notes$unverified_evidence`). Score it with a scorer that counts a
 partial answer as wrong, or compare the `partial` rate by hand.
+
+### Checked findings: `findings`
+
+**What it controls.** Under `"structured"`, each `map_reduce` chunk
+returns findings with quotes, the reader drops those whose quote is not
+in the chunk, and the merge sees only the rest (see “Checked findings
+from `map_reduce`”). Under `"text"`, each chunk answers in free text.
+
+**Signs it needs changing.** A merged answer that states a figure no
+chunk holds, or evidence rows you cannot check because they are the
+model’s own answers, point to `"structured"`. Replies that fail the
+schema, which drop a chunk’s findings, point back to `"text"` for that
+provider.
+
+**Where the default came from.** `"text"` is what `map_reduce` sent
+before the setting existed (`untested`).
+
+**How to test it.**
+
+``` r
+
+bench <- hr_benchmark(hr_sweep(base, list(findings = c("text", "structured"))), qa,
+                      runs = 5, client = finder, split = "dev",
+                      scorer = gr_scorer_answer())
+bench$calls <- calls(bench)
+aggregate(cbind(calls, tokens_in, correct) ~ param.findings, bench, mean)
+#>   param.findings calls tokens_in correct
+#> 1     structured     8      1661       1
+#> 2           text     9      1588       1
+```
+
+Only chunk 2 returned a checked finding, and with one finding the reader
+answers from it without a merge request: 8 requests against 9 under
+`"text"`. The findings schema lengthened each request, 1661 prompt
+tokens against 1588. On a reference, compare `correct` and the share of
+answers whose evidence verifies.
 
 ### Outcomes: `answer_format`
 
@@ -1553,6 +1854,33 @@ aggregate(cbind(calls, correct) ~ param.low_score, bench, mean)
 At the default the run ends after the scoring requests and is wrong;
 `"read_top_k"` makes the answer request and gets the figure.
 
+### Tool steps: `max_tool_steps`
+
+**What it controls.** The most requests `agentic` makes: every search,
+read and the answer each take one. Each request carries everything the
+tools returned so far, so the later steps cost the most.
+
+**Signs it needs changing.** Partial answers whose `notes$reason` says
+“the tool loop reached its step limit”, with `notes$searches` close to
+the cap, point to more steps. A model that keeps searching after it has
+read the answering chunk points to fewer, or to another reader.
+
+**Where the default came from.** 8 leaves room for a few searches, a few
+reads and the answer, and was not tuned (`untested`).
+
+**How to test it.** A sweep needs a model that calls tools, so this one
+runs on your own reference with a real client, as in
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md):
+
+``` r
+
+looks_up <- gr_arm("thorough", list(method = "structural", max_tokens = 400,
+                                    reader = "agentic"))
+bench <- hr_benchmark(hr_sweep(looks_up, list(max_tool_steps = c(4, 8, 16))), my_reference,
+                      runs = 5, client = hr_client(), scorer = gr_scorer_answer())
+aggregate(cbind(usd, correct) ~ param.max_tool_steps, bench, mean)
+```
+
 ## Composing a run from steps
 
 [`gr_step()`](https://elkronos.github.io/harnessr/reference/gr_step.md)
@@ -1601,6 +1929,9 @@ covers it.
 - [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md):
   reading many documents, and literature reviews with `extract` and
   `screen`.
+- [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md):
+  comparing readers and settings on labelled questions, and experiments
+  over reading sets.
 - [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
   the calls every reader makes, the trace and refusals.
 - [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)

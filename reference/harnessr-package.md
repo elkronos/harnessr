@@ -1,6 +1,6 @@
 # harnessr: compose, budget, cache, record and check model calls
 
-harnessr has two layers.
+harnessr has a core and two layers on it.
 
 ## Details
 
@@ -71,6 +71,15 @@ binds one of each into a named pipeline;
 runs one;
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
 runs several over one document and reports how they differ.
+
+The coding-agent layer, also built on the core, runs a model on a task
+in a copy of a repository, with tools, a policy, a sandbox and hard
+limits, and checks the change with the repository's tests: see
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+and
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
+The core never calls either layer, and the two meet only through the
+core's registry, where tools pass between them.
 
 ## Getting started
 

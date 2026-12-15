@@ -2,11 +2,13 @@
 
 Read this page if you have code written for readgpt, the package’s name
 up to version 0.6.0, or for its first version (v1), and want it to run
-on harnessr 0.7.0. Each table lists an old name, the name that replaced
-it and what to change in your code. None of the old names has an alias:
-calling an old function stops with “could not find function”. One
-section has no table: from 0.7.0 built-in models carry no prices, so you
-set the prices you pay. `NEWS.md` lists every change release by release.
+on harnessr 0.7.0 or the development version. “From harnessr 0.7.0”
+covers the two changes the development version makes to code written for
+0.7.0. Each table lists an old name, the name that replaced it and what
+to change in your code. None of the old names has an alias: calling an
+old function stops with “could not find function”. One section has no
+table: from 0.7.0 built-in models carry no prices, so you set the prices
+you pay. `NEWS.md` lists every change release by release.
 
 “What still loads”, at the end of this page, lists the old files
 harnessr still reads. harnessr does not read a response cache that
@@ -147,6 +149,13 @@ To refuse unpriced requests instead, set the new option
 covers setting prices from a file, checking them and keeping them
 current.
 
+## From harnessr 0.7.0
+
+| Old | New | What to change |
+|----|----|----|
+| `GPTREAD_DOC_ROOTS` | `HARNESSR_DOC_ROOTS` | Rename the variable where you set it. The app no longer reads the old name; when only the old name is set, it prints a notice and uses the default folder (see [`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md)). |
+| command steps let variables ending `_SECRET_KEY`, `_PASSWD`, `_CREDENTIAL` or `_CREDENTIALS` through | they are hidden, like `_API_KEY` | A program that needs one, such as `GOOGLE_APPLICATION_CREDENTIALS` for Google’s client libraries, finds it empty. Name it in `hr_options(command_env_keep = )`, which also hides every variable the list does not keep. |
+
 ## From v1
 
 v1, the package’s first version, had six entry points that 0.2.0
@@ -244,7 +253,7 @@ names the test in `tests/testthat/` that loads such a file.
   store written by an older version resumes. Tests: “a store written by
   an older version still resumes”, in `test-corpus.R`, and “a store
   entry written by 0.5.0 is read again once, then restored”, in
-  `test-review3-corpus.R`.
+  `test-corpus-round3.R`.
 - **Class names.** Objects keep their `gr_` classes, so an object saved
   before the rename still dispatches. Tests: “the renamed constructors
   still make gr\_ classes” and “a gr_result saved before the rename

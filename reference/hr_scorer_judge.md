@@ -136,9 +136,11 @@ the admission in `meta$admission` (`record_sha256` and `admitted`).
 With `admission = NULL` the rows stay reportable, as before admission
 existed, and the first judge scorer built that way in a session warns
 with class `hr_judge_not_admitted`: the judge has no admission, so its
-accuracy is triage. Later scorers in the session do not warn again. The
-next minor release revisits this default and may make `NULL` mark the
-rows not reportable.
+accuracy is triage. Later scorers in the session do not warn again. This
+default is provisional: a measurement study now under way will inform
+it, and any change will be announced in NEWS. See "Where defaults come
+from" in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 ## Records from files
 
@@ -236,7 +238,7 @@ hr_judge_validation_save(v, path)
 shared <- hr_judge_validation_read(path)
 try(hr_scorer_judge(cfg, shared, grader))
 #> Error in hr_scorer_judge(cfg, shared, grader) : 
-#>   This validation record was read from a file (record_sha256 5879899247ea). Its SHA-256 shows the file was not changed, not who made it or that a judge gave those verdicts. Run the judge again on the shared items with hr_judge_revalidate(), which gives a record of your own, or pass `trust = TRUE` to use the record as it is; the trace then says so.
+#>   This validation record was read from a file (record_sha256 c5d17c20f2ad). Its SHA-256 shows the file was not changed, not who made it or that a judge gave those verdicts. Run the judge again on the shared items with hr_judge_revalidate(), which gives a record of your own, or pass `trust = TRUE` to use the record as it is; the trace then says so.
 trusted <- hr_scorer_judge(cfg, shared, grader, trust = TRUE)
 trusted$trace$meta$validation$trusted
 #> [1] TRUE

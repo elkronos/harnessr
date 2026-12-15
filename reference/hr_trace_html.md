@@ -80,12 +80,16 @@ The page of one trace lists, in order: a header with the run's id, start
 time (UTC), models, the version of harnessr that recorded it, the name
 of the file it was read from and two masking counts; a summary table;
 the cost by model; the refusals, budget stop and errors, when the run
-had any; each request in a disclosure you open with a click; the events
-of
+had any; the requests another model answered than the one asked for,
+when there are any; each request in a disclosure you open with a click;
+the events of
 [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md);
-and a conversation section when there is one (see "Conversation" below).
-The report prices costs with the prices registered in your session when
-you write it, as
+a section for each type of event recorded with
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md),
+such as tool calls and policy decisions, when there are any; and a
+conversation section when there is one (see "Conversation" below). The
+report prices costs with the prices registered in your session when you
+write it, as
 [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
 does. A signal is listed only as an event, with its advisory note: the
 page holds no accuracy figure and no judge column.

@@ -47,6 +47,12 @@ often than the package is released."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -110,6 +116,10 @@ for a chat model, or neither. An embedding model needs only
 <dd><p>Price per 1M input tokens served from the
 provider's prompt cache. Blank prices them as other input tokens.</p></dd>
 
+<dt><code>cache_write_usd</code></dt>
+<dd><p>Price per 1M input tokens written to the
+provider's prompt cache. Blank prices them as other input tokens.</p></dd>
+
 <dt><code>as_of</code></dt>
 <dd><p>The month the prices were checked, as <code>YYYY-MM</code>. Blank
 stamps the current month, and a month after the current one is an
@@ -129,6 +139,18 @@ older month, since the prices it leaves out are as old as before. A cost compute
 
 <dt><code>dimensions</code></dt>
 <dd><p>Embedding dimensions, for an embedding model.</p></dd>
+
+<dt><code>family</code></dt>
+<dd><p>The model's family, such as <code>openai</code> or <code>anthropic</code>;
+see <code><a href="hr_register_model.html">hr_register_model()</a></code>.</p></dd>
+
+<dt><code>effort_levels</code></dt>
+<dd><p>The reasoning efforts the model takes, joined by
+<code>|</code>, such as <code>low|medium|high</code>; see <code><a href="hr_register_model.html">hr_register_model()</a></code>.</p></dd>
+
+<dt><code>thinking_off</code></dt>
+<dd><p><code>disabled</code>, <code>between_tools</code> or <code>none</code>; see
+<code><a href="hr_register_model.html">hr_register_model()</a></code>.</p></dd>
 
 
 </dl><p>A row that gives both <code>context_window</code> and <code>max_output</code> registers the
@@ -163,6 +185,7 @@ result, <code><a href="hr_estimate_cost.html">hr_estimate_cost()</a></code></p>
 <code><a href="hr_model_info.html">hr_model_info()</a></code>,
 <code><a href="hr_model_limits.html">hr_model_limits()</a></code>,
 <code><a href="hr_models.html">hr_models()</a></code>,
+<code><a href="hr_probe_window.html">hr_probe_window()</a></code>,
 <code><a href="hr_register_model.html">hr_register_model()</a></code>,
 <code><a href="hr_set_tokenizer.html">hr_set_tokenizer()</a></code>,
 <code><a href="hr_tokenizer.html">hr_tokenizer()</a></code>,
@@ -182,14 +205,14 @@ result, <code><a href="hr_estimate_cost.html">hr_estimate_cost()</a></code></p>
 <span class="r-in"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_models.html">hr_models</a></span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">m</span><span class="op">[</span><span class="va">m</span><span class="op">$</span><span class="va">id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gpt-4o"</span>, <span class="st">"gpt-4o-mini"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"context_window"</span>, <span class="st">"input_usd_per_1m"</span>, <span class="st">"output_usd_per_1m"</span>, <span class="st">"as_of"</span><span class="op">)</span><span class="op">]</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>            id context_window input_usd_per_1m output_usd_per_1m   as_of</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7      gpt-4o         128000             2.50              10.0 2026-12</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8 gpt-4o-mini         128000             0.15               0.6 2026-12</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             id context_window input_usd_per_1m output_usd_per_1m   as_of</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 20      gpt-4o         128000             2.50              10.0 2026-12</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 21 gpt-4o-mini         128000             0.15               0.6 2026-12</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A malformed file names the row and column, and registers nothing.</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id,input_usd,output_usd"</span>, <span class="st">"gpt-4o,two,10"</span><span class="op">)</span>, <span class="va">prices</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu">hr_load_models</span><span class="op">(</span><span class="va">prices</span><span class="op">)</span>, hr_bad_models_file <span class="op">=</span> <span class="va">conditionMessage</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Models file '/tmp/RtmpOU1MqJ/file1c07777843d3.csv', row 1, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Models file '/tmp/RtmpYjlwa6/file1ea21d6bae79.csv', row 1, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">prices</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>

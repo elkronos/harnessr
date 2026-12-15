@@ -71,8 +71,8 @@ check them when they build the step:
 gr_step_retrieve(top_k = 4)
 #> <gr_step> retrieve (retrieve): top_k=4
 try(gr_step("read", reader = "no_such_reader"))
-#> Error in registry_get("reader", spec$reader) : 
-#>   Unknown reader 'no_such_reader'. Registered: ensemble, extract, hierarchical, iterative, map_reduce, preview, refine, rerank, retrieve, screen, skim, stuff.
+#> Error in hr_step(name %||% kind, params = step_args(ctor, list(...)),  : 
+#>   Unknown reader 'no_such_reader'. Registered: agentic, ensemble, extract, hierarchical, iterative, map_reduce, preview, refine, rerank, retrieve, screen, skim, stuff.
 ```
 
 [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md)
@@ -115,7 +115,7 @@ checked <- hr_chain(segment = gr_step("segment"),
 checked
 #> <hr_arm checked> version 0.0.1
 #>   params: retrieve.top_k = 4, read.reader = stuff 
-#>   hash: fb6871699ea5
+#>   hash: c2034769726b
 ```
 
 The arm records each step’s settings as `"step.setting"`, so a benchmark
@@ -174,7 +174,7 @@ tryCatch(hr_chain(read = gr_step("read", reader = "stuff"), name = "gap"),
 #> [1] "Chain 'gap': step 'read' takes chunks, but no step before it returns them, so it will cut the document into chunks at the default settings. Add a segment step before it to choose them."
 try(hr_chain(segment = gr_step("segment"), read = gr_step("read", reader = "stuff"),
              retrieve = gr_step_retrieve(), name = "late"))
-#> Error in chain_check_order(steps, what) : 
+#> Error in hr_chain(segment = gr_step("segment"), read = gr_step("read",  : 
 #>   Chain 'late': step 'retrieve' takes "chunks", but it comes after step 'read', which returns the answer. After an answer only steps that take "answer" or "state" can follow.
 ```
 
@@ -205,10 +205,16 @@ identical(attr(a, "hr_config"), attr(b, "hr_config"))
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
 files a module in the registry under a kind. The kinds are
 `"extractor"`, `"cleaner"`, `"segmenter"`, `"reader"`, `"embedder"`,
-`"protocol"` and `"step"`. The first six belong to the document layer,
+`"protocol"`, `"step"`, `"verifier"`, `"context_strategy"`, `"tool"`,
+`"sandbox"` and `"loop"`. The first six belong to the document layer,
 and
 [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
-registers them. For any other kind,
+registers them. The core owns `"step"`, `"verifier"` and
+`"context_strategy"`, and the coding-agent layer the last three
+([`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)).
+Any layer may still add a read-only tool with
+`hr_register("tool", ...)`; a coding-agent run offers it only when its
+`tools.extra` setting names it. For any other kind,
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
 raises an error of class `hr_unknown_kind`.
 
@@ -226,7 +232,7 @@ hr_register("step", "shout", fn = hr_step("shout", function(input, ctx) toupper(
                                           version = "0.2.0"))
 hr_modules("step")[, c("name", "input", "output", "version", "contract")]
 #>    name  input output version contract
-#> 1 shout answer  state   0.2.0      0.2
+#> 1 shout answer  state   0.2.0      0.3
 ```
 
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md)
@@ -239,8 +245,12 @@ that kind’s own columns:
 m <- hr_modules()
 table(m$kind)
 #> 
-#>   cleaner  embedder extractor  protocol    reader segmenter      step 
-#>        14         2         6         4        12         9         1
+#>          cleaner context_strategy         embedder        extractor 
+#>               14                5                2                6 
+#>             loop         protocol           reader          sandbox 
+#>                1                4               13                2 
+#>        segmenter             step             tool         verifier 
+#>                9                1               11                3
 ```
 
 ### Checking a module
@@ -268,7 +278,7 @@ hr_check_module(double_it, function() double_it(2),
   rules = list(numeric = function(v) is.numeric(v),
                above_three = function(v) list(ok = v > 3, detail = sprintf("got %s", v))),
   kind = "function", name = "double_it")
-#> <hr_conformance> function 'double_it', contract 0.2
+#> <hr_conformance> function 'double_it', contract 0.3
 #>   passes all 4 rules
 #>   ok    is_function
 #>   ok    runs
@@ -302,7 +312,7 @@ declares:
 
 s <- hr_settings(checked)
 nrow(s)
-#> [1] 71
+#> [1] 73
 s[s$set, c("step", "param", "value", "default", "range")]
 #>        step  param value    default      range
 #> 21 retrieve  top_k     4          6 [1, 10000]
@@ -697,7 +707,17 @@ file with a reporter that prints that line, such as the default,
 `"progress"` or `"check"`. A run that prints no such line, as under
 `"summary"`, reads as `"error"`. Pass `stop_on_failure = TRUE` to
 [`testthat::test_file()`](https://testthat.r-lib.org/reference/test_file.html)
-as well if you want the exit code to agree with the result.
+as well if you want the exit code to agree with the result. The result
+also lists each failed test in `failures`, and `expect_pass` makes
+`"passed"` need an exact count of passing expectations (“The exact count
+a run must pass” in
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)).
+
+A command step hides credential variables, such as `OPENAI_API_KEY`,
+from the program it runs, and puts them back after it. A draft that
+reads one finds it empty. “Credentials and the program” in
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
+lists what is hidden and how to keep a variable the program needs.
 
 A stand-in model’s handler must be stateless: its reply should depend
 only on the messages and settings it gets, as `coder`’s does. A handler
@@ -786,7 +806,7 @@ both(c(wrong, "cat('[ FAIL 0 | WARN 0 | SKIP 0 | PASS 9 ]\\n')", "quit(status = 
 #> "passed"  "error"
 both("clamp <- function(x, lo, hi) max(lo, min(x, hi))")
 #>     step     file 
-#>  "error" "passed"
+#> "passed" "passed"
 ```
 
 A scorer from
@@ -900,6 +920,10 @@ held check last.
 - [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md):
   comparing arms, sweeping a setting over its values, and reading the
   report.
+- [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md):
+  running arms over tasks and seeds with
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+  which resumes an experiment stopped part way.
 - [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md):
   references, scorers and signals.
 - [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):

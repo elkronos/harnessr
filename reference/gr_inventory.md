@@ -154,10 +154,12 @@ Other corpus functions:
 [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md),
 [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md),
 [`gr_reference_consensus()`](https://elkronos.github.io/harnessr/reference/gr_reference_consensus.md),
+[`gr_repair()`](https://elkronos.github.io/harnessr/reference/gr_repair.md),
 [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md),
 [`gr_screen_sample_size()`](https://elkronos.github.io/harnessr/reference/gr_screen_sample_size.md),
 [`gr_search()`](https://elkronos.github.io/harnessr/reference/gr_search.md),
-[`gr_search_recall()`](https://elkronos.github.io/harnessr/reference/gr_search_recall.md)
+[`gr_search_recall()`](https://elkronos.github.io/harnessr/reference/gr_search_recall.md),
+[`gr_validate_stage()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
 
 ## Examples
 
@@ -168,7 +170,7 @@ writeLines("notes", file.path(d, "notes.doc"))   # no extractor claims .doc
 
 inv <- gr_inventory(d)
 inv
-#> <gr_inventory> /tmp/RtmpOU1MqJ/file1c07201e9e9b
+#> <gr_inventory> /tmp/RtmpYjlwa6/file1ea219a7b58a
 #>   2 file(s), 44.0 B; 1 readable
 #>   1 ready, 1 no_extractor
 #>   tokens: 16   cost floor: unknown: no price set for gpt-5.6-terra (set one with hr_register_model() or hr_load_models())

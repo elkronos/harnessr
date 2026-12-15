@@ -15,7 +15,8 @@ hr_ppi(
   y_labelled,
   pi = NULL,
   conf = 0.95,
-  tune = TRUE
+  tune = TRUE,
+  cluster = NULL
 )
 ```
 
@@ -46,15 +47,23 @@ hr_ppi(
 
   `TRUE` to tune lambda (PPI++). `FALSE` fixes it at 1.
 
+- cluster:
+
+  `NULL`, or the cluster of every unit: the unlabelled units first, in
+  the order of `yhat_unlabelled`, then the labelled ones, in the order
+  of `y_labelled` (`N + n` values, no `NA`). At least two clusters.
+
 ## Value
 
 A one-row data frame: `estimate`, `se`, `lower`, `upper`, `n`
 (labelled), `N` (unlabelled), `lambda` and `method` (`"ppi"`, `"ppi++"`,
-`"dsl"` or `"dsl tuned"`).
+`"dsl"` or `"dsl tuned"`). With `cluster`, the method ends in
+`" clustered"` and a `clusters` column gives C.
 
 ## Details
 
-With `tune = FALSE` this is the estimator of Angelopoulos et al. (2023):
+With `tune = FALSE` this is the prediction-powered inference (PPI)
+estimator:
 
     estimate = mean(yhat_U) + mean(y_L - yhat_L)
     variance = var(yhat_U) / N + var(y_L - yhat_L) / n
@@ -62,8 +71,7 @@ With `tune = FALSE` this is the estimator of Angelopoulos et al. (2023):
 where U are the `N` unlabelled units and L the `n` labelled ones. The
 second term (the rectifier) removes the predictions' bias.
 
-With `tune = TRUE` (PPI++, Angelopoulos, Duchi and Zrnic 2023) the
-predictions are scaled by lambda:
+With `tune = TRUE` (PPI++) the predictions are scaled by lambda:
 
     estimate = mean(y_L) + lambda * (mean(yhat_U) - mean(yhat_L))
     lambda   = cov(y_L, yhat_L) / ((1 + n / N) * var(yhat_L))
@@ -75,8 +83,7 @@ either in large samples: poor predictions get little weight.
 If `pi` is given and varies, the labelled units were drawn with unequal
 probabilities from the whole set (U and L together, N + n units), and
 the rectifier is inverse-probability weighted as in design-based
-supervised learning (Egami et al. 2023). Each unit gets the
-pseudo-outcome
+supervised learning. Each unit gets the pseudo-outcome
 
     ytilde_i = lambda * yhat_i + R_i * (y_i - lambda * yhat_i) / pi_i
 
@@ -87,18 +94,16 @@ the unweighted form above.
 
 The interval is normal: estimate +/- z \* se.
 
-## References
-
-Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic,
-T. (2023). Prediction-powered inference. *Science* 382(6671), 669-674.
-
-Angelopoulos, A. N., Duchi, J. C. and Zrnic, T. (2023). PPI++: Efficient
-prediction-powered inference. arXiv:2311.01453.
-
-Egami, N., Hinck, M., Stewart, B. M. and Wei, H. (2023). Using imperfect
-surrogates for downstream inference: design-based supervised learning
-for social science applications of large language models. *Advances in
-Neural Information Processing Systems* 36.
+**Clustered units.** Units that share a cluster (questions on one
+document, tasks from one repository) are not independent, and treating
+them as independent gives an interval that is too narrow. With `cluster`
+the standard error is cluster-robust: each cluster's contribution to the
+estimate is summed first, and the variance is C / (C - 1) times the sum
+of their squares over the C clusters (the linearised form the cluster
+bootstrap of
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+uses), with t quantiles on C - 1 degrees of freedom. A cluster may hold
+both labelled and unlabelled units. lambda is tuned as without clusters.
 
 ## See also
 
@@ -122,4 +127,11 @@ hr_ppi(judged[-lab], judged[lab], truth[lab])
 hr_ppi(judged[-lab], judged[lab], truth[lab], tune = FALSE)
 #>   estimate         se     lower     upper   n    N lambda method
 #> 1    0.324 0.04142234 0.2428137 0.4051863 100 2000      1    ppi
+# Units in 70 clusters of 30: the clustered interval is honest about it.
+doc <- rep(1:70, each = 30)
+hr_ppi(judged[-lab], judged[lab], truth[lab], cluster = c(doc[-lab], doc[lab]))
+#>   estimate         se     lower     upper   n    N  lambda          method
+#> 1 0.318293 0.03007182 0.2583014 0.3782847 100 2000 0.59236 ppi++ clustered
+#>   clusters
+#> 1       70
 ```

@@ -41,6 +41,12 @@
     <li><a class="dropdown-item" href="articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -152,6 +158,10 @@
 </tr><tr><td><code><a href="reference/hr_reference.html">hr_reference()</a></code></td>
 <td><code><a href="reference/gr_qa_reference.html">gr_qa_reference()</a></code></td>
 <td>test-core-bench.R, test-core-bench-report.R</td>
+</tr><tr><td><code><a href="reference/hr_register_kind.html">hr_register_kind()</a></code></td>
+<td>
+<code>register_doc_layer()</code>, which adds the six document kinds; the agent layer’s <code>register_agent_layer()</code> adds tool, sandbox and loop</td>
+<td>test-core-kinds.R, test-registry-modules.R</td>
 </tr><tr><td><code><a href="reference/hr_register_store_kind.html">hr_register_store_kind()</a></code></td>
 <td>
 <code>register_doc_layer()</code>, which adds corpus summaries and label sheets to the run store</td>
@@ -219,7 +229,7 @@
 <th>Tests</th>
 <th>Why it is core</th>
 </tr></thead><tbody><tr><td><code><a href="reference/hr_api_key.html">hr_api_key()</a></code></td>
-<td>test-headers.R and test-review6-client.R</td>
+<td>test-headers.R and test-client-round6.R</td>
 <td>Reads the API key a client sends, for any provider.</td>
 </tr><tr><td><code><a href="reference/hr_backend_client.html">hr_backend_client()</a></code></td>
 <td>test-backend.R, test-cache-replay.R and 19 more</td>
@@ -303,6 +313,27 @@
 </tr><tr><td><code><a href="reference/hr_benchmark.html">hr_benchmark()</a></code></td>
 <td>test-core-bench.R, the other test-core-bench files, test-scorer-provenance.R</td>
 <td>Runs any arms against a reference set and records the scorer’s provenance.</td>
+</tr><tr><td><code><a href="reference/hr_experiment.html">hr_experiment()</a></code></td>
+<td>test-experiment.R, test-run-metrics.R, test-calibrate.R</td>
+<td>Runs any arms on any tasks and seeds through a runner function, one line per finished run, resumable and under one budget; the agent layer gives it a runner.</td>
+</tr><tr><td><code><a href="reference/hr_experiment_bench.html">hr_experiment_bench()</a></code></td>
+<td>test-experiment.R, test-experiment-report.R</td>
+<td>Turns any experiment into the table <code><a href="reference/hr_report.html">hr_report()</a></code> reads, on the task and seed pairs every arm finished.</td>
+</tr><tr><td><code><a href="reference/hr_experiment_metrics.html">hr_experiment_metrics()</a></code></td>
+<td>test-experiment.R</td>
+<td>Sums any experiment’s runs per arm: success, terminal states, steps, tokens, dollars, cost per solved task.</td>
+</tr><tr><td><code><a href="reference/hr_experiment_read.html">hr_experiment_read()</a></code></td>
+<td>test-experiment.R</td>
+<td>Reads any experiment’s results file, leaving out a line a crash cut off.</td>
+</tr><tr><td><code><a href="reference/hr_experiment_report.html">hr_experiment_report()</a></code></td>
+<td>test-experiment-report.R, test-calibrate.R</td>
+<td>Labels each arm of any experiment against a reference and its rerun: detected, equivalent within a margin, or not detected.</td>
+</tr><tr><td><code><a href="reference/hr_hash.html">hr_hash()</a></code></td>
+<td>test-command.R, test-task-sets.R; the agent layer’s <code><a href="reference/ag_task_set.html">ag_task_set()</a></code> versions task sets with it</td>
+<td>A stable SHA-256 hash of any R value, the one the core’s cache keys use.</td>
+</tr><tr><td><code><a href="reference/hr_probe_window.html">hr_probe_window()</a></code></td>
+<td>test-window-probe.R</td>
+<td>Measures how much of any model’s window it uses well, priced and capped before any request.</td>
 </tr><tr><td><code><a href="reference/hr_calibrate_signal.html">hr_calibrate_signal()</a></code></td>
 <td>test-core-signals.R, test-labels.R</td>
 <td>Calibrates a self-signal against graded items, for any module.</td>
@@ -315,12 +346,81 @@
 </tr><tr><td><code><a href="reference/hr_command_digest.html">hr_command_digest()</a></code></td>
 <td>test-command.R, test-hardening-secrets.R</td>
 <td>Turns any command step’s result into masked text of a set length for a prompt.</td>
+</tr><tr><td><code><a href="reference/hr_config.html">hr_config()</a></code></td>
+<td>test-config.R</td>
+<td>One validated run configuration with the evidence and permissions of every setting, for the agent layer and the experiment runner.</td>
+</tr><tr><td><code><a href="reference/hr_config_diff.html">hr_config_diff()</a></code></td>
+<td>test-config.R</td>
+<td>Lists the settings two run configurations differ on, for reports and experiments.</td>
+</tr><tr><td><code><a href="reference/hr_config_governor.html">hr_config_governor()</a></code></td>
+<td>test-governor-loop.R</td>
+<td>The governor a run configuration’s budget caps set, for the agent loop.</td>
+</tr><tr><td><code><a href="reference/hr_config_options.html">hr_config_options()</a></code></td>
+<td>test-secret-canary.R</td>
+<td>The session options a run configuration sets: secret masking and the outbound secret guard.</td>
+</tr><tr><td><code><a href="reference/hr_config_hash.html">hr_config_hash()</a></code></td>
+<td>test-config.R</td>
+<td>A stable hash of a run configuration, recorded with each run so a result traces to its settings.</td>
+</tr><tr><td><code><a href="reference/hr_config_profile.html">hr_config_profile()</a></code></td>
+<td>test-config.R</td>
+<td>The settings a run profile (laptop, automated, scale) changes.</td>
+</tr><tr><td><code><a href="reference/hr_config_profile_apply.html">hr_config_profile_apply()</a></code></td>
+<td>test-profiles.R</td>
+<td>Lays a registered profile under the settings a person gave, and records it in the hash.</td>
+</tr><tr><td><code><a href="reference/hr_register_profile.html">hr_register_profile()</a></code></td>
+<td>test-profiles.R</td>
+<td>Records a measured profile for a model, task family and objective; it may never change caps, safety or acceptance.</td>
+</tr><tr><td><code><a href="reference/hr_register_profile.html">hr_unregister_profile()</a></code></td>
+<td>test-profiles.R</td>
+<td>Removes a registered profile.</td>
+</tr><tr><td><code><a href="reference/hr_profiles.html">hr_profiles()</a></code></td>
+<td>test-profiles.R</td>
+<td>The registered profiles with their measured quality loss.</td>
+</tr><tr><td><code><a href="reference/hr_profile_choose.html">hr_profile_choose()</a></code></td>
+<td>test-profiles.R</td>
+<td>The profile a run should use for an objective, within the quality loss it accepts.</td>
+</tr><tr><td><code><a href="reference/hr_constraints.html">hr_constraints()</a></code></td>
+<td>test-context-strategy.R</td>
+<td>The hard rules of any run, restated after compaction.</td>
+</tr><tr><td><code><a href="reference/hr_context_apply.html">hr_context_apply()</a></code></td>
+<td>test-context-strategy.R</td>
+<td>Runs a context strategy on any list of messages before a request; the history given is not changed.</td>
 </tr><tr><td><code><a href="reference/hr_contrast.html">hr_contrast()</a></code></td>
 <td>test-core-bench-ni.R, test-core-bench-sim.R</td>
 <td>A non-inferiority contrast between arms, registered before scoring.</td>
+</tr><tr><td><code><a href="reference/hr_data_framing.html">hr_data_framing()</a></code></td>
+<td>test-injection-suite.R</td>
+<td>A system prompt line saying that any file, tool output or document is data, not instructions; off by default.</td>
+</tr><tr><td><code><a href="reference/hr_secrets_found.html">hr_secrets_found()</a></code></td>
+<td>test-secret-canary.R</td>
+<td>The credential variables whose values appear in any text, by name only, so a run withholds output that carries one.</td>
+</tr><tr><td><code><a href="reference/hr_decisions.html">hr_decisions()</a></code></td>
+<td>test-trace-decisions.R</td>
+<td>The choices the harness, a model or a person made during any run, read back from its trace with their reasons.</td>
 </tr><tr><td><code><a href="reference/hr_drift_check.html">hr_drift_check()</a></code></td>
 <td>test-core-bench-drift.R</td>
 <td>Checks an arm for drift against a frozen benchmark.</td>
+</tr><tr><td><code><a href="reference/hr_findings.html">hr_findings()</a></code></td>
+<td>test-findings.R</td>
+<td>What any experiment’s runs show per arm, read-only: pass rates, costs, unstable and unsolved tasks.</td>
+</tr><tr><td><code><a href="reference/hr_propose.html">hr_propose()</a></code></td>
+<td>test-propose-gate.R</td>
+<td>Registers a proposed change as a contrast, hashed before it is tested, with its search tasks and budget.</td>
+</tr><tr><td><code><a href="reference/hr_gate.html">hr_gate()</a></code></td>
+<td>test-propose-gate.R</td>
+<td>Decides a proposal on held-out tasks run after it was registered, within its budget.</td>
+</tr><tr><td><code><a href="reference/hr_signoff.html">hr_signoff()</a></code></td>
+<td>test-propose-gate.R</td>
+<td>Records the person who accepts a passed gate; changes nothing.</td>
+</tr><tr><td><code><a href="reference/hr_monitor.html">hr_monitor()</a></code></td>
+<td>test-monitor.R</td>
+<td>Compares two windows of any run log for drift in pass rate, cost and denials; reports or proposes, never applies.</td>
+</tr><tr><td><code><a href="reference/hr_design_study.html">hr_design_study()</a></code></td>
+<td>test-study-designer.R</td>
+<td>A model proposes a hypothesis and arms; the code sizes and prices the study.</td>
+</tr><tr><td><code><a href="reference/hr_draft_patch.html">hr_draft_patch()</a></code></td>
+<td>test-proposals-scope.R</td>
+<td>Writes a proposed code change as a patch into a drafts folder; the repository is only read.</td>
 </tr><tr><td><code><a href="reference/hr_effort_check.html">hr_effort_check()</a></code></td>
 <td>test-effort-escalate.R</td>
 <td>Compares any effort policy with fixed efforts on a benchmark, with the non-inferiority test.</td>
@@ -336,6 +436,12 @@
 </tr><tr><td><code><a href="reference/hr_governor.html">hr_governor()</a></code></td>
 <td>test-core-bench.R, test-claims.R</td>
 <td>Limits on what a run may send, which a benchmark shares across its arms.</td>
+</tr><tr><td><code><a href="reference/hr_governor_tick.html">hr_governor_tick()</a></code></td>
+<td>test-governor-loop.R</td>
+<td>Counts a loop step against any run’s step and time limits, and records the refusal past them.</td>
+</tr><tr><td><code><a href="reference/hr_instructions.html">hr_instructions()</a></code></td>
+<td>test-instructions.R</td>
+<td>Reads a repository’s instruction files, such as AGENTS.md, in order under a size cap, and keeps their rules as constraints.</td>
 </tr><tr><td><code><a href="reference/hr_judge.html">hr_judge()</a></code></td>
 <td>test-core-judge.R, test-judge-draws.R</td>
 <td>Judges any candidates with a model, in more than one order.</td>
@@ -384,6 +490,9 @@
 </tr><tr><td><code><a href="reference/hr_mdd.html">hr_n_needed()</a></code></td>
 <td>test-core-bench-ni.R</td>
 <td>The number of items needed to detect a given difference.</td>
+</tr><tr><td><code><a href="reference/hr_observation_cap.html">hr_observation_cap()</a></code></td>
+<td>test-observation-cap.R</td>
+<td>Caps any tool output at a token count, keeping its start and end, and spills the full text to a file.</td>
 </tr><tr><td><code><a href="reference/hr_ppi.html">hr_ppi()</a></code></td>
 <td>test-core-stats.R, test-core-judge.R</td>
 <td>Prediction-powered inference on any scores.</td>
@@ -459,6 +568,27 @@
 </tr><tr><td><code><a href="reference/hr_tfidf.html">hr_tfidf()</a></code></td>
 <td>test-core-baseline.R</td>
 <td>Tf-idf features from any texts, behind the baselines.</td>
+</tr><tr><td><code><a href="reference/hr_tool.html">hr_tool()</a></code></td>
+<td>test-tool-keys.R</td>
+<td>A tool definition any request may offer a model through <code>hr_call(tools =)</code>; the calls come back unrun.</td>
+</tr><tr><td><code><a href="reference/hr_tool_fn.html">hr_tool_fn()</a></code></td>
+<td>test-tool-loop.R</td>
+<td>A tool definition paired with the function that answers it, marked read-only or not, for any loop that runs tools.</td>
+</tr><tr><td><code><a href="reference/hr_tool_loop.html">hr_tool_loop()</a></code></td>
+<td>test-tool-loop.R</td>
+<td>Lets a model call read-only tools until it answers, under caps on steps, dollars and tokens, for any reader or check.</td>
+</tr><tr><td><code><a href="reference/hr_trace_event.html">hr_trace_event()</a></code></td>
+<td>test-trace-events.R</td>
+<td>Records a typed event of any run on a trace: a tool call, policy decision, compaction, cap, guard or checkpoint.</td>
+</tr><tr><td><code><a href="reference/hr_verdict.html">hr_verdict()</a></code></td>
+<td>test-verifier-kind.R</td>
+<td>What any verifier returns: passed, failed, or error when it could not tell.</td>
+</tr><tr><td><code><a href="reference/hr_tests_verdict.html">hr_tests_verdict()</a></code></td>
+<td>test-verifier-kind.R</td>
+<td>The verdict on a parsed test run, wherever it ran; no expectations, out of memory or an odd ending is an error.</td>
+</tr><tr><td><code><a href="reference/hr_verify.html">hr_verify()</a></code></td>
+<td>test-verifier-kind.R</td>
+<td>Runs a registered verifier, such as a test suite or a quote check, on any candidate.</td>
 </tr></tbody></table></div>
 <div class="section level2">
 <h2 id="conversations-called-by-the-tests-only">Conversations, called by the tests only<a class="anchor" aria-label="anchor" href="#conversations-called-by-the-tests-only"></a></h2>
@@ -551,6 +681,108 @@
 </tr><tr><td><code><a href="reference/hr_unregister_store_kind.html">hr_unregister_store_kind()</a></code></td>
 <td>test-core-store-kinds.R</td>
 <td>Removes a kind <code><a href="reference/hr_register_store_kind.html">hr_register_store_kind()</a></code> added, so a package can register it again on its next load; the store’s own kinds cannot be removed.</td>
+</tr></tbody></table></div>
+<div class="section level2">
+<h2 id="the-agent-layers-exports">The agent layer’s exports<a class="anchor" aria-label="anchor" href="#the-agent-layers-exports"></a></h2>
+<p>The coding-agent layer (<code>R/agent-*.R</code>, prefix <code>ag_</code>) uses only the core’s exports. Its own exports are listed here so each has a caller on record; the test above checks only <code>hr_</code> names.</p>
+<table class="table"><colgroup><col width="33%"><col width="33%"><col width="33%"></colgroup><thead><tr><th>Function</th>
+<th>Callers</th>
+<th>Tests</th>
+</tr></thead><tbody><tr><td><code><a href="reference/ag_task.html">ag_task()</a></code></td>
+<td>a person, then <code><a href="reference/ag_run.html">ag_run()</a></code>
+</td>
+<td>test-agent-lifecycle.R, test-agent-e2e.R</td>
+</tr><tr><td><code><a href="reference/ag_run.html">ag_run()</a></code></td>
+<td>a person, <code>dev/agent-smoke.R</code>
+</td>
+<td>test-agent-lifecycle.R, test-agent-e2e.R</td>
+</tr><tr><td><code><a href="reference/ag_run_file.html">ag_run_file()</a></code></td>
+<td>a person, the <code>harnessr-agent</code> script</td>
+<td>test-agent-cli.R</td>
+</tr><tr><td><code><a href="reference/ag_audit.html">ag_audit()</a></code></td>
+<td>a person, after runs</td>
+<td>test-agent-audit.R</td>
+</tr><tr><td><code><a href="reference/ag_diagnose.html">ag_diagnose()</a></code></td>
+<td>a person, after runs</td>
+<td>test-agent-diagnose.R</td>
+</tr><tr><td><code><a href="reference/ag_result.html">ag_result()</a></code></td>
+<td>a person, reading a run folder</td>
+<td>test-agent-lifecycle.R</td>
+</tr><tr><td><code><a href="reference/ag_report.html">ag_report()</a></code></td>
+<td>
+<code><a href="reference/ag_run.html">ag_run()</a></code> at the end of every run</td>
+<td>test-agent-report.R, test-agent-e2e.R</td>
+</tr><tr><td><code><a href="reference/ag_resume.html">ag_resume()</a></code></td>
+<td>a person, after a STOP file or an error</td>
+<td>test-agent-resume.R</td>
+</tr><tr><td><code><a href="reference/ag_replay.html">ag_replay()</a></code></td>
+<td>a person, to check a run reproduces</td>
+<td>test-agent-resume.R</td>
+</tr><tr><td><code><a href="reference/ag_sandbox.html">ag_sandbox()</a></code></td>
+<td>
+<code><a href="reference/ag_run.html">ag_run()</a></code>, <code><a href="reference/ag_resume.html">ag_resume()</a></code>, <code><a href="reference/ag_replay.html">ag_replay()</a></code>
+</td>
+<td>test-agent-sandbox.R, test-agent-sandbox-container.R</td>
+</tr><tr><td><code><a href="reference/ag_sandbox_image.html">ag_sandbox_image()</a></code></td>
+<td>a person, once, before a container run</td>
+<td>test-agent-sandbox-container.R</td>
+</tr><tr><td><code><a href="reference/ag_seatbelt_profile.html">ag_seatbelt_profile()</a></code></td>
+<td>the seatbelt sandbox, a person reading what it allows</td>
+<td>test-agent-seatbelt.R</td>
+</tr><tr><td><code><a href="reference/ag_sandbox_size.html">ag_sandbox_size()</a></code></td>
+<td>a person, before a study, to set a container’s <code>memory</code> and the runs at once</td>
+<td>test-agent-size.R, test-agent-sandbox-container.R</td>
+</tr><tr><td><code><a href="reference/ag_tool.html">ag_tool()</a></code></td>
+<td>a person, to offer an R function of theirs to the agent through <code>tools.extra</code>
+</td>
+<td>test-agent-tool-function.R</td>
+</tr><tr><td><code><a href="reference/ag_policy.html">ag_policy()</a></code></td>
+<td><code><a href="reference/ag_run.html">ag_run()</a></code></td>
+<td>test-agent-policy.R</td>
+</tr><tr><td><code><a href="reference/ag_policy_check.html">ag_policy_check()</a></code></td>
+<td>the loop, before every tool call</td>
+<td>test-agent-policy.R</td>
+</tr><tr><td><code><a href="reference/ag_command_allowlist.html">ag_command_allowlist()</a></code></td>
+<td>
+<code><a href="reference/ag_run.html">ag_run()</a></code> when <code>safety.command_allowlist</code> is on</td>
+<td>test-agent-policy.R</td>
+</tr><tr><td><code><a href="reference/ag_experiment_runner.html">ag_experiment_runner()</a></code></td>
+<td>
+<code><a href="reference/hr_experiment.html">hr_experiment()</a></code>, <code><a href="reference/ag_calibrate.html">ag_calibrate()</a></code>
+</td>
+<td>test-run-metrics.R</td>
+</tr><tr><td><code><a href="reference/ag_task_set.html">ag_task_set()</a></code></td>
+<td>a person, <code><a href="reference/ag_mine_tasks.html">ag_mine_tasks()</a></code>, <code>dev/build-toy-tasks.R</code>
+</td>
+<td>test-task-sets.R</td>
+</tr><tr><td><code><a href="reference/ag_task_set.html">ag_task_set_write()</a></code></td>
+<td>a person, <code>dev/build-toy-tasks.R</code>, <code>dev/mine-tasks.R</code>
+</td>
+<td>test-task-sets.R</td>
+</tr><tr><td><code><a href="reference/ag_task_set.html">ag_task_set_read()</a></code></td>
+<td>a person</td>
+<td>test-task-sets.R</td>
+</tr><tr><td><code><a href="reference/ag_task_set.html">ag_task_set_tasks()</a></code></td>
+<td><code><a href="reference/ag_calibrate.html">ag_calibrate()</a></code></td>
+<td>test-task-sets.R, test-mine-tasks.R</td>
+</tr><tr><td><code><a href="reference/ag_reference_config.html">ag_reference_config()</a></code></td>
+<td><code><a href="reference/ag_calibrate.html">ag_calibrate()</a></code></td>
+<td>test-task-sets.R</td>
+</tr><tr><td><code><a href="reference/ag_mine_tasks.html">ag_mine_tasks()</a></code></td>
+<td>a person, <code>dev/mine-tasks.R</code>
+</td>
+<td>test-mine-tasks.R</td>
+</tr><tr><td><code><a href="reference/ag_task_set_verify.html">ag_task_set_verify()</a></code></td>
+<td>a person, <code>dev/mine-tasks.R</code>
+</td>
+<td>test-mine-tasks.R</td>
+</tr><tr><td><code><a href="reference/ag_task_set_review.html">ag_task_set_review()</a></code></td>
+<td>a person, <code><a href="reference/ag_mine_tasks.html">ag_mine_tasks()</a></code>
+</td>
+<td>test-task-review.R, test-mine-tasks.R</td>
+</tr><tr><td><code><a href="reference/ag_calibrate.html">ag_calibrate()</a></code></td>
+<td>a person, with a budget</td>
+<td>test-calibrate.R</td>
 </tr></tbody></table></div>
 <div class="section level2">
 <h2 id="without-a-caller">Without a caller<a class="anchor" aria-label="anchor" href="#without-a-caller"></a></h2>

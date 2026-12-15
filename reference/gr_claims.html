@@ -47,6 +47,12 @@ one at a time."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -192,7 +198,10 @@ studies: 5 of 5 gives 0.0625. <code>low_power</code> is <code>TRUE</code> when t
 
 <dt><code>support</code></dt>
 <dd><p>Long: <code>claim_id</code>, <code>study</code>, <code>role</code> (<code>"supports"</code> or
-<code>"contradicts"</code>). Join it to <code>$studies</code> to reach documents and quotes.</p></dd>
+<code>"contradicts"</code>). Join it to <code>$studies</code> to reach documents and quotes.
+When the extraction carried its evidence, also <code>document_id</code>,
+<code>chunk_ids</code> and <code>pages</code>: where the study's verified values are in its
+document (chunk ids and pages comma-joined, or NA).</p></dd>
 
 <dt><code>studies</code></dt>
 <dd><p>The rows the claims were drawn from, numbered.</p></dd>
@@ -218,9 +227,10 @@ reconciled, so one finding may appear as more than one claim.</p></dd>
 <dt><code>values</code></dt>
 <dd><p>Each extracted value of the studies, one row per study
 and field: <code>study</code>, <code>document</code>, <code>field</code>, <code>value</code>, <code>status</code>
-(<code>"verified"</code>, <code>"unverified"</code> or <code>"not reported"</code>) and <code>quote</code> (the
-verified quote, else the closest one given, else <code>NA</code>). Empty for a
-bare table, which carries no quotes.</p></dd>
+(<code>"verified"</code>, <code>"unverified"</code> or <code>"not reported"</code>), <code>quote</code> (the
+verified quote, else the closest one given, else <code>NA</code>), and
+<code>document_id</code>, <code>chunk_id</code> and <code>page</code>, where that quote is in the
+document. Empty for a bare table, which carries no quotes.</p></dd>
 
 <dt><code>moderators</code></dt>
 <dd><p>One row per claim that names a moderator:
@@ -317,10 +327,8 @@ contested 3-to-3 claim above an agreed 5-of-5 one.
 A sign test is weak: with 5 studies or fewer no split, however even or
 uneven, can reach p &lt; 0.05, and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> warns of low power. Read such a
 tally as a count of directions, not as evidence of an effect or of none.
-This follows SWiM's guidance on vote counting by direction of effect
-(Campbell et al. 2020, BMJ 368:l6890) and Boon and Thomson (2021,
-Research Synthesis Methods 12:29-33) on direction tallies and their sign
-test.</p>
+This is vote counting by direction of effect, with the sign test on the
+direction tally.</p>
     </div>
     <div class="section level2">
     <h2 id="moderators">Moderators<a class="anchor" aria-label="anchor" href="#moderators"></a></h2>
@@ -340,8 +348,8 @@ number of columns the model looked through is not known. The writing
 prompt marks an exploratory moderator as such.</p>
 <p>These are between-study comparisons of direction, not tests of an
 interaction on effect sizes. Assess each moderator you rely on against the
-ICEMAN items for effect modification (Schandelmaier et al. 2020, CMAJ
-192:E901-E906); harnessr scores none of them, and lists them, with what it
+ICEMAN items for effect modification; harnessr scores none of them, and
+lists them, with what it
 reports on each, in the audit report:</p><ul><li><p>Is the effect modification based on comparison within studies
 rather than between them? (Here it is between studies.)</p></li>
 <li><p>Was the moderator specified before the analysis? (<code>declared</code>.)</p></li>

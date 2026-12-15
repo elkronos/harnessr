@@ -341,9 +341,7 @@ first, each with one summary, until the history is at or under
 masking runs first, under the `mask_` settings, and summaries follow
 only when the history is still over `summary_trigger`. The budget is the
 one masking uses. In this mode alone a model decides what a request
-keeps, so it is off by default: a summary loses detail, and Lindenbauer
-et al. (2025) found that masking old tool output matched summaries at a
-lower cost.
+keeps, so it is off by default: a summary loses detail.
 
 A segment is a run of consecutive turns that may be summarised: tagged
 in `summary_tags`, not masked, and not kept by the rules below. A pinned

@@ -57,6 +57,12 @@
     <li><a class="dropdown-item" href="articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
@@ -81,10 +87,11 @@
 <p><a href="https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check.yaml" class="external-link"><img src="https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check.yaml/badge.svg" alt="R-CMD-check"></a> <a href="https://github.com/elkronos/harnessr/actions/workflows/tests.yaml" class="external-link"><img src="https://github.com/elkronos/harnessr/actions/workflows/tests.yaml/badge.svg" alt="tests"></a></p>
 <p>harnessr is a harness for calls to large language models. It composes calls into steps and chains, checks spending limits before each request, can cache replies so a repeated request is paid for once, records every call in a trace you can save and replay offline, and checks what came back. Any client goes through it: an OpenAI-compatible endpoint, any provider ellmer supports, a function of your own, or an offline stand-in.</p>
 <p>The document layer sits on that core. For one document, <code><a href="reference/answer_document.html">answer_document()</a></code> picks an ingest, a segmentation and a reading strategy, and returns an answer with the trace of everything it did. For a folder, <code><a href="reference/gr_screen.html">gr_screen()</a></code> decides which documents count, <code><a href="reference/gr_extract.html">gr_extract()</a></code> fills a typed schema across all of them, and <code><a href="reference/gr_synthesise.html">gr_synthesise()</a></code> writes the result up, citing the rows each section rests on and flagging any sentence that cites none.</p>
+<p>The coding-agent layer sits on the core too. <code><a href="reference/ag_run.html">ag_run()</a></code> gives a model a task in a copy of a repository, with tools, a policy, a sandbox and hard limits, and checks the change with the repository’s tests. <code><a href="reference/ag_calibrate.html">ag_calibrate()</a></code> and the task-set functions measure which settings help. See <code><a href="articles/agent.html">vignette("agent")</a></code>.</p>
 <div class="float">
-<img src="reference/figures/layers.svg" alt="Two stacked layers. The core (hr_ functions for calls and clients, the trace, models and prices, context, effort, limits, cache and replay, composing, evaluating, and the registry and modules) sends every request to a model provider over HTTP or through ellmer, your own function, a mock or a recording. The document layer (gr_ functions for ingest, segment, read, screen, extract, claims, synthesis and review) sits above it and calls the core. Your code calls either layer, and the core never calls the document layer."><div class="figcaption">Two stacked layers. The core (hr_ functions for calls and clients, the trace, models and prices, context, effort, limits, cache and replay, composing, evaluating, and the registry and modules) sends every request to a model provider over HTTP or through ellmer, your own function, a mock or a recording. The document layer (gr_ functions for ingest, segment, read, screen, extract, claims, synthesis and review) sits above it and calls the core. Your code calls either layer, and the core never calls the document layer.</div>
+<img src="reference/figures/layers.svg" alt="Three layers. Your R code calls the document layer (gr_ functions, which read, screen and extract from documents), the coding-agent layer (ag_ functions, which run a model on a coding task in a sandbox) or the core (hr_ functions). Both layers call the core, which sends every model request to a provider over HTTP or through ellmer, your own function, a mock or a recording. The core never calls the layers above it, and the two layers meet only through the core’s registry, where tools pass between them."><div class="figcaption">Three layers. Your R code calls the document layer (gr_ functions, which read, screen and extract from documents), the coding-agent layer (ag_ functions, which run a model on a coding task in a sandbox) or the core (hr_ functions). Both layers call the core, which sends every model request to a provider over HTTP or through ellmer, your own function, a mock or a recording. The core never calls the layers above it, and the two layers meet only through the core’s registry, where tools pass between them.</div>
 </div>
-<p>The document functions (<code>gr_</code>) build on the core functions (<code>hr_</code>), and the core never calls the document layer.</p>
+<p>The document functions (<code>gr_</code>) and the agent functions (<code>ag_</code>) build on the core functions (<code>hr_</code>). The core never calls either, and the two meet only through the core’s registry: a tool one layer registers, a run of the other may offer.</p>
 <p>harnessr was called readgpt up to version 0.6.0. If you have code written for readgpt, <code><a href="articles/migrate.html">vignette("migrate")</a></code> lists the old names and what replaced them.</p>
 <div class="section level2">
 <h2 id="install">Install<a class="anchor" aria-label="anchor" href="#install"></a>
@@ -112,7 +119,7 @@
 <span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"stage"</span>, <span class="st">"model"</span>, <span class="st">"tokens_in"</span>, <span class="st">"tokens_out"</span>, <span class="st">"usd"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   stage      model tokens_in tokens_out usd</span></span>
 <span><span class="co">#&gt; 1   ask mock-model        14         13   0</span></span></code></pre></div>
-<p><code>res$text</code> holds the reply and <code>res$ok</code> says whether the call succeeded. <code><a href="reference/hr_call.html">hr_call()</a></code> checked the request against the run’s limits before sending it: by default 400 calls and $5, set with <code><a href="reference/hr_options.html">hr_options()</a></code> or <code><a href="reference/hr_governor.html">hr_governor()</a></code>. <code><a href="reference/hr_trace_save.html">hr_trace_save()</a></code> writes the trace to a file, and <code><a href="reference/hr_replay_client.html">hr_replay_client()</a></code> answers the same requests from that file with no key and no network. <code><a href="articles/core.html">vignette("core")</a></code> covers every kind of client, what a result holds, the trace, structured replies and checks on a reply.</p>
+<p><code>res$text</code> holds the reply and <code>res$ok</code> says whether the call succeeded. <code><a href="reference/hr_call.html">hr_call()</a></code> checked the request against the run’s limits before sending it: by default 400 calls and 5 US dollars, set with <code><a href="reference/hr_options.html">hr_options()</a></code> or <code><a href="reference/hr_governor.html">hr_governor()</a></code>. <code><a href="reference/hr_trace_save.html">hr_trace_save()</a></code> writes the trace to a file, and <code><a href="reference/hr_replay_client.html">hr_replay_client()</a></code> answers the same requests from that file with no key and no network. <code><a href="articles/core.html">vignette("core")</a></code> covers every kind of client, what a result holds, the trace, structured replies and checks on a reply.</p>
 </div>
 <div class="section level2">
 <h2 id="the-document-layer">The document layer<a class="anchor" aria-label="anchor" href="#the-document-layer"></a>
@@ -131,7 +138,7 @@
 <p>Put your OpenAI key in <code>.Renviron</code> as <code>OPENAI_API_KEY=sk-...</code>, or set it for the session:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>OPENAI_API_KEY <span class="op">=</span> <span class="st">"sk-..."</span><span class="op">)</span></span></code></pre></div>
-<p>harnessr knows each built-in model’s limits but ships no prices, because providers change them more often than the package is released. Set the price you pay for the model you use, so the default $5 spending limit counts its requests. Without a price, a request is still sent, with a warning that the limit does not cover it.</p>
+<p>harnessr knows each built-in model’s limits but ships no prices, because providers change them more often than the package is released. Set the price you pay for the model you use, so the default limit of 5 US dollars counts its requests. Without a price, a request is still sent, with a warning that the limit does not cover it.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Illustrative figures, in USD per million tokens: use your provider's current</span></span>
 <span><span class="co"># prices.</span></span>
@@ -177,7 +184,7 @@
 <li>
 <a href="https://elkronos.github.io/harnessr/articles/compare.html">Comparing methods and settings</a> (<code>compare</code>): worked comparisons of readers, segmenters and chunk sizes, one setting over its values, screening settings and a judge against labels, and how to read each report.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/settings.html">Settings reference</a> (<code>settings</code>): every setting of every stage with its default and where it came from, and the extractors, cleaners, segmenters, readers, embedders and recipes.</li>
+<a href="https://elkronos.github.io/harnessr/articles/settings.html">Settings reference</a> (<code>settings</code>): every setting of every stage and every run setting of the coding agent, with its default, where it came from and whether it is provisional, and the extractors, cleaners, segmenters, readers, embedders and recipes.</li>
 </ul>
 </div>
 <div class="section level3">
@@ -194,6 +201,20 @@
 <a href="https://elkronos.github.io/harnessr/articles/review.html">Many documents and literature reviews</a> (<code>review</code>): search, screening, calibration and recall, several reviewers, extraction, claims, synthesis, the audit report.</li>
 <li>
 <a href="https://elkronos.github.io/harnessr/articles/extending.html">Extending harnessr</a> (<code>extending</code>): registering your own extractors, cleaners, segmenters, readers and embedders, declaring their calls and cost, and checking them against the contract.</li>
+</ul>
+</div>
+<div class="section level3">
+<h3 id="coding-agent">Coding agent<a class="anchor" aria-label="anchor" href="#coding-agent"></a>
+</h3>
+<ul>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/agent.html">Coding agent: runs from task to patch</a> (<code>agent</code>): a task, the sandbox, the tools and the policy, the test gate and repair rounds, caps, stopping, resuming and replaying a run, the report, diagnosing finished runs, and what a real-model run needs.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/configuration.html">Run configuration: profiles, caps and who sets what</a> (<code>configuration</code>): the run settings and their defaults, the three profiles, the caps and how to switch one off on purpose, settings that may only be tightened, and settings a model may set.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a> (<code>agent-safety</code>): the policy rules, the protected-path check, what each sandbox isolates, secrets kept from commands, auditing runs with canaries, and running the agent from a script.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/experiments.html">Experiments, calibration and proposals</a> (<code>experiments</code>): comparing settings over tasks and seeds, task sets, calibration, and the path from runs to a change: findings, a proposal registered before scoring, a held-out gate, sign-off, a drafted patch, and monitoring.</li>
 </ul>
 </div>
 <div class="section level3">

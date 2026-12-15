@@ -41,6 +41,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -111,6 +117,8 @@
 <span>  context_policy <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  refine_state <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"draft"</span>, <span class="st">"ledger"</span><span class="op">)</span>,</span>
 <span>  effort_mode <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"static"</span>, <span class="st">"escalate"</span><span class="op">)</span>,</span>
+<span>  findings <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"text"</span>, <span class="st">"structured"</span><span class="op">)</span>,</span>
+<span>  max_tool_steps <span class="op">=</span> <span class="fl">8L</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -127,7 +135,9 @@
 <dd><p>Chat model id. <code>NULL</code> (the default) means the model of the
 client the spec is read with, so <code>hr_client(model = "gpt-4o-mini")</code> is the
 model that answers, is budgeted for and is billed. A model named here, or
-in a recipe, is used whatever the client's.</p></dd>
+in a recipe, is used whatever the client's. In a recipe it also answers
+the segmenters that call a model (<code>contextual</code> with
+<code>context_source = "llm"</code>, and <code>proposition</code>), and so does <code>temperature</code>.</p></dd>
 
 
 <dt id="arg-temperature">temperature<a class="anchor" aria-label="anchor" href="#arg-temperature"></a></dt>
@@ -241,7 +251,8 @@ for citations there asks the model to invent them. For <code>skim</code>, when i
 evidence has to be consolidated to fit and no <code>[chunk N]</code> label survives
 the consolidation, citations are not asked for either
 (<code>notes$cite_dropped = TRUE</code>); when some survive, a citation is checked
-against those.</p></dd>
+against those. <code>agentic</code> always asks for citations, whatever <code>cite</code> says:
+its evidence is the chunks the answer cites.</p></dd>
 
 
 <dt id="arg-skim-model-summary-model">skim_model, summary_model<a class="anchor" aria-label="anchor" href="#arg-skim-model-summary-model"></a></dt>
@@ -318,7 +329,9 @@ reading of the excerpts, not a check harnessr makes, so weigh it as you
 would any answer. Off by default because it changes what is sent: the
 prompts are longer, so a cache, a recorded replay or a <code><a href="gr_read_many.html">gr_read_many()</a></code>
 store made without it does not answer a run with it, and the reverse.
-<code>screen</code> and <code>extract</code>, which answer no question, ignore it.</p></dd>
+<code>screen</code> and <code>extract</code>, which answer no question, ignore it, and so
+does <code>agentic</code>, whose prompt does not carry the premise rule; asked of
+any of the three, it warns (class <code>gr_read_premise_ignored</code>).</p></dd>
 
 
 <dt id="arg-verify">verify<a class="anchor" aria-label="anchor" href="#arg-verify"></a></dt>
@@ -372,9 +385,8 @@ the code called it "a number, and an arbitrary one".</p></dd>
 <dt id="arg-bm-k-bm-b">bm25_k1, bm25_b<a class="anchor" aria-label="anchor" href="#arg-bm-k-bm-b"></a></dt>
 <dd><p>The Okapi BM25 parameters of the word-matching scores
 that <code>rerank</code> prefilters its candidates with and that <code>retrieve</code> blends
-in when embeddings are lexical. Defaults 1.5 and 0.75, the usual values
-given by Robertson and Zaragoza (2009), "The Probabilistic Relevance
-Framework: BM25 and Beyond"; not tuned on this package's tasks.
+in when embeddings are lexical. Defaults 1.5 and 0.75, the values BM25
+is usually run with; not tuned on this package's tasks.
 <code>bm25_k1</code> [0, 10], <code>bm25_b</code> [0, 1].</p></dd>
 
 
@@ -427,9 +439,7 @@ one function. <code>"default"</code> keeps each reader's 0.6.0 ranking: <code>re
 blends cosine with BM25 by <code>lexical_blend</code> when the embeddings are
 lexical and uses cosine alone otherwise, and <code>iterative</code> uses cosine
 alone, so on embeddings that are not lexical the two rank alike.
-<code>"rrf"</code> is reciprocal rank fusion (Cormack, Clarke and Buettcher 2009,
-"Reciprocal Rank Fusion outperforms Condorcet and individual Rank
-Learning Methods"): each chunk scores the sum of <code>1 / (rrf_k + rank)</code>
+<code>"rrf"</code> is reciprocal rank fusion: each chunk scores the sum of <code>1 / (rrf_k + rank)</code>
 over the two rankings, whatever the embeddings, and both readers fuse
 alike. It costs no request. Under <code>"rrf"</code>, <code>min_score</code> applies to the
 fused score, which lies between 0 and <code>2 / (rrf_k + 1)</code>, about 0.033 at
@@ -443,7 +453,7 @@ so the plain top-k pick, is unchanged. Untested.</p></dd>
 
 <dt id="arg-rrf-k">rrf_k<a class="anchor" aria-label="anchor" href="#arg-rrf-k"></a></dt>
 <dd><p>Under <code>fusion = "rrf"</code>, the constant <code>k</code>. [1, 1e4], default
-60, the value Cormack, Clarke and Buettcher (2009) use (<code>cited</code>); not
+60, the value reciprocal rank fusion is usually run with (<code>cited</code>); not
 tuned here. A larger <code>k</code> flattens the difference between top ranks.</p></dd>
 
 
@@ -538,6 +548,29 @@ spec's <code>effort</code> is then an <code><a href="hr_effort_escalate.html">hr
 an <code>"effort.escalate"</code> step of the trace, whether it resolved the
 trigger an <code>"effort.resolve"</code> step, and <code><a href="hr_effort_log.html">hr_effort_log()</a></code> lists both.
 <code><a href="hr_effort_check.html">hr_effort_check()</a></code> compares it with fixed levels. Untested.</p></dd>
+
+
+<dt id="arg-findings">findings<a class="anchor" aria-label="anchor" href="#arg-findings"></a></dt>
+<dd><p>What <code>map_reduce</code>'s map step returns for each chunk.
+<code>"text"</code> (the default) is a free-text answer, as before. <code>"structured"</code>
+asks each chunk, through a JSON schema, for findings: a claim that
+answers the question and the words of the chunk that state it. Each
+quote is checked against the chunk when the reply comes back, and only
+findings whose quote is found go to the reduce step, marked with their
+chunk id and page, which the reduce prompt asks the answer to cite. The
+answer's evidence keeps the verified findings of the chunks it cites
+(all of them when it cites none), as <code>"extracted"</code> rows, so
+<code><a href="gr_verify_evidence.html">gr_verify_evidence()</a></code> checks them as quotations; <code>notes</code> gain
+<code>findings</code>, <code>findings_unverified</code> and <code>findings_cited</code>. Only
+<code>map_reduce</code> reads it, and it cannot yet be combined with
+<code>premise = TRUE</code>. Untested, so it stays off until measured on a
+reading set.</p></dd>
+
+
+<dt id="arg-max-tool-steps">max_tool_steps<a class="anchor" aria-label="anchor" href="#arg-max-tool-steps"></a></dt>
+<dd><p>For <code>agentic</code>: the most model requests its tool
+loop makes, searches, reads and the answer together. Counted with the
+run's own limits, which still apply.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -641,6 +674,7 @@ keeps the store and cache keys it had before they existed.</p><ul><li><p><code>o
 <li><p><code>fan_in</code> (default <code>5</code>, advanced): untested. Set when hierarchical was written; not tuned.</p></li>
 <li><p><code>max_levels</code> (default <code>5</code>, advanced): untested. Set when hierarchical was written; not tuned.</p></li>
 <li><p><code>max_rounds</code> (default <code>4</code>, advanced): untested. Set when iterative was written; not tuned.</p></li>
+<li><p><code>max_tool_steps</code> (default <code>8</code>, advanced): untested. Enough for a few searches and reads and the answer; not tuned. Searches can take much of a run's cost, so steps are capped.</p></li>
 <li><p><code>preview_tokens</code> (default <code>1200</code>, advanced): untested. Set when preview was written; not tuned.</p></li>
 <li><p><code>members</code> (default <code>NULL</code>, advanced): untested. NULL takes ensemble's own pair, retrieve and map_reduce; not compared with other pairs.</p></li>
 <li><p><code>cite</code> (default <code>FALSE</code>, basic): untested. Off, so the answer prompt is the one used before the setting existed.</p></li>
@@ -651,16 +685,17 @@ keeps the store and cache keys it had before they existed.</p><ul><li><p><code>o
 <li><p><code>accept_near_verbatim</code> (default <code>FALSE</code>, advanced): untested. Off, as the code behaved before the setting existed. Not measured as a stopping rule; on the labelled quotation set, 25 of 46 quotations with one content word swapped score near_verbatim (NEWS, 0.7.0).</p></li>
 <li><p><code>max_merge_levels</code> (default <code>6</code>, advanced): untested. The cap the merge code had as a constant; not tuned.</p></li>
 <li><p><code>restate_tokens</code> (default <code>1200</code>, advanced): untested. An arbitrary number, as its comment said when it was a constant; not measured.</p></li>
-<li><p><code>bm25_k1</code> (default <code>1.5</code>, advanced): cited. Robertson and Zaragoza (2009), "The Probabilistic Relevance Framework: BM25 and Beyond", give k1 between 1.2 and 2.0 as usual; not tuned here.</p></li>
-<li><p><code>bm25_b</code> (default <code>0.75</code>, advanced): cited. Robertson and Zaragoza (2009), "The Probabilistic Relevance Framework: BM25 and Beyond", give b = 0.75 as usual; not tuned here.</p></li>
+<li><p><code>bm25_k1</code> (default <code>1.5</code>, advanced): cited. The usual published range for BM25's k1 is 1.2 to 2.0; 1.5 is within it. Not tuned here.</p></li>
+<li><p><code>bm25_b</code> (default <code>0.75</code>, advanced): cited. 0.75 is the usual published value of BM25's b. Not tuned here.</p></li>
 <li><p><code>lexical_blend</code> (default <code>0.5</code>, advanced): untested. An even blend, set when the offline path was written.</p></li>
 <li><p><code>unskip_k</code> (default <code>0</code>, advanced): untested. Off (0), so the plan is followed as it was before the setting existed. Not measured.</p></li>
 <li><p><code>reread_on</code> (default <code>"never"</code>, advanced): untested. "never", so a run makes the requests it made before the setting existed. Not measured.</p></li>
 <li><p><code>low_score</code> (default <code>"not_found"</code>, advanced): untested. "not_found", the behaviour before the setting existed: no answer request. Not measured.</p></li>
 <li><p><code>fusion</code> (default <code>"default"</code>, advanced): untested. "default" keeps the 0.6.0 ranking of each reader. Reciprocal rank fusion is not compared with it here.</p></li>
-<li><p><code>rrf_k</code> (default <code>60</code>, advanced): cited. Cormack, Clarke and Buettcher (2009), "Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods", SIGIR, use k = 60; not tuned here.</p></li>
+<li><p><code>rrf_k</code> (default <code>60</code>, advanced): cited. 60 is the value published with reciprocal rank fusion. Not tuned here.</p></li>
 <li><p><code>answer_format</code> (default <code>"parsed"</code>, advanced): untested. "parsed", the requests sent before the setting existed. Published comparisons of forced schemas and free text disagree; owner decision DEC-05 keeps the question open until a live comparison.</p></li>
 <li><p><code>premise_verdict</code> (default <code>"sentence"</code>, advanced): untested. "sentence", the requests premise = TRUE sent before the setting existed. Not measured.</p></li>
+<li><p><code>findings</code> (default <code>"text"</code>, advanced): untested. "text", the requests sent before the setting existed. Not measured.</p></li>
 <li><p><code>context_policy</code> (default <code>NULL</code>, advanced): untested. NULL: each reader cuts as it did before the setting existed, keeping the start of what it cuts. No policy has been compared with it.</p></li>
 <li><p><code>refine_state</code> (default <code>"draft"</code>, advanced): untested. "draft", the state refine carried before the setting existed. Not compared with "ledger"; gr_condensation_check() builds the test.</p></li>
 <li><p><code>effort_mode</code> (default <code>"static"</code>, advanced): untested. "static": the effort <code>effort</code> names, as before the setting existed. Not compared with "escalate"; hr_effort_check() makes the comparison.</p></li>
@@ -684,8 +719,9 @@ an effort the client's <code>extra_body</code> sets. An <code><a href="hr_ellmer
 it per call, says so once (<code>gr_effort_unsupported</code>) and does not record it
 as sent. A value is passed
 through as given; one that is not <code>"none"</code>, <code>"minimal"</code>, <code>"low"</code>,
-<code>"medium"</code>, <code>"high"</code> or <code>"xhigh"</code> is warned about (<code>gr_effort_unknown</code>) and
-sent anyway, since providers add levels.</p>
+<code>"medium"</code>, <code>"high"</code>, <code>"xhigh"</code> or <code>"max"</code> is warned about
+(<code>gr_effort_unknown</code>) and sent anyway, since providers add levels. A model
+whose registry entry lists its levels refuses any other before sending.</p>
 <p>Each request's effort is in its trace step (<code>params$effort</code>, and an <code>effort</code>
 column of <code>as.data.frame(trace)</code>), and <code><a href="gr_audit_report.html">gr_audit_report()</a></code> shows it beside
 what each stage cost. It is part of the <code><a href="hr_cache.html">hr_cache()</a></code> key, and, when set, of
@@ -694,7 +730,7 @@ a different recipe, and of the key an <code><a href="hr_replay_client.html">hr_r
 runs at different efforts never share answers. Unset, none of those keys
 change.</p>
 <p>The labels are the <code>stage</code> column of <code>as.data.frame(trace)</code>:
-<code>segment.context</code>, <code>segment.proposition</code>; <code>stuff.answer</code>; <code>map.answer</code>,
+<code>segment.context</code>, <code>segment.proposition</code>; <code>stuff.answer</code>; <code>map.answer</code>, <code>map.findings</code>,
 <code>reduce</code>; <code>refine.draft</code>, <code>refine.revise</code>, <code>refine.answer</code>; <code>skim.extract</code>,
 <code>skim.consolidate</code>, <code>skim.answer</code>; <code>retrieve.answer</code>; <code>rerank.score</code>,
 <code>rerank.answer</code>; <code>hier.summarise.L1</code> (and <code>L2</code>, ...), <code>hier.answer</code>;
@@ -732,6 +768,7 @@ tokens whatever the effort, and the cost limits are checked at that cap.</p>
 <code><a href="gr_reader_signature.html">gr_reader_signature()</a></code>,
 <code><a href="gr_readers.html">gr_readers()</a></code>,
 <code><a href="gr_register_reader.html">gr_register_reader()</a></code>,
+<code><a href="gr_route_calibrate.html">gr_route_calibrate()</a></code>,
 <code><a href="gr_step.html">gr_step()</a></code>,
 <code><a href="is_not_found.html">is_not_found()</a></code>,
 <code><a href="new_answer.html">new_answer()</a></code></p></div>

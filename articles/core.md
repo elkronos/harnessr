@@ -1,9 +1,12 @@
 # The core: calls, clients and results
 
-harnessr has two layers. The core (the `hr_` functions) sends requests
-to a model and keeps the record of them. The document layer (the `gr_`
-functions) reads files, cuts them into chunks and asks questions of
-them, and every request it makes goes through the core. You can use the
+harnessr has a core and two layers on it. The core (the `hr_` functions)
+sends requests to a model and keeps the record of them. The document
+layer (the `gr_` functions) reads files, cuts them into chunks and asks
+questions of them. The coding-agent layer (the `ag_` functions) runs a
+model on a task in a copy of a repository
+([`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)).
+Every request either layer makes goes through the core. You can use the
 core on its own, with no document at all: to send a prompt, check the
 reply, count what it cost and reproduce it later.
 
@@ -50,7 +53,8 @@ The prompt can be one string, as here, which
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
 sends as a single user message. For more than one message, pass a list
 of `list(role =, content =)`. The roles are `"system"`, `"developer"`,
-`"user"` and `"assistant"`:
+`"user"` and `"assistant"`, and `"tool"` for the answer to a tool call
+([Tool calls](#tools) below):
 
 ``` r
 
@@ -73,27 +77,37 @@ does three things:
   refusals](#refusals) below). A request that would pass one is not
   sent.
 
+Two options can stop a request before these steps, with an error:
+`secret_guard` refuses one that carries a credential’s value, and
+`offline_only` refuses any request that would reach a model ([Guards on
+what leaves the session](#set-guards) below).
+
 The diagram follows one request from
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
 to its result, with the four places it can end early: no room for a
 reply, a refusal at either governor check and a cache hit. The cache,
 the recording and the trace each have a section further down.
 
-![hr_call() takes a request through seven steps. 1, count and cap: it
-counts the prompt and caps the reply; a prompt that leaves no room for a
-reply is a failed step of the trace and is not sent. 2, the governor
-checks allowed_models, max_output_tokens, max_calls and reserve_calls
-before the cache; a refused request is not sent and is not a step. 3,
-the cache of hr_cache_client() returns a hit with nothing paid; an
-hr_replay_client() answers from its recording instead. 4, on a cache
-miss the governor checks max_tokens_total, max_cost_usd, allow_unpriced
-and reserve_usd; a request with closing = TRUE may spend the reserves.
-5, the client sends it, and hr_client() retries a dropped connection and
-HTTP 408, 409, 425, 429, 500, 502, 503 and 504 up to max_retries = 4
-times; the cache keeps a usable reply. 6, trace_record() adds the step
-to the trace. 7, a 400 or 413 that says the prompt is too long signals
-hr_context_overflow, and an on_overflow function can retry it once with
-a smaller prompt. The call returns a
+![hr_call() takes a request through eight steps. 1, checks before
+anything is counted: tools to a client that cannot send them
+(hr_tools_unsupported) and, under secret_guard, a credential's value in
+the request (hr_secret_outbound) are errors, and nothing is sent. 2,
+count and cap: it counts the prompt and caps the reply; a prompt that
+leaves no room for a reply is a failed step of the trace and is not
+sent. 3, the governor checks max_wall_clock_s, allowed_models,
+max_output_tokens, max_calls and reserve_calls before the cache; a
+refused request is not sent and is not a step. 4, the cache of
+hr_cache_client() returns a hit with nothing paid; an hr_replay_client()
+answers from its recording instead. 5, on a cache miss, under
+offline_only, a client that is not a mock or replay is refused with
+hr_offline_only; then the governor checks max_tokens_total,
+max_cost_usd, allow_unpriced and reserve_usd; a request with closing =
+TRUE may spend the reserves. 6, the client sends it, and hr_client()
+retries a dropped connection and HTTP 408, 409, 425, 429, 500, 502, 503
+and 504 up to max_retries = 4 times; the cache keeps a usable reply. 7,
+trace_record() adds the step to the trace. 8, a 400 or 413 that says the
+prompt is too long signals hr_context_overflow, and an on_overflow
+function can retry it once with a smaller prompt. The call returns a
 gr_result.](../reference/figures/request.svg)
 
 Each call stands alone.
@@ -109,9 +123,13 @@ shows how.
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
 has a few more arguments, each covered further down: `trace` and `label`
 record the call, `schema` and `schema_name` ask for a structured reply,
-`temperature` sets the sampling temperature, `effort` the reasoning
-effort, and `draw_index` marks repeated draws of one request. Named
-arguments it does not know go into the request body of an
+`tools` offers the model tools to call, `temperature` sets the sampling
+temperature, `effort` the reasoning effort, and `draw_index` marks
+repeated draws of one request. `closing = TRUE` marks the last request
+of a run, which may spend the reserve a governor holds back (“A reserve
+for the closing request” in
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)).
+Named arguments it does not know go into the request body of an
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
 as extra fields; a mock or a backend handler never sees them.
 
@@ -177,7 +195,12 @@ str(unclass(res), give.attr = FALSE)
 | `attempts` | Requests sent for this reply, retries included. 0 for a reply from a cache or a recording, `NA` when the transport does not say. |
 
 A request the run’s limits stopped also has `refused = TRUE` and the
-condition in `refusal`.
+condition in `refusal`. A reply that asks for tools has `tool_calls`
+([Tool calls](#tools)). A provider that reports its prompt cache apart
+from the input, as Anthropic’s API does, adds `cache_write` to `usage`,
+the input tokens written to the cache, with
+`convention = "cache_apart"`; harnessr counts the cached tokens into
+`input` either way.
 
 ### Failed calls
 
@@ -335,7 +358,14 @@ hr_call(bk, "What was revenue in 2024?", max_output = 100)
 
 `params` carries `model`, `max_output`, `temperature`, `schema`,
 `schema_name` and `prompt_tokens`, and `effort` and `draw_index` when
-the call has them. The handler can use or ignore any of them.
+the call has them. The temperature is the one an
+[`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
+request would carry: the call’s, else `hr_options("temperature")`, and
+`NULL` for a model that takes none. The handler can use or ignore any of
+them. A backend client sends no tools, so
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+refuses a request with `tools` to it, with an error of class
+`hr_tools_unsupported`; a mock’s handler gets them in `params$tools`.
 
 A handler that returns a string gets its token counts estimated. One
 that knows the real counts can return a `gr_result`-shaped list instead,
@@ -367,10 +397,11 @@ only for a handler that answers the same way every time.
 ### An HTTP provider: `hr_client()`
 
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
-sends requests to an OpenAI-compatible endpoint, on the Responses API
-(`api = "responses"`, the default) or Chat Completions (`api = "chat"`).
-Building one sends nothing and needs no key yet, and printing one hides
-the key:
+sends requests over HTTP in one of three shapes: OpenAI’s Responses API
+(`api = "responses"`, the default), Chat Completions (`api = "chat"`),
+which most OpenAI-compatible endpoints take, or Anthropic’s Messages API
+(`api = "messages"`). Building one sends nothing and needs no key yet,
+and printing one hides the key:
 
 ``` r
 
@@ -401,6 +432,37 @@ gateway that needs its own headers, pass `headers =`;
 [`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md)
 covers gateways and keys.
 
+`api = "messages"` talks to Anthropic at `https://api.anthropic.com/v1`,
+sends the key in an `x-api-key` header and reads it from
+`ANTHROPIC_API_KEY` when you give none. It marks the end of the system
+prompt, the tools and the conversation for the provider’s prompt cache,
+so a request that repeats an earlier one’s beginning pays a reduced rate
+for that part. `prompt_cache` sets how long the provider keeps it:
+`"5m"` (the default), `"1h"` or `"none"`. That API version refuses a
+temperature, so the client sends none: the step’s `params` keeps a
+temperature the call asked for as `unsent_temperature`, and the cache
+key leaves it out, so a temperature sweep on this API is one cache
+entry, not one per temperature. Use it for Claude rather than
+Anthropic’s OpenAI-compatible endpoint, which caches nothing:
+
+``` r
+
+hr_client(model = "claude-example", api = "messages", api_key = "sk-ant-example")
+#> <gr_client> model=claude-example api=messages base_url=https://api.anthropic.com/v1
+#>   auth: x-api-key (hidden)
+#>   embeddings=text-embedding-3-small timeout=120s retries=4 cache=none
+```
+
+harnessr knows the limits of the current Claude models, the efforts each
+takes and how each turns thinking off, but ships no prices. Set the
+prices first, with `cached_input_usd` and `cache_write_usd` for the
+cache (“Adding a model or changing one” in
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)).
+The `prompt_cache` default is provisional: a measurement study now under
+way will inform it, and any change will be announced in NEWS. See “Where
+defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
+
 ### Any provider ellmer supports: `hr_ellmer_client()`
 
 [`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
@@ -415,9 +477,8 @@ library(ellmer)
 
 # Illustrative figures, in USD per million tokens: use your provider's current
 # prices.
-hr_register_model("claude-sonnet-4-5", context_window = 200000, max_output = 64000,
-                  input_usd = 3, output_usd = 15)
-claude <- hr_ellmer_client(chat_anthropic(model = "claude-sonnet-4-5"))
+hr_register_model("claude-opus-5-5", input_usd = 4, output_usd = 20)
+claude <- hr_ellmer_client(chat_anthropic(model = "claude-opus-5-5"))
 hr_call(claude, "What was revenue in 2024?")$text
 ```
 
@@ -429,7 +490,9 @@ asks for another warns once), and the output cap carries over only with
 ellmer 0.5.0 or later.
 [`?hr_ellmer_client`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
 lists what carries over. A `temperature` in a document read spec is
-ignored the same way, with a warning.
+ignored the same way, with a warning. A request with `tools` is refused
+with `hr_tools_unsupported`: an ellmer chat runs tools itself, out of
+reach of the run’s limits.
 
 The chat is priced as the model it was built with, so register that
 model’s prices (“A model with no price” in
@@ -471,9 +534,10 @@ hr_cache_stats(cache)[, c("entries", "hits", "misses", "writes")]
 The handler ran once. The second result says `cached = TRUE` and
 `attempts = 0`, and a trace counts it as a call that cost nothing. The
 key is the exact request: the messages, the model, the output cap, the
-temperature, the schema, the effort, any extra body fields and the draw
-index, with the client’s identity. Change any of them and the call
-misses.
+temperature (except on the Messages API, which sends none), the schema,
+the effort, any extra body fields, the tools offered (when there are
+any) and the draw index, with the client’s identity. Change any of them
+and the call misses.
 
 A failed reply is never stored, and neither is a reply cut off at its
 cap, so running again asks again.
@@ -534,9 +598,9 @@ the calls it answered, `repeats` the hits that reused the last reply,
 matched by an older key.
 
 A replay matches each call on its messages, its model, its effort, its
-temperature, its output cap and its schema. A call the recording does
-not hold stops with an error of class `gr_replay_miss`, since the run no
-longer matches the recording:
+temperature, its output cap, its schema and any tools it offers. A call
+the recording does not hold stops with an error of class
+`gr_replay_miss`, since the run no longer matches the recording:
 
 ``` r
 
@@ -574,13 +638,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261202164316.097_0256bd>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261215134658.099_f47667>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-12
-#>   time: 0.01 s (requests 34%, local 0%, overhead 66%)
+#>   time: 0.00 s (requests 41%, local 0%, overhead 59%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-12-02T16:43:16.098Z
+#>   started: 2026-12-15T13:46:58.100Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -630,7 +694,8 @@ str(step$params_sent)
 
 `params` is what the call asked for, and `params_sent` the request as it
 went out with every default filled in. `replay_key` is the key a replay
-looks the call up by.
+looks the call up by. A request that offered tools also records `tools`,
+their names, and `tool_calls`, the calls the model asked for.
 [`?hr_trace`](https://elkronos.github.io/harnessr/reference/hr_trace.md)
 describes every field.
 
@@ -661,7 +726,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1      0.01         0       0          0        0.3447         0.6553
+#> 1         0         0       0          0        0.4114         0.5886
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,
@@ -725,7 +790,7 @@ credentials.
 ### Limits and refusals
 
 Every request is checked against the run’s limits before it is sent. By
-default a run may spend \$5 and make 400 calls
+default a run may spend 5 US dollars and make 400 calls
 (`hr_options(max_cost_usd =, max_calls =)`), and a trace built with
 [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
 holds its own. A request that would pass a limit is not sent:
@@ -748,8 +813,34 @@ can catch with
 [`withCallingHandlers()`](https://rdrr.io/r/base/conditions.html). It is
 not a step of the trace; `small$refusals` lists it with the limit it
 would have passed.
+
+A loop of your own can also limit its steps and its time with
+`hr_governor(max_steps =, max_wall_clock_s =)`. Neither is read from
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md).
+[`hr_governor_tick()`](https://elkronos.github.io/harnessr/reference/hr_governor_tick.md)
+counts one step of the loop and refuses a step past either limit,
+recorded like any refusal:
+
+``` r
+
+looped <- hr_trace(governor = hr_governor(max_steps = 2))
+for (i in 1:3) {
+  withCallingHandlers(hr_governor_tick(looped),
+    hr_budget_refused = function(c) message("step ", i, " refused"))
+}
+#> step 3 refused
+looped$stop_reason
+#> [1] "steps"
+```
+
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
-covers every limit.
+covers every limit. A run configuration from
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+holds caps on steps, US dollars, minutes, calls and tokens, all on by
+default, and
+[`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md)
+builds the governor from them
+([`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)).
 
 ### Events of a run
 
@@ -793,6 +884,33 @@ reads “advisory, uncalibrated”, and a signal whose name contains
 function also takes a saved file, or anything else
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
 reads.
+
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
+records a typed event of an agent loop on a trace: a tool call and what
+it returned, a policy decision, a compaction, a cap reached, a guard
+that fired, a checkpoint, a setting a model changed or a profile chosen.
+Each type needs a few fields by name
+([`?hr_trace_event`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
+lists them), and each is a local step labelled `"event.<type>"`, so
+[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
+lists it with the rest:
+
+``` r
+
+events_tr <- hr_trace()
+hr_trace_event(events_tr, "tool", name = "lookup_revenue", call_id = "call_1",
+               status = "ok", observation = "45.2")
+hr_trace_events(events_tr)[, c("step", "kind", "label", "note")]
+#>   step  kind      label                      note
+#> 1    1 local event.tool lookup_revenue call_1: ok
+```
+
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+gives each type of event a section of its own, and
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+reads back the events that are choices. The coding agent records every
+tool call, policy decision and checkpoint this way
+([`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)).
 
 ## Structured replies
 
@@ -969,6 +1087,116 @@ The other fields describe the parameter and do not check it:
 A later interface or command line can build its controls from these
 fields.
 
+Two more fields say who may change a setting and which way is safer.
+`who` is `"user"` (the default), `"llm_within_bounds"`, `"both"` or
+`"locked"`. `tighten_only` is `"lower"` or `"higher"`, the direction
+that makes a number or a switch safer. `hr_validate(loosen = FALSE)`
+then refuses a value on the loose side of the default, with an error of
+class `hr_loosened`, which is how an automated run keeps a safety
+setting from being loosened:
+
+``` r
+
+loop_settings <- hr_schema(
+  hr_param("max_steps", "integer", default = 20L, min = 1, max = 200,
+           tighten_only = "lower", help = "Most steps a loop may take."))
+str(hr_validate(loop_settings, list(max_steps = 10), loosen = FALSE))
+#> List of 1
+#>  $ max_steps: int 10
+tryCatch(hr_validate(loop_settings, list(max_steps = 50), loosen = FALSE),
+         hr_loosened = function(e) conditionMessage(e))
+#> [1] "`max_steps` may only be made lower than its default (20) here."
+```
+
+## Tool calls
+
+`tools` offers the model functions it may ask to call.
+[`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md)
+describes one: its name, what it does, and its arguments as a JSON
+Schema written as an R list. harnessr never runs a call the model asks
+for:
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+returns the calls in the result’s `tool_calls`, each with `id`, `name`
+and `arguments`, the JSON text the model wrote. A reply that asks for
+tools counts as usable with no text, with
+`finish_reason = "tool_calls"`. A mock’s handler can ask for one by
+returning a `gr_result` with `tool_calls`:
+
+``` r
+
+lookup <- hr_tool("lookup_revenue", "Look up a year's revenue, in million US dollars.",
+  parameters = list(type = "object",
+                    properties = list(year = list(type = "integer")),
+                    required = list("year")))
+
+tool_mock <- hr_mock_client(function(messages, params) {
+  last <- messages[[length(messages)]]
+  if (identical(last$role, "tool")) {
+    return(paste("Revenue was", last$content, "million dollars."))
+  }
+  structure(list(ok = TRUE, text = "", finish_reason = "tool_calls",
+                 tool_calls = list(list(id = "call_1", name = "lookup_revenue",
+                                        arguments = '{"year": 2024}'))),
+            class = "gr_result")
+})
+asked <- hr_call(tool_mock, "What was revenue in 2024?", tools = lookup)
+str(asked$tool_calls)
+#> List of 1
+#>  $ :List of 3
+#>   ..$ id       : chr "call_1"
+#>   ..$ name     : chr "lookup_revenue"
+#>   ..$ arguments: chr "{\"year\": 2024}"
+```
+
+To answer, run the call yourself and send the conversation back: the
+assistant message carrying `tool_calls`, then one message per call with
+role `"tool"`, its `tool_call_id` and the result as `content`:
+
+``` r
+
+answer <- list(
+  list(role = "user", content = "What was revenue in 2024?"),
+  list(role = "assistant", content = "", tool_calls = asked$tool_calls),
+  list(role = "tool", tool_call_id = "call_1", content = "45.2"))
+hr_call(tool_mock, answer, tools = lookup)$text
+#> [1] "Revenue was 45.2 million dollars."
+```
+
+[`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
+maps tools to the shape each API takes. A mock, a script client, a cache
+and a replay carry them; a backend or ellmer client refuses a request
+with tools, with an error of class `hr_tools_unsupported`, rather than
+send it without them.
+
+[`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md)
+runs that exchange for you, with read-only tools only.
+[`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md)
+pairs a tool with the R function that answers it, and the loop asks,
+runs each call and asks again until the model answers or a cap stops it
+(8 requests, 0.5 US dollars and 200,000 tokens by default). Each call is
+a `"tool"` event on the trace:
+
+``` r
+
+revenue_tool <- hr_tool_fn(lookup, function(args) {
+  if (args$year == 2024) "45.2" else "not found"
+})
+loop <- hr_tool_loop(tool_mock,
+                     list(list(role = "user", content = "What was revenue in 2024?")),
+                     revenue_tool)
+loop
+#> <hr_tool_loop> answered after 2 step(s), 1 tool call(s)
+#> Revenue was 45.2 million dollars.
+loop$calls
+#>   step           name      arguments   ok chars
+#> 1    1 lookup_revenue {"year": 2024} TRUE     4
+```
+
+The `"agentic"` reader of the document layer reads a document this way
+([`?gr_read_spec`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)),
+and the coding agent runs its own loop with a sandbox and a policy
+([`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)).
+
 ## Checking a reply
 
 The checks in R come first: `ok`, then `finish_reason`, then whether the
@@ -1105,11 +1333,9 @@ and put back after it. Each entry is a regular expression matched
 against the whole name, with regard to case except on Windows, so
 `"PATH"` keeps `PATH` alone and `"LC_.*"` keeps every `LC_` variable.
 Start with `PATH`, `R_HOME`, `R_LIBS.*`, `LANG`, `LC_.*`, `TMPDIR`,
-`TEMP`, `TMP` and `SystemRoot`. R finds a user library through `HOME` or
-`R_LIBS_USER`, so keep one of them when the program loads packages from
-there. With `command_temp_home = TRUE` the program also gets `HOME` (and
-`USERPROFILE` on Windows) set to the empty folder, whether or not the
-list keeps them:
+`TEMP`, `TMP` and `SystemRoot`. With `command_temp_home = TRUE` the
+program also gets `HOME` (and `USERPROFILE` on Windows) set to the empty
+folder, whether or not the list keeps them:
 
 ``` r
 
@@ -1129,6 +1355,15 @@ libraries need, so a program that calls Google needs it in the list. A
 provider variable such as `OPENAI_API_KEY`, or one holding your
 `api_headers` value or `harnessr.api_key` key, needs its exact name in
 the list: `".*"` does not show it.
+
+A child R reads `~/.Renviron` and `~/.Rprofile` when it starts, and
+either could set a hidden variable again. A step that hides any
+variable, under either rule, gives the program `R_ENVIRON_USER` and
+`R_PROFILE_USER` pointing at an empty file, and `R_LIBS` set to your
+session’s library paths, so it still finds the packages a `~/.Renviron`
+pointed it at. With `parse = "testthat"` the step also unsets `AGENT`,
+`CLAUDECODE`, `GEMINI_CLI` and `CURSOR_AGENT`, under which testthat
+prints failures without the names of their tests.
 
 Output can still echo a key that a program read from a file, and an HTTP
 error body can echo the key that was sent.
@@ -1233,10 +1468,13 @@ tryCatch(hr_call(cl, "What was revenue?", draw_index = -1),
 ```
 
 A failed request raises no error: it comes back as a result with
-`ok = FALSE`. The classes below are the ones raised by the functions
-this guide covers: a call, its clients, a trace, a schema and a check.
-Benchmarks, chains and skills raise classes of their own, such as
-`hr_bad_arm` and `hr_unknown_setting`; their help pages
+`ok = FALSE`. A request refused before it is built for what it carries
+does raise one: tools sent to a client that cannot send them, a
+credential under `secret_guard`, and a request that would reach a model
+under `offline_only`. The classes below are the ones raised by the
+functions this guide covers: a call, its clients, a trace, a schema and
+a check. Benchmarks, chains and skills raise classes of their own, such
+as `hr_bad_arm` and `hr_unknown_setting`; their help pages
 ([`?hr_arm`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
 [`?hr_chain`](https://elkronos.github.io/harnessr/reference/hr_chain.md))
 and
@@ -1249,7 +1487,16 @@ Errors:
   character. A key with a control character also has the class
   `gr_bad_key`.
 - `gr_bad_setting`, `gr_bad_option` and `hr_unknown_param`: an argument,
-  an option or a schema value that is not allowed.
+  an option or a schema value that is not allowed. `hr_loosened`, also a
+  `gr_bad_setting`, is a tighten-only value on the loose side of its
+  default under `hr_validate(loosen = FALSE)`.
+- `hr_tools_unsupported`: a request with tools or tool messages to a
+  client that cannot send them.
+- `hr_secret_outbound`: under `secret_guard`, a request that carries the
+  value of a credential variable. The message names the variable, never
+  the value.
+- `hr_offline_only`: under `offline_only`, a request that would reach a
+  model.
 - `hr_bad_step`: a step from
   [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)
   built with a bad argument, or called with an input it cannot take.
@@ -1324,7 +1571,7 @@ lists the document layer’s classes.
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
 finds its key in this order: the `api_key` argument, the
 `harnessr.api_key` option, then the `OPENAI_API_KEY` environment
-variable.
+variable, or `ANTHROPIC_API_KEY` for `api = "messages"`.
 [`hr_api_key()`](https://elkronos.github.io/harnessr/reference/hr_api_key.md)
 resolves a key the same way and stops with a `gr_auth_error` that says
 how to set one when it finds none. Given a key, it returns it with
@@ -1369,16 +1616,23 @@ Each option a call reads has four parts below: what it controls, the
 signs that point to changing it, where its default came from, and how to
 test a change.
 
+The defaults of the tuning settings here (`max_retries`,
+`retry_pause_base`, `request_timeout` and `temperature`) are
+provisional: a measurement study now under way will inform them, and any
+change will be announced in NEWS. See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
+The guards and the limits are choices, not tuned values.
+
 ### Model and endpoint: `model`, `api`, `api_base`, `api_headers` and `embedding_model`
 
 **What they control.** They are the defaults
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
 takes when you build a client without naming them: `model` the chat
 model, `embedding_model` the embedding model, `api` the request shape
-(`"responses"` or `"chat"`), `api_base` the address requests go to, and
-`api_headers` extra HTTP headers. A call that names a `model` overrides
-the client’s. The model registry gives each model the limits a call is
-held to:
+(`"responses"`, `"chat"` or `"messages"`), `api_base` the address
+requests go to, and `api_headers` extra HTTP headers. A call that names
+a `model` overrides the client’s. The model registry gives each model
+the limits a call is held to:
 
 ``` r
 
@@ -1494,7 +1748,11 @@ n-th failed attempt. With the default of 2 seconds that is 1 to 2
 seconds, then 2 to 4, then 4 to 8, at most 60 seconds, or what the
 provider’s `Retry-After` header says, also at most 60 seconds. A 429
 that says the account is out of quota is not retried. `request_timeout`
-(120 seconds) is how long one request may take. These apply to
+(120 seconds) is how long one request may take. A reply arrives all at
+once, so a request that asks for many output tokens gets longer: at
+least 60 seconds plus one second per 30 tokens it asks for, up to an
+hour. With a cap of 32,768 tokens that is about 1,150 seconds. These
+apply to
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
 alone: a backend handler does its own retrying, and the mock does none.
 
@@ -1535,8 +1793,10 @@ call does not give one. `NULL`, the default, sends none, and the model
 uses its own default.
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
 sends no temperature to a model the registry lists as a reasoning model
-or as not taking one. A mock or backend handler is given only the
-temperature the call names, in `params$temperature`, not this default.
+or as not taking one, or to any model on the Messages API. A mock or
+backend handler is given in `params$temperature` the temperature such a
+request would carry: the call’s, else this default, and `NULL` for a
+model that takes none.
 
 **Signs it needs changing.** Replies to one prompt that differ from run
 to run when you need them to agree. Set a low temperature, or cache the
@@ -1571,6 +1831,54 @@ vapply(1:3, function(i) hr_call(sampler, "Pick a number.", temperature = 0.7,
 
 The second line came from the cache. A real model’s draws differ more at
 a higher temperature.
+
+### Guards on what leaves the session: `secret_guard` and `offline_only`
+
+**What they control.** `secret_guard = TRUE` makes
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+refuse a request whose messages or tools carry the value of a credential
+variable, one a command step would hide (8 characters or more), with an
+error of class `hr_secret_outbound` that names the variable and never
+the value. `offline_only = TRUE` refuses any request that would reach a
+model, over HTTP, through ellmer or to a backend function, with an error
+of class `hr_offline_only`; mock, script and replay clients still
+answer. The refusal comes before the spending checks, so a request to a
+model with no price is refused without a warning about its price. Both
+are `FALSE` by default, and nothing is sent or spent when either
+refuses.
+
+**Signs they need changing.** Prompts built from files, tool output or
+command output, any of which can hold a key: turn on `secret_guard`. A
+test or a demonstration that must never spend money, even when code
+inside it builds a real client: turn on `offline_only`. A coding-agent
+run with an offline client turns it on itself.
+
+**Where the defaults came from.** Both are switches: off leaves requests
+exactly as they were before the options existed. A run configuration
+from
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+has its own guard, `safety.secret_guard`, on by default, and
+[`hr_config_options()`](https://elkronos.github.io/harnessr/reference/hr_config_options.md)
+returns the options it sets, `secret_guard` and `mask_secrets` among
+them
+([`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md),
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)).
+Like masking, the guard matches exact text, so a key sent encoded or
+split passes it.
+
+**How to test them.** Put a stand-in credential in the environment and
+send it through a mock:
+
+``` r
+
+Sys.setenv(DEMO_SERVICE_TOKEN = "tok-123456789")
+prev <- hr_options(secret_guard = TRUE)
+tryCatch(hr_call(cl, "The token is tok-123456789."),
+         hr_secret_outbound = function(e) conditionMessage(e))
+#> [1] "The request carries the value of DEMO_SERVICE_TOKEN, so it was not sent. Remove the secret from the prompt or tool output, or turn off hr_options(secret_guard)."
+hr_options(prev)
+Sys.unsetenv("DEMO_SERVICE_TOKEN")
+```
 
 ### The run’s actor: `actor`
 
@@ -1639,5 +1947,10 @@ starts there.
   a model judge, its rubric, and the people who check it.
 - [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md):
   registering your own modules and checking them against the contract.
+- [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md):
+  the coding agent, which runs its loop on these calls.
+- [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md):
+  one validated object for every setting of a run, with its caps on by
+  default.
 - [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md):
   every setting with its default.

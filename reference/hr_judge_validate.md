@@ -21,7 +21,8 @@ hr_judge_validate(
   task = NULL,
   inclusion_prob = NULL,
   ceiling = NULL,
-  registration = NULL
+  registration = NULL,
+  cluster = NULL
 )
 
 hr_judge_valid(validation, judge_config)
@@ -137,6 +138,20 @@ print(x, ...)
   admission can tell whether the registration came first. Without
   `registration` the record keeps no import time.
 
+- cluster:
+
+  Optional. The cluster of each row of `labels`, such as the document or
+  repository an item comes from, with no `NA`. Items from one cluster
+  are not independent, and intervals that treat them as independent are
+  too narrow. With `cluster` the record gains `clustered`: kappa,
+  sensitivity and specificity with percentile intervals from a bootstrap
+  that resamples whole clusters (`B` resamples, `seed`), and the number
+  of clusters. The other fields, and `hash`, which covers the fields
+  from `config_hash` to `validated_at`, are as without it.
+  [`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
+  writes `clustered` to the file, so a record made with `cluster` has a
+  different `record_sha256` from one made without it.
+
 - validation:
 
   An `hr_judge_validation`.
@@ -167,9 +182,10 @@ table, see "Label table"), `task` when given, `sensitivity_weighted` and
 data frames: `estimate`, `lower`, `upper` and `n`), with `ceiling`
 `ceiling_design`, `n_ceiling`, `ceiling_raters` and `human_kappa` or
 `human_alpha` (one-row data frames: `estimate`, `lower` and `upper`),
-`registration_sha256` with `registration`, and with it
-`labels_imported_utc` when `labels` carries an `imported_utc` attribute
-(as
+`clustered` with `cluster` (a data frame: `statistic`, `estimate`,
+`lower`, `upper` and `clusters`), `registration_sha256` with
+`registration`, and with it `labels_imported_utc` when `labels` carries
+an `imported_utc` attribute (as
 [`hr_scores_judge_labels()`](https://elkronos.github.io/harnessr/reference/hr_scores_judge_labels.md)
 gives it, from the scores), `origin` (`"session"`) and `hash`. `hash`
 covers the fields from `config_hash` to `validated_at`, as it did before
@@ -191,8 +207,7 @@ The record gives, over every item with a human label:
 
 - the swap-inconsistency rate: the share of judged items whose verdict
   changed with the presentation order, with a Wilson interval (`NA` for
-  a one-order judge). Swap inconsistency is the position-bias measure of
-  Zheng et al. (2023).
+  a one-order judge). Swap inconsistency measures position bias.
 
 At least 50 human-positive and 50 human-negative items are required, and
 a smaller sample is refused with an error of class
@@ -312,18 +327,6 @@ interval: about plus or minus 0.2 even at 50. With a rubric
 configuration the scores must carry the same `rubric_sha256`, or the
 call stops with `hr_scores_rubric_mismatch`.
 
-## References
-
-Cohen, J. (1960). A coefficient of agreement for nominal scales.
-*Educational and Psychological Measurement* 20(1), 37-46.
-
-Wilson, E. B. (1927). Probable inference, the law of succession, and
-statistical inference. *Journal of the American Statistical Association*
-22(158), 209-212.
-
-Zheng, L. et al. (2023). Judging LLM-as-a-judge with MT-Bench and
-Chatbot Arena. *Advances in Neural Information Processing Systems* 36.
-
 ## See also
 
 [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md),
@@ -365,7 +368,7 @@ judge[c(5, 70)] <- NA   # two items unresolved
 v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200)
 v
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 d00e2bda0869
+#>   origin: session, record_sha256 36c98dff7230
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]

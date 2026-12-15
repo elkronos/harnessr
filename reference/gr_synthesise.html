@@ -45,6 +45,12 @@ rows it rests on."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -464,8 +470,11 @@ the records it rests on: <code>section</code>, <code>sentence</code>, <code>stud
 studies it cites, comma-joined, or NA), <code>verified</code> (those of them
 that are verified records: studies with at least one value whose
 quote verified), <code>linked</code> (<code>TRUE</code> when it cites at least one verified
-record; <code>NA</code> when the table cannot say) and <code>flag</code>: <code>"cites no study"</code>, <code>"cites no verified record"</code>, or NA. A flag marks nothing
-partial; it says where to look. With a bare table, a study is a
+record; <code>NA</code> when the table cannot say) and <code>flag</code>: <code>"cites no study"</code>, <code>"cites no verified record"</code>, or NA. When the extraction
+carried its evidence, also <code>document_ids</code>, <code>chunk_ids</code> and <code>pages</code>:
+where the verified records it cites hold their verified values,
+chunks and pages written <code>study:chunk</code> and <code>study:page</code>. A flag
+marks nothing partial; it says where to look. With a bare table, a study is a
 verified record when <code>n_filled</code> is above <code>n_unverified</code>.</p></dd>
 
 <dt><code>uncited</code></dt>
@@ -672,8 +681,8 @@ check and render an edited <code>text_marked</code> again</p></div>
 <span class="r-in"><span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".txt"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"We ran a randomised trial. We enrolled 120 people."</span>, <span class="va">f</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="gr_extract.html">gr_extract</a></span><span class="op">(</span><span class="va">f</span>, <span class="va">fields</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1c07472c4f19.txt</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1c07472c4f19.txt' with the 'txt' extractor.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1ea23bd1da19.txt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1ea23bd1da19.txt' with the 'txt' extractor.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'structural' (cap 900 tokens, overlap 90).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).</span>

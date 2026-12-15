@@ -55,6 +55,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
@@ -136,8 +142,8 @@ stage’s spec takes, and both check them when they build the step:</p>
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_step.html">gr_step_retrieve</a></span><span class="op">(</span>top_k <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;gr_step&gt; retrieve (retrieve): top_k=4</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_step.html">gr_step</a></span><span class="op">(</span><span class="st">"read"</span>, reader <span class="op">=</span> <span class="st">"no_such_reader"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Error in registry_get("reader", spec$reader) : </span></span>
-<span><span class="co">#&gt;   Unknown reader 'no_such_reader'. Registered: ensemble, extract, hierarchical, iterative, map_reduce, preview, refine, rerank, retrieve, screen, skim, stuff.</span></span></code></pre></div>
+<span><span class="co">#&gt; Error in hr_step(name %||% kind, params = step_args(ctor, list(...)),  : </span></span>
+<span><span class="co">#&gt;   Unknown reader 'no_such_reader'. Registered: agentic, ensemble, extract, hierarchical, iterative, map_reduce, preview, refine, rerank, retrieve, screen, skim, stuff.</span></span></code></pre></div>
 <p><code><a href="../reference/hr_step.html">hr_step()</a></code> builds a step of your own. Inside a chain,
 <code>ctx</code> is the context that <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> gives
 an arm: its client, its trace, the <code>judge</code> and
@@ -173,7 +179,7 @@ argument is that step’s name in the chain.</p>
 <span><span class="va">checked</span></span>
 <span><span class="co">#&gt; &lt;hr_arm checked&gt; version 0.0.1</span></span>
 <span><span class="co">#&gt;   params: retrieve.top_k = 4, read.reader = stuff </span></span>
-<span><span class="co">#&gt;   hash: fb6871699ea5</span></span></code></pre></div>
+<span><span class="co">#&gt;   hash: c2034769726b</span></span></code></pre></div>
 <p>The arm records each step’s settings as <code>"step.setting"</code>,
 so a benchmark of <code>checked</code> has a
 <code>param.retrieve.top_k</code> column. To derive one chain from
@@ -224,7 +230,7 @@ follow.</p>
 <span><span class="co">#&gt; [1] "Chain 'gap': step 'read' takes chunks, but no step before it returns them, so it will cut the document into chunks at the default settings. Add a segment step before it to choose them."</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_chain.html">hr_chain</a></span><span class="op">(</span>segment <span class="op">=</span> <span class="fu"><a href="../reference/gr_step.html">gr_step</a></span><span class="op">(</span><span class="st">"segment"</span><span class="op">)</span>, read <span class="op">=</span> <span class="fu"><a href="../reference/gr_step.html">gr_step</a></span><span class="op">(</span><span class="st">"read"</span>, reader <span class="op">=</span> <span class="st">"stuff"</span><span class="op">)</span>,</span>
 <span>             retrieve <span class="op">=</span> <span class="fu"><a href="../reference/gr_step.html">gr_step_retrieve</a></span><span class="op">(</span><span class="op">)</span>, name <span class="op">=</span> <span class="st">"late"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Error in chain_check_order(steps, what) : </span></span>
+<span><span class="co">#&gt; Error in hr_chain(segment = gr_step("segment"), read = gr_step("read",  : </span></span>
 <span><span class="co">#&gt;   Chain 'late': step 'retrieve' takes "chunks", but it comes after step 'read', which returns the answer. After an answer only steps that take "answer" or "state" can follow.</span></span></code></pre></div>
 <p>Step names cannot repeat, and they cannot contain a dot, because
 settings are named <code>"step.setting"</code>.</p>
@@ -252,11 +258,18 @@ setting left out:</p>
 <p><code><a href="../reference/hr_register.html">hr_register()</a></code> files a module in the registry under a
 kind. The kinds are <code>"extractor"</code>, <code>"cleaner"</code>,
 <code>"segmenter"</code>, <code>"reader"</code>,
-<code>"embedder"</code>, <code>"protocol"</code> and
-<code>"step"</code>. The first six belong to the document layer, and
-<code><a href="../articles/extending.html">vignette("extending")</a></code> registers them. For any other kind,
-<code><a href="../reference/hr_register.html">hr_register()</a></code> raises an error of class
-<code>hr_unknown_kind</code>.</p>
+<code>"embedder"</code>, <code>"protocol"</code>, <code>"step"</code>,
+<code>"verifier"</code>, <code>"context_strategy"</code>,
+<code>"tool"</code>, <code>"sandbox"</code> and <code>"loop"</code>. The
+first six belong to the document layer, and
+<code><a href="../articles/extending.html">vignette("extending")</a></code> registers them. The core owns
+<code>"step"</code>, <code>"verifier"</code> and
+<code>"context_strategy"</code>, and the coding-agent layer the last
+three (<code><a href="../articles/agent.html">vignette("agent")</a></code>). Any layer may still add a
+read-only tool with <code>hr_register("tool", ...)</code>; a
+coding-agent run offers it only when its <code>tools.extra</code>
+setting names it. For any other kind, <code><a href="../reference/hr_register.html">hr_register()</a></code> raises
+an error of class <code>hr_unknown_kind</code>.</p>
 <p>A step from <code><a href="../reference/hr_step.html">hr_step()</a></code> registers under the kind
 <code>"step"</code>. Its version is the step’s own unless you give
 <code><a href="../reference/hr_register.html">hr_register()</a></code> another:</p>
@@ -266,7 +279,7 @@ kind. The kinds are <code>"extractor"</code>, <code>"cleaner"</code>,
 <span>                                          version <span class="op">=</span> <span class="st">"0.2.0"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_modules.html">hr_modules</a></span><span class="op">(</span><span class="st">"step"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"input"</span>, <span class="st">"output"</span>, <span class="st">"version"</span>, <span class="st">"contract"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;    name  input output version contract</span></span>
-<span><span class="co">#&gt; 1 shout answer  state   0.2.0      0.2</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 shout answer  state   0.2.0      0.3</span></span></code></pre></div>
 <p><code><a href="../reference/hr_modules.html">hr_modules()</a></code> with no kind lists the modules of every
 kind in one table, with the call stems each declares as a list column.
 Give it a kind, as above, to add that kind’s own columns:</p>
@@ -274,8 +287,12 @@ Give it a kind, as above, to add that kind’s own columns:</p>
 <code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_modules.html">hr_modules</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">m</span><span class="op">$</span><span class="va">kind</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   cleaner  embedder extractor  protocol    reader segmenter      step </span></span>
-<span><span class="co">#&gt;        14         2         6         4        12         9         1</span></span></code></pre></div>
+<span><span class="co">#&gt;          cleaner context_strategy         embedder        extractor </span></span>
+<span><span class="co">#&gt;               14                5                2                6 </span></span>
+<span><span class="co">#&gt;             loop         protocol           reader          sandbox </span></span>
+<span><span class="co">#&gt;                1                4               13                2 </span></span>
+<span><span class="co">#&gt;        segmenter             step             tool         verifier </span></span>
+<span><span class="co">#&gt;                9                1               11                3</span></span></code></pre></div>
 <div class="section level3">
 <h3 id="checking-a-module">Checking a module<a class="anchor" aria-label="anchor" href="#checking-a-module"></a>
 </h3>
@@ -299,7 +316,7 @@ the <code>runs</code> rule reports any error the closure raises.</p>
 <span>  rules <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>numeric <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">is.numeric</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span>,</span>
 <span>               above_three <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ok <span class="op">=</span> <span class="va">v</span> <span class="op">&gt;</span> <span class="fl">3</span>, detail <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"got %s"</span>, <span class="va">v</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  kind <span class="op">=</span> <span class="st">"function"</span>, name <span class="op">=</span> <span class="st">"double_it"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_conformance&gt; function 'double_it', contract 0.2</span></span>
+<span><span class="co">#&gt; &lt;hr_conformance&gt; function 'double_it', contract 0.3</span></span>
 <span><span class="co">#&gt;   passes all 4 rules</span></span>
 <span><span class="co">#&gt;   ok    is_function</span></span>
 <span><span class="co">#&gt;   ok    runs</span></span>
@@ -329,7 +346,7 @@ and the default, range and evidence the schema declares:</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_settings.html">hr_settings</a></span><span class="op">(</span><span class="va">checked</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">s</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 71</span></span>
+<span><span class="co">#&gt; [1] 73</span></span>
 <span><span class="va">s</span><span class="op">[</span><span class="va">s</span><span class="op">$</span><span class="va">set</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"param"</span>, <span class="st">"value"</span>, <span class="st">"default"</span>, <span class="st">"range"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;        step  param value    default      range</span></span>
 <span><span class="co">#&gt; 21 retrieve  top_k     4          6 [1, 10000]</span></span>
@@ -657,7 +674,15 @@ reporter that prints that line, such as the default,
 such line, as under <code>"summary"</code>, reads as
 <code>"error"</code>. Pass <code>stop_on_failure = TRUE</code> to
 <code><a href="https://testthat.r-lib.org/reference/test_file.html" class="external-link">testthat::test_file()</a></code> as well if you want the exit code to
-agree with the result.</p>
+agree with the result. The result also lists each failed test in
+<code>failures</code>, and <code>expect_pass</code> makes
+<code>"passed"</code> need an exact count of passing expectations (“The
+exact count a run must pass” in <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>).</p>
+<p>A command step hides credential variables, such as
+<code>OPENAI_API_KEY</code>, from the program it runs, and puts them
+back after it. A draft that reads one finds it empty. “Credentials and
+the program” in <code><a href="../articles/core.html">vignette("core")</a></code> lists what is hidden and
+how to keep a variable the program needs.</p>
 <p>A stand-in model’s handler must be stateless: its reply should depend
 only on the messages and settings it gets, as <code>coder</code>’s does.
 A handler that counts its calls, or remembers the last request, answers
@@ -737,7 +762,7 @@ prints a fake summary line and quits leaves no file:</p>
 <span><span class="co">#&gt; "passed"  "error"</span></span>
 <span><span class="fu">both</span><span class="op">(</span><span class="st">"clamp &lt;- function(x, lo, hi) max(lo, min(x, hi))"</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     step     file </span></span>
-<span><span class="co">#&gt;  "error" "passed"</span></span></code></pre></div>
+<span><span class="co">#&gt; "passed" "passed"</span></span></code></pre></div>
 <p>A scorer from <code><a href="../reference/hr_scorer.html">hr_scorer()</a></code> can call
 <code>from_file()</code> on each run’s output. The draft runs with your
 permissions and can read the command that names the file, so a draft
@@ -844,6 +869,10 @@ held check last.</p>
 <li>
 <code><a href="../articles/compare.html">vignette("compare")</a></code>: comparing arms, sweeping a setting
 over its values, and reading the report.</li>
+<li>
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code>: running arms over tasks and
+seeds with <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code>, which resumes an experiment
+stopped part way.</li>
 <li>
 <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>: references, scorers and
 signals.</li>

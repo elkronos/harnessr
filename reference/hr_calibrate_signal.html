@@ -49,6 +49,12 @@ letting a signal gate an action. A new record is always advisory."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -226,7 +232,7 @@ message, and a set with no calibration row stops with
 the rest to the calibration half (a cluster's odd item goes to either side
 at random). The map is fitted on the fit half. Every metric, and the
 threshold search in <code><a href="hr_gate_threshold.html">hr_gate_threshold()</a></code>, uses the calibration half, so
-the map is never judged on the items it was fitted to.</p><ul><li><p><strong>Platt scaling</strong> (Platt 1999) fits <code>p = plogis(a + b * score)</code> by
+the map is never judged on the items it was fitted to.</p><ul><li><p><strong>Platt scaling</strong> fits <code>p = plogis(a + b * score)</code> by
 logistic regression on the targets <code>(N+ + 1) / (N+ + 2)</code> for a right
 item and <code>1 / (N- + 2)</code> for a wrong one, which keeps the fit finite when
 the halves separate. It is the default and the only fitted map allowed
@@ -245,7 +251,7 @@ probability and <code>y</code> 1 for a right item. The Brier score, its decompos
 AUROC2 and AURC judge the signal's own score, so they describe the signal
 and not the map. A Platt slope is free to be negative, and a map fitted to
 a signal that points the wrong way would otherwise rank well and hide it.</p><ul><li><p><strong>Brier score</strong> <code>mean((p - y)^2)</code>, with its decomposition over bins of
-<code>p</code> (Murphy 1973; the two within-bin terms of Stephenson et al. 2008):
+<code>p</code> (Murphy's decomposition plus two within-bin terms):
 <code>brier = reliability - resolution + uncertainty + within_var - 2 * within_cov</code>. <code>reliability</code> is the weighted mean of
 <code>(mean p - mean y)^2</code> per bin, <code>resolution</code> the weighted mean of
 <code>(mean y in bin - mean y)^2</code>, <code>uncertainty</code> is <code>mean(y) * (1 - mean(y))</code>,
@@ -257,15 +263,14 @@ this is Murphy's three-part decomposition exactly.</p></li>
 right item scores above a wrong one, ties counting half (the
 Mann-Whitney statistic), on the raw score. It measures ranking alone,
 and is below 0.5 for a signal that is higher when the item is wrong.</p></li>
-<li><p><strong>AURC</strong>, the area under the risk-coverage curve (Geifman and El-Yaniv
-2017): items are accepted from the most to the least confident, and the
+<li><p><strong>AURC</strong>, the area under the risk-coverage curve: items are accepted from the most to the least confident, and the
 error rate among the first <code>k</code> is averaged over <code>k = 1, ..., n</code>, in the
 order of the raw score. Tied
 scores enter together, each position taking the expected error rate
 under a random order within the tie. <code>selective_risk</code> gives the same
 error rate at 50, 80 and 90 percent coverage. Lower is better.</p></li>
-<li><p><strong>ECE</strong>, the debiased L2 calibration error over equal-mass bins (Kumar,
-Liang and Ma 2019): <code>sqrt(max(0, sum_k w_k * ((mean p - mean y)^2 - mean y * (1 - mean y) / (n_k - 1))))</code>. The plug-in error is biased upward
+<li><p><strong>ECE</strong>, the debiased L2 calibration error over equal-mass bins:
+<code>sqrt(max(0, sum_k w_k * ((mean p - mean y)^2 - mean y * (1 - mean y) / (n_k - 1))))</code>. The plug-in error is biased upward
 by the noise in each bin's mean, and the subtracted term removes that
 bias, so a perfectly calibrated signal scores near 0 rather than at the
 noise floor. <code>bins</code> is held between 5 and 10. A calibration half of
@@ -289,21 +294,6 @@ wrong items, when the fitted map does not increase with the signal (a
 Platt slope of 0 or less, or a flat isotonic fit), or when the ECE used
 fewer than 5 bins, as it does for a signal with fewer than 5 distinct
 values, such as a logical one; <code>reasons</code> says why.</p>
-    </div>
-    <div class="section level2">
-    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Geifman, Y. and El-Yaniv, R. (2017). Selective classification for deep
-neural networks. <em>Advances in Neural Information Processing Systems</em> 30.</p>
-<p>Kumar, A., Liang, P. and Ma, T. (2019). Verified uncertainty calibration.
-<em>Advances in Neural Information Processing Systems</em> 32.</p>
-<p>Murphy, A. H. (1973). A new vector partition of the probability score.
-<em>Journal of Applied Meteorology</em> 12(4), 595-600.</p>
-<p>Platt, J. (1999). Probabilistic outputs for support vector machines and
-comparisons to regularized likelihood methods. In <em>Advances in Large
-Margin Classifiers</em>, 61-74.</p>
-<p>Stephenson, D. B., Coelho, C. A. S. and Jolliffe, I. T. (2008). Two extra
-components in the Brier score decomposition. <em>Weather and Forecasting</em>
-23(4), 752-757.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

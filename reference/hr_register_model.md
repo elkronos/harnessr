@@ -21,7 +21,12 @@ hr_register_model(
   supports_temperature = TRUE,
   kind = c("chat", "embedding"),
   dimensions = NA_integer_,
-  cached_input_usd = NA_real_
+  cached_input_usd = NA_real_,
+  cache_write_usd = NA_real_,
+  effective_window = NA_integer_,
+  family = NA_character_,
+  effort_levels = NA_character_,
+  thinking_off = NA_character_
 )
 ```
 
@@ -52,7 +57,15 @@ hr_register_model(
 
 - reasoning:
 
-  Whether this is a reasoning model (affects prompt shape).
+  Whether this is a reasoning model. Only a reasoning model is sent a
+  reasoning effort (`effort` in
+  [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+  and
+  [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md),
+  `model.effort` in
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md));
+  for any other model the effort is left out of the request, since such
+  a model refuses it.
 
 - supports_temperature:
 
@@ -71,6 +84,50 @@ hr_register_model(
   Price per 1M input tokens the provider served from its prompt cache,
   where that is billed at its own rate. `NA` (the default) prices them
   as other input tokens, which never undercounts.
+
+- cache_write_usd:
+
+  Price per 1M input tokens the provider wrote to its prompt cache,
+  where writing is billed at its own rate (Anthropic bills a five-minute
+  write at 1.25 times the input price). `NA` (the default) prices them
+  as other input tokens.
+
+- effective_window:
+
+  The length in tokens up to which the model was measured to use its
+  context well, as
+  [`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md)
+  measures it; `NA` (the default) when not measured. At most
+  `context_window`.
+
+- family:
+
+  The model's family, a lower-case name such as `"openai"` or
+  `"anthropic"`: models from one developer share one. A judge from the
+  family of the model it grades is warned about (class
+  `hr_judge_same_family`), since such judges agree with each other more
+  than with people. `NA` (the default) when not known; a family is then
+  read from the id's prefix where one is known (`claude` is
+  `"anthropic"`, `gpt-`, `o1` and `text-embedding` are `"openai"`,
+  `gemini` is `"google"`).
+
+- effort_levels:
+
+  The reasoning efforts the model accepts, such as
+  `c("low", "medium", "high")`. A call asking this model for another
+  effort stops before it is sent, with class `gr_bad_setting`, rather
+  than being refused by the provider. `NA` (the default) when not known:
+  any effort is then sent as given.
+
+- thinking_off:
+
+  How the model turns thinking off, for `model.thinking = "off"` in
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  on the Messages API: `"disabled"` sends
+  `thinking = {type: "disabled"}`, `"between_tools"` sends that type,
+  and `"none"` means the model cannot turn thinking off, so a run asking
+  it to stops before its first request. `NA` (the default) when not
+  known, which sends `"disabled"`.
 
 ## Value
 
@@ -116,6 +173,7 @@ Other cost and token functions:
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md),
 [`hr_model_limits()`](https://elkronos.github.io/harnessr/reference/hr_model_limits.md),
 [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md),
+[`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md),
 [`hr_set_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_set_tokenizer.md),
 [`hr_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_tokenizer.md),
 [`hr_truncate()`](https://elkronos.github.io/harnessr/reference/hr_truncate.md),

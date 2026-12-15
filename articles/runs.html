@@ -55,6 +55,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
@@ -114,9 +120,9 @@ endpoint.</p>
 <p>A mock costs nothing, so the spending limits below would have nothing
 to count. The examples give it a price instead.
 <code><a href="../reference/hr_register_model.html">hr_register_model()</a></code> registers the model id
-<code>"priced-mock"</code> at $2 per million input tokens and $8 per
-million output tokens. Runs that name that model are priced at those
-rates, and most runs below do.</p>
+<code>"priced-mock"</code> at 2 US dollars per million input tokens and
+8 US dollars per million output tokens. Runs that name that model are
+priced at those rates, and most runs below do.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/elkronos/harnessr" class="external-link">harnessr</a></span><span class="op">)</span></span>
 <span></span>
@@ -207,13 +213,17 @@ three columns:</p>
 label, prompt, reply and the model requested, a step records:</p>
 <ul>
 <li>
-<code>params</code>, what the call asked for, and
+<code>params</code>, what the call asked for (with the temperature
+resolved as the request resolves it, and a temperature the Messages API
+was not sent kept as <code>unsent_temperature</code>), and
 <code>params_sent</code>, the request as it went out with every default
 resolved: the model, <code>api</code>, <code>base_url</code>, the output
 cap sent, the temperature (<code>NA</code> when none was sent), the
 effort, the schema name, and SHA-256 hashes of the JSON schema and of
 any extra body fields. A small cap sent to a reasoning model is raised
-to 2048, and <code>params_sent</code> shows the raised cap.</li>
+to the <code>reasoning_floor</code> option, 2048 tokens by default
+(<code><a href="../articles/effort.html">vignette("effort")</a></code>), and <code>params_sent</code> shows
+the raised cap.</li>
 <li>
 <code>served_model</code>, <code>response_id</code> and
 <code>fingerprint</code>, where the provider returns them.
@@ -239,7 +249,7 @@ are kept as <code>tokens$reasoning</code> and
 <span><span class="co">#&gt; List of 4</span></span>
 <span><span class="co">#&gt;  $ label      : chr "reduce"</span></span>
 <span><span class="co">#&gt;  $ attempts   : int 1</span></span>
-<span><span class="co">#&gt;  $ started_utc: chr "2026-12-02T16:46:36.301Z"</span></span>
+<span><span class="co">#&gt;  $ started_utc: chr "2026-12-15T13:50:24.331Z"</span></span>
 <span><span class="co">#&gt;  $ tokens     :List of 3</span></span>
 <span><span class="co">#&gt;   ..$ input     : int 296</span></span>
 <span><span class="co">#&gt;   ..$ output    : int 13</span></span>
@@ -319,10 +329,10 @@ values of <code>api_headers</code>, since they can hold credentials.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span>owner <span class="op">=</span> <span class="st">"finance team"</span>, run_by <span class="op">=</span> <span class="st">"ana"</span>, purpose <span class="op">=</span> <span class="st">"Q3 check"</span><span class="op">)</span></span>
 <span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261202164636.877_d82acf&gt;  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261215135024.769_0de29e&gt;  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   cost: no cost recorded</span></span>
 <span><span class="co">#&gt;   actor: owner = finance team, run_by = ana, purpose = Q3 check </span></span>
-<span><span class="co">#&gt;   started: 2026-12-02T16:46:36.877Z</span></span>
+<span><span class="co">#&gt;   started: 2026-12-15T13:50:24.770Z</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">tr</span><span class="op">$</span><span class="va">config</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "options"   "r_version"</span></span></code></pre></div>
 <p><code>as_json(ans)</code> writes the answer with every prompt and
@@ -356,6 +366,22 @@ price.</li>
 <code>hr_dim_mismatch</code> when two vectors of different lengths
 are compared, such as a lexical fallback vector against an API
 embedding.</li>
+<li>
+<code>hr_bad_reserve</code> for a reserve larger than its limit, and
+<code>hr_offline_only</code> for a request refused under
+<code>offline_only = TRUE</code> (both below).</li>
+<li>
+<code>hr_secret_outbound</code> when
+<code>hr_options(secret_guard = TRUE)</code> refuses a request that
+carries the value of a credential variable; nothing is sent
+(<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>).</li>
+<li>
+<code>gr_trace_readonly</code> for a request recorded on a trace
+read back from a file (<code><a href="../articles/sharing.html">vignette("sharing")</a></code>).</li>
+<li>
+<code>hr_context_overflow</code>, signalled when a provider refuses
+a prompt longer than its window (“A provider that refuses a long prompt”
+in <code><a href="../articles/context.html">vignette("context")</a></code>).</li>
 </ul>
 <p>Degradations are classed warnings:</p>
 <ul>
@@ -392,8 +418,8 @@ document.</p>
 <div class="section level2">
 <h2 id="limits">Limits<a class="anchor" aria-label="anchor" href="#limits"></a>
 </h2>
-<p>Two limits are on by default: a run may spend $5 and make 400
-calls.</p>
+<p>Two limits are on by default: a run may spend 5 US dollars and make
+400 calls.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"max_cost_usd"</span>, <span class="st">"max_calls"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt; max_cost_usd    max_calls </span></span>
@@ -428,9 +454,9 @@ count by <code>safety_margin</code>. A request that could take the run
 past a limit is not sent, so a run ends at or under its limit rather
 than one request over it.</p>
 <p>Under a limit of one cent, the five chunk requests below go out and
-the merge does not. The merge’s reply cap is 1500 tokens, which at $8
-per million could cost more than the run has left, so the answer comes
-back partial:</p>
+the merge does not. The merge’s reply cap is 1500 tokens, which at 8 US
+dollars per million could cost more than the run has left, so the answer
+comes back partial:</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span>governor <span class="op">=</span> <span class="fu"><a href="../reference/hr_governor.html">hr_governor</a></span><span class="op">(</span>max_cost_usd <span class="op">=</span> <span class="fl">0.01</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">capped</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read.html">gr_read</a></span><span class="op">(</span><span class="va">chunks</span>, <span class="st">"What was revenue?"</span>, <span class="va">cl</span>, <span class="va">spec</span>, trace <span class="op">=</span> <span class="va">tr</span><span class="op">)</span></span>
@@ -472,8 +498,9 @@ section partial and do not count the refused request as failed.</p>
 <p>The check sits on the call path itself, so it covers every request:
 readers, judges, the ensemble’s adjudication, conflict resolution in
 <code><a href="../reference/gr_extract.html">gr_extract()</a></code>, context and proposition segmentation, claims,
-outlines, screening, synthesis, embeddings, and any request a custom
-reader or a script makes with <code><a href="../reference/hr_call.html">hr_call()</a></code>.</p>
+outlines, screening, synthesis, embeddings, the tool loop below, and any
+request a custom reader or a script makes with
+<code><a href="../reference/hr_call.html">hr_call()</a></code>.</p>
 </div>
 <div class="section level3">
 <h3 id="a-governor-for-one-run">A governor for one run<a class="anchor" aria-label="anchor" href="#a-governor-for-one-run"></a>
@@ -527,7 +554,21 @@ spending limit</td>
 </tr>
 </tbody>
 </table>
-<p>Each limit is also an option of the same name:
+<p>Two more limits are for agent loops, and are not options:
+<code>max_steps</code>, the loop steps a run may take, which
+<code><a href="../reference/hr_governor_tick.html">hr_governor_tick()</a></code> counts before each step, and
+<code>max_wall_clock_s</code>, the seconds a run may last from the start
+of its trace. Past the time limit no request is sent and no step starts.
+Both are off unless set.</p>
+<p>A coding-agent run takes its limits from a run configuration instead.
+<code><a href="../reference/hr_config.html">hr_config()</a></code> caps each run at 100 steps, 3 US dollars, 30
+minutes, 120 calls and 2 million tokens, all on by default, and
+<code><a href="../reference/hr_config_governor.html">hr_config_governor()</a></code> turns those caps into a governor with
+all five set. A person may switch a cap off with an explicit
+<code>caps</code> argument, and the run then says so in its record and
+its report. <code><a href="../articles/configuration.html">vignette("configuration")</a></code> covers the caps and
+who may change them.</p>
+<p>Each of the six in the table is also an option of the same name:
 <code>hr_options(max_tokens_total = 50000)</code> sets it for every run,
 and each trace’s config snapshot lists all six. <code>NULL</code> or
 <code>Inf</code> removes a limit. A limit that cannot be compared is
@@ -555,7 +596,7 @@ comparison to <code>max_cost_usd</code> and
 <div class="section level3">
 <h3 id="a-reserve-for-the-closing-request">A reserve for the closing request<a class="anchor" aria-label="anchor" href="#a-reserve-for-the-closing-request"></a>
 </h3>
-<p>A reader that works in rounds answers in one last request. When the
+<p>A reader that works in rounds answers in one last request. If the
 rounds use up the limit, that request is refused, and the rounds already
 paid for end with no answer. <code>reserve_calls</code> and
 <code>reserve_usd</code> hold part of <code>max_calls</code> and
@@ -615,13 +656,70 @@ later one refused by its share, warns with class
 stopped.</li>
 </ul>
 </div>
+<div class="section level3">
+<h3 id="limits-in-a-tool-loop">Limits in a tool loop<a class="anchor" aria-label="anchor" href="#limits-in-a-tool-loop"></a>
+</h3>
+<p><code><a href="../reference/hr_tool_loop.html">hr_tool_loop()</a></code> lets a model call read-only tools until
+it answers. It has three caps of its own, counted from the start of the
+loop: <code>max_steps</code> model requests (8 by default),
+<code>max_usd</code> (0.5 US dollars) and <code>max_tokens</code>
+(200,000). The dollar and token caps join the trace’s governor while the
+loop runs, so a request that would pass either is refused before it is
+sent, like any other. Each tool call is recorded as a
+<code>"tool"</code> event and a cap reached as a <code>"cap"</code>
+event. Here a scripted model asks for the clock again and again, and the
+loop stops at its third request:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">clock</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_tool_fn.html">hr_tool_fn</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_tool.html">hr_tool</a></span><span class="op">(</span><span class="st">"clock"</span>, <span class="st">"The current time."</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">args</span><span class="op">)</span> <span class="st">"12:00"</span><span class="op">)</span></span>
+<span><span class="va">ask_clock</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>id <span class="op">=</span> <span class="st">"c1"</span>, name <span class="op">=</span> <span class="st">"clock"</span>,</span>
+<span>                                                     arguments <span class="op">=</span> <span class="st">"{}"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">loop</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_tool_loop.html">hr_tool_loop</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">ask_clock</span><span class="op">)</span>, <span class="fl">5</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                     <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>role <span class="op">=</span> <span class="st">"user"</span>, content <span class="op">=</span> <span class="st">"What time is it?"</span><span class="op">)</span><span class="op">)</span>, <span class="va">clock</span>,</span>
+<span>                     model <span class="op">=</span> <span class="st">"priced-mock"</span>, max_steps <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>stop <span class="op">=</span> <span class="va">loop</span><span class="op">$</span><span class="va">stop</span>, steps <span class="op">=</span> <span class="va">loop</span><span class="op">$</span><span class="va">steps</span><span class="op">)</span></span>
+<span><span class="co">#&gt;    stop   steps </span></span>
+<span><span class="co">#&gt; "steps"     "3"</span></span>
+<span><span class="fu"><a href="../reference/hr_trace_events.html">hr_trace_events</a></span><span class="op">(</span><span class="va">loop</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"label"</span>, <span class="st">"note"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;        label               note</span></span>
+<span><span class="co">#&gt; 1 event.tool       clock c1: ok</span></span>
+<span><span class="co">#&gt; 2 event.tool       clock c1: ok</span></span>
+<span><span class="co">#&gt; 3 event.tool       clock c1: ok</span></span>
+<span><span class="co">#&gt; 4  event.cap steps reached at 3</span></span></code></pre></div>
+<p>Each cap must be a finite number, so a loop always has all three.
+Their defaults are new in this release and provisional: a measurement
+study now under way will inform them, and any change will be announced
+in NEWS. See “Where defaults come from” in
+<code><a href="../articles/settings.html">vignette("settings")</a></code>. The <code>agentic</code> reader runs
+such a loop over a document, with <code>max_tool_steps</code> as its
+step cap (<code><a href="../articles/readers.html">vignette("readers")</a></code>).</p>
+</div>
+<div class="section level3">
+<h3 id="refusing-every-request-to-a-model">Refusing every request to a model<a class="anchor" aria-label="anchor" href="#refusing-every-request-to-a-model"></a>
+</h3>
+<p><code>hr_options(offline_only = TRUE)</code> refuses any request that
+would reach a model, with an error of class
+<code>hr_offline_only</code>, before anything is sent and before the
+price checks. A mock or a replay still answers, so a test or a replay
+runs as before and nothing in it can spend money. It is
+<code>FALSE</code> by default, and a coding-agent run with an offline
+client turns it on for the run.</p>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>offline_only <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"What was revenue?"</span>, model <span class="op">=</span> <span class="st">"priced-mock"</span><span class="op">)</span><span class="op">$</span><span class="va">text</span></span>
+<span><span class="co">#&gt; [1] "Revenue was 45.2 million dollars."</span></span>
+<span><span class="va">live</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>api_key <span class="op">=</span> <span class="st">"not-a-real-key"</span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">live</span>, <span class="st">"What was revenue?"</span>, model <span class="op">=</span> <span class="st">"priced-mock"</span><span class="op">)</span>,</span>
+<span>         hr_offline_only <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="st">"refused before sending"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "refused before sending"</span></span>
+<span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span></code></pre></div>
+</div>
 </div>
 <div class="section level2">
 <h2 id="paying-once">Paying once<a class="anchor" aria-label="anchor" href="#paying-once"></a>
 </h2>
 <p><code><a href="../reference/hr_cache.html">hr_cache()</a></code> stores each successful response, keyed on the
 exact request. A repeat is free and identical:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cache</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_cache.html">hr_cache</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"harnessr-runs-cache"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">cached</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_cache_client.html">hr_cache_client</a></span><span class="op">(</span><span class="va">cl</span>, <span class="va">cache</span><span class="op">)</span></span>
 <span></span>
@@ -663,12 +761,21 @@ schema call like any other (see <code><a href="../articles/core.html">vignette("
 the cache when the session ends. For a long run, point it at a lasting
 directory to make the run resumable. After a crash, a restart gets every
 completed call from the cache instead of paying for it again:</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>cache_dir <span class="op">=</span> <span class="fu">tools</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/tools/userdir.html" class="external-link">R_user_dir</a></span><span class="op">(</span><span class="st">"harnessr"</span>, <span class="st">"cache"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><code><a href="../reference/hr_cache_stats.html">hr_cache_stats()</a></code> reports entries, bytes, hits, misses
 and writes, and <code><a href="../reference/hr_cache_clear.html">hr_cache_clear()</a></code> empties a cache. Set
 <code>write = FALSE</code> to run against a frozen cache, or
 <code>read = FALSE</code> to refresh entries already stored.</p>
+<p><code><a href="../reference/hr_cache.html">hr_cache()</a></code> lives on your disk. A provider’s prompt cache
+is a separate thing: the provider bills the part of a prompt it has seen
+before at a lower rate, and the call still goes out.
+<code>hr_client(api = "messages")</code> marks requests for Anthropic’s
+prompt cache (<code>prompt_cache = "5m"</code> by default). The trace
+records the tokens read from that cache as <code>cached_input</code> and
+those written to it as <code>cache_write</code>, and prices them at the
+model’s <code>cached_input_usd</code> and <code>cache_write_usd</code>
+when you set them (<code><a href="../articles/models.html">vignette("models")</a></code>).</p>
 <div class="section level3">
 <h3 id="repeated-draws">Repeated draws<a class="anchor" aria-label="anchor" href="#repeated-draws"></a>
 </h3>
@@ -679,7 +786,7 @@ them finds perfect agreement. To keep N draws, give each call its own
 <code>draw_index</code>. An index above 0 is part of the key, so draws 1
 to N are N entries, and a rerun gets the same N replies back in the same
 order:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">0</span></span>
 <span><span class="va">sampler</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span> <span class="va">n</span> <span class="op">&lt;&lt;-</span> <span class="va">n</span> <span class="op">+</span> <span class="fl">1</span>; <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"draw"</span>, <span class="va">n</span><span class="op">)</span> <span class="op">}</span><span class="op">)</span></span>
 <span><span class="va">sampler</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_cache_client.html">hr_cache_client</a></span><span class="op">(</span><span class="va">sampler</span>, <span class="fu"><a href="../reference/hr_cache.html">hr_cache</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"harnessr-runs-draws"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -716,7 +823,7 @@ after it.</p>
 complete transcript of the only non-deterministic part of the pipeline.
 A trace plus the source document reproduces a run exactly, with no key
 and no spend:</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"run.json"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_trace_save.html">hr_trace_save</a></span><span class="op">(</span><span class="va">first</span><span class="op">$</span><span class="va">trace</span>, <span class="va">f</span><span class="op">)</span></span>
 <span></span>
@@ -745,7 +852,7 @@ recording anyway.</p>
 <p>Asking a replay for more replies than were recorded is an error too,
 of class <code>hr_replay_exhausted</code>. Draw k of a request gets the
 reply recorded for that draw:</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">0</span></span>
 <span><span class="va">sampler</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span> <span class="va">n</span> <span class="op">&lt;&lt;-</span> <span class="va">n</span> <span class="op">+</span> <span class="fl">1</span>; <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"draw"</span>, <span class="va">n</span><span class="op">)</span> <span class="op">}</span><span class="op">)</span></span>
@@ -787,7 +894,7 @@ cause.</p>
 <code>hr_options(embedder = "lexical")</code>, as this guide does, or
 with your own embedder registered as
 <code>deterministic = TRUE</code>:</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">run</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/answer_document.html">answer_document</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"What was revenue?"</span>, <span class="st">"needle"</span>,</span>
 <span>                       client <span class="op">=</span> <span class="va">cl</span>, model <span class="op">=</span> <span class="st">"priced-mock"</span><span class="op">)</span></span>
 <span><span class="va">again</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/answer_document.html">answer_document</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"What was revenue?"</span>, <span class="st">"needle"</span>,</span>
@@ -836,7 +943,7 @@ requests whose token counts were estimated locally.</li>
 <p>Pass <code>correct</code>, either strings a right answer contains or
 a function of each answer, and the summary gains <code>correct</code>
 and <code>usd_per_correct</code>, the cost of a right answer:</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cmp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_compare.html">gr_compare</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"What was revenue?"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fast"</span>, <span class="st">"precise"</span>, <span class="st">"thorough"</span><span class="op">)</span>,</span>
 <span>                  client <span class="op">=</span> <span class="va">cl</span>, model <span class="op">=</span> <span class="st">"priced-mock"</span>, correct <span class="op">=</span> <span class="st">"45.2 million"</span><span class="op">)</span></span>
 <span><span class="va">cmp</span><span class="op">$</span><span class="va">summary</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"recipe"</span>, <span class="st">"reader"</span>, <span class="st">"calls"</span>, <span class="st">"usd"</span>, <span class="st">"usd_estimated"</span>,</span>
@@ -895,22 +1002,26 @@ not. A refusal with <code>stop_reason = "output"</code> means a
 request’s output cap was larger than <code>max_output_tokens</code>
 allows. Lower the reader’s caps (<code>max_answer_tokens</code>,
 <code>max_chunk_tokens</code>) to fit it.</p>
-<p><strong>Where the defaults came from.</strong> $5 and 400 calls are
-limits for one read, chosen so a mistake costs little. No measurement
-backs them, and <code>gr_settings_table("options")</code> declares no
-evidence for them. The other limits are off by default.
+<p><strong>Where the defaults came from.</strong> 5 US dollars and 400
+calls are limits for one read, chosen so a mistake costs little. No
+measurement backs them, and <code>gr_settings_table("options")</code>
+declares no evidence for them. The other limits are off by default.
 <code>allow_unpriced</code> is <code>TRUE</code> because harnessr ships
 no prices: <code>FALSE</code> would refuse every request to a built-in
 model until you set its prices. Set it to <code>FALSE</code> when every
 request must count against the spending limit. The reserves are 0, so
-nothing is held back unless you ask. No test backs that default. Set
-<code>reserve_calls = 1</code> when a run that works in rounds ends with
-no answer and <code>stop_reason</code> set.</p>
+nothing is held back unless you ask. Set <code>reserve_calls = 1</code>
+when a run that works in rounds ends with no answer and
+<code>stop_reason</code> set. The reserves are new in this release, and
+their defaults are provisional: a measurement study now under way will
+inform them, and any change will be announced in NEWS. See “Where
+defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
 <p><strong>How to test them.</strong> A limit applies to the whole run,
 so a sweep can only test which settings fit under it. A reader’s output
 caps set how much of the limit each request reserves, so sweep the
-merge’s cap and hold each arm’s five runs to the same $0.02:</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+merge’s cap and hold each arm’s five runs to the same 0.02 US
+dollars:</p>
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">qa</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_qa_reference.html">gr_qa_reference</a></span><span class="op">(</span>questions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>revenue <span class="op">=</span> <span class="st">"What was revenue in 2024?"</span><span class="op">)</span>,</span>
 <span>                      documents <span class="op">=</span> <span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, answers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"45.2 million"</span><span class="op">)</span>,</span>
 <span>                      split <span class="op">=</span> <span class="st">"dev"</span><span class="op">)</span></span>
@@ -927,8 +1038,8 @@ merge’s cap and hold each arm’s five runs to the same $0.02:</p>
 <span><span class="co">#&gt; stopped                        3.000000                        0.00000</span></span>
 <span><span class="co">#&gt; usd                            0.013344                        0.01485</span></span></code></pre></div>
 <p>With the merge’s reply capped at 1500 tokens, each merge reserves
-$0.012 of output, so 3 of the 5 runs were stopped before their merge.
-Capped at 500, all five finished within the same limit.
+0.012 US dollars of output, so 3 of the 5 runs were stopped before their
+merge. Capped at 500, all five finished within the same limit.
 <code><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings()</a></code> hides the <code>hr_budget_stopped</code>
 warning each benchmark gives; read it in your own runs.</p>
 </div>
@@ -956,7 +1067,7 @@ runs needs several thousand. Size the governor for the benchmark: arms x
 items x runs x requests per run.</p>
 <p><strong>How to test it.</strong> Count the requests one run makes,
 multiply, and check how much of the governor was used:</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">per_run</span> <span class="op">&lt;-</span> <span class="fl">6</span>  <span class="co"># map_reduce over five chunks: five chunk requests and a merge</span></span>
 <span><span class="va">needed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">arms</span><span class="op">)</span> <span class="op">*</span> <span class="fl">1</span> <span class="op">*</span> <span class="fl">5</span> <span class="op">*</span> <span class="va">per_run</span></span>
 <span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="va">arms</span>, <span class="va">qa</span>, runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="va">cl</span>, split <span class="op">=</span> <span class="st">"dev"</span>,</span>

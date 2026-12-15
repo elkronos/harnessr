@@ -47,6 +47,12 @@ so a benchmark can count how often a draft passes."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -279,6 +285,15 @@ variable the list keeps even when one of those rules would hide it.
 A provider variable, or one that holds an <code>api_headers</code> value or the
 <code>harnessr.api_key</code> key, is shown only when an entry is its name itself.
 <code><a href="hr_options.html">hr_options()</a></code> gives a starting list.</p>
+<p>When any variable is hidden, the program also gets <code>R_ENVIRON_USER</code> and
+<code>R_PROFILE_USER</code> pointing at an empty file, so a child R does not read
+<code>~/.Renviron</code> or <code>~/.Rprofile</code> and set a hidden variable again, and
+<code>R_LIBS</code> set to this session's library paths, so it still finds the
+packages an <code>R_LIBS_USER</code> in <code>~/.Renviron</code> pointed at. These three are
+added even under <code>command_env_keep</code>. With <code>parse = "testthat"</code> the
+variables testthat reads to detect a coding agent (<code>AGENT</code>, <code>CLAUDECODE</code>,
+<code>GEMINI_CLI</code>, <code>CURSOR_AGENT</code>) are unset for the call, since under them
+testthat prints failures without test names.</p>
 <p>With <code>hr_options(command_temp_home = TRUE)</code> the program gets <code>HOME</code> (and
 <code>USERPROFILE</code> on Windows) set to an empty folder made for the call and
 removed after it, whether or not the list keeps them, so it does not read
@@ -321,7 +336,9 @@ its result is advisory against a deliberate forger.</p>
 <p>Other harness:
 <code><a href="gr_arm.html">gr_arm()</a></code>,
 <code><a href="gr_condensation_check.html">gr_condensation_check()</a></code>,
+<code><a href="gr_experiment_runner.html">gr_experiment_runner()</a></code>,
 <code><a href="gr_qa_reference.html">gr_qa_reference()</a></code>,
+<code><a href="gr_reading_set.html">gr_reading_set()</a></code>,
 <code><a href="gr_reverse_text.html">gr_reverse_text()</a></code>,
 <code><a href="gr_scorer_answer.html">gr_scorer_answer()</a></code>,
 <code><a href="hr_arm.html">hr_arm()</a></code>,
@@ -329,25 +346,62 @@ its result is advisory against a deliberate forger.</p>
 <code><a href="hr_benchmark.html">hr_benchmark()</a></code>,
 <code><a href="hr_chain.html">hr_chain()</a></code>,
 <code><a href="hr_command_digest.html">hr_command_digest()</a></code>,
+<code><a href="hr_config.html">hr_config()</a></code>,
+<code><a href="hr_config_diff.html">hr_config_diff()</a></code>,
+<code><a href="hr_config_governor.html">hr_config_governor()</a></code>,
+<code><a href="hr_config_hash.html">hr_config_hash()</a></code>,
+<code><a href="hr_config_options.html">hr_config_options()</a></code>,
+<code><a href="hr_config_profile.html">hr_config_profile()</a></code>,
+<code><a href="hr_config_profile_apply.html">hr_config_profile_apply()</a></code>,
+<code><a href="hr_constraints.html">hr_constraints()</a></code>,
+<code><a href="hr_context_apply.html">hr_context_apply()</a></code>,
 <code><a href="hr_contrast.html">hr_contrast()</a></code>,
+<code><a href="hr_data_framing.html">hr_data_framing()</a></code>,
+<code><a href="hr_decisions.html">hr_decisions()</a></code>,
+<code><a href="hr_design_study.html">hr_design_study()</a></code>,
 <code><a href="hr_dialogue_check.html">hr_dialogue_check()</a></code>,
+<code><a href="hr_draft_patch.html">hr_draft_patch()</a></code>,
 <code><a href="hr_drift_check.html">hr_drift_check()</a></code>,
 <code><a href="hr_effort_check.html">hr_effort_check()</a></code>,
 <code><a href="hr_effort_escalate.html">hr_effort_escalate()</a></code>,
 <code><a href="hr_effort_event.html">hr_effort_event()</a></code>,
 <code><a href="hr_effort_log.html">hr_effort_log()</a></code>,
+<code><a href="hr_experiment.html">hr_experiment()</a></code>,
+<code><a href="hr_experiment_bench.html">hr_experiment_bench()</a></code>,
+<code><a href="hr_experiment_metrics.html">hr_experiment_metrics()</a></code>,
+<code><a href="hr_experiment_read.html">hr_experiment_read()</a></code>,
+<code><a href="hr_experiment_report.html">hr_experiment_report()</a></code>,
+<code><a href="hr_findings.html">hr_findings()</a></code>,
+<code><a href="hr_gate.html">hr_gate()</a></code>,
+<code><a href="hr_instructions.html">hr_instructions()</a></code>,
 <code><a href="hr_mdd.html">hr_mdd()</a></code>,
 <code><a href="hr_modules.html">hr_modules()</a></code>,
+<code><a href="hr_monitor.html">hr_monitor()</a></code>,
+<code><a href="hr_observation_cap.html">hr_observation_cap()</a></code>,
+<code><a href="hr_profile_choose.html">hr_profile_choose()</a></code>,
+<code><a href="hr_profiles.html">hr_profiles()</a></code>,
+<code><a href="hr_propose.html">hr_propose()</a></code>,
 <code><a href="hr_reference.html">hr_reference()</a></code>,
 <code><a href="hr_register.html">hr_register()</a></code>,
+<code><a href="hr_register_kind.html">hr_register_kind()</a></code>,
+<code><a href="hr_register_profile.html">hr_register_profile()</a></code>,
 <code><a href="hr_report.html">hr_report()</a></code>,
 <code><a href="hr_scorer.html">hr_scorer()</a></code>,
+<code><a href="hr_secrets_found.html">hr_secrets_found()</a></code>,
 <code><a href="hr_set.html">hr_set()</a></code>,
 <code><a href="hr_settings.html">hr_settings()</a></code>,
+<code><a href="hr_signoff.html">hr_signoff()</a></code>,
 <code><a href="hr_skill.html">hr_skill()</a></code>,
 <code><a href="hr_step.html">hr_step()</a></code>,
 <code><a href="hr_sweep.html">hr_sweep()</a></code>,
-<code><a href="hr_sweep_check.html">hr_sweep_check()</a></code></p></div>
+<code><a href="hr_sweep_check.html">hr_sweep_check()</a></code>,
+<code><a href="hr_tests_verdict.html">hr_tests_verdict()</a></code>,
+<code><a href="hr_tool.html">hr_tool()</a></code>,
+<code><a href="hr_tool_fn.html">hr_tool_fn()</a></code>,
+<code><a href="hr_tool_loop.html">hr_tool_loop()</a></code>,
+<code><a href="hr_trace_event.html">hr_trace_event()</a></code>,
+<code><a href="hr_verdict.html">hr_verdict()</a></code>,
+<code><a href="hr_verify.html">hr_verify()</a></code></p></div>
     </div>
 
     <div class="section level2">

@@ -47,6 +47,12 @@ has to beat."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -166,7 +172,7 @@ multinomial naive Bayes, with alpha = 3.822).</p>
 <p><strong>Measures.</strong> <code>recall</code> is the share of relevant records found after each
 screened record. <code>n_95</code> is the number screened when recall first reaches
 0.95 (the position of the ceiling(0.95 R)-th relevant record, R relevant in
-all), and WSS@95 = (N - n_95) / N - 0.05 (Cohen et al. 2006): the share of
+all), and WSS@95 = (N - n_95) / N - 0.05: the share of
 records left unread at 95% recall, less the 5% a random order would leave
 at that recall. <code>random_n_95</code> is the expected n_95 of a random order,
 k (N + 1) / (R + 1) with k = ceiling(0.95 R). The seed records count as
@@ -174,16 +180,6 @@ screened. WSS depends on prevalence, so compare it only between methods on
 the same set.</p>
 <p>The simulation fits one model per batch, so its cost grows with
 N / <code>batch</code> fits; raise <code>batch</code> for sets of several thousand.</p>
-    </div>
-    <div class="section level2">
-    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Cohen, A. M., Hersh, W. R., Peterson, K. and Yen, P.-Y. (2006). Reducing
-workload in systematic review preparation using automated citation
-classification. <em>Journal of the American Medical Informatics Association</em>
-13(2), 206-219.</p>
-<p>van de Schoot, R. et al. (2021). An open source machine learning framework
-for efficient and transparent systematic reviews. <em>Nature Machine
-Intelligence</em> 3, 125-133.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

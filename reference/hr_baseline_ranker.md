@@ -101,26 +101,15 @@ naive Bayes, with alpha = 3.822).
 **Measures.** `recall` is the share of relevant records found after each
 screened record. `n_95` is the number screened when recall first reaches
 0.95 (the position of the ceiling(0.95 R)-th relevant record, R relevant
-in all), and WSS@95 = (N - n_95) / N - 0.05 (Cohen et al. 2006): the
-share of records left unread at 95% recall, less the 5% a random order
-would leave at that recall. `random_n_95` is the expected n_95 of a
-random order, k (N + 1) / (R + 1) with k = ceiling(0.95 R). The seed
-records count as screened. WSS depends on prevalence, so compare it only
-between methods on the same set.
+in all), and WSS@95 = (N - n_95) / N - 0.05: the share of records left
+unread at 95% recall, less the 5% a random order would leave at that
+recall. `random_n_95` is the expected n_95 of a random order, k (N + 1)
+/ (R + 1) with k = ceiling(0.95 R). The seed records count as screened.
+WSS depends on prevalence, so compare it only between methods on the
+same set.
 
 The simulation fits one model per batch, so its cost grows with N /
 `batch` fits; raise `batch` for sets of several thousand.
-
-## References
-
-Cohen, A. M., Hersh, W. R., Peterson, K. and Yen, P.-Y. (2006). Reducing
-workload in systematic review preparation using automated citation
-classification. *Journal of the American Medical Informatics
-Association* 13(2), 206-219.
-
-van de Schoot, R. et al. (2021). An open source machine learning
-framework for efficient and transparent systematic reviews. *Nature
-Machine Intelligence* 3, 125-133.
 
 ## See also
 

@@ -41,6 +41,11 @@ required; a blank cell, or `NA`, means the value is not given.
   Price per 1M input tokens served from the provider's prompt cache.
   Blank prices them as other input tokens.
 
+- `cache_write_usd`:
+
+  Price per 1M input tokens written to the provider's prompt cache.
+  Blank prices them as other input tokens.
+
 - `as_of`:
 
   The month the prices were checked, as `YYYY-MM`. Blank stamps the
@@ -65,6 +70,22 @@ required; a blank cell, or `NA`, means the value is not given.
 - `dimensions`:
 
   Embedding dimensions, for an embedding model.
+
+- `family`:
+
+  The model's family, such as `openai` or `anthropic`; see
+  [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md).
+
+- `effort_levels`:
+
+  The reasoning efforts the model takes, joined by `|`, such as
+  `low|medium|high`; see
+  [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md).
+
+- `thinking_off`:
+
+  `disabled`, `between_tools` or `none`; see
+  [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md).
 
 A row that gives both `context_window` and `max_output` registers the
 model in full, and a blank column takes
@@ -104,6 +125,7 @@ Other cost and token functions:
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md),
 [`hr_model_limits()`](https://elkronos.github.io/harnessr/reference/hr_model_limits.md),
 [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md),
+[`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md),
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
 [`hr_set_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_set_tokenizer.md),
 [`hr_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_tokenizer.md),
@@ -123,13 +145,13 @@ hr_load_models(prices)
 m <- hr_models()
 m[m$id %in% c("gpt-4o", "gpt-4o-mini"),
   c("id", "context_window", "input_usd_per_1m", "output_usd_per_1m", "as_of")]
-#>            id context_window input_usd_per_1m output_usd_per_1m   as_of
-#> 7      gpt-4o         128000             2.50              10.0 2026-12
-#> 8 gpt-4o-mini         128000             0.15               0.6 2026-12
+#>             id context_window input_usd_per_1m output_usd_per_1m   as_of
+#> 20      gpt-4o         128000             2.50              10.0 2026-12
+#> 21 gpt-4o-mini         128000             0.15               0.6 2026-12
 
 # A malformed file names the row and column, and registers nothing.
 writeLines(c("id,input_usd,output_usd", "gpt-4o,two,10"), prices)
 tryCatch(hr_load_models(prices), hr_bad_models_file = conditionMessage)
-#> [1] "Models file '/tmp/RtmpOU1MqJ/file1c07777843d3.csv', row 1, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
+#> [1] "Models file '/tmp/RtmpYjlwa6/file1ea21d6bae79.csv', row 1, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
 unlink(prices)
 ```

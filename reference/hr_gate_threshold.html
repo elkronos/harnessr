@@ -45,6 +45,12 @@ with confidence 1 - delta, on the calibration half of the record."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -131,7 +137,7 @@ whether it was <code>tested</code> and whether it <code>passed</code>. <code>$st
     <h2 id="the-procedure">The procedure<a class="anchor" aria-label="anchor" href="#the-procedure"></a></h2>
 
 
-<p>Learn-then-Test (Angelopoulos et al. 2021) with fixed-sequence testing:
+<p>Learn-then-Test with fixed-sequence testing:
 each threshold <code>t</code> is a hypothesis "the risk at <code>t</code> exceeds <code>alpha</code>",
 rejected when the one-sided Clopper-Pearson upper bound
 <code>ucb = qbeta(1 - delta, k + 1, n - k)</code> is at most <code>alpha</code> (1 when
@@ -168,7 +174,7 @@ therefore takes the bound on an effective sample: <code>ucb = qbeta(1 - delta, k
 where <code>deff</code>, the design effect at that threshold, is the cluster
 (linearisation) variance of <code>k / n</code> over the calibration half's
 <code>cluster</code>s divided by the variance the same formula gives with each item
-its own cluster, and is never below 1 (Kish 1965). In the draws above the
+its own cluster, and is never below 1. In the draws above the
 gate then passed in 2.4 percent of them. Items with no cluster, or in
 clusters of one, give <code>deff = 1</code> and the exact Clopper-Pearson bound. A
 single cluster, and a threshold with no error (or no right item) among
@@ -190,15 +196,6 @@ least as many wrong items as the bar the record was calibrated with
 default is in the record's <code>notes</code>), the fitted map increases with the
 signal and the ECE used at least 5 bins. Otherwise it stays <code>"advisory"</code>
 and <code>reasons</code> says why.</p>
-    </div>
-    <div class="section level2">
-    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Angelopoulos, A. N., Bates, S., Candes, E. J., Jordan, M. I. and Lei, L.
-(2021). Learn then test: calibrating predictive algorithms to achieve risk
-control. arXiv:2110.01052.</p>
-<p>Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or fiducial
-limits illustrated in the case of the binomial. <em>Biometrika</em> 26(4), 404-413.</p>
-<p>Kish, L. (1965). <em>Survey Sampling</em>. New York: Wiley.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

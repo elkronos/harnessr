@@ -79,7 +79,12 @@ and which would be skipped, and it makes no model calls and needs no
 key.
 [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md)
 runs it on a folder and says what to do about files with no extractor or
-no text layer.
+no text layer. Files gathered from many sources can also carry text a
+person reading them would not see, such as zero-width characters or HTML
+hidden by its style. `gr_ingest_spec(hidden_text = "flag")` finds it,
+and “Text a reader would not see” in
+[`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md)
+shows how.
 
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
 runs several recipes over one document.
@@ -106,8 +111,22 @@ expands a directory through the extractor registry, so registering an
 extractor changes which files it reads. Each document keeps the folder
 it came from, so `2019/report.txt` and `2020/report.txt` stay two names.
 The full summary also carries `answer`, `partial`, `reader`, `chunks`,
-`cached`, `tokens_in`, `tokens_out`, `cost_usd`, `seconds` and `error`.
-To keep it, end the run with `write.csv(out$summary, ...)`.
+`cached`, `tokens_in`, `tokens_out`, `cost_usd`, `seconds`, `error` and
+`warnings`, with `priced`, `as_of` and `certain` saying where the prices
+behind `cost_usd` came from. To keep it, write it out with
+`write.csv(out$summary, ...)`, or put the result into a run store, which
+keeps the summary rows as an object of kind `"corpus_summary"` (“A run
+store” in
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)):
+
+``` r
+
+runs <- hr_store(file.path(tempdir(), "review-store"))
+uid <- hr_store_put(runs, out)
+hr_store_objects(runs)$kind
+#> [1] "corpus_summary"
+unlink(runs$path, recursive = TRUE)
+```
 
 [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
 adds five things to a plain
@@ -399,6 +418,13 @@ next:
 →
 [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
 
+Each stage checks the object it is handed before it reads it. A
+screening or extraction table missing a field, or with one of the wrong
+type, stops the next stage with an error of class `gr_invalid_stage`
+that names the field.
+[`gr_validate_stage()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
+runs the same check on any stage’s object.
+
 ### One trace for the whole review
 
 Pass the same `trace =` to
@@ -544,7 +570,7 @@ decision.
 
 Pass `screened` itself to
 [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md).
-In this release
+Until 0.9.0,
 [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
 then reads the included records only, and warns (class
 `gr_unclear_dropped`) when it leaves unclear ones out; from 0.9.0 it
@@ -721,13 +747,14 @@ above 0.8 in absolute value. There, kappa reflects prevalence more than
 agreement. The kappa interval is a percentile bootstrap over documents,
 B = 2000, under a fixed seed, so the same sample gives the same interval
 and the session’s random stream is untouched;
-`cal$agreement$kept$bootstrap` holds B and the seed. AC1 uses Gwet’s
-(2008) variance. If the screener and the person agree on every record,
-disagree on every record, or the sample holds fewer than 10 records, as
-here, the kappa and AC1 intervals are left empty with a `note` saying
-why, instead of a zero-width interval such as \[1.00, 1.00\].
+`cal$agreement$kept$bootstrap` holds B and the seed. The AC1 interval
+uses Gwet’s variance for AC1. If the screener and the person agree on
+every record, disagree on every record, or the sample holds fewer than
+10 records, as here, the kappa and AC1 intervals are left empty with a
+`note` saying why, instead of a zero-width interval such as \[1.00,
+1.00\].
 
-Before this release, kappa compared the screener’s three labels with the
+Before 0.7.0, kappa compared the screener’s three labels with the
 person’s two, so every `"unclear"` counted as a disagreement. On this
 example that gave 0.33, where the kept-against-excluded figure is 0.50.
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
@@ -878,9 +905,10 @@ too.
 [`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
 turns that into a test. After each screened record it gives the p-value
 for recall still being below `target`, given how many records are left,
-and the first point where screening may stop at `alpha` (Callaghan and
-Muller-Hansen 2020). Here 1,000 records are in ranked order: the first
-100 are relevant, the next 400 are not, and 500 are unread:
+and the first point where screening may stop at `alpha`;
+[`?gr_stop_test`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
+gives the method’s source. Here 1,000 records are in ranked order: the
+first 100 are relevant, the next 400 are not, and 500 are unread:
 
 ``` r
 
@@ -1242,7 +1270,10 @@ verify is marked as such. `review$sentences` links each sentence of the
 text to the verified records it cites (studies with at least one value
 whose quote verified), or flags it. `review$uncited` lists the studies
 the text cites nowhere, and whether a section was shown each. A review
-need not cite every study; `$uncited` only lists them.
+need not cite every study; `$uncited` only lists them. `review$values`
+gives where each value was found (`document_id`, `chunk_id` and `page`),
+and `review$sentences` the same for the records each sentence cites
+(`document_ids`, `chunk_ids` and `pages`).
 
 ``` r
 
@@ -1270,6 +1301,46 @@ rechecked <- suppressWarnings(gr_recheck(review, edited))
 rechecked$recheck$unknown
 #> [1] 9
 ```
+
+[`gr_repair()`](https://elkronos.github.io/harnessr/reference/gr_repair.md)
+asks a model to fix the flagged sentences by edits that cannot corrupt
+the text around them: delete a sentence with a reason, insert a verified
+quote word for word, copy or move a sentence, and, as a last resort,
+rewrite a flagged sentence so that it cites only verified records.
+[`gr_repair()`](https://elkronos.github.io/harnessr/reference/gr_repair.md)
+checks each edit, and puts back one that fails: an edit may not cite a
+verified record less often, lose a heading, or make a claim stronger. It
+runs at most two rounds and rechecks the result with
+[`gr_recheck()`](https://elkronos.github.io/harnessr/reference/gr_recheck.md).
+Here the writer adds a sentence that cites nothing, and a stand-in model
+deletes it:
+
+``` r
+
+loose <- hr_mock_client(function(messages, params)
+  "Revenue was higher in the south [study 2]. Growth was strong everywhere.")
+draft <- gr_synthesise(table, protocol, client = loose)
+
+fixer <- hr_mock_client(function(messages, params) {
+  lines <- strsplit(messages[[2]]$content, "\n")[[1]]
+  n <- sub("^([0-9]+) \\[FLAGGED\\].*", "\\1", grep("[FLAGGED]", lines, fixed = TRUE, value = TRUE))
+  sprintf('{"edits":[{"op":"delete","sentence":%s,"reason":"It cites no study."}]}', n[1])
+})
+fixed <- gr_repair(draft, fixer)
+fixed$changes[, c("op", "status", "before")]
+#>       op  status                        before
+#> 1 delete applied Growth was strong everywhere.
+fixed
+#> <gr_repair> verbatim, 1 round(s): 1 applied, 0 reverted, 0 suggested
+#> Flagged sentences: 1 before, 0 after
+```
+
+`mode = "suggest"` checks the edits the same way and returns them as
+tracked changes in `$changes`, leaving the write-up as it was. The
+defaults, `mode = "verbatim"` and `max_rounds = 2`, are provisional: a
+measurement study now under way will inform them, and any change will be
+announced in NEWS. See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 ### Citations a reader can use
 
@@ -1497,8 +1568,9 @@ it, so a claim five studies agree on comes before one that three support
 and three contradict. The test is two-sided, so a claim that more of its
 studies contradict than support is ranked last instead, however small
 its p. With five studies or fewer, no tally can reach p \< 0.05, and
-`print(cm)` says so: read such a tally as a count of directions
-(Campbell et al. 2020; Boon and Thomson 2021).
+`print(cm)` says so: read such a tally as a count of directions, as
+[`?gr_claims`](https://elkronos.github.io/harnessr/reference/gr_claims.md)
+explains.
 
 [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md)
 tests each moderator a claim names, declared in advance (`moderators =`)
@@ -1642,13 +1714,13 @@ literature have contradictions at all, so harnessr refuses the template
 until you replace its placeholder question.
 
 The claims layer does not rank study designs when deciding emphasis:
-that would assert a cohort study beats a qualitative one, and the
-Cochrane Handbook discourages totalling per-item scores into one number.
-Design is a grouping variable that describes what distinguishes the
-sides of a disagreement. No stage asks a model to judge which of its own
-inputs are stale or wrong either. If two studies conflict, the write-up
-reports both and names the conflict, because nobody can check “the model
-decided this one was wrong”.
+that would assert a cohort study beats a qualitative one, and would
+total per-item quality scores into one number, which hides which item
+drove it. Design is a grouping variable that describes what
+distinguishes the sides of a disagreement. No stage asks a model to
+judge which of its own inputs are stale or wrong either. If two studies
+conflict, the write-up reports both and names the conflict, because
+nobody can check “the model decided this one was wrong”.
 
 ## Choosing the settings
 
@@ -1694,7 +1766,10 @@ gives.
 **Where the defaults came from.** `recall_target = 0.95` is a target
 reviews commonly set, and `conf = 0.95` the conventional level; both are
 choices, and neither was measured. `max_width = 0.10` was set when the
-rule was written (`untested`).
+rule was written (`untested`). This default is provisional: a
+measurement study now under way will inform it, and any change will be
+announced in NEWS. See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test them.** Nothing here calls a model, so you can compute the
 effect of each value directly. On the stacked sheet above, judged with
@@ -1783,7 +1858,10 @@ was written with; it has not been compared with `"per_criterion"`.
 `samples = 1` sends one request per document, as before, and
 `"include_if_any"` was chosen so that no study a draw would keep is
 lost; neither has been compared (`untested`). `sample_k` has no default:
-you choose it, and no value has been compared.
+you choose it, and no value has been compared. These defaults are
+provisional: a measurement study now under way will inform them, and any
+change will be announced in NEWS. See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test it.** `criteria_schema` changes the request (a schema and
 one more instruction), so first test what it does to the same reply.
@@ -1913,7 +1991,10 @@ every disagreement visible; it has not been compared with `"model"` or
 `"vote"`. `agreement_columns = FALSE` keeps the table’s columns as they
 were. `require_quote = FALSE`, so no extracted value is thrown away
 unasked; `n_unverified` counts the same values without dropping them.
-All three are `untested`.
+All three are `untested`. These defaults are provisional: a measurement
+study now under way will inform them, and any change will be announced
+in NEWS. See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test them.** `require_quote` changes no request, only which
 values are kept, so one run shows its effect:
@@ -2014,14 +2095,17 @@ to `revision_check = "judge"`.
 **Where the defaults came from.** `unverified = "exclude"` follows the
 rule that a claim should rest on what the documents were found to say;
 it has not been compared with `"include"`. `coherence_rounds = 1`, one
-round per pass, as before the setting existed. paper-orchestra runs up
-to 3 rounds, with no recorded evidence for that number, and nothing has
-measured more than one round here.
+round per pass, as before the setting existed; nothing has measured more
+than one round.
 `figure_bands = c(about = 0.10, over = 0.25, under = 0.25)` was set when
 the check of figures was written, and
 `prominence = c(top = 1/3, middle = 1/3)`, thirds, when claims were
 added. `revision_check = "lexicon"` keeps the guard as it was; the judge
-is not validated against people’s labels. All are `untested`.
+is not validated against people’s labels. All are `untested`. These
+defaults are provisional: a measurement study now under way will inform
+them, and any change will be announced in NEWS. See “Where defaults come
+from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test them.** Test `figure_bands` on a draft; it sends no
 request. Here the writer rounds 51.8 to “about 50”:
@@ -2170,7 +2254,10 @@ the write-up made before the setting existed: the gaps cut at a line,
 and drafts cut at their start with `" ...[truncated]"`.
 `context_order = "relevance"` keeps the rank order the sections were
 written in. Neither is compared with the alternatives; both are
-`untested`.
+`untested`. These defaults are provisional: a measurement study now
+under way will inform them, and any change will be announced in NEWS.
+See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test them.** With a policy set, the write-up runs as before
 when nothing needs cutting. The gaps here are short, so this policy
@@ -2287,8 +2374,8 @@ its own:
 page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
                         extraction = table, open = FALSE)
 grep("UTC</td>", readLines(page), value = TRUE)
-#> [1] "<tr><td>screening</td><td>2026-12-02 16:46:25 UTC</td><td>0.7.0.9000</td></tr>" 
-#> [2] "<tr><td>extraction</td><td>2026-12-02 16:46:26 UTC</td><td>0.7.0.9000</td></tr>"
+#> [1] "<tr><td>screening</td><td>2026-12-15 13:50:15 UTC</td><td>0.7.0.9000</td></tr>" 
+#> [2] "<tr><td>extraction</td><td>2026-12-15 13:50:16 UTC</td><td>0.7.0.9000</td></tr>"
 ```
 
 The report puts the failures near the top and counts them there:
@@ -2300,7 +2387,11 @@ supports the value taken from it. Each check looks at one thing: a quote
 is in the chunk it was credited to, a number is one its quote states, a
 citation names a row the section was given, and a figure in the write-up
 is in what the writer was shown for that sentence. None of them confirms
-that a value or a sentence is right.
+that a value or a sentence is right. The `"entailment"` verifier asks a
+model whether a passage supports a claim and backs its verdict with a
+verbatim quote
+([`?hr_verify`](https://elkronos.github.io/harnessr/reference/hr_verify.md)).
+Use it as advice, beside these checks, never in place of a person.
 
 ## Next
 

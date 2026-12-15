@@ -47,6 +47,12 @@ result as the least that could be enough."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -136,7 +142,7 @@ lower bound on recall is alpha^(1/k), where alpha = 1 - <code>conf</code>, so th
 target T is shown once</p>
 <p></p><div class="sourceCode"><pre><code><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>k <span class="sc">&gt;=</span> <span class="fu">ln</span>(alpha) <span class="sc">/</span> <span class="fu">ln</span>(T)</span></code></pre><p></p></div>
 <p>eligible records have been judged: 29 for T = 0.90, 59 for 0.95 and 299
-for 0.99 at 95% confidence (Lewis, Yang and Frieder 2021). Divided by the
+for 0.99 at 95% confidence. Divided by the
 expected <code>prevalence</code> it gives the number of records to draw (59 / 0.05 =
 1180). The ten eligible records 0.6.0 asked for support a lower bound of
 only 0.74, even with all ten found.</p>
@@ -173,14 +179,6 @@ and only judging all 500 can show the target. <code>n_exact</code> is <code>NA</
 <code>frame = "all"</code>.</p>
     </div>
     <div class="section level2">
-    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Lewis, D. D., Yang, E. and Frieder, O. (2021). Certifying one-phase
-technology-assisted reviews. <em>Proceedings of the 30th ACM International
-Conference on Information and Knowledge Management</em>, 893-902.</p>
-<p>Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or fiducial
-limits illustrated in the case of the binomial. <em>Biometrika</em> 26(4), 404-413.</p>
-    </div>
-    <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="gr_reference.html">gr_reference()</a></code>, <code><a href="gr_calibrate.html">gr_calibrate()</a></code></p>
 <p>Other corpus functions:
@@ -189,9 +187,11 @@ limits illustrated in the case of the binomial. <em>Biometrika</em> 26(4), 404-4
 <code><a href="gr_records.html">gr_records()</a></code>,
 <code><a href="gr_reference.html">gr_reference()</a></code>,
 <code><a href="gr_reference_consensus.html">gr_reference_consensus()</a></code>,
+<code><a href="gr_repair.html">gr_repair()</a></code>,
 <code><a href="gr_resolve.html">gr_resolve()</a></code>,
 <code><a href="gr_search.html">gr_search()</a></code>,
-<code><a href="gr_search_recall.html">gr_search_recall()</a></code></p></div>
+<code><a href="gr_search_recall.html">gr_search_recall()</a></code>,
+<code><a href="gr_validate_stage.html">gr_validate_stage()</a></code></p></div>
     </div>
 
     <div class="section level2">

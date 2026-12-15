@@ -66,6 +66,7 @@ Other cost and token functions:
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md),
 [`hr_model_limits()`](https://elkronos.github.io/harnessr/reference/hr_model_limits.md),
 [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md),
+[`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md),
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
 [`hr_set_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_set_tokenizer.md),
 [`hr_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_tokenizer.md),

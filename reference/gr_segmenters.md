@@ -73,15 +73,15 @@ gr_segmenters()
 #> 10                                                                Never merge across headings; each chunk keeps its section title.
 #>                  calls version contract
 #> 1            by_bullet    <NA>     <NA>
-#> 2      segment.context    <NA>      0.2
-#> 3                         <NA>      0.2
-#> 4                         <NA>      0.2
-#> 5                         <NA>      0.2
-#> 6  segment.proposition    <NA>      0.2
-#> 7                         <NA>      0.2
-#> 8                         <NA>      0.2
-#> 9                         <NA>      0.2
-#> 10                        <NA>      0.2
+#> 2      segment.context    <NA>      0.3
+#> 3                         <NA>      0.3
+#> 4                         <NA>      0.3
+#> 5                         <NA>      0.3
+#> 6  segment.proposition    <NA>      0.3
+#> 7                         <NA>      0.3
+#> 8                         <NA>      0.3
+#> 9                         <NA>      0.3
+#> 10                        <NA>      0.3
 
 # The segmenters that cost money, and those that need a client.
 subset(gr_segmenters(), cost != "free" | needs_client == "TRUE")[, 1:3]

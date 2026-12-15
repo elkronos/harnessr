@@ -105,11 +105,17 @@ tryCatch(hr_call(cl, "And costs?", trace = back),
 
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
 can save it again, to mask a copy with
-`hr_options(mask_secrets = TRUE)`; the copy keeps its `run_id`. A file
-written before `utc_offset` was saved has its local steps placed by the
-offset its requests show; with no request, they cannot be placed, and
-`elapsed_s` is the time the requests and local steps measured. `back$tz`
-says which applies.
+`hr_options(mask_secrets = TRUE)`; the copy keeps its `run_id`. When an
+[`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md)
+policy sent a request on the trace, the file also keeps the policy’s
+state as `effort_state`, so
+[`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md)
+on the trace read back lists the raises the run made
+([`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md)).
+A file written before `utc_offset` was saved has its local steps placed
+by the offset its requests show; with no request, they cannot be placed,
+and `elapsed_s` is the time the requests and local steps measured.
+`back$tz` says which applies.
 
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
 reads only JSON. It does not read a trace saved with
@@ -150,16 +156,21 @@ file.exists(report)
 #> [1] TRUE
 ```
 
-The page starts with the run’s id, start time, models and the version
-that recorded it, then the summary, the cost by model, any refusals,
-budget stop and errors, one closed disclosure per request and the events
-table
+The page starts with the run’s id, start time, models, the version that
+recorded it and the counts of masked strings, then the summary, the cost
+by model, any refusals, budget stop and errors, one closed disclosure
+per request and the events table
 [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
 gives (“Events of a run” in
 [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)).
-The file holds no JavaScript, images or remote resources. Key-shaped
-strings are masked in every report, whatever
-`hr_options("mask_secrets")` says.
+Each type of typed event the run recorded with
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md),
+such as tool calls, compactions and caps reached, gets a section of its
+own. A reply from a model other than the one asked for adds a section
+that names both; a dated snapshot of the same model, such as
+`gpt-4o-2024-08-06`, counts as the same. The file holds no JavaScript,
+images or remote resources. Key-shaped strings are masked in every
+report, whatever `hr_options("mask_secrets")` says.
 
 By default the report leaves out every prompt, reply and event detail,
 the actor names, and the paths and addresses the run was configured
@@ -246,7 +257,8 @@ writes all of it to one JSON file, and
 reads the file back as an `hr_bench` that
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
 [`hr_signals()`](https://elkronos.github.io/harnessr/reference/hr_signal.md),
-[`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md)
+[`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md),
+[`hr_dialogue_summary()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md)
 and
 [`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md)
 take as they take the original:
@@ -324,7 +336,7 @@ store <- hr_store(file.path(tempdir(), "harnessr-runs-store"))
 uid <- hr_store_put(store, first$trace, name = "revenue, thorough")
 hr_store_runs(store)[, c("run_id", "name", "calls", "cached", "spent_usd")]
 #>                          run_id              name calls cached spent_usd
-#> 1 run_20261202164705.385_49d77b revenue, thorough     1      0  0.001318
+#> 1 run_20261215135050.070_2e71cb revenue, thorough     1      0  0.001318
 ```
 
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
@@ -410,7 +422,7 @@ heldout <- hr_store(file.path(tempdir(), "harnessr-heldout-store"), holds = "hel
 ref_uid <- hr_store_put(heldout, capitals)
 hr_store_objects(heldout)[, c("kind", "stored_utc")]
 #>        kind          stored_utc
-#> 1 reference 2026-12-02 16:47:08
+#> 1 reference 2026-12-15 13:50:52
 tryCatch(hr_store_put(store, capitals),
          hr_store_wrong_side = function(e) "refused: a reference belongs on the heldout side")
 #> [1] "refused: a reference belongs on the heldout side"
@@ -463,13 +475,43 @@ identical(hr_store_get(heldout, sheet_uid), sheet)
 #> [1] TRUE
 ```
 
+### Kinds of your own
+
 A package adds its own objects to the store with
 [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
-and removes the kind with
+called from its `.onLoad()`. Give it the class, a `to_record()` function
+that turns an object into a data frame of rows, an optional
+`from_record()` that rebuilds the object from them, the side and a name.
+The store writes the rows under `objects/<name>/`, with the type of
+every column, and checks their hash like any record:
+
+``` r
+
+hr_register_store_kind(
+  "wordtally",
+  to_record = function(x) x$rows,
+  from_record = function(rows) structure(list(rows = rows), class = "wordtally"),
+  side = "runs", name = "word_tally")
+tally <- structure(list(rows = data.frame(word = c("revenue", "costs"), n = c(3L, 1L))),
+                   class = "wordtally")
+kinds <- hr_store(file.path(tempdir(), "harnessr-kinds-store"))
+tally_uid <- hr_store_put(kinds, tally)
+identical(hr_store_get(kinds, tally_uid), tally)
+#> [1] TRUE
+hr_unregister_store_kind("word_tally")
+```
+
+Call
 [`hr_unregister_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_unregister_store_kind.md)
-when it unloads. The files of that kind stay in the store, and
+from the package’s `.onUnload()`. harnessr keeps a registration after
+the package that made it unloads, so without it the next load, or a
+`devtools::load_all()`, is refused with `hr_store_kind_exists`. A name
+or class registered twice, or one of the store’s own kinds, is refused
+the same way. The files of an unregistered kind stay in the store, and
 [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md)
-refuses them until the kind is registered again.
+refuses them with `hr_store_unknown_kind` until the package that
+registers the kind is loaded again. `hr_store_objects(kind = )` still
+lists the kinds you name.
 
 ### Masking
 
@@ -544,6 +586,8 @@ store refuses records (rubrics, registrations, reports and every heldout
 record), since each holds text, ids or a hash of its content. It keeps
 the numbers exactly, so the store is not anonymous: a token count can
 still tell someone who knows the prompts which run is which.
+`content = "hashed"` is reserved for a later version and refused with
+`hr_store_not_yet`.
 
 ### The writer guard
 
@@ -629,7 +673,8 @@ is an `objects` row whose `json` holds its rows;
 [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md)
 on the
 [`hr_store_db()`](https://elkronos.github.io/harnessr/reference/hr_store_db.md)
-returns it as the directory does. `runs` holds every snapshot, as
+returns it as the directory does. Importing or reading a package’s kind
+needs that kind registered. `runs` holds every snapshot, as
 `hr_store_runs(all = TRUE)` returns them: a trace you put again after
 more calls has a row for each put, and `steps` repeats the earlier steps
 under the later uid. A `SUM()` over all of `runs` counts that run once
@@ -902,6 +947,9 @@ MB. The fields beside the envelope’s:
 - `conf`, `validated_at`, `B`, `seed`, `n_pos_min` and `n_neg_min`.
 - `positive`: an array of the values counted as positive.
 - `labels_sha256`: the SHA-256 of the label table, below.
+- `clustered`: written only when the validation was given `cluster`. An
+  array of objects with `statistic`, `estimate`, `lower`, `upper` and
+  `clusters`. It is part of `record_sha256`, not of `hash`.
 - `task`: the task the labels came from, when given.
 - `sensitivity_weighted` and `specificity_weighted` (`estimate`,
   `lower`, `upper`, `n`): only when the validation had varying inclusion
@@ -1098,8 +1146,11 @@ SHA-256:
   benchmarks, the report and drift.
 - [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):
   rubrics, validation records, human scores and admitting a judge.
+- [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md):
+  the folder a coding-agent run writes, with its trace.
 - [`?hr_store`](https://elkronos.github.io/harnessr/reference/hr_store.md),
   [`?hr_store_import`](https://elkronos.github.io/harnessr/reference/hr_store_import.md),
+  [`?hr_register_store_kind`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
   [`?hr_bench_save`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
   and
   [`?hr_trace_html`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md):

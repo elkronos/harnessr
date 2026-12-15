@@ -47,6 +47,12 @@ on.exit()."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -121,7 +127,8 @@ no dependencies), <code>"words"</code>, <code>"chars"</code>, <code>"tiktoken"</
 or a name registered via <code><a href="hr_set_tokenizer.html">hr_set_tokenizer()</a></code>.</p></dd>
 
 <dt><code>api</code> ("responses")</dt>
-<dd><p><code>"responses"</code> or <code>"chat"</code> request shape.</p></dd>
+<dd><p><code>"responses"</code> or <code>"chat"</code> request shape, or
+<code>"messages"</code> for Anthropic's Messages API (see <code><a href="hr_client.html">hr_client()</a></code>).</p></dd>
 
 <dt><code>api_base</code> ("https://api.openai.com/v1")</dt>
 <dd><p>API root; point this at a
@@ -148,8 +155,12 @@ retries were written, with no measurement behind the number.</p></dd>
 Untested: set when retries were written.</p></dd>
 
 <dt><code>request_timeout</code> (120)</dt>
-<dd><p>Per-request timeout, seconds. Untested:
-set when the HTTP client was written.</p></dd>
+<dd><p>Per-request timeout, seconds. A request
+that asks for many output tokens waits longer: at least 60 seconds
+plus one per 30 tokens asked for, up to an hour, since a reply that is
+not streamed sends nothing until it is done. Untested: set when the
+HTTP client was written; the longer wait was added after replies of
+32,768 tokens timed out.</p></dd>
 
 <dt><code>safety_margin</code> (0.10)</dt>
 <dd><p>Fraction of the context window left unused to
@@ -359,6 +370,26 @@ so a key printed changed, such as base64 encoded, URL encoded or split
 across lines, is not masked; it is not a security boundary. Untested:
 a choice.</p></dd>
 
+<dt><code>secret_guard</code> (FALSE)</dt>
+<dd><p>Whether <code><a href="hr_call.html">hr_call()</a></code> refuses, with an
+error of class <code>hr_secret_outbound</code>, a request whose messages or tools
+carry the value of a credential variable: a variable
+<code><a href="hr_step_command.html">hr_step_command()</a></code> hides as a credential, such as <code>OPENAI_API_KEY</code>,
+with a value of 8 characters or more. The error names the variable,
+never the value. Nothing is sent and nothing is spent. The automated
+run profiles turn it on (see <code><a href="hr_config_options.html">hr_config_options()</a></code>). Like masking, it
+matches exact text and is not a security boundary. Untested: a
+choice.</p></dd>
+
+<dt><code>offline_only</code> (FALSE)</dt>
+<dd><p>Whether a request that would reach a
+model is refused, with an error of class <code>hr_offline_only</code>: one sent
+over HTTP, through an ellmer chat, or to a backend function, and an
+embeddings request (<code><a href="hr_embed.html">hr_embed()</a></code>'s <code>fallback</code> then decides). Mock,
+script and replay clients still answer. A coding-agent run with an
+offline client turns it on, so a mock whose handler calls a real
+client cannot spend money in a run that has no dollar cap.</p></dd>
+
 <dt><code>price_max_age_days</code> (120)</dt>
 <dd><p>How old a price may be, in days, before
 a cost computed from it warns with class <code>hr_stale_price</code>. A price's age
@@ -393,6 +424,17 @@ diverge.</p></dd>
 document must fill at most this share of the input room <code><a href="hr_budget.html">hr_budget()</a></code>
 leaves on every model of the run. Untested: the other half was left
 for the error of counting tokens locally.</p></dd>
+
+<dt><code>auto_threshold</code> ("fixed")</dt>
+<dd><p>How that choice sets its cut-off.
+<code>"fixed"</code> uses <code>auto_max_tokens</code>. <code>"effective_window"</code> uses, in its
+place, the smallest effective window of the run's models, the length
+at which <code><a href="hr_probe_window.html">hr_probe_window()</a></code> found the model still reads reliably and
+which <code><a href="hr_register_model.html">hr_register_model()</a></code> records; the <code>auto_room_share</code> condition
+still applies. When a model of the run has no effective window
+recorded, the choice falls back to <code>auto_max_tokens</code> and its trace note
+says so. <code><a href="gr_route_calibrate.html">gr_route_calibrate()</a></code> measures where the recipes' answers
+diverge on a reading set and proposes a cut-off. Untested.</p></dd>
 
 <dt><code>reasoning_floor</code> (2048)</dt>
 <dd><p>The smallest output cap a request to a
@@ -435,7 +477,7 @@ than the default joins the store key of <code><a href="gr_read_many.html">gr_rea
 options; each keeps the constant's value. A trace records them, and
 <code>price_max_age_days</code>, <code>reserve_calls</code>, <code>reserve_usd</code>, <code>on_overflow</code>,
 <code>command_hide_env</code>, <code>command_env_keep</code>, <code>command_temp_home</code>,
-<code>command_hide_url_credentials</code> and <code>mask_secrets</code> (in its
+<code>command_hide_url_credentials</code>, <code>mask_secrets</code> and <code>secret_guard</code> (in its
 options snapshot) only when one is not its default, so a trace
 made at the defaults holds none of them. A function given
 as <code>on_overflow</code> is recorded as <code>"&lt;function&gt;"</code>. Each tuning setting's entry
@@ -443,7 +485,7 @@ above (<code>temperature</code>, <code>max_retries</code>, <code>retry_pause_bas
 <code>request_timeout</code>, <code>safety_margin</code>, <code>min_output_tokens</code>, <code>workers</code>,
 <code>price_max_age_days</code> and the settings listed last) says where its default
 came from, as do those of <code>allow_unpriced</code>, the reserves, <code>on_overflow</code>
-and the five credential settings;
+and the six credential settings;
 "untested" means no measurement backs the value. The other entries are
 switches, limits and names, which are choices rather than tuned values.</p>
     </div>

@@ -19,7 +19,8 @@ hr_client(
   retry_pause_base = NULL,
   timeout = NULL,
   extra_body = list(),
-  headers = NULL
+  headers = NULL,
+  prompt_cache = c("5m", "1h", "none")
 )
 ```
 
@@ -31,7 +32,8 @@ hr_client(
 
 - api:
 
-  `"responses"` (default) or `"chat"`.
+  `"responses"` (default), `"chat"`, or `"messages"` for Anthropic's
+  Messages API (see the section below).
 
 - api_key:
 
@@ -68,12 +70,37 @@ hr_client(
   option. `NA` as a value suppresses a header, which is how you drop the
   automatic `Authorization`.
 
+- prompt_cache:
+
+  For `api = "messages"`: how long the provider keeps the prompt cache,
+  `"5m"` (default), `"1h"`, or `"none"` to mark nothing. Ignored by the
+  other APIs, whose providers cache without being asked.
+
 ## Value
 
 An object of class `gr_client`: a list of the settings above.
 Constructing one makes no request and does not require a key; the key is
 resolved at call time by
 [`hr_api_key()`](https://elkronos.github.io/harnessr/reference/hr_api_key.md).
+
+## Anthropic's Messages API
+
+`api = "messages"` sends requests to Anthropic's own API
+(`https://api.anthropic.com/v1/messages` unless `base_url` says
+otherwise), with the key in `x-api-key` (from `api_key`, the
+`harnessr.api_key` option or `ANTHROPIC_API_KEY`) and the API version in
+`anthropic-version`. Use it for Claude, rather than Anthropic's
+OpenAI-compatible endpoint, because only this API caches prompts: each
+request marks the end of its system prompt and tools and the end of its
+conversation, so a request that repeats an earlier one's beginning pays
+a tenth of the input price or less for it. In a coding agent, where
+every step resends the whole conversation, that is most of the cost. The
+tokens read from and written to the cache are reported in each step's
+usage and priced with `cached_input_usd` and `cache_write_usd`
+([`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)).
+An account whose key is not tied to a workspace also needs
+`headers = c("anthropic-workspace-id" = ...)`. The API version used
+refuses `temperature`, so none is sent.
 
 ## Endpoints behind a company gateway
 

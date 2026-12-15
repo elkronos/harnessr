@@ -55,6 +55,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
@@ -90,12 +96,13 @@
     
 <p>Read this page if you have code written for readgpt, the package’s
 name up to version 0.6.0, or for its first version (v1), and want it to
-run on harnessr 0.7.0. Each table lists an old name, the name that
-replaced it and what to change in your code. None of the old names has
-an alias: calling an old function stops with “could not find function”.
-One section has no table: from 0.7.0 built-in models carry no prices, so
-you set the prices you pay. <code>NEWS.md</code> lists every change
-release by release.</p>
+run on harnessr 0.7.0 or the development version. “From harnessr 0.7.0”
+covers the two changes the development version makes to code written for
+0.7.0. Each table lists an old name, the name that replaced it and what
+to change in your code. None of the old names has an alias: calling an
+old function stops with “could not find function”. One section has no
+table: from 0.7.0 built-in models carry no prices, so you set the prices
+you pay. <code>NEWS.md</code> lists every change release by release.</p>
 <p>“What still loads”, at the end of this page, lists the old files
 harnessr still reads. harnessr does not read a response cache that
 readgpt 0.5.1 or earlier wrote.</p>
@@ -373,6 +380,43 @@ built-in model keeps its limits when you give only its prices:</p>
 checking them and keeping them current.</p>
 </div>
 <div class="section level2">
+<h2 id="from-0-7-0">From harnessr 0.7.0<a class="anchor" aria-label="anchor" href="#from-0-7-0"></a>
+</h2>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th>Old</th>
+<th>New</th>
+<th>What to change</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>GPTREAD_DOC_ROOTS</code></td>
+<td><code>HARNESSR_DOC_ROOTS</code></td>
+<td>Rename the variable where you set it. The app no longer reads the
+old name; when only the old name is set, it prints a notice and uses the
+default folder (see <code><a href="../articles/segment.html">vignette("segment")</a></code>).</td>
+</tr>
+<tr class="even">
+<td>command steps let variables ending <code>_SECRET_KEY</code>,
+<code>_PASSWD</code>, <code>_CREDENTIAL</code> or
+<code>_CREDENTIALS</code> through</td>
+<td>they are hidden, like <code>_API_KEY</code>
+</td>
+<td>A program that needs one, such as
+<code>GOOGLE_APPLICATION_CREDENTIALS</code> for Google’s client
+libraries, finds it empty. Name it in
+<code>hr_options(command_env_keep = )</code>, which also hides every
+variable the list does not keep.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section level2">
 <h2 id="from-v1">From v1<a class="anchor" aria-label="anchor" href="#from-v1"></a>
 </h2>
 <p>v1, the package’s first version, had six entry points that 0.2.0
@@ -528,7 +572,7 @@ valid”, in <code>test-contract-02.R</code>.</li>
 by an older version resumes. Tests: “a store written by an older version
 still resumes”, in <code>test-corpus.R</code>, and “a store entry
 written by 0.5.0 is read again once, then restored”, in
-<code>test-review3-corpus.R</code>.</li>
+<code>test-corpus-round3.R</code>.</li>
 <li>
 <strong>Class names.</strong> Objects keep their <code>gr_</code>
 classes, so an object saved before the rename still dispatches. Tests:

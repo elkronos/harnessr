@@ -157,22 +157,6 @@ The first three are listed again in `$refused`: a search that returned
 the paper under another record can show as a miss there, and a person
 should look at those rows before the figure is reported.
 
-## References
-
-Sampson, M., Zhang, L., Morrison, A., Barrowman, N. J., Clifford, T. J.,
-Platt, R. W., Klassen, T. P. and Moher, D. (2006). An alternative to the
-hand searching gold standard: validating methodological search filters
-using relative recall. *BMC Medical Research Methodology* 6, 33.
-
-Rethlefsen, M. L., Kirtley, S., Waffenschmidt, S., Ayala, A. P., Moher,
-D., Page, M. J., Koffel, J. B. and PRISMA-S Group (2021). PRISMA-S: an
-extension to the PRISMA Statement for Reporting Literature Searches in
-Systematic Reviews. *Systematic Reviews* 10, 39.
-
-Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
-fiducial limits illustrated in the case of the binomial. *Biometrika*
-26(4), 404-413.
-
 ## See also
 
 [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md),
@@ -186,9 +170,11 @@ Other corpus functions:
 [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md),
 [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md),
 [`gr_reference_consensus()`](https://elkronos.github.io/harnessr/reference/gr_reference_consensus.md),
+[`gr_repair()`](https://elkronos.github.io/harnessr/reference/gr_repair.md),
 [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md),
 [`gr_screen_sample_size()`](https://elkronos.github.io/harnessr/reference/gr_screen_sample_size.md),
-[`gr_search()`](https://elkronos.github.io/harnessr/reference/gr_search.md)
+[`gr_search()`](https://elkronos.github.io/harnessr/reference/gr_search.md),
+[`gr_validate_stage()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
 
 ## Examples
 

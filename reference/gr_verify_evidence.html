@@ -49,6 +49,12 @@ they are."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -79,7 +85,14 @@ they are.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">gr_verify_evidence</span><span class="op">(</span><span class="va">answer</span>, chunks <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">gr_verify_evidence</span><span class="op">(</span></span>
+<span>  <span class="va">answer</span>,</span>
+<span>  chunks <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  entailment <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  client <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  model <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  trace <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -104,6 +117,34 @@ so a <em>different</em> chunk set of the same size will match on id and compare
 each span against unrelated text, reporting <code>verified = FALSE</code> for evidence
 that is sound. An id the chunk set does not contain reports <code>NA</code>,
 because there was nothing to compare against.</p></dd>
+
+
+<dt id="arg-entailment">entailment<a class="anchor" aria-label="anchor" href="#arg-entailment"></a></dt>
+<dd><p><code>TRUE</code> to add an advisory <code>entailment</code> column: for each
+span that is a quotation (not an <code>"answer"</code> row), a model reads whether
+it supports the answer, through the core <code>"entailment"</code> verifier (see
+<code><a href="hr_verify.html">hr_verify()</a></code>): one fresh-context call per span, <code>"entailed"</code>,
+<code>"not_entailed"</code>, <code>"contradicted"</code>, or <code>"error"</code> when the check could
+not be read, with a verdict the model cannot back with the span's own
+words counted as not entailed. <code>NA</code> for an answer of <code>NOT_IN_DOCUMENT</code>.
+The column advises and changes nothing else: model checks pass many
+wrong answers, so validate it on labelled pairs before relying on it.
+<code>FALSE</code> (the default) makes no call.</p></dd>
+
+
+<dt id="arg-client">client<a class="anchor" aria-label="anchor" href="#arg-client"></a></dt>
+<dd><p>The client for the entailment check; needed with
+<code>entailment = TRUE</code>. A model from another family than the one that
+wrote the answer is the stronger check.</p></dd>
+
+
+<dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
+<dd><p>The model for the entailment check, or <code>NULL</code> for the
+client's default.</p></dd>
+
+
+<dt id="arg-trace">trace<a class="anchor" aria-label="anchor" href="#arg-trace"></a></dt>
+<dd><p>A <code>gr_trace</code> to record the entailment calls in, or <code>NULL</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

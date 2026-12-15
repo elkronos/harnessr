@@ -55,6 +55,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
@@ -88,18 +94,27 @@
 
     
     
-<p>harnessr is a harness for calls to large language models. Its core
-(the <code>hr_</code> functions) sends each request, checks it against
-your spending limits before it goes, can cache the reply, records it in
-a trace and checks what came back. The document layer (the
-<code>gr_</code> functions) is built on the core. It asks a model
+<p>harnessr is a harness for calls to large language models. It has
+three layers:</p>
+<ul>
+<li>The core (the <code>hr_</code> functions) sends each request, checks
+it against your spending limits before it goes, can cache the reply,
+records it in a trace and checks what came back.</li>
+<li>The document layer (the <code>gr_</code> functions) asks a model
 questions about your documents (a report, a contract, a folder of
 research papers) and returns the answer with a record of how it was
 reached: which parts of the document the model saw, what it was asked,
-what it said, and what that cost. You need no experience with language
-models.</p>
-<p>Every example below runs offline on a stand-in model, so it needs no
-account and costs nothing.</p>
+what it said, and what that cost.</li>
+<li>The coding-agent layer (the <code>ag_</code> functions) gives a
+model a task in a git repository, runs it in a sandbox under caps, and
+returns the change as a patch with a record of every step.</li>
+</ul>
+<p>The document and agent layers are built on the core and use only its
+exported functions. Most of this guide covers the core and the document
+layer; “The coding-agent layer” near the end points to the guides for
+the third. You need no experience with language models.</p>
+<p>The examples below that run use a stand-in model offline, so they
+need no account and cost nothing.</p>
 <div class="section level2">
 <h2 id="a-few-ideas-first">A few ideas first<a class="anchor" aria-label="anchor" href="#a-few-ideas-first"></a>
 </h2>
@@ -261,9 +276,9 @@ it at zero:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ellmer.tidyverse.org" class="external-link">ellmer</a></span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"claude-sonnet-4-5"</span>, context_window <span class="op">=</span> <span class="fl">200000</span>, max_output <span class="op">=</span> <span class="fl">64000</span>,</span>
-<span>                  input_usd <span class="op">=</span> <span class="fl">3</span>, output_usd <span class="op">=</span> <span class="fl">15</span><span class="op">)</span></span>
-<span><span class="va">cl</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_ellmer_client.html">hr_ellmer_client</a></span><span class="op">(</span><span class="fu"><a href="https://ellmer.tidyverse.org/reference/chat_anthropic.html" class="external-link">chat_anthropic</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-sonnet-4-5"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co"># A built-in model needs only its prices; its limits are known.</span></span>
+<span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"claude-opus-5-5"</span>, input_usd <span class="op">=</span> <span class="fl">4</span>, output_usd <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span>
+<span><span class="va">cl</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_ellmer_client.html">hr_ellmer_client</a></span><span class="op">(</span><span class="fu"><a href="https://ellmer.tidyverse.org/reference/chat_anthropic.html" class="external-link">chat_anthropic</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-opus-5-5"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/answer_document.html">answer_document</a></span><span class="op">(</span><span class="st">"report.pdf"</span>, <span class="st">"What was revenue?"</span>, <span class="st">"thorough"</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"llama3.1"</span>, context_window <span class="op">=</span> <span class="fl">128000</span>, max_output <span class="op">=</span> <span class="fl">4096</span>,</span>
@@ -359,12 +374,12 @@ Here is a 120,000-token document with a 4,000-token answer:</p>
 <p><code><a href="../articles/models.html">vignette("models")</a></code> covers the model registry, how to set
 the prices of many models from a file and what happens to a model with
 no price.</p>
-<p>Two safety limits are on from the start: $5 and 400 requests per run.
-harnessr checks each request before sending it, against what the run has
-spent plus the most that request could cost, and does not send one that
-could pass a limit. <code><a href="../reference/hr_call.html">hr_call()</a></code> then returns a result with
-<code>refused = TRUE</code>, and its <code>error</code> names the
-limit.</p>
+<p>Two safety limits are on from the start: 5 US dollars and 400
+requests per run. harnessr checks each request before sending it,
+against what the run has spent plus the most that request could cost,
+and does not send one that could pass a limit. <code><a href="../reference/hr_call.html">hr_call()</a></code>
+then returns a result with <code>refused = TRUE</code>, and its
+<code>error</code> names the limit.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"max_cost_usd"</span>, <span class="st">"max_calls"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt; max_cost_usd    max_calls </span></span>
@@ -457,9 +472,13 @@ only the most relevant few, among other strategies.</li>
 <li>Ingest has 6 extractors and 14 individually toggleable
 cleaners.</li>
 <li>Segment has 9 segmenters.</li>
-<li>Read has 12 strategies, each with a distinct traversal
+<li>Read has 13 strategies, each with a distinct traversal
 signature.</li>
 </ul>
+<p>One strategy, <code>agentic</code>, gives the model read-only tools:
+it searches the chunks by words, opens the ones it picks and answers
+with citations, under a cap of <code>max_tool_steps</code> requests. No
+recipe uses it; name it in <code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code> to try it.</p>
 <p>Any ingest composes with any segmenter and any reader.
 <code><a href="../reference/gr_recipe.html">gr_recipe()</a></code> binds one of each into a named pipeline. Run a
 recipe alongside others in <code><a href="../reference/gr_compare.html">gr_compare()</a></code> and it gives the
@@ -597,8 +616,8 @@ one row and both are empty:</p>
 <p>On a long document there is a row for every chunk used, and
 <code>page</code> and <code>section</code> tell you where to find the
 passage. The contents of each row’s <code>text</code> depend on the
-reading strategy. When the model is asked to quote the document,
-harnessr checks every quotation against the text and marks the answer
+reading strategy. If the model is asked to quote the document, harnessr
+checks every quotation against the text and marks the answer
 <code>partial</code> if one is not there.
 <code><a href="../articles/readers.html">vignette("readers")</a></code> shows both.</p>
 <p>To see the passages in place, write the answer out as a page.
@@ -635,7 +654,7 @@ one is marked partial, and printing it names the limit that stopped
 it.</p>
 <p>harnessr also refuses, before the first request, a run that could not
 finish inside the limits: one that would need more than 400 requests, or
-one whose chunks would cost more than $5 to send once.
+one whose chunks would cost more than 5 US dollars to send once.
 <code><a href="../articles/runs.html">vignette("runs")</a></code> covers the pre-flight check and how to
 cache a run so you pay for it once.</p>
 <p>A document run takes <code>effort</code> too, as in “Effort” above:
@@ -750,9 +769,9 @@ The table groups them by the stage of a run they belong to:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">settings</span><span class="op">$</span><span class="va">stage</span>, <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">settings</span><span class="op">$</span><span class="va">stage</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;       ingest      segment         read       screen      extract   synthesise </span></span>
-<span><span class="co">#&gt;           21           20           50           34           10           31 </span></span>
+<span><span class="co">#&gt;           22           20           52           34           10           31 </span></span>
 <span><span class="co">#&gt;     evaluate conversation      options </span></span>
-<span><span class="co">#&gt;           31           25           43</span></span></code></pre></div>
+<span><span class="co">#&gt;           31           25           46</span></span></code></pre></div>
 <table class="table">
 <colgroup>
 <col width="25%">
@@ -769,7 +788,7 @@ The table groups them by the stage of a run they belong to:</p>
 <tbody>
 <tr class="odd">
 <td>ingest</td>
-<td>21</td>
+<td>22</td>
 <td>
 <code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code>, or by name in
 <code><a href="../reference/answer_document.html">answer_document()</a></code>
@@ -785,7 +804,7 @@ The table groups them by the stage of a run they belong to:</p>
 </tr>
 <tr class="odd">
 <td>read</td>
-<td>50</td>
+<td>52</td>
 <td>
 <code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code>, or by name; <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>
 for a folder</td>
@@ -833,7 +852,7 @@ beside it</td>
 </tr>
 <tr class="odd">
 <td>options</td>
-<td>43</td>
+<td>46</td>
 <td>
 <code><a href="../reference/hr_options.html">hr_options()</a></code>, for the whole session</td>
 <td>
@@ -1021,7 +1040,12 @@ sooner</td>
 </tr>
 </tbody>
 </table>
-<p><code><a href="../articles/settings.html">vignette("settings")</a></code> lists all 265 with their defaults
+<p>Most of these defaults are provisional: a measurement study now under
+way will inform them, and any change will be announced in NEWS. See
+“Where defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>. The
+spending limits are the exception: they are safety rules and stay
+on.</p>
+<p><code><a href="../articles/settings.html">vignette("settings")</a></code> lists all 271 with their defaults
 and where each default came from, and <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code>
 returns them in R. The settings page links each setting that has a
 walkthrough to it; the walkthroughs sit at the end of ten guides. Each
@@ -1040,6 +1064,40 @@ criteria, <code><a href="../reference/gr_extract.html">gr_extract()</a></code> b
 ask for, and <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code> writes up the findings with
 each statement citing the study it came from.
 <code><a href="../articles/review.html">vignette("review")</a></code> covers each of these.</p>
+</div>
+<div class="section level2">
+<h2 id="the-coding-agent-layer">The coding-agent layer<a class="anchor" aria-label="anchor" href="#the-coding-agent-layer"></a>
+</h2>
+<p>The <code>ag_</code> functions point a model at a git repository.
+<code><a href="../reference/ag_task.html">ag_task()</a></code> says what to change and which tests check it, and
+<code><a href="../reference/ag_run.html">ag_run()</a></code> runs the task in a sandbox: a fresh tree of the
+repository at a commit, never your working folder. The model works
+through a small set of tools (<code>bash</code>, <code>search</code>,
+<code>view</code>, <code>edit</code>, <code>create</code> and
+<code>run_tests</code>), and <code><a href="../reference/ag_policy.html">ag_policy()</a></code> checks every call
+before it runs. A run ends in one of eight states, such as
+<code>"passed"</code> or <code>"budget"</code>, and returns its change
+as a patch. Your working tree changes only when you turn on applying
+patches and the tests pass.</p>
+<p>A run is set up by a run configuration from <code><a href="../reference/hr_config.html">hr_config()</a></code>.
+Its money, step, time, call and token caps are on by default. You can
+switch a cap off with an explicit argument, and the run then says so in
+its record and its report.</p>
+<ul>
+<li>
+<code><a href="../articles/agent.html">vignette("agent")</a></code>: tasks, sandboxes, tools and what a
+run returns.</li>
+<li>
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code>: <code><a href="../reference/hr_config.html">hr_config()</a></code>,
+its profiles, its caps and who may change each setting.</li>
+<li>
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code>: running arms over a task set,
+reading what the runs show, and testing a proposed change on held-out
+tasks before anyone adopts it.</li>
+<li>
+<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>: the sandbox, the policy and
+what keeps credentials out of a run.</li>
+</ul>
 </div>
 <div class="section level2">
 <h2 id="where-to-go-next">Next<a class="anchor" aria-label="anchor" href="#where-to-go-next"></a>
@@ -1103,6 +1161,11 @@ reviews, from a search export to a written review.</li>
 <code><a href="../articles/extending.html">vignette("extending")</a></code>: adding your own extractors,
 cleaners, segmenters, readers and embedders.</li>
 </ul>
+<p>The coding-agent guides are <code><a href="../articles/agent.html">vignette("agent")</a></code>,
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code>,
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code> and
+<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>, listed in “The coding-agent
+layer” above.</p>
 <p><code>browseVignettes("harnessr")</code> lists all the guides.</p>
 </div>
 <div class="section level2">

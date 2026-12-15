@@ -47,6 +47,12 @@ and sends nothing."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -171,9 +177,7 @@ the strata give only a coarse adjustment.</p></dd>
 <dd><p>For each pair, of the items both got wrong
 where both gave an answer (<code>outcome</code> not <code>NA</code>), the share where they
 gave the same wrong answer (each arm's most frequent wrong outcome on
-the item, compared after case and surrounding space are set aside). Kim
-et al. (2025, "Correlated errors in large language models") report
-this rate for models that share a provider or architecture.</p></dd>
+the item, compared after case and surrounding space are set aside).</p></dd>
 
 <dt>Hand-check sample</dt>
 <dd><p>Up to <code>n_check</code> items every arm got wrong,

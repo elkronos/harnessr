@@ -49,6 +49,12 @@ hr_report() or keep it as the next frozen sample."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -237,11 +243,11 @@ the result.</p>
 <p><strong>(a) Accuracy change.</strong> For item i, p_i is the share of the frozen runs
 that were correct and q_i the share of the live runs. The change is
 mean(q_i - p_i) over items, live minus frozen. Its two-sided interval at
-level 1 - <code>alpha</code> is a BCa cluster bootstrap (Efron 1987): each of the <code>B</code>
+level 1 - <code>alpha</code> is a BCa cluster bootstrap: each of the <code>B</code>
 resamples draws whole clusters with replacement, with all their items and
 runs, so the frozen and live values of an item stay paired. Accuracy
 changed when the interval excludes 0.</p>
-<p>As a cross-check the clustered McNemar test of Obuchowski (1998) is run
+<p>As a cross-check the clustered McNemar test is run
 on the same item accuracies. With x_1k and x_2k the sums of p_i and q_i
 over the items of cluster k, n_k its items, N the items and K the
 clusters, the estimates are P_j = sum_k x_jk / N and</p>
@@ -304,19 +310,14 @@ the result notes it. With one cluster there is nothing to resample, and
 both tests are left <code>NA</code>.</p>
     </div>
     <div class="section level2">
-    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Efron, B. (1987). Better bootstrap confidence intervals. <em>Journal of the
-American Statistical Association</em> 82(397), 171-185.</p>
-<p>Obuchowski, N. A. (1998). On the comparison of correlated proportions for
-clustered data. <em>Statistics in Medicine</em> 17(13), 1495-1507.</p>
-    </div>
-    <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="hr_benchmark.html">hr_benchmark()</a></code>, <code><a href="hr_report.html">hr_report()</a></code>, <code><a href="hr_mdd.html">hr_n_needed()</a></code>, <code><a href="hr_bench_save.html">hr_bench_read()</a></code></p>
 <p>Other harness:
 <code><a href="gr_arm.html">gr_arm()</a></code>,
 <code><a href="gr_condensation_check.html">gr_condensation_check()</a></code>,
+<code><a href="gr_experiment_runner.html">gr_experiment_runner()</a></code>,
 <code><a href="gr_qa_reference.html">gr_qa_reference()</a></code>,
+<code><a href="gr_reading_set.html">gr_reading_set()</a></code>,
 <code><a href="gr_reverse_text.html">gr_reverse_text()</a></code>,
 <code><a href="gr_scorer_answer.html">gr_scorer_answer()</a></code>,
 <code><a href="hr_arm.html">hr_arm()</a></code>,
@@ -324,25 +325,62 @@ clustered data. <em>Statistics in Medicine</em> 17(13), 1495-1507.</p>
 <code><a href="hr_benchmark.html">hr_benchmark()</a></code>,
 <code><a href="hr_chain.html">hr_chain()</a></code>,
 <code><a href="hr_command_digest.html">hr_command_digest()</a></code>,
+<code><a href="hr_config.html">hr_config()</a></code>,
+<code><a href="hr_config_diff.html">hr_config_diff()</a></code>,
+<code><a href="hr_config_governor.html">hr_config_governor()</a></code>,
+<code><a href="hr_config_hash.html">hr_config_hash()</a></code>,
+<code><a href="hr_config_options.html">hr_config_options()</a></code>,
+<code><a href="hr_config_profile.html">hr_config_profile()</a></code>,
+<code><a href="hr_config_profile_apply.html">hr_config_profile_apply()</a></code>,
+<code><a href="hr_constraints.html">hr_constraints()</a></code>,
+<code><a href="hr_context_apply.html">hr_context_apply()</a></code>,
 <code><a href="hr_contrast.html">hr_contrast()</a></code>,
+<code><a href="hr_data_framing.html">hr_data_framing()</a></code>,
+<code><a href="hr_decisions.html">hr_decisions()</a></code>,
+<code><a href="hr_design_study.html">hr_design_study()</a></code>,
 <code><a href="hr_dialogue_check.html">hr_dialogue_check()</a></code>,
+<code><a href="hr_draft_patch.html">hr_draft_patch()</a></code>,
 <code><a href="hr_effort_check.html">hr_effort_check()</a></code>,
 <code><a href="hr_effort_escalate.html">hr_effort_escalate()</a></code>,
 <code><a href="hr_effort_event.html">hr_effort_event()</a></code>,
 <code><a href="hr_effort_log.html">hr_effort_log()</a></code>,
+<code><a href="hr_experiment.html">hr_experiment()</a></code>,
+<code><a href="hr_experiment_bench.html">hr_experiment_bench()</a></code>,
+<code><a href="hr_experiment_metrics.html">hr_experiment_metrics()</a></code>,
+<code><a href="hr_experiment_read.html">hr_experiment_read()</a></code>,
+<code><a href="hr_experiment_report.html">hr_experiment_report()</a></code>,
+<code><a href="hr_findings.html">hr_findings()</a></code>,
+<code><a href="hr_gate.html">hr_gate()</a></code>,
+<code><a href="hr_instructions.html">hr_instructions()</a></code>,
 <code><a href="hr_mdd.html">hr_mdd()</a></code>,
 <code><a href="hr_modules.html">hr_modules()</a></code>,
+<code><a href="hr_monitor.html">hr_monitor()</a></code>,
+<code><a href="hr_observation_cap.html">hr_observation_cap()</a></code>,
+<code><a href="hr_profile_choose.html">hr_profile_choose()</a></code>,
+<code><a href="hr_profiles.html">hr_profiles()</a></code>,
+<code><a href="hr_propose.html">hr_propose()</a></code>,
 <code><a href="hr_reference.html">hr_reference()</a></code>,
 <code><a href="hr_register.html">hr_register()</a></code>,
+<code><a href="hr_register_kind.html">hr_register_kind()</a></code>,
+<code><a href="hr_register_profile.html">hr_register_profile()</a></code>,
 <code><a href="hr_report.html">hr_report()</a></code>,
 <code><a href="hr_scorer.html">hr_scorer()</a></code>,
+<code><a href="hr_secrets_found.html">hr_secrets_found()</a></code>,
 <code><a href="hr_set.html">hr_set()</a></code>,
 <code><a href="hr_settings.html">hr_settings()</a></code>,
+<code><a href="hr_signoff.html">hr_signoff()</a></code>,
 <code><a href="hr_skill.html">hr_skill()</a></code>,
 <code><a href="hr_step.html">hr_step()</a></code>,
 <code><a href="hr_step_command.html">hr_step_command()</a></code>,
 <code><a href="hr_sweep.html">hr_sweep()</a></code>,
-<code><a href="hr_sweep_check.html">hr_sweep_check()</a></code></p></div>
+<code><a href="hr_sweep_check.html">hr_sweep_check()</a></code>,
+<code><a href="hr_tests_verdict.html">hr_tests_verdict()</a></code>,
+<code><a href="hr_tool.html">hr_tool()</a></code>,
+<code><a href="hr_tool_fn.html">hr_tool_fn()</a></code>,
+<code><a href="hr_tool_loop.html">hr_tool_loop()</a></code>,
+<code><a href="hr_trace_event.html">hr_trace_event()</a></code>,
+<code><a href="hr_verdict.html">hr_verdict()</a></code>,
+<code><a href="hr_verify.html">hr_verify()</a></code></p></div>
     </div>
 
     <div class="section level2">
@@ -370,7 +408,7 @@ clustered data. <em>Statistics in Medicine</em> 17(13), 1495-1507.</p>
 <span class="r-in"><span><span class="va">drift</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_drift_check&gt; arm 'ask': 5 frozen run(s) vs 5 live, 6 item(s) in 3 cluster(s); alpha 0.05</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> (a) Accuracy: frozen 1.000, live 0.667, change -0.333 [-0.500, -0.167], p 0.0122; changed: yes</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     Clustered McNemar (Obuchowski): X^2 4.000, p 0.0455; agrees: yes</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     Clustered McNemar: X^2 4.000, p 0.0455; agrees: yes</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> (b) Flips: between frozen runs 0.000, between live runs 0.000, frozen vs live 0.333, excess 0.333 (one-sided lower 0.000), p 0.333; in excess: no</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     Frozen pairs flip 0.000 to 0.000; frozen-live pairs 0.333 to 0.333</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Drift: yes; alert at 0.100: crossed</span>

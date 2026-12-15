@@ -47,6 +47,12 @@ its configuration and hr_judge_valid() says it still holds."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -88,7 +94,8 @@ its configuration and <code>hr_judge_valid()</code> says it still holds.</p>
 <span>  task <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  inclusion_prob <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  ceiling <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  registration <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  registration <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  cluster <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">hr_judge_valid</span><span class="op">(</span><span class="va">validation</span>, <span class="va">judge_config</span><span class="op">)</span></span>
@@ -193,6 +200,20 @@ admission can tell whether the registration came first. Without
 <code>registration</code> the record keeps no import time.</p></dd>
 
 
+<dt id="arg-cluster">cluster<a class="anchor" aria-label="anchor" href="#arg-cluster"></a></dt>
+<dd><p>Optional. The cluster of each row of <code>labels</code>, such as the
+document or repository an item comes from, with no <code>NA</code>. Items from one
+cluster are not independent, and intervals that treat them as
+independent are too narrow. With <code>cluster</code> the record gains
+<code>clustered</code>: kappa, sensitivity and specificity with percentile
+intervals from a bootstrap that resamples whole clusters (<code>B</code>
+resamples, <code>seed</code>), and the number of clusters. The other fields, and
+<code>hash</code>, which covers the fields from <code>config_hash</code> to <code>validated_at</code>,
+are as without it. <code><a href="hr_judge_validation_save.html">hr_judge_validation_save()</a></code> writes <code>clustered</code> to
+the file, so a record made with <code>cluster</code> has a different
+<code>record_sha256</code> from one made without it.</p></dd>
+
+
 <dt id="arg-validation">validation<a class="anchor" aria-label="anchor" href="#arg-validation"></a></dt>
 <dd><p>An <code>hr_judge_validation</code>.</p></dd>
 
@@ -222,6 +243,8 @@ and <code>specificity_weighted</code> when the inclusion probabilities vary (one
 data frames: <code>estimate</code>, <code>lower</code>, <code>upper</code> and <code>n</code>), with <code>ceiling</code>
 <code>ceiling_design</code>, <code>n_ceiling</code>, <code>ceiling_raters</code> and <code>human_kappa</code> or
 <code>human_alpha</code> (one-row data frames: <code>estimate</code>, <code>lower</code> and <code>upper</code>),
+<code>clustered</code> with <code>cluster</code> (a data frame: <code>statistic</code>, <code>estimate</code>,
+<code>lower</code>, <code>upper</code> and <code>clusters</code>),
 <code>registration_sha256</code> with <code>registration</code>, and with it
 <code>labels_imported_utc</code> when <code>labels</code> carries an <code>imported_utc</code> attribute
 (as <code><a href="hr_scores_judge_labels.html">hr_scores_judge_labels()</a></code> gives it, from the scores), <code>origin</code>
@@ -240,8 +263,7 @@ specificity, with Wilson intervals, and the half-width of the
 sensitivity interval;</p></li>
 <li><p>the swap-inconsistency rate: the share of judged items whose verdict
 changed with the presentation order, with a Wilson interval (<code>NA</code> for a
-one-order judge). Swap inconsistency is the position-bias measure of
-Zheng et al. (2023).</p></li>
+one-order judge). Swap inconsistency measures position bias.</p></li>
 </ul><p>At least 50 human-positive and 50 human-negative items are required, and a
 smaller sample is refused with an error of class <code>hr_judge_too_few_labels</code>.
 A bare total is not enough: at 10% prevalence 100 labels hold 10
@@ -345,16 +367,6 @@ must carry the same <code>rubric_sha256</code>, or the call stops with
 <code>hr_scores_rubric_mismatch</code>.</p>
     </div>
     <div class="section level2">
-    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Cohen, J. (1960). A coefficient of agreement for nominal scales.
-<em>Educational and Psychological Measurement</em> 20(1), 37-46.</p>
-<p>Wilson, E. B. (1927). Probable inference, the law of succession, and
-statistical inference. <em>Journal of the American Statistical Association</em>
-22(158), 209-212.</p>
-<p>Zheng, L. et al. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot
-Arena. <em>Advances in Neural Information Processing Systems</em> 36.</p>
-    </div>
-    <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="hr_judge.html">hr_judge()</a></code>, <code><a href="hr_scorer_judge.html">hr_scorer_judge()</a></code>, <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code></p>
 <p>Other judges:
@@ -392,7 +404,7 @@ Arena. <em>Advances in Neural Information Processing Systems</em> 36.</p>
 <span class="r-in"><span><span class="va">v</span> <span class="op">&lt;-</span> <span class="fu">hr_judge_validate</span><span class="op">(</span><span class="va">cfg</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="va">judge</span>, human <span class="op">=</span> <span class="va">human</span><span class="op">)</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">v</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_validation&gt; config 76e45eaf9cc6 (grade, mock-model)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 d00e2bda0869</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 36c98dff7230</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: not given, labels_sha256 882720647ca0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   kappa:       0.850 [0.750, 0.950]</span>

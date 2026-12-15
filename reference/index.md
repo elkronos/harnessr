@@ -22,6 +22,12 @@ for trace files and the HTML report.
 
 - [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
   : Call a model
+- [`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md)
+  : Define a tool a model may ask to call
+- [`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md)
+  : A tool with the function that runs it
+- [`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md)
+  : Let a model call read-only tools until it answers
 - [`gr_result`](https://elkronos.github.io/harnessr/reference/gr_result.md)
   : The result of one model call
 - [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
@@ -76,6 +82,9 @@ See
   : Look up a model's capabilities
 - [`hr_model_limits()`](https://elkronos.github.io/harnessr/reference/hr_model_limits.md)
   : Context and output limits for a model
+- [`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md)
+  [`print(`*`<hr_window_probe>`*`)`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md)
+  : Measure a model's effective context window
 - [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
   : Register a model, or set the prices of a known one
 - [`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md)
@@ -186,6 +195,8 @@ recorded run without a model. See
   : Get or set package options
 - [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
   : Limits on what a run may send
+- [`hr_governor_tick()`](https://elkronos.github.io/harnessr/reference/hr_governor_tick.md)
+  : Count a loop step against the run's limits
 - [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
   : A response cache
 - [`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)
@@ -196,6 +207,8 @@ recorded run without a model. See
   : Delete every entry in a cache
 - [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
   : A client that answers from a recorded run
+- [`hr_hash()`](https://elkronos.github.io/harnessr/reference/hr_hash.md)
+  : A stable hash of an R value
 
 ### Store
 
@@ -249,8 +262,64 @@ and turn that program’s result into text for a prompt. See
   : A step that runs a program
 - [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md)
   : A command result as text for a prompt
+- [`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md)
+  : Run a verifier on a candidate
+- [`hr_verdict()`](https://elkronos.github.io/harnessr/reference/hr_verdict.md)
+  : A verifier's verdict
+- [`hr_tests_verdict()`](https://elkronos.github.io/harnessr/reference/hr_tests_verdict.md)
+  : The verdict on a test run's result
+- [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)
+  : Apply a context strategy to the messages of a request
+- [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md)
+  : Constraints a run must keep
+- [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md)
+  : Cap a tool output, keeping its start and end, and spill the rest to
+  a file
+- [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md)
+  : The framing line: content is data, not instructions
+- [`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md)
+  : Credentials found in text
+- [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md)
+  : Read a repository's instruction files
+- [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
+  : Record a typed event of a run
 - [`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md)
   : Read a skill folder
+
+### Run configuration
+
+Hold every setting of a harness run in one validated object, with the
+evidence for each default and who may change it; start from a profile,
+compare two configurations and hash one for the record. Read back the
+choices a run made, with their reasons. See
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md),
+and “Coding-agent run settings” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
+for every default.
+
+- [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  : A run configuration
+- [`hr_config_profile()`](https://elkronos.github.io/harnessr/reference/hr_config_profile.md)
+  : The settings of a profile
+- [`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md)
+  [`hr_unregister_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md)
+  : Register a measured profile
+- [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md)
+  : The registered profiles
+- [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md)
+  : Choose a registered profile
+- [`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md)
+  : Use a registered profile in a run configuration
+- [`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md)
+  : The hash of a run configuration
+- [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md)
+  : The settings two run configurations differ on
+- [`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md)
+  : The governor a run configuration sets
+- [`hr_config_options()`](https://elkronos.github.io/harnessr/reference/hr_config_options.md)
+  : The options a run configuration sets
+- [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+  : The decisions of a run
 
 ### Modules and the registry
 
@@ -266,6 +335,8 @@ with a reader.
 
 - [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
   : Register a module of any kind
+- [`hr_register_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_kind.md)
+  : Tell the core about a kind of module
 - [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md)
   : List the registered modules of every kind
 - [`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)
@@ -325,6 +396,42 @@ for the benchmark file.
   : A rule for scoring an arm's output
 - [`hr_assign_splits()`](https://elkronos.github.io/harnessr/reference/hr_assign_splits.md)
   : Assign reference items to splits by cluster
+
+### Experiments and proposals
+
+Run arms over tasks and seeds and compare each with a reference and a
+rerun of it; then turn what the runs show into a change: findings, a
+proposal registered before scoring, a gate on held-out tasks, a person’s
+sign-off, a drafted patch, monitoring that reports and never applies,
+and a plan for a study’s size. See
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md).
+
+- [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  [`print(`*`<hr_experiment>`*`)`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  : Run an experiment: arms x tasks x seeds, resumable
+- [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md)
+  : Read an experiment's results
+- [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md)
+  : An experiment as a benchmark table
+- [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md)
+  : Metrics of an experiment's runs, per arm
+- [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
+  [`print(`*`<hr_experiment_report>`*`)`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
+  : Report an experiment against a reference arm and a rerun
+- [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
+  : What an experiment's runs show, read-only
+- [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
+  : Propose a change, registered before it is tested
+- [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+  : Decide a proposal on held-out tasks
+- [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)
+  : Sign off a passed gate
+- [`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md)
+  : Draft a code change as a patch, without applying it
+- [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md)
+  : Watch runs for drift: report, or propose an experiment
+- [`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
+  : Design a study: the model proposes, the code sizes and prices it
 
 ### Judges
 
@@ -616,6 +723,16 @@ stopping test for prioritised screening. See
   : Write a review from an extraction table
 - [`gr_recheck()`](https://elkronos.github.io/harnessr/reference/gr_recheck.md)
   : Check and render an edited write-up again
+- [`gr_repair()`](https://elkronos.github.io/harnessr/reference/gr_repair.md)
+  : Repair the flagged sentences of a write-up
+- [`gr_validate_stage()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
+  [`gr_validate_answer()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
+  [`gr_validate_chunks()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
+  [`gr_validate_screening()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
+  [`gr_validate_extraction()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
+  [`gr_validate_claims()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
+  [`gr_validate_synthesis()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
+  : Check a stage object before the next stage reads it
 - [`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md)
   : Count what happened to every document
 - [`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md)
@@ -641,6 +758,17 @@ and
   : A reference of questions about documents
 - [`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md)
   : Score a reading recipe's answer against acceptable answers
+- [`gr_reading_set()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+  [`print(`*`<gr_reading_set>`*`)`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+  [`gr_reading_set_write()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+  [`gr_reading_set_read()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+  [`gr_reading_set_verify()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+  [`gr_reading_tasks()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+  : Versioned reading sets
+- [`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md)
+  : An experiment runner for reading arms
+- [`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md)
+  : Measure where whole-document reading stops paying, per model
 - [`gr_condensation_check()`](https://elkronos.github.io/harnessr/reference/gr_condensation_check.md)
   [`print(`*`<gr_condensation_check>`*`)`](https://elkronos.github.io/harnessr/reference/gr_condensation_check.md)
   [`gr_condensation_summary()`](https://elkronos.github.io/harnessr/reference/gr_condensation_check.md)
@@ -707,3 +835,94 @@ contract. See
 
 - [`gr_check_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_check_segmenter.md)
   : Check a segmenter against the segmenter contract
+
+## Coding agent
+
+The coding-agent layer, built on the core: the loop that runs a task to
+a tested patch, the sandboxes and the policy that hold it, the tools a
+model may call, and task sets and calibration that compare settings on
+your model.
+
+### Tasks and runs
+
+Say what to do and how to check it, run it to one of eight terminal
+states, and read, report, diagnose, resume or replay the run folder. Run
+a task from a file or a script. See
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
+
+- [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
+  : A coding task
+- [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+  : Run a coding task
+- [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md)
+  : Run a coding-agent task from a run file
+- [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md)
+  : The result of a run
+- [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)
+  : The report of an agent run
+- [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
+  : Diagnose finished runs
+- [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+  : Resume a stopped run
+- [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md)
+  : Replay a recorded run
+
+### Sandboxes, policy and audit
+
+Where commands run and what they may touch, the rules every tool call
+passes, and a check of finished runs for leaked secrets. See
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md).
+
+- [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)
+  : Prepare a sandbox for a run
+- [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md)
+  : Build the container sandbox's image
+- [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md)
+  : Measure how big a sandbox a set of tasks needs
+- [`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md)
+  : The seatbelt profile for a workspace
+- [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md)
+  : A run's tool policy
+- [`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md)
+  : Check one tool call against a policy
+- [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md)
+  : The commands an allowlist permits by default
+- [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md)
+  : Audit finished runs for leaks and followed canaries
+
+### Tools
+
+Hand the agent a function of your own as a read-only tool. See “Tools
+and the policy” in
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
+
+- [`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+  : Offer an R function to the agent as a tool
+
+### Task sets and calibration
+
+Task sets on disk, tasks mined from a package’s history and checked to
+fail before the fix, the reference configuration, a runner for
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+and a calibration over a grid of settings. See
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md).
+
+- [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+  [`print(`*`<ag_task_set>`*`)`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+  [`ag_task_set_write()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+  [`ag_task_set_read()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+  [`ag_task_set_tasks()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+  : Versioned task sets
+- [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md)
+  : Check mined tasks against their own solutions
+- [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md)
+  : Check that task prompts state what their hidden tests need
+- [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md)
+  : Mine coding tasks from a repository's history
+- [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md)
+  : The reference configuration
+- [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md)
+  : Agent runs as experiment runs
+- [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
+  [`print(`*`<ag_calibration>`*`)`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
+  : Calibrate agent settings on your model

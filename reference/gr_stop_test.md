@@ -3,8 +3,7 @@
 After each screened record, tests the null hypothesis that recall is
 still below `target`, given what has been screened and how many records
 are left. Screening may stop at the first record where the p-value falls
-below `alpha`. This is the test of Callaghan and Muller-Hansen (2020),
-computed with
+below `alpha`. The test is computed with
 [`stats::phyper()`](https://rdrr.io/r/stats/Hypergeometric.html). It is
 for prioritised screening only (records read in ranked order, as
 [`hr_baseline_ranker()`](https://elkronos.github.io/harnessr/reference/hr_baseline_ranker.md)
@@ -96,12 +95,6 @@ when it ranks worse than chance. The minimum over m and the look after
 every record are not corrected for repeated testing, as in the original
 method. No stopping rule is standard; report the rule and its settings
 with the result.
-
-## References
-
-Callaghan, M. W. and Muller-Hansen, F. (2020). Statistical stopping
-criteria for automated screening in systematic reviews. *Systematic
-Reviews* 9, 273.
 
 ## See also
 

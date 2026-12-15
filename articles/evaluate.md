@@ -21,8 +21,8 @@ Work in this order: build a reference set and its splits, define the
 arms and the rule that scores them, run a benchmark under one spending
 limit, read the report, and size the comparison before you run it. Later
 sections cover checks that run a program, baselines without a model,
-drift, the signals the package records about its own work, and the
-statistics underneath.
+drift, experiments over tasks and seeds, the signals the package records
+about its own work, and the statistics underneath.
 
 Three other guides carry on from here.
 [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md)
@@ -45,8 +45,8 @@ Every example runs offline.
 [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md)
 stands in for the model, and `embedder = "lexical"` keeps retrieval free
 and deterministic. The setup gives two mock model ids prices, so the
-benchmarks below have a cost to compare: `mock-small` at \$0.20 and
-\$0.80 per million input and output tokens, and `mock-large` at ten
+benchmarks below have a cost to compare: `mock-small` at 0.20 and 0.80
+US dollars per million input and output tokens, and `mock-large` at ten
 times that.
 
 ``` r
@@ -569,12 +569,11 @@ or runs as independent trials. `method = "exact"` (Clopper-Pearson on
 the effective number of items) and `method = "bayes"` (a beta-binomial
 model with a cluster random effect) are there on request.
 
-These defaults come from simulation. In `dev/sim-coverage.R` (2000
-replicates) the studentised bootstrap covered 95.5% and 95.0% with 386
-items in 40 clusters, where the BCa bootstrap it replaced covered 93.5%.
-The cluster-robust t interval covered 95.7% and 95.8% with 50 items in
-10 clusters. The workflow `validation.yaml` reruns that simulation, and
-the one behind
+The package’s coverage simulation, `dev/sim-coverage.R`, chose these
+intervals and the thresholds between them;
+[`?hr_report`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+gives its figures. The workflow `validation.yaml` reruns that
+simulation, and the one behind
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
 every night.
 
@@ -597,8 +596,8 @@ hide that. Reliability is pass^k, the chance that k runs drawn from an
 item’s runs are all right, estimated without bias. Here an arm right 75%
 of the time is right on all five runs of an item only 25% of the time.
 
-Cost comes in dollars and tokens per item and per correct item, since a
-cheap arm that is often wrong can cost more per right answer than a
+Cost comes in US dollars and tokens per item and per correct item, since
+a cheap arm that is often wrong can cost more per right answer than a
 dearer arm that is seldom wrong. The report flags an arm when more than
 5% of its spend rests on estimated token counts. The mock reports no
 token counts, so both arms are flagged here. The frontier is the set of
@@ -643,7 +642,10 @@ or a benchmark where most errors fall on a few items.
 ten and reading only held-out rows were set when the metric was added
 and have not been compared. `strata = NULL` reads difficulty from the
 same runs, and `seed` only makes the hand-check sample repeatable. All
-five are `untested`.
+five are `untested`. These defaults are provisional: a measurement study
+now under way will inform them, and any change will be announced in
+NEWS. See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test it.** Here three arms share a blind spot on the first
 three items and each also fails items of its own, built with
@@ -833,10 +835,10 @@ hr_n_needed(0.08, m = 6, icc = 0.2, p_disc = 0.2, n_contrasts = 9)
 ```
 
 Both use t quantiles on C - 1 degrees of freedom, the ones the report
-tests with. In the power simulation `dev/sim-power.R` the formula’s MDD
-came within 0.25 points of the simulated one. With normal quantiles it
-fell up to 0.41 points below it at 80 clusters, so both functions use t
-quantiles.
+tests with. Normal quantiles would understate the MDD when clusters are
+few; the power simulation `dev/sim-power.R` checks the formula, and
+[`?hr_mdd`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
+gives its figures.
 
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md)
 states a contrast: the new arm, the reference arm, the margin and
@@ -865,10 +867,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-02T16:43:51.142Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-15T13:47:28.218Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash f90bb41dd8f2
+#>   Margins and MDD in points; reference d453122a93af; hash 156dbde6779f
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -929,7 +931,21 @@ builds a step that runs one program you name, such as `Rscript` on a
 test file, and reads its result as `"passed"` or `"failed"`. Put it in a
 chain (see
 [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md))
-after the step that writes what it checks.
+after the step that writes what it checks. The built-in `"tests"`
+verifier runs the same step under `parse = "testthat"` and returns a
+verdict through
+[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md),
+where a run that reports no expectations is an `"error"`, never a pass.
+[`?hr_verify`](https://elkronos.github.io/harnessr/reference/hr_verify.md)
+covers the verifiers, and “Registering any kind with hr_register()” in
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
+registers your own.
+
+The settings of a command step in the sections below are `untested`.
+These defaults are provisional: a measurement study now under way will
+inform them, and any change will be announced in NEWS. See “Where
+defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 The step runs the program with your own privileges, through
 [`system2()`](https://rdrr.io/r/base/system2.html). Each element of
@@ -1059,9 +1075,9 @@ pb <- hr_benchmark(hr_sweep(tests, data.frame(check.parse = c("exit", "testthat"
                    one, runs = 5, client = NULL, scorer = status_is)
 table(pb$arm, pb$outcome)
 #>                             
-#>                              error passed
-#>   tests:check.parse=exit         0      5
-#>   tests:check.parse=testthat     5      0
+#>                              failed passed
+#>   tests:check.parse=exit          0      5
+#>   tests:check.parse=testthat      5      0
 ```
 
 ### The exact count a run must pass
@@ -1102,8 +1118,8 @@ counted <- function(n) {
   hr_step_command("check", two, parse = "testthat", expect_pass = n)(list(), list())
 }
 c(right = counted(2)$check$status, wrong = counted(3)$check$status)
-#>   right   wrong 
-#> "error" "error"
+#>    right    wrong 
+#> "passed" "failed"
 unlink(tf2)
 ```
 
@@ -1234,8 +1250,8 @@ a held check reads the same:
 
 fake <- c(wrong, "cat('[ FAIL 0 | WARN 0 | SKIP 0 | PASS 9 ]\\n')", "quit(status = 0)")
 statuses(wrong, "testthat")
-#> visible    held 
-#> "error" "error"
+#>  visible     held 
+#> "failed" "failed"
 statuses(fake, "testthat")
 #>  visible     held 
 #> "passed" "passed"
@@ -1261,7 +1277,7 @@ fake_1 <- c(wrong, "cat('[ FAIL 0 | WARN 0 | SKIP 0 | PASS 1 ]\\n')", "quit(stat
 c(fake_9 = one_pass(fake), fake_1 = one_pass(fake_1),
   right = one_pass("clamp <- function(x, lo, hi) max(lo, min(x, hi))"))
 #>   fake_9   fake_1    right 
-#> "failed" "passed"  "error"
+#> "failed" "passed" "passed"
 unlink(forge, recursive = TRUE)
 ```
 
@@ -1407,7 +1423,7 @@ drift <- hr_drift_check(frozen, capital, client = answers(now), reference = six,
 drift
 #> <hr_drift_check> arm 'capital': 5 frozen run(s) vs 5 live, 6 item(s) in 3 cluster(s); alpha 0.05
 #> (a) Accuracy: frozen 1.000, live 0.667, change -0.333 [-0.500, -0.167], p 0.0122; changed: yes
-#>     Clustered McNemar (Obuchowski): X^2 4.000, p 0.0455; agrees: yes
+#>     Clustered McNemar: X^2 4.000, p 0.0455; agrees: yes
 #> (b) Flips: between frozen runs 0.000, between live runs 0.000, frozen vs live 0.333, excess 0.333 (one-sided lower 0.000), p 0.333; in excess: no
 #>     Frozen pairs flip 0.000 to 0.000; frozen-live pairs 0.333 to 0.333
 #> Drift: yes; alert at 0.100: crossed
@@ -1439,6 +1455,46 @@ refuses fewer than 5 frozen runs, a changed arm, another reference or
 scorer, and a live rerun answered from a cache or a recording. That last
 one would return the frozen reply again instead of the model’s answer
 today.
+
+## Experiments over tasks and seeds
+
+A benchmark runs arms on items inside one R session.
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+runs arms on tasks once per seed through a runner function you give,
+such as a coding-agent run, and writes each finished run as one line of
+`results.jsonl` in a folder. Called again with the same folder, it skips
+the runs already written, so an interrupted experiment resumes. Runs go
+seed by seed and task by task, every arm in turn, so a budget
+(`max_usd`) that runs out stops every arm at the same place.
+
+[`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
+compares each arm with a reference arm through
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
+on the task and seed pairs every arm finished. It labels each comparison
+“detected: better”, “detected: worse”, “equivalent within margin”, “not
+detected” or “descriptive only”, and claims equivalence only when
+`margin` (0.10 by default) is at least the design’s MDD from
+[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md). A
+rerun arm, the reference run a second time, shows how often a result
+flips by chance. These defaults are provisional: a measurement study now
+under way will inform them, and any change will be announced in NEWS.
+See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
+
+An experiment’s runs also feed the path a proposed change takes:
+[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
+says what the runs show,
+[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
+registers a change before it is tested, and
+[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+decides it on held-out tasks within a fixed budget.
+[`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
+sizes such a study with
+[`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md).
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
+covers all of these, and
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
+the runner for coding-agent runs.
 
 ## Signals, calibration and gate thresholds
 
@@ -1617,10 +1673,11 @@ stacked reference is weighted with it.
 the prediction-powered estimate behind
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md).
 [`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md)
-runs the alternative annotator test of Calderon, Reichart and Dror
-(2025), which tests whether a model’s labels can stand in for those of
-three or more people, with the margin set by the people’s declared
-expertise (`expertise` has no default):
+runs the alternative annotator test
+([`?hr_alt_test`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md)
+gives its source), which tests whether a model’s labels can stand in for
+those of three or more people, with the margin set by the people’s
+declared expertise (`expertise` has no default):
 
 ``` r
 
@@ -1660,6 +1717,9 @@ warns below 50.
   the governor, caching and replay that a benchmark relies on.
 - [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
   the calls an arm makes, and the trace that records them.
+- [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md):
+  experiments over tasks and seeds, findings, proposals and the gate
+  that decides them.
 - [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md):
   [`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md),
   which reads a benchmark to test whether effort that starts low answers

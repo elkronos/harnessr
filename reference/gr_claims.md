@@ -143,7 +143,10 @@ An object of class `gr_claims`:
 - `support`:
 
   Long: `claim_id`, `study`, `role` (`"supports"` or `"contradicts"`).
-  Join it to `$studies` to reach documents and quotes.
+  Join it to `$studies` to reach documents and quotes. When the
+  extraction carried its evidence, also `document_id`, `chunk_ids` and
+  `pages`: where the study's verified values are in its document (chunk
+  ids and pages comma-joined, or NA).
 
 - `studies`:
 
@@ -176,9 +179,10 @@ An object of class `gr_claims`:
 
   Each extracted value of the studies, one row per study and field:
   `study`, `document`, `field`, `value`, `status` (`"verified"`,
-  `"unverified"` or `"not reported"`) and `quote` (the verified quote,
-  else the closest one given, else `NA`). Empty for a bare table, which
-  carries no quotes.
+  `"unverified"` or `"not reported"`), `quote` (the verified quote, else
+  the closest one given, else `NA`), and `document_id`, `chunk_id` and
+  `page`, where that quote is in the document. Empty for a bare table,
+  which carries no quotes.
 
 - `moderators`:
 
@@ -279,10 +283,8 @@ above an agreed 5-of-5 one. A sign test is weak: with 5 studies or fewer
 no split, however even or uneven, can reach p \< 0.05, and
 [`print()`](https://rdrr.io/r/base/print.html) warns of low power. Read
 such a tally as a count of directions, not as evidence of an effect or
-of none. This follows SWiM's guidance on vote counting by direction of
-effect (Campbell et al. 2020, BMJ 368:l6890) and Boon and Thomson (2021,
-Research Synthesis Methods 12:29-33) on direction tallies and their sign
-test.
+of none. This is vote counting by direction of effect, with the sign
+test on the direction tally.
 
 ## Moderators
 
@@ -301,9 +303,8 @@ is not known. The writing prompt marks an exploratory moderator as such.
 
 These are between-study comparisons of direction, not tests of an
 interaction on effect sizes. Assess each moderator you rely on against
-the ICEMAN items for effect modification (Schandelmaier et al. 2020,
-CMAJ 192:E901-E906); harnessr scores none of them, and lists them, with
-what it reports on each, in the audit report:
+the ICEMAN items for effect modification; harnessr scores none of them,
+and lists them, with what it reports on each, in the audit report:
 
 - Is the effect modification based on comparison within studies rather
   than between them? (Here it is between studies.)

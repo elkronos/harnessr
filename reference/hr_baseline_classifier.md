@@ -100,13 +100,12 @@ no word statistics from a test text reach its model.
 against the first. Its coefficients maximise sum_i log L_i - (lambda /
 2) \* sum_j beta_j^2, with the intercept not penalised, fitted by
 iteratively reweighted least squares (each step a weighted ridge solve
-on the working response; Hastie, Tibshirani and Friedman 2009, section
-4.4) with step halving. `lambda = 1` is the same penalty as
-scikit-learn's `LogisticRegression` default (`C = 1`). For more than two
-labels, one model per label against the rest, with the probabilities
-divided by their sum; a label missing from a training fold gets
-probability 0 there. The predicted label is the most probable one, the
-first in level order on a tie.
+on the working response) with step halving. `lambda = 1` is the same
+penalty as scikit-learn's `LogisticRegression` default (`C = 1`). For
+more than two labels, one model per label against the rest, with the
+probabilities divided by their sum; a label missing from a training fold
+gets probability 0 there. The predicted label is the most probable one,
+the first in level order on a tie.
 
 **Accuracy.** The share of items whose predicted label equals the given
 one, with a Wilson interval from
@@ -114,14 +113,6 @@ one, with a Wilson interval from
 The interval treats items as independent; with `cluster`, read it as too
 narrow when clusters are large, and use the out-of-fold predictions in a
 benchmark report for a clustered interval.
-
-## References
-
-Hastie, T., Tibshirani, R. and Friedman, J. (2009). *The Elements of
-Statistical Learning*, 2nd edition. Springer.
-
-le Cessie, S. and van Houwelingen, J. C. (1992). Ridge estimators in
-logistic regression. *Applied Statistics* 41(1), 191-201.
 
 ## See also
 

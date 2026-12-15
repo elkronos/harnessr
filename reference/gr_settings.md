@@ -71,5 +71,5 @@ s[s$tier == "basic", c("name", "default", "status")]
 #> 7  reader map_reduce untested
 #> 8   model       NULL untested
 #> 13  top_k          6 untested
-#> 23   cite      FALSE untested
+#> 24   cite      FALSE untested
 ```

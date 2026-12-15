@@ -55,6 +55,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
@@ -161,31 +167,33 @@ differences below grow with it.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_readers.html">gr_readers</a></span><span class="op">(</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"signature"</span>, <span class="st">"cost_calls"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;            name             signature</span></span>
-<span><span class="co">#&gt; 1      ensemble   ensemble|sum+1|none</span></span>
-<span><span class="co">#&gt; 2       extract  all|N+conflicts|none</span></span>
-<span><span class="co">#&gt; 3  hierarchical     all|N+tree+1|tree</span></span>
-<span><span class="co">#&gt; 4     iterative topk|rounds*2|forward</span></span>
-<span><span class="co">#&gt; 5    map_reduce       all|N+logN|tree</span></span>
-<span><span class="co">#&gt; 6       preview    planned|1+s+1|none</span></span>
-<span><span class="co">#&gt; 7        refine         all|N|forward</span></span>
-<span><span class="co">#&gt; 8        rerank         topk|m+1|none</span></span>
-<span><span class="co">#&gt; 9      retrieve           topk|1|none</span></span>
-<span><span class="co">#&gt; 10       screen           head|1|none</span></span>
-<span><span class="co">#&gt; 11         skim          all|N+1|none</span></span>
-<span><span class="co">#&gt; 12        stuff            all|1|none</span></span>
+<span><span class="co">#&gt; 1       agentic   tools|steps|forward</span></span>
+<span><span class="co">#&gt; 2      ensemble   ensemble|sum+1|none</span></span>
+<span><span class="co">#&gt; 3       extract  all|N+conflicts|none</span></span>
+<span><span class="co">#&gt; 4  hierarchical     all|N+tree+1|tree</span></span>
+<span><span class="co">#&gt; 5     iterative topk|rounds*2|forward</span></span>
+<span><span class="co">#&gt; 6    map_reduce       all|N+logN|tree</span></span>
+<span><span class="co">#&gt; 7       preview    planned|1+s+1|none</span></span>
+<span><span class="co">#&gt; 8        refine         all|N|forward</span></span>
+<span><span class="co">#&gt; 9        rerank         topk|m+1|none</span></span>
+<span><span class="co">#&gt; 10     retrieve           topk|1|none</span></span>
+<span><span class="co">#&gt; 11       screen           head|1|none</span></span>
+<span><span class="co">#&gt; 12         skim          all|N+1|none</span></span>
+<span><span class="co">#&gt; 13        stuff            all|1|none</span></span>
 <span><span class="co">#&gt;                                    cost_calls</span></span>
-<span><span class="co">#&gt; 1                          sum of members + 1</span></span>
-<span><span class="co">#&gt; 2  N (+1 per conflict with resolve = 'model')</span></span>
-<span><span class="co">#&gt; 3                       N + fan-in levels + 1</span></span>
-<span><span class="co">#&gt; 4                        up to 2 x max_rounds</span></span>
-<span><span class="co">#&gt; 5                                  N + merges</span></span>
-<span><span class="co">#&gt; 6                    1 + skimmed sections + 1</span></span>
-<span><span class="co">#&gt; 7                                           N</span></span>
-<span><span class="co">#&gt; 8                                       m + 1</span></span>
-<span><span class="co">#&gt; 9                              1 + embeddings</span></span>
-<span><span class="co">#&gt; 10                                          1</span></span>
-<span><span class="co">#&gt; 11                                      N + 1</span></span>
-<span><span class="co">#&gt; 12                                          1</span></span></code></pre></div>
+<span><span class="co">#&gt; 1                        up to max_tool_steps</span></span>
+<span><span class="co">#&gt; 2                          sum of members + 1</span></span>
+<span><span class="co">#&gt; 3  N (+1 per conflict with resolve = 'model')</span></span>
+<span><span class="co">#&gt; 4                       N + fan-in levels + 1</span></span>
+<span><span class="co">#&gt; 5                        up to 2 x max_rounds</span></span>
+<span><span class="co">#&gt; 6                                  N + merges</span></span>
+<span><span class="co">#&gt; 7                    1 + skimmed sections + 1</span></span>
+<span><span class="co">#&gt; 8                                           N</span></span>
+<span><span class="co">#&gt; 9                                       m + 1</span></span>
+<span><span class="co">#&gt; 10                             1 + embeddings</span></span>
+<span><span class="co">#&gt; 11                                          1</span></span>
+<span><span class="co">#&gt; 12                                      N + 1</span></span>
+<span><span class="co">#&gt; 13                                          1</span></span></code></pre></div>
 <p><code>cost_calls</code> gives the number of requests a reader makes
 as a formula in <strong>N</strong>, the number of chunks. If the count
 grows with N, a document a hundred times longer takes a hundred times as
@@ -204,8 +212,9 @@ separated by <code>|</code>:</p>
 <li>
 <strong>which chunks it looks at</strong>: <code>all</code> of them;
 the <code>topk</code> most relevant; the <code>head</code> (opening) of
-the document; the chunks a <code>planned</code> reading chose; or, for
-an <code>ensemble</code>, whatever its members looked at;</li>
+the document; the chunks a <code>planned</code> reading chose; the
+chunks the model asked for through its <code>tools</code>; or, for an
+<code>ensemble</code>, whatever its members looked at;</li>
 <li>
 <strong>how many requests it makes</strong>, the same formula in
 short;</li>
@@ -225,7 +234,8 @@ under two names.</p>
 <p>Each general-purpose reader below gets the same question on the same
 eight chunks. <code>extract</code> and <code>screen</code> are left out
 because they are built for literature reviews and need a schema or
-criteria.</p>
+criteria, and <code>agentic</code> because it needs a model that calls
+tools (its own example is below).</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">read_with</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">reader</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="va">stand_in</span><span class="op">)</span></span>
@@ -410,6 +420,87 @@ same method run twice gives no second opinion.</p>
 <strong>Recipe:</strong> <code>"consensus"</code>.</p>
 </div>
 <div class="section level3">
+<h3 id="agentic">
+<code>agentic</code>: the model reads with tools<a class="anchor" aria-label="anchor" href="#agentic"></a>
+</h3>
+<p>The other readers decide what the model sees. <code>agentic</code>
+hands that choice to the model. Its first request carries the question
+and an outline (the number of chunks and the section names), never the
+document. The model then calls three read-only tools:
+<code>search_document</code> returns the chunks that best match some
+words (BM25, with each chunk’s id and opening), <code>read_chunk</code>
+returns one chunk in full, and <code>read_section</code> returns every
+chunk of a section. It answers from what it read, citing
+<code>[chunk N]</code>, or with <code>NOT_IN_DOCUMENT</code>.</p>
+<p>Each request is one step of a tool loop, and
+<code>max_tool_steps</code> (8) caps the steps, searches, reads and
+answer together. The run’s own limits still hold, and the reader adds a
+backstop of 5 US dollars and 2 million tokens. A loop that reaches its
+step cap before an answer returns <code>NOT_IN_DOCUMENT</code>, marked
+partial. A tool call that fails, such as a chunk id that does not exist,
+returns the error to the model, which can try again;
+<code>notes$failed_tool_calls</code> counts them.</p>
+<p>The stand-in below is an <code><a href="../reference/hr_script_client.html">hr_script_client()</a></code>: a script of
+replies, one per request, whose first two ask for a tool. It searches,
+reads chunk 2, and answers:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">tool_user</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>id <span class="op">=</span> <span class="st">"call_1"</span>, name <span class="op">=</span> <span class="st">"search_document"</span>,</span>
+<span>                                          arguments <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>query <span class="op">=</span> <span class="st">"revenue 2024"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>id <span class="op">=</span> <span class="st">"call_2"</span>, name <span class="op">=</span> <span class="st">"read_chunk"</span>,</span>
+<span>                                          arguments <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>chunk_id <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  <span class="st">"Revenue was 45.2 million dollars in fiscal 2024 [chunk 2]."</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">ans</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read.html">gr_read</a></span><span class="op">(</span><span class="va">chunks</span>, <span class="st">"What was revenue in 2024?"</span>, <span class="fu">tool_user</span><span class="op">(</span><span class="op">)</span>, <span class="st">"agentic"</span>, trace <span class="op">=</span> <span class="va">tr</span><span class="op">)</span></span>
+<span><span class="va">ans</span><span class="op">$</span><span class="va">answer</span></span>
+<span><span class="co">#&gt; [1] "Revenue was 45.2 million dollars in fiscal 2024 [chunk 2]."</span></span>
+<span><span class="va">ans</span><span class="op">$</span><span class="va">notes</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"tool_steps"</span>, <span class="st">"searches"</span>, <span class="st">"chunks_read"</span>, <span class="st">"tool_stop"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt; $tool_steps</span></span>
+<span><span class="co">#&gt; [1] 3</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $searches</span></span>
+<span><span class="co">#&gt; [1] 1</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $chunks_read</span></span>
+<span><span class="co">#&gt; [1] 2</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $tool_stop</span></span>
+<span><span class="co">#&gt; [1] "answered"</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span><span class="op">$</span><span class="va">stage</span></span>
+<span><span class="co">#&gt; [1] "agentic.step.1" "agentic.step.2" "agentic.step.3"</span></span></code></pre></div>
+<p>The trace records each request as an <code>agentic.step</code> and
+each tool call as a <code>"tool"</code> event. <code>ans$evidence</code>
+holds the chunks the answer cites, word for word, or every chunk the
+model read in full when it cites none; a chunk it only saw as a search
+result is not evidence. With <code>max_tool_steps = 2</code> the same
+script runs out of steps before the answer:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">short</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read.html">gr_read</a></span><span class="op">(</span><span class="va">chunks</span>, <span class="st">"What was revenue in 2024?"</span>, <span class="fu">tool_user</span><span class="op">(</span><span class="op">)</span>,</span>
+<span>                 <span class="fu"><a href="../reference/gr_read_spec.html">gr_read_spec</a></span><span class="op">(</span><span class="st">"agentic"</span>, max_tool_steps <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>outcome <span class="op">=</span> <span class="va">short</span><span class="op">$</span><span class="va">outcome</span>, partial <span class="op">=</span> <span class="va">short</span><span class="op">$</span><span class="va">partial</span>, reason <span class="op">=</span> <span class="va">short</span><span class="op">$</span><span class="va">notes</span><span class="op">$</span><span class="va">reason</span><span class="op">)</span></span>
+<span><span class="co">#&gt;                                outcome                                partial </span></span>
+<span><span class="co">#&gt;                            "not_found"                                 "TRUE" </span></span>
+<span><span class="co">#&gt;                                 reason </span></span>
+<span><span class="co">#&gt; "the tool loop reached its step limit"</span></span></code></pre></div>
+<p>How well <code>agentic</code> reads depends on the model: one that
+searches badly, or answers without reading, does worse than a reader
+that sends every chunk. <code>agentic</code> runs only when you name it,
+and no recipe uses it. The spec’s <code>effort</code> and
+<code>temperature</code> reach each of its requests, which match the
+label <code>agentic</code>. It always asks for <code>[chunk N]</code>
+citations, whatever <code>cite</code> says, and
+<code>verify = TRUE</code> checks its evidence as for any reader;
+<code>premise = TRUE</code> has no effect on it, and the spec warns. The
+tool loop is <code><a href="../reference/hr_tool_loop.html">hr_tool_loop()</a></code>, which any layer can use with
+tools of its own; it takes an <code>effort</code> and a
+<code>temperature</code> too, and refuses a tool that is not read-only.
+<code><a href="../articles/agent.html">vignette("agent")</a></code> covers the coding agent, which reads a
+repository with tools in the same way.</p>
+<p><strong>Use it for</strong> long documents where you cannot tell in
+advance which part answers, on a model you have measured with it.
+<strong>Recipe:</strong> none.</p>
+</div>
+<div class="section level3">
 <h3 id="extract-and-screen">
 <code>extract</code> and <code>screen</code><a class="anchor" aria-label="anchor" href="#extract-and-screen"></a>
 </h3>
@@ -498,6 +589,13 @@ every sentence weighed</td>
 <td><code>"consensus"</code></td>
 <td>as its members</td>
 </tr>
+<tr class="odd">
+<td>you cannot tell which part answers, and the model searches well</td>
+<td><code>agentic</code></td>
+<td>none</td>
+<td>no, up to <code>max_tool_steps</code> requests, each carrying what
+was read so far</td>
+</tr>
 </tbody>
 </table>
 <p>If you are unsure, run two or three readers on a document whose
@@ -510,7 +608,7 @@ own documents” below).</p>
 <p>A <em>recipe</em> names an ingestion, a segmentation and a reader
 together, with their settings. The table above gives the recipe built on
 each reader. <code><a href="../reference/gr_recipes.html">gr_recipes()</a></code> returns them all:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_recipes.html">gr_recipes</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">n</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_recipes.html">gr_recipes</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>recipe <span class="op">=</span> <span class="va">n</span>, segment <span class="op">=</span> <span class="va">r</span><span class="op">$</span><span class="va">segment</span><span class="op">$</span><span class="va">method</span>, reader <span class="op">=</span> <span class="va">r</span><span class="op">$</span><span class="va">read</span><span class="op">$</span><span class="va">reader</span><span class="op">)</span></span>
@@ -533,8 +631,67 @@ one with <code>"thorough"</code>, one request per chunk. Both send every
 chunk, and <code>ans$recipe</code> names the one used.
 <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>, <code><a href="../reference/gr_compare.html">gr_compare()</a></code> and the review
 functions take one fixed recipe and refuse <code>"auto"</code>.</p>
+<div class="section level3">
+<h3 id="route-calibrate">Calibrating the automatic choice<a class="anchor" aria-label="anchor" href="#route-calibrate"></a>
+</h3>
+<p>The cut-off of <code>"auto"</code> is <code>auto_max_tokens</code> in
+<code><a href="../reference/hr_options.html">hr_options()</a></code>, 50,000 tokens, and the document must also
+fill at most <code>auto_room_share</code> (0.5) of the input room on
+every model of the run.
+<code>hr_options(auto_threshold = "effective_window")</code> replaces
+the fixed number with the smallest effective window recorded for the
+run’s models: the length up to which <code><a href="../reference/hr_probe_window.html">hr_probe_window()</a></code>
+measured that a model still recalls a fact, or that
+<code>hr_register_model(effective_window = )</code> records. A model
+with none recorded falls back to <code>auto_max_tokens</code>, and the
+trace note says so. The default is <code>"fixed"</code>.</p>
+<p><code><a href="../reference/gr_route_calibrate.html">gr_route_calibrate()</a></code> measures the cut-off instead of
+assuming it. It runs <code>stuff</code>, <code>retrieve</code> and
+<code>map_reduce</code> over a reading set
+(<code><a href="../reference/gr_reading_set.html">gr_reading_set()</a></code>, see “The same comparison as an
+experiment” in <code><a href="../articles/compare.html">vignette("compare")</a></code>), groups the documents
+by length, and proposes the longest length at which <code>stuff</code>
+is, in every bucket up to it, within <code>tolerance</code> (0.05) of
+the best reader that reads in pieces. It applies nothing: the proposal
+carries the <code><a href="../reference/hr_options.html">hr_options()</a></code> call that would. The runs are paid
+requests, capped by <code>max_usd</code> (5 US dollars) for the whole
+calibration and <code>run_usd</code> (0.5) for each run. Here it runs
+offline on a two-question set over the example report:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">example_set</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_reading_set.html">gr_reading_set</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>id <span class="op">=</span> <span class="st">"units"</span>, document <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>       question <span class="op">=</span> <span class="st">"How many units did the Sheffield plant produce in 2024?"</span>,</span>
+<span>       answers <span class="op">=</span> <span class="st">"12,400"</span>, quote <span class="op">=</span> <span class="st">"The Sheffield plant produced 12,400 units in 2024."</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>id <span class="op">=</span> <span class="st">"ceo"</span>, document <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>       question <span class="op">=</span> <span class="st">"Who is the chief executive?"</span>, answers <span class="op">=</span> <span class="st">"NOT_IN_DOCUMENT"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  name <span class="op">=</span> <span class="st">"northwind"</span>, root <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">dirname</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">units_reader</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">sent</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">messages</span>, <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="va">m</span><span class="op">$</span><span class="va">content</span>, <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span>, collapse <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span>
+<span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"units did"</span>, <span class="va">sent</span><span class="op">)</span> <span class="op">&amp;&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"Sheffield plant produced"</span>, <span class="va">sent</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="kw"><a href="https://rdrr.io/r/base/function.html" class="external-link">return</a></span><span class="op">(</span><span class="st">"The Sheffield plant produced 12,400 units."</span><span class="op">)</span></span>
+<span>  <span class="op">}</span></span>
+<span>  <span class="st">"NOT_IN_DOCUMENT"</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="va">cal_dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"route-calibration"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/gr_route_calibrate.html">gr_route_calibrate</a></span><span class="op">(</span><span class="va">example_set</span>, <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">dirname</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>, <span class="va">units_reader</span>, dir <span class="op">=</span> <span class="va">cal_dir</span>,</span>
+<span>                   seeds <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;gr_route_calibration&gt; mock-model on northwind (0b62a8c53623)</span></span>
+<span><span class="co">#&gt;    bucket      route documents runs accuracy mean_usd max_tokens</span></span>
+<span><span class="co">#&gt;  [0,4000] map_reduce         2   10        1        0        574</span></span>
+<span><span class="co">#&gt;  [0,4000]   retrieve         2   10        1        0        574</span></span>
+<span><span class="co">#&gt;  [0,4000]      stuff         2   10        1        0        574</span></span>
+<span><span class="co">#&gt; Proposed cut-off: 574 tokens. Nothing is applied; to apply it:</span></span>
+<span><span class="co">#&gt;   hr_options(auto_threshold = "fixed", auto_max_tokens = 574L)</span></span></code></pre></div>
+<p>One document can only propose its own length. A useful set holds
+documents across the buckets (<code>buckets</code> defaults to 0, 4,000,
+16,000 and 64,000 tokens), with at least 10 scored runs in each cell: a
+cell with fewer warns with class <code>gr_route_small_sample</code>. Run
+with the same <code>dir</code>, a calibration stopped part way resumes.
+These defaults are provisional: a measurement study now under way will
+inform them, and any change will be announced in NEWS. See “Where
+defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
 <p>Printing a recipe shows every setting on all three steps:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_recipes.html">gr_recipes</a></span><span class="op">(</span><span class="st">"thorough"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;gr_recipe 'thorough'&gt;</span></span>
 <span><span class="co">#&gt;   ingest  : clean=standard ocr=auto</span></span>
@@ -547,6 +704,7 @@ under “Trying readers on your own documents” below.</p>
 <p><code>"legacy"</code> reproduces the previous release’s behaviour
 (digit stripping, 3000-token paragraph chunks, no overlap), so you can
 measure the difference instead of assuming it.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="choosing-and-placing-chunks">Choosing and placing chunks<a class="anchor" aria-label="anchor" href="#choosing-and-placing-chunks"></a>
@@ -570,7 +728,7 @@ Plain top-k picks the chunks most like the question, so if three
 paragraphs say the same thing, all three get in. Below 1,
 <code>mmr</code> weighs relevance against similarity to the chunks
 already picked (0.7 is a reasonable start):</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">repetitive</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
 <span>  <span class="st">"Revenue was 45.2 million dollars in fiscal 2024."</span>,</span>
 <span>  <span class="st">"Total revenue reached 45.2 million dollars in the 2024 fiscal year."</span>,</span>
@@ -622,7 +780,7 @@ needs an internet connection.
 vectors on your machine instead. They are free and exactly repeatable,
 but they match words, so “turnover” will not find “revenue”. Use lexical
 vectors for practice and testing, and real embeddings for real work.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_embedders.html">gr_embedders</a></span><span class="op">(</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"deterministic"</span>, <span class="st">"description"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;      name deterministic</span></span>
 <span><span class="co">#&gt; 1     api         FALSE</span></span>
@@ -662,7 +820,10 @@ trace.</p>
 </tr>
 <tr class="even">
 <td><code>map_reduce</code></td>
-<td><code>map.answer</code></td>
+<td>
+<code>map.answer</code>, or <code>map.findings</code> under
+<code>findings = "structured"</code>
+</td>
 <td><code>reduce</code></td>
 </tr>
 <tr class="odd">
@@ -721,6 +882,13 @@ under <code>refine_state = "ledger"</code>
 <td>as its members, then <code>ensemble.adjudicate</code>
 </td>
 </tr>
+<tr class="odd">
+<td><code>agentic</code></td>
+<td>none</td>
+<td>
+<code>agentic.step</code> (one a step, numbered from
+<code>agentic.step.1</code>)</td>
+</tr>
 </tbody>
 </table>
 <p>The per-chunk requests are many and each does a small job, so a lower
@@ -731,7 +899,7 @@ per stage” in <code><a href="../articles/effort.html">vignette("effort")</a></
 <p><code><a href="../reference/hr_trace.html">hr_trace()</a></code> records every request a run makes (“The
 trace” in <code><a href="../articles/core.html">vignette("core")</a></code>). Here <code>map_reduce</code>
 reads the eight chunks at low effort and merges at high:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">spec</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read_spec.html">gr_read_spec</a></span><span class="op">(</span><span class="st">"map_reduce"</span>, model <span class="op">=</span> <span class="st">"gpt-5.6-luna"</span>,</span>
 <span>                     effort <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>map <span class="op">=</span> <span class="st">"low"</span>, reduce <span class="op">=</span> <span class="st">"high"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
@@ -759,7 +927,7 @@ of a read.</p>
 <p>With <code>cite = TRUE</code>, the reader asks the model to cite the
 chunks it used, as <code>[chunk 3]</code>. <code>ans$evidence</code>
 leads each chunk id back to a page and section:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">citing</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span></span>
 <span>  <span class="st">"Revenue was 45.2 million dollars [chunk 2]."</span><span class="op">)</span></span>
 <span><span class="va">ans</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read.html">gr_read</a></span><span class="op">(</span><span class="va">chunks</span>, <span class="st">"What was revenue in 2024?"</span>, <span class="va">citing</span>,</span>
@@ -797,14 +965,20 @@ it answers from summaries and not from chunks.</p>
 <td>the chunks, word for word</td>
 </tr>
 <tr class="even">
+<td><code>agentic</code></td>
+<td>the chunks it cites, or every chunk it read in full, word for
+word</td>
+</tr>
+<tr class="odd">
 <td><code>skim</code></td>
 <td>passages the model copied out</td>
 </tr>
-<tr class="odd">
-<td><code>map_reduce</code></td>
-<td>each chunk’s answer</td>
-</tr>
 <tr class="even">
+<td><code>map_reduce</code></td>
+<td>each chunk’s answer; under <code>findings = "structured"</code>, the
+checked quotes of the chunks the answer cites</td>
+</tr>
+<tr class="odd">
 <td>
 <code>refine</code>, <code>hierarchical</code>
 </td>
@@ -816,14 +990,14 @@ it answers from summaries and not from chunks.</p>
 construction. The passages <code>skim</code> collects are what the model
 <em>says</em> the document contains, so harnessr checks every one
 against the chunk it came from:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">skimmed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read.html">gr_read</a></span><span class="op">(</span><span class="va">chunks</span>, <span class="st">"What was revenue in 2024?"</span>, <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="va">stand_in</span><span class="op">)</span>, <span class="st">"skim"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/gr_verify_evidence.html">gr_verify_evidence</a></span><span class="op">(</span><span class="va">skimmed</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"chunk_id"</span>, <span class="st">"verified"</span>, <span class="st">"match"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   chunk_id verified match</span></span>
 <span><span class="co">#&gt; 1        2     TRUE     1</span></span></code></pre></div>
 <p>The model below invents one. Its passage is on topic and names a real
 chunk, but the document does not contain it:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">memo</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_segment.html">gr_segment</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_ingest.html">gr_ingest</a></span><span class="op">(</span><span class="st">"Revenue rose to 45.2 million dollars.\n\nHeadcount grew to 1,204."</span><span class="op">)</span>,</span>
 <span>                   <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"paragraph"</span>, max_tokens <span class="op">=</span> <span class="fl">40</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">inventing</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
@@ -867,7 +1041,7 @@ numbers, and the loop stops only when every one is found in the chunk it
 names. If a run ends with none accepted, it keeps the refused answer in
 <code>notes$unverified_answer</code> and reports the answer as not in
 the document.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">vspec</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read_spec.html">gr_read_spec</a></span><span class="op">(</span>reader <span class="op">=</span> <span class="st">"skim"</span>, verify <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">checked</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read.html">gr_read</a></span><span class="op">(</span><span class="va">chunks</span>, <span class="st">"What was revenue in 2024?"</span>, <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="va">stand_in</span><span class="op">)</span>, <span class="va">vspec</span><span class="op">)</span></span>
 <span><span class="va">checked</span><span class="op">$</span><span class="va">notes</span><span class="op">$</span><span class="va">quotes_checked</span></span>
@@ -885,18 +1059,100 @@ character edits, with numbers and negations required to be identical.
 Its statuses are <code>verbatim</code>, <code>near_verbatim</code>,
 <code>unverified</code>, and <code>not_checked</code> for a passage too
 long to score.</p>
-<p>On a labelled set of 343 true and 162 false quotations, the second
-matcher rejects 1.2% of true ones, against 36.4% for the existing check,
-and accepts none with a changed digit, number word, comparison sign or
-negation. It does accept 25 of 46 quotations with one content word
-swapped as <code>near_verbatim</code>, so in this release it decides
-nothing: <code>verified</code> and <code>match</code> still decide.</p>
+<p>The second matcher never accepts a quotation whose numbers, number
+words, comparison signs or negations differ from the source. A swapped
+content word (“Sheffield” for “Leipzig”) can still score
+<code>near_verbatim</code>, so in this release it decides nothing:
+<code>verified</code> and <code>match</code> still decide.</p>
 <p>The other columns of <code>ans$evidence</code> are <code>page</code>,
 filled in only for a PDF, <code>section</code>, <code>kind</code>, and
 <code>score</code>, which only <code>retrieve</code> (similarity) and
 <code>rerank</code> (the model’s 0 to 10) set. This check and the
 citation check above are string comparisons on text you already have, so
 they cost nothing and always run.</p>
+<div class="section level3">
+<h3 id="structured-findings">Checked findings from <code>map_reduce</code><a class="anchor" aria-label="anchor" href="#structured-findings"></a>
+</h3>
+<p>By default each <code>map_reduce</code> chunk answers in free text,
+and the merge combines those answers; no check can verify an answer the
+way it verifies a quotation.
+<code>gr_read_spec(findings = "structured")</code> asks each chunk
+instead, through a JSON schema, for findings: a claim and the words of
+the chunk that state it. The reader checks each quote against its chunk
+when the reply comes back, and only findings whose quote is found go to
+the merge, each marked with its chunk. The answer’s evidence is then the
+checked quotes of the chunks it cites, as <code>"extracted"</code> rows
+that <code><a href="../reference/gr_verify_evidence.html">gr_verify_evidence()</a></code> can check:</p>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">finder</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">params</span><span class="op">$</span><span class="va">schema_name</span>, <span class="st">"findings"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">excerpt</span> <span class="op">&lt;-</span> <span class="va">messages</span><span class="op">[[</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">messages</span><span class="op">)</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span></span>
+<span>    <span class="va">quote</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/regmatches.html" class="external-link">regmatches</a></span><span class="op">(</span><span class="va">excerpt</span>,</span>
+<span>                        <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">regexpr</a></span><span class="op">(</span><span class="st">"[^.\n]*revenue of [0-9.]+ million dollars[^.\n]*"</span>, <span class="va">excerpt</span><span class="op">)</span><span class="op">)</span></span>
+<span>    <span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">quote</span><span class="op">)</span><span class="op">)</span> <span class="kw"><a href="https://rdrr.io/r/base/function.html" class="external-link">return</a></span><span class="op">(</span><span class="st">'{"findings": []}'</span><span class="op">)</span></span>
+<span>    <span class="kw"><a href="https://rdrr.io/r/base/function.html" class="external-link">return</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">'{"findings": [{"claim": "Revenue was 45.2 million dollars.", "quote": "%s"}]}'</span>,</span>
+<span>                   <span class="va">quote</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="op">}</span></span>
+<span>  <span class="st">"Revenue was 45.2 million dollars [chunk 2]."</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="va">found</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read.html">gr_read</a></span><span class="op">(</span><span class="va">chunks</span>, <span class="st">"What was revenue in 2024?"</span>, <span class="va">finder</span>,</span>
+<span>                 <span class="fu"><a href="../reference/gr_read_spec.html">gr_read_spec</a></span><span class="op">(</span><span class="st">"map_reduce"</span>, findings <span class="op">=</span> <span class="st">"structured"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">found</span><span class="op">$</span><span class="va">notes</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"findings"</span>, <span class="st">"findings_unverified"</span>, <span class="st">"findings_cited"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt; $findings</span></span>
+<span><span class="co">#&gt; [1] 1</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $findings_unverified</span></span>
+<span><span class="co">#&gt; [1] 0</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $findings_cited</span></span>
+<span><span class="co">#&gt; [1] 2</span></span>
+<span><span class="fu"><a href="../reference/gr_verify_evidence.html">gr_verify_evidence</a></span><span class="op">(</span><span class="va">found</span>, <span class="va">chunks</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"chunk_id"</span>, <span class="st">"kind"</span>, <span class="st">"verified"</span>, <span class="st">"match"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   chunk_id      kind verified match</span></span>
+<span><span class="co">#&gt; 1        2 extracted     TRUE     1</span></span></code></pre></div>
+<p><code>notes$findings</code> counts the checked findings and
+<code>notes$findings_unverified</code> the ones dropped because their
+quote was not found. Only <code>map_reduce</code> reads the setting, and
+it cannot yet be combined with <code>premise = TRUE</code>. The default,
+<code>"text"</code>, reads as before. These defaults are provisional: a
+measurement study now under way will inform them, and any change will be
+announced in NEWS. See “Where defaults come from” in
+<code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
+</div>
+<div class="section level3">
+<h3 id="entailment">Does the passage support the claim?<a class="anchor" aria-label="anchor" href="#entailment"></a>
+</h3>
+<p>A quotation can be in the document and still not say what the answer
+claims. <code>gr_verify_evidence(entailment = TRUE, client = )</code>
+adds an <code>entailment</code> column: for each quoted span, a model in
+a fresh context reads the span and the answer and replies
+<code>"entailed"</code>, <code>"not_entailed"</code> or
+<code>"contradicted"</code>, with the span’s words that decide it. A
+verdict the model cannot back with a verbatim quote counts as
+<code>"not_entailed"</code>, and a reply that cannot be read is
+<code>"error"</code>. It costs one request per span, through the core’s
+<code>"entailment"</code> verifier (<code><a href="../reference/hr_verify.html">?hr_verify</a></code>). A model
+from another family than the one that wrote the answer is the stronger
+check.</p>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">checker</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">'{"verdict": "entailed", "quote": "reported revenue of 45.2 million dollars", '</span>,</span>
+<span>         <span class="st">'"reason": "The passage states the figure."}'</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/gr_verify_evidence.html">gr_verify_evidence</a></span><span class="op">(</span><span class="va">found</span>, <span class="va">chunks</span>, entailment <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>                   client <span class="op">=</span> <span class="va">checker</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"chunk_id"</span>, <span class="st">"verified"</span>, <span class="st">"entailment"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   chunk_id verified entailment</span></span>
+<span><span class="co">#&gt; 1        2     TRUE   entailed</span></span></code></pre></div>
+<p>The column is advisory: it changes nothing else, and a model check
+passes answers a person would fail, so validate it on labelled pairs
+before you rely on it (<code><a href="../articles/judges.html">vignette("judges")</a></code>).</p>
+<p><code><a href="../reference/gr_read.html">gr_read()</a></code> also checks what passes between the stages. It
+checks the chunks it is handed with <code><a href="../reference/gr_validate_stage.html">gr_validate_chunks()</a></code>
+and the answer a reader returns with <code><a href="../reference/gr_validate_stage.html">gr_validate_answer()</a></code>,
+and stops with an error of class <code>gr_invalid_stage</code> naming
+the field that is wrong. Call one yourself on chunks or an answer you
+built, edited or loaded from a file; <code><a href="../reference/gr_validate_stage.html">?gr_validate_stage</a></code>
+lists the checks.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="questions-that-assume-something-false">Questions that assume something false<a class="anchor" aria-label="anchor" href="#questions-that-assume-something-false"></a>
@@ -920,12 +1176,13 @@ verdict. <code>map_reduce</code> passes a chunk that contradicts the
 question to its merge as a finding, and
 <code>ans$notes$premise_chunks</code> lists the chunks that said so,
 whatever the merge decided; <code>ensemble</code> does the same with its
-members (<code>ans$notes$premise_members</code>).
-<code><a href="../reference/gr_read_spec.html">?gr_read_spec</a></code> describes the rest.</p>
+members (<code>ans$notes$premise_members</code>). <code>agentic</code>
+does not check the premise, and <code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code> warns when
+it is asked to. <code><a href="../reference/gr_read_spec.html">?gr_read_spec</a></code> describes the rest.</p>
 <p>The stand-in below plays a model that finds the summary contradicting
 the question and the other chunks silent. The reader asks the model to
 open such a reply with <code>FALSE_PREMISE:</code>, as here:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">loaded</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">sent</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">messages</span><span class="op">[</span><span class="op">-</span><span class="fl">1</span><span class="op">]</span>, <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="va">m</span><span class="op">$</span><span class="va">content</span>, <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                collapse <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span>
@@ -957,7 +1214,7 @@ recorded run made without it does not answer a run with it.
 know. <code><a href="../reference/gr_compare.html">gr_compare()</a></code> runs several configurations on one
 document. It extracts the text once and shares chunks between
 configurations that cut them the same way:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cmp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_compare.html">gr_compare</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"What was revenue in 2024?"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="../reference/gr_recipe.html">gr_recipe</a></span><span class="op">(</span><span class="st">"narrow"</span>, segment <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"structural"</span>, max_tokens <span class="op">=</span> <span class="fl">120</span><span class="op">)</span>,</span>
 <span>            read <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reader <span class="op">=</span> <span class="st">"retrieve"</span>, top_k <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -1144,7 +1401,7 @@ the stand-in model above. They show what each value sends and what
 answers better. <code><a href="../articles/compare.html">vignette("compare")</a></code> sweeps
 <code>top_k</code> on 16 dev questions, compares two values on 32 test
 questions and reads the result with intervals.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">qa</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_qa_reference.html">gr_qa_reference</a></span><span class="op">(</span>questions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>revenue <span class="op">=</span> <span class="st">"What was revenue in 2024?"</span><span class="op">)</span>,</span>
 <span>                      documents <span class="op">=</span> <span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, answers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"45.2 million"</span><span class="op">)</span>,</span>
 <span>                      split <span class="op">=</span> <span class="st">"dev"</span><span class="op">)</span></span>
@@ -1191,10 +1448,16 @@ wording to <code>skim</code>.</p>
 it reads the whole document at any length. No comparison of readers is
 recorded (<code>untested</code>). <code><a href="../reference/answer_document.html">answer_document()</a></code> chooses
 <code>"fast"</code> or <code>"thorough"</code> by length
-(<code>auto_max_tokens</code> in <code><a href="../reference/hr_options.html">hr_options()</a></code>).</p>
+(<code>auto_max_tokens</code> and <code>auto_threshold</code> in
+<code><a href="../reference/hr_options.html">hr_options()</a></code>; <code><a href="../reference/gr_route_calibrate.html">gr_route_calibrate()</a></code> measures
+the cut-off, see “Calibrating the automatic choice”).
+<code>agentic</code> is never a default. These defaults are provisional:
+a measurement study now under way will inform them, and any change will
+be announced in NEWS. See “Where defaults come from” in
+<code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
 <p><strong>How to test it.</strong> Sweep the reader on one
 segmentation:</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">base</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"thorough"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"structural"</span>, max_tokens <span class="op">=</span> <span class="fl">120</span>,</span>
 <span>                                overlap_tokens <span class="op">=</span> <span class="fl">0</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="va">base</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reader <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"map_reduce"</span>, <span class="st">"refine"</span>, <span class="st">"hierarchical"</span>,</span>
@@ -1232,7 +1495,7 @@ needs, points to a smaller one.</p>
 common starting value for retrieval; harnessr has not tuned it
 (<code>untested</code>). <code>"needle"</code> uses 8.</p>
 <p><strong>How to test it.</strong></p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">needle</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"needle"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"structural"</span>, max_tokens <span class="op">=</span> <span class="fl">120</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="va">needle</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>top_k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">8</span>, <span class="fl">12</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="va">tokens_in</span> <span class="op">~</span> <span class="va">param.top_k</span>, <span class="va">bench</span>, <span class="va">mean</span><span class="op">)</span></span>
@@ -1267,7 +1530,7 @@ plain top-k, the selection used before the setting existed
 (<code>untested</code>). 0.7 is a common starting point for a
 balance.</p>
 <p><strong>How to test it.</strong></p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="va">needle</span>, <span class="fu"><a href="https://rdrr.io/r/base/expand.grid.html" class="external-link">expand.grid</a></span><span class="op">(</span>top_k <span class="op">=</span> <span class="fl">3</span>, mmr <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">0.7</span>, <span class="fl">0.3</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_sweep_check.html">hr_sweep_check</a></span><span class="op">(</span><span class="va">bench</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                      arm              same_as runs requests      settings</span></span>
@@ -1295,14 +1558,14 @@ that answers it, points to a higher <code>bm25_b</code> or a lower
 <code>lexical_blend</code>. With real embeddings these settings do
 nothing for <code>retrieve</code>, and <code><a href="../reference/hr_sweep_check.html">hr_sweep_check()</a></code>
 shows it.</p>
-<p><strong>Where the defaults came from.</strong> Robertson and Zaragoza
-(2009) give <code>bm25_b = 0.75</code> as the usual value and
-<code>bm25_k1</code> between 1.2 and 2.0; 1.5 lies inside that range
+<p><strong>Where the defaults came from.</strong>
+<code>bm25_b = 0.75</code> is the value BM25 is usually run with, and
+<code>bm25_k1 = 1.5</code> lies inside its usual range of 1.2 to 2.0
 (<code>cited</code>). Neither was tuned here.
 <code>lexical_blend = 0.5</code>, an even blend, was set when the
 offline path was written (<code>untested</code>).</p>
 <p><strong>How to test them.</strong></p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="va">needle</span>, <span class="fu"><a href="https://rdrr.io/r/base/expand.grid.html" class="external-link">expand.grid</a></span><span class="op">(</span>top_k <span class="op">=</span> <span class="fl">2</span>, lexical_blend <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.5</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_sweep_check.html">hr_sweep_check</a></span><span class="op">(</span><span class="va">bench</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] arm      same_as  runs     requests settings</span></span>
@@ -1324,22 +1587,21 @@ here, while <code>bm25_b</code> at 0.3 picked the same three as at
 <code>retrieve</code> applies only on lexical embeddings and
 <code>iterative</code> never did.</li>
 <li>
-<code>"rrf"</code> is reciprocal rank fusion (Cormack, Clarke and
-Buettcher 2009), which adds <code>1 / (rrf_k + rank)</code> from each
-ranking, with any embeddings. It works on ranks, so one ranking’s scale
-cannot swamp the other’s, at the price of ignoring how far apart the
-scores are.</li>
+<code>"rrf"</code> is reciprocal rank fusion, which adds
+<code>1 / (rrf_k + rank)</code> from each ranking, with any embeddings.
+It works on ranks, so one ranking’s scale cannot swamp the other’s, at
+the price of ignoring how far apart the scores are.</li>
 </ul>
-<p>The constant <code>rrf_k = 60</code> is the paper’s
-(<code>cited</code>); <code>fusion</code> itself is
-<code>untested</code>. Neither costs a request. A fused score lies
-between 0 and <code>2 / (rrf_k + 1)</code>, so a <code>min_score</code>
-set for cosine passes no chunk under <code>"rrf"</code>;
-<code>retrieve</code> then reads its best chunk alone and sets
-<code>notes$below_min_score</code>. Under <code>mmr</code> below 1,
-harnessr rescales the fused scores to 0 to 1 before weighing them
-against similarity.</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<p>The constant <code>rrf_k = 60</code> is the one reciprocal rank
+fusion is usually run with (<code>cited</code>); <code>fusion</code>
+itself is <code>untested</code>. Neither costs a request. A fused score
+lies between 0 and <code>2 / (rrf_k + 1)</code>, so a
+<code>min_score</code> set for cosine passes no chunk under
+<code>"rrf"</code>; <code>retrieve</code> then reads its best chunk
+alone and sets <code>notes$below_min_score</code>. Under
+<code>mmr</code> below 1, harnessr rescales the fused scores to 0 to 1
+before weighing them against similarity.</p>
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="va">needle</span>, <span class="fu"><a href="https://rdrr.io/r/base/expand.grid.html" class="external-link">expand.grid</a></span><span class="op">(</span>top_k <span class="op">=</span> <span class="fl">2</span>, fusion <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"default"</span>, <span class="st">"rrf"</span><span class="op">)</span>,</span>
 <span>                                            rrf_k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">60</span>, <span class="fl">5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_sweep_check.html">hr_sweep_check</a></span><span class="op">(</span><span class="va">bench</span><span class="op">)</span></span>
@@ -1381,7 +1643,7 @@ comparison could measure it, and none has.
 <code>restate_tokens = 1200</code> is an arbitrary number, kept from
 when it was a constant. All three are <code>untested</code>.</p>
 <p><strong>How to test them.</strong></p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="va">needle</span>, <span class="fu"><a href="https://rdrr.io/r/base/expand.grid.html" class="external-link">expand.grid</a></span><span class="op">(</span>top_k <span class="op">=</span> <span class="fl">3</span>,</span>
 <span>                                            context_order <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"relevance"</span>, <span class="st">"edges"</span>, <span class="st">"document"</span><span class="op">)</span>,</span>
 <span>                                            restate <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"never"</span>, <span class="st">"always"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -1429,10 +1691,10 @@ checked.</p>
 <p><strong>Where the defaults came from.</strong> Both are off, so a run
 sends the requests and accepts the answers it did before they existed
 (<code>untested</code>). <code>accept_near_verbatim</code> is off as
-well; on the labelled quotation set, 25 of 46 quotations with one
-content word swapped score <code>near_verbatim</code>.</p>
+well, because a quotation with one content word swapped can score
+<code>near_verbatim</code>.</p>
 <p><strong>How to test them.</strong></p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">precise</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"precise"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"structural"</span>, max_tokens <span class="op">=</span> <span class="fl">120</span>,</span>
 <span>                                  overlap_tokens <span class="op">=</span> <span class="fl">0</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="va">precise</span>, <span class="fu"><a href="https://rdrr.io/r/base/expand.grid.html" class="external-link">expand.grid</a></span><span class="op">(</span>cite <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">FALSE</span>, <span class="cn">TRUE</span><span class="op">)</span>, verify <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">FALSE</span>, <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -1455,6 +1717,39 @@ on the reply. Its effect shows in which answers come back partial
 (<code>ans$partial</code>, <code>ans$notes$unverified_evidence</code>).
 Score it with a scorer that counts a partial answer as wrong, or compare
 the <code>partial</code> rate by hand.</p>
+</div>
+<div class="section level3">
+<h3 id="set-findings">Checked findings: <code>findings</code><a class="anchor" aria-label="anchor" href="#set-findings"></a>
+</h3>
+<p><strong>What it controls.</strong> Under <code>"structured"</code>,
+each <code>map_reduce</code> chunk returns findings with quotes, the
+reader drops those whose quote is not in the chunk, and the merge sees
+only the rest (see “Checked findings from <code>map_reduce</code>”).
+Under <code>"text"</code>, each chunk answers in free text.</p>
+<p><strong>Signs it needs changing.</strong> A merged answer that states
+a figure no chunk holds, or evidence rows you cannot check because they
+are the model’s own answers, point to <code>"structured"</code>. Replies
+that fail the schema, which drop a chunk’s findings, point back to
+<code>"text"</code> for that provider.</p>
+<p><strong>Where the default came from.</strong> <code>"text"</code> is
+what <code>map_reduce</code> sent before the setting existed
+(<code>untested</code>).</p>
+<p><strong>How to test it.</strong></p>
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="va">base</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>findings <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"text"</span>, <span class="st">"structured"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>, <span class="va">qa</span>,</span>
+<span>                      runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="va">finder</span>, split <span class="op">=</span> <span class="st">"dev"</span>,</span>
+<span>                      scorer <span class="op">=</span> <span class="fu"><a href="../reference/gr_scorer_answer.html">gr_scorer_answer</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">bench</span><span class="op">$</span><span class="va">calls</span> <span class="op">&lt;-</span> <span class="fu">calls</span><span class="op">(</span><span class="va">bench</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">calls</span>, <span class="va">tokens_in</span>, <span class="va">correct</span><span class="op">)</span> <span class="op">~</span> <span class="va">param.findings</span>, <span class="va">bench</span>, <span class="va">mean</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   param.findings calls tokens_in correct</span></span>
+<span><span class="co">#&gt; 1     structured     8      1661       1</span></span>
+<span><span class="co">#&gt; 2           text     9      1588       1</span></span></code></pre></div>
+<p>Only chunk 2 returned a checked finding, and with one finding the
+reader answers from it without a merge request: 8 requests against 9
+under <code>"text"</code>. The findings schema lengthened each request,
+1661 prompt tokens against 1588. On a reference, compare
+<code>correct</code> and the share of answers whose evidence
+verifies.</p>
 </div>
 <div class="section level3">
 <h3 id="set-answer-format">Outcomes: <code>answer_format</code><a class="anchor" aria-label="anchor" href="#set-answer-format"></a>
@@ -1483,7 +1778,7 @@ is what the readers sent before the setting existed
 (<code>untested</code>). The default stays until a live comparison on
 the default model settles the choice.</p>
 <p><strong>How to test it.</strong></p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fields</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">params</span><span class="op">$</span><span class="va">schema_name</span>, <span class="st">"answer"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
 <span>    <span class="kw"><a href="https://rdrr.io/r/base/function.html" class="external-link">return</a></span><span class="op">(</span><span class="st">'{"answer": "Revenue was 45.2 million dollars.", "outcome": "answered"}'</span><span class="op">)</span></span>
@@ -1537,7 +1832,7 @@ out point to <code>"structured"</code>, which drops a
 <code>premise_verdict = "sentence"</code>), so a run sends the requests
 it sent before (<code>untested</code>).</p>
 <p><strong>How to test them.</strong></p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">verdict</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">params</span><span class="op">$</span><span class="va">schema_name</span>, <span class="st">"answer"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
 <span>    <span class="kw"><a href="https://rdrr.io/r/base/function.html" class="external-link">return</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">'{"answer": "Revenue rose to 45.2 million dollars.", '</span>,</span>
@@ -1587,7 +1882,7 @@ measured default.</p>
 <p><strong>How to test it.</strong> Effort is sent only to a model
 harnessr lists as a reasoning model, so the arms name one. A map goes in
 a list column:</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">luna</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"thorough"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"structural"</span>, max_tokens <span class="op">=</span> <span class="fl">120</span>,</span>
 <span>                                overlap_tokens <span class="op">=</span> <span class="fl">0</span>, model <span class="op">=</span> <span class="st">"gpt-5.6-luna"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="va">luna</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>effort <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
@@ -1619,7 +1914,7 @@ lower one.</p>
 <p><strong>Where the default came from.</strong> 6, the cap the merge
 code had as a constant; not tuned (<code>untested</code>).</p>
 <p><strong>How to test it.</strong></p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="va">base</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>max_merge_levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">6</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_sweep_check.html">hr_sweep_check</a></span><span class="op">(</span><span class="va">bench</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                           arm                     same_as runs requests</span></span>
@@ -1674,7 +1969,7 @@ before the setting existed, and <code>refine_state = "draft"</code>
 keeps the state <code>refine</code> carried. Nobody has compared either
 with the alternatives (<code>untested</code>).</p>
 <p><strong>How to test them.</strong></p>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ledger_reads</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"Reply with the edits"</span>, <span class="va">messages</span><span class="op">[[</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">messages</span><span class="op">)</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span>, fixed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
 <span>    <span class="va">excerpt</span> <span class="op">&lt;-</span> <span class="va">messages</span><span class="op">[[</span><span class="fl">4</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span></span>
@@ -1698,7 +1993,7 @@ from the list, and sent 2251 prompt tokens to 1839 because its
 instructions are longer. Both answered right. To try a policy, give one
 arm an <code><a href="../reference/hr_context_policy.html">hr_context_policy()</a></code> and compare the
 <code>"truncate"</code> steps of the two:</p>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tight</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">policy</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"thorough"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"structural"</span>, max_tokens <span class="op">=</span> <span class="fl">120</span>, overlap_tokens <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>                          reader <span class="op">=</span> <span class="st">"refine"</span>, context_policy <span class="op">=</span> <span class="va">policy</span><span class="op">)</span><span class="op">)</span></span>
@@ -1746,7 +2041,7 @@ know the document answers point to
 (<code>untested</code>).</p>
 <p><strong>How to test them.</strong> In this test, the plan skips the
 summary, which holds the revenue figure:</p>
-<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">skips_summary</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">params</span><span class="op">$</span><span class="va">schema_name</span>, <span class="st">"reading_plan"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
 <span>    <span class="kw"><a href="https://rdrr.io/r/base/function.html" class="external-link">return</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">'{"sections": [{"id": 1, "treatment": "read", "reason": "Title."}, '</span>,</span>
@@ -1808,7 +2103,7 @@ setting existed (<code>untested</code>).
 and not tuned.</p>
 <p><strong>How to test it.</strong> In this test, a cut of 10 rejects
 every candidate:</p>
-<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ranks</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"thorough"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"structural"</span>, max_tokens <span class="op">=</span> <span class="fl">120</span>,</span>
 <span>                                 overlap_tokens <span class="op">=</span> <span class="fl">0</span>, reader <span class="op">=</span> <span class="st">"rerank"</span>,</span>
 <span>                                 rerank_min_score <span class="op">=</span> <span class="fl">10</span><span class="op">)</span><span class="op">)</span></span>
@@ -1822,6 +2117,31 @@ every candidate:</p>
 <code>"read_top_k"</code> makes the answer request and gets the
 figure.</p>
 </div>
+<div class="section level3">
+<h3 id="set-tool-steps">Tool steps: <code>max_tool_steps</code><a class="anchor" aria-label="anchor" href="#set-tool-steps"></a>
+</h3>
+<p><strong>What it controls.</strong> The most requests
+<code>agentic</code> makes: every search, read and the answer each take
+one. Each request carries everything the tools returned so far, so the
+later steps cost the most.</p>
+<p><strong>Signs it needs changing.</strong> Partial answers whose
+<code>notes$reason</code> says “the tool loop reached its step limit”,
+with <code>notes$searches</code> close to the cap, point to more steps.
+A model that keeps searching after it has read the answering chunk
+points to fewer, or to another reader.</p>
+<p><strong>Where the default came from.</strong> 8 leaves room for a few
+searches, a few reads and the answer, and was not tuned
+(<code>untested</code>).</p>
+<p><strong>How to test it.</strong> A sweep needs a model that calls
+tools, so this one runs on your own reference with a real client, as in
+<code><a href="../articles/compare.html">vignette("compare")</a></code>:</p>
+<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">looks_up</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"thorough"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"structural"</span>, max_tokens <span class="op">=</span> <span class="fl">400</span>,</span>
+<span>                                    reader <span class="op">=</span> <span class="st">"agentic"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="va">looks_up</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>max_tool_steps <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">8</span>, <span class="fl">16</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>, <span class="va">my_reference</span>,</span>
+<span>                      runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span><span class="op">)</span>, scorer <span class="op">=</span> <span class="fu"><a href="../reference/gr_scorer_answer.html">gr_scorer_answer</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">usd</span>, <span class="va">correct</span><span class="op">)</span> <span class="op">~</span> <span class="va">param.max_tool_steps</span>, <span class="va">bench</span>, <span class="va">mean</span><span class="op">)</span></span></code></pre></div>
+</div>
 </div>
 <div class="section level2">
 <h2 id="composing-a-run-from-steps">Composing a run from steps<a class="anchor" aria-label="anchor" href="#composing-a-run-from-steps"></a>
@@ -1833,7 +2153,7 @@ read) as a step, a function of <code>(input, ctx)</code>.
 step’s settings when they build it. Inside an <code><a href="../reference/hr_arm.html">hr_arm()</a></code>, the
 steps use the run’s client and trace, so a benchmark counts and limits
 their requests:</p>
-<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">steps</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_step.html">gr_step</a></span><span class="op">(</span><span class="st">"segment"</span>, method <span class="op">=</span> <span class="st">"structural"</span>, max_tokens <span class="op">=</span> <span class="fl">120</span>,</span>
 <span>                      overlap_tokens <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,</span>
 <span>              <span class="fu"><a href="../reference/gr_step.html">gr_step_retrieve</a></span><span class="op">(</span>top_k <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span>
@@ -1865,6 +2185,9 @@ comparing chunkings for nothing before you read.</li>
 <code><a href="../articles/review.html">vignette("review")</a></code>: reading many documents, and
 literature reviews with <code>extract</code> and
 <code>screen</code>.</li>
+<li>
+<code><a href="../articles/compare.html">vignette("compare")</a></code>: comparing readers and settings on
+labelled questions, and experiments over reading sets.</li>
 <li>
 <code><a href="../articles/core.html">vignette("core")</a></code>: the calls every reader makes, the
 trace and refusals.</li>

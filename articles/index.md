@@ -62,6 +62,23 @@ your own.
 - [Extending
   harnessr](https://elkronos.github.io/harnessr/articles/extending.md):
 
+### Coding agent
+
+The coding-agent layer, built on the core. Run a coding task in a
+sandbox, with a policy on every tool call, a test gate and repair
+rounds, caps, a run folder you can stop, resume and replay, and a
+report. Then the run configuration and its defaults, the safety model,
+and the experiments that test a setting before anyone changes it.
+
+- [Coding agent: runs from task to
+  patch](https://elkronos.github.io/harnessr/articles/agent.md):
+- [Run configuration: profiles, caps and who sets
+  what](https://elkronos.github.io/harnessr/articles/configuration.md):
+- [Coding agent safety: policy, sandboxes and
+  caps](https://elkronos.github.io/harnessr/articles/agent-safety.md):
+- [Experiments, calibration and
+  proposals](https://elkronos.github.io/harnessr/articles/experiments.md):
+
 ### Upgrade
 
 Change code written for readgpt or an older harnessr to the current

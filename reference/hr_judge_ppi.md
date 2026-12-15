@@ -2,8 +2,8 @@
 
 A judge's own errors bias its accuracy figures. Given the judge's score
 on every item and human labels on a sample of them, `hr_judge_ppi()`
-returns the prediction-powered estimate of the human-scored mean
-(Angelopoulos et al. 2023), through
+returns the prediction-powered estimate of the human-scored mean,
+through
 [`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md):
 
     estimate = mean(judge on unlabelled) + mean(human - judge on labelled)
@@ -18,7 +18,8 @@ hr_judge_ppi(
   human_labels,
   inclusion_prob = NULL,
   conf = 0.95,
-  tune = TRUE
+  tune = TRUE,
+  cluster = NULL
 )
 ```
 
@@ -49,6 +50,12 @@ hr_judge_ppi(
   `TRUE` to tune lambda (PPI++); see
   [`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md).
 
+- cluster:
+
+  `NULL`, or the cluster of every item (such as its document or
+  repository), one per item, for a cluster-robust interval; see
+  [`hr_ppi()`](https://elkronos.github.io/harnessr/reference/hr_ppi.md).
+
 ## Value
 
 The one-row data frame of
@@ -59,7 +66,7 @@ with `judge_mean`, the uncorrected mean of `judge_scores`, added.
 
 If `inclusion_prob` varies, the labelled items were drawn with unequal
 probabilities and the correction is inverse-probability weighted, the
-design-based supervised learning form (Egami et al. 2023):
+design-based supervised learning form:
 
     estimate = mean over all items of
                lambda * judge_i + R_i * (human_i - lambda * judge_i) / pi_i
@@ -72,16 +79,6 @@ in every inclusion stratum. Small inclusion probabilities with few
 labels give intervals that are too narrow: with about 150 labels drawn
 at 0.05 and 0.4, a nominal 95% interval covered the true mean about 91%
 of the time in simulation.
-
-## References
-
-Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic,
-T. (2023). Prediction-powered inference. *Science* 382(6671), 669-674.
-
-Egami, N., Hinck, M., Stewart, B. M. and Wei, H. (2023). Using imperfect
-surrogates for downstream inference: design-based supervised learning
-for social science applications of large language models. *Advances in
-Neural Information Processing Systems* 36.
 
 ## See also
 

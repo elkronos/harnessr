@@ -1,0 +1,122 @@
+# Run a coding-agent task from a run file
+
+`ag_run_file()` reads a run file, a JSON object that describes one task
+and how to run it, and runs it with
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md).
+It is what the `harnessr-agent` script, in
+`system.file("scripts", package = "harnessr")`, calls:
+`Rscript harnessr-agent run.json` exits with status 0 when the run
+passed or was submitted, 1 when it ended any other way, and 2 when the
+file could not be read or the run could not start.
+
+## Usage
+
+``` r
+ag_run_file(path)
+```
+
+## Arguments
+
+- path:
+
+  The run file.
+
+## Value
+
+The
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+result.
+
+## Details
+
+The fields:
+
+- `repo`:
+
+  The repository, relative to the run file's folder.
+
+- `prompt`:
+
+  The task, in words.
+
+- `test`, `ref`, `id`:
+
+  As in
+  [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md).
+  Optional.
+
+- `profile`:
+
+  The run configuration's profile: `"laptop"`, `"automated"` (the
+  default) or `"scale"`.
+
+- `settings`:
+
+  An object of run configuration settings, such as
+  `{"budget.max_usd": 2}`, given to
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md).
+  They are checked as a person's own settings would be; a profile's
+  tighten-only floors hold.
+
+- `client`:
+
+  An object of arguments for
+  [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md),
+  such as `{"model": "claude-sonnet-5-5", "api": "messages"}`.
+
+- `offline`:
+
+  `true` to run with an offline client that answers at once, to check
+  the file and the repository without a model. Instead of `client`.
+
+- `sandbox`, `run_dir`:
+
+  As in
+  [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md).
+  A relative `run_dir` is taken from the run file's folder.
+
+A run file cannot switch a cap off: `settings` may not hold `caps` or
+`overlay`, a configuration with any cap off is refused,
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)'s
+`allow_uncapped` is for a person to pass in R, and a run file with an
+unknown field is refused.
+
+## See also
+
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+
+Other agent:
+[`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
+[`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
+[`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
+[`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
+[`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
+[`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
+[`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
+[`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
+[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
+[`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
+[`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
+[`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
+[`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md),
+[`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
+[`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
+[`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+writeLines('{"repo": ".", "prompt": "Fix the failing test.", "test": "testthat",
+  "settings": {"budget.max_usd": 2}, "client": {"api": "messages"}}', "run.json")
+ag_run_file("run.json")
+} # }
+```

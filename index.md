@@ -23,26 +23,37 @@ fills a typed schema across all of them, and
 writes the result up, citing the rows each section rests on and flagging
 any sentence that cites none.
 
-![Two stacked layers. The core (hr\_ functions for calls and clients,
-the trace, models and prices, context, effort, limits, cache and replay,
-composing, evaluating, and the registry and modules) sends every request
-to a model provider over HTTP or through ellmer, your own function, a
-mock or a recording. The document layer (gr\_ functions for ingest,
-segment, read, screen, extract, claims, synthesis and review) sits above
-it and calls the core. Your code calls either layer, and the core never
-calls the document layer.](reference/figures/layers.svg)
+The coding-agent layer sits on the core too.
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+gives a model a task in a copy of a repository, with tools, a policy, a
+sandbox and hard limits, and checks the change with the repository’s
+tests.
+[`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
+and the task-set functions measure which settings help. See
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
 
-Two stacked layers. The core (hr\_ functions for calls and clients, the
-trace, models and prices, context, effort, limits, cache and replay,
-composing, evaluating, and the registry and modules) sends every request
-to a model provider over HTTP or through ellmer, your own function, a
-mock or a recording. The document layer (gr\_ functions for ingest,
-segment, read, screen, extract, claims, synthesis and review) sits above
-it and calls the core. Your code calls either layer, and the core never
-calls the document layer.
+![Three layers. Your R code calls the document layer (gr\_ functions,
+which read, screen and extract from documents), the coding-agent layer
+(ag\_ functions, which run a model on a coding task in a sandbox) or the
+core (hr\_ functions). Both layers call the core, which sends every
+model request to a provider over HTTP or through ellmer, your own
+function, a mock or a recording. The core never calls the layers above
+it, and the two layers meet only through the core’s registry, where
+tools pass between them.](reference/figures/layers.svg)
 
-The document functions (`gr_`) build on the core functions (`hr_`), and
-the core never calls the document layer.
+Three layers. Your R code calls the document layer (gr\_ functions,
+which read, screen and extract from documents), the coding-agent layer
+(ag\_ functions, which run a model on a coding task in a sandbox) or the
+core (hr\_ functions). Both layers call the core, which sends every
+model request to a provider over HTTP or through ellmer, your own
+function, a mock or a recording. The core never calls the layers above
+it, and the two layers meet only through the core’s registry, where
+tools pass between them.
+
+The document functions (`gr_`) and the agent functions (`ag_`) build on
+the core functions (`hr_`). The core never calls either, and the two
+meet only through the core’s registry: a tool one layer registers, a run
+of the other may offer.
 
 harnessr was called readgpt up to version 0.6.0. If you have code
 written for readgpt,
@@ -101,7 +112,7 @@ as.data.frame(tr)[, c("stage", "model", "tokens_in", "tokens_out", "usd")]
 `res$text` holds the reply and `res$ok` says whether the call succeeded.
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
 checked the request against the run’s limits before sending it: by
-default 400 calls and \$5, set with
+default 400 calls and 5 US dollars, set with
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 or
 [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md).
@@ -152,9 +163,9 @@ Sys.setenv(OPENAI_API_KEY = "sk-...")
 
 harnessr knows each built-in model’s limits but ships no prices, because
 providers change them more often than the package is released. Set the
-price you pay for the model you use, so the default \$5 spending limit
-counts its requests. Without a price, a request is still sent, with a
-warning that the limit does not cover it.
+price you pay for the model you use, so the default limit of 5 US
+dollars counts its requests. Without a price, a request is still sent,
+with a warning that the limit does not cover it.
 
 ``` r
 
@@ -254,8 +265,9 @@ guides build on them.
   against labels, and how to read each report.
 - [Settings
   reference](https://elkronos.github.io/harnessr/articles/settings.html)
-  (`settings`): every setting of every stage with its default and where
-  it came from, and the extractors, cleaners, segmenters, readers,
+  (`settings`): every setting of every stage and every run setting of
+  the coding agent, with its default, where it came from and whether it
+  is provisional, and the extractors, cleaners, segmenters, readers,
   embedders and recipes.
 
 ### Documents
@@ -281,6 +293,30 @@ guides build on them.
   (`extending`): registering your own extractors, cleaners, segmenters,
   readers and embedders, declaring their calls and cost, and checking
   them against the contract.
+
+### Coding agent
+
+- [Coding agent: runs from task to
+  patch](https://elkronos.github.io/harnessr/articles/agent.html)
+  (`agent`): a task, the sandbox, the tools and the policy, the test
+  gate and repair rounds, caps, stopping, resuming and replaying a run,
+  the report, diagnosing finished runs, and what a real-model run needs.
+- [Run configuration: profiles, caps and who sets
+  what](https://elkronos.github.io/harnessr/articles/configuration.html)
+  (`configuration`): the run settings and their defaults, the three
+  profiles, the caps and how to switch one off on purpose, settings that
+  may only be tightened, and settings a model may set.
+- [Coding agent safety: policy, sandboxes and
+  caps](https://elkronos.github.io/harnessr/articles/agent-safety.html)
+  (`agent-safety`): the policy rules, the protected-path check, what
+  each sandbox isolates, secrets kept from commands, auditing runs with
+  canaries, and running the agent from a script.
+- [Experiments, calibration and
+  proposals](https://elkronos.github.io/harnessr/articles/experiments.html)
+  (`experiments`): comparing settings over tasks and seeds, task sets,
+  calibration, and the path from runs to a change: findings, a proposal
+  registered before scoring, a held-out gate, sign-off, a drafted patch,
+  and monitoring.
 
 ### Upgrade
 

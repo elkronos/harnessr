@@ -41,6 +41,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -80,9 +86,9 @@
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list with exactly two elements: <code>context_window</code> and
-<code>output_tokens</code>. The second name differs from <code><a href="hr_model_info.html">hr_model_info()</a></code>'s
-<code>max_output</code>.</p>
+    <p>A list with two elements: <code>context_window</code> and <code>output_tokens</code>.
+The second name differs from <code><a href="hr_model_info.html">hr_model_info()</a></code>'s <code>max_output</code>. A
+measured effective window is in <code><a href="hr_model_info.html">hr_model_info()</a></code> and <code><a href="hr_models.html">hr_models()</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -96,6 +102,7 @@
 <code><a href="hr_load_models.html">hr_load_models()</a></code>,
 <code><a href="hr_model_info.html">hr_model_info()</a></code>,
 <code><a href="hr_models.html">hr_models()</a></code>,
+<code><a href="hr_probe_window.html">hr_probe_window()</a></code>,
 <code><a href="hr_register_model.html">hr_register_model()</a></code>,
 <code><a href="hr_set_tokenizer.html">hr_set_tokenizer()</a></code>,
 <code><a href="hr_tokenizer.html">hr_tokenizer()</a></code>,

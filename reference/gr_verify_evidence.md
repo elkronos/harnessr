@@ -9,7 +9,14 @@ relevant passages. The answer presents them as quotations, and
 ## Usage
 
 ``` r
-gr_verify_evidence(answer, chunks = NULL)
+gr_verify_evidence(
+  answer,
+  chunks = NULL,
+  entailment = FALSE,
+  client = NULL,
+  model = NULL,
+  trace = NULL
+)
 ```
 
 ## Arguments
@@ -37,6 +44,35 @@ gr_verify_evidence(answer, chunks = NULL)
   each span against unrelated text, reporting `verified = FALSE` for
   evidence that is sound. An id the chunk set does not contain reports
   `NA`, because there was nothing to compare against.
+
+- entailment:
+
+  `TRUE` to add an advisory `entailment` column: for each span that is a
+  quotation (not an `"answer"` row), a model reads whether it supports
+  the answer, through the core `"entailment"` verifier (see
+  [`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md)):
+  one fresh-context call per span, `"entailed"`, `"not_entailed"`,
+  `"contradicted"`, or `"error"` when the check could not be read, with
+  a verdict the model cannot back with the span's own words counted as
+  not entailed. `NA` for an answer of `NOT_IN_DOCUMENT`. The column
+  advises and changes nothing else: model checks pass many wrong
+  answers, so validate it on labelled pairs before relying on it.
+  `FALSE` (the default) makes no call.
+
+- client:
+
+  The client for the entailment check; needed with `entailment = TRUE`.
+  A model from another family than the one that wrote the answer is the
+  stronger check.
+
+- model:
+
+  The model for the entailment check, or `NULL` for the client's
+  default.
+
+- trace:
+
+  A `gr_trace` to record the entailment calls in, or `NULL`.
 
 ## Value
 

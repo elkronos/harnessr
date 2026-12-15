@@ -1,9 +1,11 @@
 # Settings reference
 
 This page lists every setting in harnessr: the core’s first, then the
-document layer’s, stage by stage, and last the building blocks the
-document settings choose between. harnessr builds the tables from
-[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+document layer’s, stage by stage, then the coding agent’s run settings,
+and last the building blocks the document settings choose between.
+harnessr builds the tables from
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md),
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
 and the registries at knit time, so they match the installed code.
 
 A setting with a walkthrough links to it. The walkthrough is a section
@@ -21,12 +23,12 @@ stages <- c(intersect(core, stages), setdiff(stages, core))
 table(settings$stage, settings$tier)[stages, ]
 #>               
 #>                advanced basic
-#>   options            38     5
+#>   options            41     5
 #>   evaluate           21    10
 #>   conversation       24     1
-#>   ingest             18     3
+#>   ingest             19     3
 #>   segment            17     3
-#>   read               42     8
+#>   read               44     8
 #>   screen             23    11
 #>   extract             7     3
 #>   synthesise         26     5
@@ -55,6 +57,34 @@ also returns the `source` behind each status. For the full help, see
 [`?gr_ingest_spec`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)
 and
 [`?hr_options`](https://elkronos.github.io/harnessr/reference/hr_options.md).
+
+## Where defaults come from
+
+Every default on this page is the value the installed code uses. The
+`status` column, and the evidence label in the run settings below, say
+how firm each one is:
+
+- A `measured` (or `tested`) default rests on a comparison of the
+  options.
+- A `cited` default follows common practice or a design rule. The safety
+  settings belong here: caps on, network off, a person asked before
+  anything leaves the workspace. These are choices, and harnessr keeps
+  them whatever a measurement shows.
+- An `untested` (or `guess`) default is a starting value nobody has
+  compared with the alternatives yet. Caps, thresholds and token limits
+  mostly sit here.
+
+The untested defaults, and the defaults that depend on the model, are
+provisional. A measurement study now under way will inform them, on more
+than one model and with the coding agent’s own task sets. When it
+changes a default, NEWS will say which one, its old and new value, and
+why, and a setting you pass yourself keeps your value. To check a
+default on your own work before then, compare it with the alternatives
+as
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md)
+and
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
+describe.
 
 Each stage takes its settings in one place. You set options for the
 session with
@@ -133,7 +163,7 @@ and the limits in
 | [`embedding_model`](https://elkronos.github.io/harnessr/articles/core.html#set-endpoint) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `text-embedding-3-small` | advanced |  | Default embedding model. |
 | [`api_base`](https://elkronos.github.io/harnessr/articles/core.html#set-endpoint) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `https://api.openai.com/v1` | advanced |  | API root; point this at a proxy or a compatible endpoint. |
 | [`api_headers`](https://elkronos.github.io/harnessr/articles/core.html#set-endpoint) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `character(0)` | advanced |  | Named character vector of extra HTTP headers sent with every request, for gateways that do not authenticate with a bearer token. |
-| [`api`](https://elkronos.github.io/harnessr/articles/core.html#set-endpoint) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `responses` | advanced |  | “responses” or “chat” request shape. |
+| [`api`](https://elkronos.github.io/harnessr/articles/core.html#set-endpoint) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `responses` | advanced |  | “responses” or “chat” request shape, or “messages” for Anthropic’s Messages API (see hr_client()). |
 | [`temperature`](https://elkronos.github.io/harnessr/articles/core.html#set-temperature) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `NULL` | advanced | untested | Default sampling temperature. |
 | [`max_retries`](https://elkronos.github.io/harnessr/articles/core.html#set-retries) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `4` | advanced | untested | Retries for transient failures. |
 | [`retry_pause_base`](https://elkronos.github.io/harnessr/articles/core.html#set-retries) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `2` | advanced | untested | Seconds; exponential backoff base. |
@@ -160,11 +190,14 @@ and the limits in
 | [`command_temp_home`](https://elkronos.github.io/harnessr/articles/core.html#set-credentials) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `FALSE` | advanced | untested | Whether hr_step_command() runs its program with HOME (and USERPROFILE on Windows) set to an empty folder made for the call, so it does not read your configuration files and stored logins. |
 | [`command_hide_url_credentials`](https://elkronos.github.io/harnessr/articles/core.html#set-credentials) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `FALSE` | advanced | untested | Whether hr_step_command() also hides a variable whose value is a URL with a user and a password, one that matches ://\[^/:@\]+:\[^@\]+@, such as DATABASE_URL=postgres://user:<pass@host>/db. |
 | [`mask_secrets`](https://elkronos.github.io/harnessr/articles/core.html#set-credentials) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `FALSE` | advanced | untested | Whether key-shaped strings are replaced with \<masked\> in the copies harnessr stores or shows: the output a command step keeps, the file hr_trace_save() writes, and a printed trace. |
+| `secret_guard` | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `FALSE` | advanced | untested | Whether hr_call() refuses, with an error of class hr_secret_outbound, a request whose messages or tools carry the value of a credential variable: a variable hr_step_command() hides as a credential, such as OPENAI_API_KEY, with a value of 8 characters or more. |
+| `offline_only` | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `FALSE` | advanced | untested | Whether a request that would reach a model is refused, with an error of class hr_offline_only: one sent over HTTP, through an ellmer chat, or to a backend function, and an embeddings request (hr_embed()’s fallback then decides). |
 | [`price_max_age_days`](https://elkronos.github.io/harnessr/articles/models.html#set-price-age) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `120` | advanced | untested | How old a price may be, in days, before a cost computed from it warns with class hr_stale_price. |
 | [`unknown_model_action`](https://elkronos.github.io/harnessr/articles/models.html#set-unknown-model) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `warn` | advanced |  | “warn” or “error” when a model id is not in the registry. |
 | [`actor`](https://elkronos.github.io/harnessr/articles/core.html#set-actor) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | [`list()`](https://rdrr.io/r/base/list.html) | advanced |  | A named list (or character vector) of the actor fields every hr_trace() records: system, owner, run_by, purpose and approved_by, each one string. |
 | `auto_max_tokens` | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `50000` | advanced | untested | The largest document, in tokens, that answer_document() with recipe = “auto” reads with “fast” (one request); a larger one is read with “thorough”. |
 | `auto_room_share` | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `0.5` | advanced | untested | The second condition of that choice: the document must fill at most this share of the input room hr_budget() leaves on every model of the run. |
+| `auto_threshold` | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `fixed` | advanced | untested | How that choice sets its cut-off. |
 | [`reasoning_floor`](https://elkronos.github.io/harnessr/articles/effort.html#set-reasoning-floor) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `2048` | advanced | untested | The smallest output cap a request to a reasoning model is sent with. |
 | [`output_reserve_share`](https://elkronos.github.io/harnessr/articles/context.html#set-reply-reserve) | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `0.25` | advanced | untested | The share of the usable window hr_budget() reserves for the reply when no reserve_output is given, between min_output_tokens and the model’s output limit. |
 | `near_verbatim_sim` | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md) | `0.9` | advanced | measured | The least similarity a quotation of at least near_verbatim_short_chars characters (after normalising), and one shorter than that, needs for the edit-distance matcher to score it near_verbatim (see gr_verify_evidence()). |
@@ -285,6 +318,7 @@ covers them.
 | setting | where | default | tier | status | description |
 |:---|:---|:---|:---|:---|:---|
 | [`ocr`](https://elkronos.github.io/harnessr/articles/ingest.html#set-ocr) | [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md) | `auto` | basic | untested | When to OCR a page: with no text layer, always, or never. |
+| `hidden_text` | [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md) | `off` | advanced | untested | Look for text a reader would not see: off, flag it, or drop it. |
 | `layout` | [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md) | `auto` | advanced | untested | How a PDF page’s text is put in reading order. |
 | [`clean`](https://elkronos.github.io/harnessr/articles/ingest.html#set-clean) | [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md) | `standard` | basic | untested | A cleaning preset, or cleaner names. |
 | [`ocr_lang`](https://elkronos.github.io/harnessr/articles/ingest.html#set-ocr) | [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md) | `eng` | advanced | untested | Tesseract language code. |
@@ -371,6 +405,7 @@ explain.
 | [`fan_in`](https://elkronos.github.io/harnessr/articles/readers.html#set-merge-levels) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `5` | advanced | untested | For hierarchical: summaries combined per call. |
 | [`max_levels`](https://elkronos.github.io/harnessr/articles/readers.html#set-merge-levels) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `5` | advanced | untested | For hierarchical: the recursion depth cap. |
 | `max_rounds` | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `4` | advanced | untested | For iterative: retrieve-assess cycles. |
+| `max_tool_steps` | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `8` | advanced | untested | For agentic: the most model requests of its tool loop. |
 | `preview_tokens` | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `1200` | advanced | untested | For preview: the cap on the outline the planner sees. |
 | `members` | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `NULL` | advanced | untested | For ensemble: the reader names to combine. |
 | [`cite`](https://elkronos.github.io/harnessr/articles/readers.html#set-verify) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `FALSE` | basic | untested | Ask for chunk-level citations in the answer. |
@@ -391,6 +426,7 @@ explain.
 | [`rrf_k`](https://elkronos.github.io/harnessr/articles/readers.html#set-lexical) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `60` | advanced | cited | Under fusion = ‘rrf’: the constant k in 1 / (k + rank). |
 | [`answer_format`](https://elkronos.github.io/harnessr/articles/readers.html#set-answer-format) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `parsed` | advanced | untested | How answering requests report their outcome: parsed from free text, or in a JSON schema the request forces. |
 | [`premise_verdict`](https://elkronos.github.io/harnessr/articles/readers.html#set-premise) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `sentence` | advanced | untested | Under premise = TRUE: the verdict as a sentence in the reply, or as schema fields with a quote that is checked against the excerpts. |
+| `findings` | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `text` | advanced | untested | What map_reduce’s map step returns: a free-text answer per chunk, or findings with a quote checked against the chunk and its chunk id. |
 | [`context_policy`](https://elkronos.github.io/harnessr/articles/readers.html#set-context-policy) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `NULL` | advanced | untested | Which pieces of a request are never cut, which are cut first, and which part of a cut piece is kept. |
 | [`refine_state`](https://elkronos.github.io/harnessr/articles/readers.html#set-context-policy) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `draft` | advanced | untested | For refine: carry a rewritten draft down the document, or a numbered list of findings that each request adds to, replaces or drops from. |
 | [`effort_mode`](https://elkronos.github.io/harnessr/articles/effort.html#set-effort-mode) | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md) | `static` | advanced | untested | Under “escalate”, every stage starts at `effort` (“low” when unset), and the next stage is sent at “high” when a trigger fires. |
@@ -519,6 +555,98 @@ and
 | [`context_policy`](https://elkronos.github.io/harnessr/articles/review.html#set-synthesis-context) | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `NULL` | advanced | untested | NULL (the default), or an hr_context_policy() (or a named list of its arguments) for what the write-up cuts when its text does not fit: the gaps, and batch drafts too long for a merge. |
 | [`context_order`](https://elkronos.github.io/harnessr/articles/review.html#set-synthesis-context) | [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | `relevance` | advanced | untested | Where a section’s claims sit in its prompt, with claims: “relevance” (the default) in their rank; “document” by claim number; “edges” with the highest ranked at the start and the next at the end, the lowest in the middle. |
 
+## Coding-agent run settings
+
+A coding-agent run reads its settings from a run configuration,
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+not from
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md).
+Printing one lists every setting with its current value and evidence
+label. Settings the evidence backs come first; the provisional ones
+follow under “guesses, to calibrate”.
+
+``` r
+
+hr_config()
+#> <hr_config 0.3> profile laptop, hash b48b755a34b8
+#> Settings with evidence:
+#>   model.actor                    NULL                   inferred
+#>   model.summarizer               NULL                   inferred
+#>   model.effort                   provider_default       inferred
+#>   model.thinking                 auto                   inferred
+#>   loop.kind                      react_min              inferred
+#>   loop.max_tool_retries          3                      inferred
+#>   tools.catalog                  bash_plus_atomic       inferred
+#>   tools.output_tokens            2000                   tested
+#>   context.strategy               clear_tool_outputs     inferred
+#>   context.restate_constraints    TRUE                   inferred
+#>   verifier.kind                  tests                  inferred
+#>   verifier.baseline              FALSE                  inferred
+#>   repair.rounds                  3                      inferred
+#>   repair.keep_best               TRUE                   inferred
+#>   guards.near_budget_fraction    0.9                    practice
+#>   guards.continue_truncated      TRUE                   inferred
+#>   guards.max_continuations       2                      practice
+#>   guards.empty_patch             TRUE                   practice
+#>   safety.sandbox                 auto                   inferred
+#>   safety.command_allowlist       FALSE                  inferred
+#>   safety.network                 FALSE                  inferred
+#>   safety.unattended              FALSE                  inferred
+#>   safety.mask_secrets            TRUE                   inferred
+#>   safety.secret_guard            TRUE                   inferred
+#>   safety.apply_patch             FALSE                  practice
+#>   objective.goal                 quality                inferred
+#>   controller.mode                off                    inferred
+#>   oversight.on_underspecified    none                   inferred
+#>   instructions.files             AGENTS.md, CLAUDE.md   inferred
+#>   knowledge.sources                                     inferred
+#>   scratch.file                   NULL                   inferred
+#>   instructions.precedence        none                   inferred
+#>   params.model_may_set           FALSE                  inferred
+#> Settings that are guesses, to calibrate:
+#>   tools.extra                                           guess
+#>   tools.test_filter              FALSE                  guess
+#>   tools.view_unchanged           FALSE                  guess
+#>   tools.search_max_hits          100                    guess
+#>   tools.timeout_s                300                    guess
+#>   context.trigger_fraction       0.7                    guess
+#>   context.max_tokens             240000                 guess
+#>   guards.repeat_threshold        3                      guess
+#>   budget.max_steps               100                    guess
+#>   budget.max_usd                 3                      guess
+#>   budget.max_wall_clock_s        1800                   guess
+#>   budget.max_calls               120                    guess
+#>   budget.max_tokens              2e+06                  guess
+#>   safety.new_tests               FALSE                  guess
+#>   safety.data_framing            FALSE                  guess
+#>   safety.max_denials             5                      guess
+#>   objective.max_quality_loss     0.02                   guess
+#>   controller.rules                                      guess
+#>   knowledge.max_tokens           4000                   guess
+#>   improve.mode                   off                    guess
+#>   improve.propose_tools          FALSE                  guess
+#>   instructions.max_tokens        4000                   guess
+#>   params.model_bounds                                   guess
+```
+
+The caps above apply under every profile. `"laptop"` and `"automated"`
+use the values as listed; `"automated"` marks the run as one nobody
+watches, so no person is asked and a tighten-only setting may only be
+made stricter. `"scale"` is automated too, and changes one value:
+
+``` r
+
+hr_config_profile("scale")
+#> $safety.sandbox
+#> [1] "container"
+```
+
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
+covers who may change each setting, the caps and how to switch one off
+on purpose, and
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
+shows a run.
+
 ## Building blocks
 
 Some document settings choose a module from a registry: `extractor`,
@@ -636,6 +764,7 @@ knitr::kable(gr_readers()[, c("name", "signature", "cost_calls", "description")]
 
 | name | signature | cost_calls | description |
 |:---|:---|:---|:---|
+| agentic | tools\|steps\|forward | up to max_tool_steps | The model reads the document with tools: it searches the chunks, reads the ones it chooses, and answers. Untested; off unless chosen. |
 | ensemble | ensemble\|sum+1\|none | sum of members + 1 | Run several distinct readers and adjudicate. Members must have different signatures. |
 | extract | all\|N+conflicts\|none | N (+1 per conflict with resolve = ‘model’) | Fill a typed schema from every chunk, then reconcile. Needs `fields`. |
 | hierarchical | all\|N+tree+1\|tree | N + fan-in levels + 1 | Recursively summarise until the summaries fit, then answer. Truly recursive. |
@@ -704,5 +833,7 @@ knitr::kable(do.call(rbind, lapply(names(gr_recipes()), function(n) {
 - [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md):
   how to test a setting on a reference with dev and test splits, and
   read the result with intervals.
+- [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md):
+  the coding agent’s run settings, profiles and caps.
 - [`?gr_settings_table`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md):
   how the table is built, and its columns.

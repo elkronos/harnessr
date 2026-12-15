@@ -10,7 +10,8 @@ hr_estimate_cost(
   input_tokens,
   output_tokens = 0,
   cached_input_tokens = 0,
-  detail = FALSE
+  detail = FALSE,
+  cache_write_tokens = 0
 )
 ```
 
@@ -34,6 +35,13 @@ hr_estimate_cost(
 
   `FALSE` (the default) for the figure alone; `TRUE` for a data frame
   that also says where the prices came from.
+
+- cache_write_tokens:
+
+  How many of `input_tokens` the provider wrote to its prompt cache.
+  They are priced at the model's `cache_write_usd` when it has one, and
+  as other input tokens when it does not. Cached and written tokens
+  together are at most `input_tokens`.
 
 ## Value
 
@@ -70,6 +78,7 @@ Other cost and token functions:
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md),
 [`hr_model_limits()`](https://elkronos.github.io/harnessr/reference/hr_model_limits.md),
 [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md),
+[`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md),
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
 [`hr_set_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_set_tokenizer.md),
 [`hr_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_tokenizer.md),

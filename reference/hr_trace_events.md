@@ -98,8 +98,11 @@ the last row.
   record; a signal whose name contains `agreement` adds
   `"; agreement cannot detect shared errors"`, since samples that make
   the same mistake agree on it. An error a fallback recovered from reads
-  `"recovered by a fallback"`, and a refusal `"not sent"`. Otherwise
-  `NA`.
+  `"recovered by a fallback"`, and a refusal `"not sent"`. A typed event
+  of
+  [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
+  reads what happened, such as `"run_tests c1: ok"` for a tool call.
+  Otherwise `NA`.
 
 ## See also
 

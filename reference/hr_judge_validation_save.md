@@ -76,7 +76,9 @@ holds the fields those arguments add, each as an object or a value, and
 only then: `sensitivity_weighted` and `specificity_weighted`;
 `ceiling_design`, `n_ceiling`, `ceiling_raters` (an array) and
 `human_kappa` or `human_alpha`; `registration_sha256`, with
-`labels_imported_utc` when the labels carried an import time.
+`labels_imported_utc` when the labels carried an import time;
+`clustered`, an array of one object per statistic (`statistic`,
+`estimate`, `lower`, `upper` and `clusters`).
 
 `record_sha256` is the SHA-256 of the canonical JSON of the whole object
 without `record_sha256` and `harnessr`. The reader computes it again and
@@ -173,7 +175,7 @@ hr_judge_validation_save(v, path)
 back <- hr_judge_validation_read(path)
 back
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: file, record_sha256 fa2971e9356b
+#>   origin: file, record_sha256 4dc254516010
 #>   task: revenue questions, labels_sha256 bab2912e0127
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.867 [0.766, 0.950]
@@ -187,7 +189,7 @@ hr_judge_valid(back, cfg)
 txt <- readLines(path, encoding = "UTF-8")
 bent <- sub('"n_pos":60', '"n_pos":61', txt, fixed = TRUE)
 try(hr_judge_validation_read(bent))
-#> Error in file_refuse(paste("The file's content does not match its `record_sha256`: it was",  : 
+#> Error in hr_judge_validation_read(bent) : 
 #>   The file's content does not match its `record_sha256`: it was changed or damaged after it was written.
 unlink(path)
 ```

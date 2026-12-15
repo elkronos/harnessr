@@ -174,11 +174,11 @@ and the threshold search in
 uses the calibration half, so the map is never judged on the items it
 was fitted to.
 
-- **Platt scaling** (Platt 1999) fits `p = plogis(a + b * score)` by
-  logistic regression on the targets `(N+ + 1) / (N+ + 2)` for a right
-  item and `1 / (N- + 2)` for a wrong one, which keeps the fit finite
-  when the halves separate. It is the default and the only fitted map
-  allowed below 1000 graded items (`isotonic_min_items`).
+- **Platt scaling** fits `p = plogis(a + b * score)` by logistic
+  regression on the targets `(N+ + 1) / (N+ + 2)` for a right item and
+  `1 / (N- + 2)` for a wrong one, which keeps the fit finite when the
+  halves separate. It is the default and the only fitted map allowed
+  below 1000 graded items (`isotonic_min_items`).
 
 - **Isotonic regression** (pool adjacent violators, weighted by the
   number of items at each score) needs at least 1000 graded items by
@@ -198,7 +198,7 @@ free to be negative, and a map fitted to a signal that points the wrong
 way would otherwise rank well and hide it.
 
 - **Brier score** `mean((p - y)^2)`, with its decomposition over bins of
-  `p` (Murphy 1973; the two within-bin terms of Stephenson et al. 2008):
+  `p` (Murphy's decomposition plus two within-bin terms):
   `brier = reliability - resolution + uncertainty + within_var - 2 * within_cov`.
   `reliability` is the weighted mean of `(mean p - mean y)^2` per bin,
   `resolution` the weighted mean of `(mean y in bin - mean y)^2`,
@@ -213,16 +213,15 @@ way would otherwise rank well and hide it.
   Mann-Whitney statistic), on the raw score. It measures ranking alone,
   and is below 0.5 for a signal that is higher when the item is wrong.
 
-- **AURC**, the area under the risk-coverage curve (Geifman and El-Yaniv
-  2017): items are accepted from the most to the least confident, and
-  the error rate among the first `k` is averaged over `k = 1, ..., n`,
-  in the order of the raw score. Tied scores enter together, each
-  position taking the expected error rate under a random order within
-  the tie. `selective_risk` gives the same error rate at 50, 80 and 90
-  percent coverage. Lower is better.
+- **AURC**, the area under the risk-coverage curve: items are accepted
+  from the most to the least confident, and the error rate among the
+  first `k` is averaged over `k = 1, ..., n`, in the order of the raw
+  score. Tied scores enter together, each position taking the expected
+  error rate under a random order within the tie. `selective_risk` gives
+  the same error rate at 50, 80 and 90 percent coverage. Lower is
+  better.
 
-- **ECE**, the debiased L2 calibration error over equal-mass bins
-  (Kumar, Liang and Ma 2019):
+- **ECE**, the debiased L2 calibration error over equal-mass bins:
   `sqrt(max(0, sum_k w_k * ((mean p - mean y)^2 - mean y * (1 - mean y) / (n_k - 1))))`.
   The plug-in error is biased upward by the noise in each bin's mean,
   and the subtracted term removes that bias, so a perfectly calibrated
@@ -252,25 +251,6 @@ increase with the signal (a Platt slope of 0 or less, or a flat isotonic
 fit), or when the ECE used fewer than 5 bins, as it does for a signal
 with fewer than 5 distinct values, such as a logical one; `reasons` says
 why.
-
-## References
-
-Geifman, Y. and El-Yaniv, R. (2017). Selective classification for deep
-neural networks. *Advances in Neural Information Processing Systems* 30.
-
-Kumar, A., Liang, P. and Ma, T. (2019). Verified uncertainty
-calibration. *Advances in Neural Information Processing Systems* 32.
-
-Murphy, A. H. (1973). A new vector partition of the probability score.
-*Journal of Applied Meteorology* 12(4), 595-600.
-
-Platt, J. (1999). Probabilistic outputs for support vector machines and
-comparisons to regularized likelihood methods. In *Advances in Large
-Margin Classifiers*, 61-74.
-
-Stephenson, D. B., Coelho, C. A. S. and Jolliffe, I. T. (2008). Two
-extra components in the Brier score decomposition. *Weather and
-Forecasting* 23(4), 752-757.
 
 ## See also
 

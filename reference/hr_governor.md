@@ -20,7 +20,9 @@ hr_governor(
   allowed_models = hr_options("allowed_models"),
   allow_unpriced = hr_options("allow_unpriced"),
   reserve_calls = hr_options("reserve_calls"),
-  reserve_usd = hr_options("reserve_usd")
+  reserve_usd = hr_options("reserve_usd"),
+  max_steps = NULL,
+  max_wall_clock_s = NULL
 )
 ```
 
@@ -66,10 +68,24 @@ hr_governor(
   Dollars held back from `max_cost_usd` for closing requests, 0 or more,
   at most `max_cost_usd`. 0 holds none back.
 
+- max_steps:
+
+  Loop steps the run may take, a whole number of 1 or more, counted by
+  [`hr_governor_tick()`](https://elkronos.github.io/harnessr/reference/hr_governor_tick.md);
+  `NULL` or `Inf` for no limit. Not read from the options: a step is a
+  turn of an agent loop, which sets it from its run configuration.
+
+- max_wall_clock_s:
+
+  Seconds the run may last from the start of its trace, above 0; `NULL`
+  or `Inf` for no limit. Checked before each request and each loop step.
+  Not read from the options.
+
 ## Value
 
 An object of class `hr_governor`: a list of the six limits, plus
-`reserve_calls` and `reserve_usd` when either is above 0.
+`reserve_calls` and `reserve_usd` when either is above 0, and
+`max_steps` and `max_wall_clock_s` when set.
 
 ## Details
 
@@ -109,7 +125,8 @@ catch with
 The trace records the refusal in `refusals`, sets `budget_stop` and
 names the limit in `stop_reason`: `"calls"`, `"cost"`, `"tokens"` (the
 token ceiling), `"output"` (the per-call ceiling), `"model"` (not an
-allowed model) or `"unpriced"`.
+allowed model), `"unpriced"`, `"steps"` (the loop-step limit) or
+`"wall_clock"` (the time limit).
 
 A text-generation model with no registered price cannot be held to a
 spending limit. harnessr ships no prices, so by default

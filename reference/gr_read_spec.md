@@ -49,6 +49,8 @@ gr_read_spec(
   context_policy = NULL,
   refine_state = c("draft", "ledger"),
   effort_mode = c("static", "escalate"),
+  findings = c("text", "structured"),
+  max_tool_steps = 8L,
   ...
 )
 ```
@@ -65,7 +67,10 @@ gr_read_spec(
   Chat model id. `NULL` (the default) means the model of the client the
   spec is read with, so `hr_client(model = "gpt-4o-mini")` is the model
   that answers, is budgeted for and is billed. A model named here, or in
-  a recipe, is used whatever the client's.
+  a recipe, is used whatever the client's. In a recipe it also answers
+  the segmenters that call a model (`contextual` with
+  `context_source = "llm"`, and `proposition`), and so does
+  `temperature`.
 
 - temperature:
 
@@ -183,7 +188,8 @@ gr_read_spec(
   when its evidence has to be consolidated to fit and no `[chunk N]`
   label survives the consolidation, citations are not asked for either
   (`notes$cite_dropped = TRUE`); when some survive, a citation is
-  checked against those.
+  checked against those. `agentic` always asks for citations, whatever
+  `cite` says: its evidence is the chunks the answer cites.
 
 - skim_model, summary_model:
 
@@ -274,7 +280,9 @@ gr_read_spec(
   the prompts are longer, so a cache, a recorded replay or a
   [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
   store made without it does not answer a run with it, and the reverse.
-  `screen` and `extract`, which answer no question, ignore it.
+  `screen` and `extract`, which answer no question, ignore it, and so
+  does `agentic`, whose prompt does not carry the premise rule; asked of
+  any of the three, it warns (class `gr_read_premise_ignored`).
 
 - verify:
 
@@ -332,10 +340,9 @@ gr_read_spec(
 
   The Okapi BM25 parameters of the word-matching scores that `rerank`
   prefilters its candidates with and that `retrieve` blends in when
-  embeddings are lexical. Defaults 1.5 and 0.75, the usual values given
-  by Robertson and Zaragoza (2009), "The Probabilistic Relevance
-  Framework: BM25 and Beyond"; not tuned on this package's tasks.
-  `bm25_k1` \[0, 10\], `bm25_b` \[0, 1\].
+  embeddings are lexical. Defaults 1.5 and 0.75, the values BM25 is
+  usually run with; not tuned on this package's tasks. `bm25_k1` \[0,
+  10\], `bm25_b` \[0, 1\].
 
 - lexical_blend:
 
@@ -387,23 +394,21 @@ gr_read_spec(
   blends cosine with BM25 by `lexical_blend` when the embeddings are
   lexical and uses cosine alone otherwise, and `iterative` uses cosine
   alone, so on embeddings that are not lexical the two rank alike.
-  `"rrf"` is reciprocal rank fusion (Cormack, Clarke and Buettcher 2009,
-  "Reciprocal Rank Fusion outperforms Condorcet and individual Rank
-  Learning Methods"): each chunk scores the sum of `1 / (rrf_k + rank)`
-  over the two rankings, whatever the embeddings, and both readers fuse
-  alike. It costs no request. Under `"rrf"`, `min_score` applies to the
-  fused score, which lies between 0 and `2 / (rrf_k + 1)`, about 0.033
-  at the default `rrf_k`: a floor chosen for cosine, such as 0.1, passes
-  no chunk, so `retrieve` reads its best chunk alone and sets
-  `notes$below_min_score`. With `mmr` below 1, the fused scores are
-  rescaled to \[0, 1\] over the chunks still eligible before they are
-  weighed against similarity, which lies between 0 and 1; the order, and
-  so the plain top-k pick, is unchanged. Untested.
+  `"rrf"` is reciprocal rank fusion: each chunk scores the sum of
+  `1 / (rrf_k + rank)` over the two rankings, whatever the embeddings,
+  and both readers fuse alike. It costs no request. Under `"rrf"`,
+  `min_score` applies to the fused score, which lies between 0 and
+  `2 / (rrf_k + 1)`, about 0.033 at the default `rrf_k`: a floor chosen
+  for cosine, such as 0.1, passes no chunk, so `retrieve` reads its best
+  chunk alone and sets `notes$below_min_score`. With `mmr` below 1, the
+  fused scores are rescaled to \[0, 1\] over the chunks still eligible
+  before they are weighed against similarity, which lies between 0 and
+  1; the order, and so the plain top-k pick, is unchanged. Untested.
 
 - rrf_k:
 
   Under `fusion = "rrf"`, the constant `k`. \[1, 1e4\], default 60, the
-  value Cormack, Clarke and Buettcher (2009) use (`cited`); not tuned
+  value reciprocal rank fusion is usually run with (`cited`); not tuned
   here. A larger `k` flattens the difference between top ranks.
 
 - answer_format:
@@ -513,6 +518,29 @@ gr_read_spec(
   lists both.
   [`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md)
   compares it with fixed levels. Untested.
+
+- findings:
+
+  What `map_reduce`'s map step returns for each chunk. `"text"` (the
+  default) is a free-text answer, as before. `"structured"` asks each
+  chunk, through a JSON schema, for findings: a claim that answers the
+  question and the words of the chunk that state it. Each quote is
+  checked against the chunk when the reply comes back, and only findings
+  whose quote is found go to the reduce step, marked with their chunk id
+  and page, which the reduce prompt asks the answer to cite. The
+  answer's evidence keeps the verified findings of the chunks it cites
+  (all of them when it cites none), as `"extracted"` rows, so
+  [`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md)
+  checks them as quotations; `notes` gain `findings`,
+  `findings_unverified` and `findings_cited`. Only `map_reduce` reads
+  it, and it cannot yet be combined with `premise = TRUE`. Untested, so
+  it stays off until measured on a reading set.
+
+- max_tool_steps:
+
+  For `agentic`: the most model requests its tool loop makes, searches,
+  reads and the answer together. Counted with the run's own limits,
+  which still apply.
 
 - ...:
 
@@ -662,6 +690,10 @@ existed.
 - `max_rounds` (default `4`, advanced): untested. Set when iterative was
   written; not tuned.
 
+- `max_tool_steps` (default `8`, advanced): untested. Enough for a few
+  searches and reads and the answer; not tuned. Searches can take much
+  of a run's cost, so steps are capped.
+
 - `preview_tokens` (default `1200`, advanced): untested. Set when
   preview was written; not tuned.
 
@@ -694,13 +726,11 @@ existed.
 - `restate_tokens` (default `1200`, advanced): untested. An arbitrary
   number, as its comment said when it was a constant; not measured.
 
-- `bm25_k1` (default `1.5`, advanced): cited. Robertson and Zaragoza
-  (2009), "The Probabilistic Relevance Framework: BM25 and Beyond", give
-  k1 between 1.2 and 2.0 as usual; not tuned here.
+- `bm25_k1` (default `1.5`, advanced): cited. The usual published range
+  for BM25's k1 is 1.2 to 2.0; 1.5 is within it. Not tuned here.
 
-- `bm25_b` (default `0.75`, advanced): cited. Robertson and Zaragoza
-  (2009), "The Probabilistic Relevance Framework: BM25 and Beyond", give
-  b = 0.75 as usual; not tuned here.
+- `bm25_b` (default `0.75`, advanced): cited. 0.75 is the usual
+  published value of BM25's b. Not tuned here.
 
 - `lexical_blend` (default `0.5`, advanced): untested. An even blend,
   set when the offline path was written.
@@ -719,9 +749,8 @@ existed.
   the 0.6.0 ranking of each reader. Reciprocal rank fusion is not
   compared with it here.
 
-- `rrf_k` (default `60`, advanced): cited. Cormack, Clarke and Buettcher
-  (2009), "Reciprocal Rank Fusion outperforms Condorcet and individual
-  Rank Learning Methods", SIGIR, use k = 60; not tuned here.
+- `rrf_k` (default `60`, advanced): cited. 60 is the value published
+  with reciprocal rank fusion. Not tuned here.
 
 - `answer_format` (default `"parsed"`, advanced): untested. "parsed",
   the requests sent before the setting existed. Published comparisons of
@@ -731,6 +760,9 @@ existed.
 - `premise_verdict` (default `"sentence"`, advanced): untested.
   "sentence", the requests premise = TRUE sent before the setting
   existed. Not measured.
+
+- `findings` (default `"text"`, advanced): untested. "text", the
+  requests sent before the setting existed. Not measured.
 
 - `context_policy` (default `NULL`, advanced): untested. NULL: each
   reader cuts as it did before the setting existed, keeping the start of
@@ -768,9 +800,10 @@ to reach it. For the calls it covers it replaces an effort the client's
 [`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
 cannot take it per call, says so once (`gr_effort_unsupported`) and does
 not record it as sent. A value is passed through as given; one that is
-not `"none"`, `"minimal"`, `"low"`, `"medium"`, `"high"` or `"xhigh"` is
-warned about (`gr_effort_unknown`) and sent anyway, since providers add
-levels.
+not `"none"`, `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"` or
+`"max"` is warned about (`gr_effort_unknown`) and sent anyway, since
+providers add levels. A model whose registry entry lists its levels
+refuses any other before sending.
 
 Each request's effort is in its trace step (`params$effort`, and an
 `effort` column of `as.data.frame(trace)`), and
@@ -788,10 +821,10 @@ none of those keys change.
 
 The labels are the `stage` column of `as.data.frame(trace)`:
 `segment.context`, `segment.proposition`; `stuff.answer`; `map.answer`,
-`reduce`; `refine.draft`, `refine.revise`, `refine.answer`;
-`skim.extract`, `skim.consolidate`, `skim.answer`; `retrieve.answer`;
-`rerank.score`, `rerank.answer`; `hier.summarise.L1` (and `L2`, ...),
-`hier.answer`; `iterative.step`, `iterative.final`;
+`map.findings`, `reduce`; `refine.draft`, `refine.revise`,
+`refine.answer`; `skim.extract`, `skim.consolidate`, `skim.answer`;
+`retrieve.answer`; `rerank.score`, `rerank.answer`; `hier.summarise.L1`
+(and `L2`, ...), `hier.answer`; `iterative.step`, `iterative.final`;
 `ensemble.adjudicate`; `preview.plan`, `preview.skim`, `preview.answer`;
 `screen.decide`; `extract.chunk`, `extract.resolve`; and, for
 [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md),
@@ -838,6 +871,7 @@ Other reading functions:
 [`gr_reader_signature()`](https://elkronos.github.io/harnessr/reference/gr_reader_signature.md),
 [`gr_readers()`](https://elkronos.github.io/harnessr/reference/gr_readers.md),
 [`gr_register_reader()`](https://elkronos.github.io/harnessr/reference/gr_register_reader.md),
+[`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md),
 [`gr_step()`](https://elkronos.github.io/harnessr/reference/gr_step.md),
 [`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md),
 [`new_answer()`](https://elkronos.github.io/harnessr/reference/new_answer.md)

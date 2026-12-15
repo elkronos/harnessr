@@ -34,31 +34,39 @@ lists the registry, one row per model, chat models first:
 
 m <- hr_models()
 nrow(m)
-#> [1] 20
+#> [1] 33
 table(m$kind)
 #> 
 #>      chat embedding 
-#>        17         3
+#>        30         3
 m[m$id %in% c("gpt-5.6-terra", "gpt-4o", "gpt-4", "text-embedding-3-small"), ]
 #>                        id      kind context_window max_output reasoning
-#> 2                   gpt-4      chat           8192       8192     FALSE
-#> 7                  gpt-4o      chat         128000      16384     FALSE
-#> 17          gpt-5.6-terra      chat        1050000     128000      TRUE
-#> 19 text-embedding-3-small embedding           8191          0     FALSE
+#> 15                  gpt-4      chat           8192       8192     FALSE
+#> 20                 gpt-4o      chat         128000      16384     FALSE
+#> 30          gpt-5.6-terra      chat        1050000     128000      TRUE
+#> 32 text-embedding-3-small embedding           8191          0     FALSE
 #>    input_usd_per_1m output_usd_per_1m   as_of cached_input_usd_per_1m
-#> 2                NA                NA 2026-08                      NA
-#> 7                NA                NA 2026-08                      NA
-#> 17               NA                NA 2026-08                      NA
-#> 19               NA                NA 2026-08                      NA
+#> 15               NA                NA 2026-08                      NA
+#> 20               NA                NA 2026-08                      NA
+#> 30               NA                NA 2026-08                      NA
+#> 32               NA                NA 2026-08                      NA
+#>    cache_write_usd_per_1m effective_window family effort_levels thinking_off
+#> 15                     NA               NA openai          <NA>         <NA>
+#> 20                     NA               NA openai          <NA>         <NA>
+#> 30                     NA               NA openai          <NA>         <NA>
+#> 32                     NA               NA openai          <NA>         <NA>
 ```
 
-harnessr ships 20 models, 17 chat models and 3 embedding models, all
+harnessr ships 33 models, 30 chat models and 3 embedding models, all
 OpenAI’s, read from `inst/extdata/models.csv` when the package loads.
 For each it ships the limits: `context_window` (prompt and reply
 together, in tokens), `max_output` (the most tokens one reply may have),
 whether it is a reasoning model and, for an embedding model, its
-dimensions. The price columns are `NA` because harnessr ships no prices.
-The table leaves out `supports_temperature` and `dimensions`;
+dimensions. The four price columns are `NA` because harnessr ships no
+prices. `effective_window` is how much of the window the model recalls
+from, `NA` until you measure it ([The window a model
+uses](#effective-window)), and `family` names the model’s maker. The
+table leaves out `supports_temperature` and `dimensions`;
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md)
 has every field. For a model with no price, `as_of` is the month its
 limits were last checked; once you set prices, it is the month of the
@@ -88,7 +96,7 @@ returns one model’s entry as a list:
 ``` r
 
 str(hr_model_info("gpt-5.6-terra"))
-#> List of 13
+#> List of 19
 #>  $ context_window      : int 1050000
 #>  $ max_output          : int 128000
 #>  $ input_usd           : num NA
@@ -100,8 +108,14 @@ str(hr_model_info("gpt-5.6-terra"))
 #>  $ certain             : logi TRUE
 #>  $ as_of               : chr "2026-08"
 #>  $ cached_input_usd    : num NA
+#>  $ cache_write_usd     : num NA
+#>  $ effective_window    : int NA
+#>  $ family              : chr "openai"
+#>  $ effort_levels       : chr NA
+#>  $ thinking_off        : chr NA
 #>  $ id                  : chr "gpt-5.6-terra"
 #>  $ source              : chr "builtin"
+#>  $ lookup_id           : chr "gpt-5.6-terra"
 ```
 
 Three fields here change how an
@@ -110,14 +124,27 @@ request is built. A model with `reasoning = TRUE` gets no `temperature`,
 and its output cap is raised to at least the `reasoning_floor` option
 (2,048 tokens) where the window has room, because its reasoning is
 billed as output inside the same cap. A model with
-`supports_temperature = FALSE` gets no `temperature` either. A mock or
-backend handler is given the temperature and cap the call asked for, and
+`supports_temperature = FALSE` gets no `temperature` either, and neither
+does any model under `api = "messages"`; the trace records a temperature
+the Messages API was not sent as `unsent_temperature`. A mock or backend
+handler is given the temperature an
+[`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
+request would carry (the call’s, else `hr_options("temperature")`, and
+`NULL` for a model that takes none) and the cap the call asked for, and
 passing them on is its business. `kind` says whether the model answers
 prompts or returns embeddings.
 
+`family` groups models by maker.
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+reads it, and warns with class `hr_judge_same_family` when a judge is of
+the same family as a model it judges
+([`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md)).
+
 `source` says where the entry came from, and `certain` says whether
 harnessr knows the model or guessed. harnessr tries five places in order
-and stops at the first that has the id:
+and stops at the first that has the id. Between the alias and the
+patterns it tries the first three again with the id a gateway’s prefix
+removed (see [Gateway ids](#gateway-ids)):
 
 | `source` | where the entry came from | `certain` |
 |----|----|----|
@@ -150,10 +177,11 @@ matches the `^gpt-4o` pattern:
 
 str(hr_model_info("gpt-4o-2027-01-15")[c("context_window", "max_output",
                                          "source", "certain")])
-#> Warning in hr_model_info("gpt-4o-2027-01-15"): Model 'gpt-4o-2027-01-15' is not
-#> in the registry; matched family pattern '^gpt-4o' -> 128000-token context,
-#> 16384-token output. Verify with hr_model_info('gpt-4o-2027-01-15'), and correct
-#> it with hr_register_model() if that is wrong.
+#> Warning in model_unknown(sprintf(paste0("Model '%s' is not in the registry;
+#> matched family pattern '%s' ", : Model 'gpt-4o-2027-01-15' is not in the
+#> registry; matched family pattern '^gpt-4o' -> 128000-token context, 16384-token
+#> output. Verify with hr_model_info('gpt-4o-2027-01-15'), and correct it with
+#> hr_register_model() if that is wrong.
 #> List of 4
 #>  $ context_window: int 128000
 #>  $ max_output    : int 16384
@@ -167,9 +195,10 @@ An id that matches no pattern gets the default profile:
 
 str(hr_model_info("acme-chat-7")[c("context_window", "max_output", "source",
                                    "certain")])
-#> Warning in hr_model_info("acme-chat-7"): Model 'acme-chat-7' is not in the
-#> registry. Falling back to a conservative 128000-token context with a 4096-token
-#> output reserve. Register the real limits with hr_register_model('acme-chat-7',
+#> Warning in model_unknown(sprintf(paste0("Model '%s' is not in the registry.
+#> Falling back to a conservative ", : Model 'acme-chat-7' is not in the registry.
+#> Falling back to a conservative 128000-token context with a 4096-token output
+#> reserve. Register the real limits with hr_register_model('acme-chat-7',
 #> context_window = ..., max_output = ...) so budgets and cost estimates are
 #> correct.
 #> List of 4
@@ -178,6 +207,39 @@ str(hr_model_info("acme-chat-7")[c("context_window", "max_output", "source",
 #>  $ source        : chr "default"
 #>  $ certain       : logi FALSE
 ```
+
+### Gateway ids
+
+A gateway or cloud often adds to a provider’s id: LiteLLM and OpenRouter
+put the provider in front (`"openai/gpt-5"`, `"azure/gpt-5"`,
+`"anthropic/claude-opus-5-5"`), Amazon Bedrock adds `"anthropic."`,
+often with a region in front and a version at the end
+(`"us.anthropic.claude-opus-5-5-v1:0"`), and Vertex AI adds a date after
+`@`.
+[`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md)
+looks such an id up without those parts. The entry keeps the id as given
+in `id`, names the bare id in `lookup_id`, and the request sends the id
+as given:
+
+``` r
+
+str(hr_model_info("us.anthropic.claude-opus-5-5")[c("id", "lookup_id",
+                                                     "context_window", "source",
+                                                     "certain")])
+#> List of 5
+#>  $ id            : chr "us.anthropic.claude-opus-5-5"
+#>  $ lookup_id     : chr "claude-opus-5-5"
+#>  $ context_window: int 1000000
+#>  $ source        : chr "builtin"
+#>  $ certain       : logi TRUE
+```
+
+A built-in entry found this way is certain: a gateway serves the model
+with its limits. A registered entry is not, and warns with class
+`gr_unknown_model`, because a gateway can charge another price than the
+one you registered for the bare id. Register the gateway’s id with its
+prices to be sure. A bare id the registry does not hold goes on to the
+patterns.
 
 The warning repeats on every call that names the model, so a run that
 uses an unknown id says so for each request. Read it as “check this
@@ -221,6 +283,55 @@ The second element is named `output_tokens`, not `max_output` as in
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md).
 It goes through the same lookup, so an unknown id warns here too.
 
+### The window a model uses: `hr_probe_window()`
+
+A model can accept a prompt as long as its window and still miss what
+sits in the middle of it.
+[`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md)
+measures how much of the window a model recalls from: at each prompt
+length it hides an access code at several depths of filler text and asks
+for it back, shortest length first, and stops after the first length
+that falls short. The effective window is the longest length up to which
+every length recalled the codes. The probe prices itself before it sends
+anything and refuses a model with no price or an estimate above
+`max_usd`.
+
+This mock stands in for a model that loses track past about 6,000
+tokens:
+
+``` r
+
+# Illustrative prices for a stand-in model.
+hr_register_model("probe-mock", context_window = 32000, max_output = 1000,
+                  input_usd = 0.1, output_usd = 0.4)
+forgetful <- hr_mock_client(function(messages, params) {
+  if (params$prompt_tokens > 6000) return("I cannot find it.")
+  question <- messages[[length(messages)]]$content
+  regmatches(question, regexpr("[A-Z]{4}-[0-9]{4}", question))
+})
+probe <- hr_probe_window(forgetful, "probe-mock", max_usd = 0.05,
+                         lengths = c(2000, 4000, 8000, 16000), register = TRUE)
+probe
+#> <hr_window_probe> probe-mock: effective window 4,000 of 32,000 tokens
+#>      2,000 tokens  100% recalled
+#>      4,000 tokens  100% recalled
+#>      8,000 tokens    0% recalled
+#>   Spent 0.0033 US dollars (estimate 0.0096).
+hr_model_info("probe-mock")$effective_window
+#> [1] 4000
+```
+
+`register = TRUE` stores the result in the model’s entry for the
+session; put it in a models file to keep it.
+`hr_options(auto_threshold = "effective_window")` routes a document by
+it
+([`?hr_options`](https://elkronos.github.io/harnessr/reference/hr_options.md)),
+and the coding agent plans its conversation for no more than it
+(`context.max_tokens` in
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)).
+A real probe sends one request per length and depth, with prompts up to
+128,000 tokens by default, so set `max_usd` before you run it.
+
 ## Adding a model or changing one
 
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
@@ -231,7 +342,7 @@ stand and does not check them with the provider.
 
 A model behind a company gateway, or a local one, needs both limits.
 `reasoning`, `supports_temperature`, `kind` and `dimensions` default to
-a chat model that takes a temperature:
+a chat model that takes a temperature, and `family` to none:
 
 ``` r
 
@@ -344,8 +455,11 @@ month. Four rules hold for every price:
   embedding model needs only `input_usd`, since it returns no output
   tokens.
 - `cached_input_usd` sets a rate for input the provider served from its
-  prompt cache. Without it, cached input is priced as other input, which
-  never undercounts.
+  prompt cache, and `cache_write_usd` a rate for input written to it,
+  which some providers charge above the plain input price. Without them,
+  both are priced as other input. For cached input that never
+  undercounts; for a cache write it can, so give `cache_write_usd` for a
+  provider that charges one.
 - A local model costs nothing: give it `input_usd = 0` and
   `output_usd = 0`. Its cost is then 0, not `NA`, and the spending limit
   counts it at zero with no warning.
@@ -363,6 +477,78 @@ hr_register_model("local-llama", context_window = 32768, max_output = 4096,
 hr_register_model("gateway-embed", input_usd = 0.05)
 ```
 
+harnessr knows the current Claude models: their limits, their family,
+the reasoning efforts each takes and how each turns thinking off. It
+ships no prices for them either. One you reach with
+`hr_client(api = "messages")` needs all four, since that API reads from
+and writes to the prompt cache on every request:
+
+``` r
+
+hr_model_info("claude-opus-5-5")[c("context_window", "max_output", "effort_levels",
+                                   "thinking_off")]
+#> $context_window
+#> [1] 1000000
+#> 
+#> $max_output
+#> [1] 128000
+#> 
+#> $effort_levels
+#> [1] "low|medium|high|xhigh|max"
+#> 
+#> $thinking_off
+#> [1] "none"
+# Illustrative figures: use your provider's current prices.
+hr_register_model("claude-opus-5-5", input_usd = 4, output_usd = 20,
+                  cached_input_usd = 0.20, cache_write_usd = 5)
+```
+
+A Claude id harnessr does not list, such as a newer model or a dated id
+of an older one (`"claude-opus-4-1-20250805"`), is matched by its
+family’s pattern, with a warning that the limits are a guess. The
+patterns hold Anthropic’s published limits for each family back to
+Claude 3: Opus 4.5, Sonnet 4.5 and Haiku 4.5 have a 64,000-token output
+cap, Opus 4.1 and Opus 4 one of 32,000, Claude 3.5 one of 8,192 and
+Claude 3 one of 4,096, all with a 200,000-token window. Of these only
+Opus 4.5 is a reasoning model, taking the efforts `low`, `medium` and
+`high`. An id that matches none of them gets the smallest cap, 4,096
+tokens. Register a model with its real limits to make them certain.
+
+The `gpt-5-chat` snapshots (`"gpt-5-chat-latest"`,
+`"gpt-5.1-chat-latest"`) match a pattern of their own before the
+`^gpt-5` one: they are not reasoning models, so they are sent a
+temperature and no reasoning effort.
+
+### Efforts and thinking per model
+
+Two fields say what a reasoning model accepts. `effort_levels` lists the
+reasoning efforts it takes: a call asking it for another stops before it
+is sent, with class `gr_bad_setting`, so a typo or a level from another
+provider costs nothing. Blank means harnessr does not know, and any
+effort is sent as given; that is the case for the built-in OpenAI
+models. `thinking_off` says how the model turns thinking off for
+`model.thinking = "off"` in
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md):
+`"disabled"`, `"between_tools"`, or `"none"` for a model that cannot,
+where a run asking for it stops before its first request.
+
+Only a model whose entry says `reasoning = TRUE` is sent an effort. A
+model the registry knows to be a non-reasoning one is never sent it,
+without a word. A model it only guessed at is not sent it either, and
+the first such call for each model warns with class `hr_effort_unsent`,
+naming the registration that fixes it:
+
+``` r
+
+hr_register_model("my-reasoner", context_window = 128000, max_output = 16000,
+                  reasoning = TRUE, effort_levels = c("low", "medium", "high"),
+                  thinking_off = "disabled")
+hr_models()[hr_models()$id == "my-reasoner", c("id", "reasoning", "effort_levels",
+                                               "thinking_off")]
+#>             id reasoning   effort_levels thinking_off
+#> 35 my-reasoner      TRUE low|medium|high     disabled
+```
+
 ### Setting many prices from a file: `hr_load_models()`
 
 [`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md)
@@ -376,11 +562,14 @@ would. `id` is the only column every file needs, and a blank cell, or
 | `id` | the model id, exactly as the API expects it; each id once |
 | `input_usd`, `output_usd` | price per million tokens, in USD; both for a chat model, or neither |
 | `cached_input_usd` | price per million input tokens served from the provider’s prompt cache |
+| `cache_write_usd` | price per million input tokens written to the provider’s prompt cache |
 | `as_of` | the month you checked the prices, as `YYYY-MM`; blank stamps the current month, and a later month is an error |
 | `context_window`, `max_output` | limits in tokens; both for a model harnessr does not know |
 | `reasoning`, `supports_temperature` | `TRUE` or `FALSE` |
 | `kind` | `chat` or `embedding` |
 | `dimensions` | how many dimensions an embedding model’s vectors have |
+| `effective_window` | the tokens of the window the model recalls from, no more than `context_window` |
+| `family` | the model’s maker, one lower-case name |
 
 [`?hr_load_models`](https://elkronos.github.io/harnessr/reference/hr_load_models.md)
 documents the format in full. A row that leaves a limit blank changes
@@ -407,13 +596,13 @@ m <- hr_models()
 m[m$id %in% loaded, c("id", "context_window", "max_output", "input_usd_per_1m",
                       "output_usd_per_1m", "cached_input_usd_per_1m", "as_of")]
 #>               id context_window max_output input_usd_per_1m output_usd_per_1m
-#> 9         gpt-4o         128000       8000              2.5                10
-#> 19 gpt-5.6-terra        1050000     128000              2.0                12
-#> 21 partner-model         200000       8192              3.0                15
+#> 22        gpt-4o         128000       8000              2.5                10
+#> 32 gpt-5.6-terra        1050000     128000              2.0                12
+#> 36 partner-model         200000       8192              3.0                15
 #>    cached_input_usd_per_1m   as_of
-#> 9                     1.25 2026-12
-#> 19                      NA 2026-12
-#> 21                      NA 2026-10
+#> 22                    1.25 2026-12
+#> 32                      NA 2026-12
+#> 36                      NA 2026-10
 ```
 
 [`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md)
@@ -434,7 +623,7 @@ bad <- file.path(tempdir(), "models-guide-bad.csv")
 writeLines(c("id,input_usd,output_usd", "gpt-4.1,2,8", "gpt-4.1-mini,two,1.6"), bad)
 err <- tryCatch(hr_load_models(bad), hr_bad_models_file = function(e) e)
 conditionMessage(err)
-#> [1] "Models file '/tmp/RtmpqtB6cE/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
+#> [1] "Models file '/tmp/RtmpLJeUhs/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
 c(row = err$row, column = err$column)
 #>         row      column 
 #>         "2" "input_usd"
@@ -484,9 +673,9 @@ hr_estimate_cost("gpt-4o", input_tokens = 120000, output_tokens = 4000)
 #> [1] 0.34
 ```
 
-That is 120,000 input tokens at \$2.50 per million plus 4,000 output
-tokens at \$10. Vectors of counts are summed, so one call prices a whole
-run of requests:
+That is 120,000 input tokens at 2.50 US dollars per million plus 4,000
+output tokens at 10. Vectors of counts are summed, so one call prices a
+whole run of requests:
 
 ``` r
 
@@ -496,7 +685,7 @@ hr_estimate_cost("gpt-4o", input_tokens = c(60000, 60000), output_tokens = c(200
 
 `cached_input_tokens` says how many of the input tokens the provider
 served from its prompt cache. gpt-4o has a cached rate here, so 100,000
-of the 120,000 are charged at \$1.25:
+of the 120,000 are charged at 1.25 US dollars per million:
 
 ``` r
 
@@ -504,10 +693,29 @@ hr_estimate_cost("gpt-4o", 120000, 4000, cached_input_tokens = 100000)
 #> [1] 0.215
 ```
 
-A model with no cached rate charges them as other input. The estimate is
-`NA`, never 0, when the model has no price, when a token count is `NA`,
-or when a chat model has no output price and the call has output tokens.
-A local model at zero prices costs 0:
+A model with no cached rate charges them as other input.
+
+`cache_write_tokens` says how many of the input tokens were written to
+the cache. Here 100,000 were read from it, 15,000 written to it, and the
+other 5,000 sent plain:
+
+``` r
+
+hr_estimate_cost("claude-example", 120000, 4000, cached_input_tokens = 100000,
+                 cache_write_tokens = 15000)
+#> Warning in model_unknown(sprintf(paste0("Model '%s' is not in the registry;
+#> matched family pattern '%s' ", : Model 'claude-example' is not in the registry;
+#> matched family pattern '^claude-' -> 200000-token context, 4096-token output.
+#> Verify with hr_model_info('claude-example'), and correct it with
+#> hr_register_model() if that is wrong.
+#> [1] NA
+```
+
+That is 100,000 tokens at 0.30 US dollars per million, 15,000 at 3.75,
+5,000 at 3 and 4,000 output tokens at 15. The estimate is `NA`, never 0,
+when the model has no price, when a token count is `NA`, or when a chat
+model has no output price and the call has output tokens. A local model
+at zero prices costs 0:
 
 ``` r
 
@@ -532,7 +740,8 @@ hr_estimate_cost("gpt-4o", 120000, 4000, detail = TRUE)
 #>    model  usd priced   as_of certain
 #> 1 gpt-4o 0.34   TRUE 2026-12    TRUE
 hr_estimate_cost("acme-chat-7", 120000, 4000, detail = TRUE)
-#> Warning in hr_model_info(model): Model 'acme-chat-7' is not in the registry.
+#> Warning in model_unknown(sprintf(paste0("Model '%s' is not in the registry.
+#> Falling back to a conservative ", : Model 'acme-chat-7' is not in the registry.
 #> Falling back to a conservative 128000-token context with a 4096-token output
 #> reserve. Register the real limits with hr_register_model('acme-chat-7',
 #> context_window = ..., max_output = ...) so budgets and cost estimates are
@@ -633,7 +842,7 @@ old_prices <- file.path(tempdir(), "models-guide-old.csv")
 writeLines(c("id,input_usd,output_usd,as_of", "gpt-4.1,2,8,2025-01"), old_prices)
 hr_load_models(old_prices)
 hr_estimate_cost("gpt-4.1", 120000, 4000)
-#> Warning: The prices of model 'gpt-4.1' are as of 2025-01, 700 days ago, more
+#> Warning: The prices of model 'gpt-4.1' are as of 2025-01, 713 days ago, more
 #> than the 120 days of hr_options(price_max_age_days =). Check your provider's
 #> current prices and set them with hr_register_model(input_usd =, output_usd =)
 #> or hr_load_models(). Shown once per model per session.
@@ -644,8 +853,8 @@ hr_estimate_cost("gpt-4.1", 120000, 4000)
 
 harnessr still returns the figure, and the second estimate does not warn
 again. To clear the warning, check your provider’s current prices and
-set every price the entry has again, `cached_input_usd` included when it
-has one:
+set every price the entry has again, `cached_input_usd` and
+`cache_write_usd` included when it has them:
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
 then stamps the current month, and so does a row of
 [`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md)
@@ -705,7 +914,11 @@ it can fall short: on a table of medical terms it came in about a tenth
 under. The `safety_margin` option, a tenth of the window by default, is
 the room
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
-leaves for that error.
+leaves for that error. That default and `reasoning_floor` (2,048 tokens,
+above) are provisional: a measurement study now under way will inform
+them, and any change will be announced in NEWS. See “Where defaults come
+from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 The two other built-in counters are cruder. `"words"` counts words, and
 `"chars"` divides the characters by 4:
@@ -809,7 +1022,11 @@ provider’s bill on a real run.
 
 ## Choosing the settings
 
-Four options decide how the registry and the counter behave.
+Four options decide how the registry and the counter behave. The
+defaults of `allow_unpriced` and `price_max_age_days` are provisional: a
+measurement study now under way will inform them, and any change will be
+announced in NEWS. See “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 ### Unknown models: `unknown_model_action`
 
@@ -898,14 +1115,18 @@ m <- hr_models()
 p <- m[!is.na(m$input_usd_per_1m), c("id", "as_of")]
 p$age_days <- as.numeric(Sys.Date() - as.Date(paste0(p$as_of, "-01")))
 p
-#>               id   as_of age_days
-#> 6        gpt-4.1 2025-01      700
-#> 9         gpt-4o 2026-12        1
-#> 10   gpt-4o-mini 2026-12        1
-#> 19 gpt-5.6-terra 2026-12        1
-#> 20   local-llama 2026-12        1
-#> 21 partner-model 2026-10       62
-#> 23 gateway-embed 2026-12        1
+#>                 id   as_of age_days
+#> 10 claude-opus-5-5 2026-12       14
+#> 19         gpt-4.1 2025-01      713
+#> 22          gpt-4o 2026-12       14
+#> 23     gpt-4o-mini 2026-12       14
+#> 32   gpt-5.6-terra 2026-12       14
+#> 33     local-llama 2026-12       14
+#> 34      mock-model 2026-12       14
+#> 36   partner-model 2026-10       75
+#> 37      probe-mock 2026-12       14
+#> 39   gateway-embed 2026-12       14
+#> 40      mock-embed 2026-12       14
 ```
 
 To see the option at work, load a price checked in January 2025 for a
@@ -924,7 +1145,7 @@ hr_estimate_cost("contract-model", 100000, 2000)
 #> [1] 0.108
 hr_options(prev_age)
 hr_estimate_cost("contract-model", 100000, 2000)
-#> Warning: The prices of model 'contract-model' are as of 2025-01, 700 days ago,
+#> Warning: The prices of model 'contract-model' are as of 2025-01, 713 days ago,
 #> more than the 120 days of hr_options(price_max_age_days =). Check your
 #> provider's current prices and set them with hr_register_model(input_usd =,
 #> output_usd =) or hr_load_models(). Shown once per model per session.
@@ -961,20 +1182,20 @@ provider reports for the same text:
 
 ``` r
 
-sample_text <- c("Net revenue rose 12% to $45.2 million in fiscal 2024.",
+sample_text <- c("Net revenue rose 12% to 45.2 million US dollars in fiscal 2024.",
                  "| segment | 2023 | 2024 |\n| retail | 38.1 | 45.2 |")
 sapply(c("heuristic", "words", "chars"), function(t) {
   hr_set_tokenizer(t)
   hr_count_tokens(sample_text)
 })
 #>      heuristic words chars
-#> [1,]        22    10    14
+#> [1,]        25    12    16
 #> [2,]        27    14    13
 hr_set_tokenizer(prev_tok)
 ```
 
-The heuristic counts both texts highest, 22 and 27, since it is built to
-come out high; `"words"` and `"chars"` give 10 to 14. Keep the counter
+The heuristic counts both texts highest, 25 and 27, since it is built to
+come out high; `"words"` and `"chars"` give 12 to 16. Keep the counter
 whose figures sit closest above your provider’s reported prompt tokens.
 
 ## The document layer builds on this

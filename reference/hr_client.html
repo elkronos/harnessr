@@ -47,6 +47,12 @@ to the other user's key."></head><body>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -86,7 +92,8 @@ to the other user's key.</p>
 <span>  retry_pause_base <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  timeout <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  extra_body <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  headers <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  headers <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  prompt_cache <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"5m"</span>, <span class="st">"1h"</span>, <span class="st">"none"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -99,7 +106,8 @@ to the other user's key.</p>
 
 
 <dt id="arg-api">api<a class="anchor" aria-label="anchor" href="#arg-api"></a></dt>
-<dd><p><code>"responses"</code> (default) or <code>"chat"</code>.</p></dd>
+<dd><p><code>"responses"</code> (default), <code>"chat"</code>, or <code>"messages"</code> for
+Anthropic's Messages API (see the section below).</p></dd>
 
 
 <dt id="arg-api-key">api_key<a class="anchor" aria-label="anchor" href="#arg-api-key"></a></dt>
@@ -135,12 +143,38 @@ that do not authenticate with a bearer token. Defaults to the <code>api_headers<
 option. <code>NA</code> as a value suppresses a header, which is how you drop the
 automatic <code>Authorization</code>.</p></dd>
 
+
+<dt id="arg-prompt-cache">prompt_cache<a class="anchor" aria-label="anchor" href="#arg-prompt-cache"></a></dt>
+<dd><p>For <code>api = "messages"</code>: how long the provider keeps
+the prompt cache, <code>"5m"</code> (default), <code>"1h"</code>, or <code>"none"</code> to mark nothing.
+Ignored by the other APIs, whose providers cache without being asked.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>gr_client</code>: a list of the settings above.
 Constructing one makes no request and does not require a key; the key is
 resolved at call time by <code><a href="hr_api_key.html">hr_api_key()</a></code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="anthropic-s-messages-api">Anthropic's Messages API<a class="anchor" aria-label="anchor" href="#anthropic-s-messages-api"></a></h2>
+
+
+<p><code>api = "messages"</code> sends requests to Anthropic's own API
+(<code>https://api.anthropic.com/v1/messages</code> unless <code>base_url</code> says
+otherwise), with the key in <code>x-api-key</code> (from <code>api_key</code>, the
+<code>harnessr.api_key</code> option or <code>ANTHROPIC_API_KEY</code>) and the API version in
+<code>anthropic-version</code>. Use it for Claude, rather than Anthropic's
+OpenAI-compatible endpoint, because only this API caches prompts: each
+request marks the end of its system prompt and tools and the end of its
+conversation, so a request that repeats an earlier one's beginning pays
+a tenth of the input price or less for it. In a coding agent, where every
+step resends the whole conversation, that is most of the cost. The
+tokens read from and written to the cache are reported in each step's
+usage and priced with <code>cached_input_usd</code> and <code>cache_write_usd</code>
+(<code><a href="hr_register_model.html">hr_register_model()</a></code>). An account whose key is not tied to a
+workspace also needs <code>headers = c("anthropic-workspace-id" = ...)</code>.
+The API version used refuses <code>temperature</code>, so none is sent.</p>
     </div>
     <div class="section level2">
     <h2 id="endpoints-behind-a-company-gateway">Endpoints behind a company gateway<a class="anchor" aria-label="anchor" href="#endpoints-behind-a-company-gateway"></a></h2>

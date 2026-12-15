@@ -1,0 +1,161 @@
+# Watch runs for drift: report, or propose an experiment
+
+`hr_monitor()` compares the last `window` runs with the `window` runs
+before them, in the order given: the pass rate (a difference of two
+proportions with a Wald interval), the mean cost per run and the mean
+denials per run (Welch intervals). A metric drifted when its interval
+leaves out zero.
+
+## Usage
+
+``` r
+hr_monitor(
+  runs,
+  window = 20L,
+  mode = c("report", "propose", "off"),
+  conf = 0.95,
+  config = NULL
+)
+```
+
+## Arguments
+
+- runs:
+
+  A data frame of runs, oldest first, with `passed` (logical) or
+  `correct`, and optionally `spent_usd` and `denials`.
+
+- window:
+
+  How many runs each window holds.
+
+- mode:
+
+  `"report"`, `"propose"` or `"off"`. When not given, the `improve.mode`
+  of `config`, or `"report"` without one.
+
+- conf:
+
+  The confidence level of the intervals.
+
+- config:
+
+  A run configuration from
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+  or `NULL`. Its `improve.mode` sets `mode` when `mode` is not given.
+
+## Value
+
+An object of class `hr_monitor`: a list with `table` (one row per
+metric: `metric`, `before`, `recent`, `change`, `lower`, `upper`,
+`drifted`), `drifted` (the metrics that drifted), `proposals` (under
+`"propose"`, a data frame of `metric` and `hypothesis`) and `mode`.
+`NULL`, invisibly, under `"off"`.
+
+## Details
+
+With `mode = "report"` the result says what drifted. With
+`mode = "propose"` it also drafts, for each drift, a hypothesis to test
+with
+[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
+and
+[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md):
+the runs it saw were not randomised, so they can suggest an experiment
+but not justify a change. With `mode = "off"` it does nothing. There is
+no mode that applies a change; `"apply"` is refused.
+
+## See also
+
+[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
+[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
+[`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md)
+for drift of a frozen benchmark
+
+Other harness:
+[`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
+[`gr_condensation_check()`](https://elkronos.github.io/harnessr/reference/gr_condensation_check.md),
+[`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md),
+[`gr_qa_reference()`](https://elkronos.github.io/harnessr/reference/gr_qa_reference.md),
+[`gr_reading_set()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md),
+[`gr_reverse_text()`](https://elkronos.github.io/harnessr/reference/gr_reverse_text.md),
+[`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md),
+[`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
+[`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
+[`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md),
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+[`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md),
+[`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md),
+[`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md),
+[`hr_config_options()`](https://elkronos.github.io/harnessr/reference/hr_config_options.md),
+[`hr_config_profile()`](https://elkronos.github.io/harnessr/reference/hr_config_profile.md),
+[`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md),
+[`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md),
+[`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
+[`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
+[`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md),
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
+[`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md),
+[`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md),
+[`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md),
+[`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md),
+[`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md),
+[`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md),
+[`hr_effort_event()`](https://elkronos.github.io/harnessr/reference/hr_effort_event.md),
+[`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md),
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+[`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md),
+[`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md),
+[`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
+[`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
+[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
+[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
+[`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
+[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+[`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
+[`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),
+[`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
+[`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md),
+[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
+[`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md),
+[`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md),
+[`hr_register_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_kind.md),
+[`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md),
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
+[`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
+[`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md),
+[`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
+[`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md),
+[`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md),
+[`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md),
+[`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md),
+[`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md),
+[`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md),
+[`hr_sweep_check()`](https://elkronos.github.io/harnessr/reference/hr_sweep_check.md),
+[`hr_tests_verdict()`](https://elkronos.github.io/harnessr/reference/hr_tests_verdict.md),
+[`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md),
+[`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md),
+[`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md),
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md),
+[`hr_verdict()`](https://elkronos.github.io/harnessr/reference/hr_verdict.md),
+[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md)
+
+## Examples
+
+``` r
+runs <- data.frame(passed = c(rep(TRUE, 18), FALSE, FALSE, rep(c(TRUE, FALSE), 10)),
+                   spent_usd = c(rep(0.1, 20), rep(0.2, 20)))
+hr_monitor(runs, window = 20)
+#> <hr_monitor> report, two windows of 20 runs: drifted: pass_rate
+#>       metric before recent change  lower  upper drifted
+#>    pass_rate    0.9    0.5   -0.4 -0.656 -0.144    TRUE
+#>  usd_per_run    0.1    0.2    0.1  0.100  0.100   FALSE
+
+# The mode a run configuration sets.
+hr_monitor(runs, window = 20, config = hr_config(improve.mode = "propose"))$proposals
+#>      metric
+#> 1 pass_rate
+#>                                                                                                                                                       hypothesis
+#> 1 Over the last 20 runs the pass rate moved from 0.9 to 0.5. Test, on held-out tasks, whether the configuration of the recent runs differs from the earlier one.
+```

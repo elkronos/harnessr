@@ -41,6 +41,12 @@
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
     <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
+    <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
+    <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
+    <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul></li>
@@ -116,7 +122,7 @@ n successes.</p></li>
 <li><p><strong>Clopper-Pearson</strong> for any "at least" or "at most" guarantee, such as
 "recall is at least 0.95" or "the error rate is at most 2%". It never
 covers less than <code>conf</code>, where Wilson can dip below it when x or n - x is
-0 to 3 (Brown, Cai and DasGupta 2001).</p></li>
+0 to 3.</p></li>
 <li><p><strong>Jeffreys</strong>, the equal-tailed interval of the Beta(x + 1/2, n - x + 1/2)
 posterior, as a middle ground for comparison with other Bayesian
 summaries.</p></li>
@@ -128,16 +134,6 @@ is the one <code>binom.test(x, n)</code> reports. The Jeffreys bounds are
 with the lower bound set to 0 at <code>x = 0</code> and the upper to 1 at <code>x = n</code>.</p>
 <p>A one-sided bound spends the whole of <code>1 - conf</code> on its side: <code>side = "lower"</code> gives <code>[lower, 1]</code> and <code>side = "upper"</code> gives <code>[0, upper]</code>, as
 <code>binom.test(..., alternative = "greater")</code> and <code>"less"</code> do.</p>
-    </div>
-    <div class="section level2">
-    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Brown, L. D., Cai, T. T. and DasGupta, A. (2001). Interval estimation for a
-binomial proportion. <em>Statistical Science</em> 16(2), 101-133.</p>
-<p>Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or fiducial
-limits illustrated in the case of the binomial. <em>Biometrika</em> 26(4), 404-413.</p>
-<p>Wilson, E. B. (1927). Probable inference, the law of succession, and
-statistical inference. <em>Journal of the American Statistical Association</em>
-22(158), 209-212.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

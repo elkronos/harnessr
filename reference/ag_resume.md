@@ -1,0 +1,85 @@
+# Resume a stopped run
+
+`ag_resume()` starts a run again from its last checkpoint: a new sandbox
+at the same commit with the checkpoint's patch applied, the conversation
+as it was, and the caps less what the run had used. A run that ended
+`"stopped"` or `"error"`, or that was killed while running, can resume;
+one that ended in another state is done. The configuration must be the
+one the run started with: its hash is checked.
+
+## Usage
+
+``` r
+ag_resume(run_dir, client, config = NULL, allow_uncapped = FALSE, ...)
+```
+
+## Arguments
+
+- run_dir:
+
+  The run folder.
+
+- client:
+
+  The client to continue with.
+
+- config:
+
+  The run's configuration; the one saved in the folder when `NULL`.
+  Another configuration is refused, with an error of class
+  `ag_config_mismatch`.
+
+- allow_uncapped:
+
+  As in
+  [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+  asked for again on every resume.
+
+- ...:
+
+  Passed to the sandbox.
+
+## Value
+
+An `ag_result`, as
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+returns.
+
+## See also
+
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md)
+
+Other agent:
+[`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
+[`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
+[`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+[`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
+[`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
+[`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
+[`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
+[`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
+[`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
+[`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
+[`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
+[`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
+[`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md),
+[`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
+[`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
+[`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+
+## Examples
+
+``` r
+if (FALSE) { # \dontrun{
+writeLines("stop", file.path(res$run_dir, "STOP"))
+res2 <- ag_resume(res$run_dir, client)
+} # }
+```

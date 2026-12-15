@@ -112,7 +112,8 @@ is the record of it.
 
 `budget_stop` is `TRUE` once a limit stopped the run, and `stop_reason`
 says which: `"calls"` for `max_calls`, `"cost"` for `max_cost_usd`,
-`"tokens"` for `max_tokens_total`, and `"output"`, `"model"` or
+`"tokens"` for `max_tokens_total`, `"steps"` for `max_steps`,
+`"wall_clock"` for `max_wall_clock_s`, and `"output"`, `"model"` or
 `"unpriced"` for the other limits of
 [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
 (see
@@ -308,12 +309,12 @@ ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 150))
 invisible(gr_read(ch, "What was revenue?", cl, "map_reduce", trace = tr))
 #> Reading with 'map_reduce' (all|N+logN|tree) over 5 chunk(s).
 print(tr)
-#> <gr_trace run_20261202163937.505_f29f5a>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
+#> <gr_trace run_20261215134309.653_e956ee>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
 #>   steps: map.answer x5, preflight x1, reduce x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.07 s (requests 9%, local 0%, overhead 91%)
+#>   time: 0.08 s (requests 8%, local 0%, overhead 92%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-02T16:39:37.505Z 
+#>   started: 2026-12-15T13:43:09.653Z 
 
 # One row per request, with what each cost and how long it took.
 reqs <- as.data.frame(tr)

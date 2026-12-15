@@ -1,8 +1,8 @@
 # The alternative annotator test
 
 Tests whether a model's labels can be used in place of human annotators,
-with the leave-one-out procedure of Calderon, Reichart and Dror (2025)
-as implemented in their reference code (github.com/nitaytech/alttest).
+with the test's leave-one-out procedure as implemented in its reference
+code (github.com/nitaytech/alttest).
 
 ## Usage
 
@@ -98,17 +98,6 @@ out of the test, as in the reference code, and the result names them.
 A t statistic is undefined when W_human - W_model is constant. Then the
 p-value is 0 when that constant is below epsilon and 1 otherwise, the
 limit of the test as the spread goes to zero.
-
-## References
-
-Calderon, N., Reichart, R. and Dror, R. (2025). The alternative
-annotator test for LLM-as-a-judge: how to statistically justify
-replacing human annotators with LLMs. *Proceedings of the 63rd Annual
-Meeting of the Association for Computational Linguistics*, 16051-16081.
-
-Benjamini, Y. and Yekutieli, D. (2001). The control of the false
-discovery rate in multiple testing under dependency. *Annals of
-Statistics* 29(4), 1165-1188.
 
 ## See also
 
