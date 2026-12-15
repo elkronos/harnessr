@@ -7,8 +7,8 @@
 #' first. A count of votes, `n_support + n_contradict`, ranked a disagreement
 #' across six studies above an agreement across five, and put a 3-to-3 split
 #' first among claims; a direction tally says how far the studies agree, and
-#' the sign test says how unlikely that agreement is by chance (Campbell et al.
-#' 2020; Boon and Thomson 2021). The test is two-sided, so it reads a tally
+#' the sign test says how unlikely that agreement is by chance. The test is
+#' two-sided, so it reads a tally
 #' against the claim as certain as one for it: 1 supporting and 8
 #' contradicting (p = 0.039) ranked above 5 of 5 (p = 0.0625). A claim more of
 #' whose studies contradict it than support it (claim_against()) therefore

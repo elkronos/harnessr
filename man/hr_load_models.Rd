@@ -31,6 +31,8 @@ for a chat model, or neither. An embedding model needs only
 \code{input_usd}.}
 \item{\code{cached_input_usd}}{Price per 1M input tokens served from the
 provider's prompt cache. Blank prices them as other input tokens.}
+\item{\code{cache_write_usd}}{Price per 1M input tokens written to the
+provider's prompt cache. Blank prices them as other input tokens.}
 \item{\code{as_of}}{The month the prices were checked, as \code{YYYY-MM}. Blank
 stamps the current month, and a month after the current one is an
 error. A row that gives only some of a priced model's prices keeps the
@@ -41,6 +43,12 @@ older month, since the prices it leaves out are as old as before. A cost compute
 \item{\code{reasoning}, \code{supports_temperature}}{\code{TRUE} or \code{FALSE}.}
 \item{\code{kind}}{\code{chat} or \code{embedding}.}
 \item{\code{dimensions}}{Embedding dimensions, for an embedding model.}
+\item{\code{family}}{The model's family, such as \code{openai} or \code{anthropic};
+see \code{\link[=hr_register_model]{hr_register_model()}}.}
+\item{\code{effort_levels}}{The reasoning efforts the model takes, joined by
+\code{|}, such as \code{low|medium|high}; see \code{\link[=hr_register_model]{hr_register_model()}}.}
+\item{\code{thinking_off}}{\code{disabled}, \code{between_tools} or \code{none}; see
+\code{\link[=hr_register_model]{hr_register_model()}}.}
 }
 
 A row that gives both \code{context_window} and \code{max_output} registers the
@@ -95,6 +103,7 @@ Other cost and token functions:
 \code{\link{hr_model_info}()},
 \code{\link{hr_model_limits}()},
 \code{\link{hr_models}()},
+\code{\link{hr_probe_window}()},
 \code{\link{hr_register_model}()},
 \code{\link{hr_set_tokenizer}()},
 \code{\link{hr_tokenizer}()},

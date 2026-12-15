@@ -648,3 +648,38 @@ test_that("the digest counts the failures it leaves out and keeps the output's l
     expect_error(hr_command_digest(long, max_chars = bad), class = "gr_bad_setting")
   }
 })
+
+test_that("the failures of testthat's reporter for coding agents are read, with no test name", {
+  out <- paste(
+    "FAILURE: 'test-x.R:1:24' --------------------------",
+    "Expected `1 + 1` to equal 3.",
+    "",
+    "ERROR: 'test-x.R:2:23' ----------------------------",
+    "Error in `eval(code, test_env)`: boom here",
+    "",
+    "[ FAIL 2 | WARN 0 | SKIP 0 | PASS 1 ]", sep = "\n")
+  f <- harnessr:::command_testthat_failures(out)
+  expect_identical(f$test, c(NA_character_, NA_character_))
+  expect_identical(f$location, c("test-x.R:1:24", "test-x.R:2:23"))
+  expect_identical(f$message, c("Expected `1 + 1` to equal 3.",
+                                "Error in `eval(code, test_env)`: boom here"))
+  # The older headers in the same output keep their names and order.
+  both <- paste("Failure ('test-a.R:1:1'): named", "msg a", out, sep = "\n")
+  g <- harnessr:::command_testthat_failures(both)
+  expect_identical(g$test, c("named", NA, NA))
+  expect_identical(g$location[1], "test-a.R:1:1")
+})
+
+test_that("a testthat step hides the coding-agent markers from the program and puts them back", {
+  withr::local_envvar(c(CLAUDECODE = "1", AGENT = "x"))
+  fail <- command_testfile(c("test_that('first', expect_equal(1, 2))",
+                             "test_that('second', expect_true(TRUE))"))
+  on.exit(unlink(fail), add = TRUE)
+  r <- hr_step_command("check", command_testthat_argv(fail),
+                       parse = "testthat")(list(), list())$check
+  expect_identical(r$failures$test, "first")
+  expect_identical(Sys.getenv(c("CLAUDECODE", "AGENT"), names = FALSE), c("1", "x"))
+  # Under "exit" the program sees them.
+  seen <- command_r("cat(Sys.getenv('CLAUDECODE'))")(list(), list())$check
+  expect_identical(seen$stdout, "1")
+})

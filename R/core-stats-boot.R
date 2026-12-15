@@ -59,13 +59,13 @@ norm_inter <- function(t, alpha) {
   }, numeric(1))
 }
 
-#' A BCa interval (Efron 1987) from bootstrap replicates `t`, the full-sample
+#' A BCa interval from bootstrap replicates `t`, the full-sample
 #' value `t0` and leave-one-cluster-out values `jack`.
 #'
 #' The bias correction is z0 = qnorm(share of replicates below t0, ties
 #' within rounding error not counted) and the
 #' acceleration a = sum(L^3) / (6 * sum(L^2)^1.5) with jackknife influence
-#' values L = mean(jack) - jack (Efron and Tibshirani 1993, 14.3). The
+#' values L = mean(jack) - jack. The
 #' adjusted levels are pnorm(z0 + (z0 + z) / (1 - a * (z0 + z))), read off
 #' with norm_inter(). This is the interval boot::boot.ci(type = "bca")
 #' returns when given the same replicates and L, unless some replicates equal
@@ -127,10 +127,9 @@ bca_table <- function(rb, conf) {
 #' ratio estimator r_k = sum(num[, k]) / sum(den[, k]). Its first-order
 #' (Taylor) linearisation gives the residuals e_ck = num_ck - r_k den_ck, and
 #' the variance with the small-sample factor C / (C - 1),
-#' V_k = C / (C - 1) * sum_c e_ck^2 / (sum_c den_ck)^2 (Cochran 1977,
-#' chapter 6; Cameron and Miller 2015). The covariance of r_j
+#' V_k = C / (C - 1) * sum_c e_ck^2 / (sum_c den_ck)^2. The covariance of r_j
 #' and r_k is the same sum over e_cj e_ck. `df` is C - 1, the degrees of
-#' freedom the t quantiles take with few clusters (Cameron and Miller 2015).
+#' freedom the t quantiles take with few clusters.
 #' @noRd
 cluster_ratio_se <- function(num, den) {
   num <- as.matrix(num); den <- as.matrix(den)
@@ -153,7 +152,7 @@ cluster_ratio_se <- function(num, den) {
 #'
 #' With `scale = "logit"` the interval is built for logit(r), with the delta
 #' method standard error se / (r (1 - r)), and mapped back, so it stays inside
-#' (0, 1) and follows the skew of a proportion near a bound (Agresti 2013).
+#' (0, 1) and follows the skew of a proportion near a bound.
 #' It is undefined at r = 0 or 1 and
 #' when se = 0; those rows come back NA with `defined = FALSE`.
 #' @noRd
@@ -179,8 +178,7 @@ cluster_t_table <- function(num, den, conf, scale = c("identity", "logit")) {
 }
 
 #' Studentised (bootstrap-t) cluster bootstrap intervals for ratios of
-#' cluster sums (Efron and Tibshirani 1993, chapter 12; Davison and Hinkley
-#' 1997, chapters 2 and 5).
+#' cluster sums.
 #'
 #' Each resample b gives r*_b and its own linearised standard error se*_b,
 #' the cluster_ratio_se() formula applied to the resampled clusters with
@@ -219,8 +217,8 @@ studentised_table <- function(num, den, counts, conf, bounds = c(-Inf, Inf)) {
 
 #' The critical value of simultaneous cluster-robust t intervals: the `conf`
 #' quantile of max_j |T_j| for T multivariate t with `df` degrees of freedom
-#' and correlation matrix that of `vcov` (Hothorn, Bretz and Westfall 2008,
-#' the single-step max-t method). It is computed from `z`, an M x K matrix of
+#' and correlation matrix that of `vcov` (the single-step max-t method). It
+#' is computed from `z`, an M x K matrix of
 #' standard normal draws, and `w`, M chi-squared draws on `df` degrees of
 #' freedom: T = (z L) / sqrt(w / df) with L L' the correlation matrix (from
 #' its eigen decomposition, so a singular matrix is allowed). With one
@@ -291,7 +289,7 @@ bayes_betabin <- function(x, n, conf = 0.95) {
 }
 
 #' An interval for a proportion from clustered data by Clopper-Pearson on an
-#' effective sample size (Korn and Graubard 1998), with items as trials.
+#' effective sample size (the Korn-Graubard interval), with items as trials.
 #'
 #' `x` holds each cluster's sum of item accuracies (each item's mean over
 #' runs, so it may be fractional) and `n` its number of items. Runs are not

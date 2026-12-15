@@ -16,17 +16,28 @@ gr_hash <- function(x) {
   hash_fallback(s)
 }
 
-#' The hash of the current key versions: SHA-256, 64 hex digits.
+#' A stable hash of an R value
 #'
-#' The parts are those gr_hash() joins, with two differences. A function's
-#' environment goes in under its own name, so the package's functions hash as
-#' harnessr's (env_name() rather than env_identity()). And the digest is of the
-#' UTF-8 bytes of the joined parts rather than of the serialised string, so a
-#' string's declared encoding cannot change a key whatever path it took.
-#' xxhash64 is a 64-bit checksum; a response cache and a replay are looked up
-#' by their key alone, so a collision would serve one request's reply for
-#' another, and 64 bits was too few to rule that out over a long-lived cache.
-#' @noRd
+#' The SHA-256 hash, as 64 hex digits, of a deterministic serialisation of
+#' `x` that carries names at every depth. The same value gives the same hash
+#' in every session, on every platform and in every locale, so it can name a
+#' cache entry or version a set of tasks.
+#'
+#' The serialisation follows the package's older hash with two differences. A
+#' function's environment goes in under its own name, so the package's
+#' functions hash as harnessr's. And the digest is of the UTF-8 bytes of the
+#' joined parts, so a string's declared encoding cannot change the hash.
+#' xxhash64, the older key, was too short to rule out a collision over a
+#' long-lived response cache. When digest is not installed a pure-R hash is
+#' used instead. Never `NA`.
+#'
+#' @param x Any R value.
+#' @return One string of 64 hex digits.
+#' @seealso [hr_config_hash()]
+#' @export
+#' @examples
+#' hr_hash(list(a = 1, b = "x"))
+#' identical(hr_hash(list(a = 1)), hr_hash(list(a = 1)))
 hr_hash <- function(x) {
   s <- paste(hash_parts(x, envid = env_name), collapse = "\u0001")
   if (!requireNamespace("digest", quietly = TRUE)) return(hash_fallback(s))

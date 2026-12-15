@@ -95,3 +95,13 @@ test_that("a mode that is not one is refused", {
   expect_error(hr_mock_client(mode = c("refuse", "at_cap")), class = "gr_bad_setting")
   expect_error(hr_mock_client(mode = NA), class = "gr_bad_setting")
 })
+
+test_that("offline_only refuses a request that would reach a model, not a mock", {
+  old <- hr_options(offline_only = TRUE)
+  on.exit(hr_options(old))
+  m <- hr_mock_client(function(messages, params) "fine")
+  expect_identical(hr_call(m, "hi", model = "mock-model")$text, "fine")
+  b <- hr_backend_client(function(messages, params) "would cost")
+  res <- tryCatch(hr_call(b, "hi", model = "mock-model"), hr_offline_only = function(e) "refused")
+  expect_true(identical(res, "refused") || isFALSE(res$ok))
+})

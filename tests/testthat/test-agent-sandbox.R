@@ -1,0 +1,198 @@
+# test-agent-sandbox.R: the copy sandbox. A fresh tree of a repository at a
+# commit; paths that leave it are refused; the repository it came from is
+# never changed; commands run with secrets hidden and a time limit that
+# stops every process they started.
+
+skip_if_no_git <- function() {
+  if (!nzchar(Sys.which("git"))) skip("git is not installed")
+}
+
+toy <- function() {
+  harnessr:::ag_toy_repo(list("R/add.R" = "add <- function(a, b) a + b\n",
+                              "README.md" = "Toy.\n",
+                              "tests/testthat/test-add.R" = "test_that('adds', expect_equal(add(1, 2), 3))\n"))
+}
+
+test_that("a sandbox holds the committed tree only, and starts with no changes", {
+  skip_if_no_git()
+  repo <- toy()
+  writeLines("untracked", file.path(repo, "scratch.txt"))
+  writeLines("changed but not committed", file.path(repo, "README.md"))
+  sb <- ag_sandbox(repo)
+  withr::defer(sb$dispose())
+  expect_s3_class(sb, "ag_sandbox")
+  expect_identical(sb$kind, "copy")
+  expect_false(sb$isolates)
+  expect_identical(sb$files(), c("R/add.R", "README.md", "tests/testthat/test-add.R"))
+  expect_identical(sb$read("README.md"), "Toy.\n")
+  expect_identical(sb$diff(), "")
+  expect_output(print(sb), "<ag_sandbox> copy")
+})
+
+test_that("paths that leave the workspace are refused", {
+  skip_if_no_git()
+  sb <- ag_sandbox(toy())
+  withr::defer(sb$dispose())
+  for (p in c("../x", "R/../../x", "/etc/passwd", "~/x", "C:/x", ".git/config", "")) {
+    expect_error(sb$path(p), class = "ag_path_escape", label = p)
+  }
+  outside <- tempfile("ag-outside-")
+  dir.create(outside)
+  file.symlink(outside, file.path(sb$root, "out"))
+  expect_error(sb$write("out/x.txt", "no"), class = "ag_path_escape")
+  expect_false(file.exists(file.path(outside, "x.txt")))
+  # A link that leads nowhere would create its target on a write.
+  file.symlink(file.path(outside, "made"), file.path(sb$root, "dangling"))
+  expect_error(sb$write("dangling", "no"), class = "ag_path_escape")
+  expect_false(file.exists(file.path(outside, "made")))
+  expect_identical(sb$path("./R/add.R"), file.path(sb$root, "R/add.R"))
+})
+
+test_that("writes show in the diff and never reach the repository; reset applies a patch", {
+  skip_if_no_git()
+  repo <- toy()
+  before <- tools::md5sum(file.path(repo, c("R/add.R", "README.md")))
+  status_before <- system2("git", c("-C", repo, "status", "--porcelain"), stdout = TRUE)
+  sb <- ag_sandbox(repo)
+  withr::defer(sb$dispose())
+  sb$write("R/add.R", "add <- function(a, b) a + b + 0\n")
+  sb$write("R/new.R", "new <- 1\n")
+  d <- sb$diff()
+  expect_match(d, "R/add.R", fixed = TRUE)
+  expect_match(d, "new file mode", fixed = TRUE)
+  expect_identical(unname(tools::md5sum(file.path(repo, c("R/add.R", "README.md")))),
+                   unname(before))
+  expect_false(file.exists(file.path(repo, "R/new.R")))
+  expect_identical(system2("git", c("-C", repo, "status", "--porcelain"), stdout = TRUE),
+                   status_before)
+  sb$reset()
+  expect_identical(sb$diff(), "")
+  expect_false(sb$exists("R/new.R"))
+  sb$reset(d)
+  expect_identical(sb$diff(), d)
+  expect_identical(sb$read("R/new.R"), "new <- 1\n")
+})
+
+test_that("a sandbox folder must be empty, and the repository must be git", {
+  skip_if_no_git()
+  d <- tempfile("ag-full-")
+  dir.create(d)
+  writeLines("x", file.path(d, "f"))
+  expect_error(ag_sandbox(toy(), dir = d), class = "ag_sandbox_error")
+  expect_error(ag_sandbox(tempdir2 <- withr::local_tempdir()), class = "ag_sandbox_error")
+  expect_error(ag_sandbox(toy(), kind = "nowhere"), class = "gr_unknown_method")
+})
+
+test_that("commands run in the workspace with secrets hidden and HOME empty", {
+  skip_if_no_git()
+  skip_on_os("windows")
+  sb <- ag_sandbox(toy())
+  withr::defer(sb$dispose())
+  withr::local_envvar(OPENAI_API_KEY = "sk-test-not-a-real-key", ANTHROPIC_API_KEY = "x-test")
+  res <- sb$exec(c("sh", "-c",
+                   "pwd; echo key=${OPENAI_API_KEY:-none}; echo akey=${ANTHROPIC_API_KEY:-none}; ls -A \"$HOME\" | wc -l"),
+                 timeout = 30)
+  expect_identical(res$status, "passed")
+  out <- trimws(strsplit(res$stdout, "\n")[[1]])
+  expect_identical(normalizePath(out[1]), normalizePath(sb$root))
+  expect_identical(out[2], "key=none")
+  expect_identical(out[3], "akey=none")
+  expect_identical(out[4], "0")
+  failed <- sb$exec(c("sh", "-c", "echo out; echo err >&2; exit 3"), timeout = 30)
+  expect_identical(failed$status, "failed")
+  expect_identical(as.integer(failed$exit), 3L)
+  expect_match(failed$stdout, "out")
+  expect_match(failed$stderr, "err")
+})
+
+test_that("a timeout stops the command and every process it started", {
+  skip_if_no_git()
+  skip_on_os("windows")
+  skip_if(!nzchar(Sys.which("perl")), "perl is not installed")
+  sb <- ag_sandbox(toy())
+  withr::defer(sb$dispose())
+  tag <- paste0("ag", as.integer(stats::runif(1, 1e5, 1e6)))
+  # The child is detached into the background, so only the group kill finds it.
+  started <- Sys.time()
+  res <- sb$exec(c("sh", "-c", sprintf("(exec -a %s sleep 41 &) ; exec -a %s sleep 42", tag, tag)),
+                 timeout = 2)
+  took <- as.numeric(difftime(Sys.time(), started, units = "secs"))
+  expect_true(took < 15, label = sprintf("took %.1f s", took))
+  expect_false(identical(res$status, "passed"))
+  Sys.sleep(0.5)
+  # Listed with ps rather than `pgrep -f tag`: system2() runs pgrep through
+  # sh -c, and on Linux that shell stays alive with the tag in its own
+  # command line, so pgrep found itself. A killed process waiting to be
+  # reaped (state Z) is not left running either.
+  procs <- suppressWarnings(system2("ps", c("-eo", "stat=,args="), stdout = TRUE))
+  left <- procs[grepl(tag, procs, fixed = TRUE) & !grepl("^Z", trimws(procs))]
+  expect_identical(left, character(0))
+})
+
+test_that("the copy sandbox passes the sandbox kind's rules", {
+  skip_if_no_git()
+  res <- harnessr:::check_kind("sandbox", "copy")
+  expect_s3_class(res, "hr_conformance")
+  expect_true(all(res$ok[!is.na(res$ok)]))
+  expect_true(all(c("fresh_from_base", "refuses_escape", "write_shows_in_diff", "exec_runs")
+                  %in% res$rule))
+})
+
+test_that("the container's wait for synced files is built from what changed", {
+  expect_identical(harnessr:::sandbox_container_sync(c("cat", "x"), character(0)), c("cat", "x"))
+  w <- harnessr:::sandbox_container_sync(c("cat", "x"), c("R/a b.R" = "0123", gone = ""))
+  expect_identical(w[c(1, 2, 4, 5, 6)], c("sh", "-c", "sh", "cat", "x"))
+  expect_match(w[3], "md5sum < 'R/a b.R'", fixed = TRUE)
+  expect_match(w[3], "= 0123 ]", fixed = TRUE)
+  expect_match(w[3], "[ ! -e 'gone' ]", fixed = TRUE)
+  # The copy sandbox marks what it writes and clears the marks at each command.
+  sb <- ag_sandbox(harnessr:::ag_toy_repo(list("a.txt" = "a\n")), kind = "copy")
+  on.exit(sb$dispose(), add = TRUE)
+  sb$write("a.txt", "b\n")
+  expect_identical(names(sb$pending), "a.txt")
+  expect_identical(unname(sb$pending), unname(tools::md5sum(file.path(sb$root, "a.txt"))))
+  sb$exec(c("true"))
+  expect_length(sb$pending, 0L)
+  expect_identical(sb$track(writeLines("c", file.path(sb$root, "b.txt"))), "b.txt")
+})
+
+test_that("the sandbox image is recorded by its id, and NA when docker does not say", {
+  skip_on_os("windows")
+  bin <- withr::local_tempfile()
+  id <- paste0("sha256:", strrep("a1", 32))
+  writeLines(c("#!/bin/sh", sprintf("echo '%s'", id)), bin)
+  Sys.chmod(bin, "0755")
+  expect_identical(harnessr:::sandbox_container_image_id(bin, "img"), id)
+  writeLines(c("#!/bin/sh", "echo 'Error: no such image' >&2", "exit 1"), bin)
+  expect_identical(harnessr:::sandbox_container_image_id(bin, "img"), NA_character_)
+})
+
+test_that("building the sandbox image runs docker build on the package's folder", {
+  skip_on_os("windows")
+  dir <- withr::local_tempdir()
+  log <- file.path(dir, "log")
+  bin <- file.path(dir, "docker")
+  writeLines(c("#!/bin/sh", sprintf("echo \"$@\" >> '%s'", log),
+               "case \"$1\" in info) echo 27.0;; build) exit ${FAKE_STATUS:-0};; esac"), bin)
+  Sys.chmod(bin, "0755")
+  expect_identical(ag_sandbox_image("my-image", docker = bin), "my-image")
+  built <- grep("^build", readLines(log), value = TRUE)
+  expect_match(built, "-t my-image .*agent-sandbox")
+  withr::local_envvar(FAKE_STATUS = "1")
+  expect_error(ag_sandbox_image("my-image", docker = bin), class = "ag_sandbox_error")
+})
+
+test_that("a path under one of the workspace's absolute names is read as relative", {
+  root <- withr::local_tempdir()
+  dir.create(file.path(root, "R"))
+  writeLines("x", file.path(root, "R", "a.R"))
+  root <- normalizePath(root, winslash = "/")
+  p <- harnessr:::ag_sandbox_path
+  expect_identical(p(root, "/work/R/a.R", "/work"), file.path(root, "R/a.R"))
+  expect_identical(p(root, "/work", "/work"), root)
+  expect_identical(p(root, "/work/", c("/work/")), root)
+  expect_error(p(root, "/workshop/a.R", "/work"), class = "ag_path_escape")
+  expect_error(p(root, "/work/../etc", "/work"), class = "ag_path_escape")
+  expect_error(p(root, "/work/R/a.R"), class = "ag_path_escape")
+  expect_error(p(root, ""), "relative to the root", class = "ag_path_escape")
+})

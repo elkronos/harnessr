@@ -14,13 +14,15 @@ hr_client(
   retry_pause_base = NULL,
   timeout = NULL,
   extra_body = list(),
-  headers = NULL
+  headers = NULL,
+  prompt_cache = c("5m", "1h", "none")
 )
 }
 \arguments{
 \item{model}{Default chat model id.}
 
-\item{api}{\code{"responses"} (default) or \code{"chat"}.}
+\item{api}{\code{"responses"} (default), \code{"chat"}, or \code{"messages"} for
+Anthropic's Messages API (see the section below).}
 
 \item{api_key}{Optional key; resolved lazily at call time if omitted.}
 
@@ -41,6 +43,10 @@ calls it covers.}
 that do not authenticate with a bearer token. Defaults to the \code{api_headers}
 option. \code{NA} as a value suppresses a header, which is how you drop the
 automatic \code{Authorization}.}
+
+\item{prompt_cache}{For \code{api = "messages"}: how long the provider keeps
+the prompt cache, \code{"5m"} (default), \code{"1h"}, or \code{"none"} to mark nothing.
+Ignored by the other APIs, whose providers cache without being asked.}
 }
 \value{
 An object of class \code{gr_client}: a list of the settings above.
@@ -53,6 +59,25 @@ users with two keys in one R process. \code{Sys.setenv(OPENAI_API_KEY = ...)}
 sets the key for the whole process, so one user's requests would be billed
 to the other user's key.
 }
+\section{Anthropic's Messages API}{
+
+\code{api = "messages"} sends requests to Anthropic's own API
+(\verb{https://api.anthropic.com/v1/messages} unless \code{base_url} says
+otherwise), with the key in \code{x-api-key} (from \code{api_key}, the
+\code{harnessr.api_key} option or \code{ANTHROPIC_API_KEY}) and the API version in
+\code{anthropic-version}. Use it for Claude, rather than Anthropic's
+OpenAI-compatible endpoint, because only this API caches prompts: each
+request marks the end of its system prompt and tools and the end of its
+conversation, so a request that repeats an earlier one's beginning pays
+a tenth of the input price or less for it. In a coding agent, where every
+step resends the whole conversation, that is most of the cost. The
+tokens read from and written to the cache are reported in each step's
+usage and priced with \code{cached_input_usd} and \code{cache_write_usd}
+(\code{\link[=hr_register_model]{hr_register_model()}}). An account whose key is not tied to a
+workspace also needs \code{headers = c("anthropic-workspace-id" = ...)}.
+The API version used refuses \code{temperature}, so none is sent.
+}
+
 \section{Endpoints behind a company gateway}{
 
 \code{base_url} alone is enough when the gateway uses the OpenAI request shape and

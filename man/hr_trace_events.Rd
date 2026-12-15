@@ -70,8 +70,9 @@ reads \code{"advisory, uncalibrated"}, since the trace holds no
 calibration record; a signal whose name contains \code{agreement} adds
 \code{"; agreement cannot detect shared errors"}, since samples that make
 the same mistake agree on it. An error a fallback recovered from reads
-\code{"recovered by a fallback"}, and a refusal \code{"not sent"}. Otherwise
-\code{NA}.}
+\code{"recovered by a fallback"}, and a refusal \code{"not sent"}. A typed
+event of \code{\link[=hr_trace_event]{hr_trace_event()}} reads what happened, such as
+\code{"run_tests c1: ok"} for a tool call. Otherwise \code{NA}.}
 }
 }
 

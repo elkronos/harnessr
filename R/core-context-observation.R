@@ -1,0 +1,106 @@
+# core-context-observation.R: the cap on one tool output.
+#
+# A tool can print far more than a model needs: a test log, a file listing,
+# a build. hr_observation_cap() keeps the start and the end of such an output
+# within a token cap, cut on line boundaries so a record is never split, and
+# writes the whole output to a file the stub names. Nothing is lost without a
+# trace: the stub says how much was cut and where the rest is, and the result
+# says it was cut.
+
+#' Cap a tool output, keeping its start and end, and spill the rest to a file
+#'
+#' `hr_observation_cap()` returns `text` unchanged when it is within `n`
+#' tokens. Otherwise it keeps whole lines from the start and from the end, up
+#' to about half the cap each, and puts a line between them that says how
+#' many lines and tokens were cut and, with `dir`, the file the full output
+#' was written to. That line counts toward the cap; with a long folder path
+#' and a small cap it can take most of it. When no whole line fits, the text
+#' is cut inside a line instead, with [hr_truncate()].
+#'
+#' @param text The output, one string.
+#' @param n The cap in tokens. `Inf` keeps every output whole.
+#' @param keep Which part to keep: `"both"` (start and end), `"head"` or
+#'   `"tail"`.
+#' @param dir A folder to write the full output to, such as the run's
+#'   folder, or `NULL` to keep no copy. The file is named by a hash of the
+#'   output, so the same output is written once.
+#' @param model The model whose tokenizer counts the tokens.
+#' @return The text to send, a string with the attributes `truncated`
+#'   (`TRUE` or `FALSE`), `tokens` (the tokens of the full output) and
+#'   `spill` (the path of the full copy, or `NA`).
+#' @seealso [hr_truncate()], [hr_context_apply()]
+#' @family harness
+#' @export
+#' @examples
+#' log <- paste(sprintf("test %d ... ok", 1:400), collapse = "\n")
+#' out <- hr_observation_cap(log, 60, dir = tempdir())
+#' cat(out)
+#' attr(out, "truncated")
+#' length(readLines(attr(out, "spill")))
+hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"), dir = NULL,
+                               model = NULL) {
+  keep <- match.arg(keep)
+  if (!is.numeric(n) || length(n) != 1L || is.na(n) || n < 1) {
+    gr_abort("`n` must be one number of tokens, 1 or more, or Inf.", class = "gr_bad_setting")
+  }
+  if (!is.null(dir) && !is_nonblank(dir)) {
+    gr_abort("`dir` must be a folder path or NULL.", class = "gr_bad_setting")
+  }
+  text <- mark_utf8(as_chr1(text, ""))
+  full <- as.integer(hr_count_tokens(text, model = model))
+  done <- function(out, truncated, spill = NA_character_) {
+    structure(out, truncated = truncated, tokens = full, spill = spill)
+  }
+  if (is.infinite(n) || full <= n) return(done(text, FALSE))
+  spill <- NA_character_
+  if (!is.null(dir)) {
+    dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+    spill <- file.path(dir, paste0("observation-", substr(hr_hash(text), 1L, 16L), ".txt"))
+    if (!file.exists(spill)) {
+      con <- file(spill, open = "wb")
+      writeBin(charToRaw(enc2utf8(text)), con)
+      close(con)
+    }
+  }
+  lines <- strsplit(text, "\n", fixed = TRUE)[[1]]
+  tok <- hr_count_tokens(lines, model = model) + 1L
+  note <- function(n_lines, n_tokens) {
+    sprintf("[... %sabout %d tokens, cut here. %s]",
+            if (n_lines > 0L) sprintf("%d lines, ", n_lines) else "", n_tokens,
+            if (is.na(spill)) "No full copy was kept."
+            else sprintf("The full output is in %s.", spill))
+  }
+  room <- max(n - as.integer(hr_count_tokens(note(99999L, 999999L), model = model)) - 2L, 2L)
+  head_room <- switch(keep, both = room %/% 2L, head = room, tail = 0L)
+  tail_room <- room - head_room
+  h <- 0L
+  used <- 0L
+  while (h < length(lines) && used + tok[h + 1L] <= head_room) {
+    h <- h + 1L
+    used <- used + tok[h]
+  }
+  t <- 0L
+  used <- 0L
+  while (t < length(lines) - h && used + tok[length(lines) - t] <= tail_room) {
+    t <- t + 1L
+    used <- used + tok[length(lines) - t + 1L]
+  }
+  if (h + t == 0L) {
+    # One line, or lines each longer than the room: cut inside the text.
+    inner <- hr_truncate(text, room, keep = keep, marker = "")
+    cut <- full - as.integer(hr_count_tokens(inner, model = model))
+    out <- if (identical(keep, "tail")) paste(note(0L, cut), inner, sep = "\n")
+           else paste(inner, note(0L, cut), sep = "\n")
+    return(done(out, TRUE, spill))
+  }
+  cut_lines <- length(lines) - h - t
+  # The cut text counted as one text, as `full` is. The per-line counts in
+  # `tok` are for fitting lines in the room: each carries the tokenizer's own
+  # framing and a line break, so their sum overstated the cut, by close to
+  # two thirds on a log of short lines.
+  cut_tokens <- as.integer(hr_count_tokens(
+    paste(lines[seq.int(h + 1L, length.out = cut_lines)], collapse = "\n"), model = model))
+  out <- c(lines[seq_len(h)], note(cut_lines, cut_tokens),
+           lines[seq.int(length(lines) - t + 1L, length.out = t)])
+  done(paste(out, collapse = "\n"), TRUE, spill)
+}

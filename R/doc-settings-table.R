@@ -102,8 +102,8 @@
   gr_synthesise.coherence = ev_untested(paste0(
     "Off: each pass is a request and a chance for a model to change finished prose.")),
   gr_synthesise.coherence_rounds = ev_untested(paste0(
-    "One round per pass, as before the setting existed. paper-orchestra runs up to 3 ",
-    "rounds, with no recorded evidence for that number.")),
+    "One round per pass, as before the setting existed; more rounds have not been ",
+    "compared.")),
   gr_synthesise.figure_bands = ev_untested("Set when the check of figures was written."),
   gr_synthesise.prominence = ev_untested("Thirds, set when claims were added."),
   gr_synthesise.revision_check = ev_untested(paste0(
@@ -140,30 +140,29 @@
     "None, so each request is the list you would build by hand; masking and summaries stay ",
     "opt-in until hr_dialogue_check() on a real model compares them with the whole history.")),
   hr_conversation.mask_trigger = ev_untested(paste0(
-    "0.85, the example threshold of the agent frameworks the plan drew on (deepagents, ",
-    "narsil); not compared in harnessr.")),
+    "0.85, a threshold common in other agent frameworks; not compared in harnessr.")),
   hr_conversation.mask_keep = ev_untested(paste0(
     "Half the budget, so the history grows for a while before the next mask and the ",
     "prompt cache keeps matching in between; a choice, not tuned.")),
   hr_conversation.mask_recent = ev_untested(paste0(
     "Four turns, about two exchanges, beside the newest batch, which is never masked ",
-    "(hive found masking inside a batch caused re-fetch loops); the count is not tuned.")),
+    "(masking inside a batch can make a model fetch the same content again); the count ",
+    "is not tuned.")),
   hr_conversation.mask_tags = ev_untested(paste0(
-    "Refetchable only: tool output and excerpts, the content masking matched summaries on ",
-    "(Lindenbauer et al. 2025); masking replies is left to you.")),
+    "Refetchable only: tool output and excerpts, the content a caller can fetch again; ",
+    "masking replies is left to you. Not compared in harnessr.")),
   hr_conversation.budget = ev_untested(paste0(
     "NULL: the input room hr_budget() gives the model, as for any call; a choice, not ",
     "tuned.")),
   hr_conversation.ledger = ev_untested(paste0(
-    "Off: the case for an itemised ledger over whole rewrites rests on one documented ",
-    "collapse (Zhang, Q. et al. 2026) with two counterexamples; not compared in harnessr.")),
+    "Off: an itemised ledger in place of whole rewrites is an extra structure whose ",
+    "benefit is not established; not compared in harnessr.")),
   hr_conversation.ledger_propose = ev_untested(paste0(
-    "Off, so the ledger costs no extra request and you write it; model-controlled ",
-    "condensing is weak in the studies the plan cites (Sculptor; Verma 2026); not compared.")),
+    "Off, so the ledger costs no extra request and you write it; condensing that the ",
+    "model controls is not shown to help. Not compared in harnessr.")),
   hr_conversation.restart_trigger = ev_untested(paste0(
-    "Off, so a conversation restarts only when you call hr_restart(); joining the ",
-    "requirements in one message rests on one study (Laban et al. 2026), not compared in ",
-    "harnessr.")),
+    "Off, so a conversation restarts only when you call hr_restart(); restarting with ",
+    "the requirements joined in one message is not compared in harnessr.")),
   hr_conversation.restart_chars = ev_untested(paste0(
     "8,000 characters, about 2,000 tokens of the user's own words; a choice, not ",
     "measured.")),
@@ -179,8 +178,8 @@
     "NULL: the client's output cap, as for any call; not tuned."),
   hr_conversation.summary_tags = ev_untested(paste0(
     "Refetchable only, as for masking, so replies keep their exact wording unless you add ",
-    "\"verbatim\"; every compressor raised hallucination in one comparison (Zhang, Z. et ",
-    "al. 2025).")),
+    "\"verbatim\"; a summary can add statements its source does not make. Not ",
+    "compared in harnessr.")),
   hr_conversation.summary_trigger = ev_untested(
     "0.85, the same as mask_trigger, so the two modes can be compared; not tuned."),
   hr_conversation.summary_keep = ev_untested(paste0(
@@ -189,17 +188,17 @@
   hr_conversation.summary_recent = ev_untested(
     "Four turns, the same as mask_recent; the count is not tuned."),
   hr_conversation.summary_segment = ev_untested(paste0(
-    "NULL: one summary per run of consecutive turns between two kept turns, the plan's ",
-    "grouping; a choice, not measured.")),
+    "NULL: one summary per run of consecutive turns between two kept turns; a choice, ",
+    "not measured.")),
   hr_say.tag = ev_untested(paste0(
-    "Pinned, so the requirements a user states are never condensed; the plan's rule from one ",
-    "study each (Laban et al. 2026, Chen 2026), not compared in harnessr.")),
+    "Pinned, so the requirements a user states are never condensed; a design rule, not ",
+    "compared in harnessr.")),
   hr_say.reply_tag = ev_untested(paste0(
-    "Verbatim, so the figures, quotes and IDs in a reply are never reworded; a design rule ",
-    "from single studies, not compared in harnessr.")),
+    "Verbatim, so the figures, quotes and IDs in a reply are never reworded; a design rule, ",
+    "not compared in harnessr.")),
   hr_add_turn.tag = ev_untested(paste0(
-    "Refetchable, so content the caller can supply again is the first to condense ",
-    "(Lindenbauer et al. 2025); not compared in harnessr."))
+    "Refetchable, so content the caller can supply again is the first to condense; ",
+    "not compared in harnessr."))
 )
 
 #' The entries of an ingest spec's `cleaner_opts` the built-in cleaners

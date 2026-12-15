@@ -136,7 +136,9 @@
 #'     the arm called with `trace = ctx$trace` ([hr_judge()]) are left out:
 #'     they graded the run's answers. The match is exact, so
 #'     `"model-x"` and `"model-x-2026-01"` differ. A self-judged run is kept,
-#'     and [hr_report()] adds a note about it.}
+#'     and [hr_report()] adds a note about it. A judge from the family of
+#'     another judged model (see `family` in [hr_register_model()]) is
+#'     warned about once, with class `hr_judge_same_family`.}
 #'   \item{`reportable`}{`FALSE` for rows on the dev split, and for every
 #'     row when the scorer is a judge whose admission did not pass (see
 #'     [hr_scorer_judge()]).}
@@ -396,6 +398,7 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
   out$certain <- pr$certain
   out <- bench_param_columns(out, arms)
   warn_budget_stops(out, stop_limit, governor, from_options)
+  warn_judge_family(traces, scorer$judge_model)
   names(traces) <- out$ledger_id
   structure(out, class = c("hr_bench", "data.frame"),
             arms = data.frame(
@@ -586,14 +589,43 @@ draw_signature <- function(trace) {
 self_judged <- function(trace, judge_model) {
   jm <- as_chr1(judge_model, NA_character_)
   if (is.na(jm) || !nzchar(jm)) return(NA)
+  seen <- run_models(trace)
+  if (!length(seen)) return(NA)
+  jm %in% seen
+}
+
+#' The models and served models of a run's own chat requests, leaving out
+#' the requests of a judge the run called with its trace.
+#' @noRd
+run_models <- function(trace) {
   req <- Filter(function(s) !identical(s$kind, "embedding") && is.null(s$judge),
                 request_steps(trace$steps))
   seen <- unlist(lapply(req, function(s) {
     c(as_chr1(s$model, NA_character_), as_chr1(s$served_model, NA_character_))
   }), use.names = FALSE)
-  seen <- seen[!is.na(seen) & nzchar(seen)]
-  if (!length(seen)) return(NA)
-  jm %in% seen
+  unique(seen[!is.na(seen) & nzchar(seen)])
+}
+
+#' Warn once when a judge grades runs made by another model of its own
+#' family. A judge may favour models of its own family, so a same-family
+#' judge is a weaker check than one from another
+#' family. Runs judged by their own model are left to `self_judged`.
+#' @noRd
+warn_judge_family <- function(traces, judge_model) {
+  jm <- as_chr1(judge_model, NA_character_)
+  if (is.na(jm) || !nzchar(jm)) return(invisible(NULL))
+  fam <- model_family(jm)
+  if (is.na(fam)) return(invisible(NULL))
+  seen <- setdiff(unique(unlist(lapply(traces, run_models), use.names = FALSE)), jm)
+  same <- seen[vapply(seen, function(m) identical(model_family(m), fam), logical(1))]
+  if (!length(same)) return(invisible(NULL))
+  gr_warn(sprintf(paste0("The judge '%s' is from the %s family, as are the judged models %s. ",
+                         "A judge from another family is a stronger check: judges agree with ",
+                         "their own family more than people do. Report the judge's family, or ",
+                         "validate it on human labels with hr_judge_validate()."),
+                  jm, fam, paste(sprintf("'%s'", utils::head(same, 5)), collapse = ", ")),
+          class = "hr_judge_same_family")
+  invisible(same)
 }
 
 #' Whether a label holds any value that is not NA.

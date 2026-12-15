@@ -18,7 +18,8 @@ hr_judge_validate(
   task = NULL,
   inclusion_prob = NULL,
   ceiling = NULL,
-  registration = NULL
+  registration = NULL,
+  cluster = NULL
 )
 
 hr_judge_valid(validation, judge_config)
@@ -88,6 +89,18 @@ gives it, the record keeps it too, as \code{labels_imported_utc}, so
 admission can tell whether the registration came first. Without
 \code{registration} the record keeps no import time.}
 
+\item{cluster}{Optional. The cluster of each row of \code{labels}, such as the
+document or repository an item comes from, with no \code{NA}. Items from one
+cluster are not independent, and intervals that treat them as
+independent are too narrow. With \code{cluster} the record gains
+\code{clustered}: kappa, sensitivity and specificity with percentile
+intervals from a bootstrap that resamples whole clusters (\code{B}
+resamples, \code{seed}), and the number of clusters. The other fields, and
+\code{hash}, which covers the fields from \code{config_hash} to \code{validated_at},
+are as without it. \code{\link[=hr_judge_validation_save]{hr_judge_validation_save()}} writes \code{clustered} to
+the file, so a record made with \code{cluster} has a different
+\code{record_sha256} from one made without it.}
+
 \item{validation}{An \code{hr_judge_validation}.}
 
 \item{x}{An \code{hr_judge_validation}.}
@@ -110,6 +123,8 @@ and \code{specificity_weighted} when the inclusion probabilities vary (one-row
 data frames: \code{estimate}, \code{lower}, \code{upper} and \code{n}), with \code{ceiling}
 \code{ceiling_design}, \code{n_ceiling}, \code{ceiling_raters} and \code{human_kappa} or
 \code{human_alpha} (one-row data frames: \code{estimate}, \code{lower} and \code{upper}),
+\code{clustered} with \code{cluster} (a data frame: \code{statistic}, \code{estimate},
+\code{lower}, \code{upper} and \code{clusters}),
 \code{registration_sha256} with \code{registration}, and with it
 \code{labels_imported_utc} when \code{labels} carries an \code{imported_utc} attribute
 (as \code{\link[=hr_scores_judge_labels]{hr_scores_judge_labels()}} gives it, from the scores), \code{origin}
@@ -135,8 +150,7 @@ specificity, with Wilson intervals, and the half-width of the
 sensitivity interval;
 \item the swap-inconsistency rate: the share of judged items whose verdict
 changed with the presentation order, with a Wilson interval (\code{NA} for a
-one-order judge). Swap inconsistency is the position-bias measure of
-Zheng et al. (2023).
+one-order judge). Swap inconsistency measures position bias.
 }
 
 At least 50 human-positive and 50 human-negative items are required, and a
@@ -260,17 +274,6 @@ hr_judge_valid(v, cfg)
 # A new rubric voids the record.
 cfg2 <- hr_judge_config("mock-model", "Is the response right?", mode = "grade")
 hr_judge_valid(v, cfg2)
-}
-\references{
-Cohen, J. (1960). A coefficient of agreement for nominal scales.
-\emph{Educational and Psychological Measurement} 20(1), 37-46.
-
-Wilson, E. B. (1927). Probable inference, the law of succession, and
-statistical inference. \emph{Journal of the American Statistical Association}
-22(158), 209-212.
-
-Zheng, L. et al. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot
-Arena. \emph{Advances in Neural Information Processing Systems} 36.
 }
 \seealso{
 \code{\link[=hr_judge]{hr_judge()}}, \code{\link[=hr_scorer_judge]{hr_scorer_judge()}}, \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}

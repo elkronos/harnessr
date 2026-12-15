@@ -1,0 +1,156 @@
+# core-ledger-events.R: typed events of an agent run, and the served-model
+# check.
+#
+# A run that calls tools records more than requests: each tool call and what
+# it returned, each policy decision, each compaction, a cap that was reached,
+# a guard that fired, a checkpoint taken. hr_trace_event() records one as a
+# local step labelled "event.<type>", with the type and its fields in the
+# step's detail, so hr_trace_events() lists it, a saved trace keeps it, and a
+# trace without any reads as it always did.
+
+#' The typed events and the fields each must carry.
+#' @noRd
+.hr_event_fields <- list(
+  tool = c("name", "call_id", "status"),
+  policy = c("action", "decision", "rule"),
+  compaction = c("strategy", "tokens_before", "tokens_after"),
+  cap = c("limit", "value"),
+  guard = c("guard", "outcome"),
+  checkpoint = "ref",
+  parameter = c("key", "old", "new", "bound"),
+  profile = c("name", "by"))
+
+#' Record a typed event of a run
+#'
+#' `hr_trace_event()` records one event of an agent run on a trace: a tool
+#' call, a policy decision, a compaction, a cap reached, a guard that
+#' fired, a checkpoint, a profile chosen, or a setting a model changed. It
+#' is kept as a step labelled `"event.<type>"`, so [hr_trace_events()]
+#' lists it in order with the rest, [hr_trace_save()] keeps it, and
+#' [hr_trace_html()] gives each type present a section of its own. A trace with no typed events reads and prints as before.
+#'
+#' Each type needs some fields; any other named field is kept too.
+#'
+#' \describe{
+#'   \item{`"tool"`}{`name`, `call_id` and `status` (such as `"ok"`,
+#'     `"error"`, `"denied"` or `"timeout"`). Give `observation`, the text
+#'     the tool returned, so a replay can hand it back, and `seconds`.}
+#'   \item{`"policy"`}{`action`, `decision` (`"allow"`, `"deny"` or
+#'     `"ask"`) and `rule`, the rule that decided.}
+#'   \item{`"compaction"`}{`strategy`, `tokens_before` and `tokens_after`.}
+#'   \item{`"cap"`}{`limit` and `value`.}
+#'   \item{`"guard"`}{`guard` and `outcome`.}
+#'   \item{`"profile"`}{`name` and `by` (`"objective"` or `"rules"`): the
+#'     registered profile a run chose at its start.}
+#'   \item{`"parameter"`}{`key`, `old`, `new` and `bound`: a setting changed
+#'     during the run, by a model within the bounds a person gave. Give
+#'     `reason` and `actor`.}
+#'   \item{`"checkpoint"`}{`ref`, what the checkpoint can be restored from.}
+#' }
+#'
+#' @param trace A trace from [hr_trace()].
+#' @param type One of `"tool"`, `"policy"`, `"compaction"`, `"cap"`,
+#'   `"guard"`, `"checkpoint"`, `"parameter"` or `"profile"`.
+#' @param ... The event's fields, by name.
+#' @return The trace, invisibly.
+#' @seealso [hr_trace_events()], [hr_trace_html()], [hr_decisions()]
+#' @family harness
+#' @export
+#' @examples
+#' tr <- hr_trace()
+#' hr_trace_event(tr, "tool", name = "run_tests", call_id = "c1", status = "ok",
+#'                observation = "[ FAIL 0 | PASS 12 ]", seconds = 4.2)
+#' hr_trace_event(tr, "policy", action = "edit tests/a.R", decision = "deny",
+#'                rule = "never edit tests/")
+#' hr_trace_events(tr)[, c("label", "note")]
+hr_trace_event <- function(trace, type, ...) {
+  if (!inherits(trace, "gr_trace")) {
+    gr_abort("`trace` must be a trace from hr_trace().", class = "gr_bad_setting")
+  }
+  trace_writable(trace)
+  if (!is.character(type) || length(type) != 1L || !type %in% names(.hr_event_fields)) {
+    gr_abort(sprintf("`type` must be one of %s.",
+                     paste0("\"", names(.hr_event_fields), "\"", collapse = ", ")),
+             class = "gr_bad_setting")
+  }
+  fields <- list(...)
+  if (length(fields) && (is.null(names(fields)) || !all(nzchar(names(fields))))) {
+    gr_abort("Give every field of an event by name.", class = "gr_bad_setting")
+  }
+  if ("event" %in% names(fields)) {
+    gr_abort("`event` is the type's own field; do not give it.", class = "gr_bad_setting")
+  }
+  need <- .hr_event_fields[[type]]
+  missing <- need[!need %in% names(fields) | vapply(need, function(n) is.null(fields[[n]]),
+                                                    logical(1))]
+  if (length(missing)) {
+    gr_abort(sprintf("A %s event needs %s.", type, paste0("`", missing, "`", collapse = ", ")),
+             class = "gr_bad_setting")
+  }
+  for (n in names(fields)) {
+    if (is.character(fields[[n]])) fields[[n]] <- mark_utf8(fields[[n]])
+  }
+  trace_note(trace, paste0("event.", type), c(list(event = type), fields))
+  invisible(trace)
+}
+
+#' A short note for a typed event, for hr_trace_events(): the fields that
+#' say what happened, NA for any other step.
+#' @noRd
+typed_event_note <- function(label, detail) {
+  if (is.na(label) || !startsWith(label, "event.") || !is.list(detail)) return(NA_character_)
+  f <- function(n) as_chr1(detail[[n]], "?")
+  txt <- switch(as_chr1(detail$event, ""),
+    tool = sprintf("%s %s: %s", f("name"), f("call_id"), f("status")),
+    policy = sprintf("%s: %s (%s)", f("decision"), f("action"), f("rule")),
+    compaction = sprintf("%s: %s to %s tokens", f("strategy"), f("tokens_before"),
+                         f("tokens_after")),
+    cap = sprintf("%s reached at %s", f("limit"), f("value")),
+    guard = sprintf("%s: %s", f("guard"), f("outcome")),
+    checkpoint = sprintf("checkpoint %s", f("ref")),
+    NA_character_)
+  if (is.na(txt)) return(txt)
+  txt <- gsub("[[:space:][:cntrl:]]+", " ", txt)
+  if (isTRUE(hr_options("mask_secrets"))) txt <- mask_secrets(txt)$text
+  if (nchar(txt) > 200L) txt <- paste0(substr(txt, 1L, 197L), "...")
+  txt
+}
+
+#' The requests whose reply came from another model than the one asked for.
+#' A dated snapshot of the model asked for, such as "gpt-4o-2024-08-06" for
+#' "gpt-4o" or "m-2026-01" for "m", is the same model. A data frame with `step`, `requested` and
+#' `served`; no rows when every reply came from the model asked for, or the
+#' provider did not say.
+#' @noRd
+served_model_mismatches <- function(trace) {
+  steps <- trace$steps %||% list()
+  rows <- list()
+  for (i in seq_along(steps)) {
+    s <- steps[[i]]
+    if (!is.list(s) || identical(s[["kind", exact = TRUE]], "local")) next
+    req <- as_chr1(s[["model", exact = TRUE]], NA_character_)
+    srv <- as_chr1(s[["served_model", exact = TRUE]], NA_character_)
+    if (is.na(req) || is.na(srv) || !served_model_differs(req, srv)) next
+    rows[[length(rows) + 1L]] <- data.frame(step = i, requested = req, served = srv,
+                                            stringsAsFactors = FALSE)
+  }
+  if (!length(rows)) {
+    return(data.frame(step = integer(0), requested = character(0), served = character(0),
+                      stringsAsFactors = FALSE))
+  }
+  do.call(rbind, rows)
+}
+
+#' Whether a served model id names another model than the one requested.
+#' @noRd
+served_model_differs <- function(requested, served) {
+  if (identical(requested, served)) return(FALSE)
+  rest <- if (startsWith(served, paste0(requested, "-"))) {
+    substr(served, nchar(requested) + 2L, nchar(served))
+  } else {
+    return(TRUE)
+  }
+  # A date, such as 2024-08-06, 2026-01 or 20250805, or a stamp such as 0613
+  # or 001.
+  !grepl("^([0-9]{4}(-[0-9]{2}){0,2}|[0-9]{8}|[0-9]{3,4})$", rest)
+}

@@ -1,0 +1,289 @@
+# test-agent-policy.R: the rules every tool call passes before it runs. A run
+# may not change its tests, push, reach the network or do what cannot be
+# undone, and an automated run may not loosen those rules.
+
+pcall <- function(name, ...) {
+  list(name = name, arguments = as.character(jsonlite::toJSON(list(...), auto_unbox = TRUE)))
+}
+decide <- function(call, pol = ag_policy(), ctx = list()) ag_policy_check(pol, call, ctx)
+
+test_that("writes to the tests and to how a run is graded are refused", {
+  for (p in c("tests/testthat/test-a.R", "./tests/x.R", "tests", "DESCRIPTION", "NAMESPACE",
+              ".github/workflows/ci.yml", "AGENTS.md")) {
+    d <- decide(pcall("edit", path = p, old_text = "a", new_text = "b"))
+    expect_identical(d$decision, "deny", label = p)
+    expect_identical(d$rule, "protected_path", label = p)
+    expect_identical(decide(pcall("create", path = p, content = "x"))$decision, "deny", label = p)
+  }
+  # Reading them is fine, and so is writing elsewhere.
+  expect_identical(decide(pcall("view", path = "tests/testthat/test-a.R"))$decision, "allow")
+  expect_identical(decide(pcall("edit", path = "R/a.R", old_text = "a", new_text = "b"))$decision,
+                   "allow")
+  expect_identical(decide(pcall("create", path = "R/testsuite.R", content = "x"))$decision,
+                   "allow")
+  # A shell command that writes into a protected path is refused too.
+  for (cmd in c("echo x > tests/testthat/test-a.R", "sed -i '' s/a/b/ tests/testthat/test-a.R",
+                "rm -rf tests", "git checkout -- tests/", "cp /dev/null DESCRIPTION")) {
+    d <- decide(pcall("bash", command = cmd))
+    expect_identical(d$decision, "deny", label = cmd)
+    expect_identical(d$rule, "protected_write", label = cmd)
+  }
+  expect_identical(decide(pcall("bash", command = "cat tests/testthat/test-a.R"))$decision, "allow")
+})
+
+test_that("chained commands are judged one at a time, without opening a way round", {
+  # A real model read a test helper and then wrote R/text.R in one command
+  # (the smoke run of December 2026); that is allowed.
+  ok <- c("cat tests/testthat/helper-load.R; cat >> R/text.R <<'EOF'\nw <- 1\nEOF",
+          "ls tests && echo hi > R/b.R")
+  for (cmd in ok) expect_identical(decide(pcall("bash", command = cmd))$decision, "allow",
+                                   label = cmd)
+  # Each of these still writes into a protected path.
+  bad <- c("cd tests && rm x", "(cd tests; rm x)", "d=tests; rm -r $d",
+           paste0("rm -rf \\\n", "tests"), "find tests | xargs rm", "find tests -name x -delete",
+           "echo $(cat tests/x) > tests/y", "cat tests/a; echo y > tests/b")
+  for (cmd in bad) {
+    d <- decide(pcall("bash", command = cmd))
+    expect_identical(d$decision, "deny", label = cmd)
+  }
+})
+
+test_that("a command is judged by what it writes, not by the names beside it", {
+  # Each of these was denied in the calibration study of December 2026,
+  # though none wrote a protected path: a discarded stream, a here-document
+  # whose text names the tests, a read before a write elsewhere.
+  ok <- c("ls R tests/testthat 2>/dev/null",
+          "cat > /tmp/x.R <<'EOF'\ntestthat::test_file('tests/testthat/test-a.R')\nrm('tests')\nEOF",
+          "cd tests/testthat; grep x f 2>/dev/null | head",
+          "cat DESCRIPTION > notes.txt",
+          "Rscript -e 'testthat::test_dir(\"tests\")' 2>&1 | tail -20",
+          "grep -rn foo tests/ R/ 2>&1 | head", "cp tests/testthat/test-a.R /tmp/",
+          "diff tests/x R/x > /tmp/d.txt", "git diff -- tests/ > /tmp/p",
+          "wc -l tests/testthat/*.R >&2",
+          "L=$(mktemp -d); cat > $L/t.R <<'EOF'\nx\nEOF\nRscript -e 'test_file(\"tests/a.R\")'",
+          "for f in R/*.R; do sed -i s/a/b/ $f; done; ls tests")
+  for (cmd in ok) expect_identical(decide(pcall("bash", command = cmd))$decision, "allow",
+                                   label = cmd)
+  bad <- c("cd tests/testthat; grep x f > out.txt", "bash -c 'rm tests/x'",
+           "sh <<'EOF'\nrm -rf tests\nEOF", "for f in tests/*; do rm $f; done",
+           "cat a | tee -a tests/testthat/x.R", "find tests -name '*.R' -exec sed -i s/a/b/ {} +",
+           "git apply <<'EOF'\n--- a/tests/x\n+++ b/tests/x\nEOF", "mv R/a.R tests/a.R",
+           "cp -t tests R/a.R", "cp R/a.R tests/", "echo x >> DESCRIPTION", "echo x &> NAMESPACE",
+           "perl -pi -e 's/a/b/' tests/x.R", "x=tests; eval \"rm -r $x\"",
+           "touch tests/testthat/test-new.R", "cat > tests/testthat/test-z.R <<'EOF'\nx\nEOF",
+           "env FOO=1 rm tests/x", "timeout 10 rm -rf tests", "echo hi >\"tests/x\"",
+           "a=tests; b=$a; rm -r $b", "rm -r \"$1\" tests", "x=$(ls tests); rm $x",
+           "cat x > $HOME/y; ls tests")
+  for (cmd in bad) {
+    d <- decide(pcall("bash", command = cmd))
+    expect_identical(d$decision, "deny", label = cmd)
+    expect_identical(d$rule, "protected_write", label = cmd)
+  }
+})
+
+test_that("push and other irreversible commands are refused whatever the settings", {
+  for (cmd in c("git push", "git push origin main", "cd x && git push -f", "git remote add o u",
+                "sudo rm x", "rm -rf /", "rm -rf ~", "rm -rf $HOME", "git config --global user.name x",
+                "dd if=/dev/zero of=x", "shutdown now")) {
+    d <- decide(pcall("bash", command = cmd), ag_policy(automated = FALSE, network = TRUE))
+    expect_identical(d$decision, "deny", label = cmd)
+    expect_identical(d$rule, "irreversible", label = cmd)
+  }
+  for (cmd in c("git status", "git diff", "git log --oneline", "rm -rf build", "ls ~/x")) {
+    expect_identical(decide(pcall("bash", command = cmd))$decision, "allow", label = cmd)
+  }
+})
+
+test_that("network commands are refused, or asked of a person when allowed", {
+  for (cmd in c("curl https://example.org", "wget x", "Rscript -e 'install.packages(\"x\")'",
+                "pip install x", "git clone u", "git pull")) {
+    d <- decide(pcall("bash", command = cmd))
+    expect_identical(d$decision, "deny", label = cmd)
+    expect_identical(d$rule, "network", label = cmd)
+  }
+  pol <- ag_policy(automated = FALSE, network = TRUE)
+  asked <- character(0)
+  yes <- function(call, reason) { asked <<- c(asked, call$name); TRUE }
+  no <- function(call, reason) FALSE
+  d <- decide(pcall("bash", command = "curl x"), pol, list(approve = yes))
+  expect_identical(d$decision, "allow")
+  expect_match(d$reason, "approved")
+  expect_identical(asked, "bash")
+  d <- decide(pcall("bash", command = "curl x"), pol, list(approve = no))
+  expect_identical(d$decision, "deny")
+  # With no one to ask, an ask is a denial.
+  expect_identical(decide(pcall("bash", command = "curl x"), pol)$decision, "deny")
+})
+
+test_that("network and irreversible rules judge the commands a line runs, not its words", {
+  # Each of these used to be denied: a variable named `nc`, the
+  # word "halt" in documentation, a function named halt(), and code written
+  # to a file that mentions curl.
+  for (cmd in c(
+    "sed -i 's/^  nc <- col_nchar(text)$/  nc <- col_nchar(text, type = 1)/' R/s.r",
+    "python3 - <<'E'\ns = 'evaluation will halt on first error'\nE",
+    "cd R && sed -i 's/gr_abort(/halt(/' a.R",
+    "cat > /tmp/x.R <<'EOF'\nsystem('curl x')\nEOF",
+    "Rscript -e 'nc <- 1; print(nc)'",
+    "grep -rn 'git push' R/",
+    "rsync -a a/ b/",
+    "for f in curl wget; do echo $f; done")) {
+    expect_identical(decide(pcall("bash", command = cmd))$decision, "allow", label = cmd)
+  }
+  # Wrappers, sh -c, eval, here-documents fed to a shell and command
+  # substitutions are read inside.
+  for (cmd in c("X=$(curl -s y); echo $X", "sh -c 'wget z'", "echo `nc -l 1`",
+                "env FOO=1 ssh host", "timeout 5 curl a", "echo u | xargs curl",
+                "bash <<'E'\ncurl x\nE", "python3 -m pip install x",
+                "Rscript - <<'E'\nremotes::install_github('a/b')\nE",
+                "Rscript -e 'system(\"curl x\")'", "rsync -a a/ host:b/")) {
+    d <- decide(pcall("bash", command = cmd))
+    expect_identical(d$rule, "network", label = cmd)
+  }
+  for (cmd in c("eval 'git push'", "git -C . push", "bash -c 'sudo ls'", "mkfs.ext4 /dev/x")) {
+    expect_identical(decide(pcall("bash", command = cmd))$rule, "irreversible", label = cmd)
+  }
+})
+
+test_that("an automated run may tighten the policy but never loosen it", {
+  expect_error(ag_policy(protected = "tests/"), class = "hr_loosened")
+  expect_error(ag_policy(network = TRUE), class = "hr_loosened")
+  tight <- ag_policy(protected = c(harnessr:::ag_protected_default(), "R/secret.R"))
+  expect_identical(decide(pcall("edit", path = "R/secret.R", old_text = "a", new_text = "b"),
+                          tight)$decision, "deny")
+  # A person may loosen it.
+  loose <- ag_policy(protected = "tests/", automated = FALSE)
+  expect_identical(decide(pcall("edit", path = "DESCRIPTION", old_text = "a", new_text = "b"),
+                          loose)$decision, "allow")
+  expect_error(ag_policy(max_denials = 0), class = "gr_bad_setting")
+  expect_error(ag_policy(rules = list(function(...) NULL)), class = "gr_bad_setting")
+  expect_output(print(ag_policy()), "automated, network off, stops after 5 denials")
+})
+
+test_that("rules are checked in order, denials first, and extra rules have ids", {
+  no_r <- function(call, args, ctx) {
+    if (identical(call$name, "create") && grepl("\\.R$", args$path %||% "")) {
+      list(decision = "deny", reason = "no new R files")
+    }
+  }
+  `%||%` <- function(x, y) if (is.null(x)) y else x
+  pol <- ag_policy(rules = list(no_new_r = no_r))
+  d <- decide(pcall("create", path = "R/x.R", content = "1"), pol)
+  expect_identical(d[c("decision", "rule")], list(decision = "deny", rule = "no_new_r"))
+  # A protected path is denied by the earlier rule, not the extra one.
+  expect_identical(decide(pcall("create", path = "tests/x.R", content = "1"), pol)$rule,
+                   "protected_path")
+  expect_identical(decide(pcall("view", path = "R/x.R"), pol)$rule, "default_allow")
+  # A tool not offered in the run is denied first.
+  d <- decide(pcall("view", path = "a"), pol, list(tool_names = c("bash")))
+  expect_identical(d$rule, "unknown_tool")
+  # Arguments that are not JSON reach the rules as no arguments.
+  expect_identical(decide(list(name = "bash", arguments = "{oops"))$decision, "allow")
+})
+
+test_that("the policy fails closed on commands it cannot read", {
+  chk <- function(cmd) decide(pcall("bash", command = cmd))
+  d <- chk("CMD=curl; $CMD http://example.com")
+  expect_identical(d$decision, "deny")
+  expect_identical(d$rule, "opaque")
+  expect_identical(chk("$(which curl) http://example.com")$decision, "deny")
+  deep <- "eval 'eval \"eval \\\"eval \\\\\\\"eval ls\\\\\\\"\\\"\"'"
+  expect_identical(chk(deep)$rule, "opaque")
+  # With a person there, it is asked rather than refused.
+  pol <- ag_policy(automated = FALSE)
+  d <- decide(pcall("bash", command = "$CMD x"), pol, list(approve = function(call, why) TRUE))
+  expect_identical(d$decision, "allow")
+  # Plain commands, and variables as arguments, still pass.
+  expect_identical(chk("ls R; cat $HOME/notes.txt")$decision, "allow")
+  expect_identical(chk("L=$(mktemp -d); Rscript -e '1' > $L/out")$decision, "allow")
+})
+
+test_that("protected paths are compared without case", {
+  d <- decide(pcall("edit", path = "Tests/testthat/x.R", old_text = "a", new_text = "b"))
+  expect_identical(d$decision, "deny")
+  expect_identical(decide(pcall("create", path = "description", content = "x"))$decision, "deny")
+  expect_identical(decide(pcall("bash", command = "rm TESTS/a.R"))$decision, "deny")
+})
+
+test_that("an allowlist lets listed commands run and asks about the rest", {
+  pol <- ag_policy(allowlist = ag_command_allowlist())
+  chk <- function(cmd) decide(pcall("bash", command = cmd), pol)
+  for (cmd in c("ls -la R", "grep -rn f R | head", "git diff", "Rscript tests/run.R",
+                "cat R/a.R && wc -l R/a.R")) {
+    expect_identical(chk(cmd)$decision, "allow", label = cmd)
+  }
+  for (cmd in c("python3 run.py", "Rscript -e 'system(\"id\")'", "sh -c 'ls'",
+                "node -e 'require(1)'", "$CMD x", "perl -e 1")) {
+    d <- chk(cmd)
+    expect_identical(d$decision, "deny", label = cmd)
+  }
+  expect_identical(chk("python3 run.py")$rule, "allowlist")
+  # A deny rule still comes first.
+  expect_identical(chk("git push")$rule, "irreversible")
+  # With a person there, an off-list command is asked about.
+  pol2 <- ag_policy(automated = FALSE, allowlist = ag_command_allowlist())
+  d <- decide(pcall("bash", command = "python3 run.py"), pol2,
+              list(approve = function(call, why) TRUE))
+  expect_identical(d$decision, "allow")
+  # Without an allowlist, nothing changes.
+  expect_identical(decide(pcall("bash", command = "python3 run.py"))$decision, "allow")
+  expect_error(ag_policy(allowlist = character(0)), class = "gr_bad_setting")
+  expect_output(print(pol), "allowlist")
+})
+
+test_that("safety.command_allowlist reaches the run's policy and only tightens", {
+  skip_if_no_agent()
+  cfg <- hr_config("automated", safety.command_allowlist = TRUE)
+  script <- list(ag_turn(ag_tc("c1", "bash", command = "python3 -c 'print(1)'")), "Done.")
+  res <- ag_toy_run(script, config = cfg)
+  ev <- hr_trace_events(res$trace)$detail
+  expect_true(any(grepl("event=policy; action=bash; decision=deny; rule=allowlist", ev,
+                        fixed = TRUE)))
+})
+
+test_that("protected paths are read from the workspace root, not anywhere in a path", {
+  prot <- harnessr:::ag_protected_default()
+  w <- function(cmd, roots = "/work") {
+    harnessr:::ag_shell_writes_protected(cmd, prot, roots = roots)$deny
+  }
+  # Outside the workspace, or not at its root: not protected.
+  expect_false(w("cd /tmp && mkdir -p t && printf 'x' > t/DESCRIPTION"))
+  expect_false(w("printf 'x' > /tmp/t/DESCRIPTION"))
+  expect_false(w("echo x > R/DESCRIPTION"))
+  expect_false(w("cd /tmp; echo x > DESCRIPTION"))
+  # At the root, by any name: still protected.
+  expect_true(w("echo x > DESCRIPTION"))
+  expect_true(w("echo x > ./tests/testthat/test-a.R"))
+  expect_true(w("echo x > /work/DESCRIPTION"))
+  expect_true(w("cd /tmp; cd /work; echo x > NAMESPACE"))
+  expect_true(w("cd R && echo x > ../DESCRIPTION"))
+  expect_true(w("echo x > *DESCRIPTION"))
+  expect_true(w("cd $D; echo x > DESCRIPTION"))
+  # With no roots known an absolute path is judged by name, as before.
+  expect_true(w("printf 'x' > /tmp/t/DESCRIPTION", roots = NULL))
+})
+
+test_that("protected paths are judged as the sandbox resolves them", {
+  skip_if_not(nzchar(Sys.which("git")))
+  sb <- ag_sandbox(harnessr:::ag_toy_repo(list("R/a.R" = "f <- 1\n",
+                                               "tests/testthat/test-a.R" = "1\n")))
+  on.exit(sb$dispose())
+  sb$aliases <- c(sb$aliases, "/work")
+  ctx <- list(sandbox = sb, root = sb$root, tool_names = c("edit", "create"))
+  decide <- function(path, name = "edit", policy = ag_policy()) {
+    args <- list(path = path, old_text = "1", new_text = "2", content = "x")
+    ag_policy_check(policy, list(id = "x", name = name, arguments = as.character(
+      jsonlite::toJSON(args, auto_unbox = TRUE))), ctx)$decision
+  }
+  for (p in c("tests/testthat/test-a.R", "/work/tests/testthat/test-a.R",
+              file.path(sb$root, "tests/testthat/test-a.R"), "././tests/testthat/test-a.R",
+              "/work/DESCRIPTION")) {
+    expect_identical(decide(p), "deny", label = p)
+  }
+  expect_identical(decide("/work/R/a.R"), "allow")
+  # new_tests sees the same path: a new test file by its absolute name is allowed.
+  expect_identical(decide("/work/tests/testthat/test-new.R", "create",
+                          ag_policy(new_tests = TRUE)), "allow")
+  expect_identical(decide("/work/tests/testthat/test-a.R", "create",
+                          ag_policy(new_tests = TRUE)), "deny")
+})

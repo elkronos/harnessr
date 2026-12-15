@@ -1,0 +1,4 @@
+{"id": "msg_01E", "type": "message", "role": "assistant", "model": "tool-model",
+ "content": [{"type": "tool_use", "id": "toolu_02", "name": "run_tests", "input": {}}],
+ "stop_reason": "tool_use", "stop_sequence": null,
+ "usage": {"input_tokens": 10, "output_tokens": 5}}

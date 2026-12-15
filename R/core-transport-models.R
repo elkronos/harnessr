@@ -36,6 +36,45 @@
 # Each carries `certain = FALSE` so callers can tell a guess from a fact.
 .gr_seed_patterns <- function() {
   list(
+    # Claude: limits and effort levels as Anthropic documents them for the
+    # current families. Thinking off is not guessed: it differs by model.
+    list(pattern = "^claude-(fable|mythos)-[5-9]", context_window = 1000000L, max_output = 128000L,
+         reasoning = TRUE, supports_temperature = FALSE, family = "anthropic",
+         effort_levels = "low|medium|high|xhigh|max", thinking_off = "none"),
+    list(pattern = "^claude-(opus|sonnet|haiku)-[5-9]", context_window = 1000000L,
+         max_output = 128000L, reasoning = TRUE, supports_temperature = FALSE,
+         family = "anthropic", effort_levels = "low|medium|high|xhigh|max"),
+    list(pattern = "^claude-(opus|sonnet)-4-[6-9]", context_window = 1000000L,
+         max_output = 128000L, reasoning = TRUE, supports_temperature = FALSE,
+         family = "anthropic"),
+    # Older families, newest first, so a dated id such as
+    # "claude-opus-4-1-20250805" takes its own family's limits. Anthropic's
+    # published figures; the catch-all after them is the smallest output of
+    # any Claude model, so a guess never asks for more than a model gives.
+    list(pattern = "^claude-opus-4-5", context_window =  200000L, max_output =  64000L,
+         reasoning = TRUE, supports_temperature = FALSE, family = "anthropic",
+         effort_levels = "low|medium|high"),
+    list(pattern = "^claude-(sonnet|haiku)-4-5", context_window = 200000L, max_output = 64000L,
+         reasoning = FALSE, supports_temperature = FALSE, family = "anthropic"),
+    list(pattern = "^claude-opus-4-1", context_window =  200000L, max_output =  32000L,
+         supports_temperature = FALSE, family = "anthropic"),
+    list(pattern = "^claude-opus-4",   context_window =  200000L, max_output =  32000L,
+         supports_temperature = FALSE, family = "anthropic"),
+    list(pattern = "^claude-sonnet-4", context_window =  200000L, max_output =  64000L,
+         supports_temperature = FALSE, family = "anthropic"),
+    list(pattern = "^claude-3-7-sonnet", context_window = 200000L, max_output = 64000L,
+         supports_temperature = FALSE, family = "anthropic"),
+    list(pattern = "^claude-3-5-",     context_window =  200000L, max_output =   8192L,
+         supports_temperature = FALSE, family = "anthropic"),
+    list(pattern = "^claude-3-",       context_window =  200000L, max_output =   4096L,
+         supports_temperature = FALSE, family = "anthropic"),
+    list(pattern = "^claude-",         context_window =  200000L, max_output =   4096L,
+         supports_temperature = FALSE, family = "anthropic"),
+    # The chat snapshots of GPT-5 ("gpt-5-chat-latest", "gpt-5.1-chat-latest")
+    # are not reasoning models: they take a temperature and no reasoning
+    # effort. Before ^gpt-5, which would make them reasoning models.
+    list(pattern = "^gpt-5(\\.[0-9]+)?-chat", context_window = 128000L, max_output = 16384L,
+         reasoning = FALSE, supports_temperature = TRUE, family = "openai"),
     list(pattern = "^gpt-5\\.6",       context_window = 1050000L, max_output = 128000L,
          reasoning = TRUE,  supports_temperature = FALSE),
     list(pattern = "^gpt-5",           context_window =  400000L, max_output = 128000L,
@@ -50,6 +89,39 @@
     list(pattern = "^text-embedding",  context_window =    8191L, max_output =      0L,
          kind = "embedding", dimensions = 1536L)
   )
+}
+
+# Families read from a model id's prefix, for a model whose entry names
+# none. Only developers whose ids say who made them are listed.
+.hr_family_prefixes <- c(
+  "^claude" = "anthropic", "^anthropic[./:]" = "anthropic", "^gpt-" = "openai",
+  "^o[1-9]" = "openai", "^text-embedding" = "openai", "^chatgpt" = "openai",
+  "^gemini" = "google", "^gemma" = "google", "^llama" = "meta", "^mistral" = "mistral",
+  "^qwen" = "alibaba", "^deepseek" = "deepseek", "^grok" = "xai"
+)
+
+#' The family of a model: its registry entry's `family`, else one read from
+#' the id's prefix, else NA. Quiet: an id the registry does not know is not
+#' warned about here.
+#' @noRd
+model_family <- function(model) {
+  model <- as_chr1(model, NA_character_)
+  if (is.na(model) || !nzchar(model)) return(NA_character_)
+  # The id as given, then without a gateway's prefix ("openai/gpt-5",
+  # "us.anthropic.claude-opus-4-1-20250805-v1:0").
+  bare <- model_bare_id(model)
+  ids <- c(model, if (!is.na(bare)) bare)
+  for (id in ids) {
+    found <- model_exact(id)
+    fam <- as_chr1(found$entry$family, NA_character_)
+    if (!is.na(fam)) return(fam)
+  }
+  for (id in tolower(c(ids, sub("^.*/", "", model)))) {
+    for (p in names(.hr_family_prefixes)) {
+      if (grepl(p, id, perl = TRUE)) return(.hr_family_prefixes[[p]])
+    }
+  }
+  NA_character_
 }
 
 .gr_aliases <- list(
@@ -68,7 +140,8 @@
   context_window = 128000L, max_output = 4096L, input_usd = NA_real_,
   output_usd = NA_real_, reasoning = FALSE, supports_temperature = TRUE,
   kind = "chat", dimensions = NA_integer_, certain = FALSE, as_of = NA_character_,
-  cached_input_usd = NA_real_
+  cached_input_usd = NA_real_, cache_write_usd = NA_real_, effective_window = NA_integer_,
+  family = NA_character_, effort_levels = NA_character_, thinking_off = NA_character_
 )
 
 #' Register a model, or set the prices of a known one
@@ -106,13 +179,42 @@
 #'   price missing cannot be estimated. An embedding model needs only
 #'   `input_usd`. A price you leave out keeps its current value if you change
 #'   an existing entry.
-#' @param reasoning Whether this is a reasoning model (affects prompt shape).
+#' @param reasoning Whether this is a reasoning model. Only a reasoning
+#'   model is sent a reasoning effort (`effort` in [hr_call()] and
+#'   [gr_read_spec()], `model.effort` in [hr_config()]); for any other model
+#'   the effort is left out of the request, since such a model refuses it.
 #' @param supports_temperature Whether the API accepts `temperature`.
 #' @param kind `"chat"` or `"embedding"`.
 #' @param dimensions Embedding dimensionality, for `kind = "embedding"`.
 #' @param cached_input_usd Price per 1M input tokens the provider served from
 #'   its prompt cache, where that is billed at its own rate. `NA` (the
 #'   default) prices them as other input tokens, which never undercounts.
+#' @param cache_write_usd Price per 1M input tokens the provider wrote to its
+#'   prompt cache, where writing is billed at its own rate (Anthropic bills a
+#'   five-minute write at 1.25 times the input price). `NA` (the default)
+#'   prices them as other input tokens.
+#' @param effective_window The length in tokens up to which the model was
+#'   measured to use its context well, as [hr_probe_window()] measures it;
+#'   `NA` (the default) when not measured. At most `context_window`.
+#' @param family The model's family, a lower-case name such as `"openai"`
+#'   or `"anthropic"`: models from one developer share one. A judge from the
+#'   family of the model it grades is warned about (class
+#'   `hr_judge_same_family`), since such judges agree with each other more
+#'   than with people. `NA` (the default) when not known; a family is then
+#'   read from the id's prefix where one is known (`claude` is `"anthropic"`,
+#'   `gpt-`, `o1` and `text-embedding` are `"openai"`, `gemini` is
+#'   `"google"`).
+#' @param effort_levels The reasoning efforts the model accepts, such as
+#'   `c("low", "medium", "high")`. A call asking this model for another
+#'   effort stops before it is sent, with class `gr_bad_setting`, rather than
+#'   being refused by the provider. `NA` (the default) when not known: any
+#'   effort is then sent as given.
+#' @param thinking_off How the model turns thinking off, for
+#'   `model.thinking = "off"` in [hr_config()] on the Messages API:
+#'   `"disabled"` sends `thinking = {type: "disabled"}`, `"between_tools"`
+#'   sends that type, and `"none"` means the model cannot turn thinking off,
+#'   so a run asking it to stops before its first request. `NA` (the default)
+#'   when not known, which sends `"disabled"`.
 #' @return Invisibly, `id`.
 #' @seealso [hr_load_models()] to register many models from a file,
 #'   [hr_models()] to see the registry, [hr_model_info()] for lookup and its
@@ -135,13 +237,16 @@ hr_register_model <- function(id, context_window, max_output,
                               input_usd = NA_real_, output_usd = NA_real_,
                               reasoning = FALSE, supports_temperature = TRUE,
                               kind = c("chat", "embedding"), dimensions = NA_integer_,
-                              cached_input_usd = NA_real_) {
+                              cached_input_usd = NA_real_, cache_write_usd = NA_real_,
+                              effective_window = NA_integer_, family = NA_character_,
+                              effort_levels = NA_character_, thinking_off = NA_character_) {
   if (!missing(kind)) kind <- match.arg(kind)
   if (!is_nonblank(id)) gr_abort("`id` must be a non-empty string.")
   # Only the arguments the caller gave: what is left out is either a default
   # (a full registration) or kept from the current entry (a change to one).
   args <- c("context_window", "max_output", "input_usd", "output_usd", "reasoning",
-            "supports_temperature", "kind", "dimensions", "cached_input_usd")
+            "supports_temperature", "kind", "dimensions", "cached_input_usd", "cache_write_usd",
+            "effective_window", "family", "effort_levels", "thinking_off")
   supplied <- intersect(args, names(as.list(match.call())[-1]))
   env <- environment()
   given <- stats::setNames(lapply(supplied, function(nm) get(nm, envir = env, inherits = FALSE)),
@@ -158,10 +263,24 @@ hr_register_model <- function(id, context_window, max_output,
 
 #' Look up a model's capabilities
 #'
-#' Resolution order: user-registered exact id, built-in exact id, alias, family
-#' regex, then a conservative default. The returned list always carries
-#' `certain`, which is `FALSE` when the answer came from a regex or the default.
-#' Verify such an entry before you rely on it for cost control.
+#' Resolution order: user-registered exact id, built-in exact id, alias, the
+#' same three for the id without a gateway's prefix, family regex (on the id,
+#' then on the id without the prefix), then a conservative default. The
+#' returned list always carries `certain`, which is `FALSE` when the answer
+#' came from a regex or the default. Verify such an entry before you rely on
+#' it for cost control.
+#'
+#' A gateway's prefix is what LiteLLM, OpenRouter or a cloud adds to a
+#' provider's id: everything up to the last `/` (`"openai/gpt-5"`,
+#' `"azure/gpt-5"`, `"anthropic/claude-opus-5-5"`), Amazon Bedrock's
+#' `"anthropic."` with or without a region in front (`"us."`, `"eu."`,
+#' `"global."`) and its version suffix (`"-v1:0"`), and Vertex AI's `@` date.
+#' The entry found under the bare id is returned with `id` the id as given,
+#' and `lookup_id` the bare id; the request still sends the id as given. A
+#' built-in entry found this way is `certain`. A registered one is not, and
+#' warns with class `gr_unknown_model`, because a gateway can charge another
+#' price than the one registered for the bare id: register the gateway's id
+#' to be sure.
 #'
 #' An alias (`"chatgpt-4o-latest"`, say) takes the entry of the model it names,
 #' a registered override of that model included, and reports the alias as its
@@ -173,14 +292,18 @@ hr_register_model <- function(id, context_window, max_output,
 #' @return A named list: `id`, `context_window`, `max_output`, `input_usd`,
 #'   `output_usd` and `cached_input_usd` (per 1M tokens, used by
 #'   [hr_estimate_cost()]), `reasoning`, `supports_temperature`, `kind`,
-#'   `dimensions`, `as_of`, `certain`, and
+#'   `dimensions`, `as_of`, `effective_window` (`NA` unless measured), `certain`,
 #'   `source` (`"registered"`, `"builtin"`, `"alias"`, `"pattern:..."` or
-#'   `"default"`).
+#'   `"default"`), and `lookup_id`, the id the entry was found under: `id`
+#'   itself, or `id` without a gateway's prefix.
 #' @seealso [hr_register_model()], [hr_models()], [hr_budget()]
 #' @family cost and token functions
 #' @export
 #' @examples
 #' hr_model_info("gpt-4o")[c("context_window", "max_output", "certain")]
+#'
+#' # A gateway's spelling of a known model finds the model's entry.
+#' hr_model_info("openai/gpt-5")[c("id", "lookup_id", "context_window", "certain")]
 #'
 #' # An unrecognised id warns and falls back to conservative limits.
 #' suppressWarnings(hr_model_info("some-model-from-next-year")$certain)
@@ -188,14 +311,97 @@ hr_model_info <- function(model = NULL) {
   model <- as_chr1(model %||% hr_options("model"))
   if (!nzchar(model)) gr_abort("`model` must be a non-empty string.")
 
+  found <- model_exact(model)
+  if (!is.null(found)) {
+    found$entry$lookup_id <- model
+    return(found$entry)
+  }
+  # A gateway's spelling of a known model: "openai/gpt-5",
+  # "us.anthropic.claude-opus-4-1-20250805-v1:0". The id the request sends is
+  # left as it was; only the lookup uses the bare id.
+  bare <- model_bare_id(model)
+  if (!is.na(bare)) {
+    found <- model_exact(bare)
+    if (!is.null(found)) {
+      out <- found$entry
+      out$id <- model
+      out$lookup_id <- bare
+      # A built-in entry holds limits only, and a gateway serves a model with
+      # its limits. A registered entry can hold prices, and a gateway can
+      # charge another price than the provider (a regional endpoint, a
+      # reseller's margin): that is not known, so it is not certain.
+      out$certain <- !found$registered
+      if (found$registered) {
+        model_unknown(sprintf(paste0(
+          "Model '%s' is not in the registry; using the registered entry of '%s', its id ",
+          "without the gateway's prefix. A gateway can price a model differently: register ",
+          "'%s' with hr_register_model() to confirm its prices and limits."),
+          model, bare, model))
+      }
+      return(out)
+    }
+  }
+  for (id in c(model, if (!is.na(bare)) bare)) {
+    for (p in hr_state$model_patterns) {
+      if (!grepl(p$pattern, id, perl = TRUE)) next
+      out <- utils::modifyList(.gr_unknown_model, p[setdiff(names(p), "pattern")])
+      out$id <- model; out$certain <- FALSE; out$source <- paste0("pattern:", p$pattern)
+      out$lookup_id <- id
+      # A family match is a GUESS. Say so: the gpt-4 catch-all assigns an
+      # 8192-token window, and silently applying that to a 128k model
+      # over-chunks the document by ~20x and multiplies the API calls to match.
+      # The option is "what to do when an id is not in the registry", and a
+      # family match is not in the registry either. It used to be read only
+      # after the patterns, so a typo such as "gpt-5.6-tera" matched ^gpt-5 and
+      # ran under the setting chosen to stop exactly that, with a guessed
+      # window and no price, so no enforceable spending limit.
+      model_unknown(sprintf(paste0("Model '%s' is not in the registry; matched family pattern '%s' ",
+                                   "-> %d-token context, %d-token output. Verify with ",
+                                   "hr_model_info('%s'), and correct it with hr_register_model() ",
+                                   "if that is wrong."),
+                            model, p$pattern, out$context_window, out$max_output, model))
+      return(out)
+    }
+  }
+  model_unknown(sprintf(paste0("Model '%s' is not in the registry. Falling back to a conservative ",
+                               "%d-token context with a %d-token output reserve. Register the real ",
+                               "limits with hr_register_model('%s', context_window = ..., max_output = ...) ",
+                               "so budgets and cost estimates are correct."),
+                        model, .gr_unknown_model$context_window, .gr_unknown_model$max_output,
+                        model))
+  out <- .gr_unknown_model
+  out$id <- model; out$source <- "default"; out$lookup_id <- model
+  out
+}
+
+#' Warn that a model id is not in the registry, or stop under
+#' hr_options(unknown_model_action = "error").
+#' @noRd
+model_unknown <- function(msg) {
+  if (identical(hr_options("unknown_model_action"), "error")) {
+    gr_abort(msg, class = "gr_unknown_model")
+  }
+  gr_warn(msg, class = "gr_unknown_model")
+}
+
+#' The registry entry of an id by exact lookup: registered, built in, then
+#' alias. A list with `entry` (as hr_model_info() returns it) and
+#' `registered` (whether the entry came from hr_register_model() or a models
+#' file), or NULL when the id is in none of them.
+#' @noRd
+model_exact <- function(model) {
   if (!is.null(hr_state$models[[model]])) {
-    return(utils::modifyList(.gr_unknown_model,
-                             c(hr_state$models[[model]], list(certain = TRUE, source = "registered"))))
+    return(list(entry = utils::modifyList(.gr_unknown_model,
+                                          c(hr_state$models[[model]],
+                                            list(certain = TRUE, source = "registered"))),
+                registered = TRUE))
   }
   seeded <- hr_state$seed_models %||% list()
   if (!is.null(seeded[[model]])) {
-    return(utils::modifyList(.gr_unknown_model,
-                             c(seeded[[model]], list(certain = TRUE, source = "builtin"))))
+    return(list(entry = utils::modifyList(.gr_unknown_model,
+                                          c(seeded[[model]],
+                                            list(certain = TRUE, source = "builtin"))),
+                registered = FALSE))
   }
   # An alias resolves to its target as the target itself would: a registered
   # override first. Looking in the built-ins alone kept charging the stale
@@ -204,45 +410,36 @@ hr_model_info <- function(model = NULL) {
   # is set after the merge: c(target, list(id = alias)) held two `id`
   # elements, and the target's won.
   alias <- .gr_aliases[[model]]
-  target <- if (!is.null(alias)) hr_state$models[[alias]] %||% seeded[[alias]]
-  if (!is.null(target)) {
-    out <- utils::modifyList(.gr_unknown_model, target)
-    out$id <- model; out$certain <- TRUE; out$source <- "alias"
-    return(out)
+  if (is.null(alias)) return(NULL)
+  registered <- !is.null(hr_state$models[[alias]])
+  target <- hr_state$models[[alias]] %||% seeded[[alias]]
+  if (is.null(target)) return(NULL)
+  out <- utils::modifyList(.gr_unknown_model, target)
+  out$id <- model; out$certain <- TRUE; out$source <- "alias"
+  list(entry = out, registered = registered)
+}
+
+#' A model id without the spelling a gateway or cloud adds, or NA when it
+#' has none.
+#'
+#' Removed, in turn: everything up to the last "/" (LiteLLM's "openai/gpt-5"
+#' and "azure/gpt-5", OpenRouter's "anthropic/claude-opus-5-5"); Amazon
+#' Bedrock's "anthropic." with a region in front ("us.", "eu.", "apac.",
+#' "global." and the like) and its version at the end ("-v1:0"); and
+#' Vertex AI's "@" date ("claude-opus-4-1@20250805").
+#' @noRd
+model_bare_id <- function(model) {
+  model <- as_chr1(model, NA_character_)
+  if (is.na(model)) return(NA_character_)
+  id <- sub("^.*/", "", model)
+  bedrock <- "^([a-z]{2,6}(-[a-z]+)?\\.)?(anthropic|openai)\\."
+  if (grepl(bedrock, id, perl = TRUE)) {
+    id <- sub(bedrock, "", id, perl = TRUE)
+    id <- sub("-v[0-9]+(:[0-9]+)?$", "", id, perl = TRUE)
+    id <- sub(":[0-9]+$", "", id, perl = TRUE)
   }
-  action <- hr_options("unknown_model_action")
-  for (p in hr_state$model_patterns) {
-    if (grepl(p$pattern, model, perl = TRUE)) {
-      out <- utils::modifyList(.gr_unknown_model, p[setdiff(names(p), "pattern")])
-      out$id <- model; out$certain <- FALSE; out$source <- paste0("pattern:", p$pattern)
-      # A family match is a GUESS. Say so: the gpt-4 catch-all assigns an
-      # 8192-token window, and silently applying that to a 128k model
-      # over-chunks the document by ~20x and multiplies the API calls to match.
-      msg <- sprintf(paste0("Model '%s' is not in the registry; matched family pattern '%s' ",
-                            "-> %d-token context, %d-token output. Verify with ",
-                            "hr_model_info('%s'), and correct it with hr_register_model() ",
-                            "if that is wrong."),
-                     model, p$pattern, out$context_window, out$max_output, model)
-      # The option is "what to do when an id is not in the registry", and a
-      # family match is not in the registry either. It used to be read only
-      # after the patterns, so a typo such as "gpt-5.6-tera" matched ^gpt-5 and
-      # ran under the setting chosen to stop exactly that, with a guessed
-      # window and no price, so no enforceable spending limit.
-      if (identical(action, "error")) gr_abort(msg, class = "gr_unknown_model")
-      gr_warn(msg, class = "gr_unknown_model")
-      return(out)
-    }
-  }
-  msg <- sprintf(paste0("Model '%s' is not in the registry. Falling back to a conservative ",
-                        "%d-token context with a %d-token output reserve. Register the real ",
-                        "limits with hr_register_model('%s', context_window = ..., max_output = ...) ",
-                        "so budgets and cost estimates are correct."),
-                 model, .gr_unknown_model$context_window, .gr_unknown_model$max_output, model)
-  if (identical(action, "error")) gr_abort(msg, class = "gr_unknown_model")
-  gr_warn(msg, class = "gr_unknown_model")
-  out <- .gr_unknown_model
-  out$id <- model; out$source <- "default"
-  out
+  id <- sub("@[^@]*$", "", id)
+  if (!nzchar(id) || identical(id, model)) NA_character_ else id
 }
 
 #' Context and output limits for a model
@@ -250,9 +447,9 @@ hr_model_info <- function(model = NULL) {
 #' A two-field convenience wrapper over [hr_model_info()].
 #'
 #' @param model Model id.
-#' @return A list with exactly two elements: `context_window` and
-#'   `output_tokens`. The second name differs from [hr_model_info()]'s
-#'   `max_output`.
+#' @return A list with two elements: `context_window` and `output_tokens`.
+#'   The second name differs from [hr_model_info()]'s `max_output`. A
+#'   measured effective window is in [hr_model_info()] and [hr_models()].
 #' @seealso [hr_model_info()], [hr_budget()]
 #' @family cost and token functions
 #' @export
@@ -265,8 +462,10 @@ hr_model_limits <- function(model = NULL) {
 
 #' List every known model
 #' @return A data frame with `id`, `kind`, `context_window`, `max_output`,
-#'   `reasoning`, `input_usd_per_1m`, `output_usd_per_1m`, `as_of` and
-#'   `cached_input_usd_per_1m`. Built-in models have no prices, so their
+#'   `reasoning`, `input_usd_per_1m`, `output_usd_per_1m`, `as_of`,
+#'   `cached_input_usd_per_1m`, `cache_write_usd_per_1m`, `effective_window` (`NA`
+#'   unless measured with [hr_probe_window()]), `family`, `effort_levels`
+#'   and `thinking_off` (see [hr_register_model()]). Built-in models have no prices, so their
 #'   price columns are `NA` until you set them. `as_of` is the month a
 #'   built-in model's limits were last checked, or the month a registered
 #'   entry was recorded; check an entry with an old date against the
@@ -288,6 +487,11 @@ hr_models <- function() {
                output_usd_per_1m = as_num1(e$output_usd),
                as_of = as_chr1(e$as_of, NA_character_),
                cached_input_usd_per_1m = as_num1(e$cached_input_usd),
+               cache_write_usd_per_1m = as_num1(e$cache_write_usd),
+               effective_window = as_int1(e$effective_window),
+               family = as_chr1(e$family, NA_character_),
+               effort_levels = as_chr1(e$effort_levels, NA_character_),
+               thinking_off = as_chr1(e$thinking_off, NA_character_),
                stringsAsFactors = FALSE)
   }))
   df <- df[order(df$kind, df$id), , drop = FALSE]
@@ -303,6 +507,10 @@ hr_models <- function() {
 #' @param cached_input_tokens How many of `input_tokens` the provider served
 #'   from its prompt cache. They are priced at the model's `cached_input_usd`
 #'   when it has one, and as other input tokens when it does not.
+#' @param cache_write_tokens How many of `input_tokens` the provider wrote to
+#'   its prompt cache. They are priced at the model's `cache_write_usd` when it
+#'   has one, and as other input tokens when it does not. Cached and written
+#'   tokens together are at most `input_tokens`.
 #' @return A single numeric USD figure, or `NA_real_` when the model has no
 #'   pricing in the registry, or no output price and `output_tokens` above zero
 #'   (an embedding model's missing output price counts as zero, since it
@@ -335,12 +543,13 @@ hr_models <- function() {
 #' # The source and month of the figure's prices.
 #' hr_estimate_cost("gpt-4o", 120000, 4000, detail = TRUE)
 hr_estimate_cost <- function(model, input_tokens, output_tokens = 0, cached_input_tokens = 0,
-                             detail = FALSE) {
+                             detail = FALSE, cache_write_tokens = 0) {
   if (!is.logical(detail) || length(detail) != 1L || is.na(detail)) {
     gr_abort("`detail` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
   if (detail) {
-    usd <- hr_estimate_cost(model, input_tokens, output_tokens, cached_input_tokens)
+    usd <- hr_estimate_cost(model, input_tokens, output_tokens, cached_input_tokens,
+                            cache_write_tokens = cache_write_tokens)
     return(data.frame(model = as_chr1(model), usd = usd,
                       price_status(as_chr1(model))[c("priced", "as_of", "certain")],
                       stringsAsFactors = FALSE))
@@ -379,6 +588,15 @@ hr_estimate_cost <- function(model, input_tokens, output_tokens = 0, cached_inpu
   } else {
     cached <- min(cached, tin)
     (tin - cached) / 1e6 * info$input_usd + cached / 1e6 * cached_usd + tout / 1e6 * out_usd
+  }
+  # Cache writes likewise, from what is left of the input once the cached
+  # part is taken out, at the extra the write rate adds over the input rate.
+  written <- suppressWarnings(usable(cache_write_tokens))
+  write_usd <- as_num1(info$cache_write_usd)
+  if (!is.na(write_usd) && !is.na(written) && written > 0) {
+    taken <- if (is.na(cached_usd) || is.na(cached) || cached <= 0) 0 else min(cached, tin)
+    written <- min(written, tin - taken)
+    usd <- usd + written / 1e6 * (write_usd - info$input_usd)
   }
   # A figure computed from old prices is the one to warn about; NA is not.
   warn_stale_price(model, info)

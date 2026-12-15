@@ -324,8 +324,7 @@ print.hr_judge_config <- function(x, ...) {
 #' sent. With `orders = 2` the order is swapped on the second request (see
 #' [hr_judge_config()]); when the verdicts, mapped back to the candidates they
 #' name, differ between orders, the result is `"unresolved"` with
-#' `degradation = "judge_inconsistent"`, never a pick. Position bias of this
-#' kind is common in model judges (Zheng et al. 2023; Wang et al. 2024).
+#' `degradation = "judge_inconsistent"`, never a pick.
 #'
 #' Every request goes through [hr_call()]'s path, so the governor checks it
 #' before it is sent, an [hr_cache()] keys it with its draw index, and the
@@ -398,15 +397,6 @@ print.hr_judge_config <- function(x, ...) {
 #'     candidates and the configuration used.}
 #'   \item{`trace`}{The judge's own `gr_trace`.}
 #' }
-#' @references
-#' Wang, P., Li, L., Chen, L., Cai, Z., Zhu, D., Lin, B., Cao, Y., Kong, L.,
-#' Liu, Q., Liu, T. and Sui, Z. (2024). Large language models are not fair
-#' evaluators. *Proceedings of ACL 2024*, 9440-9450.
-#'
-#' Zheng, L., Chiang, W.-L., Sheng, Y., Zhuang, S., Wu, Z., Zhuang, Y., Lin,
-#' Z., Li, Z., Li, D., Xing, E. P., Zhang, H., Gonzalez, J. E. and Stoica, I.
-#' (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. *Advances
-#' in Neural Information Processing Systems* 36.
 #' @seealso [hr_judge_config()], [hr_judge_validate()], [hr_scorer_judge()]
 #' @family judges
 #' @export
@@ -672,8 +662,7 @@ print.hr_judgement <- function(x, ...) {
 #'   sensitivity interval;
 #' * the swap-inconsistency rate: the share of judged items whose verdict
 #'   changed with the presentation order, with a Wilson interval (`NA` for a
-#'   one-order judge). Swap inconsistency is the position-bias measure of
-#'   Zheng et al. (2023).
+#'   one-order judge). Swap inconsistency measures position bias.
 #'
 #' At least 50 human-positive and 50 human-negative items are required, and a
 #' smaller sample is refused with an error of class `hr_judge_too_few_labels`.
@@ -828,6 +817,17 @@ print.hr_judgement <- function(x, ...) {
 #'   gives it, the record keeps it too, as `labels_imported_utc`, so
 #'   admission can tell whether the registration came first. Without
 #'   `registration` the record keeps no import time.
+#' @param cluster Optional. The cluster of each row of `labels`, such as the
+#'   document or repository an item comes from, with no `NA`. Items from one
+#'   cluster are not independent, and intervals that treat them as
+#'   independent are too narrow. With `cluster` the record gains
+#'   `clustered`: kappa, sensitivity and specificity with percentile
+#'   intervals from a bootstrap that resamples whole clusters (`B`
+#'   resamples, `seed`), and the number of clusters. The other fields, and
+#'   `hash`, which covers the fields from `config_hash` to `validated_at`,
+#'   are as without it. [hr_judge_validation_save()] writes `clustered` to
+#'   the file, so a record made with `cluster` has a different
+#'   `record_sha256` from one made without it.
 #' @param validation An `hr_judge_validation`.
 #' @param x An `hr_judge_validation`.
 #' @param ... Ignored.
@@ -846,6 +846,8 @@ print.hr_judgement <- function(x, ...) {
 #'   data frames: `estimate`, `lower`, `upper` and `n`), with `ceiling`
 #'   `ceiling_design`, `n_ceiling`, `ceiling_raters` and `human_kappa` or
 #'   `human_alpha` (one-row data frames: `estimate`, `lower` and `upper`),
+#'   `clustered` with `cluster` (a data frame: `statistic`, `estimate`,
+#'   `lower`, `upper` and `clusters`),
 #'   `registration_sha256` with `registration`, and with it
 #'   `labels_imported_utc` when `labels` carries an `imported_utc` attribute
 #'   (as [hr_scores_judge_labels()] gives it, from the scores), `origin`
@@ -853,16 +855,6 @@ print.hr_judgement <- function(x, ...) {
 #'   `hash`. `hash` covers the fields from `config_hash` to
 #'   `validated_at`, as it did before the fields after `validated_at` were
 #'   added. `hr_judge_valid()` returns `TRUE` or `FALSE`.
-#' @references
-#' Cohen, J. (1960). A coefficient of agreement for nominal scales.
-#' *Educational and Psychological Measurement* 20(1), 37-46.
-#'
-#' Wilson, E. B. (1927). Probable inference, the law of succession, and
-#' statistical inference. *Journal of the American Statistical Association*
-#' 22(158), 209-212.
-#'
-#' Zheng, L. et al. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot
-#' Arena. *Advances in Neural Information Processing Systems* 36.
 #' @seealso [hr_judge()], [hr_scorer_judge()], [hr_judge_ppi()]
 #' @family judges
 #' @export
@@ -881,8 +873,14 @@ print.hr_judgement <- function(x, ...) {
 #' hr_judge_valid(v, cfg2)
 hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 50,
                               positive = NULL, B = 2000, conf = 0.95, seed = 1, task = NULL,
-                              inclusion_prob = NULL, ceiling = NULL, registration = NULL) {
+                              inclusion_prob = NULL, ceiling = NULL, registration = NULL,
+                              cluster = NULL) {
   check_judge_config(judge_config)
+  if (!is.null(cluster) && (!is.data.frame(labels) || length(cluster) != nrow(labels) ||
+                            anyNA(cluster))) {
+    gr_abort("`cluster` must give the cluster of every row of `labels`, with no NA.",
+             class = "gr_bad_setting")
+  }
   if (!is.null(task) && (!is.character(task) || length(task) != 1L || is.na(task) ||
                          !nzchar(trimws(task)))) {
     gr_abort("`task` must be one non-blank string, or NULL.", class = "gr_bad_setting")
@@ -903,6 +901,10 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
                 n_neg_min = as.integer(n_neg_min), positive = stats$positive,
                 labels_sha256 = stats$labels_sha256))
   if (!is.null(task)) rec$task <- task
+  if (!is.null(cluster)) {
+    rec$clustered <- validation_clustered(cluster[stats$keep], stats$pos_j, stats$pos_h,
+                                          B = B, conf = conf, seed = seed)
+  }
   rec <- c(rec, validation_weighted(inclusion_prob, stats, B = B, conf = conf, seed = seed),
            validation_ceiling(ceiling, stats$positive, judge_config, B = B, conf = conf,
                               seed = seed))
@@ -919,6 +921,48 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   rec$origin <- "session"
   rec$hash <- validation_hash(rec)
   structure(rec, class = "hr_judge_validation")
+}
+
+#' Kappa, sensitivity and specificity with cluster bootstrap percentile
+#' intervals: each resample draws whole clusters with replacement (as
+#' cluster_counts() draws them) and recomputes the three from the 2 x 2
+#' table of the drawn items. A resample with no positive or no negative item
+#' gives NA for the rate it cannot compute and is left out of that rate's
+#' interval.
+#' @noRd
+validation_clustered <- function(cluster, pos_j, pos_h, B, conf, seed) {
+  cl <- as.character(cluster)
+  ids <- unique(cl)
+  if (length(ids) < 2L) {
+    gr_abort("`cluster` must hold at least two clusters among the labelled rows.",
+             class = "gr_bad_setting")
+  }
+  cell <- cbind(tp = pos_j & pos_h, fn = !pos_j & pos_h, fp = pos_j & !pos_h,
+                tn = !pos_j & !pos_h)
+  sums <- rowsum(cell * 1, factor(cl, levels = ids))
+  stats3 <- function(m) {
+    tp <- m[, 1]; fn <- m[, 2]; fp <- m[, 3]; tn <- m[, 4]
+    n <- tp + fn + fp + tn
+    po <- (tp + tn) / n
+    pe <- ((tp + fn) * (tp + fp) + (tn + fp) * (tn + fn)) / n^2
+    cbind(kappa = ifelse(pe < 1, (po - pe) / (1 - pe), NA_real_),
+          sensitivity = ifelse(tp + fn > 0, tp / (tp + fn), NA_real_),
+          specificity = ifelse(tn + fp > 0, tn / (tn + fp), NA_real_))
+  }
+  est <- stats3(matrix(colSums(sums), nrow = 1L))
+  counts <- with_private_rng(seed, cluster_counts(length(ids), B))
+  boot <- stats3(counts %*% sums)
+  alpha <- (1 + c(-conf, conf)) / 2
+  rows <- lapply(colnames(est), function(s) {
+    v <- boot[, s]
+    q <- if (all(is.na(v))) c(NA_real_, NA_real_)
+         else stats::quantile(v, alpha, names = FALSE, na.rm = TRUE, type = 7)
+    data.frame(statistic = s, estimate = unname(est[1, s]), lower = q[1], upper = q[2],
+               stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, rows)
+  out$clusters <- length(ids)
+  out
 }
 
 #' The label columns a validation reads, by exact name, in this order.
@@ -1318,6 +1362,12 @@ print.hr_judge_validation <- function(x, ...) {
   cat(sprintf("  sensitivity: %s, n = %d, half-width %.3f\n", f(x$sensitivity),
               x$sensitivity$n, x$sens_halfwidth))
   cat(sprintf("  specificity: %s, n = %d\n", f(x$specificity), x$specificity$n))
+  if (is.data.frame(x$clustered) && nrow(x$clustered)) {
+    cat(sprintf("  clustered (%d clusters, whole clusters resampled):\n", x$clustered$clusters[1]))
+    for (i in seq_len(nrow(x$clustered))) {
+      cat(sprintf("    %-12s %s\n", paste0(x$clustered$statistic[i], ":"), f(x$clustered[i, ])))
+    }
+  }
   if (!is.null(x$sensitivity_weighted)) {
     fw <- function(r) {
       if (is.na(r$lower)) sprintf("%.3f, no interval %s", r$estimate, no_interval_why(x$B))
@@ -1436,9 +1486,10 @@ validation_ceiling_text <- function(x) {
 #' With `admission = NULL` the rows stay reportable, as before admission
 #' existed, and the first judge scorer built that way in a session warns
 #' with class `hr_judge_not_admitted`: the judge has no admission, so its
-#' accuracy is triage. Later scorers in the session do not warn again. The
-#' next minor release revisits this default and may make `NULL` mark the
-#' rows not reportable.
+#' accuracy is triage. Later scorers in the session do not warn again. This
+#' default is provisional: a measurement study now under way will inform it,
+#' and any change will be announced in NEWS. See "Where defaults come from"
+#' in `vignette("settings")`.
 #' @section Records from files:
 #' A record read with [hr_judge_validation_read()] (`origin = "file"`) is
 #' refused by default with an error of class `hr_judge_unverified`, even when
@@ -1643,8 +1694,8 @@ judge_not_admitted_first <- function() {
 #' @description
 #' A judge's own errors bias its accuracy figures. Given the judge's score on
 #' every item and human labels on a sample of them, `hr_judge_ppi()` returns
-#' the prediction-powered estimate of the human-scored mean (Angelopoulos et al.
-#' 2023), through [hr_ppi()]:
+#' the prediction-powered estimate of the human-scored mean, through
+#' [hr_ppi()]:
 #'
 #'     estimate = mean(judge on unlabelled) + mean(human - judge on labelled)
 #'
@@ -1653,8 +1704,7 @@ judge_not_admitted_first <- function() {
 #' @details
 #' If `inclusion_prob` varies, the labelled
 #' items were drawn with unequal probabilities and the correction is
-#' inverse-probability weighted, the design-based supervised learning form
-#' (Egami et al. 2023):
+#' inverse-probability weighted, the design-based supervised learning form:
 #'
 #'     estimate = mean over all items of
 #'                lambda * judge_i + R_i * (human_i - lambda * judge_i) / pi_i
@@ -1676,16 +1726,11 @@ judge_not_admitted_first <- function() {
 #'   the order the labelled items have in `human_labels`.
 #' @param conf Confidence level.
 #' @param tune `TRUE` to tune lambda (PPI++); see [hr_ppi()].
+#' @param cluster `NULL`, or the cluster of every item (such as its
+#'   document or repository), one per item, for a cluster-robust interval;
+#'   see [hr_ppi()].
 #' @return The one-row data frame of [hr_ppi()], with `judge_mean`, the
 #'   uncorrected mean of `judge_scores`, added.
-#' @references
-#' Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
-#' (2023). Prediction-powered inference. *Science* 382(6671), 669-674.
-#'
-#' Egami, N., Hinck, M., Stewart, B. M. and Wei, H. (2023). Using imperfect
-#' surrogates for downstream inference: design-based supervised learning for
-#' social science applications of large language models. *Advances in Neural
-#' Information Processing Systems* 36.
 #' @seealso [hr_ppi()], [hr_judge_validate()]
 #' @family judges
 #' @export
@@ -1699,7 +1744,7 @@ judge_not_admitted_first <- function() {
 #' human[lab] <- truth[lab]
 #' hr_judge_ppi(judge, human)
 hr_judge_ppi <- function(judge_scores, human_labels, inclusion_prob = NULL, conf = 0.95,
-                         tune = TRUE) {
+                         tune = TRUE, cluster = NULL) {
   if (is.logical(judge_scores)) judge_scores <- as.numeric(judge_scores)
   if (!is.numeric(judge_scores) || !length(judge_scores) || anyNA(judge_scores)) {
     gr_abort("`judge_scores` must be numeric (or logical) with no NA.", class = "gr_bad_setting")
@@ -1726,8 +1771,13 @@ hr_judge_ppi <- function(judge_scores, human_labels, inclusion_prob = NULL, conf
                                        "per labelled item (%d)."), N, sum(lab)),
                         class = "gr_bad_setting")
   }
+  if (!is.null(cluster) && length(cluster) != N) {
+    gr_abort(sprintf("`cluster` must give one cluster per item (%d).", N),
+             class = "gr_bad_setting")
+  }
   out <- hr_ppi(judge_scores[!lab], judge_scores[lab], human_labels[lab], pi = pi,
-                conf = conf, tune = tune)
+                conf = conf, tune = tune,
+                cluster = if (!is.null(cluster)) c(cluster[!lab], cluster[lab]))
   out$judge_mean <- mean(judge_scores)
   out
 }

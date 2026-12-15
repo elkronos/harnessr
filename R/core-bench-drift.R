@@ -25,12 +25,12 @@
 #' **(a) Accuracy change.** For item i, p_i is the share of the frozen runs
 #' that were correct and q_i the share of the live runs. The change is
 #' mean(q_i - p_i) over items, live minus frozen. Its two-sided interval at
-#' level 1 - `alpha` is a BCa cluster bootstrap (Efron 1987): each of the `B`
+#' level 1 - `alpha` is a BCa cluster bootstrap: each of the `B`
 #' resamples draws whole clusters with replacement, with all their items and
 #' runs, so the frozen and live values of an item stay paired. Accuracy
 #' changed when the interval excludes 0.
 #'
-#' As a cross-check the clustered McNemar test of Obuchowski (1998) is run
+#' As a cross-check the clustered McNemar test is run
 #' on the same item accuracies. With x_1k and x_2k the sums of p_i and q_i
 #' over the items of cluster k, n_k its items, N the items and K the
 #' clusters, the estimates are P_j = sum_k x_jk / N and
@@ -171,12 +171,6 @@
 #'   \item{`live`}{The live `hr_bench`.}
 #'   \item{`notes`}{Remarks on the result.}
 #' }
-#' @references
-#' Efron, B. (1987). Better bootstrap confidence intervals. *Journal of the
-#' American Statistical Association* 82(397), 171-185.
-#'
-#' Obuchowski, N. A. (1998). On the comparison of correlated proportions for
-#' clustered data. *Statistics in Medicine* 17(13), 1495-1507.
 #' @seealso [hr_benchmark()], [hr_report()], [hr_n_needed()], [hr_bench_read()]
 #' @family harness
 #' @export
@@ -350,7 +344,7 @@ row_mode <- function(m) {
   })
 }
 
-#' The clustered McNemar statistic of Obuchowski (1998) for paired
+#' The clustered McNemar statistic for paired
 #' proportions, from per-cluster sums `x1` and `x2` of the two scores and the
 #' units per cluster `n`.
 #' @noRd
@@ -509,7 +503,7 @@ print.hr_drift_check <- function(x, digits = 3, ...) {
               f(a$frozen), f(a$live), f(a$change), f(a$lower), f(a$upper), pv(a$p_value),
               yn(a$detected)))
   m <- x$mcnemar
-  cat(sprintf("    Clustered McNemar (Obuchowski): X^2 %s, p %s; agrees: %s\n",
+  cat(sprintf("    Clustered McNemar: X^2 %s, p %s; agrees: %s\n",
               f(m$statistic), pv(m$p_value), yn(m$agrees)))
   s <- x$instability
   cat(sprintf(paste0("(b) Flips: between frozen runs %s, between live runs %s, frozen vs ",

@@ -37,7 +37,8 @@ reasoning model, which does not accept \code{temperature}.}
 \item{\code{tokenizer} ("heuristic")}{Token counter: \code{"heuristic"} (conservative,
 no dependencies), \code{"words"}, \code{"chars"}, \code{"tiktoken"} (needs reticulate),
 or a name registered via \code{\link[=hr_set_tokenizer]{hr_set_tokenizer()}}.}
-\item{\code{api} ("responses")}{\code{"responses"} or \code{"chat"} request shape.}
+\item{\code{api} ("responses")}{\code{"responses"} or \code{"chat"} request shape, or
+\code{"messages"} for Anthropic's Messages API (see \code{\link[=hr_client]{hr_client()}}).}
 \item{\code{api_base} ("https://api.openai.com/v1")}{API root; point this at a
 proxy or a compatible endpoint.}
 \item{\code{api_headers} (none)}{Named character vector of extra HTTP headers
@@ -52,8 +53,12 @@ retried: a malformed request stays malformed. Untested: set when
 retries were written, with no measurement behind the number.}
 \item{\code{retry_pause_base} (2)}{Seconds; exponential backoff base.
 Untested: set when retries were written.}
-\item{\code{request_timeout} (120)}{Per-request timeout, seconds. Untested:
-set when the HTTP client was written.}
+\item{\code{request_timeout} (120)}{Per-request timeout, seconds. A request
+that asks for many output tokens waits longer: at least 60 seconds
+plus one per 30 tokens asked for, up to an hour, since a reply that is
+not streamed sends nothing until it is done. Untested: set when the
+HTTP client was written; the longer wait was added after replies of
+32,768 tokens timed out.}
 \item{\code{safety_margin} (0.10)}{Fraction of the context window left unused to
 absorb tokenizer error. Not a spending cap (see \code{max_cost_usd}).
 Untested: set to absorb the error of counting tokens locally, and not
@@ -218,6 +223,22 @@ every copy is byte for byte what it was. Masking matches exact text,
 so a key printed changed, such as base64 encoded, URL encoded or split
 across lines, is not masked; it is not a security boundary. Untested:
 a choice.}
+\item{\code{secret_guard} (FALSE)}{Whether \code{\link[=hr_call]{hr_call()}} refuses, with an
+error of class \code{hr_secret_outbound}, a request whose messages or tools
+carry the value of a credential variable: a variable
+\code{\link[=hr_step_command]{hr_step_command()}} hides as a credential, such as \code{OPENAI_API_KEY},
+with a value of 8 characters or more. The error names the variable,
+never the value. Nothing is sent and nothing is spent. The automated
+run profiles turn it on (see \code{\link[=hr_config_options]{hr_config_options()}}). Like masking, it
+matches exact text and is not a security boundary. Untested: a
+choice.}
+\item{\code{offline_only} (FALSE)}{Whether a request that would reach a
+model is refused, with an error of class \code{hr_offline_only}: one sent
+over HTTP, through an ellmer chat, or to a backend function, and an
+embeddings request (\code{\link[=hr_embed]{hr_embed()}}'s \code{fallback} then decides). Mock,
+script and replay clients still answer. A coding-agent run with an
+offline client turns it on, so a mock whose handler calls a real
+client cannot spend money in a run that has no dollar cap.}
 \item{\code{price_max_age_days} (120)}{How old a price may be, in days, before
 a cost computed from it warns with class \code{hr_stale_price}. A price's age
 is counted from the first day of its \code{as_of} month (see \code{\link[=hr_models]{hr_models()}}),
@@ -243,6 +264,15 @@ diverge.}
 document must fill at most this share of the input room \code{\link[=hr_budget]{hr_budget()}}
 leaves on every model of the run. Untested: the other half was left
 for the error of counting tokens locally.}
+\item{\code{auto_threshold} ("fixed")}{How that choice sets its cut-off.
+\code{"fixed"} uses \code{auto_max_tokens}. \code{"effective_window"} uses, in its
+place, the smallest effective window of the run's models, the length
+at which \code{\link[=hr_probe_window]{hr_probe_window()}} found the model still reads reliably and
+which \code{\link[=hr_register_model]{hr_register_model()}} records; the \code{auto_room_share} condition
+still applies. When a model of the run has no effective window
+recorded, the choice falls back to \code{auto_max_tokens} and its trace note
+says so. \code{\link[=gr_route_calibrate]{gr_route_calibrate()}} measures where the recipes' answers
+diverge on a reading set and proposes a cut-off. Untested.}
 \item{\code{reasoning_floor} (2048)}{The smallest output cap a request to a
 reasoning model is sent with. A smaller cap is raised to it, within the
 model's limit and the room the context window leaves, so a short
@@ -277,7 +307,7 @@ The settings listed last above were constants in the code until they were
 options; each keeps the constant's value. A trace records them, and
 \code{price_max_age_days}, \code{reserve_calls}, \code{reserve_usd}, \code{on_overflow},
 \code{command_hide_env}, \code{command_env_keep}, \code{command_temp_home},
-\code{command_hide_url_credentials} and \code{mask_secrets} (in its
+\code{command_hide_url_credentials}, \code{mask_secrets} and \code{secret_guard} (in its
 options snapshot) only when one is not its default, so a trace
 made at the defaults holds none of them. A function given
 as \code{on_overflow} is recorded as \code{"<function>"}. Each tuning setting's entry
@@ -285,7 +315,7 @@ above (\code{temperature}, \code{max_retries}, \code{retry_pause_base},
 \code{request_timeout}, \code{safety_margin}, \code{min_output_tokens}, \code{workers},
 \code{price_max_age_days} and the settings listed last) says where its default
 came from, as do those of \code{allow_unpriced}, the reserves, \code{on_overflow}
-and the five credential settings;
+and the six credential settings;
 "untested" means no measurement backs the value. The other entries are
 switches, limits and names, which are choices rather than tuned values.
 }

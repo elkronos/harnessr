@@ -4,7 +4,14 @@
 \alias{gr_verify_evidence}
 \title{Check that quoted evidence is in the document}
 \usage{
-gr_verify_evidence(answer, chunks = NULL)
+gr_verify_evidence(
+  answer,
+  chunks = NULL,
+  entailment = FALSE,
+  client = NULL,
+  model = NULL,
+  trace = NULL
+)
 }
 \arguments{
 \item{answer}{A \link{gr_answer}.}
@@ -23,6 +30,26 @@ so a \emph{different} chunk set of the same size will match on id and compare
 each span against unrelated text, reporting \code{verified = FALSE} for evidence
 that is sound. An id the chunk set does not contain reports \code{NA},
 because there was nothing to compare against.}
+
+\item{entailment}{\code{TRUE} to add an advisory \code{entailment} column: for each
+span that is a quotation (not an \code{"answer"} row), a model reads whether
+it supports the answer, through the core \code{"entailment"} verifier (see
+\code{\link[=hr_verify]{hr_verify()}}): one fresh-context call per span, \code{"entailed"},
+\code{"not_entailed"}, \code{"contradicted"}, or \code{"error"} when the check could
+not be read, with a verdict the model cannot back with the span's own
+words counted as not entailed. \code{NA} for an answer of \code{NOT_IN_DOCUMENT}.
+The column advises and changes nothing else: model checks pass many
+wrong answers, so validate it on labelled pairs before relying on it.
+\code{FALSE} (the default) makes no call.}
+
+\item{client}{The client for the entailment check; needed with
+\code{entailment = TRUE}. A model from another family than the one that
+wrote the answer is the stronger check.}
+
+\item{model}{The model for the entailment check, or \code{NULL} for the
+client's default.}
+
+\item{trace}{A \code{gr_trace} to record the entailment calls in, or \code{NULL}.}
 }
 \value{
 A data frame with one row per evidence span: \code{chunk_id}, \code{kind}

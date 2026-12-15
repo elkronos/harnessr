@@ -10,7 +10,7 @@ new_claims <- function(claims, used, question, dropped, trace, lost = integer(0)
                        hidden = character(0), unmerged = FALSE, values = NULL,
                        unverified = "exclude", declared = character(0), moderators = NULL) {
   claims <- reindex_claims(claims)
-  support <- claim_support_table(claims)
+  support <- claim_support_pointers(claim_support_table(claims), values)
   n_sup <- vapply(claims$.support, length, integer(1))
   n_con <- vapply(claims$.contradict, length, integer(1))
   wide <- data.frame(
@@ -82,6 +82,20 @@ claim_support_table <- function(claims) {
   out
 }
 
+#' The support table with where each study's verified values are in its
+#' document (study_pointers()): `document_id`, `chunk_ids` and `pages`.
+#' Unchanged when `values` has no pointer columns.
+#' @noRd
+claim_support_pointers <- function(support, values) {
+  p <- study_pointers(values)
+  if (is.null(p)) return(support)
+  at <- match(support$study, p$study)
+  support$document_id <- p$document_id[at]
+  support$chunk_ids <- p$chunk_ids[at]
+  support$pages <- p$pages[at]
+  support
+}
+
 #' @export
 print.gr_claims <- function(x, ...) {
   saved <- x
@@ -127,13 +141,13 @@ print.gr_claims <- function(x, ...) {
                     if (!is.na(mt$holm_p[j])) sprintf(", Holm p = %s", format_sign_p(mt$holm_p[j]))
                     else ""))
       }
-      cat(paste0("  assess each against the ICEMAN items (Schandelmaier et al. 2020), listed in\n",
+      cat(paste0("  assess each against the ICEMAN items for effect modification, listed in\n",
                  "  ?gr_claims; harnessr scores none of them\n"))
     }
     if (any(isTRUE_vec(low))) {
       cat(paste0("  low power: a tally of 5 or fewer studies cannot reach p < 0.05 by a sign\n",
                  "  test however it falls, so read it as a count of directions, not as evidence\n",
-                 "  of an effect (Campbell et al. 2020; Boon and Thomson 2021)\n"))
+                 "  of an effect\n"))
     }
   }
   if (nrow(x$dropped)) {

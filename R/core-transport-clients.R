@@ -120,7 +120,8 @@ stop_if_no_credentials <- function(client) {
 #' to the other user's key.
 #'
 #' @param model Default chat model id.
-#' @param api `"responses"` (default) or `"chat"`.
+#' @param api `"responses"` (default), `"chat"`, or `"messages"` for
+#'   Anthropic's Messages API (see the section below).
 #' @param api_key Optional key; resolved lazily at call time if omitted.
 #' @param base_url API base, for proxies and compatible endpoints.
 #' @param embedding_model Default embedding model id.
@@ -134,6 +135,25 @@ stop_if_no_credentials <- function(client) {
 #'   that do not authenticate with a bearer token. Defaults to the `api_headers`
 #'   option. `NA` as a value suppresses a header, which is how you drop the
 #'   automatic `Authorization`.
+#' @param prompt_cache For `api = "messages"`: how long the provider keeps
+#'   the prompt cache, `"5m"` (default), `"1h"`, or `"none"` to mark nothing.
+#'   Ignored by the other APIs, whose providers cache without being asked.
+#' @section Anthropic's Messages API:
+#' `api = "messages"` sends requests to Anthropic's own API
+#' (`https://api.anthropic.com/v1/messages` unless `base_url` says
+#' otherwise), with the key in `x-api-key` (from `api_key`, the
+#' `harnessr.api_key` option or `ANTHROPIC_API_KEY`) and the API version in
+#' `anthropic-version`. Use it for Claude, rather than Anthropic's
+#' OpenAI-compatible endpoint, because only this API caches prompts: each
+#' request marks the end of its system prompt and tools and the end of its
+#' conversation, so a request that repeats an earlier one's beginning pays
+#' a tenth of the input price or less for it. In a coding agent, where every
+#' step resends the whole conversation, that is most of the cost. The
+#' tokens read from and written to the cache are reported in each step's
+#' usage and priced with `cached_input_usd` and `cache_write_usd`
+#' ([hr_register_model()]). An account whose key is not tied to a
+#' workspace also needs `headers = c("anthropic-workspace-id" = ...)`.
+#' The API version used refuses `temperature`, so none is sent.
 #' @section Endpoints behind a company gateway:
 #' `base_url` alone is enough when the gateway uses the OpenAI request shape and
 #' takes `Authorization: Bearer`. Most corporate gateways need more, and
@@ -186,12 +206,16 @@ stop_if_no_credentials <- function(client) {
 hr_client <- function(model = NULL, api = NULL, api_key = NULL, base_url = NULL,
                       embedding_model = NULL, max_retries = NULL,
                       retry_pause_base = NULL, timeout = NULL, extra_body = list(),
-                      headers = NULL) {
+                      headers = NULL, prompt_cache = c("5m", "1h", "none")) {
+  api <- match.arg(as_chr1(api %||% hr_options("api")), c("responses", "chat", "messages"))
+  prompt_cache <- match.arg(prompt_cache)
   structure(list(
     model            = as_chr1(model %||% hr_options("model")),
-    api              = match.arg(as_chr1(api %||% hr_options("api")), c("responses", "chat")),
+    api              = api,
     api_key          = api_key,          # may be NULL -> resolved at call time
-    base_url         = sub("/+$", "", as_chr1(base_url %||% hr_options("api_base"))),
+    base_url         = sub("/+$", "", as_chr1(base_url %||% (if (identical(api, "messages"))
+                         .hr_anthropic_base else hr_options("api_base")))),
+    prompt_cache     = prompt_cache,
     embedding_model  = as_chr1(embedding_model %||% hr_options("embedding_model")),
     max_retries      = as.integer(clamp(max_retries %||% hr_options("max_retries"), 0, 10)),
     retry_pause_base = clamp(retry_pause_base %||% hr_options("retry_pause_base"), 0, 60),
@@ -217,12 +241,16 @@ hr_client <- function(model = NULL, api = NULL, api_key = NULL, base_url = NULL,
 print.gr_client <- function(x, ...) {
   cat(sprintf("<gr_client> model=%s api=%s base_url=%s\n",
               as_chr1(x$model, "?"), as_chr1(x$api, "?"), as_chr1(x$base_url, "?")))
-  key <- tryCatch(hr_api_key(x$api_key), gr_bad_key = function(e) NA,
+  key <- if (identical(x$api, "messages")) {
+    tryCatch({ k <- messages_key_value(x$api_key); if (nzchar(k)) k },
+             gr_bad_key = function(e) NA, error = function(e) NULL)
+  } else tryCatch(hr_api_key(x$api_key), gr_bad_key = function(e) NA,
                   error = function(e) NULL)
   hdr <- normalise_headers(x$headers)
   cat(sprintf("  auth: %s%s\n",
               if (is.null(key)) "no key resolved"
               else if (identical(key, NA)) "key refused (it contains a control character)"
+              else if (identical(x$api, "messages")) "x-api-key (hidden)"
               else "bearer key (hidden)",
               if (length(hdr)) {
                 sprintf(", %d extra header(s), values hidden: %s",

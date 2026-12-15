@@ -25,8 +25,11 @@
 #' time (UTC), models, the version of harnessr that recorded it, the name of
 #' the file it was read from and two masking counts; a summary table; the
 #' cost by model; the refusals, budget stop and errors, when the run had any;
-#' each request in a disclosure you open with a click; the events of
-#' [hr_trace_events()]; and a conversation section when there is one (see
+#' the requests another model answered than the one asked for, when there are
+#' any; each request in a disclosure you open with a click; the events of
+#' [hr_trace_events()]; a section for each type of event recorded with
+#' [hr_trace_event()], such as tool calls and policy decisions, when there
+#' are any; and a conversation section when there is one (see
 #' "Conversation" below). The report prices costs with the prices registered
 #' in your session when you write it, as [hr_trace_cost()] does. A
 #' signal is listed only as an event, with its advisory note: the page holds
@@ -431,7 +434,7 @@ report_table <- function(df, caption, numeric_cols = character(0), flag = list()
 #' @noRd
 report_trace_body <- function(rp, conversation = NULL) {
   c(report_header(rp), report_summary(rp), report_cost(rp), report_problems(rp),
-    report_requests(rp), report_events(rp),
+    report_served(rp), report_requests(rp), report_events(rp), report_typed_events(rp),
     if (report_conversation_here(conversation, rp)) report_conversation(conversation, rp)
     else report_conversation_events(rp))
 }
@@ -645,6 +648,58 @@ report_events <- function(rp) {
   c(head,
     "<p>Local steps, errors, refusals and the budget stop, in the order they happened.</p>",
     report_table(df, paste0(rp$cap, "Events of the run"), numeric_cols = "step"))
+}
+
+#' The requests a reply came from another model for, when there are any;
+#' nothing otherwise, so a report of a trace without one is as it was.
+#' @noRd
+report_served <- function(rp) {
+  mm <- served_model_mismatches(rp$trace)
+  if (!nrow(mm)) return(NULL)
+  c(report_h(rp, "Served model differs"),
+    sprintf(paste0("<p>%d request(s) were answered by another model than the one asked for. ",
+                   "A result from this run may not say what the model asked for does.</p>"),
+            nrow(mm)),
+    report_table(mm, paste0(rp$cap, "Requests answered by another model"),
+                 numeric_cols = "step"))
+}
+
+#' A section for each type of typed event the trace holds (hr_trace_event()),
+#' in a fixed order; nothing for a trace that holds none.
+#' @noRd
+report_typed_events <- function(rp) {
+  steps <- rp$trace$steps %||% list()
+  titles <- c(tool = "Tool calls", policy = "Policy decisions", compaction = "Compaction",
+              cap = "Caps", guard = "Guards", checkpoint = "Checkpoints",
+              parameter = "Settings a model changed", profile = "Profile chosen")
+  out <- character(0)
+  for (type in names(titles)) {
+    idx <- which(vapply(steps, function(s) {
+      is.list(s) && identical(s[["kind", exact = TRUE]], "local") &&
+        identical(s[["label", exact = TRUE]], paste0("event.", type))
+    }, logical(1)))
+    if (!length(idx)) next
+    cols <- .hr_event_fields[[type]]
+    df <- data.frame(step = idx, stringsAsFactors = FALSE)
+    for (cl in cols) {
+      df[[cl]] <- vapply(idx, function(i) {
+        v <- steps[[i]]$detail[[cl]]
+        if (is.null(v)) NA_character_ else paste(format(v), collapse = ", ")
+      }, character(1))
+    }
+    if (identical(type, "tool")) {
+      df$observation <- vapply(idx, function(i) {
+        o <- steps[[i]]$detail$observation
+        if (is.null(o)) NA_character_ else sprintf("%d characters", nchar(as_chr1(o, "")))
+      }, character(1))
+    }
+    for (cl in setdiff(names(df), "step")) {
+      df[[cl]] <- mask_secrets(df[[cl]])$text
+    }
+    out <- c(out, report_h(rp, titles[[type]]),
+             report_table(df, paste0(rp$cap, titles[[type]]), numeric_cols = "step"))
+  }
+  out
 }
 
 #' 8. What the page is, and what it is not.

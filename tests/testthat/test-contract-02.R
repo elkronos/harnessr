@@ -1,4 +1,5 @@
-# test-contract-02.R: module contract 0.2. The protocol and step kinds, the
+# test-contract-02.R: module contract 0.2, as carried into 0.3 (the verifier
+# kind, test-verifier-kind.R). Entries record the current version. The protocol and step kinds, the
 # `version` and `contract` fields of a registry entry, the listings that show
 # them last, and signal calibrations that keep their own contract at 0.1.
 
@@ -25,7 +26,7 @@ test_that("hr_register() records the version given and the contract, and the old
   expect_identical(row$version, "1.2.0")
   expect_identical(row$contract, harnessr:::hr_contract_version())
   m <- hr_modules("cleaner")
-  expect_identical(m$contract[m$name == "probe_cl"], "0.2")
+  expect_identical(m$contract[m$name == "probe_cl"], harnessr:::hr_contract_version())
   expect_identical(tail(names(m), 2), c("version", "contract"))
   # Registered again through the kind's own function, the fields are gone.
   gr_register_cleaner("probe_cl", fn = function(x, o) x)
@@ -56,7 +57,7 @@ test_that("a protocol can be registered by kind and comes back as it was built",
   hr_register("protocol", "mine", fn = p, description = "revenue only", version = "1")
   row <- gr_protocols()[gr_protocols()$name == "mine", ]
   expect_identical(row$description, "revenue only")
-  expect_identical(row$contract, "0.2")
+  expect_identical(row$contract, harnessr:::hr_contract_version())
   got <- gr_protocols("mine")
   expect_s3_class(got, "gr_protocol")
   expect_null(got$version)
@@ -64,7 +65,7 @@ test_that("a protocol can be registered by kind and comes back as it was built",
   p$description <- "revenue only"
   expect_identical(got, p)
   res <- quiet(harnessr:::check_kind("protocol", "mine"))
-  expect_identical(attr(res, "contract"), "0.2")
+  expect_identical(attr(res, "contract"), harnessr:::hr_contract_version())
   expect_error(hr_register("protocol", "bad", fn = list(question = "q")),
                class = "gr_bad_protocol")
   expect_error(hr_register("protocol", "bad", fn = p, calls = "x"), class = "gr_bad_setting")
@@ -83,7 +84,7 @@ test_that("a step can be registered by kind, listed and checked", {
   expect_identical(m$input, "answer")
   expect_identical(m$output, "state")
   expect_identical(m$version, "2.0.0")
-  expect_identical(m$contract, "0.2")
+  expect_identical(m$contract, harnessr:::hr_contract_version())
   expect_identical(m$calls, list(character(0)))
   expect_identical(harnessr:::registry_get("step", "shout")$fn, shout)
 
@@ -116,9 +117,9 @@ test_that("a step can be registered by kind, listed and checked", {
   expect_error(harnessr:::registry_get("step", "odd"), "Unknown step 'odd'")
 })
 
-test_that("a conformance report records contract 0.2", {
+test_that("a conformance report records the current contract, 0.3 since the verifier kind", {
   res <- hr_check_module(identity, function() 1, kind = "function", name = "identity")
-  expect_identical(attr(res, "contract"), "0.2")
+  expect_identical(attr(res, "contract"), "0.3")
 })
 
 test_that("a calibration key keeps contract version 0.1, so a saved record stays valid", {

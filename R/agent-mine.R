@@ -1,0 +1,378 @@
+# agent-mine.R: coding tasks mined from an R package's own history.
+#
+# Toy repositories prove the plumbing; whether a setting helps shows only on
+# real work. A commit that changed a little code under R/ together with a
+# test is a task: the commit before it is the start, its message is the
+# request, and the test it added or changed is the check, kept hidden from
+# the model. Mining only reads the repository (git log, git show, git diff).
+# ag_task_set_verify() then keeps the tasks whose hidden test fails at the
+# start and passes with the commit's own change, so every task kept is one
+# the check can actually tell apart.
+
+#' Mine coding tasks from a repository's history
+#'
+#' Reads the history of an R package's git repository and turns each small
+#' commit that changed code under `R/` and a test under `tests/testthat/`
+#' into a task specification for [ag_task_set()]:
+#' \describe{
+#'   \item{start}{The commit's parent (`ref`).}
+#'   \item{request}{The commit's message, without pull-request numbers and
+#'     trailers, and a sentence saying hidden tests check the change.}
+#'   \item{check}{The test files the commit added or changed, and any other
+#'     file it changed under `tests/`, given as `hidden` files the model
+#'     never sees. The test command installs the package into a temporary
+#'     library and runs those test files only.}
+#'   \item{solution}{The commit's own change to `R/`, kept for
+#'     [ag_task_set_verify()]; the model never sees it.}
+#' }
+#'
+#' A file under `tests/` that the commit changed stays hidden only when the
+#' hidden test files can use it: helper and setup files, those tests'
+#' snapshots, and files whose name or folder their text names. Any other is
+#' left as it was at the start. A commit whose hidden files are not all
+#' UTF-8 text (a test fixture in another encoding) is skipped, since a task
+#' set is JSON and cannot keep it.
+#'
+#' A commit is taken when it has one parent, changes 1 to `max_r_files`
+#' files under `R/` with at most `max_r_lines` lines added and removed
+#' there, and 1 to `max_test_files` test files, and does not change
+#' `DESCRIPTION` or `NAMESPACE`, which would ask the model to change
+#' protected files. Its other files (documentation, data) stay as they were
+#' at the start; [ag_task_set_verify()] drops a task whose check needs them.
+#' Newer commits come first. The repository is only read.
+#'
+#' A commit message was written for people who already knew the change, so
+#' the hidden tests may call a function or pass an argument the commit added
+#' and the message never names; no model can know such a name. Each task is
+#' checked for those with the interface check of [ag_task_set_review()]
+#' (code is parsed, never run, and no model is called), and `interface` says
+#' what to do with one: `"tag"` (the default) tags it `"unstated_names"`,
+#' so [hr_findings()] reports it apart, `"state"` writes the names into its
+#' prompt, and `"none"` leaves it.
+#'
+#' @param repo A folder inside the git repository of an R package.
+#' @param name The task set's name.
+#' @param max_tasks The most tasks to return.
+#' @param max_r_files,max_r_lines,max_test_files The size limits above.
+#' @param prefix The start of each task's id; the rest is the commit's
+#'   short hash.
+#' @param interface What to do with a task whose hidden tests use a name its
+#'   prompt never states: `"tag"`, `"state"` or `"none"`, as above.
+#' @return An [ag_task_set()] of specifications with `repo = TRUE`, each
+#'   with `source` holding the commit and its subject. Run its tasks with
+#'   `ag_task_set_tasks(set, repo)`.
+#' @seealso [ag_task_set_verify()], [ag_task_set()]
+#' @family agent
+#' @export
+#' @examples
+#' \dontrun{
+#' set <- ag_mine_tasks(".", "mine")
+#' kept <- ag_task_set_verify(set, ".", sandbox = "container")
+#' }
+ag_mine_tasks <- function(repo, name, max_tasks = 60L, max_r_files = 4L, max_r_lines = 300L,
+                          max_test_files = 3L, prefix = "c",
+                          interface = c("tag", "state", "none")) {
+  interface <- match.arg(interface)
+  if (!ag_is_string(repo) || !dir.exists(repo)) {
+    ag_abort("`repo` must be a folder inside a git repository.", "gr_bad_setting")
+  }
+  top <- ag_git(c("-C", repo, "rev-parse", "--show-toplevel"))
+  top <- trimws(top[1])
+  sep_f <- "\x1f"
+  sep_r <- "\x1e"
+  raw <- ag_git(c("-C", top, "log", "--no-merges", "--format=%H%x1f%P%x1f%s%x1f%b%x1e"))
+  recs <- strsplit(paste(raw, collapse = "\n"), sep_r, fixed = TRUE)[[1]]
+  recs <- trimws(recs, "left")
+  recs <- recs[nzchar(trimws(recs))]
+  specs <- list()
+  for (r in recs) {
+    if (length(specs) >= max_tasks) break
+    f <- strsplit(r, sep_f, fixed = TRUE)[[1]]
+    if (length(f) < 3L) next
+    sha <- f[1]
+    parents <- strsplit(trimws(f[2]), " ", fixed = TRUE)[[1]]
+    if (length(parents) != 1L || !nzchar(parents)) next
+    spec <- ag_mine_one(top, sha, parents, f[3], if (length(f) >= 4L) f[4] else "",
+                        max_r_files, max_r_lines, max_test_files, prefix)
+    if (is.null(spec)) next
+    # A commit whose files are not all UTF-8 text cannot go in a task set.
+    strs <- unlist(spec, use.names = FALSE)
+    strs <- strs[is.character(strs) & !is.na(strs)]
+    if (!all(validUTF8(strs))) next
+    specs[[length(specs) + 1L]] <- spec
+  }
+  if (!length(specs)) {
+    ag_abort("No commit in the history fits the limits: nothing to mine.", "ag_no_tasks")
+  }
+  set <- ag_task_set(specs, name)
+  if (identical(interface, "none")) return(set)
+  ag_task_set_review(set, top, apply = interface)$set
+}
+
+#' Check mined tasks against their own solutions
+#'
+#' For each task of a set from [ag_mine_tasks()], runs its hidden tests
+#' twice in a fresh sandbox at the task's start: as it is, where they must
+#' fail, and with the commit's own change applied, where they must pass.
+#' When they already pass as it is, the second run is skipped (`after` is
+#' `"not run"`), since the task is dropped either way. A
+#' task that passes before (the test checks nothing the change made) or
+#' fails after (the test needs more than the change, such as a package the
+#' sandbox lacks) cannot tell a good patch from a bad one, and is dropped.
+#' No model is called.
+#'
+#' @param set An [ag_task_set()] from [ag_mine_tasks()].
+#' @param repo The repository it was mined from.
+#' @param sandbox The sandbox kind: `"container"` (the default) runs the
+#'   tests where the agent runs would.
+#' @param timeout Seconds each test run may take.
+#' @param name The name of the set of kept tasks.
+#' @param progress Whether to print one line per task.
+#' @param workers Candidates checked at a time, 1 to 4. Above 1 they go to
+#'   that many forked R processes (on Unix; elsewhere one at a time), each
+#'   with its own sandbox. The kept tasks and the rows keep the set's order.
+#' @return An [ag_task_set()] of the tasks kept, with the attribute
+#'   `verification`: a data frame with one row per task, `id`, `before` and
+#'   `after` (the verdicts), `kept`, `seconds` and `reason`. `reason` is
+#'   `NA` for a kept task and otherwise says why the task was dropped: the
+#'   tests passed before the change, the change did not apply, the tests
+#'   still failed with it, or they could not run. A run that could not
+#'   run names the cause it found in the output, such as a timeout, a
+#'   package that did not install, a missing package, or an installed
+#'   package older than another package requires (common when the
+#'   repository is itself a dependency of testthat).
+#' @seealso [ag_mine_tasks()]
+#' @family agent
+#' @export
+#' @examples
+#' \dontrun{
+#' set <- ag_mine_tasks(".", "mine")
+#' kept <- ag_task_set_verify(set, ".", sandbox = "container")
+#' ag_task_set_write(kept, "dev/agent-tasks")
+#' }
+ag_task_set_verify <- function(set, repo, sandbox = "container", timeout = 900,
+                               name = set$name, progress = interactive(), workers = 1L) {
+  if (!inherits(set, "ag_task_set")) ag_abort("`set` must come from ag_task_set().",
+                                               "gr_bad_setting")
+  if (!is.numeric(workers) || length(workers) != 1L || is.na(workers) || workers < 1 ||
+      workers > 4 || workers != round(workers)) {
+    ag_abort("`workers` must be one whole number from 1 to 4: each check may start its own container.",
+             "gr_bad_setting")
+  }
+  workers <- if (.Platform$OS.type == "unix") as.integer(workers) else 1L
+  one <- function(s) {
+    t0 <- Sys.time()
+    v <- tryCatch(ag_verify_one(s, repo, sandbox, timeout),
+                  error = function(e) list(before = "error", after = paste("error:",
+                                                                         conditionMessage(e)),
+                                           reason = paste("Verification stopped:",
+                                                          conditionMessage(e))))
+    v$seconds <- round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1)
+    v
+  }
+  specs <- set$specs
+  rows <- vector("list", length(specs))
+  keep <- logical(length(specs))
+  for (start in seq.int(1L, length(specs), by = workers)) {
+    idx <- seq.int(start, min(start + workers - 1L, length(specs)))
+    vs <- if (length(idx) > 1L) {
+      parallel::mclapply(specs[idx], one, mc.cores = length(idx), mc.preschedule = FALSE)
+    } else {
+      lapply(specs[idx], one)
+    }
+    for (k in seq_along(idx)) {
+      s <- specs[[idx[k]]]
+      v <- vs[[k]]
+      if (!is.list(v)) {
+        # A forked worker that died returns an error object, not a verdict.
+        v <- list(before = "error", after = "error", seconds = NA_real_,
+                  reason = paste("The worker failed:", paste(format(v), collapse = " ")))
+      }
+      ok <- v$before %in% c("failed", "error") && identical(v$after, "passed")
+      keep[idx[k]] <- ok
+      rows[[idx[k]]] <- data.frame(
+        id = s$id, before = v$before, after = v$after, kept = ok, seconds = v$seconds,
+        reason = if (ok) NA_character_ else v$reason %ag||% NA_character_,
+        stringsAsFactors = FALSE)
+      if (isTRUE(progress)) {
+        cat(sprintf("%-16s before %-7s after %-7s %s\n", s$id, v$before,
+                    substr(v$after, 1, 40),
+                    if (ok) "kept" else paste("dropped:", substr(v$reason %ag||% "", 1, 100))))
+      }
+    }
+  }
+  kept <- specs[keep]
+  ver <- do.call(rbind, rows)
+  if (!length(kept)) {
+    ag_abort("No task passed verification.", "ag_no_tasks")
+  }
+  out <- ag_task_set(kept, name)
+  attr(out, "verification") <- ver
+  out
+}
+
+#' One commit as a task specification, or NULL when it does not fit.
+#' @noRd
+ag_mine_one <- function(top, sha, parents, subject, body, max_r_files, max_r_lines,
+                        max_test_files, prefix) {
+  ns <- ag_git(c("-C", top, "show", "--numstat", "--format=", "--no-renames", sha))
+  ns <- ns[nzchar(ns)]
+  if (!length(ns)) return(NULL)
+  parts <- strsplit(ns, "\t", fixed = TRUE)
+  path <- vapply(parts, function(p) p[3], character(1))
+  added <- suppressWarnings(as.integer(vapply(parts, function(p) p[1], character(1))))
+  removed <- suppressWarnings(as.integer(vapply(parts, function(p) p[2], character(1))))
+  is_r <- grepl("^R/.*[.][Rr]$", path)
+  is_test <- grepl("^tests/testthat/test-[^/]*[.][Rr]$", path)
+  is_tests <- startsWith(path, "tests/")
+  # A change to DESCRIPTION or NAMESPACE would ask the model to change a
+  # protected file; other files (docs, site, data) are left as they were at
+  # the start, and verification drops a task whose check needs them.
+  if (any(path %in% c("DESCRIPTION", "NAMESPACE"))) return(NULL)
+  if (sum(is_r) < 1L || sum(is_r) > max_r_files) return(NULL)
+  if (anyNA(added[is_r]) || sum(added[is_r] + removed[is_r]) > max_r_lines) return(NULL)
+  # Test files that exist at the commit (added or changed, not deleted).
+  exists_at <- function(p) {
+    !inherits(tryCatch(ag_git(c("-C", top, "cat-file", "-e", paste0(sha, ":", p))),
+                       error = function(e) e), "error")
+  }
+  tests <- path[is_test]
+  tests <- tests[vapply(tests, exists_at, logical(1))]
+  if (length(tests) < 1L || length(tests) > max_test_files) return(NULL)
+  hidden_paths <- path[is_tests]
+  hidden_paths <- hidden_paths[vapply(hidden_paths, exists_at, logical(1))]
+  hidden <- lapply(hidden_paths, function(p) {
+    paste(ag_git(c("-C", top, "show", paste0(sha, ":", p))), collapse = "\n")
+  })
+  names(hidden) <- hidden_paths
+  # Only what the hidden test files can use stays hidden; a file they never
+  # name (a generated record, say) is left as it was at the start, so the
+  # model's workspace keeps it.
+  hidden <- hidden[ag_mine_hidden_used(names(hidden), hidden[tests])]
+  solution <- paste(ag_git(c("-C", top, "diff", "--no-renames", parents, sha, "--", "R/")),
+                    collapse = "\n")
+  short <- substr(sha, 1L, 10L)
+  list(id = paste0(prefix, short), prompt = ag_mine_prompt(subject, body),
+       test = ag_mine_test_command(tests), ref = parents, hidden = hidden, repo = TRUE,
+       cluster = paste0(prefix, short),
+       source = list(commit = sha, subject = subject, solution = paste0(solution, "\n")))
+}
+
+#' Which of a task's hidden paths its hidden test files can use: the test
+#' files themselves, helper and setup files, the snapshots of those tests,
+#' and any other file whose name, or the name of a folder it is in, appears
+#' in their text. TRUE for each used path.
+#' @noRd
+ag_mine_hidden_used <- function(paths, test_text) {
+  tests <- paths[grepl("^tests/testthat/test-[^/]*[.][Rr]$", paths)]
+  stems <- sub("^test-", "", sub("[.][Rr]$", "", basename(tests)))
+  text <- paste(unlist(test_text), collapse = "\n")
+  named <- function(x) nchar(x) > 2L && grepl(x, text, fixed = TRUE)
+  vapply(paths, function(p) {
+    if (p %in% tests || grepl("^tests/testthat/(helper|setup)[^/]*$", p)) return(TRUE)
+    snap <- sub("^tests/testthat/_snaps/", "", p)
+    if (!identical(snap, p) &&
+        sub("[.]md$", "", sub("/.*$", "", snap)) %in% stems) return(TRUE)
+    parts <- strsplit(sub("^tests/testthat/", "", p), "/", fixed = TRUE)[[1]]
+    any(vapply(c(parts, tools::file_path_sans_ext(basename(p))), named, logical(1)))
+  }, logical(1), USE.NAMES = FALSE)
+}
+
+#' The request of a mined task: the commit message without pull-request
+#' numbers and trailers.
+#' @noRd
+ag_mine_prompt <- function(subject, body) {
+  subject <- trimws(gsub("\\s*\\(#[0-9]+\\)\\s*$", "", subject))
+  lines <- strsplit(body %ag||% "", "\n", fixed = TRUE)[[1]]
+  lines <- lines[!grepl("^\\s*(Co-Authored-By|Signed-off-by|Reviewed-by|Change-Id):",
+                        lines, ignore.case = TRUE)]
+  body <- trimws(paste(lines, collapse = "\n"))
+  paste0(subject, if (nzchar(body)) paste0("\n\n", body), "\n\n",
+         "Make this change in the code under R/. Tests you cannot see check it when you ",
+         "finish.")
+}
+
+#' The test command of a mined task: install the package into a temporary
+#' library, then run the given test files against it. An install that fails
+#' counts as a failed test run.
+#' @noRd
+ag_mine_test_command <- function(tests) {
+  stems <- sub("^test-", "", sub("[.][Rr]$", "", basename(tests)))
+  filter <- paste0("^(", paste(gsub("([.])", "[.]", stems), collapse = "|"), ")$")
+  script <- paste0(
+    "L=\"${TMPDIR:-/tmp}/ag-lib-$$\"; mkdir -p \"$L\"; ",
+    "PKG=$(sed -n 's/^Package:[[:space:]]*//p' DESCRIPTION); export PKG; ",
+    "if ! R CMD INSTALL --no-test-load --no-docs --no-html --no-help --no-byte-compile ",
+    "--library=\"$L\" . > \"$L.log\" 2>&1; then tail -n 30 \"$L.log\"; ",
+    "echo '[ FAIL 1 | WARN 0 | SKIP 0 | PASS 0 ]'; exit 1; fi; ",
+    "R_LIBS=\"$L\" Rscript -e \"testthat::test_dir('tests/testthat', filter = '", filter,
+    "', package = Sys.getenv('PKG'), load_package = 'installed', reporter = 'check')\"")
+  c("sh", "-c", script)
+}
+
+#' Run a mined task's hidden tests before and after its own solution.
+#' @noRd
+ag_verify_one <- function(s, repo, sandbox, timeout) {
+  sb <- ag_sandbox(repo, ref = s$ref, kind = sandbox)
+  on.exit(sb$dispose(), add = TRUE)
+  run <- function() {
+    res <- ag_exec_tidy(sb, ag_with_hidden(sb, s$hidden,
+                                           sb$exec(s$test, timeout = timeout, parse = "testthat")))
+    list(status = hr_tests_verdict(res)$status, cause = ag_verify_cause(res))
+  }
+  before <- run()
+  if (identical(before$status, "passed")) {
+    # The after run cannot make the task usable, so it is not spent.
+    return(list(before = "passed", after = "not run",
+                reason = paste("The hidden tests pass without the change, so they cannot tell",
+                               "a good patch from a bad one.")))
+  }
+  sol <- s$source$solution %ag||% ""
+  if (!nzchar(trimws(sol))) {
+    return(list(before = before$status, after = "no solution",
+                reason = "The task carries no solution to check against."))
+  }
+  f <- tempfile("ag-sol-", fileext = ".diff")
+  on.exit(unlink(f), add = TRUE)
+  writeBin(charToRaw(enc2utf8(sol)), f)
+  applied <- tryCatch({
+    sb$track(ag_git(c("-C", sb$root, "apply", f)))
+    TRUE
+  }, error = function(e) FALSE)
+  if (!applied) {
+    return(list(before = before$status, after = "solution does not apply",
+                reason = "The commit's own change does not apply at the task's start."))
+  }
+  after <- run()
+  reason <- switch(after$status,
+    passed = NA_character_,
+    failed = paste0("The hidden tests still fail with the commit's own change",
+                    if (!is.na(after$cause)) paste0(": ", after$cause) else "", "."),
+    paste0("The hidden tests could not run with the commit's own change",
+           if (!is.na(after$cause)) paste0(": ", after$cause) else "", "."))
+  list(before = before$status, after = after$status, reason = reason)
+}
+
+#' Why a test run could not give a verdict, read from its output: a
+#' timeout, a package that did not install, a missing package, or a
+#' version conflict. NA when nothing known is found.
+#' @noRd
+ag_verify_cause <- function(res) {
+  if (identical(res$status, "timeout")) return("the run timed out")
+  out <- paste(c(res$stdout, res$stderr), collapse = "\n")
+  # The quotes around names depend on the locale, so any non-word bytes match.
+  m <- regmatches(out, regexec(paste0("namespace \\W*([A-Za-z][A-Za-z0-9.]*)\\W* ([0-9][0-9.-]*) ",
+                                      "is being loaded, but ([<>=]+ ?[0-9][0-9.-]*) is required"),
+                               out, perl = TRUE))[[1]]
+  if (length(m) == 4L) {
+    return(sprintf("the installed %s %s is older than another package requires (%s)",
+                   m[2], m[3], m[4]))
+  }
+  m <- regmatches(out, regexec("there is no package called \\W*([A-Za-z][A-Za-z0-9.]*)", out,
+                               perl = TRUE))[[1]]
+  if (length(m) == 2L) return(sprintf("the package %s is not installed", m[2]))
+  lines <- strsplit(out, "\n", fixed = TRUE)[[1]]
+  inst <- grep("^ERROR: ", lines, value = TRUE)
+  if (length(inst)) return(paste("the package did not install:", trimws(sub("^ERROR: ", "", inst[1]))))
+  NA_character_
+}

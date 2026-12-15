@@ -1,0 +1,26 @@
+#!/usr/bin/env Rscript
+# harnessr-agent: run a coding-agent task from a run file.
+#
+#   Rscript harnessr-agent run.json
+#
+# Exit status: 0 when the run passed or was submitted, 1 when it ended any
+# other way, 2 when the run file could not be read or the run could not
+# start. See ?harnessr::ag_run_file for the run file's fields.
+
+args <- commandArgs(trailingOnly = TRUE)
+usage <- "Usage: Rscript harnessr-agent <run file>\nSee ?harnessr::ag_run_file for its fields."
+if (length(args) == 1L && args %in% c("-h", "--help")) {
+  cat(usage, "\n", sep = "")
+  quit(status = 0L)
+}
+if (length(args) != 1L) {
+  message(usage)
+  quit(status = 2L)
+}
+res <- tryCatch(harnessr::ag_run_file(args[[1]]), error = function(e) {
+  message("harnessr-agent: ", conditionMessage(e))
+  quit(status = 2L)
+})
+cat(sprintf("harnessr-agent: %s (%s), run folder %s\n", res$status,
+            if (is.null(res$stop_reason)) "" else res$stop_reason, res$run_dir))
+quit(status = if (res$status %in% c("passed", "submitted")) 0L else 1L)

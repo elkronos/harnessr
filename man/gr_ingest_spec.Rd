@@ -17,7 +17,8 @@ gr_ingest_spec(
   layout = c("auto", "raw"),
   layout_opts = list(),
   ocr_trigger = c("raw_text", "after_running_lines"),
-  ocr_confidence = FALSE
+  ocr_confidence = FALSE,
+  hidden_text = c("off", "flag", "drop")
 )
 }
 \arguments{
@@ -96,6 +97,23 @@ an \code{ocr_confidence} column: Tesseract's mean word confidence for the
 page, from 0 to 100, from a second Tesseract pass over the page. \code{FALSE}
 (the default) skips that pass, so OCR runs once per page, and
 the blocks have no such column. Untested.}
+
+\item{hidden_text}{Text a reader of the document would not see but a
+model would. \code{"off"} (the default) does not look. \code{"flag"} looks and
+keeps it: characters that print nothing or reorder what prints (bidi
+controls, zero-width characters other than the joiners scripts and
+emoji need, and Unicode tag characters, reported with the text they
+spell), HTML elements marked hidden (the \code{hidden} and \code{aria-hidden}
+attributes, and inline \code{display:none}, \code{visibility:hidden} or a zero
+font size), Word runs marked hidden, and PDF words under 2 points tall
+or wholly outside the page. Each finding goes to the document's
+\code{stats$hidden_text} (\code{kind}, \code{page}, \code{chars}, \code{text}, \code{removed}), the
+trace's ingest step and a warning of class \code{gr_hidden_text}. \code{"drop"}
+also takes it out of the text; a PDF finding is removed only where its
+words are found together in the page's text, and \code{removed} says so.
+Hiding that needs rendering to see (white text on white, text behind an
+image, hiding by a style sheet or script) is not found. This reports
+and makes no safety claim. Stored in the spec only when it is not \code{"off"}.}
 }
 \value{
 A list of class \code{gr_ingest_spec}.
@@ -109,6 +127,7 @@ Each setting's default, its tier and the evidence behind the value, as in
 \code{\link[=gr_read_spec]{gr_read_spec()}}.
 \itemize{
 \item \code{ocr} (default \code{"auto"}, basic): untested. OCR only where a page has no text layer; not compared.
+\item \code{hidden_text} (default \code{"off"}, advanced): untested. Off until measured.
 \item \code{layout} (default \code{"auto"}, advanced): untested. The layout pass is on; checked on the PDFs in the tests, with no measured comparison against "raw".
 \item \code{clean} (default \code{"standard"}, basic): untested. The preset meant for born-digital text; not compared.
 \item \code{ocr_lang} (default \code{"eng"}, advanced): untested. English, the language of the package's own examples.

@@ -35,7 +35,7 @@ prop_row <- function(name, hits, total, conf = 0.95) {
 #' * **Clopper-Pearson** for any "at least" or "at most" guarantee, such as
 #'   "recall is at least 0.95" or "the error rate is at most 2%". It never
 #'   covers less than `conf`, where Wilson can dip below it when x or n - x is
-#'   0 to 3 (Brown, Cai and DasGupta 2001).
+#'   0 to 3.
 #' * **Jeffreys**, the equal-tailed interval of the Beta(x + 1/2, n - x + 1/2)
 #'   posterior, as a middle ground for comparison with other Bayesian
 #'   summaries.
@@ -60,16 +60,6 @@ prop_row <- function(name, hits, total, conf = 0.95) {
 #' @param conf Confidence level, strictly between 0 and 1.
 #' @return A data frame with one row per element: `x`, `n`, `est` (x / n),
 #'   `lower`, `upper`, `method`, `side` and `conf`.
-#' @references
-#' Brown, L. D., Cai, T. T. and DasGupta, A. (2001). Interval estimation for a
-#' binomial proportion. *Statistical Science* 16(2), 101-133.
-#'
-#' Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or fiducial
-#' limits illustrated in the case of the binomial. *Biometrika* 26(4), 404-413.
-#'
-#' Wilson, E. B. (1927). Probable inference, the law of succession, and
-#' statistical inference. *Journal of the American Statistical Association*
-#' 22(158), 209-212.
 #' @family statistics
 #' @export
 #' @examples

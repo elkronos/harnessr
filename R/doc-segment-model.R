@@ -1,13 +1,37 @@
 # doc-segment-model.R: the contextual and proposition segmenters, and the trace
 # marks for a segmenter's model calls.
 
+#' The segment spec a pipeline hands gr_segment() for a recipe: the reasoning
+#' effort its requests carry (segment_effort()), and the read spec's `model`
+#' and `temperature` when it names them, so a model named in a recipe answers
+#' the segmenter's requests too, whatever the client's. Like the effort, they
+#' go only to a segmenter that sends requests: a built-in one that sends none
+#' (its effort label is "") gets neither, so recipes that differ only in the
+#' model still share its chunks. A segmenter of the user's gets both. Nothing
+#' changes when the read spec names neither.
+#' @noRd
+segment_for_read <- function(segment, read) {
+  segment <- segment_effort(segment, read)
+  if (is.null(segment) || !is.list(read)) return(segment)
+  model <- read[["model", exact = TRUE]]
+  temperature <- read[["temperature", exact = TRUE]]
+  if (is.null(model) && is.null(temperature)) return(segment)
+  label_of <- registry_get("segmenter")[[as_chr1(segment$method, "")]]$effort_label
+  label <- if (is.function(label_of)) as_chr1(label_of(segment), NA_character_) else NA_character_
+  if (!is.na(label) && !nzchar(label)) return(segment)
+  if (!is.null(model)) segment$model <- model
+  if (!is.null(temperature)) segment$temperature <- temperature
+  segment
+}
+
 #' The most one segmentation request can cost: `input_tokens` of prompt and a
 #' reply at `max_output`, or the model's own ceiling if lower (for a reasoning
-#' model, the larger cap the request is sent with), at the client model's price.
+#' model, the larger cap the request is sent with), at the price of `model`,
+#' or of the client's model when `model` is NULL.
 #' NA when the model has no price, which the trace cannot count either.
 #' @noRd
-seg_call_usd <- function(client, input_tokens, max_output) {
-  model <- as_chr1(client$model, "unknown")
+seg_call_usd <- function(client, input_tokens, max_output, model = NULL) {
+  model <- as_chr1(model %||% client$model, "unknown")
   # The segmenter's own call warns about an unknown model; once is enough.
   quiet <- function(expr) tryCatch(suppressWarnings(expr, classes = "gr_unknown_model"),
                                    error = function(e) NULL)
@@ -155,7 +179,7 @@ seg_contextual <- function(doc, spec, client, trace) {
     # parallel batch to, since the workers cannot see what the run spends.
     worst <- seg_call_usd(client, sum(hr_count_tokens(c(sys_prompt,
                                                         ask("", paths[which.max(nchar(paths))])))) +
-                            max(d$tokens), reply_cap)
+                            max(d$tokens), reply_cap, model = spec[["model", exact = TRUE]])
     # The declared cost: one request per chunk, never more.
     extra$cost <- segmenter_cost("contextual", spec, nrow(d))
     trace_note(trace, "segment.cost", c(list(method = "contextual"), extra$cost))
@@ -164,8 +188,9 @@ seg_contextual <- function(doc, spec, client, trace) {
       r <- hr_call(client, list(
         list(role = "system", content = sys_prompt),
         list(role = "user", content = ask(d$text[i], paths[i]))
-      ), max_output = reply_cap, trace = trace, label = "segment.context",
-         effort = spec$effort)
+      ), model = spec[["model", exact = TRUE]], max_output = reply_cap,
+         temperature = spec[["temperature", exact = TRUE]], trace = trace,
+         label = "segment.context", effort = spec$effort)
       if (is_refused(r)) return(list(text = "", why = "limit"))
       if (!isTRUE(r$ok)) return(list(text = "", why = "failed"))
       txt <- trimws(as_chr1(r$text, ""))
@@ -287,7 +312,7 @@ seg_proposition <- function(doc, spec, client, trace) {
   # parallel batch to, since the workers cannot see what the run spends.
   worst <- seg_call_usd(client, hr_count_tokens(sys_prompt) +
                           max(c(0L, hr_count_tokens(vapply(seq_along(batches$text), ask, "")))),
-                        prop_cap)
+                        prop_cap, model = spec[["model", exact = TRUE]])
   mark <- seg_trace_mark(trace)
   res <- gr_lapply(seq_along(batches$text), function(i, trace) {
     # A request a limit refused keeps its batch as written, as a failed one does.
@@ -295,7 +320,9 @@ seg_proposition <- function(doc, spec, client, trace) {
       list(role = "system", content = sys_prompt),
       list(role = "user", content = ask(i))
     ), schema = schema, schema_name = "propositions", trace = trace,
-       label = "segment.proposition", max_output = prop_cap, effort = spec$effort)
+       label = "segment.proposition", model = spec[["model", exact = TRUE]],
+       temperature = spec[["temperature", exact = TRUE]], max_output = prop_cap,
+       effort = spec$effort)
     if (!out$ok) return(keep(i))
     # as.character() on whatever simplifyVector made of it flattened a matrix
     # column-major (transposing the propositions) and deparsed a data frame

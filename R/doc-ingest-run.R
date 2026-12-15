@@ -85,6 +85,22 @@
 #'   Names left out keep these defaults, which were set when the PDF reader
 #'   was written and are untested. An unknown name is an error. Stored in the
 #'   spec only when it is not empty.
+#' @param hidden_text Text a reader of the document would not see but a
+#'   model would. `"off"` (the default) does not look. `"flag"` looks and
+#'   keeps it: characters that print nothing or reorder what prints (bidi
+#'   controls, zero-width characters other than the joiners scripts and
+#'   emoji need, and Unicode tag characters, reported with the text they
+#'   spell), HTML elements marked hidden (the `hidden` and `aria-hidden`
+#'   attributes, and inline `display:none`, `visibility:hidden` or a zero
+#'   font size), Word runs marked hidden, and PDF words under 2 points tall
+#'   or wholly outside the page. Each finding goes to the document's
+#'   `stats$hidden_text` (`kind`, `page`, `chars`, `text`, `removed`), the
+#'   trace's ingest step and a warning of class `gr_hidden_text`. `"drop"`
+#'   also takes it out of the text; a PDF finding is removed only where its
+#'   words are found together in the page's text, and `removed` says so.
+#'   Hiding that needs rendering to see (white text on white, text behind an
+#'   image, hiding by a style sheet or script) is not found. This reports
+#'   and makes no safety claim. Stored in the spec only when it is not `"off"`.
 #' @return A list of class `gr_ingest_spec`.
 #'
 #' @section Where the defaults come from:
@@ -113,7 +129,7 @@ gr_ingest_spec <- function(clean = "standard", ocr = c("auto", "always", "never"
                            cleaner_opts = list(), layout = c("auto", "raw"),
                            layout_opts = list(),
                            ocr_trigger = c("raw_text", "after_running_lines"),
-                           ocr_confidence = FALSE) {
+                           ocr_confidence = FALSE, hidden_text = c("off", "flag", "drop")) {
   p <- hr_validate(.gr_ingest_schema, mget(names(.gr_ingest_schema), environment()))
   spec <- structure(list(clean = p$clean, ocr = p$ocr, ocr_lang = p$ocr_lang,
                          ocr_dpi = p$ocr_dpi, ocr_min_chars = p$ocr_min_chars,
@@ -127,6 +143,8 @@ gr_ingest_spec <- function(clean = "standard", ocr = c("auto", "always", "never"
   # Only when set, for the same reason.
   if (!identical(p$ocr_trigger, "raw_text")) spec$ocr_trigger <- p$ocr_trigger
   if (isTRUE(p$ocr_confidence)) spec$ocr_confidence <- TRUE
+  # Only when set, for the same reason.
+  if (!identical(p$hidden_text, "off")) spec$hidden_text <- p$hidden_text
   spec
 }
 
@@ -193,6 +211,10 @@ check_layout_opts <- function(x, p, params) {
   hr_param("ocr", "enum", choices = c("auto", "always", "never"), cost_class = "local",
            help = "When to OCR a page: with no text layer, always, or never.",
            evidence = ev_untested("OCR only where a page has no text layer; not compared.")),
+  hr_param("hidden_text", "enum", choices = c("off", "flag", "drop"), tier = "advanced",
+           cost_class = "local",
+           help = "Look for text a reader would not see: off, flag it, or drop it.",
+           evidence = ev_untested("Off until measured.")),
   hr_param("layout", "enum", choices = c("auto", "raw"),
            help = "How a PDF page's text is put in reading order.", tier = "advanced",
            evidence = ev_untested(paste0("The layout pass is on; checked on the PDFs in the ",
@@ -453,6 +475,7 @@ gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
       blocks$ocr_confidence <- ifelse(blocks$kind == "ocr", ocr_conf[at], NA_real_)
     }
     blocks$text <- to_utf8(blocks$text)
+    hidden <- attr(raw, "gr_hidden", exact = TRUE)
     source_type <- as_chr1(ex$name, NA_character_)
     if (!is.logical(indented) || length(indented) != nrow(blocks)) indented <- NULL
   } else {
@@ -465,6 +488,18 @@ gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
     label <- src
     source_type <- NULL
     indented <- NULL
+    hidden <- NULL
+  }
+  hidden_mode <- as_chr1(spec[["hidden_text", exact = TRUE]], "off")
+  if (!identical(hidden_mode, "off")) {
+    # Before cleaning: the control_chars cleaner strips some of these
+    # characters, and what it strips was hidden all the same.
+    hc <- hidden_chars_scan(blocks$text, blocks$page, hidden_mode)
+    blocks$text <- hc$text
+    hidden <- rbind(if (is.data.frame(hidden)) hidden else hidden_empty(), hc$found)
+    withCallingHandlers(hidden_warn(hidden, hidden_mode, label), gr_warning = rec$record)
+  } else {
+    hidden <- NULL
   }
   unread <- sort(unique(as.integer(unread[!is.na(unread)])))
 
@@ -524,10 +559,17 @@ gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
     warnings = rec$get()
   ), class = "gr_document")
 
+  # Only when looked for, so a document read with the default spec is as it
+  # was before the setting existed.
+  if (!is.null(hidden)) doc$stats$hidden_text <- hidden
   if (cache) doc_cache_put(key, doc)
-  trace_note(trace, "ingest", ingest_note(list(cached = FALSE, source = label,
-                                               blocks = nrow(blocks), tokens = doc$stats$tokens,
-                                               clean_steps = steps), spec))
+  detail <- list(cached = FALSE, source = label, blocks = nrow(blocks),
+                 tokens = doc$stats$tokens, clean_steps = steps)
+  if (!is.null(hidden)) {
+    detail$hidden_text <- nrow(hidden)
+    detail$hidden_removed <- sum(hidden$removed)
+  }
+  trace_note(trace, "ingest", ingest_note(detail, spec))
   gr_msg(sprintf("Ingested %d block(s), ~%d tokens (%d chars removed by cleaning).",
                  doc$stats$blocks, doc$stats$tokens, doc$stats$chars_removed))
   doc
@@ -595,6 +637,11 @@ print.gr_document <- function(x, ...) {
               x$stats$blocks, x$stats$tokens, x$stats$chars, x$stats$chars_removed))
   if (!is.na(x$stats$pages)) cat(sprintf("  %d page(s)\n", x$stats$pages))
   cat(sprintf("  cleaners: %s\n", paste(x$stats$clean_steps, collapse = ", ") %|z|% "none"))
+  hid <- x$stats$hidden_text
+  if (is.data.frame(hid)) {
+    cat(sprintf("  hidden text: %d finding(s), %d removed%s\n", nrow(hid), sum(hid$removed),
+                if (nrow(hid)) paste0(" (", paste(unique(hid$kind), collapse = ", "), ")") else ""))
+  }
   unread <- x$stats$unread_pages %||% integer(0)
   if (length(unread)) {
     cat(sprintf("  pages that never became text: %s\n",

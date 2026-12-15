@@ -21,7 +21,7 @@
 #' the predictions, and its variance shrinks as they improve.
 #'
 #' The interval is a percentile bootstrap with the finite population
-#' correction: the rescaling bootstrap of Rao and Wu (1988) with n_h - 1 draws
+#' correction: the Rao-Wu rescaling bootstrap with n_h - 1 draws
 #' per stratum. In each of `B` resamples (under `seed`, with the caller's
 #' random state put back) each stratum h draws n_h - 1 of its n_h sampled
 #' units with replacement, and unit i gets the weight multiplier
@@ -53,20 +53,6 @@
 #'   `"hajek"`, `"ratio"` or `"difference"`), `estimate`, `se`, `lower`,
 #'   `upper`, `n` (sampled units), `N_hat` (sum(1 / pi), the estimated
 #'   population size), `conf`, `B` and `note`.
-#' @references
-#' Horvitz, D. G. and Thompson, D. J. (1952). A generalization of sampling
-#' without replacement from a finite universe. *Journal of the American
-#' Statistical Association* 47(260), 663-685.
-#'
-#' Hajek, J. (1971). Comment on a paper by D. Basu. In Godambe, V. P. and
-#' Sprott, D. A. (eds), *Foundations of Statistical Inference*, 236.
-#'
-#' Rao, J. N. K. and Wu, C. F. J. (1988). Resampling inference with complex
-#' survey data. *Journal of the American Statistical Association* 83(401),
-#' 231-241.
-#'
-#' Sarndal, C.-E., Swensson, B. and Wretman, J. (1992). *Model Assisted Survey
-#' Sampling*. Springer. (The difference estimator, section 6.3.)
 #' @family statistics
 #' @export
 #' @examples
@@ -200,7 +186,8 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' model's bias. Use it to report a judge-scored accuracy, or any rate where a
 #' model labelled everything and people labelled a sample.
 #'
-#' With `tune = FALSE` this is the estimator of Angelopoulos et al. (2023):
+#' With `tune = FALSE` this is the prediction-powered inference (PPI)
+#' estimator:
 #'
 #'     estimate = mean(yhat_U) + mean(y_L - yhat_L)
 #'     variance = var(yhat_U) / N + var(y_L - yhat_L) / n
@@ -208,7 +195,7 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' where U are the `N` unlabelled units and L the `n` labelled ones. The
 #' second term (the rectifier) removes the predictions' bias.
 #'
-#' With `tune = TRUE` (PPI++, Angelopoulos, Duchi and Zrnic 2023) the
+#' With `tune = TRUE` (PPI++) the
 #' predictions are scaled by lambda:
 #'
 #'     estimate = mean(y_L) + lambda * (mean(yhat_U) - mean(yhat_L))
@@ -221,7 +208,7 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' If `pi` is given and varies, the labelled units were drawn with unequal
 #' probabilities from the whole set (U and L together, N + n units), and the
 #' rectifier is inverse-probability weighted as in design-based supervised
-#' learning (Egami et al. 2023). Each unit gets the pseudo-outcome
+#' learning. Each unit gets the pseudo-outcome
 #'
 #'     ytilde_i = lambda * yhat_i + R_i * (y_i - lambda * yhat_i) / pi_i
 #'
@@ -232,6 +219,16 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #'
 #' The interval is normal: estimate +/- z * se.
 #'
+#' **Clustered units.** Units that share a cluster (questions on one
+#' document, tasks from one repository) are not independent, and treating
+#' them as independent gives an interval that is too narrow. With `cluster`
+#' the standard error is cluster-robust: each cluster's contribution to the
+#' estimate is summed first, and the variance is C / (C - 1) times the sum
+#' of their squares over the C clusters (the linearised form the cluster
+#' bootstrap of [hr_report()] uses), with t
+#' quantiles on C - 1 degrees of freedom. A cluster may hold both labelled
+#' and unlabelled units. lambda is tuned as without clusters.
+#'
 #' @param yhat_unlabelled Predictions on the units without a true value.
 #' @param yhat_labelled Predictions on the labelled units.
 #' @param y_labelled True values on the labelled units (numeric or logical).
@@ -239,20 +236,14 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #'   labelling, in (0, 1].
 #' @param conf Confidence level.
 #' @param tune `TRUE` to tune lambda (PPI++). `FALSE` fixes it at 1.
+#' @param cluster `NULL`, or the cluster of every unit: the unlabelled units
+#'   first, in the order of `yhat_unlabelled`, then the labelled ones, in
+#'   the order of `y_labelled` (`N + n` values, no `NA`). At least two
+#'   clusters.
 #' @return A one-row data frame: `estimate`, `se`, `lower`, `upper`, `n`
 #'   (labelled), `N` (unlabelled), `lambda` and `method` (`"ppi"`, `"ppi++"`,
-#'   `"dsl"` or `"dsl tuned"`).
-#' @references
-#' Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
-#' (2023). Prediction-powered inference. *Science* 382(6671), 669-674.
-#'
-#' Angelopoulos, A. N., Duchi, J. C. and Zrnic, T. (2023). PPI++: Efficient
-#' prediction-powered inference. arXiv:2311.01453.
-#'
-#' Egami, N., Hinck, M., Stewart, B. M. and Wei, H. (2023). Using imperfect
-#' surrogates for downstream inference: design-based supervised learning for
-#' social science applications of large language models. *Advances in Neural
-#' Information Processing Systems* 36.
+#'   `"dsl"` or `"dsl tuned"`). With `cluster`, the method ends in
+#'   `" clustered"` and a `clusters` column gives C.
 #' @family statistics
 #' @export
 #' @examples
@@ -263,8 +254,11 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' lab <- 1:100
 #' hr_ppi(judged[-lab], judged[lab], truth[lab])
 #' hr_ppi(judged[-lab], judged[lab], truth[lab], tune = FALSE)
+#' # Units in 70 clusters of 30: the clustered interval is honest about it.
+#' doc <- rep(1:70, each = 30)
+#' hr_ppi(judged[-lab], judged[lab], truth[lab], cluster = c(doc[-lab], doc[lab]))
 hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
-                   conf = 0.95, tune = TRUE) {
+                   conf = 0.95, tune = TRUE, cluster = NULL) {
   check_conf(conf)
   num_vec <- function(v, name) {
     if (is.logical(v)) v <- as.numeric(v)
@@ -295,10 +289,33 @@ hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
                class = "gr_bad_setting")
     }
   }
+  if (!is.null(cluster)) {
+    if (length(cluster) != N + n || anyNA(cluster)) {
+      gr_abort(sprintf(paste0("`cluster` must give the cluster of every unit, unlabelled first ",
+                              "then labelled (%d values), with no NA."), N + n),
+               class = "gr_bad_setting")
+    }
+    cluster <- as.character(cluster)
+    if (length(unique(cluster)) < 2L) {
+      gr_abort("`cluster` must hold at least two clusters.", class = "gr_bad_setting")
+    }
+  }
   z <- stats::qnorm(1 - (1 - conf) / 2)
-  out <- function(est, se, lambda, method) {
-    data.frame(estimate = est, se = se, lower = est - z * se, upper = est + z * se,
-               n = n, N = N, lambda = lambda, method = method, stringsAsFactors = FALSE)
+  out <- function(est, se, lambda, method, infl = NULL) {
+    q <- z
+    if (!is.null(cluster)) {
+      # Cluster-robust: each cluster's summed influence, CR1 scaling, and t
+      # quantiles on C - 1 degrees of freedom.
+      per <- rowsum(infl, cluster, reorder = FALSE)
+      C <- nrow(per)
+      se <- sqrt(C / (C - 1) * sum(per^2))
+      q <- stats::qt(1 - (1 - conf) / 2, C - 1L)
+      method <- paste(method, "clustered")
+    }
+    res <- data.frame(estimate = est, se = se, lower = est - q * se, upper = est + q * se,
+                      n = n, N = N, lambda = lambda, method = method, stringsAsFactors = FALSE)
+    if (!is.null(cluster)) res$clusters <- length(unique(cluster))
+    res
   }
   if (!is.null(pi) && diff(range(pi)) > 1e-12) {
     # DSL: every unit, labelled or not, gets a pseudo-outcome
@@ -315,7 +332,7 @@ hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
     }
     yt <- lambda * a + b
     return(out(mean(yt), sqrt(stats::var(yt) / (N + n)), lambda,
-               if (tune) "dsl tuned" else "dsl"))
+               if (tune) "dsl tuned" else "dsl", infl = (yt - mean(yt)) / (N + n)))
   }
   lambda <- 1
   if (tune) {
@@ -324,5 +341,9 @@ hr_ppi <- function(yhat_unlabelled, yhat_labelled, y_labelled, pi = NULL,
   }
   est <- mean(y) + lambda * (mean(yu) - mean(yl))
   se <- sqrt(lambda^2 * stats::var(yu) / N + stats::var(y - lambda * yl) / n)
-  out(est, se, lambda, if (tune) "ppi++" else "ppi")
+  # Each unit's influence on the estimate, unlabelled then labelled, as the
+  # clustered standard error sums them.
+  rect <- y - lambda * yl
+  infl <- c(lambda * (yu - mean(yu)) / N, (rect - mean(rect)) / n)
+  out(est, se, lambda, if (tune) "ppi++" else "ppi", infl = infl)
 }

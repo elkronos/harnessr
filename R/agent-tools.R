@@ -1,0 +1,824 @@
+# agent-tools.R: the tools an agent's model may call, and how a call runs.
+#
+# A tool is a function of (args, ctx) registered with its definition for the
+# model (hr_tool()). ctx carries the sandbox and the run's settings. A tool
+# returns an observation, the text the model sees next, and never throws at
+# the loop: a bad argument, a path outside the workspace or a failure is an
+# observation that says so, so the model can correct itself. The loop counts
+# such errors and stops a run that keeps making them (ag_guard_*()).
+#
+# Two profiles ship: "bash_plus_atomic" (bash, search, view, edit, create, run_tests)
+# and "bash_only". Studies disagreed on which does better, so calibration
+# picks; the run configuration's tools.catalog names one. tools.extra adds
+# read-only tools that other layers or packages registered through the core;
+# those see only the workspace (ag_extra_tool_ctx()) and must not change it.
+
+#' The tools of each profile, in the order the model is offered them.
+#' @noRd
+ag_tool_profiles <- function() {
+  list(bash_plus_atomic = c("bash", "search", "view", "edit", "create", "run_tests"),
+       bash_only = "bash")
+}
+
+#' An observation: what a tool call gives back to the model.
+#' @noRd
+ag_observation <- function(text, ok = TRUE, kind = if (ok) "ok" else "error", data = NULL) {
+  structure(list(ok = isTRUE(ok), text = enc2utf8(paste(as.character(text), collapse = "\n")),
+                 kind = kind, data = data), class = "ag_observation")
+}
+
+#' The tool definitions of a profile, for hr_call(tools =). With
+#' `test_filter`, run_tests is offered with its optional `filter`.
+#' @noRd
+ag_tool_defs <- function(profile = "bash_plus_atomic", test_filter = FALSE, extra = character(0)) {
+  names <- ag_tool_profiles()[[profile]]
+  if (is.null(names)) {
+    ag_abort(sprintf("Unknown tool profile '%s'. Profiles: %s.", profile,
+                     paste(names(ag_tool_profiles()), collapse = ", ")), "gr_bad_setting")
+  }
+  names <- c(names, ag_extra_tools(extra, names))
+  lapply(names, function(n) {
+    if (identical(n, "run_tests") && isTRUE(test_filter)) return(ag_run_tests_filter_tool())
+    ag_entry("tools", n, "tool")$tool
+  })
+}
+
+#' The tools of `extra` to offer beyond the catalog `catalog`: each must be
+#' registered and read-only. A tool another layer registers runs in this R
+#' process, outside the sandbox, so only tools that cannot change the
+#' workspace are offered this way; the policy, the protected paths and the
+#' patch were written for the built-in tools that write. Names already in
+#' the catalog are dropped.
+#' @noRd
+ag_extra_tools <- function(extra, catalog) {
+  extra <- extra %ag||% character(0)
+  if (!is.character(extra) || anyNA(extra)) {
+    ag_abort("`tools.extra` must be a character vector of tool names.", "gr_bad_setting")
+  }
+  extra <- setdiff(unique(extra), catalog)
+  if (any(c("set_parameter", "search_knowledge", "read_knowledge") %in% extra)) {
+    ag_abort(paste("set_parameter is offered only when params.model_may_set is TRUE, and the",
+                   "knowledge tools only when knowledge.sources names something; not through",
+                   "tools.extra."), "gr_bad_setting")
+  }
+  for (n in extra) {
+    e <- ag_entry("tools", n, "tool")
+    if (isTRUE(e$mutates)) {
+      ag_abort(sprintf(paste("Tool '%s' can change the workspace, and `tools.extra` offers",
+                             "read-only tools only."), n), "gr_bad_setting")
+    }
+  }
+  extra
+}
+
+#' The names of the tools this layer registers itself.
+#' @noRd
+ag_builtin_tool_names <- function() {
+  c(unique(unlist(ag_tool_profiles(), use.names = FALSE)), "set_parameter",
+    "search_knowledge", "read_knowledge")
+}
+
+#' The reference set of a run: each text file under `sources`, by the name
+#' the model sees (the source's own name, then the path inside it), to its
+#' full path. Hidden folders and files over 1 MB or with NUL bytes are left
+#' out. A source that does not exist is an error.
+#' @noRd
+ag_knowledge_files <- function(sources) {
+  out <- character(0)
+  if (!length(sources)) return(out)
+  for (s in sources) {
+    if (!file.exists(s)) {
+      ag_abort(sprintf("The knowledge source '%s' does not exist.", s), "gr_bad_setting")
+    }
+    s <- normalizePath(s, winslash = "/")
+    base <- basename(s)
+    files <- if (dir.exists(s)) {
+      rel <- list.files(s, recursive = TRUE, all.files = FALSE)
+      stats::setNames(file.path(s, rel), file.path(base, rel))
+    } else stats::setNames(s, base)
+    out <- c(out, files)
+  }
+  keep <- vapply(out, function(p) {
+    sz <- file.size(p)
+    !is.na(sz) && sz <= 1e6 && !any(readBin(p, "raw", min(sz, 8000)) == as.raw(0))
+  }, logical(1))
+  out <- out[keep]
+  out <- out[!duplicated(names(out))]
+  if (!length(out)) return(character(0))
+  out[order(names(out), method = "radix")]
+}
+
+#' A hash of the reference set's names and contents, for the environment
+#' record: another set, or a changed file, is another environment.
+#' @noRd
+ag_knowledge_hash <- function(files) {
+  if (!length(files)) return(NA_character_)
+  hr_hash(list(names = names(files), md5 = unname(tools::md5sum(files))))
+}
+
+#' A small reference set for the tools' conformance check: notes/style.md,
+#' in a folder of its own outside the workspace.
+#' @noRd
+ag_knowledge_check_ctx <- function(sb) {
+  d <- file.path(tempfile("ag-kb-"), "notes")
+  dir.create(d, recursive = TRUE)
+  writeLines(c("# Style", "Prefer vapply over sapply."), file.path(d, "style.md"))
+  list(knowledge = ag_knowledge_files(d))
+}
+
+#' The two read-only tools over the reference set.
+#' @noRd
+ag_knowledge_tools <- function() {
+  list(
+    hr_tool("search_knowledge", paste(
+      "Search the reference material a person provided for this task (read-only, not the",
+      "repository) for a string."),
+      list(type = "object", properties = list(pattern = list(type = "string",
+                                                             description = "The text to find.")),
+           required = list("pattern"))),
+    hr_tool("read_knowledge", paste(
+      "Read a file of the reference material, by the name search_knowledge shows, in parts",
+      "with start and end."),
+      list(type = "object", properties = list(
+        path = list(type = "string", description = "The file's name, as search shows it."),
+        start = list(type = "integer", description = "The first line."),
+        end = list(type = "integer", description = "The last line.")),
+        required = list("path"))))
+}
+
+#' search_knowledge: matching lines of the reference set.
+#' @noRd
+tool_search_knowledge <- function(args, ctx) {
+  files <- ctx$knowledge %ag||% character(0)
+  if (!ag_is_string(args$pattern)) {
+    return(ag_observation("Give a pattern to search for.", FALSE, "bad_args"))
+  }
+  limit <- ctx$search_max_hits %ag||% 100L
+  hits <- character(0)
+  for (nm in names(files)) {
+    lines <- readLines(files[[nm]], warn = FALSE, encoding = "UTF-8")
+    m <- which(grepl(args$pattern, lines, fixed = TRUE))
+    if (length(m)) hits <- c(hits, sprintf("%s:%d: %s", nm, m, trimws(substr(lines[m], 1L, 200L))))
+    if (length(hits) > limit) break
+  }
+  if (!length(hits)) return(ag_observation(sprintf("No match for '%s'.", args$pattern)))
+  more <- length(hits) > limit
+  ag_observation(c(utils::head(hits, limit),
+                   if (more) sprintf("[More than %d matches; narrow the search.]", limit)))
+}
+
+#' read_knowledge: lines of one reference file, at most knowledge.max_tokens.
+#' @noRd
+tool_read_knowledge <- function(args, ctx) {
+  files <- ctx$knowledge %ag||% character(0)
+  p <- files[args$path %ag||% ""]
+  if (!ag_is_string(args$path) || is.na(p)) {
+    return(ag_observation(sprintf("No reference file '%s'. Use search_knowledge to find names.",
+                                  args$path %ag||% ""), FALSE, "no_file"))
+  }
+  lines <- readLines(p, warn = FALSE, encoding = "UTF-8")
+  n <- length(lines)
+  if (!n) return(ag_observation("(empty file)"))
+  from <- max(1L, as.integer(args$start %ag||% 1L))
+  to <- min(n, as.integer(args$end %ag||% n))
+  if (from > to) return(ag_observation(sprintf("The file has %d lines.", n), FALSE, "bad_args"))
+  cap <- ctx$knowledge_max_tokens %ag||% 4000L
+  out <- character(0)
+  for (i in from:to) {
+    nxt <- c(out, sprintf("%d: %s", i, lines[i]))
+    if (hr_count_tokens(paste(nxt, collapse = "\n")) > cap) {
+      out <- c(out, sprintf("[Stopped at line %d of %d: the read limit. Read on with start = %d.]",
+                            i - 1L, n, i))
+      break
+    }
+    out <- nxt
+  }
+  ag_observation(out)
+}
+
+#' The set_parameter tool as offered to the model: the settings it may set,
+#' and the bounds of each, are in its description.
+#' @noRd
+ag_set_parameter_tool <- function(bounds) {
+  show <- vapply(names(bounds), function(k) {
+    b <- bounds[[k]]
+    if (is.numeric(b)) sprintf("%s (%s to %s)", k, format(b[1]), format(b[2]))
+    else sprintf("%s (one of %s)", k, paste(b, collapse = ", "))
+  }, "")
+  hr_tool("set_parameter", paste0(
+    "Change one setting of this run, within the bounds a person allowed, and say why. ",
+    "Settings you may change: ", paste(show, collapse = "; "), "."),
+    list(type = "object", properties = list(
+      setting = list(type = "string", enum = as.list(names(bounds)),
+                     description = "The setting to change."),
+      # A number when every setting offered is a number; otherwise text, and
+      # a number given as text is read as one.
+      value = list(type = if (all(vapply(bounds, is.numeric, logical(1)))) "number" else "string",
+                   description = "Its new value."),
+      reason = list(type = "string", description = "Why this value suits the task now.")),
+      required = list("setting", "value", "reason")))
+}
+
+#' A setting's value now: what the model last set, or `default`.
+#' @noRd
+ag_live <- function(ctx, key, default) {
+  if (is.environment(ctx$live) && exists(key, envir = ctx$live, inherits = FALSE)) {
+    ctx$live[[key]]
+  } else default
+}
+
+#' The set_parameter tool: check the value against the person's bounds, set
+#' it for the rest of the run, and log the change with its reason.
+#' @noRd
+tool_set_parameter <- function(args, ctx) {
+  bounds <- ctx$model_bounds %ag||% list()
+  key <- args$setting
+  if (!ag_is_string(key) || is.null(bounds[[key]])) {
+    return(ag_observation(sprintf("You may change only: %s.",
+                                  paste(names(bounds), collapse = ", ")), FALSE, "bad_args"))
+  }
+  if (!ag_is_string(args$reason)) {
+    return(ag_observation("Give a reason for the change.", FALSE, "bad_args"))
+  }
+  b <- bounds[[key]]
+  val <- args$value
+  if (is.numeric(b)) {
+    val <- suppressWarnings(as.numeric(val))
+    ok <- length(val) == 1L && !is.na(val) && val >= b[1] && val <= b[2]
+    shown <- sprintf("%s to %s", format(b[1]), format(b[2]))
+  } else {
+    ok <- ag_is_string(val) && val %in% b
+    shown <- paste(b, collapse = ", ")
+  }
+  if (!ok) {
+    return(ag_observation(sprintf("%s must be within %s; it is unchanged.", key, shown),
+                          FALSE, "out_of_bounds"))
+  }
+  old <- ag_live(ctx, key, NA)
+  ctx$live[[key]] <- val
+  hr_trace_event(ctx$trace, "parameter", key = key, old = format(old), new = format(val),
+                 bound = shown, actor = "model", reason = args$reason)
+  ag_observation(sprintf("%s is now %s (it was %s).", key, format(val), format(old)))
+}
+
+#' What a tool from another layer is given: the workspace's root, a function
+#' that turns a path relative to it into a full path (refusing one outside
+#' it), and the tool-call timeout in seconds.
+#' @noRd
+ag_extra_tool_ctx <- function(ctx) {
+  sb <- ctx$sandbox
+  list(root = sb$root, path = function(p) sb$path(p), timeout = ctx$timeout)
+}
+
+#' run_tests as offered with tools.test_filter: an optional `filter`.
+#' @noRd
+ag_run_tests_filter_tool <- function() {
+  hr_tool("run_tests", paste(
+    "Run the repository's tests and see which fail and why. Give `filter` to run only the",
+    "test files whose names match it, which is much faster than the whole suite."),
+    list(type = "object", properties = list(filter = list(
+      type = "string",
+      description = paste("A regular expression matched against test file names without",
+                          "\"test-\" and \".R\", as testthat's filter: \"^parse$\" runs",
+                          "tests/testthat/test-parse.R."))),
+      required = list()))
+}
+
+#' Run one tool call the model asked for, through its registered tool, and
+#' cap what it returned. `call` is a stored tool call (id, name, arguments as
+#' JSON text). Never throws: every failure is an error observation, with
+#' `kind` "bad_args", "unknown_tool", "path_escape" or "error".
+#' @noRd
+ag_tool_run <- function(call, ctx) {
+  entry <- ag_state$tools[[call$name]]
+  if (is.null(entry) || !call$name %in% vapply(ctx$tools %ag||% list(), function(t) t$name, "")) {
+    return(ag_observation(sprintf("There is no tool named '%s'. The tools are: %s.", call$name,
+                                  paste(vapply(ctx$tools, function(t) t$name, ""),
+                                        collapse = ", ")), FALSE, "unknown_tool"))
+  }
+  # Arguments are checked against the definition the model was offered,
+  # which a setting can extend (run_tests with tools.test_filter).
+  offered <- ctx$tools[[match(call$name, vapply(ctx$tools, function(t) t$name, ""))]]
+  args <- ag_parse_args(call$arguments, offered)
+  if (inherits(args, "ag_observation")) return(args)
+  builtin <- call$name %in% ag_builtin_tool_names()
+  # A tool another layer registered sees only the workspace, never the
+  # client, the policy or the sandbox, and must leave the workspace as it was.
+  tool_ctx <- if (builtin) ctx else ag_extra_tool_ctx(ctx)
+  before <- if (builtin) NULL else ctx$sandbox$diff()
+  obs <- tryCatch(entry$fn(args, tool_ctx),
+                  ag_path_escape = function(e) {
+                    ag_observation(conditionMessage(e), FALSE, "path_escape")
+                  },
+                  ag_no_file = function(e) ag_observation(conditionMessage(e), FALSE, "no_file"),
+                  error = function(e) {
+                    ag_observation(paste("The tool failed:", conditionMessage(e)), FALSE, "error")
+                  })
+  if (!builtin && !identical(ctx$sandbox$diff(), before)) {
+    ag_abort(sprintf(paste("Tool '%s' is registered as read-only but changed the workspace.",
+                           "Register it with mutates = TRUE, or fix it."), call$name),
+             "ag_tool_wrote")
+  }
+  if (!inherits(obs, "ag_observation") && is.list(obs) && is.character(obs$text)) {
+    # A tool from another layer cannot build an ag_observation; a list with
+    # `text` and, if it failed, `ok = FALSE` stands for one.
+    obs <- ag_observation(obs$text, ok = !identical(obs$ok, FALSE),
+                          kind = if (is.character(obs$kind) && length(obs$kind) == 1L) obs$kind
+                                 else if (identical(obs$ok, FALSE)) "error" else "ok")
+  }
+  if (!inherits(obs, "ag_observation")) {
+    obs <- ag_observation(paste(format(obs), collapse = "\n"))
+  }
+  ag_cap_observation(obs, ctx)
+}
+
+#' An observation capped at the run's tool-output cap (hr_observation_cap()).
+#' With a sandbox the full text goes to .harnessr/spill/ inside the
+#' workspace, which the patch and the protected-path check leave out, so the
+#' model can open the file the note names; a copy is kept in the run's
+#' folder. Without a sandbox it goes to the run's folder alone.
+#' @noRd
+ag_cap_observation <- function(obs, ctx) {
+  n <- ctx$observation_cap %ag||% 2000
+  root <- ctx$sandbox$root
+  in_ws <- ag_is_string(root) && dir.exists(root)
+  dir <- if (in_ws) file.path(root, ag_spill_rel) else ctx$spill_dir
+  capped <- hr_observation_cap(obs$text, n = n, dir = dir)
+  spill <- attr(capped, "spill")
+  obs$truncated <- isTRUE(attr(capped, "truncated"))
+  obs$full_tokens <- attr(capped, "tokens")
+  obs$text <- as.character(capped)
+  attributes(obs$text) <- NULL
+  if (in_ws && !is.na(spill %ag||% NA_character_)) {
+    rel <- paste0(ag_spill_rel, "/", basename(spill))
+    obs$text <- sub(sprintf("The full output is in %s.", spill),
+                    sprintf("The full output is in %s; view it with start and end to read it in parts.",
+                            rel), obs$text, fixed = TRUE)
+    if (ag_is_string(ctx$spill_dir)) {
+      dir.create(ctx$spill_dir, recursive = TRUE, showWarnings = FALSE)
+      kept <- file.path(ctx$spill_dir, basename(spill))
+      if (!file.exists(kept)) file.copy(spill, kept)
+      spill <- kept
+    }
+  }
+  obs$spill <- spill
+  obs
+}
+
+#' Where tool output that was cut is kept inside the workspace. git ignores
+#' it (the base's info/exclude), and search skips it.
+#' @noRd
+ag_spill_rel <- ".harnessr/spill"
+
+#' The arguments of a call, parsed from JSON and checked against the tool's
+#' schema: required fields present, and each field's JSON type right. An
+#' error observation of kind "bad_args" otherwise, saying what to fix.
+#' @noRd
+ag_parse_args <- function(json, tool) {
+  bad <- function(msg) ag_observation(paste0("Bad arguments for ", tool$name, ": ", msg,
+                                             " Call it again with valid arguments."),
+                                      FALSE, "bad_args")
+  args <- tryCatch(jsonlite::fromJSON(json %ag||% "{}", simplifyVector = FALSE),
+                   error = function(e) NULL)
+  if (is.null(args) && !identical(trimws(json %ag||% "{}"), "{}")) {
+    return(bad("they are not valid JSON."))
+  }
+  if (is.null(args) || identical(args, list())) args <- structure(list(), names = character(0))
+  if (!is.list(args) || (length(args) && is.null(names(args)))) {
+    return(bad("they must be a JSON object."))
+  }
+  props <- tool$parameters$properties %ag||% list()
+  required <- unlist(tool$parameters$required %ag||% list())
+  missing <- setdiff(required, names(args))
+  if (length(missing)) return(bad(sprintf("missing %s.", paste0("`", missing, "`", collapse = ", "))))
+  unknown <- setdiff(names(args), names(props))
+  if (length(unknown)) {
+    return(bad(sprintf("unknown %s.", paste0("`", unknown, "`", collapse = ", "))))
+  }
+  for (nm in names(args)) {
+    type <- props[[nm]]$type %ag||% "string"
+    v <- args[[nm]]
+    ok <- switch(type,
+      string = is.character(v) && length(v) == 1L,
+      integer = is.numeric(v) && length(v) == 1L && !is.na(v) && v == round(v),
+      number = is.numeric(v) && length(v) == 1L && !is.na(v),
+      boolean = is.logical(v) && length(v) == 1L && !is.na(v),
+      TRUE)
+    if (!ok) return(bad(sprintf("`%s` must be a JSON %s.", nm, type)))
+  }
+  args
+}
+
+#' The guard state of a run: consecutive bad calls, and the recent calls for
+#' repeat detection.
+#' @noRd
+ag_guards <- function(max_bad = 3L, max_repeat = 3L) {
+  g <- new.env(parent = emptyenv())
+  g$max_bad <- max_bad
+  g$max_repeat <- max_repeat
+  g$bad <- 0L
+  g$recent <- character(0)
+  g$nudged_repeat <- FALSE
+  g
+}
+
+#' Count one tool call's outcome on the guards. Returns NULL to go on, or the
+#' name of the guard that stops the run: "malformed_calls" after `max_bad`
+#' bad calls in a row, "repeat" when the same call comes `max_repeat` times
+#' in a row after a nudge, or "nudge_repeat" the first time, for the loop to
+#' warn the model once.
+#' @noRd
+ag_guard_count <- function(g, call, obs) {
+  if (obs$kind %in% c("bad_args", "unknown_tool")) g$bad <- g$bad + 1L else g$bad <- 0L
+  if (g$bad >= g$max_bad) return("malformed_calls")
+  key <- paste(call$name, call$arguments, sep = "\u0001")
+  g$recent <- utils::tail(c(g$recent, key), g$max_repeat)
+  if (length(g$recent) == g$max_repeat && length(unique(g$recent)) == 1L) {
+    if (!g$nudged_repeat) {
+      g$nudged_repeat <- TRUE
+      g$recent <- character(0)
+      return("nudge_repeat")
+    }
+    return("repeat")
+  }
+  NULL
+}
+
+# The built-in tools ----------------------------------------------------------
+
+#' bash: run a shell command in the workspace.
+#' @noRd
+tool_bash <- function(args, ctx) {
+  sh <- if (isTRUE(ctx$sandbox$isolates)) "sh" else Sys.which("sh")
+  res <- ctx$sandbox$exec(c(sh, "-c", args$command), timeout = ctx$timeout %ag||% 300)
+  if (identical(res$status, "timeout")) {
+    return(ag_observation(c(sprintf("The command timed out after %s seconds and was stopped.",
+                                    ctx$timeout %ag||% 300), res$stdout, res$stderr),
+                          FALSE, "timeout", data = list(status = res$status)))
+  }
+  ag_observation(c(sprintf("exit code %s", res$exit),
+                   if (nzchar(res$stdout)) c("stdout:", res$stdout),
+                   if (nzchar(res$stderr)) c("stderr:", res$stderr)),
+                 ok = TRUE, data = list(exit = res$exit, status = res$status))
+}
+
+#' The workspace's text files under `path`: no binary file, nothing over 1 MB.
+#' @noRd
+ag_text_files <- function(sb, path = "") {
+  files <- sb$files()
+  files <- files[!startsWith(files, ".harnessr/")]
+  if (ag_is_string(path) && !path %in% c(".", "/")) {
+    pre <- sub("/+$", "", gsub("\\\\", "/", path))
+    sb$path(pre)
+    files <- files[files == pre | startsWith(files, paste0(pre, "/"))]
+  }
+  keep <- vapply(files, function(f) {
+    p <- file.path(sb$root, f)
+    sz <- file.size(p)
+    !is.na(sz) && sz <= 1e6 && !any(readBin(p, "raw", min(sz, 8000)) == as.raw(0))
+  }, logical(1))
+  files[keep]
+}
+
+#' search: lexical search over the workspace's text files.
+#' @noRd
+tool_search <- function(args, ctx) {
+  sb <- ctx$sandbox
+  regex <- isTRUE(args$regex)
+  if (regex) {
+    ok <- tryCatch({ suppressWarnings(grepl(args$pattern, "", perl = TRUE)); TRUE },
+                   error = function(e) FALSE)
+    if (!ok) return(ag_observation("The pattern is not a valid regular expression.", FALSE,
+                                   "bad_args"))
+  }
+  hits <- character(0)
+  limit <- ctx$search_max_hits %ag||% 100L
+  for (f in ag_text_files(sb, args$path %ag||% "")) {
+    lines <- readLines(file.path(sb$root, f), warn = FALSE, encoding = "UTF-8")
+    m <- which(grepl(args$pattern, lines, fixed = !regex, perl = regex, useBytes = FALSE))
+    if (length(m)) hits <- c(hits, sprintf("%s:%d: %s", f, m, trimws(substr(lines[m], 1L, 200L))))
+    if (length(hits) > limit) break
+  }
+  if (!length(hits)) return(ag_observation(sprintf("No match for '%s'.", args$pattern)))
+  more <- length(hits) > limit
+  ag_observation(c(utils::head(hits, limit),
+                   if (more) sprintf("[More than %d matches; narrow the search.]", limit)))
+}
+
+#' view: a file's lines, numbered, or a folder's entries.
+#' @noRd
+tool_view <- function(args, ctx) {
+  sb <- ctx$sandbox
+  # No path, or an empty one, is the root: models ask for it that way.
+  if (is.null(args$path) || identical(args$path, "")) args$path <- "."
+  p <- sb$path(args$path)
+  if (dir.exists(p)) {
+    entries <- list.files(p, all.files = TRUE, no.. = TRUE)
+    entries <- entries[entries != ".git"]
+    marks <- ifelse(dir.exists(file.path(p, entries)), paste0(entries, "/"), entries)
+    return(ag_observation(if (length(marks)) sort(marks, method = "radix") else "(empty folder)"))
+  }
+  txt <- sb$read(args$path)
+  if (isTRUE(ctx$view_unchanged)) {
+    note <- ag_view_unchanged(sb, args, txt)
+    if (!is.null(note)) return(ag_observation(note))
+  }
+  lines <- strsplit(txt, "\n", fixed = TRUE)[[1]]
+  n <- length(lines)
+  from <- max(1L, as.integer(args$start %ag||% 1L))
+  to <- min(n, as.integer(args$end %ag||% n))
+  if (!n) return(ag_observation("(empty file)"))
+  if (from > to) return(ag_observation(sprintf("The file has %d lines.", n), FALSE, "bad_args"))
+  ag_observation(sprintf("%6d  %s", from:to, lines[from:to]))
+}
+
+#' With tools.view_unchanged: the one-line note for a view of the same
+#' lines of an unchanged file, or NULL to show them. The note is given once
+#' in a row; asked again, the lines are shown. What was viewed is kept on
+#' the sandbox, which lives as long as the run.
+#' @noRd
+ag_view_unchanged <- function(sb, args, txt) {
+  key <- paste(args$path, args$start %ag||% "", args$end %ag||% "", sep = "|")
+  sum <- txt  # the text itself: a file read once a step is small enough to keep
+  seen <- sb$views[[key]]
+  if (!is.null(seen) && identical(seen$sum, sum) && !isTRUE(seen$noted)) {
+    sb$views[[key]]$noted <- TRUE
+    return(sprintf(paste0("%s%s has not changed since you last viewed it; that output is ",
+                          "above. View it again to see it once more."), args$path,
+                   if (is.null(args$start) && is.null(args$end)) "" else
+                     sprintf(" (lines %s to %s)", args$start %ag||% 1, args$end %ag||% "end")))
+  }
+  if (is.null(sb$views)) sb$views <- list()
+  sb$views[[key]] <- list(sum = sum, noted = FALSE)
+  NULL
+}
+
+#' edit: replace one exact string in a file. It must occur exactly once.
+#' @noRd
+tool_edit <- function(args, ctx) {
+  sb <- ctx$sandbox
+  txt <- sb$read(args$path)
+  if (!nzchar(args$old_text)) {
+    return(ag_observation("`old_text` is empty; give the exact text to replace.", FALSE,
+                          "bad_args"))
+  }
+  hits <- gregexpr(args$old_text, txt, fixed = TRUE)[[1]]
+  n <- sum(hits > 0L)
+  if (n == 0L) {
+    return(ag_observation(c(sprintf(paste0("`old_text` does not occur in %s. View the file and ",
+                                           "copy the text exactly, spaces included."), args$path),
+                            ag_edit_near(txt, args$old_text)),
+                          FALSE, "no_match"))
+  }
+  if (n > 1L) {
+    return(ag_observation(sprintf(paste0("`old_text` occurs %d times in %s. Add lines around ",
+                                         "it so it occurs once."), n, args$path), FALSE,
+                          "no_match"))
+  }
+  at <- hits[1]
+  new <- paste0(substr(txt, 1L, at - 1L), args$new_text,
+                substr(txt, at + attr(hits, "match.length")[1], nchar(txt)))
+  sb$write(args$path, new)
+  ag_observation(sprintf("Edited %s.", args$path))
+}
+
+#' Where `old_text` nearly occurs in `txt`, for a failed edit: a note when
+#' it differs only in spaces, else the lines closest to its first line,
+#' numbered. character(0) when nothing is close.
+#' @noRd
+ag_edit_near <- function(txt, old) {
+  squash <- function(x) gsub("[ \t]+", " ", gsub("\r", "", x))
+  if (grepl(trimws(squash(old)), squash(txt), fixed = TRUE)) {
+    return("It occurs if spaces, tabs or line ends are ignored: copy them exactly from view.")
+  }
+  first <- trimws(strsplit(old, "\n", fixed = TRUE)[[1]])
+  first <- first[nzchar(first)]
+  lines <- strsplit(txt, "\n", fixed = TRUE)[[1]]
+  if (!length(first) || !length(lines) || length(lines) > 20000L) return(character(0))
+  probe <- substr(first[[1]], 1L, 200L)
+  d <- as.vector(utils::adist(probe, substr(trimws(lines), 1L, 200L)))
+  ok <- which(d <= max(2L, floor(nchar(probe) * 0.4)))
+  if (!length(ok)) return(character(0))
+  best <- utils::head(ok[order(d[ok])], 3L)
+  c("The closest lines to its first line:", sprintf("%6d  %s", best, lines[best]))
+}
+
+#' create: write a new file. An existing file is not replaced.
+#' @noRd
+tool_create <- function(args, ctx) {
+  sb <- ctx$sandbox
+  if (sb$exists(args$path)) {
+    return(ag_observation(sprintf("%s exists; change it with edit.", args$path), FALSE,
+                          "exists"))
+  }
+  sb$write(args$path, args$content)
+  ag_observation(sprintf("Created %s.", args$path))
+}
+
+#' run_tests: run the task's test command and report the result.
+#' @noRd
+tool_run_tests <- function(args, ctx) {
+  if (is.null(ctx$test_argv)) {
+    return(ag_observation("This task has no test command.", FALSE, "error"))
+  }
+  # A task with hidden tests has a test command aimed at those files, which
+  # are not in the workspace until the end: the model gets the visible
+  # tests instead, or it could never see a test result.
+  argv <- ag_visible_test_argv(ctx)
+  if (!is.null(args$filter)) {
+    f <- args$filter
+    if (!nzchar(trimws(f)) || nchar(f) > 200L) {
+      return(ag_observation("`filter` must be a non-empty regular expression of at most 200 characters.",
+                            FALSE, "bad_args"))
+    }
+    if (inherits(tryCatch(suppressWarnings(grepl(f, "")), error = function(e) e), "error")) {
+      return(ag_observation(sprintf("`filter` is not a valid regular expression: %s", f),
+                            FALSE, "bad_args"))
+    }
+    argv <- ag_filtered_test_argv(ctx$sandbox, f)
+  }
+  res <- ag_exec_tidy(ctx$sandbox, ctx$sandbox$exec(argv,
+                                                     timeout = ctx$timeout %ag||% 300,
+                                                     parse = "testthat"))
+  verdict <- hr_tests_verdict(res)
+  ag_observation(c(sprintf("Tests: %s. %s", verdict$status, verdict$detail),
+                   hr_command_digest(res)),
+                 ok = TRUE, data = list(verdict = verdict$status))
+}
+
+#' Run `code` (a test run) and remove the files it left in the workspace,
+#' such as the `_problems/` folder and `testthat-problems.rds` that testthat
+#' writes when a test fails: they are the harness's, not the model's, and
+#' would otherwise end up in the patch, under the protected tests.
+#' @noRd
+ag_exec_tidy <- function(sb, code) {
+  before <- sb$files()
+  on.exit({
+    new <- setdiff(sb$files(), before)
+    if (length(new)) {
+      sb$remove(new)
+      dirs <- unique(dirname(new))
+      # Folders the run made and left empty go too, deepest first.
+      dirs <- dirs[order(-nchar(dirs))]
+      for (d in dirs) {
+        p <- file.path(sb$root, d)
+        if (d != "." && dir.exists(p) && !length(list.files(p, all.files = TRUE, no.. = TRUE))) {
+          unlink(p, recursive = TRUE)
+        }
+      }
+    }
+  }, add = TRUE)
+  force(code)
+}
+
+#' The rules a tool's conformance check applies to its observation.
+#' @noRd
+tool_rules <- function() {
+  list(
+    returns_observation = function(o) inherits(o, "ag_observation"),
+    text_is_one_string = function(o) is.character(o$text) && length(o$text) == 1L && !is.na(o$text),
+    ok_is_logical = function(o) is.logical(o$ok) && length(o$ok) == 1L && !is.na(o$ok),
+    example_succeeds = function(o) list(ok = isTRUE(o$ok), detail = o$text))
+}
+
+#' The `check` of the tool kind: run the tool's example call on a small
+#' repository made for the check, through the same path a loop takes.
+#' @noRd
+check_agent_tool <- function(name, client = NULL, path = NULL, input = NULL, ...) {
+  entry <- ag_entry("tools", name, "tool")
+  example <- input %ag||% entry$example
+  if (is.null(example)) {
+    ag_abort(sprintf("Tool '%s' has no example call to check it with.", name), "gr_bad_setting")
+  }
+  repo <- ag_toy_repo(list("R/a.R" = "f <- function(x) x + 1\n",
+                           "tests/testthat/helper-load.R" = ag_toy_helper(),
+                           "tests/testthat/test-a.R" =
+                             "test_that('f adds one', expect_equal(f(1), 2))\n"))
+  hr_check_module(entry$fn, function() {
+    sb <- ag_sandbox(repo)
+    on.exit(sb$dispose(), add = TRUE)
+    ctx <- list(sandbox = sb, root = sb$root, tools = list(entry$tool), timeout = 120, spill_dir = NULL,
+                test_argv = ag_toy_test_argv(sb))
+    if (is.function(entry$check_ctx)) ctx <- utils::modifyList(ctx, entry$check_ctx(sb))
+    call <- list(id = "check", name = name,
+                 arguments = as.character(jsonlite::toJSON(example, auto_unbox = TRUE)))
+    ag_tool_run(call, ctx)
+  }, rules = tool_rules(), kind = "tool", name = name)
+}
+
+#' The helper file of a toy repository's tests: it sources every file under
+#' R/, so the tests see the code without the repository being a package.
+#' @noRd
+ag_toy_helper <- function() {
+  "for (f in list.files('../../R', pattern = '[.][Rr]$', full.names = TRUE)) source(f)\n"
+}
+
+#' The test command of a toy repository, for the sandbox `sb`: Rscript runs
+#' testthat on tests/testthat. In a sandbox that isolates, its image's
+#' Rscript; otherwise this machine's.
+#' @noRd
+ag_toy_test_argv <- function(sb = NULL) {
+  c(ag_rscript(sb), "-e", "testthat::test_dir('tests/testthat', reporter = 'check')")
+}
+
+#' Rscript for the sandbox `sb`: in a sandbox that isolates, its image's;
+#' otherwise this machine's.
+#' @noRd
+ag_rscript <- function(sb = NULL) {
+  if (isTRUE(sb$isolates)) "Rscript" else file.path(R.home("bin"), "Rscript")
+}
+
+#' The command that runs only the test files matching `filter`. In an R
+#' package the package is installed into a temporary library first, so the
+#' tests see the changed code as the task's own test command would; in a
+#' folder of scripts the tests run as they are. The filter reaches R through
+#' deparse(), never through a shell.
+#' @noRd
+ag_filtered_test_argv <- function(sb, filter) {
+  rscript <- ag_rscript(sb)
+  f <- paste(deparse(filter), collapse = "")
+  if (!file.exists(file.path(sb$root, "DESCRIPTION"))) {
+    return(c(rscript, "-e", sprintf("testthat::test_dir('tests/testthat', filter = %s, reporter = 'check')", f)))
+  }
+  code <- paste0(
+    "lib <- file.path(tempdir(), 'ag-lib'); dir.create(lib, showWarnings = FALSE); ",
+    "out <- suppressWarnings(system2(file.path(R.home('bin'), 'R'), c('CMD', 'INSTALL', ",
+    "'--no-test-load', '--no-docs', '--no-html', '--no-help', '--no-byte-compile', ",
+    "paste0('--library=', lib), '.'), stdout = TRUE, stderr = TRUE)); ",
+    "if (!is.null(attr(out, 'status'))) { writeLines(utils::tail(out, 30)); ",
+    "writeLines('[ FAIL 1 | WARN 0 | SKIP 0 | PASS 0 ]'); quit(status = 1) }; ",
+    ".libPaths(c(lib, .libPaths())); ",
+    "testthat::test_dir('tests/testthat', filter = ", f, ", ",
+    "package = read.dcf('DESCRIPTION')[1, 'Package'], load_package = 'installed', ",
+    "reporter = 'check')")
+  c(rscript, "-e", code)
+}
+
+#' Register the built-in tools, run by .onLoad().
+#' @noRd
+register_builtin_tools <- function() {
+  obj <- function(props, required = names(props)) {
+    list(type = "object", properties = props, required = as.list(required))
+  }
+  str <- function(d) list(type = "string", description = d)
+  int <- function(d) list(type = "integer", description = d)
+  register_agent_tool("bash", tool_bash, mutates = TRUE,
+    description = "Runs a shell command in the workspace.",
+    tool = hr_tool("bash", paste("Run a shell command in the repository's root and get its",
+                                 "exit code and output. Commands have no network access."),
+                   obj(list(command = str("The command, run with sh -c.")))),
+    example = list(command = "ls"))
+  register_agent_tool("search", tool_search,
+    description = "Searches the workspace's text files.",
+    tool = hr_tool("search", "Search the repository's text files for a string, or a regular expression.",
+                   obj(list(pattern = str("The text to find."),
+                            path = str("A file or folder to search in; the whole repository by default."),
+                            regex = list(type = "boolean",
+                                         description = "Read pattern as a Perl regular expression.")),
+                       required = "pattern")),
+    example = list(pattern = "function"))
+  register_agent_tool("view", tool_view,
+    description = "Shows a file's lines, or a folder's entries.",
+    tool = hr_tool("view", "Show a file with line numbers, or list a folder.",
+                   obj(list(path = str("The file or folder, relative to the root."),
+                            start = int("The first line to show."),
+                            end = int("The last line to show.")), required = "path")),
+    example = list(path = "R/a.R"))
+  register_agent_tool("edit", tool_edit, mutates = TRUE,
+    description = "Replaces one exact string in a file.",
+    tool = hr_tool("edit", paste("Replace text in a file. `old_text` must occur exactly once;",
+                                 "copy it from view, spaces included."),
+                   obj(list(path = str("The file, relative to the root."),
+                            old_text = str("The exact text to replace."),
+                            new_text = str("The text to put in its place.")))),
+    example = list(path = "R/a.R", old_text = "x + 1", new_text = "x + 1L"))
+  register_agent_tool("create", tool_create, mutates = TRUE,
+    description = "Writes a new file.",
+    tool = hr_tool("create", "Create a new file. An existing file is not replaced; use edit.",
+                   obj(list(path = str("The new file, relative to the root."),
+                            content = str("The whole content of the file.")))),
+    example = list(path = "R/b.R", content = "g <- function() 1\n"))
+  register_agent_tool("set_parameter", tool_set_parameter,
+    description = "Changes a setting the model may set, within the bounds a person gave.",
+    tool = ag_set_parameter_tool(list(context.trigger_fraction = c(0.5, 0.9))),
+    example = list(setting = "context.trigger_fraction", value = 0.8,
+                   reason = "The task reads many files."),
+    check_ctx = function(sb) {
+      list(model_bounds = list(context.trigger_fraction = c(0.5, 0.9)),
+           live = new.env(parent = emptyenv()), trace = hr_trace())
+    })
+  kt <- ag_knowledge_tools()
+  register_agent_tool("read_knowledge", tool_read_knowledge,
+    description = "Reads a file of the reference material a person provided, read-only.",
+    tool = kt[[2]], example = list(path = "notes/style.md"),
+    check_ctx = ag_knowledge_check_ctx)
+  register_agent_tool("search_knowledge", tool_search_knowledge,
+    description = "Searches the reference material a person provided, read-only.",
+    tool = kt[[1]], example = list(pattern = "vapply"),
+    check_ctx = ag_knowledge_check_ctx)
+  register_agent_tool("run_tests", tool_run_tests,
+    description = "Runs the task's tests.",
+    tool = hr_tool("run_tests", "Run the repository's tests and see which fail and why."),
+    example = structure(list(), names = character(0)))
+  invisible(NULL)
+}

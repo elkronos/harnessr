@@ -187,10 +187,9 @@ seg_owner_by_text <- function(units, segs) {
 #'
 #' Both slide a window of `k` positions along two boundary sequences of the
 #' same length and count the windows where they disagree, as a share of the
-#' `L - k + 1` windows of a sequence of length `L`. `gr_seg_pk()` (Beeferman,
-#' Berger and Lafferty 1999) counts a window as an error when one sequence
-#' has a boundary in it and the other has none. `gr_seg_windowdiff()`
-#' (Pevzner and Hearst 2002) counts it when the two have a different number
+#' `L - k + 1` windows of a sequence of length `L`. `gr_seg_pk()` counts a
+#' window as an error when one sequence has a boundary in it and the other
+#' has none. `gr_seg_windowdiff()` counts it when the two have a different number
 #' of boundaries in it, so it also sees a window where the hypothesis puts
 #' two boundaries and the reference one. Both are 0 for identical sequences
 #' and rise towards 1; lower is better.
@@ -199,7 +198,7 @@ seg_owner_by_text <- function(units, segs) {
 #' same windows and the same default `k`, `round(L / (2 * boundaries))`,
 #' rounded half to even as Python rounds. That is NLTK's
 #' approximation of half the mean reference segment length. Half the mean
-#' length itself, as Beeferman et al. define `k`, is
+#' length itself, as the original Pk definition sets `k`, is
 #' `(L + 1) / (2 * (boundaries + 1))`, since `L` positions describe `L + 1`
 #' units in `boundaries + 1` segments. For `"0100"` the default is 2: the
 #' reference has 5 units in 2 segments, a mean length of 2.5, and half of
@@ -222,13 +221,6 @@ seg_owner_by_text <- function(units, segs) {
 #' @param k The window, a whole number from 1 to the sequence length. `NULL`
 #'   takes the default above, which needs at least one reference boundary.
 #' @return One number from 0 to 1, with the window used as attribute `k`.
-#' @references
-#' Beeferman, D., Berger, A. and Lafferty, J. (1999). Statistical models for
-#' text segmentation. *Machine Learning* 34, 177-210.
-#'
-#' Pevzner, L. and Hearst, M. A. (2002). A critique and improvement of an
-#' evaluation metric for text segmentation. *Computational Linguistics*
-#' 28(1), 19-36.
 #' @seealso [gr_seg_boundaries()], [gr_seg_recall()]
 #' @family segmentation functions
 #' @export

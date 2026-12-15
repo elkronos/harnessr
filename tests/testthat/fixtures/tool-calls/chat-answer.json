@@ -1,0 +1,4 @@
+{"id":"chatcmpl-2","object":"chat.completion","model":"tool-model-0001",
+ "choices":[{"index":0,"finish_reason":"stop",
+   "message":{"role":"assistant","content":"a.R sets x to 1."}}],
+ "usage":{"prompt_tokens":160,"completion_tokens":9}}

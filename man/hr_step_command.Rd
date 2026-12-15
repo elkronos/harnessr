@@ -189,6 +189,16 @@ A provider variable, or one that holds an \code{api_headers} value or the
 \code{harnessr.api_key} key, is shown only when an entry is its name itself.
 \code{\link[=hr_options]{hr_options()}} gives a starting list.
 
+When any variable is hidden, the program also gets \code{R_ENVIRON_USER} and
+\code{R_PROFILE_USER} pointing at an empty file, so a child R does not read
+\verb{~/.Renviron} or \verb{~/.Rprofile} and set a hidden variable again, and
+\code{R_LIBS} set to this session's library paths, so it still finds the
+packages an \code{R_LIBS_USER} in \verb{~/.Renviron} pointed at. These three are
+added even under \code{command_env_keep}. With \code{parse = "testthat"} the
+variables testthat reads to detect a coding agent (\code{AGENT}, \code{CLAUDECODE},
+\code{GEMINI_CLI}, \code{CURSOR_AGENT}) are unset for the call, since under them
+testthat prints failures without test names.
+
 With \code{hr_options(command_temp_home = TRUE)} the program gets \code{HOME} (and
 \code{USERPROFILE} on Windows) set to an empty folder made for the call and
 removed after it, whether or not the list keeps them, so it does not read
@@ -261,7 +271,9 @@ unlink(f)
 Other harness: 
 \code{\link{gr_arm}()},
 \code{\link{gr_condensation_check}()},
+\code{\link{gr_experiment_runner}()},
 \code{\link{gr_qa_reference}()},
+\code{\link{gr_reading_set}()},
 \code{\link{gr_reverse_text}()},
 \code{\link{gr_scorer_answer}()},
 \code{\link{hr_arm}()},
@@ -269,24 +281,61 @@ Other harness:
 \code{\link{hr_benchmark}()},
 \code{\link{hr_chain}()},
 \code{\link{hr_command_digest}()},
+\code{\link{hr_config}()},
+\code{\link{hr_config_diff}()},
+\code{\link{hr_config_governor}()},
+\code{\link{hr_config_hash}()},
+\code{\link{hr_config_options}()},
+\code{\link{hr_config_profile}()},
+\code{\link{hr_config_profile_apply}()},
+\code{\link{hr_constraints}()},
+\code{\link{hr_context_apply}()},
 \code{\link{hr_contrast}()},
+\code{\link{hr_data_framing}()},
+\code{\link{hr_decisions}()},
+\code{\link{hr_design_study}()},
 \code{\link{hr_dialogue_check}()},
+\code{\link{hr_draft_patch}()},
 \code{\link{hr_drift_check}()},
 \code{\link{hr_effort_check}()},
 \code{\link{hr_effort_escalate}()},
 \code{\link{hr_effort_event}()},
 \code{\link{hr_effort_log}()},
+\code{\link{hr_experiment}()},
+\code{\link{hr_experiment_bench}()},
+\code{\link{hr_experiment_metrics}()},
+\code{\link{hr_experiment_read}()},
+\code{\link{hr_experiment_report}()},
+\code{\link{hr_findings}()},
+\code{\link{hr_gate}()},
+\code{\link{hr_instructions}()},
 \code{\link{hr_mdd}()},
 \code{\link{hr_modules}()},
+\code{\link{hr_monitor}()},
+\code{\link{hr_observation_cap}()},
+\code{\link{hr_profile_choose}()},
+\code{\link{hr_profiles}()},
+\code{\link{hr_propose}()},
 \code{\link{hr_reference}()},
 \code{\link{hr_register}()},
+\code{\link{hr_register_kind}()},
+\code{\link{hr_register_profile}()},
 \code{\link{hr_report}()},
 \code{\link{hr_scorer}()},
+\code{\link{hr_secrets_found}()},
 \code{\link{hr_set}()},
 \code{\link{hr_settings}()},
+\code{\link{hr_signoff}()},
 \code{\link{hr_skill}()},
 \code{\link{hr_step}()},
 \code{\link{hr_sweep}()},
-\code{\link{hr_sweep_check}()}
+\code{\link{hr_sweep_check}()},
+\code{\link{hr_tests_verdict}()},
+\code{\link{hr_tool}()},
+\code{\link{hr_tool_fn}()},
+\code{\link{hr_tool_loop}()},
+\code{\link{hr_trace_event}()},
+\code{\link{hr_verdict}()},
+\code{\link{hr_verify}()}
 }
 \concept{harness}

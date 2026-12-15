@@ -14,7 +14,12 @@ hr_register_model(
   supports_temperature = TRUE,
   kind = c("chat", "embedding"),
   dimensions = NA_integer_,
-  cached_input_usd = NA_real_
+  cached_input_usd = NA_real_,
+  cache_write_usd = NA_real_,
+  effective_window = NA_integer_,
+  family = NA_character_,
+  effort_levels = NA_character_,
+  thinking_off = NA_character_
 )
 }
 \arguments{
@@ -33,7 +38,10 @@ price missing cannot be estimated. An embedding model needs only
 \code{input_usd}. A price you leave out keeps its current value if you change
 an existing entry.}
 
-\item{reasoning}{Whether this is a reasoning model (affects prompt shape).}
+\item{reasoning}{Whether this is a reasoning model. Only a reasoning
+model is sent a reasoning effort (\code{effort} in \code{\link[=hr_call]{hr_call()}} and
+\code{\link[=gr_read_spec]{gr_read_spec()}}, \code{model.effort} in \code{\link[=hr_config]{hr_config()}}); for any other model
+the effort is left out of the request, since such a model refuses it.}
 
 \item{supports_temperature}{Whether the API accepts \code{temperature}.}
 
@@ -44,6 +52,37 @@ an existing entry.}
 \item{cached_input_usd}{Price per 1M input tokens the provider served from
 its prompt cache, where that is billed at its own rate. \code{NA} (the
 default) prices them as other input tokens, which never undercounts.}
+
+\item{cache_write_usd}{Price per 1M input tokens the provider wrote to its
+prompt cache, where writing is billed at its own rate (Anthropic bills a
+five-minute write at 1.25 times the input price). \code{NA} (the default)
+prices them as other input tokens.}
+
+\item{effective_window}{The length in tokens up to which the model was
+measured to use its context well, as \code{\link[=hr_probe_window]{hr_probe_window()}} measures it;
+\code{NA} (the default) when not measured. At most \code{context_window}.}
+
+\item{family}{The model's family, a lower-case name such as \code{"openai"}
+or \code{"anthropic"}: models from one developer share one. A judge from the
+family of the model it grades is warned about (class
+\code{hr_judge_same_family}), since such judges agree with each other more
+than with people. \code{NA} (the default) when not known; a family is then
+read from the id's prefix where one is known (\code{claude} is \code{"anthropic"},
+\verb{gpt-}, \code{o1} and \code{text-embedding} are \code{"openai"}, \code{gemini} is
+\code{"google"}).}
+
+\item{effort_levels}{The reasoning efforts the model accepts, such as
+\code{c("low", "medium", "high")}. A call asking this model for another
+effort stops before it is sent, with class \code{gr_bad_setting}, rather than
+being refused by the provider. \code{NA} (the default) when not known: any
+effort is then sent as given.}
+
+\item{thinking_off}{How the model turns thinking off, for
+\code{model.thinking = "off"} in \code{\link[=hr_config]{hr_config()}} on the Messages API:
+\code{"disabled"} sends \code{thinking = {type: "disabled"}}, \code{"between_tools"}
+sends that type, and \code{"none"} means the model cannot turn thinking off,
+so a run asking it to stops before its first request. \code{NA} (the default)
+when not known, which sends \code{"disabled"}.}
 }
 \value{
 Invisibly, \code{id}.
@@ -100,6 +139,7 @@ Other cost and token functions:
 \code{\link{hr_model_info}()},
 \code{\link{hr_model_limits}()},
 \code{\link{hr_models}()},
+\code{\link{hr_probe_window}()},
 \code{\link{hr_set_tokenizer}()},
 \code{\link{hr_tokenizer}()},
 \code{\link{hr_truncate}()},

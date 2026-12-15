@@ -39,8 +39,6 @@
 "gr_warn"
 "has_content"
 "has_visible"
-"hr_hash"
-"hr_register_kind"
 "hr_register_worker_state"
 "html_table"
 "isTRUE_vec"

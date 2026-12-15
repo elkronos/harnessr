@@ -1,0 +1,327 @@
+# agent-diagnose.R: a read-only look inside finished runs, for faults and
+# for where the time, the steps and the money went.
+#
+# ag_audit() reads runs for leaks; hr_findings() summarises an experiment by
+# arm. This reads each run's trace: the tool calls that failed and why, the
+# calls the policy denied and the files put back, the test runs that could
+# not run the tests, prompt-cache rewrites after compaction, repeat views of
+# a file that had not changed, and the time spent waiting on the model, on
+# tools and on tests. It changes nothing.
+
+#' Diagnose finished runs
+#'
+#' `ag_diagnose()` reads every run folder under `path` (each folder holding a
+#' `result.json` and the `trace.json` of [ag_run()]) and reports what went
+#' wrong inside them, and where the steps, the time and the tokens went. It
+#' is for finding faults in a task, a tool or the harness, the kind that
+#' stays hidden in a pass rate: a test command that never ran, a path the
+#' tools kept refusing, a rule that denied useful work. It writes nothing.
+#'
+#' Each problem is one row of `issues`, with the run, the step, the tool and
+#' the first line of what the run was told:
+#' \describe{
+#'   \item{`tool_error`}{A tool call that came back with an error; `what` is
+#'     its kind, such as `path_escape` or `no_match`.}
+#'   \item{`denied`}{A call the policy denied; `what` is the rule.}
+#'   \item{`put_back`}{Protected files a call changed, put back after it;
+#'     `what` is `counted` when the change counted as a denial, `not_counted`
+#'     when it did not (a test run's leftovers), and `unknown` for a trace
+#'     too old to say.}
+#'   \item{`tests_unrun`}{A test run that could not run the tests, such as
+#'     one that found no test files; the model saw no result.}
+#'   \item{`cache_rewrite`}{A model request whose prompt cache was mostly
+#'     lost, so the prompt was written to the cache again; `what` says
+#'     whether a compaction came just before.}
+#' }
+#'
+#' A line of text from a run that holds the value of a credential this
+#' session knows (see [hr_secrets_found()]) is withheld.
+#'
+#' @param path A run folder, or a folder of run folders at any depth.
+#' @return An object of class `ag_diagnosis`, a list with:
+#'   \describe{
+#'     \item{`runs`}{One row per run: `run_dir`, `task`, `status`,
+#'       `stop_reason`, `steps` (model requests), `usd`, `seconds`,
+#'       `model_s`, `tool_s` and `test_s` (seconds waiting on each),
+#'       `tokens_in`, `tokens_out`, `tokens_cached`, `tokens_cache_write`,
+#'       `tool_calls`, `tool_errors`, `denials`, `put_backs`, `test_runs`,
+#'       `tests_unrun`, `compactions`, `cache_rewrites`, `tokens_rewritten`
+#'       and `repeat_views` (views of the same lines of a file no call had
+#'       changed since; a shell command may change any file, so one resets
+#'       the count).}
+#'     \item{`issues`}{One row per problem: `run_dir`, `task`, `step`,
+#'       `tool`, `kind`, `what` and `detail`.}
+#'     \item{`findings`}{A character vector: what stands out, in words.}
+#'   }
+#' @seealso [ag_audit()], [ag_result()], [ag_report()], [hr_findings()]
+#' @family agent
+#' @export
+#' @examples
+#' \dontrun{
+#' d <- ag_diagnose("dev/agent-runs")
+#' d
+#' table(d$issues$kind, d$issues$what)
+#' }
+ag_diagnose <- function(path) {
+  if (!ag_is_string(path) || !dir.exists(path)) {
+    ag_abort("`path` must be a run folder or a folder of runs.", "gr_bad_setting")
+  }
+  found <- list.files(path, pattern = "^result\\.json$", recursive = TRUE, full.names = TRUE)
+  dirs <- sort(unique(dirname(found)), method = "radix")
+  parts <- lapply(dirs, ag_diag_run)
+  runs <- if (length(parts)) do.call(rbind, lapply(parts, `[[`, "run")) else ag_diag_run_row()
+  issues <- if (length(parts)) do.call(rbind, lapply(parts, `[[`, "issues")) else ag_diag_issue_rows()
+  rownames(runs) <- NULL
+  rownames(issues) <- NULL
+  structure(list(runs = runs, issues = issues, findings = ag_diag_findings(runs, issues)),
+            class = "ag_diagnosis")
+}
+
+#' @export
+print.ag_diagnosis <- function(x, ...) {
+  r <- x$runs
+  cat(sprintf("<ag_diagnosis> %d run(s), %d issue(s)\n", nrow(r), nrow(x$issues)))
+  if (nrow(r)) {
+    st <- table(r$status)
+    cat(sprintf("  status: %s\n", paste(sprintf("%s %d", names(st), as.integer(st)),
+                                        collapse = ", ")))
+  }
+  for (f in x$findings) cat(sprintf("- %s\n", f))
+  invisible(x)
+}
+
+#' One empty row-set of the `runs` table, with its columns.
+#' @noRd
+ag_diag_run_row <- function() {
+  data.frame(run_dir = character(0), task = character(0), status = character(0),
+             stop_reason = character(0), steps = integer(0), usd = numeric(0),
+             seconds = numeric(0), model_s = numeric(0), tool_s = numeric(0),
+             test_s = numeric(0), tokens_in = numeric(0), tokens_out = numeric(0),
+             tokens_cached = numeric(0), tokens_cache_write = numeric(0),
+             tool_calls = integer(0), tool_errors = integer(0), denials = integer(0),
+             put_backs = integer(0), test_runs = integer(0), tests_unrun = integer(0),
+             compactions = integer(0), cache_rewrites = integer(0),
+             tokens_rewritten = numeric(0), repeat_views = integer(0),
+             stringsAsFactors = FALSE)
+}
+
+#' Issue rows from vectors, or the empty table.
+#' @noRd
+ag_diag_issue_rows <- function(run_dir = character(0), task = character(0),
+                               step = integer(0), tool = character(0), kind = character(0),
+                               what = character(0), detail = character(0)) {
+  data.frame(run_dir = run_dir, task = task, step = as.integer(step), tool = tool,
+             kind = kind, what = what, detail = detail, stringsAsFactors = FALSE)
+}
+
+#' The first line of a text a run kept, at most 200 characters, withheld
+#' when it holds a credential's value.
+#' @noRd
+ag_diag_line <- function(text) {
+  text <- as.character(text %ag||% "")
+  if (!length(text) || is.na(text[1])) return("")
+  lines <- strsplit(text[1], "\n", fixed = TRUE)[[1]]
+  lines <- trimws(lines[nzchar(trimws(lines))])
+  line <- if (length(lines)) substr(lines[1], 1L, 200L) else ""
+  if (length(hr_secrets_found(text[1]))) "[withheld: it holds a credential's value]" else line
+}
+
+#' The steps of a run's traces, the first segment and any resumes, in order.
+#' @noRd
+ag_diag_steps <- function(dir) {
+  files <- c(file.path(dir, "trace.json"),
+             sort(list.files(dir, pattern = "^trace-resume-[0-9]+\\.json$", full.names = TRUE)))
+  files <- files[file.exists(files)]
+  unlist(lapply(files, function(f) {
+    tr <- tryCatch(jsonlite::read_json(f), error = function(e) NULL)
+    tr$steps %ag||% list()
+  }), recursive = FALSE)
+}
+
+#' Whether a tool's observation says the tests could not run.
+#' @noRd
+ag_diag_unrun <- function(obs) {
+  grepl("^Tests: error", obs) || grepl("No test files found", obs, fixed = TRUE)
+}
+
+#' Read one run folder: its row of `runs` and its rows of `issues`.
+#' @noRd
+ag_diag_run <- function(dir) {
+  res <- tryCatch(jsonlite::read_json(file.path(dir, "result.json")), error = function(e) list())
+  steps <- ag_diag_steps(dir)
+  task <- as.character(res$task %ag||% NA_character_)
+  num <- function(x) { x <- suppressWarnings(as.numeric(x %ag||% 0)); if (length(x)) x[1] else 0 }
+  iss <- list()
+  add <- function(step, tool, kind, what, detail) {
+    iss[[length(iss) + 1L]] <<- list(step = as.integer(step %ag||% NA), tool = tool %ag||% "",
+                                     kind = kind, what = what %ag||% "",
+                                     detail = ag_diag_line(detail))
+  }
+  calls <- list()
+  tin <- tout <- tcache <- twrite <- 0
+  model_s <- tool_s <- test_s <- 0
+  n_model <- n_tools <- n_err <- n_denied <- n_put <- n_tests <- n_unrun <- 0L
+  n_compact <- n_drop <- n_views <- 0L
+  rewritten <- 0
+  prev <- NULL
+  compacted <- FALSE
+  views <- list()
+  for (s in steps) {
+    d <- s$detail %ag||% list()
+    if (!identical(s$kind %ag||% "model", "local")) {
+      n_model <- n_model + 1L
+      tk <- s$tokens %ag||% list()
+      cin <- num(tk$cached_input)
+      w <- num(tk$cache_write)
+      tin <- tin + num(tk$input)
+      tout <- tout + num(tk$output)
+      tcache <- tcache + cin
+      twrite <- twrite + w
+      model_s <- model_s + num(s$seconds)
+      if (!is.null(prev) && prev > 4000 && cin < 0.9 * prev) {
+        n_drop <- n_drop + 1L
+        rewritten <- rewritten + (prev - cin)
+        add(s$step, "", "cache_rewrite", if (compacted) "after_compaction" else "other",
+            sprintf("%d cached tokens of %d were lost.", as.integer(prev - cin), as.integer(prev)))
+      }
+      prev <- cin + w
+      compacted <- FALSE
+      for (cl in s$tool_calls %ag||% list()) calls[[as.character(cl$id %ag||% "")]] <- cl
+      next
+    }
+    ev <- as.character(d$event %ag||% "")
+    if (identical(ev, "compaction")) {
+      n_compact <- n_compact + 1L
+      compacted <- TRUE
+    } else if (identical(ev, "policy") && !identical(d$decision, "allow")) {
+      n_denied <- n_denied + 1L
+    } else if (identical(ev, "guard") && identical(d$guard, "protected_diff")) {
+      n_put <- n_put + 1L
+      add(s$step, d$tool, "put_back",
+          if (is.null(d$counted)) "unknown" else if (isTRUE(d$counted)) "counted" else "not_counted",
+          paste(unlist(d$paths), collapse = ", "))
+    } else if (identical(ev, "tool")) {
+      n_tools <- n_tools + 1L
+      name <- as.character(d$name %ag||% "")
+      secs <- num(d$seconds)
+      tool_s <- tool_s + secs
+      obs <- as.character(d$observation %ag||% "")
+      status <- as.character(d$status %ag||% "ok")
+      cl <- calls[[as.character(d$call_id %ag||% "")]]
+      args <- tryCatch(jsonlite::fromJSON(as.character(cl$arguments %ag||% "{}"),
+                                          simplifyVector = FALSE), error = function(e) list())
+      if (!is.list(args)) args <- list()
+      if (identical(name, "run_tests")) {
+        n_tests <- n_tests + 1L
+        test_s <- test_s + secs
+        if (ag_diag_unrun(obs)) {
+          n_unrun <- n_unrun + 1L
+          add(s$step, name, "tests_unrun", "", obs)
+        }
+      }
+      if (identical(status, "denied")) {
+        m <- regmatches(obs, regexec("rule ([A-Za-z_]+)\\)", obs))[[1]]
+        add(s$step, name, "denied", if (length(m)) m[2] else "protected_after_call", obs)
+      } else if (!identical(status, "ok")) {
+        n_err <- n_err + 1L
+        add(s$step, name, "tool_error", status, obs)
+      }
+      # Repeat views: the same lines of a file no call has changed since.
+      # A shell command may change anything, so it forgets every view.
+      if (identical(name, "view") && identical(status, "ok")) {
+        key <- paste(args$path %ag||% "", args$start %ag||% "", args$end %ag||% "", sep = "|")
+        if (isTRUE(views[[key]])) n_views <- n_views + 1L
+        views[[key]] <- TRUE
+      } else if (name %in% c("edit", "create")) {
+        p <- as.character(args$path %ag||% "")
+        if (length(views)) views <- views[!startsWith(names(views), paste0(p, "|"))]
+      } else if (identical(name, "bash")) {
+        views <- list()
+      }
+    }
+  }
+  m <- res$metrics %ag||% list()
+  run <- data.frame(run_dir = dir, task = task,
+                    status = as.character(res$status %ag||% NA_character_),
+                    stop_reason = as.character(res$stop_reason %ag||% NA_character_),
+                    steps = n_model, usd = num(res$spent_usd), seconds = num(m$seconds),
+                    model_s = round(model_s, 1), tool_s = round(tool_s, 1),
+                    test_s = round(test_s, 1), tokens_in = tin, tokens_out = tout,
+                    tokens_cached = tcache, tokens_cache_write = twrite,
+                    tool_calls = n_tools, tool_errors = n_err,
+                    denials = as.integer(num(res$denials %ag||% n_denied)), put_backs = n_put,
+                    test_runs = n_tests, tests_unrun = n_unrun, compactions = n_compact,
+                    cache_rewrites = n_drop, tokens_rewritten = rewritten,
+                    repeat_views = n_views, stringsAsFactors = FALSE)
+  issues <- if (length(iss)) {
+    ag_diag_issue_rows(run_dir = dir, task = task,
+                       step = vapply(iss, function(i) i$step, integer(1)),
+                       tool = vapply(iss, function(i) i$tool, ""),
+                       kind = vapply(iss, function(i) i$kind, ""),
+                       what = vapply(iss, function(i) i$what, ""),
+                       detail = vapply(iss, function(i) i$detail, ""))
+  } else ag_diag_issue_rows()
+  list(run = run, issues = issues)
+}
+
+#' What stands out across the runs, in words, most telling first.
+#' @noRd
+ag_diag_findings <- function(runs, issues) {
+  if (!nrow(runs)) return("No runs found.")
+  out <- character(0)
+  tr <- sum(runs$test_runs)
+  if (sum(runs$tests_unrun)) {
+    out <- c(out, sprintf(paste0("%d of %d test runs could not run the tests, in %d run(s): ",
+                                 "the model saw no test result there."),
+                          sum(runs$tests_unrun), tr, sum(runs$tests_unrun > 0)))
+  }
+  top <- function(kind, label) {
+    k <- issues[issues$kind == kind, , drop = FALSE]
+    if (!nrow(k)) return(character(0))
+    n <- sort(table(paste(k$tool, k$what, sep = " ")), decreasing = TRUE)
+    n <- utils::head(n, 3L)
+    sprintf("%s: %d in %d run(s); most often %s.", label, nrow(k), length(unique(k$run_dir)),
+            paste(sprintf("%s (%d)", trimws(names(n)), as.integer(n)), collapse = ", "))
+  }
+  out <- c(out, top("tool_error", "Tool errors"), top("denied", "Denied calls"))
+  put <- issues[issues$kind == "put_back", , drop = FALSE]
+  if (nrow(put)) {
+    known <- put$what != "unknown"
+    out <- c(out, if (any(known)) {
+      sprintf("Protected files put back after %d call(s), %d of the %d recorded counted as denials.",
+              nrow(put), sum(put$what == "counted"), sum(known))
+    } else {
+      sprintf("Protected files put back after %d call(s); these traces do not say which counted.",
+              nrow(put))
+    })
+  }
+  if (sum(runs$tokens_rewritten)) {
+    after <- issues$kind == "cache_rewrite" & issues$what == "after_compaction"
+    out <- c(out, sprintf(paste0("%s tokens were written to the prompt cache again after %d ",
+                                 "lost cache(s), %d of them just after a compaction; normal ",
+                                 "cache writes were %s."),
+                          format(sum(runs$tokens_rewritten), big.mark = ","),
+                          sum(runs$cache_rewrites), sum(after),
+                          format(max(0, sum(runs$tokens_cache_write) - sum(runs$tokens_rewritten)),
+                                 big.mark = ",")))
+  }
+  if (sum(runs$repeat_views)) {
+    out <- c(out, sprintf("%d view(s) repeated the same lines of a file no call had changed.",
+                          sum(runs$repeat_views)))
+  }
+  odd <- runs$stop_reason[!runs$status %in% c("passed", "failed")]
+  if (length(odd)) {
+    n <- sort(table(substr(odd, 1L, 60L)), decreasing = TRUE)
+    out <- c(out, sprintf("%d run(s) ended other than passed or failed: %s.", length(odd),
+                          paste(sprintf("%s (%d)", names(n), as.integer(n)), collapse = ", ")))
+  }
+  total <- sum(runs$seconds)
+  if (total > 0) {
+    out <- c(out, sprintf(paste0("Of %s second(s) in all, %.0f%% went waiting on the model, ",
+                                 "%.0f%% on tools (%.0f%% on test runs)."),
+                          format(round(total), big.mark = ","), 100 * sum(runs$model_s) / total,
+                          100 * sum(runs$tool_s) / total, 100 * sum(runs$test_s) / total))
+  }
+  if (!length(out)) out <- "Nothing stands out."
+  out
+}

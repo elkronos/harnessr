@@ -36,6 +36,11 @@ hr_state$kind_access    <- list()
 # The registered steps, by name: the registry of the core's own kind "step"
 # (see register_core_kinds()).
 hr_state$steps          <- list()
+# The registered verifiers, by name: the registry of the core's own kind
+# "verifier" (core-verify-verifier.R).
+hr_state$verifiers      <- list()
+# The registered context strategies, by name (core-context-strategy.R).
+hr_state$context_strategies <- list()
 
 # The built-in "lexical" embedder's function, kept by .onLoad(). hr_embed()
 # runs it when the embedder registered as "lexical" fails on the fallback path.
@@ -49,22 +54,45 @@ hr_state$worker_providers <- list()
 # hr_register_store_kind()). The store's own kinds are .hr_store_kinds.
 hr_state$store_kinds <- list()
 
-#' Tell the core about a kind of module.
+#' Tell the core about a kind of module
 #'
-#' `name` is the kind, such as "reader". Anything in `...` is kept with it as
-#' given. The modules themselves stay in the registries of the layer that
-#' registers the kind; the core keeps only the list of kinds. Registering a
-#' kind again replaces what was kept for it.
+#' `hr_register_kind()` is how a layer above the core adds a kind of module,
+#' such as the coding-agent layer's tools, sandboxes and loops. The modules
+#' stay in the registries of the layer that registers the kind; the core
+#' keeps the kind's name and the functions that reach its registry, so
+#' [hr_register()] and [hr_modules()] work for it as for the core's own
+#' kinds. Registering a kind again replaces what was kept for it.
 #'
-#' `get` and `set` are how hr_modules() and hr_register() reach the kind's
-#' registry: `get()` returns its entries as a named list, and `set(name, fn,
-#' ..., description, calls, version, contract)` registers one module with the
+#' `get()` returns the kind's entries as a named list. `set(name, fn, ...,
+#' description, calls, version, contract)` registers one module with the
 #' layer's own checks and keeps `version` and `contract` on its entry.
 #' `check(name, client, path, input)` runs the kind's conformance check on
-#' one module and returns an hr_conformance report; check_kind() calls it.
-#' Any of the three may be NULL. They are kept in `hr_state$kind_access`, not
-#' with the kind's other fields.
-#' @noRd
+#' one module and returns an [hr_check_module()] report. Any of the three may
+#' be `NULL`, and a kind without one cannot be used that way.
+#'
+#' @param name The kind, such as `"tool"`.
+#' @param ... Anything else to keep with the kind, such as `registry`, the
+#'   name of the registry its modules are kept in.
+#' @param get,set,check Functions as described above, or `NULL`.
+#' @return `name`, invisibly.
+#' @seealso [hr_register()], [hr_modules()], [hr_check_module()]
+#' @family harness
+#' @export
+#' @examples
+#' \dontrun{
+#' # Registers a kind for the rest of the session.
+#' store <- new.env()
+#' store$entries <- list()
+#' hr_register_kind("demo", registry = "demos",
+#'   get = function() store$entries,
+#'   set = function(name, fn, ..., description = "", calls = NULL, version = NULL,
+#'                  contract = NA_character_) {
+#'     store$entries[[name]] <- list(name = name, fn = fn, description = description,
+#'                                   calls = calls, version = version, contract = contract)
+#'   })
+#' hr_register("demo", "one", fn = identity, description = "the first")
+#' hr_modules("demo")
+#' }
 hr_register_kind <- function(name, ..., get = NULL, set = NULL, check = NULL) {
   if (!is_nonblank(name)) gr_abort("A kind's name must be a non-empty string.")
   if ((!is.null(get) && !is.function(get)) || (!is.null(set) && !is.function(set)) ||

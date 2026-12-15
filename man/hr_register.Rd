@@ -59,19 +59,31 @@ runs, so a reader named \code{"auto"} or with a malformed \code{signature} is re
 here as it is there. \code{\link[=hr_modules]{hr_modules()}} lists the kinds and what each holds.
 }
 \details{
-The kinds the package brings, and the function each one goes through:
+The kinds the package brings, in the order \code{\link[=hr_modules]{hr_modules()}} lists them:
+\itemize{
+\item from the document layer, each through its own registration function:
 \code{"extractor"} (\code{\link[=gr_register_extractor]{gr_register_extractor()}}), \code{"cleaner"}
 (\code{\link[=gr_register_cleaner]{gr_register_cleaner()}}), \code{"segmenter"} (\code{\link[=gr_register_segmenter]{gr_register_segmenter()}}),
 \code{"reader"} (\code{\link[=gr_register_reader]{gr_register_reader()}}), \code{"embedder"}
-(\code{\link[=gr_register_embedder]{gr_register_embedder()}}), \code{"protocol"} (\code{\link[=gr_register_protocol]{gr_register_protocol()}}) and
-\code{"step"}. For a protocol, \code{fn} is the protocol object from
-\code{\link[=gr_protocol]{gr_protocol()}}. For a step, \code{fn} is a step from \code{\link[=hr_step]{hr_step()}}, or a
+(\code{\link[=gr_register_embedder]{gr_register_embedder()}}) and \code{"protocol"} (\code{\link[=gr_register_protocol]{gr_register_protocol()}}).
+For a protocol, \code{fn} is the protocol object from \code{\link[=gr_protocol]{gr_protocol()}}.
+\item from the core: \code{"step"}, where \code{fn} is a step from \code{\link[=hr_step]{hr_step()}}, or a
 function of \verb{(input, ctx)} that \code{hr_register()} passes to \code{\link[=hr_step]{hr_step()}}
-with the name and the arguments in \code{...}.
+with the name and the arguments in \code{...}; \code{"verifier"}, a function of
+\verb{(candidate, ctx)} that returns an \code{\link[=hr_verdict]{hr_verdict()}} (see \code{\link[=hr_verify]{hr_verify()}});
+and \code{"context_strategy"}, a strategy \code{\link[=hr_context_apply]{hr_context_apply()}} runs.
+\item from the coding-agent layer: \code{"tool"}, \code{"sandbox"} and \code{"loop"} (see
+\code{vignette("agent")} and "A read-only tool for the coding agent" in
+\code{vignette("extending")}). Any layer may register a read-only tool.
+}
+
+\code{\link[=hr_register_kind]{hr_register_kind()}} adds a kind. The kinds of record the run store keeps
+are a separate registry, extended with \code{\link[=hr_register_store_kind]{hr_register_store_kind()}}; they
+are not modules, and \code{\link[=hr_modules]{hr_modules()}} does not list them.
 
 A module registered here records two more fields: \code{version}, the version
 you give, and \code{contract}, the version of the module contract the package
-implements, 0.2 in this release. Every listing shows them as its last two
+implements, 0.3 in this release. Every listing shows them as its last two
 columns. A module registered through a kind's own function has \code{NA} in
 both, and its conformance check stays advisory.
 }
@@ -99,7 +111,9 @@ try(hr_register("ranker", "mine", fn = identity))
 Other harness: 
 \code{\link{gr_arm}()},
 \code{\link{gr_condensation_check}()},
+\code{\link{gr_experiment_runner}()},
 \code{\link{gr_qa_reference}()},
+\code{\link{gr_reading_set}()},
 \code{\link{gr_reverse_text}()},
 \code{\link{gr_scorer_answer}()},
 \code{\link{hr_arm}()},
@@ -107,24 +121,61 @@ Other harness:
 \code{\link{hr_benchmark}()},
 \code{\link{hr_chain}()},
 \code{\link{hr_command_digest}()},
+\code{\link{hr_config}()},
+\code{\link{hr_config_diff}()},
+\code{\link{hr_config_governor}()},
+\code{\link{hr_config_hash}()},
+\code{\link{hr_config_options}()},
+\code{\link{hr_config_profile}()},
+\code{\link{hr_config_profile_apply}()},
+\code{\link{hr_constraints}()},
+\code{\link{hr_context_apply}()},
 \code{\link{hr_contrast}()},
+\code{\link{hr_data_framing}()},
+\code{\link{hr_decisions}()},
+\code{\link{hr_design_study}()},
 \code{\link{hr_dialogue_check}()},
+\code{\link{hr_draft_patch}()},
 \code{\link{hr_drift_check}()},
 \code{\link{hr_effort_check}()},
 \code{\link{hr_effort_escalate}()},
 \code{\link{hr_effort_event}()},
 \code{\link{hr_effort_log}()},
+\code{\link{hr_experiment}()},
+\code{\link{hr_experiment_bench}()},
+\code{\link{hr_experiment_metrics}()},
+\code{\link{hr_experiment_read}()},
+\code{\link{hr_experiment_report}()},
+\code{\link{hr_findings}()},
+\code{\link{hr_gate}()},
+\code{\link{hr_instructions}()},
 \code{\link{hr_mdd}()},
 \code{\link{hr_modules}()},
+\code{\link{hr_monitor}()},
+\code{\link{hr_observation_cap}()},
+\code{\link{hr_profile_choose}()},
+\code{\link{hr_profiles}()},
+\code{\link{hr_propose}()},
 \code{\link{hr_reference}()},
+\code{\link{hr_register_kind}()},
+\code{\link{hr_register_profile}()},
 \code{\link{hr_report}()},
 \code{\link{hr_scorer}()},
+\code{\link{hr_secrets_found}()},
 \code{\link{hr_set}()},
 \code{\link{hr_settings}()},
+\code{\link{hr_signoff}()},
 \code{\link{hr_skill}()},
 \code{\link{hr_step}()},
 \code{\link{hr_step_command}()},
 \code{\link{hr_sweep}()},
-\code{\link{hr_sweep_check}()}
+\code{\link{hr_sweep_check}()},
+\code{\link{hr_tests_verdict}()},
+\code{\link{hr_tool}()},
+\code{\link{hr_tool_fn}()},
+\code{\link{hr_tool_loop}()},
+\code{\link{hr_trace_event}()},
+\code{\link{hr_verdict}()},
+\code{\link{hr_verify}()}
 }
 \concept{harness}

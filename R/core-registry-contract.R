@@ -10,10 +10,12 @@
 #' The version of the module contract this core implements.
 #'
 #' 0.2 adds the "protocol" and "step" kinds and the `version` and `contract`
-#' fields of a registry entry (CONTRACT.md). Signal calibrations record their
+#' fields of a registry entry; 0.3 adds the "verifier" and
+#' "context_strategy" kinds, kept by the core, and the "tool", "sandbox" and
+#' "loop" kinds, kept by the coding-agent layer (CONTRACT.md). Signal calibrations record their
 #' own contract version, .hr_signal_contract, which stays at "0.1".
 #' @noRd
-hr_contract_version <- function() "0.2"
+hr_contract_version <- function() "0.3"
 
 #' Check a module against a set of rules
 #'

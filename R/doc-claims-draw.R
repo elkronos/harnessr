@@ -153,10 +153,8 @@
 #' A sign test is weak: with 5 studies or fewer no split, however even or
 #' uneven, can reach p < 0.05, and `print()` warns of low power. Read such a
 #' tally as a count of directions, not as evidence of an effect or of none.
-#' This follows SWiM's guidance on vote counting by direction of effect
-#' (Campbell et al. 2020, BMJ 368:l6890) and Boon and Thomson (2021,
-#' Research Synthesis Methods 12:29-33) on direction tallies and their sign
-#' test.
+#' This is vote counting by direction of effect, with the sign test on the
+#' direction tally.
 #'
 #' @section Moderators:
 #' A moderator is kept only when it separates a claim's supporting studies
@@ -174,8 +172,8 @@
 #'
 #' These are between-study comparisons of direction, not tests of an
 #' interaction on effect sizes. Assess each moderator you rely on against the
-#' ICEMAN items for effect modification (Schandelmaier et al. 2020, CMAJ
-#' 192:E901-E906); harnessr scores none of them, and lists them, with what it
+#' ICEMAN items for effect modification; harnessr scores none of them, and
+#' lists them, with what it
 #' reports on each, in the audit report:
 #' \itemize{
 #'   \item Is the effect modification based on comparison within studies
@@ -250,7 +248,10 @@
 #'       5 studies or fewer, so that no split of it can reach p < 0.05. See
 #'       "Direction of effect" below.}
 #'     \item{`support`}{Long: `claim_id`, `study`, `role` (`"supports"` or
-#'       `"contradicts"`). Join it to `$studies` to reach documents and quotes.}
+#'       `"contradicts"`). Join it to `$studies` to reach documents and quotes.
+#'       When the extraction carried its evidence, also `document_id`,
+#'       `chunk_ids` and `pages`: where the study's verified values are in its
+#'       document (chunk ids and pages comma-joined, or NA).}
 #'     \item{`studies`}{The rows the claims were drawn from, numbered.}
 #'     \item{`dropped`}{What verification removed, and why.}
 #'     \item{`partial`}{`TRUE` when some studies contributed nothing because
@@ -262,9 +263,10 @@
 #'     \item{`hidden`}{The columns withheld from the model as bibliographic.}
 #'     \item{`values`}{Each extracted value of the studies, one row per study
 #'       and field: `study`, `document`, `field`, `value`, `status`
-#'       (`"verified"`, `"unverified"` or `"not reported"`) and `quote` (the
-#'       verified quote, else the closest one given, else `NA`). Empty for a
-#'       bare table, which carries no quotes.}
+#'       (`"verified"`, `"unverified"` or `"not reported"`), `quote` (the
+#'       verified quote, else the closest one given, else `NA`), and
+#'       `document_id`, `chunk_id` and `page`, where that quote is in the
+#'       document. Empty for a bare table, which carries no quotes.}
 #'     \item{`moderators`}{One row per claim that names a moderator:
 #'       `claim_id`, `moderator`, `declared`, `exploratory`, `n_support` and
 #'       `n_contradict` (the studies on each side that report it),
@@ -303,6 +305,7 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
     gr_abort("`moderators` must be NULL or a character vector of column names.",
              class = "gr_bad_setting")
   }
+  if (inherits(extraction, "gr_extraction")) gr_validate_extraction(extraction)
   tab <- if (inherits(extraction, "gr_extraction")) extraction$table else extraction
   if (!is.data.frame(tab) || !nrow(tab)) {
     gr_abort("`extraction` must be a gr_extraction, or a data frame shaped like its $table.",

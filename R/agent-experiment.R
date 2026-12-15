@@ -1,0 +1,327 @@
+# agent-experiment.R: coding-agent runs as experiment runs, and the task
+# sets and reference configuration experiments are measured on.
+#
+# hr_experiment() in the core drives arms x tasks x seeds and knows nothing
+# of agents. ag_experiment_runner() is the runner it calls for agent runs:
+# one ag_run() in the experiment's run folder, turned into the record the
+# core writes. A task set is a frozen, versioned list of task specifications
+# whose version is the hash of its content, so a changed set can never pass
+# for the old one; the reference configuration is pinned by hash so a change
+# to the defaults shows up as a different reference.
+
+#' Agent runs as experiment runs
+#'
+#' Makes the `runner` [hr_experiment()] calls for coding-agent runs: each
+#' arm is an [hr_config()], each task an [ag_task()], and each run an
+#' [ag_run()] in the run folder the experiment gives it. A run counts as
+#' solved when it ends `"passed"`, as unscored (`NA`) when the task has no
+#' tests (`"submitted"`), and as not solved otherwise.
+#'
+#' @param client The client every run uses, or a function `(arm, seed)`
+#'   that returns one, for arms that differ in model.
+#' @param model The model to ask, or `NULL` for each configuration's
+#'   `model.actor`.
+#' @param sandbox The sandbox kind, as in [ag_run()].
+#' @param ... Passed to every run's sandbox, such as `memory` and `cpus` for
+#'   `"container"` (see [ag_sandbox()] and [ag_sandbox_size()]).
+#' @return A function `(arm, task, seed, run_dir)` returning the run's
+#'   record: `correct`, `status`, `stop_reason`, `spent_usd`, `steps`,
+#'   `calls`, `rounds` (test rounds), `denials`, `patch_lines`, and the
+#'   metrics of `result.json` (tokens, seconds, compactions, refusals),
+#'   with `cap_hit` naming the cap that stopped a `"budget"` run.
+#' @seealso [hr_experiment()], [ag_run()], [ag_task_set()]
+#' @family agent
+#' @export
+#' @examples
+#' \dontrun{
+#' runner <- ag_experiment_runner(hr_client(model = "m", api = "chat"))
+#' arms <- list(ref = hr_config("automated"),
+#'              ref_rerun = hr_config("automated"),
+#'              bash_only = hr_config("automated", tools.catalog = "bash_only"))
+#' tasks <- ag_task_set_tasks(ag_task_set_read(
+#'   system.file("agent-tasks", "toy.json", package = "harnessr")))
+#' ex <- hr_experiment(arms, tasks, runner, "my-experiment", seeds = 1:5,
+#'                     max_usd = 10, run_usd = 0.5)
+#' hr_experiment_report(ex, "ref", rerun = "ref_rerun")
+#' }
+ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
+  force(client); force(model); force(sandbox)
+  sandbox_args <- list(...)
+  function(arm, task, seed, run_dir) {
+    if (!inherits(arm, "hr_config")) {
+      ag_abort("Each arm of an agent experiment must be an hr_config().", "gr_bad_setting")
+    }
+    if (!inherits(task, "ag_task")) {
+      ag_abort("Each task of an agent experiment must be an ag_task().", "gr_bad_setting")
+    }
+    cl <- if (is.function(client)) client(arm, seed) else client
+    res <- do.call(ag_run, c(list(task, cl, arm, model = model, run_dir = run_dir,
+                                  sandbox = sandbox), sandbox_args))
+    m <- res$metrics %ag||% list()
+    cap <- if (identical(res$status, "budget")) as.character(res$stop_reason %ag||% NA) else NA
+    c(list(correct = switch(res$status, passed = TRUE, submitted = NA, FALSE),
+           status = res$status, stop_reason = res$stop_reason %ag||% NA,
+           spent_usd = res$spent_usd %ag||% 0, steps = res$steps %ag||% NA,
+           calls = res$calls %ag||% NA, rounds = length(res$rounds),
+           denials = res$denials %ag||% 0L, patch_lines = res$patch_lines %ag||% 0L,
+           cap_hit = cap, run_id = res$run_id %ag||% NA),
+      m[vapply(m, function(v) is.atomic(v) && length(v) == 1L, logical(1))])
+  }
+}
+
+#' Versioned task sets
+#'
+#' A task set is a frozen list of coding tasks that experiments are
+#' measured on. `ag_task_set()` builds one from task specifications and
+#' gives it a version, the first 12 characters of the hash of its content:
+#' change a prompt, a test or a file and the set gets a new version.
+#' `ag_task_set_write()` saves it as `<name>-<version>.json`, and
+#' `ag_task_set_read()` reads it back and refuses a file whose content no
+#' longer matches its version (class `ag_task_set_changed`).
+#' `ag_task_set_tasks()` turns the specifications into [ag_task()]s.
+#'
+#' A specification is a list with `id`, `prompt` and `test` (as in
+#' [ag_task()]), optionally `ref`, `protected`, `hidden`, `cluster`,
+#' `replaced`, `family`, `size` and `tags`, and
+#' where its repository comes from: either `files`, a named list of file
+#' contents from which a small git repository is made (a toy task), or
+#' `repo = TRUE` for a task on the repository given to
+#' `ag_task_set_tasks()` (a task mined from that repository's history,
+#' whose `ref` is the commit it starts from). The toy set shipped with the
+#' package is `system.file("agent-tasks", "toy.json", package =
+#' "harnessr")`.
+#'
+#' `ag_task_set_write()` writes plain ASCII JSON: other characters, and the
+#' second hyphen of a double hyphen, are `\u` escapes, so the file reads
+#' the same in every locale and code quoted in a task passes text checks.
+#'
+#' @param specs A list of task specifications (not [ag_task()]s).
+#' @param name The set's name: letters, digits, `.`, `_` and `-`.
+#' @param set An `ag_task_set`.
+#' @param dir The folder to write to.
+#' @param path A file written by `ag_task_set_write()`.
+#' @param repo The repository for specifications with `repo = TRUE`.
+#' @param x An `ag_task_set`.
+#' @param ... Ignored.
+#' @return `ag_task_set()` and `ag_task_set_read()` return an object of
+#'   class `ag_task_set`, a list with `name`, `version` and `specs`.
+#'   `ag_task_set_write()` returns the file's path. `ag_task_set_tasks()`
+#'   returns a named list of [ag_task()]s.
+#' @seealso [hr_experiment()], [ag_reference_config()]
+#' @family agent
+#' @export
+#' @examples
+#' set <- ag_task_set(list(list(
+#'   id = "add-one", prompt = "Make f() add one.", test = "testthat",
+#'   files = list("R/a.R" = "f <- function(x) x\n",
+#'                "tests/testthat/test-a.R" = "test_that('f', expect_equal(f(1), 2))\n"))),
+#'   name = "tiny")
+#' set
+#' f <- ag_task_set_write(set, tempdir())
+#' identical(ag_task_set_read(f)$version, set$version)
+ag_task_set <- function(specs, name) {
+  if (!ag_is_string(name) || !grepl("^[A-Za-z0-9_.-]+$", name)) {
+    ag_abort("`name` must use only letters, digits, '.', '_' and '-'.", "gr_bad_setting")
+  }
+  if (!is.list(specs) || !length(specs)) {
+    ag_abort("`specs` must be a non-empty list of task specifications.", "gr_bad_setting")
+  }
+  specs <- lapply(specs, ag_task_spec_check)
+  ids <- vapply(specs, function(s) s$id, character(1))
+  if (anyDuplicated(ids)) ag_abort("Task ids in a set must be unique.", "gr_bad_setting")
+  names(specs) <- NULL
+  structure(list(name = name, version = ag_task_set_version(specs), specs = specs),
+            class = "ag_task_set")
+}
+
+#' @rdname ag_task_set
+#' @export
+print.ag_task_set <- function(x, ...) {
+  cat(sprintf("<ag_task_set> %s, version %s, %d task(s)\n", x$name, x$version,
+              length(x$specs)))
+  for (s in utils::head(x$specs, 10L)) {
+    cat(sprintf("  %-24s %s\n", s$id, substr(gsub("\\s+", " ", s$prompt), 1L, 60L)))
+  }
+  if (length(x$specs) > 10L) cat(sprintf("  ... and %d more\n", length(x$specs) - 10L))
+  invisible(x)
+}
+
+#' @rdname ag_task_set
+#' @export
+ag_task_set_write <- function(set, dir) {
+  if (!inherits(set, "ag_task_set")) ag_abort("`set` must come from ag_task_set().",
+                                               "gr_bad_setting")
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  path <- file.path(dir, sprintf("%s-%s.json", set$name, set$version))
+  txt <- jsonlite::toJSON(unclass(set), auto_unbox = TRUE, pretty = TRUE, null = "null",
+                          digits = NA)
+  writeLines(ag_json_ascii(txt), path, useBytes = TRUE)
+  path
+}
+
+#' JSON text as plain ASCII: every other character, and the second hyphen of
+#' a double hyphen, written as a \u escape. The file reads back to the same
+#' strings, reads the same in every locale, and code quoted in a task (a mined
+#' test file, say) does not trip a check on dashes in added lines.
+#' @noRd
+ag_json_ascii <- function(txt) {
+  txt <- enc2utf8(paste(txt, collapse = "\n"))
+  cp <- utf8ToInt(txt)
+  if (!length(cp) || anyNA(cp)) return(txt)
+  esc <- function(u) sprintf("\\u%04x", u)
+  out <- character(length(cp))
+  plain <- cp < 128L
+  out[plain] <- strsplit(intToUtf8(cp[plain]), "", fixed = TRUE)[[1]]
+  hy <- which(cp == 45L)
+  hy <- hy[hy > 1L & cp[pmax(hy - 1L, 1L)] == 45L]
+  out[hy] <- esc(45L)
+  bmp <- !plain & cp < 65536L
+  out[bmp] <- esc(cp[bmp])
+  astral <- which(cp >= 65536L)
+  v <- cp[astral] - 65536L
+  out[astral] <- paste0(esc(55296L + v %/% 1024L), esc(56320L + v %% 1024L))
+  paste(out, collapse = "")
+}
+
+#' @rdname ag_task_set
+#' @export
+ag_task_set_read <- function(path) {
+  if (!ag_is_string(path) || !file.exists(path)) {
+    ag_abort(sprintf("No task set file '%s'.", path %ag||% ""), "gr_bad_setting")
+  }
+  x <- jsonlite::fromJSON(path, simplifyVector = FALSE)
+  specs <- lapply(x$specs, ag_task_spec_restore)
+  set <- ag_task_set(specs, x$name)
+  if (!identical(set$version, x$version)) {
+    ag_abort(sprintf(paste0("The task set in '%s' says version %s, but its content hashes to %s: ",
+                            "it was changed after it was written. Give the changed set a new ",
+                            "name or write it again."), path, x$version, set$version),
+             "ag_task_set_changed")
+  }
+  set
+}
+
+#' @rdname ag_task_set
+#' @export
+ag_task_set_tasks <- function(set, repo = NULL) {
+  if (!inherits(set, "ag_task_set")) ag_abort("`set` must come from ag_task_set().",
+                                               "gr_bad_setting")
+  out <- lapply(set$specs, function(s) {
+    root <- if (!is.null(s$files)) {
+      ag_toy_repo(s$files)
+    } else {
+      if (!ag_is_string(repo) || !dir.exists(repo)) {
+        ag_abort(sprintf("Task '%s' runs on a repository: give `repo`.", s$id), "gr_bad_setting")
+      }
+      repo
+    }
+    ag_task(root, s$prompt, test = s$test, ref = s$ref %ag||% "HEAD", id = s$id,
+            protected = s$protected, hidden = s$hidden, cluster = s$cluster,
+            replaced = s$replaced %ag||% "remove", family = s$family, size = s$size,
+            tags = s$tags)
+  })
+  names(out) <- vapply(set$specs, function(s) s$id, character(1))
+  out
+}
+
+#' The reference configuration
+#'
+#' The configuration experiments are compared against: the `"automated"`
+#' profile of [hr_config()], pinned by its hash. The pin is in
+#' `system.file("agent-tasks", "reference-config.json", package =
+#' "harnessr")`. When the profile's defaults change, the hash no longer
+#' matches the pin and `ag_reference_config()` warns (class
+#' `ag_reference_changed`): results measured against the old reference are
+#' not comparable with new ones until the pin is moved on purpose.
+#'
+#' @param ... Settings that override the reference, as in [hr_config()];
+#'   an overridden reference is an arm, not the reference, and is not
+#'   checked against the pin.
+#' @return An [hr_config()], with the attribute `pinned` (`TRUE` when its
+#'   hash is the pinned one).
+#' @seealso [hr_config()], [ag_task_set()], [hr_experiment()]
+#' @family agent
+#' @export
+#' @examples
+#' ref <- ag_reference_config()
+#' attr(ref, "pinned")
+#' hr_config_hash(ref)
+ag_reference_config <- function(...) {
+  cfg <- hr_config("automated", ...)
+  if (...length()) {
+    attr(cfg, "pinned") <- FALSE
+    return(cfg)
+  }
+  pin_file <- system.file("agent-tasks", "reference-config.json", package = "harnessr")
+  pin <- if (nzchar(pin_file)) jsonlite::fromJSON(pin_file)$hash else NA_character_
+  ok <- identical(hr_config_hash(cfg), pin)
+  if (!ok) {
+    warning(structure(class = c("ag_reference_changed", "warning", "condition"), list(
+      message = paste0("The reference configuration's hash differs from the pinned one: the ",
+                       "\"automated\" profile's defaults changed. Results against the old ",
+                       "reference are not comparable; move the pin on purpose ",
+                       "(inst/agent-tasks/reference-config.json)."), call = NULL)))
+  }
+  attr(cfg, "pinned") <- ok
+  cfg
+}
+
+#' Check one task specification and return it in a fixed form, so the same
+#' content always hashes the same.
+#' @noRd
+ag_task_spec_check <- function(s) {
+  if (inherits(s, "ag_task")) {
+    ag_abort("Give task specifications to ag_task_set(), not ag_task()s.", "gr_bad_setting")
+  }
+  if (!is.list(s)) ag_abort("Each task specification must be a list.", "gr_bad_setting")
+  if (!ag_is_string(s$id) || !grepl("^[A-Za-z0-9_.-]+$", s$id)) {
+    ag_abort("Each task needs an `id` of letters, digits, '.', '_' and '-'.", "gr_bad_setting")
+  }
+  if (!ag_is_string(s$prompt)) ag_abort(sprintf("Task '%s' needs a `prompt`.", s$id),
+                                        "gr_bad_setting")
+  if (is.null(s$files) == !isTRUE(s$repo)) {
+    ag_abort(sprintf("Task '%s' needs either `files` or `repo = TRUE`.", s$id), "gr_bad_setting")
+  }
+  # A task set is JSON, which holds only UTF-8 text: a file in another
+  # encoding (a Latin-1 test fixture, say) would be written as bytes no
+  # reader accepts.
+  strs <- unlist(s, use.names = FALSE)
+  strs <- strs[is.character(strs)]
+  if (length(strs) && !all(validUTF8(strs[!is.na(strs)]))) {
+    ag_abort(sprintf(paste("Task '%s' holds text that is not UTF-8 (a file in another",
+                           "encoding); a task set cannot keep it."), s$id), "ag_not_utf8")
+  }
+  named_text <- function(v, what) {
+    if (is.null(v)) return(NULL)
+    if (!is.list(v) || is.null(names(v)) || !all(vapply(v, is.character, logical(1)))) {
+      ag_abort(sprintf("Task '%s': `%s` must be a named list of file contents.", s$id, what),
+               "gr_bad_setting")
+    }
+    v <- lapply(v, function(x) paste(x, collapse = "\n"))
+    v[order(names(v), method = "radix")]
+  }
+  out <- list(id = s$id, prompt = s$prompt,
+              test = if (is.null(s$test)) NULL else as.character(unlist(s$test)),
+              ref = s$ref %ag||% "HEAD",
+              protected = if (length(s$protected)) sort(as.character(unlist(s$protected))),
+              hidden = named_text(s$hidden, "hidden"), cluster = s$cluster %ag||% s$id,
+              files = named_text(s$files, "files"), repo = isTRUE(s$repo),
+              source = s$source, family = s$family, size = s$size, tags = ag_task_tags(s$tags),
+              replaced = if (!is.null(s$replaced)) ag_task_replaced(as.character(unlist(s$replaced))))
+  out[!vapply(out, is.null, logical(1))]
+}
+
+#' A specification as read from JSON: lists of one string back to strings.
+#' @noRd
+ag_task_spec_restore <- function(s) {
+  if (!is.null(s$test)) s$test <- as.character(unlist(s$test))
+  if (!is.null(s$protected)) s$protected <- as.character(unlist(s$protected))
+  if (!is.null(s$tags)) s$tags <- as.character(unlist(s$tags))
+  s
+}
+
+#' The version of a set: the first 12 characters of its content's hash.
+#' @noRd
+ag_task_set_version <- function(specs) {
+  substr(hr_hash(specs), 1L, 12L)
+}

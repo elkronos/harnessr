@@ -5,8 +5,7 @@
 #' After each screened record, tests the null hypothesis that recall is still
 #' below `target`, given what has been screened and how many records are left.
 #' Screening may stop at the first record where the p-value falls below
-#' `alpha`. This is the test of Callaghan and Muller-Hansen (2020), computed
-#' with [stats::phyper()]. It is for prioritised screening only (records read
+#' `alpha`. The test is computed with [stats::phyper()]. It is for prioritised screening only (records read
 #' in ranked order, as [hr_baseline_ranker()] simulates); a one-pass screen
 #' that reads every record has no stopping point to choose.
 #'
@@ -55,10 +54,6 @@
 #'     reached there.
 #'   * `work_saved`: 1 - stop_at / n_total.
 #'   * `target`, `alpha`, `n_total` and `n_screened`.
-#' @references
-#' Callaghan, M. W. and Muller-Hansen, F. (2020). Statistical stopping
-#' criteria for automated screening in systematic reviews. *Systematic
-#' Reviews* 9, 273.
 #' @seealso [hr_baseline_ranker()] for a simulated screening order.
 #' @export
 #' @examples

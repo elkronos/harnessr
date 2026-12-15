@@ -57,8 +57,10 @@ instructions, and nothing in the result would show it.
 
 \code{temperature} belongs to the chat object: ellmer fixes
 sampling parameters when the chat is constructed, so a \code{temperature} in a
-\code{\link[=gr_read_spec]{gr_read_spec()}} cannot be honoured per-call; the adapter ignores it and
-warns once (\code{gr_ellmer_temperature}). Build a second chat if you need a second
+\code{\link[=gr_read_spec]{gr_read_spec()}} or an \code{\link[=hr_call]{hr_call()}}, or set with \code{hr_options(temperature =)},
+cannot be honoured per-call; the adapter ignores it and warns once
+(\code{gr_ellmer_temperature}). A model that takes no temperature (see
+\code{\link[=hr_model_info]{hr_model_info()}}) is given none, so it is not warned about. Build a second chat if you need a second
 temperature.
 
 Reasoning effort is the same. An \code{effort} in a \code{\link[=gr_read_spec]{gr_read_spec()}}, or given to
@@ -96,6 +98,16 @@ the provider, endpoint, model, the chat's \code{params()} and \code{api_args}, a
 system prompt, so two chats that differ in any of them never share answers.
 A chat whose settings cannot be read gets an identity that lasts only for the
 session.
+}
+
+\section{Tools}{
+
+An ellmer chat runs the tools registered on it by itself, inside its own
+loop, where no limit, policy or sandbox of this package can see them. So a
+request with \code{tools}, or with tool messages, is refused before anything is
+sent, with an error of class \code{hr_tools_unsupported}; use \code{\link[=hr_client]{hr_client()}} for
+tool calls, which returns them unrun. Tools you register on the chat
+yourself are carried onto each call's copy as before, and ellmer runs them.
 }
 
 \examples{

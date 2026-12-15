@@ -355,7 +355,11 @@ extract_html <- function(path, opts) {
   # choice, what shows only without scripts, and the choices of a drop-down.
   xml2::xml_remove(xml2::xml_find_all(doc, paste0(
     "//script|//style|//nav|//footer|//noscript|//template|//svg|//select")))
-  as_blocks(html_blocks(doc))
+  mode <- as_chr1(opts[["hidden_text", exact = TRUE]], "off")
+  hidden <- if (!identical(mode, "off")) html_hidden_nodes(doc, mode)
+  out <- as_blocks(html_blocks(doc))
+  if (!is.null(hidden)) attr(out, "gr_hidden") <- hidden
+  out
 }
 
 #' Elements a browser starts on a line of their own. Text anywhere else (in a
@@ -644,6 +648,15 @@ extract_pdf <- function(path, opts) {
   }
   pages <- pdftools::pdf_text(path)
   pages <- vapply(pages, as_chr1, character(1), USE.NAMES = FALSE)
+  # Text too small to read or off the page, from the text layer, before OCR
+  # and the layout pass read the pages.
+  hidden_mode <- as_chr1(opts[["hidden_text", exact = TRUE]], "off")
+  hidden <- NULL
+  if (!identical(hidden_mode, "off")) {
+    hw <- pdf_hidden_words(path, pages, hidden_mode)
+    pages <- hw$pages
+    hidden <- hw$found
+  }
   # Pages whose text came from OCR rather than the text layer. Tesseract already
   # returns a page in reading order, so the column pass below leaves them alone.
   ocr_done <- rep(FALSE, length(pages))
@@ -736,6 +749,7 @@ extract_pdf <- function(path, opts) {
   # How many pages the file has, for a page count that does not stop at the
   # last page any block came from.
   attr(out, "gr_pages") <- length(pages)
+  if (!is.null(hidden)) attr(out, "gr_hidden") <- hidden
   out
 }
 
@@ -858,10 +872,12 @@ extract_docx <- function(path, opts) {
   doc_xml <- file.path(dir, "word", "document.xml")
   blocks <- data.frame(text = character(0), section = character(0), kind = character(0),
                        stringsAsFactors = FALSE)
+  hidden <- NULL
   if (file.exists(doc_xml)) {
     # Tables row by row, notes beside what cites them, headings by style name;
     # see ingest-docx.R.
-    blocks <- docx_blocks(dir)
+    blocks <- docx_blocks(dir, hidden = as_chr1(opts[["hidden_text", exact = TRUE]], "off"))
+    hidden <- attr(blocks, "gr_hidden", exact = TRUE)
   } else if (requireNamespace("readtext", quietly = TRUE)) {
     blocks <- data.frame(text = paragraphs_of(as_chr1(readtext::readtext(path)$text)),
                          section = NA_character_, kind = "body", stringsAsFactors = FALSE)
@@ -882,7 +898,9 @@ extract_docx <- function(path, opts) {
       }
     }
   }
-  as_blocks(blocks)
+  out <- as_blocks(blocks)
+  if (!is.null(hidden)) attr(out, "gr_hidden") <- hidden
+  out
 }
 
 #' OCR the images of a Word file, one string per image. An image whose OCR

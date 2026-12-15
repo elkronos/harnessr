@@ -1,20 +1,22 @@
 # test-core-kinds.R: the kinds of module the core is told about, and the
 # version of the module contract it implements.
 
-test_that("the contract version is 0.2, and signal calibrations keep 0.1", {
-  expect_identical(harnessr:::hr_contract_version(), "0.2")
+test_that("the contract version is 0.3, and signal calibrations keep 0.1", {
+  expect_identical(harnessr:::hr_contract_version(), "0.3")
   expect_identical(harnessr:::.hr_signal_contract, "0.1")
 })
 
-test_that("the document layer registers its six kinds at load, and the core its step kind", {
+test_that("the document layer registers its six kinds at load, the core its step, verifier and context strategy kinds, and the agent layer its tool, sandbox and loop kinds", {
   kinds <- harnessr:::hr_kinds()
   expect_identical(names(kinds),
                    c("extractor", "cleaner", "segmenter", "reader", "embedder", "protocol",
-                     "step"))
+                     "step", "verifier", "context_strategy", "tool", "sandbox", "loop"))
   expect_identical(vapply(kinds, `[[`, "", "registry"),
                    c(extractor = "extractors", cleaner = "cleaners",
                      segmenter = "segmenters", reader = "readers",
-                     embedder = "embedders", protocol = "protocols", step = "steps"))
+                     embedder = "embedders", protocol = "protocols", step = "steps",
+                     verifier = "verifiers", context_strategy = "context_strategies",
+                     tool = "tools", sandbox = "sandboxes", loop = "loops"))
   # The model registry stays outside the module registry.
   expect_false("model" %in% names(kinds))
 })

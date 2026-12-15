@@ -159,7 +159,8 @@ hr_trace_read <- function(source) {
 .hr_governor_types <- c(
   max_calls = "number", max_cost_usd = "number", max_tokens_total = "number",
   max_output_tokens = "number", allowed_models = "array", allow_unpriced = "flag",
-  reserve_calls = "number", reserve_usd = "number"
+  reserve_calls = "number", reserve_usd = "number", max_steps = "number",
+  max_wall_clock_s = "number"
 )
 
 #' Does `v`, read from JSON, have the type `type` names? NULL always does.
@@ -337,6 +338,8 @@ governor_from_json <- function(g) {
               allowed_models = models, allow_unpriced = g[["allow_unpriced"]])
   if (!is.null(g[["reserve_calls"]])) gov$reserve_calls <- g[["reserve_calls"]]
   if (!is.null(g[["reserve_usd"]])) gov$reserve_usd <- g[["reserve_usd"]]
+  if (!is.null(g[["max_steps"]])) gov$max_steps <- as.numeric(g[["max_steps"]])
+  if (!is.null(g[["max_wall_clock_s"]])) gov$max_wall_clock_s <- as.numeric(g[["max_wall_clock_s"]])
   structure(gov, class = "hr_governor")
 }
 

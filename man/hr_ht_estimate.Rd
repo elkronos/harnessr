@@ -68,7 +68,7 @@ that total over length(yhat_pop). It stays unbiased whatever the quality of
 the predictions, and its variance shrinks as they improve.
 
 The interval is a percentile bootstrap with the finite population
-correction: the rescaling bootstrap of Rao and Wu (1988) with n_h - 1 draws
+correction: the Rao-Wu rescaling bootstrap with n_h - 1 draws
 per stratum. In each of \code{B} resamples (under \code{seed}, with the caller's
 random state put back) each stratum h draws n_h - 1 of its n_h sampled
 units with replacement, and unit i gets the weight multiplier
@@ -96,21 +96,6 @@ hr_ht_estimate(eligible * kept, pi, strata = kept, estimand = "ratio",
 
 # Estimated number of eligible records in the population.
 hr_ht_estimate(eligible, pi, strata = kept, estimand = "total", B = 500)
-}
-\references{
-Horvitz, D. G. and Thompson, D. J. (1952). A generalization of sampling
-without replacement from a finite universe. \emph{Journal of the American
-Statistical Association} 47(260), 663-685.
-
-Hajek, J. (1971). Comment on a paper by D. Basu. In Godambe, V. P. and
-Sprott, D. A. (eds), \emph{Foundations of Statistical Inference}, 236.
-
-Rao, J. N. K. and Wu, C. F. J. (1988). Resampling inference with complex
-survey data. \emph{Journal of the American Statistical Association} 83(401),
-231-241.
-
-Sarndal, C.-E., Swensson, B. and Wretman, J. (1992). \emph{Model Assisted Survey
-Sampling}. Springer. (The difference estimator, section 6.3.)
 }
 \seealso{
 Other statistics: 

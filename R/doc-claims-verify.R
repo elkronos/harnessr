@@ -172,7 +172,7 @@ empty_dropped <- function() {
 }
 
 #' The items of ICEMAN, the Instrument to assess the Credibility of Effect
-#' Modification ANalyses (Schandelmaier et al. 2020, CMAJ 192:E901-E906), that
+#' Modification ANalyses, that
 #' apply to a moderator found across studies, paraphrased. harnessr lists them
 #' for the user to assess; it scores none of them. What it reports bears on
 #' two: whether the moderator was declared in advance, and the Fisher test,

@@ -115,7 +115,7 @@ screening_recall <- function(of, kept, eligible, tab, recall_target, conf, max_l
   } else if (of %in% c("all", "unknown")) {
     # One simple random sample of everything screened: the eligible records in
     # it are a random sample of all eligible records, and the share kept is
-    # bounded with Clopper-Pearson (Lewis, Yang and Frieder 2021). That bound
+    # bounded with Clopper-Pearson. That bound
     # treats the frame as infinite. When the sample is every screened record
     # there is no sampling error, recall is known exactly and is its own
     # bound, as hyper_bounds() gives for n = N in the stacked branch.
@@ -244,7 +244,7 @@ worst_case_recall <- function(of, kept, eligible, rows, tab, recall_target, conf
 #'     k >= ln(alpha) / ln(T)
 #'
 #' eligible records have been judged: 29 for T = 0.90, 59 for 0.95 and 299
-#' for 0.99 at 95% confidence (Lewis, Yang and Frieder 2021). Divided by the
+#' for 0.99 at 95% confidence. Divided by the
 #' expected `prevalence` it gives the number of records to draw (59 / 0.05 =
 #' 1180). The ten eligible records 0.6.0 asked for support a lower bound of
 #' only 0.74, even with all ten found.
@@ -290,13 +290,6 @@ worst_case_recall <- function(of, kept, eligible, rows, tab, recall_target, conf
 #' @return A one-row data frame: the settings, `positives` (eligible records
 #'   needed, for `"all"`), `n` (records to draw), `n_binomial`, `n_exact`,
 #'   `rule` and `note`.
-#' @references
-#' Lewis, D. D., Yang, E. and Frieder, O. (2021). Certifying one-phase
-#' technology-assisted reviews. *Proceedings of the 30th ACM International
-#' Conference on Information and Knowledge Management*, 893-902.
-#'
-#' Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or fiducial
-#' limits illustrated in the case of the binomial. *Biometrika* 26(4), 404-413.
 #' @seealso [gr_reference()], [gr_calibrate()]
 #' @family corpus functions
 #' @export

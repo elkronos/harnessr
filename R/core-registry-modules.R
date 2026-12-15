@@ -30,19 +30,30 @@ kind_access <- function(kind, need = c("get", "set", "check")) {
 #' runs, so a reader named `"auto"` or with a malformed `signature` is refused
 #' here as it is there. [hr_modules()] lists the kinds and what each holds.
 #'
-#' The kinds the package brings, and the function each one goes through:
-#' `"extractor"` ([gr_register_extractor()]), `"cleaner"`
-#' ([gr_register_cleaner()]), `"segmenter"` ([gr_register_segmenter()]),
-#' `"reader"` ([gr_register_reader()]), `"embedder"`
-#' ([gr_register_embedder()]), `"protocol"` ([gr_register_protocol()]) and
-#' `"step"`. For a protocol, `fn` is the protocol object from
-#' [gr_protocol()]. For a step, `fn` is a step from [hr_step()], or a
-#' function of `(input, ctx)` that `hr_register()` passes to [hr_step()]
-#' with the name and the arguments in `...`.
+#' The kinds the package brings, in the order [hr_modules()] lists them:
+#'
+#' - from the document layer, each through its own registration function:
+#'   `"extractor"` ([gr_register_extractor()]), `"cleaner"`
+#'   ([gr_register_cleaner()]), `"segmenter"` ([gr_register_segmenter()]),
+#'   `"reader"` ([gr_register_reader()]), `"embedder"`
+#'   ([gr_register_embedder()]) and `"protocol"` ([gr_register_protocol()]).
+#'   For a protocol, `fn` is the protocol object from [gr_protocol()].
+#' - from the core: `"step"`, where `fn` is a step from [hr_step()], or a
+#'   function of `(input, ctx)` that `hr_register()` passes to [hr_step()]
+#'   with the name and the arguments in `...`; `"verifier"`, a function of
+#'   `(candidate, ctx)` that returns an [hr_verdict()] (see [hr_verify()]);
+#'   and `"context_strategy"`, a strategy [hr_context_apply()] runs.
+#' - from the coding-agent layer: `"tool"`, `"sandbox"` and `"loop"` (see
+#'   `vignette("agent")` and "A read-only tool for the coding agent" in
+#'   `vignette("extending")`). Any layer may register a read-only tool.
+#'
+#' [hr_register_kind()] adds a kind. The kinds of record the run store keeps
+#' are a separate registry, extended with [hr_register_store_kind()]; they
+#' are not modules, and [hr_modules()] does not list them.
 #'
 #' A module registered here records two more fields: `version`, the version
 #' you give, and `contract`, the version of the module contract the package
-#' implements, 0.2 in this release. Every listing shows them as its last two
+#' implements, 0.3 in this release. Every listing shows them as its last two
 #' columns. A module registered through a kind's own function has `NA` in
 #' both, and its conformance check stays advisory.
 #'
@@ -105,10 +116,13 @@ hr_register <- function(kind, name, fn, ..., description = "", calls = NULL, ver
 
 #' List the registered modules of every kind
 #'
-#' `hr_modules()` returns one table across the kinds of module: each registered extractor, cleaner,
-#' segmenter, reader, embedder, protocol and step, with its description, the
+#' `hr_modules()` returns one table across the kinds of module: each
+#' registered extractor, cleaner, segmenter, reader, embedder, protocol, step,
+#' verifier, context strategy, agent tool, sandbox and loop, and the modules
+#' of any kind added with [hr_register_kind()], with its description, the
 #' call stems it declares, its version and the contract it was registered
-#' under. Ask for one kind to add the columns only that kind has, such
+#' under. The run store's kinds of record ([hr_register_store_kind()]) are
+#' not modules and are not listed. Ask for one kind to add the columns only that kind has, such
 #' as a reader's `signature` or an extractor's `extensions`. The kind's own
 #' listing, such as [gr_readers()], keeps its columns and adds `version` and
 #' `contract` as its last two.
@@ -204,15 +218,23 @@ check_kind <- function(kind, name, client = NULL, path = NULL, input = NULL) {
   kind_access(kind, "check")(name, client = client, path = path, input = input)
 }
 
-#' Tell the core about its own kind of module, "step", run by .onLoad() after
-#' the document layer has registered its kinds. Steps are kept in
-#' `hr_state$steps`. The model registry stays outside the module registry.
+#' Tell the core about its own kinds of module, "step", "verifier" and
+#' "context_strategy", run by .onLoad() after the document layer has
+#' registered its kinds. Each is kept in hr_state under its registry name. The model registry stays outside the module registry.
 #' @noRd
 register_core_kinds <- function() {
   hr_register_kind("step", registry = "steps",
                    get = function() hr_state$steps,
                    set = register_step,
                    check = check_step)
+  hr_register_kind("verifier", registry = "verifiers",
+                   get = function() hr_state$verifiers,
+                   set = register_verifier,
+                   check = check_verifier)
+  hr_register_kind("context_strategy", registry = "context_strategies",
+                   get = function() hr_state$context_strategies,
+                   set = register_context_strategy,
+                   check = check_context_strategy)
   invisible(NULL)
 }
 

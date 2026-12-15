@@ -48,7 +48,7 @@ with confidence \code{1 - delta}, on the calibration half of the record.
 }
 \section{The procedure}{
 
-Learn-then-Test (Angelopoulos et al. 2021) with fixed-sequence testing:
+Learn-then-Test with fixed-sequence testing:
 each threshold \code{t} is a hypothesis "the risk at \code{t} exceeds \code{alpha}",
 rejected when the one-sided Clopper-Pearson upper bound
 \code{ucb = qbeta(1 - delta, k + 1, n - k)} is at most \code{alpha} (1 when
@@ -83,7 +83,7 @@ therefore takes the bound on an effective sample: \code{ucb = qbeta(1 - delta, k
 where \code{deff}, the design effect at that threshold, is the cluster
 (linearisation) variance of \code{k / n} over the calibration half's
 \code{cluster}s divided by the variance the same formula gives with each item
-its own cluster, and is never below 1 (Kish 1965). In the draws above the
+its own cluster, and is never below 1. In the draws above the
 gate then passed in 2.4 percent of them. Items with no cluster, or in
 clusters of one, give \code{deff = 1} and the exact Clopper-Pearson bound. A
 single cluster, and a threshold with no error (or no right item) among
@@ -122,16 +122,6 @@ key <- list(served_model = "m-2026", version = "2026", task = "qa", format = "pd
 cal <- hr_calibrate_signal("gr.iterative.can_answer", graded, key, seed = 3, B = 0)
 cal <- hr_gate_threshold(cal, "stop", alpha = 0.1)
 cal$gate[c("threshold", "n", "k", "ucb", "status")]
-}
-\references{
-Angelopoulos, A. N., Bates, S., Candes, E. J., Jordan, M. I. and Lei, L.
-(2021). Learn then test: calibrating predictive algorithms to achieve risk
-control. arXiv:2110.01052.
-
-Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or fiducial
-limits illustrated in the case of the binomial. \emph{Biometrika} 26(4), 404-413.
-
-Kish, L. (1965). \emph{Survey Sampling}. New York: Wiley.
 }
 \seealso{
 \code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}, \code{\link[=hr_apply_signal]{hr_apply_signal()}}

@@ -88,8 +88,7 @@ under the letters A, B, ... only; their names, and so their source, are not
 sent. With \code{orders = 2} the order is swapped on the second request (see
 \code{\link[=hr_judge_config]{hr_judge_config()}}); when the verdicts, mapped back to the candidates they
 name, differ between orders, the result is \code{"unresolved"} with
-\code{degradation = "judge_inconsistent"}, never a pick. Position bias of this
-kind is common in model judges (Zheng et al. 2023; Wang et al. 2024).
+\code{degradation = "judge_inconsistent"}, never a pick.
 }
 \details{
 Every request goes through \code{\link[=hr_call]{hr_call()}}'s path, so the governor checks it
@@ -136,16 +135,6 @@ j$verdicts[, c("order", "shown", "verdict", "value")]
 first <- hr_mock_client(function(messages, params) '{"verdict": "A", "reason": "."}')
 hr_judge(c("Paris", "Lyon"), first, mode = "select",
          rubric = "Which candidate names the capital of France?")$outcome
-}
-\references{
-Wang, P., Li, L., Chen, L., Cai, Z., Zhu, D., Lin, B., Cao, Y., Kong, L.,
-Liu, Q., Liu, T. and Sui, Z. (2024). Large language models are not fair
-evaluators. \emph{Proceedings of ACL 2024}, 9440-9450.
-
-Zheng, L., Chiang, W.-L., Sheng, Y., Zhuang, S., Wu, Z., Zhuang, Y., Lin,
-Z., Li, Z., Li, D., Xing, E. P., Zhang, H., Gonzalez, J. E. and Stoica, I.
-(2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. \emph{Advances
-in Neural Information Processing Systems} 36.
 }
 \seealso{
 \code{\link[=hr_judge_config]{hr_judge_config()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_scorer_judge]{hr_scorer_judge()}}

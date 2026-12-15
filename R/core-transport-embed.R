@@ -295,6 +295,10 @@ embed_api <- function(texts, params) {
   }
 
   if (length(todo)) {
+    # Past the cache, so about to be sent: refused under
+    # hr_options(offline_only), as a chat request is. hr_embed()'s `fallback`
+    # then decides, and the lexical fallback sends nothing.
+    offline_refuse(client, model)
     limit <- hr_model_info(model)$context_window
     # A text longer than the embedding model's window is cut to fit, and the
     # cut goes into the trace: a vector of the opening alone ranks the chunk

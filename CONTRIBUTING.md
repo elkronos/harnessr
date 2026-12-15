@@ -137,6 +137,15 @@ check that never starts stays pending.
   layer should use the core through its exports; the internals it still
   uses are listed in `fixtures/boundary/doc-uses-internal.csv`. Both lists
   may only shrink. `test-boundary.R` and `test-doc-internal.R` check this.
+- **Layers meet only through the core.** Files named `R/agent-*.R` are
+  the coding-agent layer, with the prefix `ag_`. No core or document
+  function may call or read anything an agent file defines, and the agent
+  layer uses only the core's exports and its own objects, so it could move
+  to its own package without changes. `test-boundary.R` checks this.
+  What one layer offers another goes through a core registry. Tools are the
+  route both ways: any layer or package may register a tool with
+  `hr_register("tool", ...)`, and a run configuration offers a registered
+  read-only tool only when `tools.extra` names it.
   Each exported core `hr_` function needs a caller in the document layer or
   the tests, listed in `NOTES-primitives.md`. A change to what a module must
   do changes the contract version; see `CONTRACT.md`.
@@ -147,8 +156,14 @@ check that never starts stays pending.
 
 ### What harnessr does not do
 
-These keep the core small. A pull request that adds one of them will be
-asked to live in a separate package instead.
+These rules are a starting design, not fixed limits. A rule may change when
+research or measured results support the change: propose it with the
+evidence cited, and keep the new behaviour off by default until an
+experiment shows it helps. A rule changed this way says so here.
+
+These keep the core and the document layer small. A pull request that adds
+one of them there will be asked to move it to the agent layer, if it fits
+the rules in "The agent layer" below, or to a separate package.
 
 - No domain types in the core: documents, chunks and pages belong to the
   document layer.
@@ -172,6 +187,69 @@ asked to live in a separate package instead.
 - No unvalidated model judge as the measure of accuracy or faithfulness.
 - No UI framework. A fixed, read-only HTML report, such as gr_audit_report()
   or hr_trace_html(), is not a UI framework.
+
+### The agent layer
+
+The agent layer (`R/agent-*.R`, prefix `ag_`) runs a coding task with a
+model that chooses among the tools its configuration offers. It may do
+what the list above keeps out of the core and the document layer:
+
+- Sandboxing, file editing, patch application and process isolation, inside
+  a workspace that is a copy of the repository, never the user's own tree.
+- A model choosing among the tools and settings the configuration allows,
+  each choice logged with its reason.
+- An agent loop with limits on calls, cost, tokens, steps and time, on by
+  default. A person may switch a limit off on purpose, with an explicit
+  argument; no profile, overlay, model or default may, and a limit switched
+  off is recorded in run.json, the decision log and the report.
+
+These rules still bind it, as they bind every layer:
+
+- No model may register modules, or change evaluation sets, references,
+  gates, budgets, ledgers, tests or graders.
+- Requests and cache keys do not move at the defaults.
+- Nothing new makes extra calls by default: an agent run happens only when
+  someone calls it.
+- A patch is delivered for a person to review. In automated runs it is
+  never applied to the user's own working tree.
+- Safety settings may only be tightened, never loosened, in automated runs.
+- Tools may come from other layers or packages, registered through the
+  core. A person offers one by naming it in `tools.extra`; the model then
+  chooses among the tools offered, as it does among the built-in ones. Only
+  read-only tools may be offered this way. Such a tool sees the workspace
+  and nothing else of the run (no client, policy or sandbox), and a run
+  stops with an error if one changes the workspace. Each offered tool's
+  name, version and description are kept in `run.json`, and a run does not
+  resume when one has changed.
+
+### Settings: options and run configuration
+
+`hr_options()` holds the session's settings. A run configuration, when a
+function takes one, wins over them for that run: the run sets the options
+it needs for its own duration and puts the old values back when it ends.
+
+### Changing a default
+
+A default changes at most once per release, and only with a result
+registered before scoring (`hr_register_contrasts()`) that shows the new
+value at least as good on a fixed reference task set. The NEWS entry names
+the registration and the result.
+
+A change found by looking at runs, by a person or by `hr_monitor()` or
+`hr_findings()`, goes the same way: `hr_propose()` registers it before its
+test, `hr_gate()` decides it on held-out tasks within the proposal's
+budget, and `hr_signoff()` records the person who accepts a passed gate.
+Nothing in harnessr applies a change by itself; code changes it drafts are
+patches (`hr_draft_patch()`) for review. The NEWS entry for a changed
+default reads:
+
+```
+* The default of `<setting>` is now `<new>` (was `<old>`). Registered
+  <date> as proposal `<name>` (hash `<first 12 characters>`); the gate on
+  <n> held-out tasks in <C> clusters gave <estimate> (95% interval
+  <lower> to <upper>) against a margin of <margin>; signed off by
+  <person> (`<sign-off hash, 12 characters>`).
+```
 
 ### Labels on pull requests
 

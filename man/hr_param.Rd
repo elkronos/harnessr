@@ -22,7 +22,9 @@ hr_param(
   since = NULL,
   kind = NULL,
   strict = TRUE,
-  resolve = NULL
+  resolve = NULL,
+  who = c("user", "llm_within_bounds", "both", "locked"),
+  tighten_only = NULL
 )
 }
 \arguments{
@@ -59,7 +61,11 @@ A module keeps \code{"basic"} for the few settings most users change.}
 published source, which \code{source} names) or \code{"untested"} (nothing has
 measured it; \code{source} says how it was chosen), and \code{source}, one
 non-empty string. Anything else is an error of class \code{gr_bad_setting}.
-The package's own spec parameters all declare it.}
+The package's own spec parameters all declare it. Two optional fields
+say more: \code{basis}, one of \code{"tested"}, \code{"practice"}, \code{"inferred"} or
+\code{"guess"}, and \code{confidence}, one of \code{"low"}, \code{"medium"} or \code{"high"}.
+Without \code{basis}, \code{"measured"} reads as tested, \code{"cited"} as inferred
+and \code{"untested"} as guess.}
 
 \item{depends_on}{\code{NULL}, or a condition (a string) under which the
 parameter applies.}
@@ -74,6 +80,16 @@ is an error rather than \code{FALSE}.}
 \item{resolve}{\code{NULL}, or a function of \verb{(value, param, params)} returning
 the resolved value, used instead of the type's rule. \code{params} holds the
 parameters resolved before this one.}
+
+\item{who}{Who may change the parameter: \code{"user"} (the default), \code{"llm_within_bounds"}
+(a model may set it within \code{min} and \code{max}, and each change is logged),
+\code{"both"}, or \code{"locked"} (no one changes it during a run, as for
+measurement and accounting settings).}
+
+\item{tighten_only}{\code{NULL}, or the direction that makes an \code{integer},
+\code{number} or \code{boolean} parameter safer: \code{"lower"} or \code{"higher"} (for a
+boolean, \code{TRUE} is higher). \code{\link[=hr_validate]{hr_validate()}} with \code{loosen = FALSE} refuses
+a value on the other side of the default.}
 }
 \value{
 An object of class \code{hr_param}.

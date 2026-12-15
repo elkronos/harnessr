@@ -24,10 +24,13 @@ the module contract it was registered under with \code{\link[=hr_register]{hr_re
 for a module registered through its kind's own function.
 }
 \description{
-\code{hr_modules()} returns one table across the kinds of module: each registered extractor, cleaner,
-segmenter, reader, embedder, protocol and step, with its description, the
+\code{hr_modules()} returns one table across the kinds of module: each
+registered extractor, cleaner, segmenter, reader, embedder, protocol, step,
+verifier, context strategy, agent tool, sandbox and loop, and the modules
+of any kind added with \code{\link[=hr_register_kind]{hr_register_kind()}}, with its description, the
 call stems it declares, its version and the contract it was registered
-under. Ask for one kind to add the columns only that kind has, such
+under. The run store's kinds of record (\code{\link[=hr_register_store_kind]{hr_register_store_kind()}}) are
+not modules and are not listed. Ask for one kind to add the columns only that kind has, such
 as a reader's \code{signature} or an extractor's \code{extensions}. The kind's own
 listing, such as \code{\link[=gr_readers]{gr_readers()}}, keeps its columns and adds \code{version} and
 \code{contract} as its last two.
@@ -47,7 +50,9 @@ r$calls[r$name == "refine"][[1]]
 Other harness: 
 \code{\link{gr_arm}()},
 \code{\link{gr_condensation_check}()},
+\code{\link{gr_experiment_runner}()},
 \code{\link{gr_qa_reference}()},
+\code{\link{gr_reading_set}()},
 \code{\link{gr_reverse_text}()},
 \code{\link{gr_scorer_answer}()},
 \code{\link{hr_arm}()},
@@ -55,24 +60,61 @@ Other harness:
 \code{\link{hr_benchmark}()},
 \code{\link{hr_chain}()},
 \code{\link{hr_command_digest}()},
+\code{\link{hr_config}()},
+\code{\link{hr_config_diff}()},
+\code{\link{hr_config_governor}()},
+\code{\link{hr_config_hash}()},
+\code{\link{hr_config_options}()},
+\code{\link{hr_config_profile}()},
+\code{\link{hr_config_profile_apply}()},
+\code{\link{hr_constraints}()},
+\code{\link{hr_context_apply}()},
 \code{\link{hr_contrast}()},
+\code{\link{hr_data_framing}()},
+\code{\link{hr_decisions}()},
+\code{\link{hr_design_study}()},
 \code{\link{hr_dialogue_check}()},
+\code{\link{hr_draft_patch}()},
 \code{\link{hr_drift_check}()},
 \code{\link{hr_effort_check}()},
 \code{\link{hr_effort_escalate}()},
 \code{\link{hr_effort_event}()},
 \code{\link{hr_effort_log}()},
+\code{\link{hr_experiment}()},
+\code{\link{hr_experiment_bench}()},
+\code{\link{hr_experiment_metrics}()},
+\code{\link{hr_experiment_read}()},
+\code{\link{hr_experiment_report}()},
+\code{\link{hr_findings}()},
+\code{\link{hr_gate}()},
+\code{\link{hr_instructions}()},
 \code{\link{hr_mdd}()},
+\code{\link{hr_monitor}()},
+\code{\link{hr_observation_cap}()},
+\code{\link{hr_profile_choose}()},
+\code{\link{hr_profiles}()},
+\code{\link{hr_propose}()},
 \code{\link{hr_reference}()},
 \code{\link{hr_register}()},
+\code{\link{hr_register_kind}()},
+\code{\link{hr_register_profile}()},
 \code{\link{hr_report}()},
 \code{\link{hr_scorer}()},
+\code{\link{hr_secrets_found}()},
 \code{\link{hr_set}()},
 \code{\link{hr_settings}()},
+\code{\link{hr_signoff}()},
 \code{\link{hr_skill}()},
 \code{\link{hr_step}()},
 \code{\link{hr_step_command}()},
 \code{\link{hr_sweep}()},
-\code{\link{hr_sweep_check}()}
+\code{\link{hr_sweep_check}()},
+\code{\link{hr_tests_verdict}()},
+\code{\link{hr_tool}()},
+\code{\link{hr_tool_fn}()},
+\code{\link{hr_tool_loop}()},
+\code{\link{hr_trace_event}()},
+\code{\link{hr_verdict}()},
+\code{\link{hr_verify}()}
 }
 \concept{harness}

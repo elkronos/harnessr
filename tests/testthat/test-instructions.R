@@ -1,0 +1,91 @@
+# test-instructions.R: instruction files are read in the order given, an
+# oversize file is refused with a classed error, nothing outside the root is
+# read, and the rule bullets become constraints.
+
+local_repo <- function(env = parent.frame()) withr::local_tempdir(.local_envir = env)
+
+test_that("files are read in the order given, and a missing one is skipped", {
+  root <- local_repo()
+  writeLines("Use base R only.", file.path(root, "AGENTS.md"))
+  writeLines("Prefer short functions.", file.path(root, "CLAUDE.md"))
+  a <- hr_instructions(root)
+  expect_identical(a$files$file, c("AGENTS.md", "CLAUDE.md"))
+  expect_lt(regexpr("AGENTS.md", a$text), regexpr("CLAUDE.md", a$text))
+  b <- hr_instructions(root, files = c("CLAUDE.md", "AGENTS.md"))
+  expect_identical(b$files$file, c("CLAUDE.md", "AGENTS.md"))
+  expect_lt(regexpr("Prefer short", b$text), regexpr("Use base R", b$text))
+  c <- hr_instructions(root, files = c("GEMINI.md", "AGENTS.md"))
+  expect_identical(c$files$file, "AGENTS.md")
+  none <- hr_instructions(root, files = "NOPE.md")
+  expect_identical(none$text, "")
+  expect_identical(nrow(none$files), 0L)
+  expect_output(print(none), "no instruction files")
+  expect_output(print(a), "2 file\\(s\\)")
+})
+
+test_that("an oversize file is refused, not cut", {
+  root <- local_repo()
+  writeLines(strrep("word ", 3000), file.path(root, "AGENTS.md"))
+  err <- tryCatch(hr_instructions(root, max_tokens = 100), error = function(e) e)
+  expect_s3_class(err, "hr_instructions_too_large")
+  expect_s3_class(err, "hr_bad_instructions")
+  expect_match(conditionMessage(err), "AGENTS.md", fixed = TRUE)
+  expect_identical(hr_instructions(root, max_tokens = 1e5)$files$file, "AGENTS.md")
+})
+
+test_that("nothing outside the root is read", {
+  skip_on_os("windows")
+  root <- local_repo()
+  outside <- withr::local_tempfile(fileext = ".md")
+  writeLines("Secret plans.", outside)
+  file.symlink(outside, file.path(root, "AGENTS.md"))
+  expect_error(hr_instructions(root), "outside the root", class = "hr_bad_instructions")
+  expect_error(hr_instructions(root, files = "../AGENTS.md"), class = "hr_bad_instructions")
+  expect_error(hr_instructions(root, files = "/etc/passwd"), class = "hr_bad_instructions")
+  expect_error(hr_instructions(root, files = "docs/../../x.md"), class = "hr_bad_instructions")
+  file.symlink(file.path(root, "gone.md"), file.path(root, "CLAUDE.md"))
+  expect_error(hr_instructions(root, files = "CLAUDE.md"), "broken link",
+               class = "hr_bad_instructions")
+})
+
+test_that("a file that is not UTF-8 is refused", {
+  root <- local_repo()
+  writeBin(as.raw(c(0x52, 0xe9, 0x73, 0x75, 0x6d, 0xe9, 0x0a)), file.path(root, "AGENTS.md"))
+  expect_error(hr_instructions(root), "UTF-8", class = "hr_bad_instructions")
+})
+
+test_that("the bullets under rule headings become constraints", {
+  root <- local_repo()
+  writeLines(c("# Notes", "", "Some prose.", "", "## Layout", "", "- R/ holds the code.",
+               "", "## Rules", "", "- Every export has a row in NOTES.",
+               "- No em dashes in added", "  lines.", "", "## Safety", "",
+               "* Tests run offline.", "", "## Commits", "", "- Follow CONTRIBUTING."),
+             file.path(root, "AGENTS.md"))
+  ins <- hr_instructions(root)
+  expect_s3_class(ins$constraints, "hr_constraints")
+  expect_identical(unclass(ins$constraints),
+                   c("Every export has a row in NOTES.", "No em dashes in added lines.",
+                     "Tests run offline."))
+})
+
+test_that("this repository's own AGENTS.md reads, when the tests run from source", {
+  root <- test_path("..", "..")
+  skip_if_not(file.exists(file.path(root, "AGENTS.md")))
+  ins <- hr_instructions(root, files = "AGENTS.md")
+  expect_identical(ins$files$file, "AGENTS.md")
+  expect_gt(length(ins$constraints), 3L)
+})
+
+test_that("paths inside the root and patterns name instruction files from other tools", {
+  root <- local_repo()
+  dir.create(file.path(root, ".cursor", "rules"), recursive = TRUE)
+  dir.create(file.path(root, ".github"))
+  writeLines("Use base R.", file.path(root, ".cursor", "rules", "b.mdc"))
+  writeLines("Name things plainly.", file.path(root, ".cursor", "rules", "a.mdc"))
+  writeLines("Run the tests.", file.path(root, ".github", "copilot-instructions.md"))
+  ins <- hr_instructions(root, files = c(".github/copilot-instructions.md", ".cursor/rules/*",
+                                         "docs/missing.md"))
+  expect_identical(ins$files$file, c(".github/copilot-instructions.md", ".cursor/rules/a.mdc",
+                                     ".cursor/rules/b.mdc"))
+  expect_match(ins$text, "Instructions from .cursor/rules/a.mdc", fixed = TRUE)
+})

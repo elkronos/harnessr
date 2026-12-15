@@ -116,12 +116,12 @@ the result.
 \strong{(a) Accuracy change.} For item i, p_i is the share of the frozen runs
 that were correct and q_i the share of the live runs. The change is
 mean(q_i - p_i) over items, live minus frozen. Its two-sided interval at
-level 1 - \code{alpha} is a BCa cluster bootstrap (Efron 1987): each of the \code{B}
+level 1 - \code{alpha} is a BCa cluster bootstrap: each of the \code{B}
 resamples draws whole clusters with replacement, with all their items and
 runs, so the frozen and live values of an item stay paired. Accuracy
 changed when the interval excludes 0.
 
-As a cross-check the clustered McNemar test of Obuchowski (1998) is run
+As a cross-check the clustered McNemar test is run
 on the same item accuracies. With x_1k and x_2k the sums of p_i and q_i
 over the items of cluster k, n_k its items, N the items and K the
 clusters, the estimates are P_j = sum_k x_jk / N and
@@ -223,20 +223,15 @@ drift <- hr_drift_check(frozen, ask, client = answer(today), reference = ref,
 drift
 drift$items[drift$items$change != "same", ]
 }
-\references{
-Efron, B. (1987). Better bootstrap confidence intervals. \emph{Journal of the
-American Statistical Association} 82(397), 171-185.
-
-Obuchowski, N. A. (1998). On the comparison of correlated proportions for
-clustered data. \emph{Statistics in Medicine} 17(13), 1495-1507.
-}
 \seealso{
 \code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_n_needed]{hr_n_needed()}}, \code{\link[=hr_bench_read]{hr_bench_read()}}
 
 Other harness: 
 \code{\link{gr_arm}()},
 \code{\link{gr_condensation_check}()},
+\code{\link{gr_experiment_runner}()},
 \code{\link{gr_qa_reference}()},
+\code{\link{gr_reading_set}()},
 \code{\link{gr_reverse_text}()},
 \code{\link{gr_scorer_answer}()},
 \code{\link{hr_arm}()},
@@ -244,24 +239,61 @@ Other harness:
 \code{\link{hr_benchmark}()},
 \code{\link{hr_chain}()},
 \code{\link{hr_command_digest}()},
+\code{\link{hr_config}()},
+\code{\link{hr_config_diff}()},
+\code{\link{hr_config_governor}()},
+\code{\link{hr_config_hash}()},
+\code{\link{hr_config_options}()},
+\code{\link{hr_config_profile}()},
+\code{\link{hr_config_profile_apply}()},
+\code{\link{hr_constraints}()},
+\code{\link{hr_context_apply}()},
 \code{\link{hr_contrast}()},
+\code{\link{hr_data_framing}()},
+\code{\link{hr_decisions}()},
+\code{\link{hr_design_study}()},
 \code{\link{hr_dialogue_check}()},
+\code{\link{hr_draft_patch}()},
 \code{\link{hr_effort_check}()},
 \code{\link{hr_effort_escalate}()},
 \code{\link{hr_effort_event}()},
 \code{\link{hr_effort_log}()},
+\code{\link{hr_experiment}()},
+\code{\link{hr_experiment_bench}()},
+\code{\link{hr_experiment_metrics}()},
+\code{\link{hr_experiment_read}()},
+\code{\link{hr_experiment_report}()},
+\code{\link{hr_findings}()},
+\code{\link{hr_gate}()},
+\code{\link{hr_instructions}()},
 \code{\link{hr_mdd}()},
 \code{\link{hr_modules}()},
+\code{\link{hr_monitor}()},
+\code{\link{hr_observation_cap}()},
+\code{\link{hr_profile_choose}()},
+\code{\link{hr_profiles}()},
+\code{\link{hr_propose}()},
 \code{\link{hr_reference}()},
 \code{\link{hr_register}()},
+\code{\link{hr_register_kind}()},
+\code{\link{hr_register_profile}()},
 \code{\link{hr_report}()},
 \code{\link{hr_scorer}()},
+\code{\link{hr_secrets_found}()},
 \code{\link{hr_set}()},
 \code{\link{hr_settings}()},
+\code{\link{hr_signoff}()},
 \code{\link{hr_skill}()},
 \code{\link{hr_step}()},
 \code{\link{hr_step_command}()},
 \code{\link{hr_sweep}()},
-\code{\link{hr_sweep_check}()}
+\code{\link{hr_sweep_check}()},
+\code{\link{hr_tests_verdict}()},
+\code{\link{hr_tool}()},
+\code{\link{hr_tool_fn}()},
+\code{\link{hr_tool_loop}()},
+\code{\link{hr_trace_event}()},
+\code{\link{hr_verdict}()},
+\code{\link{hr_verify}()}
 }
 \concept{harness}

@@ -117,7 +117,7 @@ test_that("a worker's key does not outlive its item", {
     during <- wrapped(1)$value
     list(during = during, after = Sys.getenv("OPENAI_API_KEY", unset = "<unset>"),
          pid = Sys.getpid())
-  }, packages = "harnessr"))
+  }, packages = "harnessr", seed = TRUE))
   expect_false(identical(got$pid, Sys.getpid()))
   expect_identical(got$during, fake_key)
   expect_identical(got$after, "<unset>")

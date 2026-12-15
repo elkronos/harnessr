@@ -682,7 +682,7 @@ test_that("gr_settings returns each module's schema, and as.data.frame shows its
   expect_identical(row$default, "1.5")
   expect_identical(row$range, "[0, 10]")
   expect_identical(row$status, "cited")
-  expect_match(row$source, "Robertson and Zaragoza")
+  expect_match(row$source, "BM25")
   # An enum's default is its first choice; a bound set by another parameter is f().
   seg <- as.data.frame(gr_settings("segment"))
   expect_identical(seg$default[seg$name == "context_source"], "metadata")

@@ -228,8 +228,33 @@ clamp <- function(x, lo = -Inf, hi = Inf) {
 gr_abort <- function(msg, class = "gr_error", ...) {
   stop(structure(
     class = c(class, "gr_error", "error", "condition"),
-    list(message = msg, call = sys.call(-1), ...)
+    list(message = msg, call = user_facing_call(), ...)
   ))
+}
+
+#' The call an error names: the innermost call on the stack to a function
+#' this package exports, or NULL when there is none. The caller of
+#' gr_abort() is often an internal helper, such as registry_get() or
+#' chain_check_order(), whose name tells the user nothing about what they
+#' called.
+#' @noRd
+user_facing_call <- function() {
+  calls <- sys.calls()
+  exports <- getNamespaceExports("harnessr")
+  # Skip this function and gr_abort() itself.
+  for (i in rev(seq_len(max(length(calls) - 2L, 0L)))) {
+    fn <- calls[[i]][[1L]]
+    name <- if (is.symbol(fn)) {
+      as.character(fn)
+    } else if (is.call(fn) && length(fn) == 3L &&
+                 (identical(fn[[1L]], as.name("::")) || identical(fn[[1L]], as.name(":::")))) {
+      as.character(fn[[3L]])
+    } else {
+      NA_character_
+    }
+    if (!is.na(name) && name %in% exports) return(calls[[i]])
+  }
+  NULL
 }
 
 #' Emit a warning with a package class.
@@ -553,6 +578,80 @@ mask_secrets <- function(text, values = character(0)) {
     }
   }
   list(text = text, n = as.integer(n))
+}
+
+#' The credential variables whose values a request must never carry: the
+#' variables command steps hide as credentials (command_hidden_env()), with
+#' values of 8 characters or more. A named character vector, name to value.
+#' @noRd
+outbound_secret_values <- function() {
+  hidden <- command_hidden_env()
+  vals <- hidden[attr(hidden, "secret")]
+  vals <- vals[!is.na(vals) & nchar(vals, type = "bytes") >= 8L]
+  vals
+}
+
+#' Credentials found in text
+#'
+#' `hr_secrets_found()` says which credential variables have their values in
+#' `text`: the variables command steps hide as credentials (see
+#' [hr_step_command()]), such as `OPENAI_API_KEY`, with values of 8
+#' characters or more. It returns their names, never their values, so a
+#' caller can refuse to deliver output that carries one. It matches exact
+#' text: a value changed on the way (base64, URL encoding, split across
+#' lines) is not found, so it is a last check, not a security boundary.
+#'
+#' @param text A character vector.
+#' @return The names of the variables found, sorted; `character(0)` when none.
+#' @seealso [hr_options()] (`secret_guard`, `mask_secrets`)
+#' @family harness
+#' @export
+#' @examples
+#' hr_secrets_found("no key here")
+#' if (requireNamespace("withr", quietly = TRUE)) {
+#'   withr::with_envvar(c(OPENAI_API_KEY = "sk-not-a-real-key-123"), {
+#'     hr_secrets_found(c("ok", "the key is sk-not-a-real-key-123"))
+#'   })
+#' }
+hr_secrets_found <- function(text) {
+  if (is.null(text)) return(character(0))
+  if (!is.character(text)) {
+    gr_abort("`text` must be a character vector.", class = "gr_bad_setting")
+  }
+  vals <- outbound_secret_values()
+  text <- enc2utf8(text[!is.na(text)])
+  if (!length(vals) || !length(text)) return(character(0))
+  hit <- vapply(vals, function(v) any(grepl(v, text, fixed = TRUE, useBytes = TRUE)), logical(1))
+  sort(unique(names(vals)[hit]))
+}
+
+#' Refuse a request whose messages or tools carry the value of a credential
+#' variable. The error names the variables, never the values.
+#' @noRd
+outbound_secret_check <- function(messages, tools = NULL) {
+  vals <- outbound_secret_values()
+  if (!length(vals)) return(invisible(NULL))
+  texts <- unlist(lapply(messages, function(m) {
+    c(as_chr1(m$content, ""), m[["tool_call_id", exact = TRUE]],
+      unlist(lapply(m[["tool_calls", exact = TRUE]] %||% list(), function(cl) {
+        c(cl$id, cl$name, cl$arguments)
+      })))
+  }), use.names = FALSE)
+  if (!is.null(tools)) {
+    texts <- c(texts, vapply(tools, function(t) {
+      paste(t$name, t$description, as.character(jsonlite::toJSON(t$parameters, auto_unbox = TRUE)))
+    }, character(1)))
+  }
+  texts <- enc2utf8(texts[!is.na(texts)])
+  hit <- vapply(vals, function(v) any(grepl(v, texts, fixed = TRUE, useBytes = TRUE)), logical(1))
+  if (any(hit)) {
+    gr_abort(sprintf(paste0("The request carries the value of %s, so it was not sent. Remove the ",
+                            "secret from the prompt or tool output, or turn off ",
+                            "hr_options(secret_guard)."),
+                     paste(sort(unique(names(vals)[hit])), collapse = ", ")),
+             class = c("hr_secret_outbound", "gr_bad_setting"))
+  }
+  invisible(NULL)
 }
 
 #' Mask every string in a nested list, as mask_secrets() does. Returns the

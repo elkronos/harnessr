@@ -63,6 +63,7 @@ m <- hr_models()
 m$id[m$reasoning %in% TRUE]
 hr_model_info("gpt-5.6-luna")$reasoning
 hr_model_info("gpt-4o")$reasoning
+hr_model_info("claude-opus-5-5")$reasoning
 ```
 
 A model you register is a reasoning model when you say so with
@@ -87,9 +88,11 @@ that does not reason and others to one that does. The trace records the effort
 each request carried (see [Effort in the trace](#trace)).
 
 A model the registry does not list is guessed. An id that matches a family
-pattern takes the family's flag, so a new `gpt-5` model counts as reasoning,
-and any other id gets the default entry, with `reasoning = FALSE`, and is sent
-no effort until you register it:
+pattern takes the family's flag, so a new `gpt-5` or Claude model counts as
+reasoning, and any other id gets the default entry, with `reasoning = FALSE`,
+and is sent no effort until you register it. Since that entry is a guess, the
+first call per model that asks it for an effort warns with class
+`hr_effort_unsent` and names the registration that fixes it:
 
 ```{r}
 suppressWarnings(c(new_gpt5 = hr_model_info("gpt-5.9-preview")$reasoning,
@@ -98,8 +101,12 @@ suppressWarnings(c(new_gpt5 = hr_model_info("gpt-5.9-preview")$reasoning,
 
 ### The levels
 
-harnessr knows six levels: `"none"`, `"minimal"`, `"low"`, `"medium"`,
-`"high"` and `"xhigh"`. The provider decides which of them a model accepts.
+harnessr knows seven levels: `"none"`, `"minimal"`, `"low"`, `"medium"`,
+`"high"`, `"xhigh"` and `"max"`. The provider decides which of them a model
+accepts. Where the registry lists a model's levels, as it does for the Claude
+models, a level outside the list is refused with class `gr_bad_setting`
+before the request is sent ("Efforts and thinking per model" in
+`vignette("models")`).
 `"none"` is a level the request carries, asking for no reasoning; leaving
 `effort` unset sends no level at all.
 
@@ -132,9 +139,10 @@ tryCatch(hr_call(effort_seen, "hi", model = "reasoner", effort = c("low", "high"
 ## The effort's place in a request {#where-the-effort-goes-in-a-request}
 
 An `hr_client()` puts the effort in the field its API reads:
-`reasoning = list(effort = ...)` on the Responses API, and `reasoning_effort`
-on Chat Completions. A mock or backend handler finds it in `params$effort`, as
-above.
+`reasoning = list(effort = ...)` on the Responses API, `reasoning_effort`
+on Chat Completions, and `output_config = list(effort = ...)` on Anthropic's
+Messages API (`api = "messages"`). A mock or backend handler finds it in
+`params$effort`, as above.
 
 A client can carry a default effort of its own in `extra_body`, which goes on
 every request it sends. The `effort` of a call is more specific, so it wins
@@ -179,6 +187,18 @@ harnessr has no session-wide effort option in `hr_options()`: the effort is a
 setting of each call. To keep one effort across your code, hold it in one
 place and pass it to each call, for example as an arm's setting that each call
 reads (see [Testing whether more effort pays](#check)), or as a client's `extra_body`.
+
+The coding agent takes its effort from its run configuration instead.
+`model.effort` in `hr_config()` sets the effort of the agent's requests:
+`"provider_default"`, the default, sends none, and `"low"`, `"medium"`,
+`"high"`, `"xhigh"` or `"max"` sends that level to a reasoning model.
+`model.thinking` (`"auto"`, `"on"` or `"off"`) asks for thinking on the
+Messages API alone; `"auto"` sends nothing, and on another API a run warns
+once with class `ag_thinking_dropped`. `"off"` sends what the model's
+registry entry says turns thinking off, and a run on a model that cannot
+turn it off stops before its first request. `vignette("configuration")` covers both, and a
+conversation's summariser has its own `summary_effort` (see
+`vignette("context")`).
 
 Calls in a run differ. A run that reads forty chunks and then writes one
 answer makes forty small requests and one that judges. Name each call with
@@ -640,7 +660,12 @@ own task before you change a default.
 ## Choosing the settings
 
 Two settings belong to effort: the option `reasoning_floor`, and
-`effort_mode`, a setting of a document read.
+`effort_mode`, a setting of a document read. `gr_settings_table()` lists
+both as untested.
+
+> These defaults are provisional: a measurement study now under way will
+> inform them, and any change will be announced in NEWS. See "Where
+> defaults come from" in `vignette("settings")`.
 
 ### The output cap floor: `reasoning_floor` {#set-reasoning-floor}
 
@@ -815,3 +840,5 @@ hr_options(old)
 - `vignette("context")`: the cuts that fire the `"truncated"` trigger.
 - `vignette("evaluate")`: benchmarks, references and the non-inferiority test
   `hr_effort_check()` uses.
+- `vignette("configuration")`: the effort and thinking settings of a coding
+  agent's run.

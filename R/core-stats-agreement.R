@@ -27,8 +27,7 @@ cohen_kappa <- function(a, b) {
 #' Kappa never travels alone. At screening prevalence (a few eligible records
 #' in a hundred) kappa moves with the marginals as much as with agreement, so
 #' a screener and a person who agree on 95 of 100 records can score a kappa
-#' near zero (Feinstein and Cicchetti 1990). The prevalence and bias indices
-#' (Byrt et al. 1993) say how far the table is from balanced, and PABAK and
+#' near zero. The prevalence and bias indices say how far the table is from balanced, and PABAK and
 #' Gwet's AC1 are the figures that do not collapse there. AC1 has the opposite
 #' weakness, a value near 1 from shared absence, which is why the table and the
 #' class-wise rates go with all of them.
@@ -39,7 +38,7 @@ cohen_kappa <- function(a, b) {
 #'   draw of the four cells. It runs under a fixed seed (with the session's
 #'   RNG kind), so the same table prints the same interval every time, and the
 #'   caller's random state is left as it was. B and the seed are in `$bootstrap`.
-#' * AC1: the linearised variance of Gwet (2008) with f = 0, as the irrCAC
+#' * AC1: Gwet's linearised variance with f = 0, as the irrCAC
 #'   package does (gwet.ac1.table), with a t quantile on n - 1 degrees of
 #'   freedom and the bounds held to [-1, 1].
 #' * PABAK is 2 po - 1, a linear map of the observed agreement, so its interval
@@ -179,13 +178,13 @@ kappa_boot <- function(cells, n, conf) {
 #' **Two raters** (`x` and `y`, nominal). The result holds the count table
 #' and, from it:
 #' * `po`, the observed agreement, with a Wilson interval;
-#' * Cohen's kappa, its large-sample standard error (Fleiss, Cohen and Everitt
-#'   1969) and a percentile bootstrap interval over items;
-#' * the prevalence index PI = (a - d) / n and bias index BI = (b - c) / n of
-#'   Byrt, Bishop and Carlin (1993), for two categories only;
+#' * Cohen's kappa, its large-sample standard error and a percentile
+#'   bootstrap interval over items;
+#' * the prevalence index PI = (a - d) / n and bias index BI = (b - c) / n,
+#'   for two categories only;
 #' * PABAK = (k po - 1) / (k - 1) for k categories (2 po - 1 for two), whose
 #'   interval is the Wilson interval on po mapped the same way;
-#' * Gwet's AC1 with the variance of Gwet (2008) and a t interval on n - 1
+#' * Gwet's AC1 with its linearised variance and a t interval on n - 1
 #'   degrees of freedom, held to between -1 and 1;
 #' * positive and negative specific agreement, 2a / (2a + b + c) and
 #'   2d / (2d + b + c), for two categories;
@@ -206,7 +205,7 @@ kappa_boot <- function(cells, n, conf) {
 #'
 #' Kappa is never reported alone. At a low prevalence it moves with the
 #' marginals as much as with agreement, so two raters who agree on 95 of 100
-#' items can score a kappa near zero (Feinstein and Cicchetti 1990); AC1 has
+#' items can score a kappa near zero; AC1 has
 #' the opposite weakness, a value near 1 from shared absence. The print method
 #' always shows the table and the full set together.
 #'
@@ -218,7 +217,7 @@ kappa_boot <- function(cells, n, conf) {
 #' **Several coders** (a matrix or data frame in `coders`, or in `x` with `y`
 #' left out; items in rows, coders in columns, `NA` where a coder did not label
 #' an item), or two raters at a level other than nominal. The result is
-#' Krippendorff's alpha from the coincidence matrix (Krippendorff 2011) with
+#' Krippendorff's alpha from the coincidence matrix with
 #' the difference function of `level`:
 #' * nominal: 0 for equal values, 1 otherwise;
 #' * ordinal: the squared number of values ranked between the two, counting
@@ -231,7 +230,7 @@ kappa_boot <- function(cells, n, conf) {
 #' every value is the same so that alpha is undefined, alpha is `NA` and only
 #' percent agreement (the share of matching pairs, from the coincidence
 #' matrix) is reported, with a note saying why: alpha from a handful of items
-#' is too unstable to be read (Hayes and Krippendorff 2007).
+#' is too unstable to be read.
 #'
 #' Ordinal levels follow the factor levels when the labels are a factor, and
 #' sorted order otherwise. If coders' factors carry different level sets
@@ -265,27 +264,6 @@ kappa_boot <- function(cells, n, conf) {
 #'   frame with columns `statistic`, `estimate`, `se`, `lower` and `upper`),
 #'   `po`, `kappa`, `alpha`, `paradox_flag`, `positive`, `notes`, `conf` and
 #'   `bootstrap` (`B` and `seed`). It has `print()` and [as_json()] methods.
-#' @references
-#' Byrt, T., Bishop, J. and Carlin, J. B. (1993). Bias, prevalence and kappa.
-#' *Journal of Clinical Epidemiology* 46(5), 423-429.
-#'
-#' Feinstein, A. R. and Cicchetti, D. V. (1990). High agreement but low kappa:
-#' I. The problems of two paradoxes. *Journal of Clinical Epidemiology* 43(6),
-#' 543-549.
-#'
-#' Fleiss, J. L., Cohen, J. and Everitt, B. S. (1969). Large sample standard
-#' errors of kappa and weighted kappa. *Psychological Bulletin* 72(5), 323-327.
-#'
-#' Gwet, K. L. (2008). Computing inter-rater reliability and its variance in
-#' the presence of high agreement. *British Journal of Mathematical and
-#' Statistical Psychology* 61(1), 29-48.
-#'
-#' Hayes, A. F. and Krippendorff, K. (2007). Answering the call for a standard
-#' reliability measure for coding data. *Communication Methods and Measures*
-#' 1(1), 77-89.
-#'
-#' Krippendorff, K. (2011). Computing Krippendorff's alpha-reliability.
-#' University of Pennsylvania, Annenberg School for Communication.
 #' @family statistics
 #' @export
 #' @examples
@@ -385,8 +363,7 @@ agreement_two <- function(x, y, positive, B, conf, seed) {
   po <- sum(diag(p))
   na2 <- c(NA_real_, NA_real_)
 
-  # Cohen's kappa, with the non-null standard error of Fleiss, Cohen and
-  # Everitt (1969).
+  # Cohen's kappa, with its non-null large-sample standard error.
   pe <- sum(r * s)
   kappa <- kappa_se <- NA_real_
   kappa_ci <- na2
@@ -407,7 +384,7 @@ agreement_two <- function(x, y, positive, B, conf, seed) {
     }
   }
 
-  # Gwet's AC1 and the variance of Gwet (2008), with pi_k the mean of the two
+  # Gwet's AC1 and its linearised variance, with pi_k the mean of the two
   # raters' marginals.
   pik <- (r + s) / 2
   ac1 <- ac1_se <- NA_real_

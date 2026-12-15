@@ -201,7 +201,9 @@ gr_reader_signature <- function(reader) {
 #' @param model Chat model id. `NULL` (the default) means the model of the
 #'   client the spec is read with, so `hr_client(model = "gpt-4o-mini")` is the
 #'   model that answers, is budgeted for and is billed. A model named here, or
-#'   in a recipe, is used whatever the client's.
+#'   in a recipe, is used whatever the client's. In a recipe it also answers
+#'   the segmenters that call a model (`contextual` with
+#'   `context_source = "llm"`, and `proposition`), and so does `temperature`.
 #' @param temperature Sampling temperature, or `NULL` to omit the field. You do
 #'   not need to null it yourself for reasoning models: it is dropped
 #'   automatically for any model whose registry entry has
@@ -270,7 +272,8 @@ gr_reader_signature <- function(reader) {
 #'   evidence has to be consolidated to fit and no `[chunk N]` label survives
 #'   the consolidation, citations are not asked for either
 #'   (`notes$cite_dropped = TRUE`); when some survive, a citation is checked
-#'   against those.
+#'   against those. `agentic` always asks for citations, whatever `cite` says:
+#'   its evidence is the chunks the answer cites.
 #' @param skim_model,summary_model Optional cheaper models for the per-chunk
 #'   stages. `skim_model` is used by `skim`'s extraction **and** `rerank`'s
 #'   relevance scoring; `summary_model` by `hierarchical`'s summarisation.
@@ -331,7 +334,9 @@ gr_reader_signature <- function(reader) {
 #'   would any answer. Off by default because it changes what is sent: the
 #'   prompts are longer, so a cache, a recorded replay or a [gr_read_many()]
 #'   store made without it does not answer a run with it, and the reverse.
-#'   `screen` and `extract`, which answer no question, ignore it.
+#'   `screen` and `extract`, which answer no question, ignore it, and so
+#'   does `agentic`, whose prompt does not carry the premise rule; asked of
+#'   any of the three, it warns (class `gr_read_premise_ignored`).
 #' @param verify Check the answer's quotations against the chunks they come
 #'   from, and let the check decide what is accepted. `FALSE` (the default)
 #'   sends the same requests and accepts answers as before; the `quote_*`
@@ -370,9 +375,8 @@ gr_reader_signature <- function(reader) {
 #'   the code called it "a number, and an arbitrary one".
 #' @param bm25_k1,bm25_b The Okapi BM25 parameters of the word-matching scores
 #'   that `rerank` prefilters its candidates with and that `retrieve` blends
-#'   in when embeddings are lexical. Defaults 1.5 and 0.75, the usual values
-#'   given by Robertson and Zaragoza (2009), "The Probabilistic Relevance
-#'   Framework: BM25 and Beyond"; not tuned on this package's tasks.
+#'   in when embeddings are lexical. Defaults 1.5 and 0.75, the values BM25
+#'   is usually run with; not tuned on this package's tasks.
 #'   `bm25_k1` \[0, 10\], `bm25_b` \[0, 1\].
 #' @param lexical_blend For `retrieve` when the embeddings are lexical (the
 #'   offline embedder, or the fallback when the embeddings request fails): the
@@ -410,9 +414,7 @@ gr_reader_signature <- function(reader) {
 #'   blends cosine with BM25 by `lexical_blend` when the embeddings are
 #'   lexical and uses cosine alone otherwise, and `iterative` uses cosine
 #'   alone, so on embeddings that are not lexical the two rank alike.
-#'   `"rrf"` is reciprocal rank fusion (Cormack, Clarke and Buettcher 2009,
-#'   "Reciprocal Rank Fusion outperforms Condorcet and individual Rank
-#'   Learning Methods"): each chunk scores the sum of `1 / (rrf_k + rank)`
+#'   `"rrf"` is reciprocal rank fusion: each chunk scores the sum of `1 / (rrf_k + rank)`
 #'   over the two rankings, whatever the embeddings, and both readers fuse
 #'   alike. It costs no request. Under `"rrf"`, `min_score` applies to the
 #'   fused score, which lies between 0 and `2 / (rrf_k + 1)`, about 0.033 at
@@ -423,7 +425,7 @@ gr_reader_signature <- function(reader) {
 #'   weighed against similarity, which lies between 0 and 1; the order, and
 #'   so the plain top-k pick, is unchanged. Untested.
 #' @param rrf_k Under `fusion = "rrf"`, the constant `k`. \[1, 1e4\], default
-#'   60, the value Cormack, Clarke and Buettcher (2009) use (`cited`); not
+#'   60, the value reciprocal rank fusion is usually run with (`cited`); not
 #'   tuned here. A larger `k` flattens the difference between top ranks.
 #' @param answer_format How the requests that answer the question report
 #'   what they found. `"parsed"` (the default) sends the free-text requests
@@ -457,6 +459,23 @@ gr_reader_signature <- function(reader) {
 #'   one goes to the merge and sets `notes$degradation` to
 #'   `"premise_flagged"`. `"structured"` without `premise = TRUE` is refused
 #'   with a `gr_bad_setting` error. Untested.
+#' @param findings What `map_reduce`'s map step returns for each chunk.
+#'   `"text"` (the default) is a free-text answer, as before. `"structured"`
+#'   asks each chunk, through a JSON schema, for findings: a claim that
+#'   answers the question and the words of the chunk that state it. Each
+#'   quote is checked against the chunk when the reply comes back, and only
+#'   findings whose quote is found go to the reduce step, marked with their
+#'   chunk id and page, which the reduce prompt asks the answer to cite. The
+#'   answer's evidence keeps the verified findings of the chunks it cites
+#'   (all of them when it cites none), as `"extracted"` rows, so
+#'   [gr_verify_evidence()] checks them as quotations; `notes` gain
+#'   `findings`, `findings_unverified` and `findings_cited`. Only
+#'   `map_reduce` reads it, and it cannot yet be combined with
+#'   `premise = TRUE`. Untested, so it stays off until measured on a
+#'   reading set.
+#' @param max_tool_steps For `agentic`: the most model requests its tool
+#'   loop makes, searches, reads and the answer together. Counted with the
+#'   run's own limits, which still apply.
 #' @param context_policy `NULL` (the default), or an [hr_context_policy()]
 #'   (or a named list of its arguments) that decides what a request keeps
 #'   when its text does not fit. `NULL` keeps each reader's own cuts, which
@@ -592,8 +611,9 @@ gr_reader_signature <- function(reader) {
 #' it per call, says so once (`gr_effort_unsupported`) and does not record it
 #' as sent. A value is passed
 #' through as given; one that is not `"none"`, `"minimal"`, `"low"`,
-#' `"medium"`, `"high"` or `"xhigh"` is warned about (`gr_effort_unknown`) and
-#' sent anyway, since providers add levels.
+#' `"medium"`, `"high"`, `"xhigh"` or `"max"` is warned about
+#' (`gr_effort_unknown`) and sent anyway, since providers add levels. A model
+#' whose registry entry lists its levels refuses any other before sending.
 #'
 #' Each request's effort is in its trace step (`params$effort`, and an `effort`
 #' column of `as.data.frame(trace)`), and [gr_audit_report()] shows it beside
@@ -604,7 +624,7 @@ gr_reader_signature <- function(reader) {
 #' change.
 #'
 #' The labels are the `stage` column of `as.data.frame(trace)`:
-#' `segment.context`, `segment.proposition`; `stuff.answer`; `map.answer`,
+#' `segment.context`, `segment.proposition`; `stuff.answer`; `map.answer`, `map.findings`,
 #' `reduce`; `refine.draft`, `refine.revise`, `refine.answer`; `skim.extract`,
 #' `skim.consolidate`, `skim.answer`; `retrieve.answer`; `rerank.score`,
 #' `rerank.answer`; `hier.summarise.L1` (and `L2`, ...), `hier.answer`;
@@ -683,7 +703,8 @@ gr_read_spec <- function(reader = "map_reduce", model = NULL, temperature = NULL
                          answer_format = c("parsed", "schema"),
                          premise_verdict = c("sentence", "structured"),
                          context_policy = NULL, refine_state = c("draft", "ledger"),
-                         effort_mode = c("static", "escalate"), ...) {
+                         effort_mode = c("static", "escalate"),
+                         findings = c("text", "structured"), max_tool_steps = 8L, ...) {
   warn_near_miss(list(...), names(formals(gr_read_spec)), "read")
   # Every argument but `...` is checked and resolved by the schema
   # (.gr_read_schema): ranges clamped with a warning, a missing number taken
@@ -698,6 +719,11 @@ gr_read_spec <- function(reader = "map_reduce", model = NULL, temperature = NULL
   }
   # Without premise the verdict is never asked for, yet the setting would
   # still move the spec's hash and keys.
+  if (identical(p$findings, "structured") && isTRUE(p$premise)) {
+    gr_abort(paste0("`findings = \"structured\"` cannot be combined with `premise = TRUE` yet: ",
+                    "a chunk's findings carry no premise verdict."),
+             class = "gr_bad_setting")
+  }
   if (identical(p$premise_verdict, "structured") && !isTRUE(p$premise)) {
     gr_abort(paste0("`premise_verdict = \"structured\"` needs `premise = TRUE`: without it no ",
                     "verdict is asked for, so the setting has no effect."),
@@ -758,6 +784,11 @@ gr_read_spec <- function(reader = "map_reduce", model = NULL, temperature = NULL
   if (isTRUE(p$premise) && as_chr1(p$reader, "") %in% c("screen", "extract")) {
     gr_warn(sprintf(paste0("premise = TRUE has no effect on '%s', which answers no question. ",
                            "It applies to the readers that do; see gr_readers()."), reader),
+            class = "gr_read_premise_ignored")
+  }
+  if (isTRUE(p$premise) && identical(as_chr1(p$reader, ""), "agentic")) {
+    gr_warn(paste0("premise = TRUE has no effect on 'agentic': its prompt does not carry the ",
+                   "premise rule, so the answer is not checked for a false premise."),
             class = "gr_read_premise_ignored")
   }
   spec
@@ -867,6 +898,12 @@ as_read_spec <- function(spec) {
   hr_param("max_rounds", "integer", default = 4L, min = 1, max = 20,
            help = "For iterative: retrieve-assess cycles.", cost_class = "per_round",
            tier = "advanced", evidence = ev_untested("Set when iterative was written; not tuned.")),
+  hr_param("max_tool_steps", "integer", default = 8L, min = 1, max = 50,
+           help = "For agentic: the most model requests of its tool loop.", cost_class = "per_round",
+           tier = "advanced",
+           evidence = ev_untested(paste0("Enough for a few searches and reads and the answer; ",
+                                         "not tuned. Searches can take much of a run's cost, ",
+                                         "so steps are capped."))),
   hr_param("preview_tokens", "integer", default = 1200L, min = 100, max = 1e5,
            help = "For preview: the cap on the outline the planner sees.", tier = "advanced",
            evidence = ev_untested("Set when preview was written; not tuned.")),
@@ -916,14 +953,12 @@ as_read_spec <- function(spec) {
                                          "a constant; not measured."))),
   hr_param("bm25_k1", "number", default = 1.5, min = 0, max = 10, tier = "advanced",
            help = "BM25 term-frequency saturation, for rerank's prefilter and lexical retrieve.",
-           evidence = ev_cited(paste0("Robertson and Zaragoza (2009), \"The Probabilistic ",
-                                      "Relevance Framework: BM25 and Beyond\", give k1 between ",
-                                      "1.2 and 2.0 as usual; not tuned here."))),
+           evidence = ev_cited(paste0("The usual published range for BM25's k1 is 1.2 to ",
+                                      "2.0; 1.5 is within it. Not tuned here."))),
   hr_param("bm25_b", "number", default = 0.75, min = 0, max = 1, tier = "advanced",
            help = "BM25 length normalisation, for rerank's prefilter and lexical retrieve.",
-           evidence = ev_cited(paste0("Robertson and Zaragoza (2009), \"The Probabilistic ",
-                                      "Relevance Framework: BM25 and Beyond\", give b = 0.75 ",
-                                      "as usual; not tuned here."))),
+           evidence = ev_cited(paste0("0.75 is the usual published value of BM25's b. ",
+                                      "Not tuned here."))),
   hr_param("lexical_blend", "number", default = 0.5, min = 0, max = 1, tier = "advanced",
            help = "For retrieve on lexical embeddings: the weight of cosine against BM25.",
            evidence = ev_untested("An even blend, set when the offline path was written.")),
@@ -953,9 +988,8 @@ as_read_spec <- function(spec) {
   hr_param("rrf_k", "number", default = 60, min = 1, max = 1e4, tier = "advanced",
            depends_on = "fusion = \"rrf\"",
            help = "Under fusion = 'rrf': the constant k in 1 / (k + rank).",
-           evidence = ev_cited(paste0("Cormack, Clarke and Buettcher (2009), \"Reciprocal ",
-                                      "Rank Fusion outperforms Condorcet and individual Rank ",
-                                      "Learning Methods\", SIGIR, use k = 60; not tuned here."))),
+           evidence = ev_cited(paste0("60 is the value published with reciprocal rank ",
+                                      "fusion. Not tuned here."))),
   hr_param("answer_format", "enum", choices = c("parsed", "schema"), tier = "advanced",
            help = paste0("How answering requests report their outcome: parsed from free text, ",
                          "or in a JSON schema the request forces."),
@@ -969,6 +1003,11 @@ as_read_spec <- function(spec) {
                          "schema fields with a quote that is checked against the excerpts."),
            evidence = ev_untested(paste0("\"sentence\", the requests premise = TRUE sent ",
                                          "before the setting existed. Not measured."))),
+  hr_param("findings", "enum", choices = c("text", "structured"), tier = "advanced",
+           help = paste0("What map_reduce's map step returns: a free-text answer per chunk, or ",
+                         "findings with a quote checked against the chunk and its chunk id."),
+           evidence = ev_untested(paste0("\"text\", the requests sent before the setting ",
+                                         "existed. Not measured."))),
   hr_param("context_policy", "named_map", default = NULL, tier = "advanced",
            help = paste0("Which pieces of a request are never cut, which are cut first, and ",
                          "which part of a cut piece is kept."),
@@ -1021,7 +1060,8 @@ check_context_policy <- function(x) {
 .gr_read_late_params <- c("accept_near_verbatim", "max_merge_levels", "restate_tokens",
                           "bm25_k1", "bm25_b", "lexical_blend", "unskip_k", "reread_on",
                           "low_score", "fusion", "rrf_k", "answer_format",
-                          "premise_verdict", "context_policy", "refine_state", "effort_mode")
+                          "premise_verdict", "context_policy", "refine_state", "effort_mode",
+                          "findings", "max_tool_steps")
 
 #' The settings among `names` whose resolved value is not the schema's default,
 #' as a list to add to a spec. A spec is hashed whole into the corpus store and

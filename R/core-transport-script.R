@@ -3,7 +3,7 @@
 
 #' The fields a turn of a script may set.
 #' @noRd
-.hr_script_fields <- c("reply", "status", "usage", "match", "expect", "absent")
+.hr_script_fields <- c("reply", "status", "usage", "match", "expect", "absent", "tool_calls")
 
 #' An offline client that plays a script of replies, turn by turn
 #'
@@ -25,6 +25,9 @@
 #'     status outside 200 to 299 gives a failed result with that status,
 #'     marked retryable for the statuses the HTTP transport retries, as
 #'     [hr_mock_client()] does with a vector of statuses.}
+#'   \item{`tool_calls`}{Tools the reply asks to have run: a list of calls,
+#'     each a list with `id`, `name` and `arguments` (JSON text or a list),
+#'     as [hr_call()] returns them. With it, `reply` may be `""`.}
 #'   \item{`usage`}{A list with any of `input`, `output` and `cached_input`,
 #'     the token counts the reply reports, as a provider would. A count left
 #'     out is counted locally.}
@@ -169,8 +172,15 @@ script_turn <- function(x, i) {
       bad(sprintf("`%s` must be a character vector of non-empty strings.", f))
     }
   }
-  list(reply = reply, status = as.integer(status), usage = usage, match = x$match,
-       expect = x$expect, absent = x$absent)
+  calls <- tryCatch(tool_call_records(x$tool_calls), error = function(e) {
+    bad(paste0("`tool_calls` must be a list of calls with `id`, `name` and `arguments`: ",
+               conditionMessage(e)))
+  })
+  out <- list(reply = reply, status = as.integer(status), usage = usage, match = x$match,
+              expect = x$expect, absent = x$absent)
+  # Only on a turn that has some, so a turn without is what it always was.
+  if (!is.null(calls)) out$tool_calls <- calls
+  out
 }
 
 #' The empty table of problems a script client has found.
@@ -242,6 +252,10 @@ script_reply <- function(state, messages, params) {
     return(gr_result(FALSE, error = sprintf("HTTP %d from the script client, turn %d",
                                             turn$status, i),
                      status = turn$status, retryable = turn$status %in% .retryable_status))
+  }
+  if (!is.null(turn$tool_calls)) {
+    return(gr_result(TRUE, text = turn$reply, usage = turn$usage %||% list(input = 0L, output = 0L),
+                     finish_reason = "tool_calls", tool_calls = turn$tool_calls))
   }
   if (is.null(turn$usage)) return(turn$reply)
   gr_result(TRUE, text = turn$reply, usage = turn$usage)

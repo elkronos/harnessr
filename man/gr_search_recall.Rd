@@ -131,21 +131,6 @@ r <- gr_search_recall(found, seeds, tier = "tier")
 r
 r$missed
 }
-\references{
-Sampson, M., Zhang, L., Morrison, A., Barrowman, N. J., Clifford, T. J.,
-Platt, R. W., Klassen, T. P. and Moher, D. (2006). An alternative to the
-hand searching gold standard: validating methodological search filters
-using relative recall. \emph{BMC Medical Research Methodology} 6, 33.
-
-Rethlefsen, M. L., Kirtley, S., Waffenschmidt, S., Ayala, A. P., Moher, D.,
-Page, M. J., Koffel, J. B. and PRISMA-S Group (2021). PRISMA-S: an
-extension to the PRISMA Statement for Reporting Literature Searches in
-Systematic Reviews. \emph{Systematic Reviews} 10, 39.
-
-Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or fiducial
-limits illustrated in the case of the binomial. \emph{Biometrika} 26(4),
-404-413.
-}
 \seealso{
 \code{\link[=gr_records]{gr_records()}}, \code{\link[=gr_search]{gr_search()}}, \code{\link[=gr_audit_report]{gr_audit_report()}}, \code{\link[=hr_prop_ci]{hr_prop_ci()}}
 
@@ -155,8 +140,10 @@ Other corpus functions:
 \code{\link{gr_records}()},
 \code{\link{gr_reference}()},
 \code{\link{gr_reference_consensus}()},
+\code{\link{gr_repair}()},
 \code{\link{gr_resolve}()},
 \code{\link{gr_screen_sample_size}()},
-\code{\link{gr_search}()}
+\code{\link{gr_search}()},
+\code{\link{gr_validate_stage}()}
 }
 \concept{corpus functions}

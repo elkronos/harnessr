@@ -1,0 +1,593 @@
+# core-context-strategy.R: the context strategy kind, and the constraints
+# restated after compaction.
+#
+# A strategy decides what a request carries once the history grows past a
+# share of the window. It takes a list of messages and returns the messages to
+# send, with the decisions it made as events for the trace. It never changes
+# what the caller stores: the full history stays with the caller, and the
+# strategy runs again on it before each request.
+#
+# Three strategies work on any list of messages, tool messages included:
+# "none" sends everything; "clear_tool_outputs" replaces old tool results with
+# a stub that keeps the call's id; "clear_then_summary" clears first, then
+# folds the oldest messages into one summary written by a model. The harness
+# owns the trigger, a share of the budget the caller gives, not the model.
+#
+# A conversation (hr_conversation()) condenses through this kind too. Its
+# modes keep their names and their own packers, which keep masks and
+# summaries across requests; each is the `conversation` method of a strategy
+# (.hr_condense_strategy).
+#
+# Constraints are the rules that must hold all run long, such as "never edit
+# tests/". After a strategy changes the messages, they are restated in one
+# message at the end, where a model attends most, so compaction cannot fold
+# them away.
+
+#' The strategy each condense mode of a conversation runs through.
+#' @noRd
+.hr_condense_strategy <- c(none = "none", mask = "clear_tool_outputs", summary = "summary",
+                           mask_then_summary = "clear_then_summary")
+
+#' The first words of a cleared tool result and of a restated constraints
+#' message, by which a strategy knows its own work.
+#' @noRd
+.hr_cleared_prefix <- "[Tool output cleared"
+.hr_constraints_prefix <- "Constraints that still hold:"
+.hr_summary_prefix <- "Summary of earlier work:"
+.hr_snapshot_prefix <- "State of the work so far:"
+
+#' Constraints a run must keep
+#'
+#' `hr_constraints()` holds the hard rules of a run, such as "Never edit
+#' files under tests/". A context strategy restates them in one message at
+#' the end of the request each time it cuts or summarises the history, so the
+#' rules a model was given at the start are still in front of it after
+#' compaction.
+#'
+#' @param ... Constraints, each one string. Character vectors are flattened.
+#' @return An object of class `hr_constraints`: a character vector.
+#' @seealso [hr_context_apply()]
+#' @family harness
+#' @export
+#' @examples
+#' hr_constraints("Never edit files under tests/.", "Run the tests before you finish.")
+hr_constraints <- function(...) {
+  x <- unlist(list(...), use.names = FALSE)
+  if (!is.null(x) && (!is.character(x) || anyNA(x) || !all(nzchar(trimws(x))))) {
+    gr_abort("Each constraint must be a non-empty string.", class = "gr_bad_setting")
+  }
+  structure(mark_utf8(as.character(x)), class = "hr_constraints")
+}
+
+#' @export
+print.hr_constraints <- function(x, ...) {
+  cat(sprintf("<hr_constraints> %d\n", length(x)))
+  if (length(x)) cat(paste0("- ", unclass(x), "\n"), sep = "")
+  invisible(x)
+}
+
+#' Apply a context strategy to the messages of a request
+#'
+#' `hr_context_apply()` runs a registered context strategy on a list of
+#' messages and returns what the next request should carry. The messages
+#' given are not changed; keep the full history and apply the strategy again
+#' before each request.
+#'
+#' Nothing happens below the trigger: a strategy acts only when the messages
+#' pass `trigger` of `budget` tokens, and then cuts until they are at or under
+#' `keep` of it, or nothing more may be cut. The system message and the last
+#' `recent` messages are never cut, and a tool result stays with the call it
+#' answers.
+#'
+#' \describe{
+#'   \item{`"none"`}{Sends every message as it is.}
+#'   \item{`"clear_tool_outputs"`}{Replaces the oldest tool results with a
+#'     stub that names the call's id and the tokens left out. The call and
+#'     its id stay, so the model can ask for the output again.}
+#'   \item{`"clear_then_summary"`}{Clears tool outputs first. If the messages
+#'     are still over `keep`, the oldest are folded into one summary message
+#'     written by `client`. Without a client, or when the summary request
+#'     fails, it stops after clearing and says so in its events.}
+#'   \item{`"state_snapshot"`}{Clears first the tool results a later call
+#'     made stale: an earlier read of a file that was read or changed again,
+#'     or an earlier test run. Then, if the messages are still over `keep`,
+#'     the oldest results go as in `"clear_tool_outputs"`. Last, one user
+#'     message (source `"snapshot"`) states the current state: each file the
+#'     calls touched, with the last call that did, and the start of the last
+#'     test run's result. A snapshot from an earlier request is replaced.}
+#' }
+#'
+#' When the messages change and `constraints` holds any, one user message at
+#' the end restates them. A restatement from an earlier request is dropped
+#' first, so there is only ever one.
+#'
+#' @param strategy The name of a registered context strategy.
+#' @param messages A list of messages, as [hr_call()] takes them. A message
+#'   may carry a `source`, one string naming where its text came from (such
+#'   as `"task"` or `"tool:bash"`); it is kept here, never sent. A summary a
+#'   strategy writes has source `"summary"`, a restatement `"constraints"`.
+#' @param budget The tokens a request may carry: the model's context window
+#'   less its output cap. The trigger and keep shares are of this.
+#' @param trigger The share of `budget` past which the strategy acts.
+#' @param keep The share of `budget` it cuts down to. At most `trigger`.
+#' @param recent The newest messages that are never cut.
+#' @param constraints An [hr_constraints()] object, or `NULL`.
+#' @param client A client, for strategies that ask a model to summarise.
+#' @param model The model whose tokenizer counts the messages.
+#' @param trace A trace the summary request, and a compaction event when the
+#'   messages changed (see [hr_trace_event()]), are recorded in, or `NULL`.
+#' @param summary_model The model that writes a summary, or `NULL` for the
+#'   client's own.
+#' @return A list with `messages`, the messages to send; `changed`, whether
+#'   any were cut; `tokens_before` and `tokens_after`; and `events`, a list of
+#'   the decisions made, each a list with `point` ("compaction"), `choice`,
+#'   and the numbers behind it.
+#' @seealso [hr_constraints()], [hr_register()], [hr_conversation()] for a
+#'   conversation that condenses its own history
+#' @family harness
+#' @export
+#' @examples
+#' msgs <- list(
+#'   list(role = "user", content = "Fix the bug."),
+#'   list(role = "assistant", content = "",
+#'        tool_calls = list(list(id = "c1", name = "read_file", arguments = "{}"))),
+#'   list(role = "tool", tool_call_id = "c1", content = strrep("x <- 1\n", 200)),
+#'   list(role = "assistant", content = "Found it."))
+#' out <- hr_context_apply("clear_tool_outputs", msgs, budget = 400, recent = 1,
+#'                         constraints = hr_constraints("Never edit tests/."))
+#' out$messages[[3]]$content
+#' out$messages[[5]]$content
+hr_context_apply <- function(strategy, messages, budget, trigger = 0.7, keep = 0.5,
+                             recent = 4L, constraints = NULL, client = NULL, model = NULL,
+                             trace = NULL, summary_model = NULL) {
+  if (!is_nonblank(strategy)) {
+    gr_abort("`strategy` must be a context strategy's name.", class = "gr_bad_setting")
+  }
+  entry <- registry_get("context_strategy", strategy)
+  if (!is.function(entry$fn)) {
+    gr_abort(sprintf("Context strategy '%s' works on conversations only.", strategy),
+             class = "gr_bad_setting")
+  }
+  messages <- normalise_messages(messages, keep_source = TRUE)
+  ctx <- context_ctx(budget, trigger, keep, recent, constraints, client, model, trace)
+  if (!is.null(summary_model) && !is_nonblank(summary_model)) {
+    gr_abort("`summary_model` must be one model name, or NULL.", class = "gr_bad_setting")
+  }
+  ctx$summary_model <- summary_model
+  out <- context_run(entry$fn, strategy, messages, ctx)
+  # A change is recorded on the trace as a compaction event.
+  if (out$changed && inherits(trace, "gr_trace")) {
+    hr_trace_event(trace, "compaction", strategy = strategy,
+                   tokens_before = out$tokens_before, tokens_after = out$tokens_after,
+                   choices = vapply(out$events, function(e) e$choice, character(1)),
+                   sources = context_sources_text(out$messages))
+  }
+  out
+}
+
+#' The source tags of messages, counted, as one line: "task 1, tool:bash 3".
+#' A message with no tag counts as its role.
+#' @noRd
+context_sources_text <- function(messages) {
+  src <- vapply(messages, function(m) as_chr1(m$source, as_chr1(m$role, "user")), character(1))
+  if (!length(src)) return("")
+  n <- table(factor(src, levels = unique(src)))
+  paste(sprintf("%s %d", names(n), as.integer(n)), collapse = ", ")
+}
+
+#' The settings of a strategy run, checked, as one list.
+#' @noRd
+context_ctx <- function(budget, trigger, keep, recent, constraints, client, model, trace) {
+  share <- function(x) is.numeric(x) && length(x) == 1L && !is.na(x) && x > 0 && x <= 1
+  if (!is.numeric(budget) || length(budget) != 1L || is.na(budget) || !is.finite(budget) ||
+      budget < 1) {
+    gr_abort("`budget` must be one positive number of tokens.", class = "gr_bad_setting")
+  }
+  if (!share(trigger)) gr_abort("`trigger` must be one number above 0 and at most 1.",
+                                class = "gr_bad_setting")
+  if (!share(keep) || keep > trigger) {
+    gr_abort("`keep` must be one number above 0 and at most `trigger`.", class = "gr_bad_setting")
+  }
+  if (!is.numeric(recent) || length(recent) != 1L || is.na(recent) || recent < 0 ||
+      recent != round(recent)) {
+    gr_abort("`recent` must be one whole number of 0 or more.", class = "gr_bad_setting")
+  }
+  if (!is.null(constraints) && !inherits(constraints, "hr_constraints")) {
+    constraints <- do.call(hr_constraints, as.list(constraints))
+  }
+  list(budget = as.integer(floor(budget)), trigger = as.numeric(trigger),
+       keep = as.numeric(keep), recent = as.integer(recent), constraints = constraints,
+       client = client, model = model, trace = trace)
+}
+
+#' Run one strategy function and finish its result: drop a stale constraints
+#' message first, restate the constraints when the messages changed, and
+#' count the tokens before and after.
+#' @noRd
+context_run <- function(fn, name, messages, ctx) {
+  stale <- context_is_constraints(messages)
+  base <- messages[!stale]
+  before <- context_tokens(base, ctx$model)
+  out <- fn(base, ctx)
+  if (!is.list(out) || !is.list(out$messages)) {
+    gr_abort(sprintf("Context strategy '%s' did not return a list with `messages`.", name),
+             class = "gr_bad_setting")
+  }
+  msgs <- out$messages
+  events <- out$events %||% list()
+  changed <- !identical(msgs, base)
+  if (length(ctx$constraints) && (changed || any(stale))) {
+    msgs <- c(msgs, list(list(role = "user", content = context_constraints_text(ctx$constraints),
+                              source = "constraints")))
+    if (changed) {
+      events[[length(events) + 1L]] <- list(point = "compaction", choice = "restate_constraints",
+                                            constraints = length(ctx$constraints))
+    }
+  }
+  list(messages = msgs, changed = changed, tokens_before = before,
+       tokens_after = context_tokens(msgs, ctx$model), events = events)
+}
+
+#' Whether each message is a restatement of the constraints.
+#' @noRd
+context_is_constraints <- function(messages) {
+  vapply(messages, function(m) {
+    identical(m$role, "user") && startsWith(as_chr1(m$content, ""), .hr_constraints_prefix)
+  }, logical(1))
+}
+
+#' The text of the constraints message.
+#' @noRd
+context_constraints_text <- function(constraints) {
+  paste0(.hr_constraints_prefix, "\n", paste0("- ", unclass(constraints), collapse = "\n"))
+}
+
+#' The tokens of a list of messages, content and tool call arguments.
+#' @noRd
+context_tokens <- function(messages, model) {
+  if (!length(messages)) return(0L)
+  as.integer(sum(hr_count_tokens(vapply(messages, message_count_text, character(1)),
+                                 model = model)))
+}
+
+#' The indexes of the messages a strategy may cut: not a system message, not
+#' among the last `recent`.
+#' @noRd
+context_cuttable <- function(messages, recent) {
+  n <- length(messages)
+  ok <- vapply(messages, function(m) !m$role %in% c("system", "developer"), logical(1))
+  if (recent > 0L) ok[seq.int(max(1L, n - recent + 1L), n)] <- FALSE
+  ok
+}
+
+#' The "none" strategy.
+#' @noRd
+context_none <- function(messages, ctx) list(messages = messages, events = list())
+
+#' The "clear_tool_outputs" strategy: past the trigger, the oldest tool
+#' results become stubs that keep their call id, until the messages are at or
+#' under the keep share.
+#' @noRd
+context_clear_tool_outputs <- function(messages, ctx) {
+  total <- context_tokens(messages, ctx$model)
+  if (total <= ctx$trigger * ctx$budget) return(list(messages = messages, events = list()))
+  cuttable <- context_cuttable(messages, ctx$recent)
+  cleared <- character(0)
+  saved <- 0L
+  for (i in which(cuttable)) {
+    if (total <= ctx$keep * ctx$budget) break
+    m <- messages[[i]]
+    if (!identical(m$role, "tool") || startsWith(m$content, .hr_cleared_prefix)) next
+    full <- context_tokens(list(m), ctx$model)
+    stub <- sprintf("%s: the result of call %s, %d tokens, was left out to save room. Call the tool again to see it.]",
+                    .hr_cleared_prefix, m$tool_call_id, full)
+    stub_tokens <- context_tokens(list(list(role = "tool", content = stub)), ctx$model)
+    if (stub_tokens >= full) next
+    messages[[i]]$content <- stub
+    total <- total - full + stub_tokens
+    saved <- saved + full - stub_tokens
+    cleared <- c(cleared, m$tool_call_id)
+  }
+  events <- if (length(cleared)) {
+    list(list(point = "compaction", choice = "clear_tool_outputs", cleared = cleared,
+              tokens_saved = saved, tokens_after = total, budget = ctx$budget,
+              trigger = ctx$trigger, keep = ctx$keep))
+  } else {
+    list(list(point = "compaction", choice = "nothing_to_clear", tokens_after = total,
+              budget = ctx$budget, trigger = ctx$trigger))
+  }
+  list(messages = messages, events = events)
+}
+
+#' The file a tool call names, from its `path` argument, or NA. A call to a
+#' tool whose name says it runs tests is keyed "(tests)".
+#' @noRd
+context_call_key <- function(call) {
+  if (grepl("test", as_chr1(call$name, ""), fixed = TRUE)) return("(tests)")
+  args <- tryCatch(jsonlite::fromJSON(as_chr1(call$arguments, "{}"), simplifyVector = FALSE),
+                   error = function(e) list())
+  p <- if (is.list(args)) args[["path", exact = TRUE]] else NULL
+  if (is.character(p) && length(p) == 1L && !is.na(p) && nzchar(p)) p else NA_character_
+}
+
+#' The "state_snapshot" strategy: past the trigger, clear the tool results a
+#' later call on the same file (or a later test run) made stale, then the
+#' oldest results while still over the keep share, and end with one message
+#' that states where the work stands.
+#' @noRd
+context_state_snapshot <- function(messages, ctx) {
+  is_snap <- vapply(messages, function(m) {
+    identical(m$role, "user") && startsWith(as_chr1(m$content, ""), .hr_snapshot_prefix)
+  }, logical(1))
+  total <- context_tokens(messages[!is_snap], ctx$model)
+  if (total <= ctx$trigger * ctx$budget) return(list(messages = messages, events = list()))
+  messages <- messages[!is_snap]
+  # Every call in order: id, tool, the file or test key, where its result is.
+  calls <- list()
+  for (i in seq_along(messages)) {
+    for (cl in messages[[i]][["tool_calls", exact = TRUE]] %||% list()) {
+      calls[[length(calls) + 1L]] <- list(id = as_chr1(cl$id, ""), name = as_chr1(cl$name, ""),
+                                          key = context_call_key(cl))
+    }
+  }
+  result_at <- vapply(messages, function(m) {
+    if (identical(m$role, "tool")) as_chr1(m$tool_call_id, "") else ""
+  }, character(1))
+  keys <- vapply(calls, function(cl) cl$key, character(1))
+  ids <- vapply(calls, function(cl) cl$id, character(1))
+  cuttable <- context_cuttable(messages, ctx$recent)
+  stale <- character(0)
+  saved <- 0L
+  for (k in seq_along(calls)) {
+    if (is.na(keys[[k]]) || !any(keys[-seq_len(k)] == keys[[k]], na.rm = TRUE)) next
+    i <- match(ids[[k]], result_at)
+    if (is.na(i) || !cuttable[[i]] || startsWith(messages[[i]]$content, .hr_cleared_prefix)) next
+    later <- ids[k + which(keys[-seq_len(k)] == keys[[k]])[[1L]]]
+    full <- context_tokens(list(messages[[i]]), ctx$model)
+    stub <- sprintf("%s: the result of call %s, %d tokens, was left out: call %s on %s came later.]",
+                    .hr_cleared_prefix, ids[[k]], full, later, keys[[k]])
+    stub_tokens <- context_tokens(list(list(role = "tool", content = stub)), ctx$model)
+    if (stub_tokens >= full) next
+    messages[[i]]$content <- stub
+    saved <- saved + full - stub_tokens
+    stale <- c(stale, ids[[k]])
+  }
+  events <- list()
+  if (length(stale)) {
+    events[[1L]] <- list(point = "compaction", choice = "clear_stale_outputs", cleared = stale,
+                         tokens_saved = saved, budget = ctx$budget, trigger = ctx$trigger)
+  }
+  # Still over the keep share: clear the oldest results, as clear_tool_outputs.
+  rest <- context_clear_tool_outputs(messages, utils::modifyList(ctx, list(trigger = ctx$keep)))
+  messages <- rest$messages
+  events <- c(events, Filter(function(e) !identical(e$choice, "nothing_to_clear"), rest$events))
+  snap <- context_snapshot_text(calls, keys, messages, result_at)
+  if (!is.null(snap)) {
+    messages <- c(messages, list(list(role = "user", content = snap, source = "snapshot")))
+    events[[length(events) + 1L]] <- list(point = "compaction", choice = "state_snapshot",
+                                          files = sum(!is.na(keys) & keys != "(tests)"))
+  }
+  list(messages = messages, events = events)
+}
+
+#' The text of the state snapshot: each file the calls touched with the
+#' last call on it, and the first lines of the last test run's result.
+#' NULL when the calls touched nothing.
+#' @noRd
+context_snapshot_text <- function(calls, keys, messages, result_at) {
+  files <- unique(keys[!is.na(keys) & keys != "(tests)"])
+  lines <- character(0)
+  for (f in files) {
+    k <- max(which(keys == f))
+    lines <- c(lines, sprintf("- %s: last %s, call %s.", f, calls[[k]]$name, calls[[k]]$id))
+  }
+  if (any(keys == "(tests)", na.rm = TRUE)) {
+    k <- max(which(keys == "(tests)"))
+    i <- match(calls[[k]]$id, result_at)
+    out <- if (is.na(i)) "no result yet" else {
+      first <- utils::head(strsplit(as_chr1(messages[[i]]$content, ""), "\n")[[1]], 3L)
+      paste(first, collapse = " / ")
+    }
+    lines <- c(lines, sprintf("- Last test run, call %s: %s", calls[[k]]$id, out))
+  }
+  if (!length(lines)) return(NULL)
+  paste0(.hr_snapshot_prefix, "\n", paste(lines, collapse = "\n"),
+         "\nAn older result above may be stale; these were the latest calls when this was written.")
+}
+
+#' The "clear_then_summary" strategy: clear tool outputs, and if the messages
+#' are still over the keep share, fold the oldest cuttable run into one
+#' summary. The run ends before a tool result whose call it would leave
+#' behind, so no tool result is ever sent without its call.
+#' @noRd
+context_clear_then_summary <- function(messages, ctx) {
+  first <- context_clear_tool_outputs(messages, ctx)
+  messages <- first$messages
+  events <- first$events
+  total <- context_tokens(messages, ctx$model)
+  if (total <= ctx$trigger * ctx$budget || total <= ctx$keep * ctx$budget) {
+    return(list(messages = messages, events = events))
+  }
+  cuttable <- context_cuttable(messages, ctx$recent)
+  idx <- which(cuttable)
+  # Only a leading run of cuttable messages, after any system messages.
+  start <- idx[1]
+  if (is.na(start)) return(list(messages = messages, events = events))
+  run <- start
+  while (run[length(run)] + 1L <= length(messages) && cuttable[run[length(run)] + 1L]) {
+    run <- c(run, run[length(run)] + 1L)
+  }
+  # Do not leave a tool result after the run without the call it answers.
+  while (length(run) && run[length(run)] < length(messages) &&
+         identical(messages[[run[length(run)] + 1L]]$role, "tool")) {
+    run <- run[-length(run)]
+  }
+  if (length(run) < 2L) {
+    events[[length(events) + 1L]] <- list(point = "compaction", choice = "summary_skipped",
+                                          reason = "too few messages to fold")
+    return(list(messages = messages, events = events))
+  }
+  if (is.null(ctx$client)) {
+    events[[length(events) + 1L]] <- list(point = "compaction", choice = "summary_skipped",
+                                          reason = "no client to write the summary")
+    return(list(messages = messages, events = events))
+  }
+  folded <- messages[run]
+  text <- paste(vapply(folded, function(m) {
+    calls <- m[["tool_calls", exact = TRUE]]
+    paste0(toupper(m$role), ": ", m$content,
+           if (!is.null(calls)) paste0("\n(called ", paste(vapply(calls, function(cl) {
+             sprintf("%s %s %s", cl$name, cl$id, cl$arguments)
+           }, character(1)), collapse = "; "), ")") else "")
+  }, character(1)), collapse = "\n\n")
+  res <- hr_call(ctx$client, list(
+    list(role = "system", content = paste0(
+      "Summarise this part of a coding session for the agent that continues it. Keep ",
+      "every file path, decision, error message and open question. Plain text.")),
+    list(role = "user", content = text)), model = ctx$summary_model, trace = ctx$trace,
+    label = "context.summary")
+  if (!isTRUE(res$ok) || !nzchar(trimws(res$text))) {
+    events[[length(events) + 1L]] <- list(point = "compaction", choice = "summary_skipped",
+                                          reason = "the summary request failed")
+    return(list(messages = messages, events = events))
+  }
+  summary <- list(role = "user", content = paste0(.hr_summary_prefix, "\n", res$text),
+                  source = "summary")
+  out <- c(messages[seq_len(run[1] - 1L)], list(summary),
+           messages[seq.int(run[length(run)] + 1L, length.out = length(messages) - run[length(run)])])
+  after <- context_tokens(out, ctx$model)
+  events[[length(events) + 1L]] <- list(point = "compaction", choice = "summary",
+                                        messages_folded = length(run),
+                                        tokens_before = total, tokens_after = after,
+                                        budget = ctx$budget)
+  list(messages = out, events = events)
+}
+
+#' The `set` of the context strategy kind. `fn` is a function of
+#' (messages, ctx) returning list(messages, events), or NULL for a strategy
+#' that only a conversation runs; `conversation` is a conversation packer.
+#' @noRd
+register_context_strategy <- function(name, fn, ..., description = "", calls = NULL,
+                                      version = NULL, contract = NA_character_,
+                                      conversation = NULL) {
+  if (!is_nonblank(name)) gr_abort("A context strategy's name must be a non-empty string.",
+                                   class = "gr_bad_setting")
+  if (...length()) {
+    gr_abort(sprintf("A context strategy takes no settings of its own: got %s.",
+                     paste(names(list(...)), collapse = ", ")), class = "gr_bad_setting")
+  }
+  if (!is.null(fn) && (!is.function(fn) || length(formals(fn)) < 2L)) {
+    gr_abort("A context strategy must be a function of (messages, ctx).",
+             class = "gr_bad_setting")
+  }
+  if (is.null(fn) && is.null(conversation)) {
+    gr_abort("A context strategy needs `fn`.", class = "gr_bad_setting")
+  }
+  if (!is.null(conversation) && !is.function(conversation)) {
+    gr_abort("`conversation` must be a function.", class = "gr_bad_setting")
+  }
+  if (!is.character(description) || length(description) != 1L || is.na(description)) {
+    gr_abort("`description` must be one string.", class = "gr_bad_setting")
+  }
+  entry <- list(name = name, fn = fn, description = description,
+                calls = unique(calls %||% character(0)),
+                messages = !is.null(fn), conversations = !is.null(conversation),
+                conversation = conversation,
+                version = version, contract = as_chr1(contract, NA_character_))
+  registry_set("context_strategies", name, entry, state = hr_state)
+}
+
+#' The messages a strategy's conformance check runs on: a history well over
+#' its trigger, with two tool exchanges and a constraint to restate.
+#' @noRd
+context_control_messages <- function() {
+  long <- paste(rep("line of output that goes on", 80), collapse = "\n")
+  list(list(role = "system", content = "You fix bugs."),
+       list(role = "user", content = "Fix the failing test."),
+       list(role = "assistant", content = "",
+            tool_calls = list(list(id = "c1", name = "read_file", arguments = "{\"path\":\"a.R\"}"))),
+       list(role = "tool", tool_call_id = "c1", content = long),
+       list(role = "assistant", content = "",
+            tool_calls = list(list(id = "c2", name = "run_tests", arguments = "{}"))),
+       list(role = "tool", tool_call_id = "c2", content = long),
+       list(role = "assistant", content = "The test fails on line 3."))
+}
+
+#' The rules a context strategy's conformance check applies.
+#' @noRd
+context_rules <- function(input) {
+  ids_in <- function(msgs, what) {
+    unlist(lapply(msgs, function(m) {
+      if (what == "result") m[["tool_call_id", exact = TRUE]]
+      else vapply(m[["tool_calls", exact = TRUE]] %||% list(), function(cl) cl$id, "")
+    }), use.names = FALSE)
+  }
+  list(
+    returns_messages = function(out) {
+      ok <- is.list(out) && is.list(out$messages) && length(out$messages) > 0L &&
+        all(vapply(out$messages, function(m) is.list(m) && is_nonblank(m$role), logical(1)))
+      list(ok = ok, detail = if (ok) "" else "no list of messages came back")
+    },
+    events_shape = function(out) {
+      ok <- is.list(out$events) && all(vapply(out$events, function(e) {
+        is.list(e) && is_nonblank(e$point) && is_nonblank(e$choice)
+      }, logical(1)))
+      list(ok = ok, detail = if (ok) "" else "an event lacks `point` or `choice`")
+    },
+    results_have_calls = function(out) {
+      orphans <- setdiff(ids_in(out$messages, "result"), ids_in(out$messages, "call"))
+      list(ok = !length(orphans),
+           detail = if (length(orphans)) paste("tool results without their call:",
+                                               paste(orphans, collapse = ", ")) else "")
+    },
+    keeps_system = function(out) {
+      sys_in <- Filter(function(m) identical(m$role, "system"), input)
+      sys_out <- Filter(function(m) identical(m$role, "system"), out$messages)
+      list(ok = identical(sys_in, sys_out), detail = "")
+    },
+    restates_constraints = function(out) {
+      if (!isTRUE(out$changed)) {
+        return(list(ok = NA, detail = "not checked: the strategy changed nothing"))
+      }
+      last <- out$messages[[length(out$messages)]]
+      list(ok = startsWith(as_chr1(last$content, ""), .hr_constraints_prefix), detail = "")
+    })
+}
+
+#' The `check` of the context strategy kind: run the strategy on the control
+#' messages, or on `input`, under a small budget and one constraint.
+#' @noRd
+check_context_strategy <- function(name, client = NULL, input = NULL, ...) {
+  entry <- registry_get("context_strategy", name)
+  if (!is.function(entry$fn)) {
+    gr_abort(sprintf("Context strategy '%s' works on conversations only and has no check.", name),
+             class = "gr_bad_setting")
+  }
+  msgs <- normalise_messages(input %||% context_control_messages())
+  ctx <- context_ctx(budget = 400, trigger = 0.7, keep = 0.5, recent = 1L,
+                     constraints = hr_constraints("Never edit files under tests/."),
+                     client = client, model = NULL, trace = NULL)
+  hr_check_module(entry$fn, function() context_run(entry$fn, name, msgs, ctx),
+                  rules = context_rules(msgs), kind = "context_strategy", name = name)
+}
+
+#' Register the built-in strategies, run by .onLoad(). The conversation
+#' packers are the conversation's own, unchanged (conversation_pack()).
+#' @noRd
+register_builtin_context_strategies <- function() {
+  register_context_strategy("none", context_none,
+                            description = "Sends every message as it is.",
+                            conversation = conversation_pack_none)
+  register_context_strategy("clear_tool_outputs", context_clear_tool_outputs,
+                            description = "Replaces old tool results with stubs that keep their call id.",
+                            conversation = mask_pack)
+  register_context_strategy("clear_then_summary", context_clear_then_summary,
+                            description = "Clears old tool results, then folds the oldest messages into a summary.",
+                            conversation = summary_pack)
+  register_context_strategy("state_snapshot", context_state_snapshot,
+                            description = "Clears tool results a later call made stale, then states the current state in one message.")
+  register_context_strategy("summary", NULL,
+                            description = "A conversation's summary mode: runs of old turns folded into summaries.",
+                            conversation = summary_pack)
+  invisible(NULL)
+}

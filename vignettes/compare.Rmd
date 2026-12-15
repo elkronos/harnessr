@@ -24,9 +24,10 @@ human review behind them. This guide uses them for five
 comparisons: readers, segmenters and chunk sizes, one setting swept over its
 values, screening settings, and a judge against people's labels. Each runs
 offline on a stand-in model and ends in a report, with what that report shows
-and what it leaves open. The last section repeats the steps on your own
-documents. Four of the five compare settings of the document layer. The same
-steps apply to any arm, a chain of your own included (`vignette("compose")`).
+and what it leaves open. The `top_k` comparison then runs again as an
+experiment over a versioned reading set, which a long paid run can resume. The
+last section repeats the steps on your own documents. The same steps apply to
+any arm, a chain of your own included (`vignette("compose")`).
 
 ## Setting up
 
@@ -136,11 +137,13 @@ schema those are `reader`, `model`, `top_k`, `cite` and `verify`.
 
 ```{r}
 rs <- as.data.frame(gr_settings("read"))
-rs[rs$name %in% c("top_k", "lexical_blend", "bm25_k1"), c("name", "default", "status", "source")]
+rs[rs$name %in% c("top_k", "lexical_blend", "max_tool_steps"), c("name", "default", "status", "source")]
 ```
 
 Most defaults are `untested`: someone picked them without measuring them,
-which makes them worth comparing. You can give any setting in these schemas to
+which makes them worth comparing. These defaults are provisional: a
+measurement study now under way will inform them, and any change will be
+announced in NEWS. See "Where defaults come from" in `vignette("settings")`. You can give any setting in these schemas to
 `gr_arm()` in `settings`, which takes what `answer_document()` takes in `...`.
 
 ## The rules every comparison here follows
@@ -215,8 +218,9 @@ and 0.847 for `stuff`. The intervals below do not show that it is more
 accurate than either.
 
 `contrasts` gives each pair its own 95% interval. For `stuff` against
-`map_reduce` that interval, -0.114 to -0.005, narrowly excludes 0. This benchmark compared three pairs, and with three intervals at 95% each, the chance that at
-least one excludes 0 by luck is higher than 5%.
+`map_reduce` that interval, -0.114 to -0.005, narrowly excludes 0. This
+benchmark compared three pairs, and with three intervals at 95% each, the
+chance that at least one excludes 0 by luck is higher than 5%.
 
 `simultaneous` gives intervals that hold for all three pairs at once (max-t).
 Its `critical` column is the multiplier of the standard error, 2.92 here. A
@@ -227,8 +231,9 @@ two arms and named no one pair before the run, read `simultaneous`.
 
 `map_reduce` against `retrieve` is 0.013, from -0.091 to 0.116 at once, so no
 difference is shown. The minimum detectable difference is 25.5 points: this
-design would show a true difference of that size 80% of the time. It would show a true difference of 1 point far less often, so this
-result does not say the two readers are equally accurate.
+design would show a true difference of that size 80% of the time. It would
+show a true difference of 1 point far less often, so this result does not say
+the two readers are equally accurate.
 
 The cost gap is large. `map_reduce` sends 588 tokens per question against 178
 for `retrieve`, and costs 3.5 times as much. You decide whether an unproven point is worth that.
@@ -336,8 +341,9 @@ r_seg$contrasts[, c("arm1", "arm2", "estimate", "lower", "upper")]
 This benchmark also runs 10 times, since at 5 runs its notes put run-to-run
 variance at 15% of the total. On test, `paragraph_40` scores 0.834 and
 `paragraph_80` 0.703. The difference of 0.131 has an interval from 0.013 to
-0.249, which excludes 0. You can report it because it is one contrast, and you chose both arms on dev before anyone saw their test results. The
-interval still has the width that 8 reports allow: the gain could be anything
+0.249, which excludes 0. You can report it because it is one contrast, and
+you chose both arms on dev before anyone saw their test results. The interval
+still has the width that 8 reports allow: the gain could be anything
 from 1 to 25 points.
 
 ## One setting swept over its values
@@ -384,6 +390,79 @@ It is a planning figure: this design detects a smaller true difference less
 often, and here it detected one. The interval rests
 on what these two arms did. Plan with values measured in a pilot on dev, and
 read the result from the report.
+
+## The same comparison as an experiment {#reading-set-experiment}
+
+`hr_benchmark()` keeps its runs in memory until it returns. A comparison on a
+paid model can run for hours, and a crash or a spent budget would lose it.
+`hr_experiment()` writes one line per finished run to `results.jsonl` in a
+folder you name. Called again with that folder, in the same R session or a
+new one, it skips the runs already recorded and refuses an arm whose
+configuration changed under the same name (class `hr_experiment_changed`).
+
+Its questions come from a *reading set*. `gr_reading_set()` freezes each
+question with its accepted answers and the passage of the document that holds
+the answer, copied word for word. The set's version is a hash of the questions
+and of each document's content, so an edited document makes a new version.
+The set records the documents' hashes and leaves the documents where they
+are. Here the eight test reports become files, and their 32 questions a set:
+
+```{r}
+set_root <- file.path(tempdir(), "compare-reports")
+dir.create(set_root, showWarnings = FALSE)
+for (p in co$place) writeLines(docs[[p]], file.path(set_root, paste0(p, ".txt")))
+test_q <- grid_q[grid_q$place %in% co$place[5:12], ]
+reading_set <- gr_reading_set(lapply(seq_len(nrow(test_q)), function(i) {
+  p <- test_q$place[i]
+  topic <- test_q$topic[i]
+  list(id = paste(p, topic, sep = "_"), document = paste0(p, ".txt"),
+       question = qs[[topic]], answers = answer_of(p, topic),
+       quote = regmatches(docs[[p]], regexpr(pattern[[topic]], docs[[p]])))
+}), name = "annual-reports", root = set_root)
+reading_set
+all(gr_reading_set_verify(reading_set, set_root)$ok)
+```
+
+`gr_reading_set_verify()` checks that each document still has the hash the
+set recorded, that each passage is in its document and that the passage holds
+an accepted answer. `gr_reading_set_write()` saves the set as
+`<name>-<version>.json`, and `gr_reading_set_read()` refuses a file whose
+content no longer matches its version (class `gr_reading_set_changed`).
+
+`gr_reading_tasks()` turns the set into tasks. `gr_experiment_runner()` runs
+one arm on one task under its own caps (0.5 US dollars and 50 calls by
+default), scores the answer with `gr_scorer_answer()`, and records in
+`evidence_verified` the share of the answer's evidence found word for word in
+the document. The third arm below is the reference run again under another
+name. `reruns` declares it, and the report uses it to measure how often a
+rerun alone changes a result:
+
+```{r}
+top_k_4 <- top_k_arms[[3]]
+set.seed(6)
+exp_dir <- file.path(tempdir(), "compare-experiment")
+ex <- hr_experiment(list(top_k_2 = top_k_arms[[2]], top_k_4 = top_k_4,
+                         top_k_4_rerun = top_k_4),
+                    gr_reading_tasks(reading_set, set_root),
+                    gr_experiment_runner(reader, max_usd = 0.05),
+                    dir = exp_dir, seeds = 1:5, max_usd = 1, reruns = "top_k_4_rerun")
+hr_experiment_metrics(ex)[, c("arm", "runs", "solved", "usd")]
+hr_experiment_report(ex, reference = "top_k_4", rerun = "top_k_4_rerun", icc = 0.1, B = 200)
+```
+
+Here `top_k = 2` solves 0.900 of the runs and `top_k = 4` 0.887. The report
+labels the difference, 1.2 points from -7.3 to 9.8, "not detected". The rerun
+of `top_k = 4` moved by 3.1 points and flipped 18% of task and seed pairs, so
+a difference that size is noise. The benchmark above measured 6.9 points at
+10 runs; these are 5 other draws of the stand-in, and the report's notes ask
+for 10 runs, as the benchmark's did.
+
+`hr_experiment_bench()` turns the finished runs into the table `hr_report()`
+reads, so every report above works on an experiment too. `workers` runs up to
+four at a time. `vignette("experiments")` covers experiments on the coding
+agent and the proposals and gates built on them, and "Calibrating the
+automatic choice" in `vignette("readers")` runs readers over a reading set by
+document length.
 
 ## Screening settings
 
@@ -459,9 +538,9 @@ r_scr$cost[, c("arm", "usd_per_item", "tokens_per_item")]
 At 40 tokens the allocation sentence fits in the excerpt for 3 of the 16
 records, and the screener says `unclear` about the other 13. Accuracy is
 0.188, with an interval from 0.059 to 0.460, against 1.000 at 80 tokens. That
-second interval, 0.714 to 1.000, is Korn and Graubard's, one-sided because
-every run was right. The cap saves little, 352 tokens per record against 363,
-since the instructions and criteria are most of each request.
+second interval, 0.714 to 1.000, is one-sided because every run was right.
+The cap saves little, 352 tokens per record against 363, since the
+instructions and criteria are most of each request.
 
 This guide counts an `unclear` decision as wrong. It is not an exclusion,
 since a person settles it, but it costs that person a look. A scorer that
@@ -545,7 +624,7 @@ pairs where candidate A is better. A tie and a B both count as negative:
 ```{r}
 cfg_pair <- hr_judge_config("mock-judge", rubric, mode = "pairwise")
 v_pair <- hr_judge_validate(cfg_pair, data.frame(judge = verdicts, human = labels$preferred),
-                            positive = "A", B = 200)
+                            positive = "A", B = 200, cluster = co$place[pick])
 v_pair
 ```
 
@@ -557,6 +636,11 @@ scorer would count them, and they are why sensitivity is low. A judge whose
 verdict changes on a third of pairs needs a better rubric or model before you
 use its scores. With `positive = "A"` a tie is negative, so a judge that calls
 a tie where people preferred A has missed it.
+
+`cluster` names the report each pair came from. Pairs about one report are
+not independent, so the record gains a `clustered` block: intervals from a
+bootstrap that resamples whole reports, 12 clusters here. `hr_ppi()` and
+`hr_judge_ppi()` take `cluster` too, for a cluster-robust interval.
 
 ### A judge that grades its own model {#when-the-judge-is-the-model-it-grades}
 
@@ -601,9 +685,15 @@ longer ask for more.
 model request is `NA`. The match is exact: if the provider names its model
 differently from the one you asked for, give the served model id.
 
+A judge from another model of the same developer is a weaker check as well.
+Each model has a `family` (`hr_register_model(family = )`, read from the id's
+prefix for the built-in providers), and `hr_benchmark()` warns once, with
+class `hr_judge_same_family`, when the judge shares its family with a model it
+judges. The stand-in models here have no family, so nothing warns.
+
 ## Limits every comparison shares {#reading-a-comparison-honestly}
 
-The five reports above share these limits.
+The reports above share these limits.
 
 - **Read the interval of the difference, not the two accuracies.** A contrast
   whose interval covers 0 has not shown a difference. With more than two
@@ -715,7 +805,8 @@ attr(judge_scores, "rubric_sha256") == rubric$rubric_sha256
 ```{r include = FALSE}
 hr_options(old)
 options(op)
-unlink(c(rec_dir, sheet_path, sub("[.]csv$", "_instructions.txt", sheet_path)), recursive = TRUE)
+unlink(c(rec_dir, sheet_path, sub("[.]csv$", "_instructions.txt", sheet_path), set_root,
+         exp_dir), recursive = TRUE)
 ```
 
 ## Next

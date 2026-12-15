@@ -300,3 +300,29 @@ test_that("headers are not part of the cache key", {
   expect_identical(do.call(harnessr:::cache_key, c(list(a), args)),
                    do.call(harnessr:::cache_key, c(list(b), args)))
 })
+
+test_that("a request asking for many output tokens waits longer than the client's timeout", {
+  rt <- harnessr:::request_timeout
+  expect_identical(rt(120, list()), 120)
+  expect_identical(rt(120, list(max_tokens = 1000)), 120)
+  # 32,768 tokens: 60 + 32768 / 30 seconds, about 18 minutes.
+  expect_equal(rt(120, list(max_tokens = 32768)), 60 + 32768 / 30)
+  expect_equal(rt(120, list(max_completion_tokens = 32768)), 60 + 32768 / 30)
+  expect_identical(rt(120, list(max_tokens = 1e6)), 3600)
+  # A client timeout already longer is kept.
+  expect_identical(rt(4000, list(max_tokens = 32768)), 4000)
+
+  cl <- hr_client(api_key = "sk-test", base_url = "https://gw.invalid", api = "chat",
+                  max_retries = 0L)
+  seen <- new.env()
+  testthat::local_mocked_bindings(
+    POST = function(url, ..., body = NULL, encode = NULL) {
+      seen$ms <- unlist(lapply(list(...), function(cfg) cfg$options$timeout_ms))
+      simpleError("no network in tests")
+    },
+    .package = "httr")
+  harnessr:::http_call(cl, "https://gw.invalid/chat/completions", list(max_tokens = 32768))
+  expect_equal(seen$ms, (60 + 32768 / 30) * 1000)
+  harnessr:::http_call(cl, "https://gw.invalid/chat/completions", list(max_tokens = 100))
+  expect_equal(seen$ms, 120 * 1000)
+})

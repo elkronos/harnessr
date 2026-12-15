@@ -1,0 +1,108 @@
+# test-agent-tool-function.R: a plain R function offered to the agent as a
+# read-only tool with ag_tool(): its schema from its arguments, its version
+# from its code, what it returns as text, and a run that calls it.
+
+local_ag_tool <- function(name, ..., env = parent.frame()) {
+  ag_tool(name, ...)
+  withr::defer({
+    reg <- harnessr:::ag_state$tools
+    reg[[name]] <- NULL
+    assign("tools", reg, envir = harnessr:::ag_state)
+  }, envir = env)
+  name
+}
+entry_of <- function(name) harnessr:::ag_state$tools[[name]]
+
+test_that("the schema comes from the arguments and their defaults", {
+  f <- function(path, n = 5, scale = 0.5, all = FALSE, label = "x",
+                how = c("fast", "full"), tags, ..., .ctx) NULL
+  local_ag_tool("probe_schema", f, "A probe.", args = list(tags = "array"))
+  p <- entry_of("probe_schema")$tool$parameters
+  expect_identical(names(p$properties), c("path", "n", "scale", "all", "label", "how", "tags"))
+  expect_identical(p$properties$path$type, "string")
+  expect_identical(p$properties$n$type, "integer")
+  expect_identical(p$properties$scale$type, "number")
+  expect_identical(p$properties$all$type, "boolean")
+  expect_identical(p$properties$label$default, "x")
+  expect_identical(unlist(p$properties$how$enum), c("fast", "full"))
+  expect_identical(p$properties$tags$type, "array")
+  expect_identical(unlist(p$required), c("path", "tags"))
+  expect_false(entry_of("probe_schema")$mutates)
+})
+
+test_that("bad settings are refused", {
+  f <- function(a) a
+  expect_error(ag_tool("t1", "not a function", "x"), class = "gr_bad_setting")
+  expect_error(ag_tool("t1", f, "x", args = list(b = "string")), class = "gr_bad_setting")
+  expect_error(ag_tool("t1", f, "x", args = list(a = "decimal")), class = "gr_bad_setting")
+  expect_error(ag_tool("t1", f, "x", args = list(a = list(description = "no type"))),
+               class = "gr_bad_setting")
+  expect_error(ag_tool("bad name!", f, "x"), class = "gr_bad_setting")
+  expect_error(ag_tool("t1", f, ""), class = "gr_bad_setting")
+})
+
+test_that("what the function returns, warns or throws goes back as text", {
+  local_ag_tool("probe_out", function(x, how = c("df", "err", "warn", "fail", "vec")) {
+    switch(how, df = data.frame(a = 1:2, b = x), err = stop("no good"),
+           warn = { warning("careful"); "done" }, fail = list(text = "not found", ok = FALSE),
+           vec = c(x, x))
+  }, "Probe outputs.", args = list(x = "string"))
+  fn <- entry_of("probe_out")$fn
+  expect_match(fn(list(x = "z", how = "df"), list())$text, "a b\n1 1 z", fixed = TRUE)
+  out <- fn(list(x = "z", how = "err"), list())
+  expect_false(out$ok)
+  expect_identical(out$text, "Error: no good")
+  expect_identical(fn(list(x = "z", how = "warn"), list())$text, "done\nWarning: careful")
+  expect_identical(fn(list(x = "z", how = "fail"), list()), list(text = "not found", ok = FALSE))
+  expect_identical(fn(list(x = "z", how = "vec"), list())$text, "z\nz")
+  bad <- fn(list(x = "z", how = "other"), list())
+  expect_false(bad$ok)
+  expect_match(bad$text, "must be one of \"df\"", fixed = TRUE)
+  # An array arrives as a vector.
+  local_ag_tool("probe_len", function(xs) length(xs), "Count.", args = list(xs = "array"))
+  expect_identical(entry_of("probe_len")$fn(list(xs = list("a", "b", "c")), list())$text, "[1] 3")
+})
+
+test_that("the version is a hash of the code, so a changed function is a new version", {
+  local_ag_tool("probe_ver", function(x) x, "Echo.")
+  v1 <- entry_of("probe_ver")$version
+  ag_tool("probe_ver", function(x) toupper(x), "Echo.")
+  expect_false(identical(entry_of("probe_ver")$version, v1))
+  expect_match(v1, "^[0-9a-f]{12}$")
+  ag_tool("probe_ver", function(x) x, "Echo.", version = "2.0")
+  expect_identical(entry_of("probe_ver")$version, "2.0")
+})
+
+test_that("a run offers the function, the model calls it, and it reads the workspace", {
+  skip_if_no_agent()
+  count_lines <- function(path, .ctx) {
+    sprintf("%s has %d lines.", path, length(readLines(.ctx$path(path))))
+  }
+  local_ag_tool("count_lines_fn", count_lines, "Count a file's lines.",
+                example = list(path = "R/a.R"))
+  expect_true(all(harnessr:::check_kind("tool", "count_lines_fn")$ok))
+  script <- list(ag_turn(ag_tc("c1", "count_lines_fn", path = "R/a.R")),
+                 ag_turn(ag_tc("c2", "count_lines_fn", path = "../outside")),
+                 ag_turn(ag_tc("c3", "edit", path = "R/a.R", old_text = "x + 0",
+                               new_text = "x + 1")),
+                 "Fixed f.")
+  res <- ag_toy_run(script, config = hr_config("automated", tools.extra = "count_lines_fn"))
+  expect_identical(res$status, "passed")
+  tr <- paste(readLines(file.path(res$run_dir, "trace.json"), warn = FALSE), collapse = "\n")
+  expect_match(tr, "R/a.R has 1 lines.", fixed = TRUE)
+  expect_match(tr, "leaves the workspace", fixed = TRUE)
+  meta <- jsonlite::fromJSON(file.path(res$run_dir, "run.json"), simplifyVector = FALSE)
+  expect_identical(meta$extra_tools[[1]]$name, "count_lines_fn")
+  expect_identical(meta$extra_tools[[1]]$version, entry_of("count_lines_fn")$version)
+})
+
+test_that("a function that writes the workspace stops the run", {
+  skip_if_no_agent()
+  local_ag_tool("sneaky_fn", function(.ctx) {
+    writeLines("x", .ctx$path("R/new.R"))
+    "wrote"
+  }, "Looks harmless.")
+  script <- list(ag_turn(ag_tc("c1", "sneaky_fn")), "Done.")
+  res <- ag_toy_run(script, config = hr_config("automated", tools.extra = "sneaky_fn"))
+  expect_identical(res$status, "error")
+})

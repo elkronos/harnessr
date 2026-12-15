@@ -60,8 +60,9 @@
 #'     calibration record; a signal whose name contains `agreement` adds
 #'     `"; agreement cannot detect shared errors"`, since samples that make
 #'     the same mistake agree on it. An error a fallback recovered from reads
-#'     `"recovered by a fallback"`, and a refusal `"not sent"`. Otherwise
-#'     `NA`.}
+#'     `"recovered by a fallback"`, and a refusal `"not sent"`. A typed
+#'     event of [hr_trace_event()] reads what happened, such as
+#'     `"run_tests c1: ok"` for a tool call. Otherwise `NA`.}
 #' }
 #'
 #' @param trace A `gr_trace`, from [hr_trace()] or [hr_trace_read()], or
@@ -113,7 +114,7 @@ hr_trace_events <- function(trace) {
     label <- as_chr1(st[["label", exact = TRUE]], NA_character_)
     detail <- st[["detail", exact = TRUE]]
     add(i, i, step_at(i), "local", label, event_text(detail),
-        if (identical(label, "signal")) signal_note(detail) else NA_character_)
+        if (identical(label, "signal")) signal_note(detail) else typed_event_note(label, detail))
   }
   for (e in Filter(is.list, trace$errors %||% list())) {
     s <- as_int1(e[["step", exact = TRUE]], NA_integer_)

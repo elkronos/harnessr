@@ -477,7 +477,7 @@ test_that("a value with no quote is counted, not hidden", {
   cl <- hr_mock_client(function(messages, params) {
     # `n` is quoted and the quote is real; `design` is asserted with no quote.
     # (The quote states the number: a real sentence that does not is not
-    # evidence for it, which test-review-extract.R covers.)
+    # evidence for it, which test-extract-round1.R covers.)
     '{"n":1204,"n__quote":"A trial of 1,204 adults was run here.",
       "design":"randomised trial","design__quote":null}'
   })

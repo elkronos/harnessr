@@ -76,7 +76,7 @@ multinomial naive Bayes, with alpha = 3.822).
 \strong{Measures.} \code{recall} is the share of relevant records found after each
 screened record. \code{n_95} is the number screened when recall first reaches
 0.95 (the position of the ceiling(0.95 R)-th relevant record, R relevant in
-all), and WSS@95 = (N - n_95) / N - 0.05 (Cohen et al. 2006): the share of
+all), and WSS@95 = (N - n_95) / N - 0.05: the share of
 records left unread at 95\% recall, less the 5\% a random order would leave
 at that recall. \code{random_n_95} is the expected n_95 of a random order,
 k (N + 1) / (R + 1) with k = ceiling(0.95 R). The seed records count as
@@ -97,16 +97,6 @@ labels <- rep(c(TRUE, FALSE), c(10, 50))
 r <- hr_baseline_ranker(texts, labels)
 r
 head(r$curve, 12)
-}
-\references{
-Cohen, A. M., Hersh, W. R., Peterson, K. and Yen, P.-Y. (2006). Reducing
-workload in systematic review preparation using automated citation
-classification. \emph{Journal of the American Medical Informatics Association}
-13(2), 206-219.
-
-van de Schoot, R. et al. (2021). An open source machine learning framework
-for efficient and transparent systematic reviews. \emph{Nature Machine
-Intelligence} 3, 125-133.
 }
 \seealso{
 Other baselines: 

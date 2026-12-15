@@ -207,7 +207,7 @@ test_that("fusion is off by default and rrf_k is cited", {
   expect_identical(gr_read_spec("retrieve", fusion = "rrf", rrf_k = 10)$rrf_k, 10)
   s <- gr_settings("read")
   expect_identical(s$rrf_k$evidence$status, "cited")
-  expect_match(s$rrf_k$evidence$source, "Cormack, Clarke and Buettcher \\(2009\\)")
+  expect_match(s$rrf_k$evidence$source, "reciprocal rank fusion")
   expect_identical(s$rrf_k$default, 60)
 })
 

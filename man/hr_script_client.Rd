@@ -48,6 +48,9 @@ fields:
 status outside 200 to 299 gives a failed result with that status,
 marked retryable for the statuses the HTTP transport retries, as
 \code{\link[=hr_mock_client]{hr_mock_client()}} does with a vector of statuses.}
+\item{\code{tool_calls}}{Tools the reply asks to have run: a list of calls,
+each a list with \code{id}, \code{name} and \code{arguments} (JSON text or a list),
+as \code{\link[=hr_call]{hr_call()}} returns them. With it, \code{reply} may be \code{""}.}
 \item{\code{usage}}{A list with any of \code{input}, \code{output} and \code{cached_input},
 the token counts the reply reports, as a provider would. A count left
 out is counted locally.}

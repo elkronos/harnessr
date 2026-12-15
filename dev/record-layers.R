@@ -16,12 +16,15 @@
 #   core-*.R          core
 #   doc-*.R           doc
 #   compat-*.R        compat
+#   agent-*.R         agent
 #   zzz.R and harnessr-package.R   glue
 #
 # Rerun it after adding, removing, renaming or moving an object, and commit
-# the new layers.csv with the change. The rule the test checks (core never
-# calls or reads doc) does not change by rerunning this: a new crossing still fails
-# until it is removed or listed in allowed.csv.
+# the new layers.csv with the change. The rules the test checks (core never
+# calls or reads doc; the agent layer uses only core exports; neither core
+# nor doc calls or reads the agent layer) do not change by rerunning this: a
+# new core-to-doc crossing still fails until it is removed or listed in
+# allowed.csv. Layers meet through core registries, such as the tool kind.
 
 if (!file.exists("DESCRIPTION") || !dir.exists("R")) {
   stop("Run this from the repository root: Rscript dev/record-layers.R", call. = FALSE)
@@ -32,8 +35,9 @@ layer_of_file <- function(file) {
   if (startsWith(base, "core-")) return("core")
   if (startsWith(base, "doc-")) return("doc")
   if (startsWith(base, "compat-")) return("compat")
+  if (startsWith(base, "agent-")) return("agent")
   if (base %in% c("zzz.R", "harnessr-package.R")) return("glue")
-  stop(sprintf("No layer for %s: name it core-, doc- or compat-, or add it to the glue files here.",
+  stop(sprintf("No layer for %s: name it core-, doc-, agent- or compat-, or add it to the glue files here.",
                base), call. = FALSE)
 }
 

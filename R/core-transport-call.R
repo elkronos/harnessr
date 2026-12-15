@@ -32,8 +32,8 @@ gr_result <- function(ok, text = "", error = NULL, status = NA_integer_,
                       finish_reason = NA_character_, retryable = FALSE, raw = NULL,
                       cached = FALSE, served_model = NA_character_,
                       response_id = NA_character_, fingerprint = NA_character_,
-                      attempts = NA_integer_) {
-  structure(list(
+                      attempts = NA_integer_, tool_calls = NULL) {
+  res <- structure(list(
     ok = isTRUE(ok),
     # ALWAYS character(1); never NULL/character(0). And always LABELLED: bytes
     # arrive correct but unmarked from plenty of sources, and an unmarked string
@@ -67,6 +67,11 @@ gr_result <- function(ok, text = "", error = NULL, status = NA_integer_,
     # from a cache or a recording, NA when the transport does not say.
     attempts = as_int1(attempts, NA_integer_)
   ), class = "gr_result")
+  # The tools the model asked to have run, only on a reply that asks for some,
+  # so every other result has the fields it always had.
+  calls <- tool_call_records(tool_calls)
+  if (!is.null(calls)) res$tool_calls <- calls
+  res
 }
 
 #' Replace the bytes of a model's text that are not UTF-8, so no regex fails on
@@ -159,8 +164,17 @@ print.gr_result <- function(x, ...) {
 #'   context window); otherwise the reasoning can use all of it and the reply
 #'   come back empty. The API then no longer holds the reply to the smaller
 #'   cap, and the provider bills the extra tokens if the model uses them.
-#' @param temperature Sampling temperature. `hr_call()` drops it for reasoning
-#'   models that reject it.
+#' @param temperature Sampling temperature, or `NULL` (the default) for
+#'   `hr_options("temperature")`. `hr_call()` drops it for reasoning models
+#'   and other models that reject it (see [hr_model_info()]), and on the
+#'   Messages API (`api = "messages"` in [hr_client()]), which takes none: the
+#'   trace then records it as `unsent_temperature` in the step's `params`, and
+#'   `params_sent` has no temperature. An [hr_mock_client()],
+#'   [hr_backend_client()] or [hr_ellmer_client()] handler finds in
+#'   `params$temperature` the temperature an HTTP request would carry, so
+#'   `NULL` when it would carry none. On the Messages API the temperature is
+#'   left out of the [hr_cache()] key, so requests that differ only by it share
+#'   an entry; the [hr_replay_client()] key keeps it.
 #' @param schema Optional JSON Schema (as a list) requesting structured output.
 #' @param schema_name Name for the schema.
 #' @param trace Optional `gr_trace` to record this call into.
@@ -170,7 +184,8 @@ print.gr_result <- function(x, ...) {
 #'   send none. One string, or a character vector named by label prefix,
 #'   resolved against `label` as [gr_read_spec()] describes. Sent only when
 #'   `model` is a reasoning model (see [hr_model_info()]), as `reasoning =
-#'   {effort}` on the Responses API and `reasoning_effort` on Chat Completions;
+#'   {effort}` on the Responses API, `reasoning_effort` on Chat Completions
+#'   and `output_config = {effort}` on the Messages API;
 #'   an [hr_mock_client()] or [hr_backend_client()] handler finds it in
 #'   `params$effort`. Must be named in full, since it follows `...`. It may
 #'   also be an [hr_effort_escalate()] policy, which sends the call at its
@@ -192,6 +207,16 @@ print.gr_result <- function(x, ...) {
 #'   refused once it would reach into them. The request, the trace and the
 #'   cache and replay keys stay as they are. Must be named in full, since it
 #'   follows `...`.
+#' @param tools Tools the model may ask to call: a list of [hr_tool()]
+#'   definitions, or one. `NULL` (the default) offers none, and the request
+#'   and its keys are what they were before tools existed. A model that asks
+#'   for tools returns them in the result's `tool_calls`, each with `id`,
+#'   `name` and `arguments` (the JSON text it wrote); nothing runs them. To
+#'   answer, send the conversation back with the assistant message carrying
+#'   `tool_calls` and one message per call with role `"tool"`, its
+#'   `tool_call_id` and the result as `content`. A client that cannot send
+#'   tools refuses such a request with an error of class
+#'   `hr_tools_unsupported`. Must be named in full, since it follows `...`.
 #' @return A [gr_result]. **Never** `NULL`; `$text` is always a single string,
 #'   `""` on failure. A successful HTTP call that returned no text (a refusal, a
 #'   content filter) is reported as `ok = FALSE`, so an empty completion is never
@@ -256,7 +281,7 @@ print.gr_result <- function(x, ...) {
 hr_call <- function(client, messages, model = NULL, max_output = NULL,
                     temperature = NULL, schema = NULL, schema_name = "result",
                     trace = NULL, label = "call", ..., effort = NULL, draw_index = 0L,
-                    closing = FALSE) {
+                    closing = FALSE, tools = NULL) {
   # Checked here too, so the error names the function the user called.
   if (!inherits(client, "gr_client")) gr_abort("`client` must come from hr_client() or hr_mock_client().")
   trace_writable(trace)
@@ -266,6 +291,7 @@ hr_call <- function(client, messages, model = NULL, max_output = NULL,
   model_call(client, messages, model = model, max_output = max_output,
              temperature = temperature, schema = schema, schema_name = schema_name,
              trace = trace, label = label, extra = list(...), effort = check_effort(effort),
+             tools = check_tools(tools),
              draw_index = check_draw_index(draw_index), closing = check_closing(closing))
 }
 
@@ -306,16 +332,26 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
                        temperature = NULL, schema = NULL, schema_name = "result",
                        trace = NULL, label = "call", extra = list(), accept = NULL,
                        effort = NULL, draw_index = 0L, closing = FALSE,
-                       overflow_retry = FALSE) {
+                       overflow_retry = FALSE, tools = NULL) {
   if (!inherits(client, "gr_client")) gr_abort("`client` must come from hr_client() or hr_mock_client().")
   # Before anything is sent: a trace read back from a file takes no requests.
   trace_writable(trace)
   messages <- normalise_messages(messages)
   model <- as_chr1(model %||% client$model)
+  # A request with tools, or with tool messages, goes only to a client that
+  # sends them: sent without, the model would answer a different question.
+  if (request_has_tools(messages, tools) && !client_sends_tools(client)) {
+    gr_abort(paste0("This client cannot send tools or tool messages, so the request was not ",
+                    "sent. Use a client that supports tool calls."),
+             class = c("hr_tools_unsupported", "gr_bad_setting"))
+  }
+  # Under hr_options(secret_guard = TRUE), a request that carries the value
+  # of a credential variable is refused before it is sent.
+  if (isTRUE(hr_options("secret_guard"))) outbound_secret_check(messages, tools)
   info <- hr_model_info(model)
 
   # Counted in the model's own encoding where the tokenizer has one (tiktoken).
-  prompt_tokens <- sum(hr_count_tokens(vapply(messages, function(m) as_chr1(m$content), character(1)),
+  prompt_tokens <- sum(hr_count_tokens(vapply(messages, message_count_text, character(1)),
                                        model = model))
   # A cap that cannot be read is the model's cap, as NULL is. clamp() maps NA
   # to its floor, so max_output = NA (a spec field left unset, text that is
@@ -344,7 +380,18 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
     return(res)
   }
 
-  params <- list(model = model, max_output = max_output, temperature = temperature,
+  # The temperature a handler is given and the trace keeps is the one an
+  # HTTP request would carry: the caller's, else the session's
+  # hr_options(temperature), and none for a model that takes none. A handler
+  # used to get the caller's value alone, so a session temperature never
+  # reached a mock, backend or ellmer handler, and a reasoning model's
+  # handler was given a temperature its request would not carry. The keys
+  # are worked out from `temperature` as asked, as before.
+  # A Messages request carries none at all (see messages_request_body()).
+  temperature_sent <- call_temperature(temperature, info)
+  unsent_temperature <- if (identical(client$api, "messages")) temperature_sent
+  if (!is.null(unsent_temperature)) temperature_sent <- NULL
+  params <- list(model = model, max_output = max_output, temperature = temperature_sent,
                  schema = schema, schema_name = schema_name, prompt_tokens = prompt_tokens)
   # Resolved for this call's label here, where the label is the one the trace
   # records, and added only when there is one to send: params is what a
@@ -367,6 +414,8 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   # on the trace of each benchmark run). An index given to the call wins.
   if (draw_index == 0L) draw_index <- trace_draw_index(trace)
   if (draw_index > 0L) params$draw_index <- draw_index
+  # The tools offered, for a handler to see; only when there are some.
+  if (!is.null(tools)) params$tools <- tools
   # Whose draw it is, when the trace says (hr_benchmark() names the arm), so
   # a replay hands each arm its own recorded replies. Kept out of `params`,
   # and out of the cache and replay keys.
@@ -380,7 +429,7 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
               temperature = temperature, schema = schema, schema_name = schema_name,
               info = info, params = params, label = label, extra = extra,
               accept = accept, effort_map = effort_map, draw_index = draw_index,
-              draw_scope = draw_scope, asked_cap = asked_cap)
+              draw_scope = draw_scope, asked_cap = asked_cap, tools = tools)
   # The replay key of this call, recorded on its step so a replay of the trace
   # looks it up by the same key (see replay_lookup()).
   rkey <- request_replay_key(req, model, params$effort)
@@ -435,6 +484,9 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
     params$effort <- NULL
     if (is.list(sent)) sent$effort <- NA_character_
   }
+  # A temperature the Messages API was not sent, kept under its own name as
+  # an unsent effort is, so the step shows it was asked for and not sent.
+  if (!is.null(unsent_temperature)) params$unsent_temperature <- unsent_temperature
   # A provider's refusal of a prompt longer than the model's window is named,
   # and the step keeps the local count and the window beside it.
   overflow <- NULL
@@ -486,7 +538,7 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   model_call(client, smaller, model = model, max_output = asked_cap, temperature = temperature,
              schema = schema, schema_name = schema_name, trace = trace, label = label,
              extra = extra, accept = accept, effort = effort_map, draw_index = draw_index,
-             closing = closing, overflow_retry = TRUE)
+             closing = closing, overflow_retry = TRUE, tools = tools)
 }
 
 #' Phrasings providers put in the error body of a request whose prompt is
@@ -672,7 +724,7 @@ request_replay_key <- function(req, model, effort, sent_effort = FALSE) {
   if (is.null(info)) return(NA_character_)
   temperature <- if (isTRUE(sent_effort)) NULL else call_temperature(req$temperature, info)
   replay_key(req$messages, model, effort, temperature = temperature, max_output = req$asked_cap,
-             schema = req$schema, schema_name = req$schema_name)
+             schema = req$schema, schema_name = req$schema_name, tools = req$tools)
 }
 
 #' The address a prepared request goes to.
@@ -728,6 +780,10 @@ client_dispatch.gr_client <- function(client, req) {
   # temperature for those models, so the key must not vary with one.
   temperature <- call_temperature(req$temperature, req$info)
   req["temperature"] <- list(temperature)
+  # The Messages API is sent no temperature (messages_request_body()), so
+  # two Messages requests that differ only by one are the same request, and
+  # share a cache entry. Other APIs key as before.
+  key_temperature <- if (!identical(client$api, "messages")) temperature
 
   accept <- req$accept
   cache <- client$.cache
@@ -735,14 +791,16 @@ client_dispatch.gr_client <- function(client, req) {
   usable <- function(r) is.null(accept) || isTRUE(tryCatch(accept(r$text), error = function(e) FALSE))
   if (inherits(cache, "gr_cache")) {
     draw <- as_int1(req$draw_index, 0L)
-    key <- cache_key(client, req$messages, req$model, req$max_output, temperature,
+    key <- cache_key(client, req$messages, req$model, req$max_output, key_temperature,
                      req$schema, req$schema_name, req$extra, effort = req$params$effort,
-                     draw_index = draw)
+                     draw_index = draw, tools = req$tools)
     # The key this request had before harnessr-cache-v3, for an entry written
     # then. Only for draw 0: there were no draws, so every old entry is one.
     # A function, so the second hash is paid only when the new key misses.
-    legacy <- if (draw == 0L) function() {
-      legacy_cache_key_v2(client, req$messages, req$model, req$max_output, temperature,
+    # Never for a request with tools: the old key did not see them, so it
+    # would hand such a request the reply to the same text without them.
+    legacy <- if (draw == 0L && !request_has_tools(req$messages, req$tools)) function() {
+      legacy_cache_key_v2(client, req$messages, req$model, req$max_output, key_temperature,
                           req$schema, req$schema_name, req$extra, effort = req$params$effort)
     }
     hit <- cache_get(cache, key, legacy)
@@ -763,8 +821,12 @@ client_dispatch.gr_client <- function(client, req) {
     }
   }
 
-  # Past the cache, so about to be sent: the spending limit and the unpriced
-  # rule are checked now, and a request either refuses is not sent.
+  # Past the cache, so about to be sent. Under hr_options(offline_only) the
+  # request is refused first: checked after the spending limit, a request to
+  # an unpriced model warned that its price was unknown and was then refused
+  # anyway. Then the spending limit and the unpriced rule are checked, and a
+  # request either refuses is not sent.
+  offline_refuse(client, req$model)
   refusal <- if (is.function(req$admit)) req$admit()
   if (!is.null(refusal)) return(refused_result(refusal, req$model))
   res <- client_send(client, req)
@@ -791,8 +853,28 @@ client_dispatch.gr_client <- function(client, req) {
 #' @noRd
 client_send <- function(client, req) UseMethod("client_send")
 
+#' Refuse a request that would reach a model while hr_options(offline_only)
+#' is on. Mock and replay clients answer from R and are never refused.
+#'
+#' The option is set by hand or by a coding-agent run with an offline
+#' client, so the message names the option, not the run.
+#' @noRd
+offline_refuse <- function(client, model = NULL) {
+  if (!isTRUE(hr_options("offline_only"))) return(invisible(NULL))
+  if (inherits(client, c("gr_mock_client", "gr_replay_client"))) return(invisible(NULL))
+  model <- as_chr1(model %||% client$model, "")
+  gr_abort(paste0("hr_options(offline_only = TRUE) is on, so a request",
+                  if (nzchar(model)) sprintf(" to model '%s'", model),
+                  " was refused before it was sent: while it is on, only mock, script and ",
+                  "replay clients answer. A coding-agent run with an offline client turns it ",
+                  "on, so a client inside the run cannot reach a model. To reach one, use a ",
+                  "real client outside such a run, or set hr_options(offline_only = FALSE)."),
+           class = c("hr_offline_only", "gr_bad_setting"))
+}
+
 #' @noRd
 client_send.gr_client <- function(client, req) {
+  offline_refuse(client, req$model)
   out <- http_call(client, request_url(client), request_body(client, req))
   # The model asked for, which pricing and the trace key on. The one the
   # provider says answered is kept apart, in `served_model`.
@@ -811,13 +893,14 @@ request_body <- function(client, req) {
   build_request_body(client, req$messages, req$model,
                      reasoning_output_cap(req$max_output, info, req$params$prompt_tokens),
                      req$temperature, req$schema, req$schema_name, info, req$extra,
-                     effort = req$params$effort)
+                     effort = req$params$effort, tools = req$tools)
 }
 
 #' @noRd
 request_url <- function(client) {
   paste0(client$base_url,
-         if (identical(client$api, "responses")) "/responses" else "/chat/completions")
+         if (identical(client$api, "responses")) "/responses"
+         else if (identical(client$api, "messages")) "/messages" else "/chat/completions")
 }
 
 #' What a request carries once every default is resolved.
@@ -837,9 +920,18 @@ client_sent_params <- function(client, req) UseMethod("client_sent_params")
 client_sent_params.gr_client <- function(client, req) {
   body <- request_body(client, req)
   responses <- identical(client$api, "responses")
+  oc <- body[["output_config", exact = TRUE]]
   schema <- if (responses) body[["text", exact = TRUE]][["format", exact = TRUE]]
+            else if (identical(client$api, "messages")) {
+              if (is.list(oc) && is.list(oc[["format", exact = TRUE]])) {
+                c(list(name = req$schema_name %||% "result"), oc[["format", exact = TRUE]])
+              }
+            }
             else body[["response_format", exact = TRUE]][["json_schema", exact = TRUE]]
   effort <- if (responses) body[["reasoning", exact = TRUE]][["effort", exact = TRUE]]
+            else if (identical(client$api, "messages")) {
+              if (is.list(oc)) oc[["effort", exact = TRUE]]
+            }
             else body[["reasoning_effort", exact = TRUE]]
   cap <- body[["max_output_tokens", exact = TRUE]] %||%
     body[["max_completion_tokens", exact = TRUE]] %||% body[["max_tokens", exact = TRUE]]
@@ -854,7 +946,8 @@ client_sent_params.gr_client <- function(client, req) {
 #' @noRd
 client_sent_params.gr_backend_client <- function(client, req) {
   # The handler is given `params` and the messages, nothing else: no extra
-  # body fields reach it, and a temperature left NULL reaches it as NULL.
+  # body fields reach it. Its temperature is resolved as an HTTP request's
+  # is (model_call()), so this is what the handler was given.
   p <- req$params
   sent_params(model = p$model, api = client$api, base_url = client$base_url,
               max_output = p$max_output, temperature = p$temperature, effort = p$effort,
@@ -903,6 +996,7 @@ json_sha256 <- function(x) {
 #' backend client, so it gets it by inheritance.
 #' @noRd
 client_send.gr_backend_client <- function(client, req) {
+  offline_refuse(client, req$model)
   params <- req$params
   out <- tryCatch(client$handler(req$messages, params), error = function(e) e)
   res <- handler_result(out, req$model, as_int1(params$prompt_tokens, 0L))
@@ -988,7 +1082,9 @@ settle_usage <- function(usage, prompt_tokens, text) {
   usage_record(input  = if (is.na(inp)) as_int1(prompt_tokens, 0L) else inp,
                output = if (is.na(out)) sum(hr_count_tokens(as_chr1(text))) else out,
                provenance = prov,
-               reasoning = num(get("reasoning")), cached_input = num(get("cached_input")))
+               reasoning = num(get("reasoning")), cached_input = num(get("cached_input")),
+               cache_write = num(get("cache_write")),
+               convention = as_chr1(get("convention"), NA_character_))
 }
 
 #' Where a usage figure came from, from most to least exact: the provider
@@ -1017,10 +1113,15 @@ local_provenance <- function() {
 #' kept (an old cache entry or recording).
 #' @noRd
 usage_record <- function(input, output, provenance = NA_character_,
-                         reasoning = NA_integer_, cached_input = NA_integer_) {
+                         reasoning = NA_integer_, cached_input = NA_integer_,
+                         cache_write = NA_integer_, convention = NA_character_) {
   u <- list(input = input, output = output)
   if (!is.na(as_int1(reasoning, NA_integer_))) u$reasoning <- as_int1(reasoning)
   if (!is.na(as_int1(cached_input, NA_integer_))) u$cached_input <- as_int1(cached_input)
+  if (!is.na(as_int1(cache_write, NA_integer_))) u$cache_write <- as_int1(cache_write)
+  # How the provider reported the cache, when it was not the usual way: kept
+  # only then, so a reply reported as usual records what it always did.
+  if (!is.na(as_chr1(convention, NA_character_))) u$convention <- as_chr1(convention)
   u$provenance <- as_chr1(provenance, NA_character_)
   u
 }
@@ -1036,14 +1137,20 @@ handler_result <- function(out, model, prompt_tokens) {
     # reply that has text, that is a handler that said nothing about tokens,
     # not a provider that reported none, so it is counted here instead.
     usage <- out$usage
-    if (is.list(usage) && is.null(usage$provenance) && nzchar(txt) &&
+    calls <- out[["tool_calls", exact = TRUE]]
+    # A reply that only asks for tools has no text; its arguments are what the
+    # model wrote, and are counted as its output when the handler says nothing.
+    counted <- if (is.null(calls)) txt
+               else paste(c(txt, vapply(calls, function(cl) paste(cl$name, cl$arguments),
+                                        character(1))), collapse = "\n")
+    if (is.list(usage) && is.null(usage$provenance) && nzchar(counted) &&
         identical(as_int1(usage$input, NA_integer_), 0L) &&
         identical(as_int1(usage$output, NA_integer_), 0L)) {
       usage <- NULL
     }
     return(gr_result(out$ok, text = txt, error = out$error,
                      status = out$status %||% NA_integer_,
-                     usage = settle_usage(usage, prompt_tokens, txt),
+                     usage = settle_usage(usage, prompt_tokens, counted),
                      # A result built with gr_result() and no `model` carries
                      # NA, not NULL, so `%||%` kept it: the trace then priced
                      # the call as model "unknown" and added nothing to
@@ -1055,7 +1162,8 @@ handler_result <- function(out, model, prompt_tokens) {
                      served_model = out[["served_model", exact = TRUE]] %||% NA_character_,
                      response_id = out[["response_id", exact = TRUE]] %||% NA_character_,
                      fingerprint = out[["fingerprint", exact = TRUE]] %||% NA_character_,
-                     attempts = out[["attempts", exact = TRUE]] %||% NA_integer_))
+                     attempts = out[["attempts", exact = TRUE]] %||% NA_integer_,
+                     tool_calls = calls))
   }
   if (inherits(out, "condition")) {
     # The handler was handed the prompt and then raised. Whether a provider

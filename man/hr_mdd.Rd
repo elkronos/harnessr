@@ -109,10 +109,10 @@ disagree, so p_disc / n_eff is the variance of the mean paired
 difference. Items in one
 cluster are not independent, so the effective number of items is
 n_eff = n_items / DE with the design effect DE = 1 + (m - 1) x ICC_D
-(Kish 1965), where m is the mean cluster size and ICC_D the intra-cluster
+where m is the mean cluster size and ICC_D the intra-cluster
 correlation of the paired item difference, not of raw accuracy. With
 unequal cluster sizes of coefficient of variation \code{cv}, m is replaced by
-(cv^2 + 1) x m (Eldridge, Ashby and Kerry 2006). \code{hr_mdd()} solves for
+(cv^2 + 1) x m. \code{hr_mdd()} solves for
 Delta:
 
 Delta = (t_(C - 1, 1 - alpha') + t_(C - 1, power)) x sqrt(p_disc / n_eff).
@@ -148,20 +148,15 @@ hr_mdd(480, n_clusters = 80, icc = 0.2, p_disc = 0.2, n_contrasts = 9)
 # Items and documents needed for an 8-point margin under that Holm family.
 hr_n_needed(0.08, m = 6, icc = 0.2, p_disc = 0.2, n_contrasts = 9)
 }
-\references{
-Eldridge, S. M., Ashby, D. and Kerry, S. (2006). Sample size for cluster
-randomized trials: effect of coefficient of variation of cluster size and
-analysis method. \emph{International Journal of Epidemiology} 35(5), 1292-1300.
-
-Kish, L. (1965). \emph{Survey Sampling}. Wiley.
-}
 \seealso{
 \code{\link[=hr_register_contrasts]{hr_register_contrasts()}}, \code{\link[=hr_report]{hr_report()}}
 
 Other harness: 
 \code{\link{gr_arm}()},
 \code{\link{gr_condensation_check}()},
+\code{\link{gr_experiment_runner}()},
 \code{\link{gr_qa_reference}()},
+\code{\link{gr_reading_set}()},
 \code{\link{gr_reverse_text}()},
 \code{\link{gr_scorer_answer}()},
 \code{\link{hr_arm}()},
@@ -169,24 +164,61 @@ Other harness:
 \code{\link{hr_benchmark}()},
 \code{\link{hr_chain}()},
 \code{\link{hr_command_digest}()},
+\code{\link{hr_config}()},
+\code{\link{hr_config_diff}()},
+\code{\link{hr_config_governor}()},
+\code{\link{hr_config_hash}()},
+\code{\link{hr_config_options}()},
+\code{\link{hr_config_profile}()},
+\code{\link{hr_config_profile_apply}()},
+\code{\link{hr_constraints}()},
+\code{\link{hr_context_apply}()},
 \code{\link{hr_contrast}()},
+\code{\link{hr_data_framing}()},
+\code{\link{hr_decisions}()},
+\code{\link{hr_design_study}()},
 \code{\link{hr_dialogue_check}()},
+\code{\link{hr_draft_patch}()},
 \code{\link{hr_drift_check}()},
 \code{\link{hr_effort_check}()},
 \code{\link{hr_effort_escalate}()},
 \code{\link{hr_effort_event}()},
 \code{\link{hr_effort_log}()},
+\code{\link{hr_experiment}()},
+\code{\link{hr_experiment_bench}()},
+\code{\link{hr_experiment_metrics}()},
+\code{\link{hr_experiment_read}()},
+\code{\link{hr_experiment_report}()},
+\code{\link{hr_findings}()},
+\code{\link{hr_gate}()},
+\code{\link{hr_instructions}()},
 \code{\link{hr_modules}()},
+\code{\link{hr_monitor}()},
+\code{\link{hr_observation_cap}()},
+\code{\link{hr_profile_choose}()},
+\code{\link{hr_profiles}()},
+\code{\link{hr_propose}()},
 \code{\link{hr_reference}()},
 \code{\link{hr_register}()},
+\code{\link{hr_register_kind}()},
+\code{\link{hr_register_profile}()},
 \code{\link{hr_report}()},
 \code{\link{hr_scorer}()},
+\code{\link{hr_secrets_found}()},
 \code{\link{hr_set}()},
 \code{\link{hr_settings}()},
+\code{\link{hr_signoff}()},
 \code{\link{hr_skill}()},
 \code{\link{hr_step}()},
 \code{\link{hr_step_command}()},
 \code{\link{hr_sweep}()},
-\code{\link{hr_sweep_check}()}
+\code{\link{hr_sweep_check}()},
+\code{\link{hr_tests_verdict}()},
+\code{\link{hr_tool}()},
+\code{\link{hr_tool_fn}()},
+\code{\link{hr_tool_loop}()},
+\code{\link{hr_trace_event}()},
+\code{\link{hr_verdict}()},
+\code{\link{hr_verify}()}
 }
 \concept{harness}

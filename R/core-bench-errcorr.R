@@ -31,9 +31,7 @@
 #'   \item{Same wrong answer}{For each pair, of the items both got wrong
 #'     where both gave an answer (`outcome` not `NA`), the share where they
 #'     gave the same wrong answer (each arm's most frequent wrong outcome on
-#'     the item, compared after case and surrounding space are set aside). Kim
-#'     et al. (2025, "Correlated errors in large language models") report
-#'     this rate for models that share a provider or architecture.}
+#'     the item, compared after case and surrounding space are set aside).}
 #'   \item{Hand-check sample}{Up to `n_check` items every arm got wrong,
 #'     drawn at random with `seed`, with each arm's wrong outcome, for a
 #'     person to read. An item every arm got wrong may have a wrong label.}

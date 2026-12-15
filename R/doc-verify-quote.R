@@ -1649,7 +1649,7 @@ cited_chunks <- function(text) cited_ids(text, "chunk")
 #' @noRd
 .gr_evidence_kind <- c(
   stuff = "verbatim", retrieve = "verbatim", rerank = "verbatim",
-  iterative = "verbatim",
+  iterative = "verbatim", agentic = "verbatim",
   skim = "extracted", extract = "extracted", screen = "extracted",
   map_reduce = "answer", refine = "answer", hierarchical = "answer",
   preview = "mixed", ensemble = "mixed"
@@ -1682,6 +1682,22 @@ cited_chunks <- function(text) cited_ids(text, "chunk")
 #'   each span against unrelated text, reporting `verified = FALSE` for evidence
 #'   that is sound. An id the chunk set does not contain reports `NA`,
 #'   because there was nothing to compare against.
+#' @param entailment `TRUE` to add an advisory `entailment` column: for each
+#'   span that is a quotation (not an `"answer"` row), a model reads whether
+#'   it supports the answer, through the core `"entailment"` verifier (see
+#'   [hr_verify()]): one fresh-context call per span, `"entailed"`,
+#'   `"not_entailed"`, `"contradicted"`, or `"error"` when the check could
+#'   not be read, with a verdict the model cannot back with the span's own
+#'   words counted as not entailed. `NA` for an answer of `NOT_IN_DOCUMENT`.
+#'   The column advises and changes nothing else: model checks pass many
+#'   wrong answers, so validate it on labelled pairs before relying on it.
+#'   `FALSE` (the default) makes no call.
+#' @param client The client for the entailment check; needed with
+#'   `entailment = TRUE`. A model from another family than the one that
+#'   wrote the answer is the stronger check.
+#' @param model The model for the entailment check, or `NULL` for the
+#'   client's default.
+#' @param trace A `gr_trace` to record the entailment calls in, or `NULL`.
 #' @return A data frame with one row per evidence span: `chunk_id`, `kind`
 #'   (`"verbatim"`, `"extracted"` or `"answer"`, **per row**; an `ensemble`
 #'   mixes them in one table, and the same value appears as the `kind` column on
@@ -1821,8 +1837,15 @@ cited_chunks <- function(text) cited_ids(text, "chunk")
 #' bad <- gr_read(ch, "What was revenue?", liar, "skim")
 #' gr_verify_evidence(bad)
 #' bad$partial
-gr_verify_evidence <- function(answer, chunks = NULL) {
+gr_verify_evidence <- function(answer, chunks = NULL, entailment = FALSE, client = NULL,
+                               model = NULL, trace = NULL) {
   if (!inherits(answer, "gr_answer")) gr_abort("`answer` must be a gr_answer.")
+  if (!is.logical(entailment) || length(entailment) != 1L || is.na(entailment)) {
+    gr_abort("`entailment` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
+  if (entailment && is.null(client)) {
+    gr_abort("`entailment = TRUE` needs a `client` to ask.", class = "gr_bad_setting")
+  }
   ev <- answer$evidence
   empty <- data.frame(chunk_id = integer(0), kind = character(0), verified = logical(0),
                       match = numeric(0), quote_status = character(0), quote_sim = numeric(0),
@@ -1889,7 +1912,7 @@ gr_verify_evidence <- function(answer, chunks = NULL) {
     res$verified[refused] <- FALSE
   }
 
-  data.frame(chunk_id = ev$chunk_id, kind = kind,
+  out <- data.frame(chunk_id = ev$chunk_id, kind = kind,
              verified = res$verified, match = res$match,
              quote_status = res$quote_status, quote_sim = res$quote_sim,
              quote_coverage = res$quote_coverage, quote_edits = res$quote_edits,
@@ -1897,6 +1920,25 @@ gr_verify_evidence <- function(answer, chunks = NULL) {
              span = paste0(substr(ev$text, 1, 60),
                            ifelse(nchar(ev$text) > 60, "...", "")),
              stringsAsFactors = FALSE)
+  if (entailment) out$entailment <- evidence_entailment(answer, ev, kind, client, model, trace)
+  out
+}
+
+#' The advisory entailment column of gr_verify_evidence(): one check per
+#' quotation span, NA for "answer" rows and for an answer of
+#' NOT_IN_DOCUMENT.
+#' @noRd
+evidence_entailment <- function(answer, ev, kind, client, model, trace) {
+  claim <- as_chr1(answer$answer, "")
+  out <- rep(NA_character_, nrow(ev))
+  if (!nzchar(trimws(claim)) || is_not_found(claim)) return(out)
+  for (i in which(kind != "answer" & !is.na(kind))) {
+    v <- hr_verify("entailment", list(claim = claim, source = ev$text[i]),
+                   ctx = list(client = client, model = model, trace = trace))
+    out[i] <- if (identical(v$status, "error")) "error" else
+      as_chr1(v$evidence$entailment, "error")
+  }
+  out
 }
 
 #' Give each quoted span the page it is on.

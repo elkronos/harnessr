@@ -154,8 +154,8 @@ or \code{"unclear"}) against excluded, by the person's eligible against not. An
 kept. The secondary table is strict: \code{"include"} against everything else.
 
 Each table reports Cohen's kappa beside the statistics that say whether it
-can be read: the prevalence index (PI) and bias index (BI) of Byrt et al.
-(1993), the prevalence- and bias-adjusted kappa (PABAK, 2 po - 1) and
+can be read: the prevalence index (PI) and bias index (BI), the
+prevalence- and bias-adjusted kappa (PABAK, 2 po - 1) and
 Gwet's AC1, with intervals, and the class-wise sensitivity, specificity,
 PPV and NPV. At a few eligible records in a hundred, kappa moves with the
 marginals as much as with agreement, and can sit near zero where the two
@@ -167,8 +167,8 @@ left out, so it is not read alone either.
 The kappa interval is a percentile bootstrap that resamples documents,
 B = 2000, under a fixed seed so the same sample gives the same interval
 (\verb{$agreement$kept$bootstrap} holds B and the seed; the session's random
-stream is left as it was). The AC1 interval uses the variance of Gwet
-(2008), as the irrCAC package does, with a t quantile on n - 1 degrees of
+stream is left as it was). The AC1 interval uses Gwet's linearised
+variance, as the irrCAC package does, with a t quantile on n - 1 degrees of
 freedom. The PABAK interval is the Wilson interval on the observed
 agreement, mapped onto the same scale. If the two raters agree on every
 record, disagree on every record, or the sample has fewer than 10 records,
@@ -237,7 +237,7 @@ interval would be \verb{[1, 1]}.
 
 On a sample of everything screened (\code{"all"}) the eligible records in the
 sample are a random sample of all of them, and recall is the share kept
-with a Clopper-Pearson bound (Lewis, Yang and Frieder 2021). That bound
+with a Clopper-Pearson bound. That bound
 treats the frame as infinite. If the sample is every screened record
 (\code{gr_reference(n = Inf)}) recall is known exactly, and the estimate is
 also both ends of the interval and the bound (\code{method = "census"}). A sample of
@@ -340,22 +340,6 @@ ref <- data.frame(document = paste0("d", 1:8, ".pdf"),
 gr_calibrate(structure(list(table = tab), class = "gr_screening"), ref,
              of = "all")
 }
-\references{
-Lewis, D. D., Yang, E. and Frieder, O. (2021). Certifying one-phase
-technology-assisted reviews. \emph{Proceedings of the 30th ACM International
-Conference on Information and Knowledge Management}, 893-902.
-
-Horvitz, D. G. and Thompson, D. J. (1952). A generalization of sampling
-without replacement from a finite universe. \emph{Journal of the American
-Statistical Association} 47(260), 663-685.
-
-Byrt, T., Bishop, J. and Carlin, J. B. (1993). Bias, prevalence and kappa.
-\emph{Journal of Clinical Epidemiology} 46(5), 423-429.
-
-Gwet, K. L. (2008). Computing inter-rater reliability and its variance in
-the presence of high agreement. \emph{British Journal of Mathematical and
-Statistical Psychology} 61(1), 29-48.
-}
 \seealso{
 \code{\link[=gr_reference]{gr_reference()}}, \code{\link[=gr_reference_consensus]{gr_reference_consensus()}}, \code{\link[=gr_screen_sample_size]{gr_screen_sample_size()}}, \code{\link[=gr_screen]{gr_screen()}},
 \code{\link[=gr_audit_report]{gr_audit_report()}}
@@ -365,9 +349,11 @@ Other corpus functions:
 \code{\link{gr_records}()},
 \code{\link{gr_reference}()},
 \code{\link{gr_reference_consensus}()},
+\code{\link{gr_repair}()},
 \code{\link{gr_resolve}()},
 \code{\link{gr_screen_sample_size}()},
 \code{\link{gr_search}()},
-\code{\link{gr_search_recall}()}
+\code{\link{gr_search_recall}()},
+\code{\link{gr_validate_stage}()}
 }
 \concept{corpus functions}

@@ -1,0 +1,73 @@
+# test-agent-shell.R: the reader of shell command lines the policy judges
+# by. It finds the commands a line runs (through wrappers, sh -c, eval and
+# command substitutions), the risks they carry, and the writes they make to
+# protected paths, and it fails closed on what it cannot read.
+
+cmds <- function(x) harnessr:::ag_shell_commands(x)
+verbs <- function(x) vapply(cmds(x), function(c) c$verb, "")
+risks <- function(x) harnessr:::ag_shell_risks(x)
+writes <- function(x, protected = c("tests/", "DESCRIPTION")) {
+  harnessr:::ag_shell_writes_protected(x, protected)$deny
+}
+
+test_that("the commands of a line are found through wrappers and nesting", {
+  expect_identical(verbs("ls -l | grep R && echo done"), c("ls", "grep", "echo"))
+  expect_true("curl" %in% verbs("env A=1 timeout 5 curl x.org"))
+  expect_true("curl" %in% verbs("sh -c 'curl x.org'"))
+  expect_true("curl" %in% verbs("eval \"curl x.org\""))
+  expect_true("curl" %in% verbs("echo $(curl x.org)"))
+  expect_true("curl" %in% verbs("X=`curl x.org`"))
+  # Words in a here-document and in code are not commands.
+  expect_false("curl" %in% verbs("cat > notes.txt <<'EOF'\ncurl x.org\nEOF"))
+  expect_false("nc" %in% verbs("Rscript -e 'nc <- 1; print(nc)'"))
+})
+
+test_that("a command whose name is left to the shell is marked", {
+  d <- cmds("$CMD x")
+  expect_true(d[[1]]$dyn)
+  expect_identical(risks("$CMD x")$opaque, "dynamic_command")
+  expect_true(is.na(risks("ls $HOME")$opaque))
+})
+
+test_that("nesting past three levels is not read, and counts against the line", {
+  deep <- "eval 'eval \"eval \\\"eval \\\\\\\"eval ls\\\\\\\"\\\"\"'"
+  expect_identical(risks(deep)$opaque, "nested_too_deep")
+  expect_true(writes(deep))
+})
+
+test_that("risks are named by rule", {
+  expect_identical(risks("git push origin main")$irreversible, "git_push")
+  expect_identical(risks("sudo ls")$irreversible, "sudo")
+  expect_identical(risks("rm -rf /")$irreversible, "rm_root")
+  expect_identical(risks("curl x.org")$network, "fetch")
+  expect_identical(risks("pip install x")$network, "install")
+  expect_identical(risks("Rscript -e 'install.packages(\"x\")'")$network, "install")
+  expect_identical(risks("git -C repo fetch")$network, "git_fetch")
+  ok <- risks("ls; git status; Rscript -e 'testthat::test_dir(\"tests\")'")
+  expect_true(is.na(ok$irreversible) && is.na(ok$network) && is.na(ok$opaque))
+})
+
+test_that("writes are judged by target, and protected names without case", {
+  expect_true(writes("echo x > tests/a.R"))
+  expect_true(writes("echo x > TESTS/a.R"))
+  expect_true(writes("sed -i '' s/a/b/ DESCRIPTION"))
+  expect_true(writes("cd tests && rm a.R"))
+  expect_false(writes("cat DESCRIPTION > notes.txt"))
+  expect_false(writes("cp tests/a.R /tmp/a.R"))
+  expect_false(writes("ls tests 2>&1 > /dev/null"))
+})
+
+test_that("backticks and $( in single quotes are text, not commands", {
+  # R code in backticks inside a single-quoted sed
+  # argument was read as a command substitution and denied as opaque.
+  lit <- c("sed -i '2a * Method calls like `foo$bar()` now work.' NEWS.md",
+           "sed -i 's/`x$included`/`screened`/' README.md",
+           "echo '$(rm -rf x)' > notes.txt",
+           "cat > e.R <<'EOF'\nx <- `a$b`\nEOF")
+  for (cmd in lit) expect_true(is.na(risks(cmd)$opaque), info = cmd)
+  # A live substitution is still read, and an unknown one is still opaque.
+  expect_identical(risks("echo \"$(curl x.org)\"")$network, "fetch")
+  expect_identical(risks("echo `curl x.org`")$network, "fetch")
+  expect_false(is.na(risks("$CMD --force")$opaque))
+  expect_false(is.na(risks("eval \"$x\"")$opaque))
+})

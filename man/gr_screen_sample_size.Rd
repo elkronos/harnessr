@@ -54,7 +54,7 @@ target T is shown once
 }\if{html}{\out{</div>}}
 
 eligible records have been judged: 29 for T = 0.90, 59 for 0.95 and 299
-for 0.99 at 95\% confidence (Lewis, Yang and Frieder 2021). Divided by the
+for 0.99 at 95\% confidence. Divided by the
 expected \code{prevalence} it gives the number of records to draw (59 / 0.05 =
 1180). The ten eligible records 0.6.0 asked for support a lower bound of
 only 0.74, even with all ten found.
@@ -101,14 +101,6 @@ gr_screen_sample_size(0.95, 0.95, prevalence = 0.05)
 # most floor(285 * 0.05 / 0.95) = 15 may have been lost.
 gr_screen_sample_size(frame = "stacked", max_lost = 15, frame_n = 9000)
 }
-\references{
-Lewis, D. D., Yang, E. and Frieder, O. (2021). Certifying one-phase
-technology-assisted reviews. \emph{Proceedings of the 30th ACM International
-Conference on Information and Knowledge Management}, 893-902.
-
-Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or fiducial
-limits illustrated in the case of the binomial. \emph{Biometrika} 26(4), 404-413.
-}
 \seealso{
 \code{\link[=gr_reference]{gr_reference()}}, \code{\link[=gr_calibrate]{gr_calibrate()}}
 
@@ -118,8 +110,10 @@ Other corpus functions:
 \code{\link{gr_records}()},
 \code{\link{gr_reference}()},
 \code{\link{gr_reference_consensus}()},
+\code{\link{gr_repair}()},
 \code{\link{gr_resolve}()},
 \code{\link{gr_search}()},
-\code{\link{gr_search_recall}()}
+\code{\link{gr_search_recall}()},
+\code{\link{gr_validate_stage}()}
 }
 \concept{corpus functions}

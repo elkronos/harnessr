@@ -1,6 +1,6 @@
 #' harnessr: compose, budget, cache, record and check model calls
 #'
-#' harnessr has two layers.
+#' harnessr has a core and two layers on it.
 #'
 #' The general core sends model calls and limits what they spend: clients
 #' for an API, a local backend or [ellmer](https://ellmer.tidyverse.org) (see
@@ -35,6 +35,12 @@
 #' Any ingest x any segmenter x any reader composes. [gr_recipe()] binds one of
 #' each into a named pipeline; [answer_document()] runs one; [gr_compare()] runs
 #' several over one document and reports how they differ.
+#'
+#' The coding-agent layer, also built on the core, runs a model on a task in a
+#' copy of a repository, with tools, a policy, a sandbox and hard limits, and
+#' checks the change with the repository's tests: see [ag_run()] and
+#' `vignette("agent")`. The core never calls either layer, and the two meet
+#' only through the core's registry, where tools pass between them.
 #'
 #' @section Getting started:
 #' ```r

@@ -1,0 +1,155 @@
+# agent-tool-function.R: your own R function as a tool the agent may call.
+#
+# hr_register("tool", ...) takes a function of (args, ctx), a definition
+# written as a JSON schema, and a version. ag_tool() makes all three from a
+# plain R function: the schema from its arguments and their defaults, the
+# version from its code, and a wrapper that turns what it returns into text
+# for the model. The function runs in this R session, outside the agent's
+# workspace, so the agent can call it but never change it; it is registered
+# read-only, and a call that changes the workspace stops the run.
+
+#' Offer an R function to the agent as a tool
+#'
+#' `ag_tool()` registers `fn` as a read-only tool. Name it in the run's
+#' `tools.extra` setting (see [hr_config()]) and [ag_run()] offers it to the
+#' model beside the built-in tools; the model may call it, and never sees or
+#' edits its code.
+#'
+#' Each argument of `fn` becomes an argument of the tool. Its type comes
+#' from its default: `TRUE` or `FALSE` a boolean, a whole number an integer,
+#' another number a number, a string a string, and a character vector of
+#' several values a choice among them (the first is the default). An
+#' argument with no default is required, and is a string unless `args`
+#' says otherwise. `...` is left out. An argument named `.ctx` is not
+#' offered: it receives the workspace, as a list of `root` (its folder),
+#' `path(p)` (the full path of `p` inside it, refusing one that leaves it)
+#' and `timeout` (seconds).
+#'
+#' What `fn` returns goes back to the model as text: a string as it is, any
+#' other value as it prints. An error goes back as a failed call with its
+#' message, and the run goes on. A `list(text = , ok = FALSE)` reports a
+#' failure without an error.
+#'
+#' The tool's version is a hash of `fn`'s code, unless `version` is given.
+#' [ag_run()] keeps it in `run.json`, and [ag_resume()] refuses to go on
+#' with a tool whose code changed.
+#'
+#' @param name The tool's name, as in [hr_tool()].
+#' @param fn The function.
+#' @param description What the tool does, for the model.
+#' @param args Optional, by argument name: a type (`"string"`, `"number"`,
+#'   `"integer"`, `"boolean"`, or `"array"` of strings), or a full JSON
+#'   schema as a list. A schema may carry a `description` of the argument.
+#' @param version The tool's version; a hash of `fn`'s code by default.
+#' @param example Arguments the tool's conformance check calls it with, on
+#'   a small repository made for the check, as a named list; optional.
+#' @return The tool's name, invisibly.
+#' @seealso [hr_tool()], [ag_run()]
+#' @family agent
+#' @export
+#' @examples
+#' count_lines <- function(path, .ctx) {
+#'   sprintf("%s has %d lines.", path, length(readLines(.ctx$path(path))))
+#' }
+#' ag_tool("count_lines", count_lines, "Count the lines of a file in the repository.",
+#'         args = list(path = list(type = "string", description = "A file, relative to the root.")))
+#' # Then: hr_config("automated", tools.extra = "count_lines")
+ag_tool <- function(name, fn, description, args = NULL, version = NULL, example = NULL) {
+  if (!is.function(fn)) ag_abort("`fn` must be a function.", "gr_bad_setting")
+  if (!is.null(args) && (!is.list(args) || (length(args) && is.null(names(args))))) {
+    ag_abort("`args` must be a named list of types or schemas.", "gr_bad_setting")
+  }
+  if (!is.null(version) && !ag_is_string(version)) {
+    ag_abort("`version` must be one string.", "gr_bad_setting")
+  }
+  fmls <- formals(fn)
+  wants_ctx <- ".ctx" %in% names(fmls)
+  offered <- setdiff(names(fmls), c("...", ".ctx"))
+  unknown <- setdiff(names(args), offered)
+  if (length(unknown)) {
+    ag_abort(sprintf("`args` names %s, which `fn` does not take.",
+                     paste0("`", unknown, "`", collapse = ", ")), "gr_bad_setting")
+  }
+  props <- list()
+  required <- character(0)
+  for (a in offered) {
+    missing_default <- identical(fmls[[a]], quote(expr = ))
+    if (missing_default) required <- c(required, a)
+    props[[a]] <- ag_tool_arg_schema(a, if (missing_default) NULL else fmls[[a]], args[[a]])
+  }
+  params <- list(type = "object",
+                 properties = if (length(props)) props else structure(list(), names = character(0)))
+  if (length(required)) params$required <- as.list(required)
+  tool <- hr_tool(name, description, params)
+  wrapped <- function(call_args, ctx) {
+    call_args <- call_args[intersect(names(call_args), offered)]
+    for (a in names(call_args)) {
+      v <- call_args[[a]]
+      # A JSON array of scalars arrives as a list; the function gets a vector.
+      if (is.list(v) && length(v) && all(vapply(v, function(x) is.atomic(x) && length(x) == 1L,
+                                                  logical(1)))) {
+        call_args[[a]] <- unlist(v, use.names = FALSE)
+      }
+    }
+    for (a in names(call_args)) {
+      choices <- unlist(props[[a]]$enum)
+      if (!is.null(choices) && !(length(call_args[[a]]) == 1L && call_args[[a]] %in% choices)) {
+        return(list(text = sprintf("`%s` must be one of %s.", a,
+                                   paste0("\"", choices, "\"", collapse = ", ")), ok = FALSE))
+      }
+    }
+    if (wants_ctx) call_args$.ctx <- ctx
+    warned <- character(0)
+    out <- tryCatch(withCallingHandlers(do.call(fn, call_args), warning = function(w) {
+      warned <<- c(warned, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }), error = function(e) list(text = paste("Error:", conditionMessage(e)), ok = FALSE))
+    if (is.list(out) && !is.object(out) && is.character(out$text)) {
+      text <- paste(out$text, collapse = "\n")
+      ok <- !identical(out$ok, FALSE)
+    } else {
+      text <- if (is.character(out) && !is.object(out)) paste(out, collapse = "\n")
+              else paste(utils::capture.output(print(out)), collapse = "\n")
+      ok <- TRUE
+    }
+    if (length(warned)) text <- paste0(text, "\n", paste("Warning:", warned, collapse = "\n"))
+    list(text = text, ok = ok)
+  }
+  version <- version %ag||% substr(hr_hash(paste(deparse(fn), collapse = "\n")), 1L, 12L)
+  hr_register("tool", name, wrapped, tool = tool, mutates = FALSE, description = description,
+              version = version, example = example)
+  invisible(name)
+}
+
+#' The JSON schema of one argument: from `given` (a type or a schema) when
+#' there is one, else from its default value `d` (NULL for none).
+#' @noRd
+ag_tool_arg_schema <- function(name, d, given) {
+  types <- c("string", "number", "integer", "boolean", "array")
+  if (is.list(given)) {
+    if (!ag_is_string(given$type %ag||% NA_character_)) {
+      ag_abort(sprintf("The schema for `%s` needs a `type`.", name), "gr_bad_setting")
+    }
+    return(given)
+  }
+  if (!is.null(given)) {
+    if (!ag_is_string(given) || !given %in% types) {
+      ag_abort(sprintf("The type of `%s` must be one of %s.", name,
+                       paste0("\"", types, "\"", collapse = ", ")), "gr_bad_setting")
+    }
+    return(if (given == "array") list(type = "array", items = list(type = "string"))
+           else list(type = given))
+  }
+  if (is.call(d)) d <- tryCatch(eval(d, baseenv()), error = function(e) NULL)
+  if (is.null(d)) return(list(type = "string"))
+  if (is.logical(d) && length(d) == 1L) return(list(type = "boolean", default = d))
+  if (is.numeric(d) && length(d) == 1L && !is.na(d)) {
+    whole <- is.integer(d) || (d == round(d) && abs(d) < .Machine$integer.max)
+    return(list(type = if (whole) "integer" else "number", default = d))
+  }
+  if (is.character(d) && length(d) == 1L) return(list(type = "string", default = d))
+  if (is.character(d) && length(d) > 1L) {
+    return(list(type = "string", enum = as.list(d), default = d[[1]]))
+  }
+  list(type = "string")
+}

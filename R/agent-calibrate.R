@@ -1,0 +1,265 @@
+# agent-calibrate.R: re-measure the settings that depend on the model, on
+# your model and your tasks, and propose defaults without changing any.
+#
+# The defaults of the agent profiles come from published results on other
+# models; settings such as the tool catalog or the repair rounds moved
+# results differently by model. ag_calibrate() first checks that the
+# harness and the model work together at all (the pairing check), then runs
+# a small grid of settings against the reference configuration and its
+# rerun, under one budget, and writes what it found as proposals. Nothing is
+# applied: a proposal is a basis for a decision, which stays yours.
+
+#' Calibrate agent settings on your model
+#'
+#' Runs in three steps, all inside `dir`, all under `max_usd`:
+#' \enumerate{
+#'   \item **Pairing check.** The base configuration runs the first
+#'     `pairing_tasks` tasks once. A run that ends `"error"`, or that a
+#'     guard stops for malformed tool calls, means the model and the
+#'     harness do not work together (tool-call format, output cap); the
+#'     calibration stops there with an error of class `ag_pairing_failed`
+#'     and spends nothing more.
+#'   \item **Grid.** One arm per row of `grid` (each row's settings applied
+#'     to `base`), with `base` itself as the reference and again as its
+#'     rerun, on every task and seed, through [hr_experiment()], so an
+#'     interrupted calibration resumes.
+#'   \item **Proposals.** [hr_experiment_report()] compares each arm with
+#'     the reference. A setting is proposed only when an arm with it was
+#'     `"detected: better"`; otherwise the base value is kept, and the
+#'     proposal says whether the arms were shown equivalent or the
+#'     experiment was too small to tell. Each proposal has
+#'     `basis = "tested"` and the numbers behind it.
+#' }
+#' The proposals are written to `proposals.json` in `dir` and returned.
+#' No default and no configuration is changed.
+#'
+#' @param client The client, or a function `(arm, seed)` returning one.
+#' @param model The model to ask.
+#' @param tasks A list of [ag_task()]s, or an [ag_task_set()] (with `repo`
+#'   for mined tasks).
+#' @param grid A named list of setting values to try, crossed, such as
+#'   `list(tools.catalog = "bash_only", repair.rounds = c(1, 5))`, or a data
+#'   frame with one row per arm. Names are [hr_config()] settings.
+#' @param dir The calibration's folder.
+#' @param max_usd The budget for the whole calibration, in US dollars.
+#' @param base The configuration calibrated against; [ag_reference_config()]
+#'   by default.
+#' @param seeds The seeds of the grid runs.
+#' @param margin The equivalence margin for [hr_experiment_report()].
+#' @param pairing_tasks How many tasks the pairing check runs.
+#' @param sandbox The sandbox kind, as in [ag_run()].
+#' @param workers Runs at a time, as in [hr_experiment()].
+#' @param worker_setup Run once on each worker session, as in
+#'   [hr_experiment()]: register the model there with [hr_register_model()]
+#'   when `workers` is above 1.
+#' @param repo The repository of an [ag_task_set()] mined with
+#'   [ag_mine_tasks()].
+#' @return A list of class `ag_calibration` with `pairing` (the pairing
+#'   runs), `experiment` (the [hr_experiment()]), `report` (the
+#'   [hr_experiment_report()], or `NULL` when the budget left too little to
+#'   compare), `proposals` (a data frame: `setting`, `current`, `proposed`,
+#'   `change`, `basis`, `label`, `estimate`, `lower`, `upper`, `arm`,
+#'   `n_tasks`, `seeds`) and `spent_usd`.
+#' @seealso [hr_experiment()], [hr_experiment_report()],
+#'   [ag_reference_config()]
+#' @family agent
+#' @export
+#' @examples
+#' \dontrun{
+#' set <- ag_task_set_read(system.file("agent-tasks", "toy.json", package = "harnessr"))
+#' cal <- ag_calibrate(hr_client(model = "m", api = "chat"), "m", set,
+#'                     grid = list(tools.catalog = "bash_only"), dir = "calibration",
+#'                     max_usd = 10, sandbox = "container")
+#' cal$proposals
+#' }
+ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, seeds = 1:3,
+                         margin = 0.10, pairing_tasks = 2L, sandbox = NULL, workers = 1L,
+                         repo = NULL, worker_setup = NULL) {
+  if (missing(max_usd) || !is.numeric(max_usd) || length(max_usd) != 1L || is.na(max_usd) ||
+      max_usd <= 0) {
+    ag_abort("`max_usd` must be one positive number: calibration calls the model.",
+             "gr_bad_setting")
+  }
+  base <- base %ag||% ag_reference_config()
+  if (!inherits(base, "hr_config")) ag_abort("`base` must come from hr_config().", "gr_bad_setting")
+  if (inherits(tasks, "ag_task_set")) tasks <- ag_task_set_tasks(tasks, repo)
+  if (!is.list(tasks) || !length(tasks) || !all(vapply(tasks, inherits, logical(1), "ag_task"))) {
+    ag_abort("`tasks` must be a list of ag_task()s or an ag_task_set().", "gr_bad_setting")
+  }
+  if (is.null(names(tasks))) names(tasks) <- vapply(tasks, function(t) t$id, character(1))
+  rows <- ag_calibrate_grid(grid)
+  arms <- list(reference = base, reference_rerun = base)
+  settings <- list()
+  for (i in seq_len(nrow(rows))) {
+    vals <- lapply(rows[i, , drop = FALSE], function(v) if (is.list(v)) v[[1]] else v)
+    nm <- ag_calibrate_arm_name(vals)
+    cfg <- tryCatch(do.call(hr_config, c(list(base$profile),
+                                              utils::modifyList(ag_config_overrides(base), vals))),
+                    error = function(e) ag_abort(sprintf("Grid row %d is not a valid configuration: %s",
+                                                         i, conditionMessage(e)), "gr_bad_setting"))
+    arms[[nm]] <- cfg
+    settings[[nm]] <- vals
+  }
+  # A grid row equal to the base (or to an earlier row) would only rerun it:
+  # it is dropped, with a warning, so no setting is reported that was not
+  # tested.
+  h <- vapply(arms, hr_config_hash, character(1))
+  same <- setdiff(names(arms)[duplicated(h)], "reference_rerun")
+  if (length(same)) {
+    warning(sprintf("Grid row(s) %s equal the base or an earlier row and are dropped.",
+                    paste(same, collapse = ", ")), call. = FALSE)
+    arms <- arms[setdiff(names(arms), same)]
+    settings <- settings[setdiff(names(settings), same)]
+  }
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  run_usd <- base$values[["budget.max_usd"]]
+  run_usd <- if (is.numeric(run_usd) && is.finite(run_usd)) run_usd else NULL
+  runner <- ag_experiment_runner(client, model = model, sandbox = sandbox)
+
+  # 1. Pairing: the base configuration on a few tasks, once.
+  pt <- tasks[seq_len(min(as.integer(pairing_tasks), length(tasks)))]
+  pairing <- suppressWarnings(hr_experiment(list(pairing = base), pt, runner,
+                                            file.path(dir, "pairing"), seeds = 1L,
+                                            max_usd = max_usd, run_usd = run_usd))
+  bad <- pairing$status %in% "error" |
+    (pairing$status %in% "guard" & grepl("malformed|bad", pairing$stop_reason %ag||% ""))
+  if (any(bad)) {
+    ag_abort(sprintf(paste0("The pairing check failed: %d of %d run(s) ended in an error or ",
+                            "malformed tool calls (first: %s, %s).%s Fix the client, model or ",
+                            "output cap before calibrating; see the runs in %s."),
+                     sum(bad), nrow(pairing), pairing$task[bad][1],
+                     pairing$stop_reason[bad][1] %ag||% pairing$status[bad][1],
+                     ag_pairing_tests(pairing$run_dir[bad][1]),
+                     file.path(dir, "pairing")), "ag_pairing_failed")
+  }
+  spent_pairing <- sum(as.numeric(pairing$spent_usd), na.rm = TRUE)
+
+  # 2. The grid, under what the budget has left.
+  left <- max_usd - spent_pairing
+  ex <- suppressWarnings(hr_experiment(arms, tasks, runner, file.path(dir, "grid"),
+                                       seeds = seeds, max_usd = max(left, 1e-9),
+                                       run_usd = run_usd, workers = workers,
+                                       worker_setup = worker_setup,
+                                       reruns = "reference_rerun"))
+  spent <- spent_pairing + sum(as.numeric(ex$spent_usd), na.rm = TRUE)
+
+  # 3. Proposals.
+  report <- tryCatch(suppressWarnings(hr_experiment_report(ex, "reference",
+                                                           rerun = "reference_rerun",
+                                                           margin = margin)),
+                     error = function(e) NULL)
+  props <- ag_calibrate_proposals(report, settings, base, ex, seeds)
+  out <- structure(list(pairing = pairing, experiment = ex, report = report, proposals = props,
+                        spent_usd = spent, dir = dir), class = "ag_calibration")
+  jsonlite::write_json(list(made = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"), model = model,
+                            base_hash = hr_config_hash(base), spent_usd = spent,
+                            applied = FALSE, proposals = props),
+                       file.path(dir, "proposals.json"), auto_unbox = TRUE, pretty = TRUE,
+                       digits = NA, na = "null")
+  out
+}
+
+#' @rdname ag_calibrate
+#' @param x An `ag_calibration`.
+#' @param ... Ignored.
+#' @export
+print.ag_calibration <- function(x, ...) {
+  cat(sprintf("<ag_calibration> %d arm(s), %s US dollars spent, in %s\n",
+              length(unique(x$experiment$arm)), format(round(x$spent_usd, 4)), x$dir))
+  p <- x$proposals
+  if (!nrow(p)) {
+    cat("  No proposals: the budget left too little to compare.\n")
+  } else {
+    for (i in seq_len(nrow(p))) {
+      cat(sprintf("  %-28s %s -> %s  (%s)\n", p$setting[i], p$current[i],
+                  if (p$change[i]) p$proposed[i] else "keep", p$label[i]))
+    }
+  }
+  cat("  Nothing was changed; see proposals.json.\n")
+  invisible(x)
+}
+
+#' The grid as a data frame, one row per arm.
+#' @noRd
+ag_calibrate_grid <- function(grid) {
+  if (is.data.frame(grid)) {
+    rows <- grid
+  } else if (is.list(grid) && length(grid) && !is.null(names(grid)) && all(nzchar(names(grid)))) {
+    rows <- expand.grid(grid, stringsAsFactors = FALSE, KEEP.OUT.ATTRS = FALSE)
+  } else {
+    ag_abort("`grid` must be a named list of setting values or a data frame.", "gr_bad_setting")
+  }
+  if (!nrow(rows)) ag_abort("`grid` has no rows.", "gr_bad_setting")
+  rows
+}
+
+#' An arm's name from its settings, usable as a folder name:
+#' "repair.rounds-1__tools.catalog-bash_only".
+#' @noRd
+ag_calibrate_arm_name <- function(vals) {
+  one <- vapply(vals, function(v) paste(v, collapse = "."), character(1))
+  nm <- paste(sprintf("%s-%s", names(vals), one), collapse = "__")
+  gsub("[^A-Za-z0-9_.-]", "_", nm)
+}
+
+#' The settings a configuration sets away from its profile, so a grid row
+#' can be added on top of them.
+#' @noRd
+ag_config_overrides <- function(cfg) {
+  prof <- hr_config(cfg$profile)
+  d <- hr_config_diff(prof, cfg)
+  if (!is.data.frame(d) || !nrow(d)) return(list())
+  stats::setNames(lapply(d$setting, function(s) cfg$values[[s]]), d$setting)
+}
+
+#' One proposal per setting of the grid.
+#' @noRd
+ag_calibrate_proposals <- function(report, settings, base, ex, seeds) {
+  empty <- data.frame(setting = character(0), current = character(0), proposed = character(0),
+                      change = logical(0), basis = character(0), label = character(0),
+                      estimate = numeric(0), lower = numeric(0), upper = numeric(0),
+                      arm = character(0), n_tasks = integer(0), seeds = integer(0),
+                      stringsAsFactors = FALSE)
+  if (is.null(report)) return(empty)
+  cmp <- report$comparisons
+  show <- function(v) paste(format(v), collapse = "+")
+  names_all <- unique(unlist(lapply(settings, names)))
+  rows <- lapply(names_all, function(s) {
+    arms <- names(settings)[vapply(settings, function(v) s %in% names(v), logical(1))]
+    c2 <- cmp[cmp$arm %in% arms, , drop = FALSE]
+    better <- c2[c2$label == "detected: better", , drop = FALSE]
+    pick <- if (nrow(better)) better[which.max(better$estimate), , drop = FALSE] else
+      c2[which.max(c2$estimate), , drop = FALSE]
+    change <- nrow(better) > 0L
+    data.frame(setting = s, current = show(base$values[[s]]),
+               proposed = show(settings[[pick$arm]][[s]]), change = change, basis = "tested",
+               label = if (change) "detected: better" else
+                 if (all(c2$label == "equivalent within margin")) "equivalent: keep" else
+                   if (all(c2$label == "descriptive only")) "too few seeds to tell: keep" else
+                     "no difference detected: keep",
+               estimate = pick$estimate, lower = pick$lower, upper = pick$upper, arm = pick$arm,
+               n_tasks = as.integer(report$report$n_items), seeds = length(seeds),
+               stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, rows)
+  rownames(out) <- NULL
+  out
+}
+
+#' What the tests of a failed pairing run said, for its error: the verdict
+#' and detail of each test round, or "" when the run has none. A run that
+#' fails because its tests never pass on this machine reads as a client
+#' fault otherwise.
+#' @noRd
+ag_pairing_tests <- function(run_dir) {
+  f <- file.path(run_dir %ag||% "", "result.json")
+  if (!length(f) || !nzchar(run_dir %ag||% "") || !file.exists(f)) return("")
+  r <- tryCatch(jsonlite::fromJSON(f, simplifyVector = FALSE), error = function(e) NULL)
+  rounds <- r$rounds
+  if (!length(rounds)) return("")
+  said <- vapply(rounds, function(x) {
+    sprintf("round %s %s: %s", x$round %ag||% "?", x$verdict %ag||% "?",
+            substr(gsub("\\s+", " ", x$detail %ag||% ""), 1, 300))
+  }, character(1))
+  paste0(" Its tests: ", paste(said, collapse = "; "), ".")
+}

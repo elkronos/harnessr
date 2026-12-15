@@ -20,14 +20,20 @@
 models_file_columns <- c(
   id = "string", context_window = "count", max_output = "count",
   input_usd = "price", output_usd = "price", cached_input_usd = "price",
-  reasoning = "flag", supports_temperature = "flag", kind = "kind",
-  dimensions = "count", as_of = "month"
+  cache_write_usd = "price", reasoning = "flag", supports_temperature = "flag", kind = "kind",
+  dimensions = "count", as_of = "month", effective_window = "count", family = "string",
+  effort_levels = "levels", thinking_off = "thinking_off"
 )
 
 # The columns of the shipped file, all required, in the order of the entries
 # it builds. It has no price columns.
 models_file_seed_columns <- c("id", "context_window", "max_output", "reasoning",
-                              "supports_temperature", "kind", "dimensions", "as_of")
+                              "supports_temperature", "kind", "dimensions", "as_of", "family")
+
+# How a model turns thinking off, where it can: "disabled" sends
+# `thinking = {type: "disabled"}`, "between_tools" sends that type, and
+# "none" means the model cannot turn it off.
+.hr_thinking_off <- c("disabled", "between_tools", "none")
 
 #' Stop on a malformed models file, naming the row and column.
 #'
@@ -106,6 +112,22 @@ models_file_cells <- function(x, column, type, fail) {
       }
       ifelse(blank, NA_character_, x)
     },
+    levels = {
+      for (i in which(!blank)) {
+        if (!grepl("^[a-z]+(\\|[a-z]+)*$", tolower(x[i]))) {
+          bad(i, "a list of effort levels; separate them with '|', such as low|medium|high")
+        }
+      }
+      ifelse(blank, NA_character_, tolower(x))
+    },
+    thinking_off = {
+      for (i in which(!blank)) {
+        if (!x[i] %in% .hr_thinking_off) {
+          bad(i, sprintf("a way to turn thinking off; use %s", paste(.hr_thinking_off, collapse = ", ")))
+        }
+      }
+      ifelse(blank, NA_character_, x)
+    },
     month = {
       # A month after this one cannot be when prices were checked, and its
       # age is negative, so the stale price warning would never fire for it.
@@ -177,7 +199,7 @@ models_file_read <- function(file, shipped = FALSE) {
   if (length(twice)) fail(0L, twice[1], "the column appears twice.")
   if (!"id" %in% columns) fail(0L, "id", "the file has no id column.")
   if (shipped) {
-    priced <- intersect(columns, c("input_usd", "output_usd", "cached_input_usd"))
+    priced <- intersect(columns, c("input_usd", "output_usd", "cached_input_usd", "cache_write_usd"))
     if (length(priced)) fail(0L, priced[1], "the built-in file carries no prices.")
     absent <- setdiff(models_file_seed_columns, columns)
     if (length(absent)) fail(0L, absent[1], "the column is missing.")
@@ -212,7 +234,7 @@ models_file_read <- function(file, shipped = FALSE) {
 #' A named list of entries with the fields and order the entries had when they
 #' were written in R: `id`, `context_window`, `max_output`, `input_usd` and
 #' `output_usd` (both NA: harnessr ships no prices), `reasoning`,
-#' `supports_temperature`, `kind`, `dimensions` and `as_of`.
+#' `supports_temperature`, `kind`, `dimensions`, `as_of` and `family`.
 #' @noRd
 models_file_seed <- function(file) {
   if (!is_nonblank(file)) {
@@ -222,11 +244,13 @@ models_file_seed <- function(file) {
   }
   f <- models_file_read(file, shipped = TRUE)
   cl <- f$cells
+  opt <- function(col, i) if (col %in% f$columns) cl[[col]][i] else NA_character_
   out <- lapply(seq_len(f$n), function(i) {
     list(id = cl$id[i], context_window = cl$context_window[i], max_output = cl$max_output[i],
          input_usd = NA_real_, output_usd = NA_real_, reasoning = cl$reasoning[i],
          supports_temperature = cl$supports_temperature[i], kind = cl$kind[i],
-         dimensions = cl$dimensions[i], as_of = cl$as_of[i])
+         dimensions = cl$dimensions[i], as_of = cl$as_of[i], family = cl$family[i],
+         effort_levels = opt("effort_levels", i), thinking_off = opt("thinking_off", i))
   })
   stats::setNames(out, cl$id)
 }
@@ -271,7 +295,9 @@ model_entry <- function(id, given, as_of = NULL) {
   }
   defaults <- list(input_usd = NA_real_, output_usd = NA_real_, reasoning = FALSE,
                    supports_temperature = TRUE, kind = "chat", dimensions = NA_integer_,
-                   cached_input_usd = NA_real_)
+                   cached_input_usd = NA_real_, cache_write_usd = NA_real_,
+                   effective_window = NA_integer_, family = NA_character_,
+                   effort_levels = NA_character_, thinking_off = NA_character_)
   pick <- function(nm) {
     if (has(nm)) return(given[[nm]])
     if (!is.null(base) && !is.null(base[[nm]])) return(base[[nm]])
@@ -289,6 +315,11 @@ model_entry <- function(id, given, as_of = NULL) {
   }
   if (is.na(max_output) || max_output < 0L) {
     gr_abort("`max_output` must be >= 0.", column = "max_output")
+  }
+  effective_window <- as_int1(pick("effective_window"))
+  if (!is.na(effective_window) && (effective_window <= 0L || effective_window > context_window)) {
+    gr_abort(sprintf("`effective_window` must be a positive integer no larger than `context_window` (%d).",
+                     context_window), class = "gr_bad_setting", column = "effective_window")
   }
   input_usd <- as_num1(pick("input_usd"))
   output_usd <- as_num1(pick("output_usd"))
@@ -318,7 +349,8 @@ model_entry <- function(id, given, as_of = NULL) {
   # measured from, so a test that moves one moves the other.
   this_month <- format(price_today(), "%Y-%m")
   priced_base <- !is.null(base) && !is.na(as_num1(base$input_usd))
-  prices_given <- any(c("input_usd", "output_usd", "cached_input_usd") %in% names(given))
+  prices_given <- any(c("input_usd", "output_usd", "cached_input_usd", "cache_write_usd") %in%
+                        names(given))
   if (priced_base && !prices_given) {
     if (is.null(as_of)) as_of <- as_chr1(base$as_of, this_month)
   } else {
@@ -328,7 +360,8 @@ model_entry <- function(id, given, as_of = NULL) {
     # before, so the entry keeps the older month and a stale price still
     # warns. A call that sets every price the entry uses takes the new month.
     every <- has("input_usd") && (kind == "embedding" || has("output_usd")) &&
-      (has("cached_input_usd") || is.na(as_num1(base$cached_input_usd)))
+      (has("cached_input_usd") || is.na(as_num1(base$cached_input_usd))) &&
+      (has("cache_write_usd") || is.na(as_num1(base$cache_write_usd)))
     if (priced_base && !every) {
       kept <- as_chr1(base$as_of, NA_character_)
       if (!is.na(kept) && kept < as_of) as_of <- kept
@@ -344,8 +377,61 @@ model_entry <- function(id, given, as_of = NULL) {
     reasoning = isTRUE(pick("reasoning")),
     supports_temperature = isTRUE(pick("supports_temperature")), kind = kind,
     dimensions = as_int1(pick("dimensions")), certain = TRUE, as_of = as_of,
-    cached_input_usd = as_num1(pick("cached_input_usd"))
+    cached_input_usd = as_num1(pick("cached_input_usd")),
+    cache_write_usd = as_num1(pick("cache_write_usd")),
+    effective_window = effective_window,
+    family = model_family_check(pick("family")),
+    effort_levels = model_levels_check(pick("effort_levels")),
+    thinking_off = model_thinking_off_check(pick("thinking_off"))
   )
+}
+
+#' The effort levels a model takes, as stored: one string of lower-case
+#' levels joined by '|', or NA when not known. A character vector of levels
+#' is joined.
+#' @noRd
+model_levels_check <- function(levels) {
+  if (is.null(levels) || !length(levels) || all(is.na(levels))) return(NA_character_)
+  if (!is.character(levels)) {
+    gr_abort("`effort_levels` must be a character vector of effort levels, or NA.",
+             class = "gr_bad_setting", column = "effort_levels")
+  }
+  parts <- unique(tolower(trimws(unlist(strsplit(levels[!is.na(levels)], "|", fixed = TRUE)))))
+  parts <- parts[nzchar(parts)]
+  if (!length(parts)) return(NA_character_)
+  if (!all(grepl("^[a-z]+$", parts))) {
+    gr_abort("`effort_levels` must be effort levels of lower-case letters, such as c(\"low\", \"high\").",
+             class = "gr_bad_setting", column = "effort_levels")
+  }
+  paste(parts, collapse = "|")
+}
+
+#' How a model turns thinking off, as stored: one of .hr_thinking_off or NA.
+#' @noRd
+model_thinking_off_check <- function(x) {
+  x <- as_chr1(x, NA_character_)
+  if (is.na(x) || !nzchar(trimws(x))) return(NA_character_)
+  x <- trimws(x)
+  if (!x %in% .hr_thinking_off) {
+    gr_abort(sprintf("`thinking_off` must be one of %s, or NA.",
+                     paste(sprintf("\"%s\"", .hr_thinking_off), collapse = ", ")),
+             class = "gr_bad_setting", column = "thinking_off")
+  }
+  x
+}
+
+#' A model family as stored: one lower-case name of letters, digits, '.',
+#' '_' and '-', or NA for none.
+#' @noRd
+model_family_check <- function(family) {
+  family <- as_chr1(family, NA_character_)
+  if (is.na(family) || !nzchar(trimws(family))) return(NA_character_)
+  family <- tolower(trimws(family))
+  if (!grepl("^[a-z0-9][a-z0-9._-]*$", family)) {
+    gr_abort("`family` must be one name of letters, digits, '.', '_' and '-'.",
+             class = "gr_bad_setting", column = "family")
+  }
+  family
 }
 
 #' Register models from a CSV file
@@ -367,6 +453,8 @@ model_entry <- function(id, given, as_of = NULL) {
 #'     `input_usd`.}
 #'   \item{`cached_input_usd`}{Price per 1M input tokens served from the
 #'     provider's prompt cache. Blank prices them as other input tokens.}
+#'   \item{`cache_write_usd`}{Price per 1M input tokens written to the
+#'     provider's prompt cache. Blank prices them as other input tokens.}
 #'   \item{`as_of`}{The month the prices were checked, as `YYYY-MM`. Blank
 #'     stamps the current month, and a month after the current one is an
 #'     error. A row that gives only some of a priced model's prices keeps the
@@ -377,6 +465,12 @@ model_entry <- function(id, given, as_of = NULL) {
 #'   \item{`reasoning`, `supports_temperature`}{`TRUE` or `FALSE`.}
 #'   \item{`kind`}{`chat` or `embedding`.}
 #'   \item{`dimensions`}{Embedding dimensions, for an embedding model.}
+#'   \item{`family`}{The model's family, such as `openai` or `anthropic`;
+#'     see [hr_register_model()].}
+#'   \item{`effort_levels`}{The reasoning efforts the model takes, joined by
+#'     `|`, such as `low|medium|high`; see [hr_register_model()].}
+#'   \item{`thinking_off`}{`disabled`, `between_tools` or `none`; see
+#'     [hr_register_model()].}
 #' }
 #'
 #' A row that gives both `context_window` and `max_output` registers the

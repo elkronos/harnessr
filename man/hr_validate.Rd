@@ -4,13 +4,18 @@
 \alias{hr_validate}
 \title{Validate and resolve settings against a schema}
 \usage{
-hr_validate(schema, values = list())
+hr_validate(schema, values = list(), loosen = TRUE)
 }
 \arguments{
 \item{schema}{An \code{\link[=hr_schema]{hr_schema()}}.}
 
 \item{values}{A named list of settings. A name the schema does not have is
 an error of class \code{hr_unknown_param}.}
+
+\item{loosen}{Whether a value may be on the loose side of the default for
+a parameter declared with \code{tighten_only}. With \code{FALSE}, such a value is
+an error of class \code{hr_loosened}, as in automated runs, where safety
+settings may only be tightened.}
 }
 \value{
 A named list with one resolved value per parameter, in schema

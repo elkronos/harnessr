@@ -124,10 +124,11 @@ test_that("for each recorded step, params_sent equals the HTTP body that was sen
     expect_identical(paste0(sent$base_url, if (sent$api == "responses") "/responses"
                                            else "/chat/completions"), seen$urls[i])
   }
-  # The resolved values, which `params` does not hold: the option's
-  # temperature, the raised cap, and no temperature for a reasoning model.
+  # The resolved values: the option's temperature, which `params` holds as
+  # a handler is given it, the raised cap, which it does not, and no
+  # temperature for a reasoning model.
   expect_identical(tr$steps[[1]]$params_sent$temperature, 0.3)
-  expect_null(tr$steps[[1]]$params$temperature)
+  expect_identical(tr$steps[[1]]$params$temperature, 0.3)
   expect_identical(tr$steps[[3]]$params$max_output, 100L)
   expect_identical(tr$steps[[3]]$params_sent$max_output, 2048L)
   expect_true(is.na(tr$steps[[3]]$params_sent$temperature))

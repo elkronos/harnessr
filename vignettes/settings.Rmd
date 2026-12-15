@@ -12,9 +12,10 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 This page lists every setting in harnessr: the core's first, then the
-document layer's, stage by stage, and last the building blocks the document
-settings choose between. harnessr builds the tables from `gr_settings_table()`
-and the registries at knit time, so they match the installed code.
+document layer's, stage by stage, then the coding agent's run settings, and
+last the building blocks the document settings choose between. harnessr
+builds the tables from `gr_settings_table()`, `hr_config()` and the
+registries at knit time, so they match the installed code.
 
 A setting with a walkthrough links to it. The walkthrough is a section of a
 guide that covers what the setting trades off, the signs that you should
@@ -48,6 +49,29 @@ Each row is one setting, and these columns describe it:
 `gr_settings_table()` also returns the `source` behind each status. For the
 full help, see `?gr_read_spec`, `?gr_segment_spec`, `?gr_ingest_spec` and
 `?hr_options`.
+
+## Where defaults come from {#where-defaults-come-from}
+
+Every default on this page is the value the installed code uses. The
+`status` column, and the evidence label in the run settings below, say how
+firm each one is:
+
+- A `measured` (or `tested`) default rests on a comparison of the options.
+- A `cited` default follows common practice or a design rule. The safety
+  settings belong here: caps on, network off, a person asked before anything
+  leaves the workspace. These are choices, and harnessr keeps them whatever
+  a measurement shows.
+- An `untested` (or `guess`) default is a starting value nobody has
+  compared with the alternatives yet. Caps, thresholds and token limits
+  mostly sit here.
+
+The untested defaults, and the defaults that depend on the model, are
+provisional. A measurement study now under way will inform them, on more
+than one model and with the coding agent's own task sets. When it changes a
+default, NEWS will say which one, its old and new value, and why, and a
+setting you pass yourself keeps your value. To check a default on your own
+work before then, compare it with the alternatives as `vignette("compare")`
+and `vignette("experiments")` describe.
 
 Each stage takes its settings in one place. You set options for the session
 with `hr_options()`. Ingest, segment and read settings go in a spec
@@ -194,6 +218,29 @@ The arguments of `gr_claims()`, `gr_outline()`, `gr_gaps()` and
 show_settings("synthesise")
 ```
 
+## Coding-agent run settings {#run-settings}
+
+A coding-agent run reads its settings from a run configuration,
+`hr_config()`, not from `hr_options()`. Printing one lists every setting with
+its current value and evidence label. Settings the evidence backs come
+first; the provisional ones follow under "guesses, to calibrate".
+
+```{r}
+hr_config()
+```
+
+The caps above apply under every profile. `"laptop"` and `"automated"`
+use the values as listed; `"automated"` marks the run as one nobody
+watches, so no person is asked and a tighten-only setting may only be made
+stricter. `"scale"` is automated too, and changes one value:
+
+```{r}
+hr_config_profile("scale")
+```
+
+`vignette("configuration")` covers who may change each setting, the caps
+and how to switch one off on purpose, and `vignette("agent")` shows a run.
+
 ## Building blocks
 
 Some document settings choose a module from a registry: `extractor`, `clean`,
@@ -288,4 +335,6 @@ hr_options(old)
 - `vignette("core")`: what a call does with the options above.
 - `vignette("compare")`: how to test a setting on a reference with dev and
   test splits, and read the result with intervals.
+- `vignette("configuration")`: the coding agent's run settings, profiles
+  and caps.
 - `?gr_settings_table`: how the table is built, and its columns.

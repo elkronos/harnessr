@@ -11,10 +11,12 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-harnessr has two layers. The core, the `hr_` functions, sends requests to a
-model, holds them to limits and keeps the record of each one. The document
-layer, the `gr_` functions, reads files, cuts them into chunks and asks
-questions of them through the core. Each paragraph below names one guide and
+harnessr has a core and two layers on it. The core, the `hr_` functions,
+sends requests to a model, holds them to limits and keeps the record of each
+one. The document layer, the `gr_` functions, reads files, cuts them into
+chunks and asks questions of them through the core. The coding-agent layer,
+the `ag_` functions, runs a model on a task in a copy of a repository, also
+through the core. Each paragraph below names one guide and
 the functions it shows. Every guide runs offline with no API key, and once
 the package is installed each one is also in R as `vignette("name")`. This
 page describes the version below:
@@ -118,7 +120,8 @@ closing list of the limits those reports share.
 in one table (`gr_settings_table()`), with its default and where the default
 came from, and the extractors, cleaners, segmenters, readers, embedders and
 recipes. A setting with a walkthrough links to the guide section that tests
-it.
+it. "Where defaults come from" says which defaults are provisional, and the
+coding agent's run settings (`hr_config()`) are listed with their values.
 
 ## Documents
 
@@ -150,6 +153,41 @@ extractors, cleaners, segmenters, readers and embedders
 (`gr_register_reader()` and the others), declaring their calls and cost
 (`hr_cost()`), registering a module of any kind with `hr_register()`, and
 checking it against the contract (`gr_check_reader()`, `hr_check_module()`).
+
+## Coding agent
+
+**Coding agent: runs from task to patch**, `vignette("agent")`. A coding
+task (`ag_task()`) run to a terminal state (`ag_run()`): the sandbox
+(`ag_sandbox()`), the tools, the policy on every call (`ag_policy()`), the
+test gate and repair rounds, the caps, stopping a run with a STOP file,
+resuming it (`ag_resume()`), replaying it (`ag_replay()`), the report
+(`ag_report()`), diagnosing finished runs (`ag_diagnose()`), and the container a real-model run needs
+(`ag_sandbox_image()`).
+
+**Run configuration: profiles, caps and who sets what**,
+`vignette("configuration")`. The settings a coding-agent run reads
+(`hr_config()`), with their defaults; the three profiles
+(`hr_config_profile()`); the hash that names a configuration
+(`hr_config_hash()`) and the difference between two (`hr_config_diff()`);
+the caps a run holds to (`hr_config_governor()`) and how a person switches
+one off on purpose; settings that may only be made stricter; and settings a
+model may set.
+
+**Coding agent safety: policy, sandboxes and caps**,
+`vignette("agent-safety")`. The policy rules (`ag_policy()`,
+`ag_policy_check()`), the check of protected paths after every call, what
+the copy, container and macOS sandboxes each isolate, the credentials hidden
+from commands, auditing runs with canaries (`ag_audit()`), and running the
+agent from a script (`ag_run_file()`).
+
+**Experiments, calibration and proposals**, `vignette("experiments")`.
+Comparing settings over tasks and seeds (`hr_experiment()`,
+`hr_experiment_report()`), task sets and tasks mined from a package's history
+(`ag_task_set_read()`, `ag_mine_tasks()`), calibration (`ag_calibrate()`), and
+the path from runs to a change: findings (`hr_findings()`), a proposal
+registered before scoring (`hr_propose()`), a held-out gate (`hr_gate()`),
+sign-off (`hr_signoff()`), a drafted patch (`hr_draft_patch()`), monitoring
+(`hr_monitor()`) and planning a study (`hr_design_study()`).
 
 ## Upgrade
 

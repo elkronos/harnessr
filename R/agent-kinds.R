@@ -1,0 +1,193 @@
+# agent-kinds.R: the coding-agent layer's kinds of module and its state.
+#
+# The agent layer is the third layer of harnessr, beside the core and the
+# document layer. It uses only the core's exports and never the document
+# layer, and neither of them reaches into it (tests/testthat/test-boundary.R),
+# so it could become a package of its own without rewriting. The tool
+# registry is shared through the core: another layer or package registers a
+# tool with hr_register("tool", ...), never by calling into this layer, and a
+# run offers it only when tools.extra names it (agent-tools.R). Its exported
+# functions start with ag_.
+#
+# It adds three kinds of module, registered with the core through
+# hr_register_kind() when the package loads:
+#
+#   tool      what a model may ask to run: bash, view, edit, run_tests, ...
+#   sandbox   where tools run: a copy of the repository, or a container
+#   loop      how a run proceeds from task to result
+#
+# Each kind's registry is kept here, in ag_state, not in the core.
+#
+# These files collate before the core's, so nothing here may call a core
+# function while the package loads; register_agent_layer() runs from
+# .onLoad(), after every file has loaded.
+
+ag_state <- new.env(parent = emptyenv())
+ag_state$tools <- list()
+ag_state$sandboxes <- list()
+ag_state$loops <- list()
+
+#' Raise an error of the agent layer, with classes `class`, then "gr_error".
+#' The agent layer cannot use the core's internal gr_abort(); this gives the
+#' same condition shape.
+#' @noRd
+ag_abort <- function(message, class = "ag_error", call = sys.call(-1L)) {
+  stop(structure(class = c(class, "gr_error", "error", "condition"),
+                 list(message = paste(message, collapse = ""), call = call)))
+}
+
+#' Stop unless `x` is TRUE or FALSE, naming the argument `nm`.
+#' @noRd
+ag_check_flag <- function(x, nm) {
+  if (!is.logical(x) || length(x) != 1L || is.na(x)) {
+    ag_abort(sprintf("`%s` must be TRUE or FALSE.", nm), "gr_bad_setting")
+  }
+  invisible(x)
+}
+
+#' Whether `x` is one non-empty string.
+#' @noRd
+ag_is_string <- function(x) {
+  is.character(x) && length(x) == 1L && !is.na(x) && nzchar(trimws(x))
+}
+
+#' `x`, or `y` when `x` is NULL.
+#' @noRd
+`%ag||%` <- function(x, y) if (is.null(x)) y else x
+
+#' The shared checks of an entry registered with hr_register(): its name,
+#' description and calls. Returns the calls, unique.
+#' @noRd
+ag_check_entry <- function(kind, name, fn, description, calls) {
+  if (!ag_is_string(name)) {
+    ag_abort(sprintf("A %s's name must be a non-empty string.", kind), "gr_bad_setting")
+  }
+  if (!is.function(fn)) ag_abort(sprintf("A %s must be a function.", kind), "gr_bad_setting")
+  if (!is.character(description) || length(description) != 1L || is.na(description)) {
+    ag_abort("`description` must be one string.", "gr_bad_setting")
+  }
+  if (!is.null(calls) && (!is.character(calls) || anyNA(calls) || !all(nzchar(calls)))) {
+    ag_abort("`calls` must be a character vector of call label stems.", "gr_bad_setting")
+  }
+  unique(calls %ag||% character(0))
+}
+
+#' The entry of one registered module of an agent kind, or an error of class
+#' gr_unknown_method naming the registered ones.
+#' @noRd
+ag_entry <- function(slot, name, what) {
+  reg <- ag_state[[slot]]
+  if (!ag_is_string(name) || is.null(reg[[name]])) {
+    ag_abort(sprintf("Unknown %s '%s'. Registered: %s.", what,
+                     if (is.character(name) && length(name) == 1L) name else "<not a name>",
+                     paste(sort(names(reg)), collapse = ", ")), "gr_unknown_method")
+  }
+  reg[[name]]
+}
+
+#' Tell the core about the agent layer's kinds, then register its built-in
+#' modules. Run by .onLoad() after the core's own kinds.
+#' @noRd
+register_agent_layer <- function() {
+  hr_register_kind("tool", registry = "tools",
+                   get = function() ag_state$tools, set = register_agent_tool,
+                   check = check_agent_tool)
+  hr_register_kind("sandbox", registry = "sandboxes",
+                   get = function() ag_state$sandboxes, set = register_agent_sandbox,
+                   check = check_agent_sandbox)
+  hr_register_kind("loop", registry = "loops",
+                   get = function() ag_state$loops, set = register_agent_loop,
+                   check = check_agent_loop)
+  register_builtin_agent_modules()
+  invisible(NULL)
+}
+
+#' The built-in modules of the agent layer.
+#' @noRd
+register_builtin_agent_modules <- function() {
+  register_builtin_sandboxes()
+  register_builtin_tools()
+  register_builtin_loops()
+  invisible(NULL)
+}
+
+#' The `set` of the tool kind. `fn` is a function of (args, ctx) that returns
+#' an observation (ag_observation()); `tool` is its definition for the model,
+#' from hr_tool(); `mutates` says whether it can change the workspace.
+#' @noRd
+register_agent_tool <- function(name, fn, ..., description = "", calls = NULL, version = NULL,
+                                contract = NA_character_, tool = NULL, mutates = FALSE,
+                                example = NULL, check_ctx = NULL) {
+  calls <- ag_check_entry("tool", name, fn, description, calls)
+  if (...length()) {
+    ag_abort(sprintf("A tool takes no setting named %s.", paste(names(list(...)), collapse = ", ")),
+             "gr_bad_setting")
+  }
+  if (!inherits(tool, "hr_tool")) {
+    ag_abort("A tool needs `tool`, its definition from hr_tool().", "gr_bad_setting")
+  }
+  if (!identical(tool$name, name)) {
+    ag_abort(sprintf("The tool's definition is named '%s', not '%s'.", tool$name, name),
+             "gr_bad_setting")
+  }
+  if (!is.logical(mutates) || length(mutates) != 1L || is.na(mutates)) {
+    ag_abort("`mutates` must be TRUE or FALSE.", "gr_bad_setting")
+  }
+  if (!is.null(example) && !is.list(example)) {
+    ag_abort("`example` must be a list of arguments, or NULL.", "gr_bad_setting")
+  }
+  # What a tool needs in its context for the example to run, beyond the
+  # sandbox: a function of the check's sandbox returning a list.
+  if (!is.null(check_ctx) && !is.function(check_ctx)) {
+    ag_abort("`check_ctx` must be a function of the sandbox, or NULL.", "gr_bad_setting")
+  }
+  entry <- list(name = name, fn = fn, description = description, calls = calls,
+                tool = tool, mutates = mutates, example = example, check_ctx = check_ctx,
+                version = version, contract = if (is.null(contract)) NA_character_ else contract)
+  reg <- ag_state$tools
+  reg[[name]] <- entry
+  ag_state$tools <- reg
+  invisible(name)
+}
+
+#' The `set` of the sandbox kind. `fn` is a function of (repo, ...) that
+#' prepares a sandbox and returns it (an object of class ag_sandbox).
+#' `isolates` says whether it stops network use and writes outside the
+#' workspace, which a real-model run requires.
+#' @noRd
+register_agent_sandbox <- function(name, fn, ..., description = "", calls = NULL,
+                                   version = NULL, contract = NA_character_,
+                                   isolates = FALSE) {
+  calls <- ag_check_entry("sandbox", name, fn, description, calls)
+  if (...length()) {
+    ag_abort(sprintf("A sandbox takes no setting named %s.",
+                     paste(names(list(...)), collapse = ", ")), "gr_bad_setting")
+  }
+  if (!is.logical(isolates) || length(isolates) != 1L || is.na(isolates)) {
+    ag_abort("`isolates` must be TRUE or FALSE.", "gr_bad_setting")
+  }
+  reg <- ag_state$sandboxes
+  reg[[name]] <- list(name = name, fn = fn, description = description, calls = calls,
+                      isolates = isolates, version = version,
+                      contract = if (is.null(contract)) NA_character_ else contract)
+  ag_state$sandboxes <- reg
+  invisible(name)
+}
+
+#' The `set` of the loop kind. `fn` is a function of (state, ctx) that runs
+#' the loop on a prepared run and returns its result.
+#' @noRd
+register_agent_loop <- function(name, fn, ..., description = "", calls = NULL, version = NULL,
+                                contract = NA_character_) {
+  calls <- ag_check_entry("loop", name, fn, description, calls)
+  if (...length()) {
+    ag_abort(sprintf("A loop takes no setting named %s.", paste(names(list(...)), collapse = ", ")),
+             "gr_bad_setting")
+  }
+  reg <- ag_state$loops
+  reg[[name]] <- list(name = name, fn = fn, description = description, calls = calls,
+                      version = version, contract = if (is.null(contract)) NA_character_
+                                                    else contract)
+  ag_state$loops <- reg
+  invisible(name)
+}

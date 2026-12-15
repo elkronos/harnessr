@@ -1,0 +1,118 @@
+# agent-cli.R: run a coding-agent task from a file, for scripts and CI.
+#
+# A run file is JSON: the task, the profile and settings of its run
+# configuration, the client and the sandbox. ag_run_file() reads it, checks
+# it, and runs the task with ag_run(). The script inst/scripts/harnessr-agent
+# calls it and turns the result into an exit status. A run file cannot
+# switch a cap off: allow_uncapped is an argument of ag_run(), for a person
+# to pass in R, and the run file has no field for it.
+
+#' The fields a run file may have.
+#' @noRd
+.ag_run_file_fields <- c("repo", "prompt", "test", "ref", "id", "profile", "settings",
+                         "client", "offline", "sandbox", "run_dir")
+
+#' Run a coding-agent task from a run file
+#'
+#' `ag_run_file()` reads a run file, a JSON object that describes one task
+#' and how to run it, and runs it with [ag_run()]. It is what the
+#' `harnessr-agent` script, in `system.file("scripts", package =
+#' "harnessr")`, calls: `Rscript harnessr-agent run.json` exits with status
+#' 0 when the run passed or was submitted, 1 when it ended any other way,
+#' and 2 when the file could not be read or the run could not start.
+#'
+#' The fields:
+#' \describe{
+#'   \item{`repo`}{The repository, relative to the run file's folder.}
+#'   \item{`prompt`}{The task, in words.}
+#'   \item{`test`, `ref`, `id`}{As in [ag_task()]. Optional.}
+#'   \item{`profile`}{The run configuration's profile: `"laptop"`,
+#'     `"automated"` (the default) or `"scale"`.}
+#'   \item{`settings`}{An object of run configuration settings, such as
+#'     `{"budget.max_usd": 2}`, given to [hr_config()]. They are checked as
+#'     a person's own settings would be; a profile's tighten-only floors
+#'     hold.}
+#'   \item{`client`}{An object of arguments for [hr_client()], such as
+#'     `{"model": "claude-sonnet-5-5", "api": "messages"}`.}
+#'   \item{`offline`}{`true` to run with an offline client that answers
+#'     at once, to check the file and the repository without a model.
+#'     Instead of `client`.}
+#'   \item{`sandbox`, `run_dir`}{As in [ag_run()]. A relative `run_dir` is
+#'     taken from the run file's folder.}
+#' }
+#'
+#' A run file cannot switch a cap off: `settings` may not hold `caps` or
+#' `overlay`, a configuration with any cap off is refused, [ag_run()]'s
+#' `allow_uncapped` is for a person to pass in R, and a run file with an
+#' unknown field is refused.
+#'
+#' @param path The run file.
+#' @return The [ag_run()] result.
+#' @seealso [ag_run()], [hr_config()]
+#' @family agent
+#' @export
+#' @examples
+#' \dontrun{
+#' writeLines('{"repo": ".", "prompt": "Fix the failing test.", "test": "testthat",
+#'   "settings": {"budget.max_usd": 2}, "client": {"api": "messages"}}', "run.json")
+#' ag_run_file("run.json")
+#' }
+ag_run_file <- function(path) {
+  if (!ag_is_string(path) || !file.exists(path) || dir.exists(path)) {
+    ag_abort("`path` must be a run file.", "gr_bad_setting")
+  }
+  spec <- tryCatch(jsonlite::read_json(path, simplifyVector = FALSE),
+                   error = function(e) ag_abort(sprintf("The run file is not JSON: %s",
+                                                        conditionMessage(e)), "gr_bad_setting"))
+  if (!is.list(spec) || is.null(names(spec))) {
+    ag_abort("A run file must be a JSON object.", "gr_bad_setting")
+  }
+  unknown <- setdiff(names(spec), .ag_run_file_fields)
+  if (length(unknown)) {
+    ag_abort(sprintf("The run file has field(s) it may not: %s. The fields: %s.",
+                     paste(unknown, collapse = ", "), paste(.ag_run_file_fields, collapse = ", ")),
+             "gr_bad_setting")
+  }
+  for (f in c("repo", "prompt")) {
+    if (!ag_is_string(spec[[f]])) ag_abort(sprintf("The run file needs `%s`.", f), "gr_bad_setting")
+  }
+  home <- dirname(normalizePath(path))
+  here <- function(p) if (grepl("^(/|~|[A-Za-z]:)", p)) path.expand(p) else file.path(home, p)
+  offline <- isTRUE(spec$offline)
+  if (offline && !is.null(spec$client)) {
+    ag_abort("A run file gives `client` or `offline`, not both.", "gr_bad_setting")
+  }
+  if (!offline && !is.list(spec$client)) {
+    ag_abort("The run file needs `client`, an object of hr_client() arguments, or `offline`.",
+             "gr_bad_setting")
+  }
+  settings <- spec$settings %ag||% list()
+  if (!is.list(settings) || (length(settings) && is.null(names(settings)))) {
+    ag_abort("`settings` must be an object of run configuration settings.", "gr_bad_setting")
+  }
+  settings <- lapply(settings, function(v) if (is.list(v) && is.null(names(v))) unlist(v) else v)
+  profile <- spec$profile %ag||% "automated"
+  # `caps` and `overlay` are hr_config() arguments, not settings: through
+  # them a file could switch a cap off, which only a person in R may do.
+  args <- intersect(names(settings), c("caps", "overlay", "profile"))
+  if (length(args)) {
+    ag_abort(sprintf(paste0("`settings` may not hold %s: a run file sets run configuration ",
+                            "settings by name only."),
+                     paste(sprintf("\"%s\"", args), collapse = ", ")), "gr_bad_setting")
+  }
+  config <- do.call(hr_config, c(list(profile = profile), settings))
+  if (length(config$caps_off)) {
+    ag_abort(sprintf(paste0("A run file cannot switch a cap off (%s). A person may, in R, with ",
+                            "hr_config() and ag_run(allow_uncapped = TRUE)."),
+                     paste(config$caps_off, collapse = ", ")), "gr_bad_setting")
+  }
+  task <- ag_task(here(spec$repo), spec$prompt, test = spec$test, ref = spec$ref %ag||% "HEAD",
+                  id = spec$id)
+  client <- if (offline) {
+    hr_mock_client(function(messages, params) "The task needs no change I can make here.")
+  } else {
+    do.call(hr_client, spec$client)
+  }
+  run_dir <- if (!is.null(spec$run_dir)) here(spec$run_dir)
+  ag_run(task, client, config, run_dir = run_dir, sandbox = spec$sandbox)
+}
