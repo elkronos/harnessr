@@ -1,0 +1,763 @@
+# core-run-config.R: one versioned run configuration with profiles and a hash.
+#
+# A run configuration holds every setting of a harness run in one object:
+# its value, where the default comes from (evidence with a basis and a
+# confidence), and who may change it. It is built from a schema of
+# hr_param()s, so validation, bounds and the tighten-only rule are the
+# schema's. Nothing in the package reads a configuration unless a function
+# is handed one, so existing calls behave as before.
+
+#' The version of the configuration schema. A change to a parameter's name,
+#' type, default or meaning changes it.
+#' @noRd
+.hr_config_version <- "0.3"
+
+#' Evidence for a configuration default, with its basis and confidence.
+#' @noRd
+ev_config <- function(status, source, basis, confidence = "low") {
+  list(status = status, source = source, basis = basis, confidence = confidence)
+}
+
+#' Build the configuration schema: each parameter with its section (the part of
+#' the name before the dot), its starting value and the evidence for it.
+#' Starting values follow common practice in coding agents; a value with no
+#' common practice is a guess, labelled as one.
+#' @noRd
+config_schema_build <- function() hr_schema(
+  # Model choices. NULL means the client's own model.
+  hr_param("model.actor", "string", default = NULL,
+           help = "The model that runs the loop; NULL uses the client's model.",
+           evidence = ev_config("untested", "a choice: the client's own model", "inferred")),
+  hr_param("model.summarizer", "string", default = NULL,
+           help = "The model that writes summaries; NULL uses the actor's model.",
+           evidence = ev_config("cited",
+                                "common practice: the actor's model unless one is set",
+                                "inferred")),
+  hr_param("model.effort", "enum",
+           choices = c("provider_default", "low", "medium", "high", "xhigh"),
+           help = paste("Reasoning effort the actor's requests ask for. provider_default sends",
+                        "none, so requests are as they were; a reasoning model only."),
+           evidence = ev_config("cited",
+                                "common practice; the effect of effort depends on the model, so none is sent by default",
+                                "inferred")),
+  hr_param("model.thinking", "enum", choices = c("auto", "on", "off"),
+           help = paste("Whether the actor's requests ask for thinking: auto sends nothing, on",
+                        "asks for adaptive thinking, off turns it off. Read by the Messages",
+                        "API; other APIs take model.effort only."),
+           evidence = ev_config("cited",
+                                "common practice; auto leaves the API's default",
+                                "inferred")),
+  # The loop.
+  hr_param("loop.kind", "enum", choices = "react_min",
+           help = "The control loop: one model-directed tool loop.",
+           evidence = ev_config("cited", "common practice: a minimal tool loop", "inferred")),
+  hr_param("loop.max_tool_retries", "integer", default = 3L, min = 0, max = 10,
+           help = "Malformed tool calls in a row before the run stops.",
+           evidence = ev_config("cited", "common practice", "inferred")),
+  # Tools.
+  hr_param("tools.catalog", "enum", choices = c("bash_plus_atomic", "bash_only"),
+           help = "The tools the model may call.",
+           evidence = ev_config("cited", "common practice", "inferred")),
+  hr_param("tools.extra", "string_vector", default = character(0),
+           help = paste0("Registered read-only tools to offer beyond the catalog, by name: ",
+                         "tools another layer or package adds with hr_register(\"tool\", ...)."),
+           evidence = ev_config("untested", paste0("none offered by default; a tool is offered ",
+                                                   "only after an experiment arm shows it helps"),
+                                "guess")),
+  hr_param("tools.test_filter", "boolean", default = FALSE,
+           help = paste0("Whether run_tests takes a `filter`, so the model can run only the ",
+                         "tests that cover a change, and is told it can."),
+           evidence = ev_config("untested",
+                                "guess: off until an experiment arm shows it helps",
+                                "guess")),
+  hr_param("tools.output_tokens", "integer", default = 2000L, min = 200, max = 1e5,
+           help = "Tokens of a tool's output kept inline, head and tail; the rest goes to a file.",
+           evidence = ev_config("cited", "common practice", "tested")),
+  hr_param("tools.search_max_hits", "integer", default = 100L, min = 1, max = 10000,
+           help = "Matching lines the search tool returns before it says there are more.",
+           evidence = ev_config("untested", "guess, the value fixed in the code before 0.2",
+                                "guess")),
+  hr_param("tools.timeout_s", "number", default = 300, min = 1, max = Inf,
+           help = "Seconds a single tool call may run.",
+           evidence = ev_config("untested", "guess, checked by the cap-hit rate in calibration",
+                                "guess")),
+  # Context.
+  hr_param("context.strategy", "enum",
+           choices = c("clear_tool_outputs", "clear_then_summary", "none"),
+           help = "How old context is cut when the window fills.",
+           evidence = ev_config("cited", "common practice", "inferred")),
+  hr_param("context.trigger_fraction", "number", default = 0.7, min = 0.5, max = 0.95,
+           who = "llm_within_bounds",
+           help = paste("Share of the model's window at which the harness compacts. A model",
+                        "may change it during a run only within params.model_bounds."),
+           evidence = ev_config("untested", "guess", "guess")),
+  hr_param("context.max_tokens", "number", default = 100000, min = 2000, max = Inf,
+           resolve = config_resolve_window,
+           help = paste0("Most tokens the conversation is planned for, whatever the window: ",
+                         "compaction triggers at its trigger share. \"window\" (or Inf) ",
+                         "plans for the model's whole window: the measured effective window ",
+                         "when there is one, else the listed window, less the reply."),
+           evidence = ev_config("untested",
+                                "guess: a cap below the largest windows, checked in calibration",
+                                "guess")),
+  hr_param("context.restate_constraints", "boolean", default = TRUE, tighten_only = "higher",
+           help = paste("Whether hard constraints are restated after compaction. Tighten-only:",
+                        "an automated run cannot switch it off."),
+           evidence = ev_config("cited", "common practice", "inferred")),
+  # Acceptance and repair.
+  hr_param("verifier.kind", "enum", choices = "tests",
+           help = "What accepts a result: the project's tests.",
+           evidence = ev_config("cited",
+                                "common practice: the repository's own tests",
+                                "inferred")),
+  hr_param("verifier.baseline", "boolean", default = FALSE,
+           help = paste("Whether the tests that decide the run (hidden tests when the task has",
+                        "them) run once on the untouched workspace before the model starts.",
+                        "Hidden tests that already pass mark the task invalid. Off by default:",
+                        "ag_task_set_verify() checks mined tasks once, and this costs a test run",
+                        "per run."),
+           evidence = ev_config("cited", "common practice", "inferred")),
+  hr_param("repair.rounds", "integer", default = 3L, min = 0, max = 5,
+           help = "Repair rounds after a failed test run.",
+           evidence = ev_config("cited", "common practice", "inferred")),
+  hr_param("repair.keep_best", "boolean", default = TRUE,
+           help = "Whether the best candidate is kept when repair runs out.",
+           evidence = ev_config("cited", "common practice", "inferred")),
+  # Guards.
+  hr_param("guards.repeat_threshold", "integer", default = 3L, min = 2, max = 20,
+           help = "Identical actions in a row before a warning; twice that stops the run.",
+           evidence = ev_config("untested", "guess", "guess")),
+  hr_param("guards.near_budget_fraction", "number", default = 0.9, min = 0.5, max = 1,
+           help = "Share of a cap at which the model is asked for its best submission.",
+           evidence = ev_config("untested", "practice, untested", "practice")),
+  hr_param("guards.continue_truncated", "boolean", default = TRUE,
+           help = "Whether a reply cut at the output cap is continued.",
+           evidence = ev_config("cited", "common practice", "inferred")),
+  hr_param("guards.max_continuations", "integer", default = 2L, min = 0, max = 5,
+           help = "Times one cut reply is continued before the model is asked for smaller steps.",
+           evidence = ev_config("untested", "practice, untested", "practice")),
+  hr_param("guards.empty_patch", "boolean", default = TRUE,
+           help = "Whether a model that finishes with no change is asked once to make one.",
+           evidence = ev_config("untested", "practice, untested", "practice")),
+  # Budgets. Each cap is on by default; Inf switches it off, which the
+  # configuration reports.
+  hr_param("budget.max_steps", "number", default = 100, min = 1, max = Inf,
+           help = "Loop steps per run; Inf switches the cap off.",
+           evidence = ev_config("untested", "guess, generous for one task", "guess")),
+  hr_param("budget.max_usd", "number", default = 3, min = 0, max = Inf,
+           help = "Dollars per run; Inf switches the cap off.",
+           evidence = ev_config("untested", "guess, generous for one task", "guess")),
+  hr_param("budget.max_wall_clock_s", "number", default = 1800, min = 1, max = Inf,
+           help = "Seconds per run; Inf switches the cap off.",
+           evidence = ev_config("untested", "guess, generous for one task", "guess")),
+  hr_param("budget.max_calls", "number", default = 120, min = 1, max = Inf,
+           help = "Model calls per run; Inf switches the cap off.",
+           evidence = ev_config("untested", "guess: steps plus repair and summary calls", "guess")),
+  hr_param("budget.max_tokens", "number", default = 2e6, min = 1, max = Inf,
+           help = paste("Tokens per run, prompts and replies together; Inf switches the cap",
+                        "off."),
+           evidence = ev_config("untested", "guess, generous for one task", "guess")),
+  # Safety. Tighten-only: an automated run may only make these safer.
+  hr_param("safety.sandbox", "enum", choices = c("auto", "container", "copy"),
+           help = paste("Where commands run; auto picks the container for a real model and",
+                        "the copy for an offline (mock or replay) client."),
+           evidence = ev_config("cited", "common practice: the run is isolated", "inferred")),
+  hr_param("safety.command_allowlist", "boolean", default = FALSE, tighten_only = "higher",
+           help = paste("Whether shell commands must be on a list of known commands; others,",
+                        "and interpreters given inline code (Rscript -e, python -c, sh -c),",
+                        "ask a person, so an automated run denies them. Off: known risks are",
+                        "denied and the rest allowed."),
+           evidence = ev_config("cited",
+                                "common practice; off until its cost to useful runs is measured",
+                                "inferred")),
+  hr_param("safety.network", "boolean", default = FALSE, tighten_only = "lower",
+           help = "Whether commands may reach the network.",
+           evidence = ev_config("cited", "common practice: no network in the sandbox", "inferred")),
+  hr_param("safety.unattended", "boolean", default = FALSE, tighten_only = "higher",
+           help = paste("Whether no person is there to ask: every action the policy would",
+                        "ask about is denied. Automated profiles are always unattended.",
+                        "Nothing approves an action automatically."),
+           evidence = ev_config("cited",
+                                "common practice: a person approves what the policy asks about",
+                                "inferred")),
+  hr_param("safety.mask_secrets", "boolean", default = TRUE, tighten_only = "higher",
+           help = "Whether traces and reports mask secrets.",
+           evidence = ev_config("cited", "common practice", "inferred")),
+  hr_param("safety.data_framing", "boolean", default = FALSE,
+           help = "Whether the system prompt says that content is data, not instructions.",
+           evidence = ev_config("untested",
+                                "untested; off until the injection suite shows a benefit",
+                                "guess")),
+  hr_param("safety.secret_guard", "boolean", default = TRUE, tighten_only = "higher",
+           help = "Whether a request carrying a credential's value is refused before sending.",
+           evidence = ev_config("cited",
+                                "a deterministic check that makes no extra calls; on in every profile since 0.2",
+                                "inferred")),
+  hr_param("safety.max_denials", "integer", default = 5L, min = 1, max = 50,
+           tighten_only = "lower",
+           help = "Denied actions before the run stops.",
+           evidence = ev_config("untested", "guess", "guess")),
+  hr_param("safety.apply_patch", "boolean", default = FALSE, tighten_only = "lower",
+           help = "Whether the patch is applied to your own tree; never in automated runs.",
+           evidence = ev_config("cited",
+                                "common practice: a person reviews the patch",
+                                "practice")),
+  # Objectives: which registered profile a run uses. quality is the
+  # reference and uses none.
+  hr_param("objective.goal", "enum", choices = c("quality", "balanced", "cost", "speed"),
+           help = paste("What a run optimises: quality is the reference configuration;",
+                        "balanced, cost and speed use a registered profile measured for the",
+                        "model and task family (hr_register_profile()). Caps are never traded."),
+           evidence = ev_config("cited",
+                                "a choice; no profile is registered until one is measured",
+                                "inferred")),
+  hr_param("objective.max_quality_loss", "number", default = 0.02, min = 0, max = 1,
+           help = paste("The most quality loss, as a share of the reference's pass rate, a",
+                        "profile may have shown to be used for a balanced, cost or speed run."),
+           evidence = ev_config("untested", "guess, inside the measured rerun noise", "guess")),
+  hr_param("controller.mode", "enum", choices = c("off", "rules"),
+           help = paste("off: the objective chooses the profile. rules: controller.rules maps",
+                        "the task's family (and size) to a registered profile, chosen once at",
+                        "the start of the run and logged as a decision."),
+           evidence = ev_config("cited",
+                                "untested: no rules controller has been measured, so off",
+                                "inferred")),
+  hr_param("controller.rules", "named_map", default = list(),
+           help = paste("The rules table: names are \"family:size\", \"family\" or \"*\",",
+                        "tried in that order; each value is a registered profile's name."),
+           evidence = ev_config("untested", "a choice, not a tuned value", "guess")),
+  # Oversight.
+  hr_param("oversight.on_underspecified", "enum",
+           choices = c("none", "proceed_with_assumptions", "stop_with_questions"),
+           help = paste("What the model is told to do with a task that leaves things open:",
+                        "none adds nothing, so requests are as they were;",
+                        "proceed_with_assumptions asks it to list its assumptions when it",
+                        "finishes; stop_with_questions asks it to stop with its questions",
+                        "instead of guessing. The report shows either list."),
+           evidence = ev_config("cited",
+                                "untested; none until the extra line is measured",
+                                "inferred")),
+  # Instructions and memory.
+  hr_param("instructions.files", "string_vector", default = c("AGENTS.md", "CLAUDE.md"),
+           help = paste("Instruction files read from the repository, in order: names, paths",
+                        "inside it such as .github/copilot-instructions.md, or patterns such",
+                        "as .cursor/rules/*."),
+           evidence = ev_config("cited", "common practice", "inferred")),
+  hr_param("knowledge.sources", "string_vector", default = character(0),
+           help = paste("Files or folders of reference material a person curated, offered",
+                        "read-only through the search_knowledge and read_knowledge tools.",
+                        "Empty: no such tools."),
+           evidence = ev_config("cited",
+                                "a curated set offered read-only; search is plain text, as CONTRIBUTING rules out a vector database",
+                                "inferred")),
+  hr_param("knowledge.max_tokens", "integer", default = 4000L, min = 200, max = 1e5,
+           help = "Tokens one read_knowledge call returns at most.",
+           evidence = ev_config("untested", "guess, as tools.output_tokens", "guess")),
+  hr_param("scratch.file", "string", default = NULL,
+           help = paste("A notes file the model may keep across the run, under .harnessr/",
+                        "in the workspace, named in its instructions and kept out of the",
+                        "patch. NULL: none."),
+           evidence = ev_config("cited", "untested on a single-task run, so off", "inferred")),
+  hr_param("instructions.precedence", "enum", choices = c("none", "task_first", "project_first"),
+           help = paste("What the model is told wins when the task and the repository's",
+                        "instruction files disagree, reference material last. none adds no",
+                        "line, so requests are as they were."),
+           evidence = ev_config("cited", "untested; none keeps requests as they were", "inferred")),
+  # Self-improvement. Off: nothing reviews, proposes or drafts. No value
+  # applies a change.
+  hr_param("improve.mode", "enum", choices = c("off", "report", "propose"),
+           help = paste("What the drift monitor (hr_monitor()) does with a run log: off, report",
+                        "what drifted, or also propose an experiment to test it. No value",
+                        "applies a change."),
+           evidence = ev_config("untested", paste(
+             "a choice: runs over time are not randomised, so a drift can start an",
+             "experiment but not justify a change"), "guess")),
+  hr_param("improve.propose_tools", "boolean", default = FALSE, who = "locked",
+           help = paste("Whether hr_draft_patch() may draft a new or changed tool, with its",
+                        "tests, for a person to review. A model never registers one itself."),
+           evidence = ev_config("untested", paste(
+             "a choice: a tool a model wrote is reviewed as a patch before anyone",
+             "registers it"), "guess")),
+  hr_param("instructions.max_tokens", "integer", default = 4000L, min = 0, max = 1e5,
+           help = "Tokens of instruction files kept; a longer file is refused.",
+           evidence = ev_config("untested", "guess", "guess")),
+  # Who may set what. Off by default: models set no parameters. A person may
+  # allow it for testing, for settings marked llm_within_bounds, inside
+  # bounds they give. Locked: a model's overlay cannot turn it on. Not
+  # tighten-only, so an experiment under the automated profile can test it,
+  # but only when a person sets it in hr_config().
+  hr_param("params.model_may_set", "boolean", default = FALSE, who = "locked",
+           help = paste("Whether the model may change settings marked llm_within_bounds during",
+                        "a run, through the set_parameter tool, inside params.model_bounds."),
+           evidence = ev_config("cited",
+                                "a choice: off by default; a person may allow it for testing",
+                                "inferred")),
+  hr_param("params.model_bounds", "named_map", default = list(), who = "locked",
+           help = paste("The bounds a model may set each setting within: a number pair",
+                        "c(low, high) for a number, the allowed choices for a choice. Never",
+                        "wider than the setting's own range. Empty: nothing may be set."),
+           evidence = ev_config("untested", "a choice, not a tuned value", "guess"))
+)
+
+#' context.max_tokens: "window" (Inf) for the model's whole window, else a
+#' number, read by the number rule as any other.
+#' @noRd
+config_resolve_window <- function(value, param, params) {
+  if (identical(value, "window")) return(Inf)
+  if (is.character(value)) {
+    gr_abort(sprintf("`%s` must be \"window\" or a number.", param$name),
+             class = "gr_bad_setting")
+  }
+  param_resolve(value, param, params)
+}
+
+#' Prefixes of the settings a model may never be allowed to set: safety,
+#' budgets, acceptance, tests, repair and who-may-set-what itself.
+#' @noRd
+.hr_config_never_model <- c("safety.", "budget.", "verifier.", "repair.", "params.",
+                            "experiment.", "guards.")
+
+#' The configuration schema, built on first use: the package's files load in
+#' name order, and this one loads before the helpers hr_param() needs.
+#' @noRd
+config_schema <- local({
+  schema <- NULL
+  function() {
+    if (is.null(schema)) schema <<- config_schema_build()
+    schema
+  }
+})
+
+#' Settings each profile changes from the schema defaults.
+#' @noRd
+.hr_config_profiles <- list(
+  laptop = list(),
+  automated = list(),
+  scale = list(safety.sandbox = "container")
+)
+
+#' The profiles under which a run is automated: no person is asked, and
+#' tighten-only settings may not be loosened.
+#' @noRd
+.hr_config_automated <- c("automated", "scale")
+
+#' The budget parameters, which a value of Inf switches off.
+#' @noRd
+.hr_config_caps <- c("budget.max_steps", "budget.max_usd", "budget.max_wall_clock_s",
+                     "budget.max_calls", "budget.max_tokens")
+
+#' The short names `caps =` takes, and the setting each sets. Minutes are
+#' turned into seconds.
+#' @noRd
+.hr_config_cap_names <- c(usd = "budget.max_usd", steps = "budget.max_steps",
+                          minutes = "budget.max_wall_clock_s", calls = "budget.max_calls",
+                          tokens = "budget.max_tokens")
+
+#' The settings a `caps =` argument stands for, as a named list.
+#' @noRd
+config_caps <- function(caps) {
+  if (is.null(caps)) return(list())
+  if (identical(caps, "off")) {
+    return(stats::setNames(rep(list(Inf), length(.hr_config_caps)), .hr_config_caps))
+  }
+  if (!is.list(caps) || !length(caps) || is.null(names(caps)) ||
+      !all(names(caps) %in% names(.hr_config_cap_names)) || anyDuplicated(names(caps))) {
+    gr_abort(sprintf(paste0("`caps` must be \"off\" or a named list of %s, as ",
+                            "`caps = list(usd = 1, minutes = 10)`."),
+                     paste(names(.hr_config_cap_names), collapse = ", ")),
+             class = "gr_bad_setting")
+  }
+  out <- list()
+  for (nm in names(caps)) {
+    v <- caps[[nm]]
+    if (identical(v, "off")) v <- Inf
+    if (!is.numeric(v) || length(v) != 1L || is.na(v)) {
+      gr_abort(sprintf("`caps$%s` must be one number, Inf or \"off\".", nm),
+               class = "gr_bad_setting")
+    }
+    out[[.hr_config_cap_names[[nm]]]] <- if (identical(nm, "minutes")) v * 60 else v
+  }
+  out
+}
+
+#' A run configuration
+#'
+#' `hr_config()` builds one validated object that holds every setting of a
+#' harness run: its value, the evidence for its default and who may change
+#' it. Start from a profile, lay a model's overlay on top, then your own
+#' values; each layer wins over the one before.
+#'
+#' Almost every default is a starting value inferred from the literature,
+#' not one tested on your models; [print()] shows each setting's basis and
+#' groups the guesses. Caps are on by default. Set a cap to `Inf` to switch
+#' it off: the configuration lists it in `$caps_off`, and its print says so.
+#' `caps =` sets several at once by short name, and `caps = "off"` switches
+#' them all off.
+#'
+#' In an automated profile (`"automated"` or `"scale"`), a setting declared
+#' tighten-only, such as `safety.network` or `safety.mask_secrets`, may only
+#' be made safer than its default, or than the profile sets it; a looser
+#' value is an error of class `hr_loosened`. Every profile turns
+#' `safety.secret_guard` on (see [hr_config_options()]). A run configuration
+#' wins over [hr_options()] for the run it is handed to.
+#'
+#' @param profile `"laptop"`, `"automated"` or `"scale"`.
+#' @param ... Settings by name, such as `budget.max_usd = 1`.
+#' @param overlay A named list of settings for a model, applied before `...`.
+#' @param caps Several budget caps at once: a named list of `usd`, `steps`,
+#'   `minutes`, `calls` and `tokens` (each a number, or `Inf` or `"off"` to
+#'   switch that cap off), or `"off"` to switch them all off. Applied after
+#'   the overlay; a cap also set by name in `...` is an error. `NULL`, the
+#'   default, leaves the caps as the profile sets them.
+#' @return An object of class `hr_config`: a list with `version`, `profile`,
+#'   `automated`, `values` (one resolved value per setting), `set` (the names
+#'   set by the profile, the overlay or you) and `caps_off` (the caps set to
+#'   `Inf`).
+#' @seealso [hr_config_hash()], [hr_config_diff()], [hr_config_profile()]
+#' @family harness
+#' @export
+#' @examples
+#' cfg <- hr_config("laptop", budget.max_usd = 1)
+#' cfg$values$budget.max_usd
+#' hr_config_hash(cfg)
+#'
+#' # A cap switched off is listed.
+#' hr_config("laptop", budget.max_steps = Inf)$caps_off
+#'
+#' # Several caps at once, and all of them off.
+#' hr_config("laptop", caps = list(usd = 1, minutes = 10))$values$budget.max_wall_clock_s
+#' hr_config("laptop", caps = "off")$caps_off
+hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay = NULL,
+                      caps = NULL) {
+  profile <- tryCatch(match.arg(profile), error = function(e) {
+    gr_abort(sprintf("`profile` must be one of %s.",
+                     paste0("\"", names(.hr_config_profiles), "\"", collapse = ", ")),
+             class = "gr_bad_setting")
+  })
+  user <- list(...)
+  if (length(user) && (is.null(names(user)) || any(!nzchar(names(user))))) {
+    gr_abort("Settings passed to hr_config() must be named, as `budget.max_usd = 1`.",
+             class = "gr_bad_setting")
+  }
+  if (!is.null(overlay) && (!is.list(overlay) || (length(overlay) && is.null(names(overlay))))) {
+    gr_abort("`overlay` must be a named list of settings.", class = "gr_bad_setting")
+  }
+  cap_values <- config_caps(caps)
+  both <- intersect(names(cap_values), names(user))
+  if (length(both)) {
+    gr_abort(sprintf("%s is set both in `caps` and by name; set it once.",
+                     paste(both, collapse = ", ")), class = "gr_bad_setting")
+  }
+  values <- .hr_config_profiles[[profile]]
+  for (layer in list(overlay %||% list(), cap_values, user)) {
+    for (nm in names(layer)) values[nm] <- list(layer[[nm]])
+  }
+  values <- config_renamed(values)
+  config_check_who(overlay %||% list())
+  automated <- profile %in% .hr_config_automated
+  resolved <- hr_validate(config_schema(), values, loosen = !automated)
+  # In an automated run a tighten-only value the profile sets is a floor as
+  # the default is: your own settings and the overlay may not loosen it.
+  if (automated) {
+    prof <- .hr_config_profiles[[profile]]
+    for (p in config_schema()) {
+      if (is.null(p$tighten_only) || !p$name %in% names(prof)) next
+      floor_p <- p
+      floor_p$default <- prof[[p$name]]
+      if (param_looser(resolved[[p$name]], floor_p)) {
+        gr_abort(sprintf("`%s` may only be made %s than the %s profile sets it (%s) here.",
+                         p$name, if (identical(p$tighten_only, "lower")) "lower" else "higher",
+                         profile, format(prof[[p$name]])),
+                 class = c("hr_loosened", "gr_bad_setting"))
+      }
+    }
+  }
+  resolved[["params.model_bounds"]] <- config_check_bounds(resolved[["params.model_bounds"]])
+  caps_off <- .hr_config_caps[vapply(.hr_config_caps, function(n) {
+    is.infinite(resolved[[n]])
+  }, logical(1))]
+  structure(list(version = .hr_config_version, profile = profile, automated = automated,
+                 values = resolved, set = names(values), caps_off = caps_off,
+                 given = union(names(user), names(cap_values))),
+            class = "hr_config")
+}
+
+#' Refuse a model overlay that sets a locked setting, and a schema that lets
+#' a model set what it may never set.
+#' @noRd
+config_check_who <- function(overlay) {
+  p <- config_schema()
+  bad <- names(p)[vapply(p, function(x) {
+    x$who %in% c("llm_within_bounds", "both") &&
+      any(startsWith(x$name, .hr_config_never_model))
+  }, logical(1))]
+  if (length(bad)) {
+    gr_abort(sprintf("%s may never be set by a model.", paste(bad, collapse = ", ")),
+             class = "gr_bad_setting")
+  }
+  locked <- intersect(names(overlay), names(p)[vapply(p, function(x) {
+    identical(x$who, "locked")
+  }, logical(1))])
+  if (length(locked)) {
+    gr_abort(sprintf(paste("%s is locked: a model's overlay may not set it; set it in",
+                           "hr_config() yourself."), paste(locked, collapse = ", ")),
+             class = c("hr_locked_setting", "gr_bad_setting"))
+  }
+  invisible(NULL)
+}
+
+#' Check `params.model_bounds`: each name a setting marked llm_within_bounds
+#' or both, each bound inside the setting's own range or choices. Returns
+#' the bounds as a named list.
+#' @noRd
+config_check_bounds <- function(bounds) {
+  bounds <- as.list(bounds %||% list())
+  if (!length(bounds)) return(list())
+  p <- config_schema()
+  for (k in names(bounds)) {
+    x <- p[[k]]
+    if (is.null(x) || !x$who %in% c("llm_within_bounds", "both")) {
+      may <- names(p)[vapply(p, function(q) q$who %in% c("llm_within_bounds", "both"),
+                             logical(1))]
+      gr_abort(sprintf("params.model_bounds names %s, which a model may not set. It may: %s.",
+                       k, paste(may, collapse = ", ")), class = "gr_bad_setting")
+    }
+    b <- bounds[[k]]
+    if (x$type %in% c("number", "integer")) {
+      ok <- is.numeric(b) && length(b) == 2L && !anyNA(b) && b[1] <= b[2] &&
+        b[1] >= (x$min %||% -Inf) && b[2] <= (x$max %||% Inf)
+      if (!ok) {
+        gr_abort(sprintf(paste("params.model_bounds$%s must be c(low, high) inside the",
+                               "setting's range, %s to %s."), k, format(x$min %||% -Inf),
+                         format(x$max %||% Inf)), class = "gr_bad_setting")
+      }
+      bounds[[k]] <- as.numeric(b)
+    } else if (identical(x$type, "enum")) {
+      if (!is.character(b) || !length(b) || !all(b %in% x$choices)) {
+        gr_abort(sprintf("params.model_bounds$%s must be some of the choices: %s.", k,
+                         paste(x$choices, collapse = ", ")), class = "gr_bad_setting")
+      }
+      bounds[[k]] <- unique(b)
+    } else {
+      gr_abort(sprintf("params.model_bounds cannot bound %s, a %s setting.", k, x$type),
+               class = "gr_bad_setting")
+    }
+  }
+  bounds[order(names(bounds))]
+}
+
+#' Settings renamed in a release, mapped to their new names with a warning.
+#' `safety.auto_approve` (0.1) never approved anything: TRUE removed the
+#' person, so every ask was denied. It is `safety.unattended` now.
+#' @noRd
+config_renamed <- function(values) {
+  renamed <- c(safety.auto_approve = "safety.unattended")
+  for (old in intersect(names(renamed), names(values))) {
+    new <- renamed[[old]]
+    warning(structure(class = c("hr_setting_renamed", "warning", "condition"), list(
+      message = sprintf("`%s` is renamed `%s`; the old name will stop working in a later release.",
+                        old, new), call = NULL)))
+    if (!new %in% names(values)) values[new] <- values[old]
+    values[[old]] <- NULL
+  }
+  values
+}
+
+#' The settings of a profile
+#'
+#' @param profile `"laptop"`, `"automated"` or `"scale"`.
+#' @return A named list of the settings the profile changes from the schema
+#'   defaults; an empty list for `"laptop"`, which uses them as they are.
+#' @seealso [hr_config()]
+#' @family harness
+#' @export
+#' @examples
+#' hr_config_profile("scale")
+hr_config_profile <- function(profile = c("laptop", "automated", "scale")) {
+  profile <- tryCatch(match.arg(profile), error = function(e) {
+    gr_abort(sprintf("`profile` must be one of %s.",
+                     paste0("\"", names(.hr_config_profiles), "\"", collapse = ", ")),
+             class = "gr_bad_setting")
+  })
+  .hr_config_profiles[[profile]]
+}
+
+#' The hash of a run configuration
+#'
+#' A canonical SHA-256 of the schema version and every resolved value, so
+#' two configurations with the same settings have the same hash whatever
+#' order the settings were given in. A run records it, so a result can be
+#' traced to the exact settings that made it. An automated configuration
+#' (see [hr_config()]) and a registered profile laid on with
+#' [hr_config_profile_apply()] are part of the hash too, since they change
+#' what a run does.
+#'
+#' @param config An `hr_config`.
+#' @return A string of 64 hexadecimal characters.
+#' @seealso [hr_config()]
+#' @family harness
+#' @export
+#' @examples
+#' identical(hr_config_hash(hr_config(budget.max_usd = 1, repair.rounds = 2L)),
+#'           hr_config_hash(hr_config(repair.rounds = 2L, budget.max_usd = 1)))
+hr_config_hash <- function(config) {
+  config_check(config)
+  vals <- config$values
+  # Settings added after configurations were first hashed count only when
+  # they are not at their default, so a configuration made before they
+  # existed, and one that leaves them alone, keeps its hash.
+  defaults <- config_late_defaults()
+  for (nm in intersect(names(defaults), names(vals))) {
+    if (identical(vals[[nm]], defaults[[nm]])) vals[[nm]] <- NULL
+  }
+  vals <- vals[sort(names(vals), method = "radix")]
+  # Inf has no JSON form; it is hashed as a marker string.
+  vals <- lapply(vals, function(v) if (is.numeric(v) && length(v) == 1L && is.infinite(v)) "Inf" else v)
+  # An automated run behaves differently with the same values (its policy
+  # denies what a person would be asked), and a registered profile chosen
+  # for the run is part of what ran: both are hashed. A configuration with
+  # neither hashes as before.
+  canonical_sha256(c(list(version = config$version, values = vals),
+                     if (isTRUE(config$automated)) list(automated = TRUE),
+                     if (!is.null(config$applied_profile)) {
+                       list(applied_profile = config$applied_profile)
+                     }))
+}
+
+#' The settings added after configurations were first hashed, with their
+#' defaults: hr_config_hash() leaves each out while it is at its default.
+#' @noRd
+config_late_defaults <- function() {
+  list(improve.mode = "off", improve.propose_tools = FALSE)
+}
+
+#' The governor a run configuration sets
+#'
+#' The five budget caps of a run configuration as an [hr_governor()]:
+#' `budget.max_calls`, `budget.max_usd`, `budget.max_steps`,
+#' `budget.max_wall_clock_s` and `budget.max_tokens` (as `max_tokens_total`).
+#' A cap set to `Inf` is no limit. The other limits (the per-reply token
+#' ceiling, the allowed models, the reserves) come from [hr_options()] as
+#' they would for any governor.
+#'
+#' @param config An `hr_config`.
+#' @return An `hr_governor`.
+#' @seealso [hr_config()], [hr_governor_tick()]
+#' @family harness
+#' @export
+#' @examples
+#' hr_config_governor(hr_config(budget.max_usd = 1))
+hr_config_governor <- function(config) {
+  config_check(config)
+  v <- config$values
+  lim <- function(x) if (is.finite(x)) x else NULL
+  hr_governor(max_calls = lim(v$budget.max_calls), max_cost_usd = lim(v$budget.max_usd),
+              max_steps = lim(v$budget.max_steps),
+              max_wall_clock_s = lim(v$budget.max_wall_clock_s),
+              max_tokens_total = lim(v$budget.max_tokens %||% Inf))
+}
+
+#' The options a run configuration sets
+#'
+#' The settings of a run configuration that [hr_options()] carries, as a list
+#' to pass to it: `mask_secrets` from `safety.mask_secrets` and
+#' `secret_guard` from `safety.secret_guard`. Both are tighten-only, so an
+#' automated profile can only turn them on; `secret_guard` is on by default
+#' in every profile.
+#'
+#' @param config An `hr_config`.
+#' @return A named list: `mask_secrets` and `secret_guard`, each `TRUE` or
+#'   `FALSE`.
+#' @seealso [hr_config()], [hr_config_governor()], [hr_options()]
+#' @family harness
+#' @export
+#' @examples
+#' hr_config_options(hr_config("automated"))
+#' \dontrun{
+#' old <- hr_options(hr_config_options(hr_config("automated")))
+#' # ... the run ...
+#' hr_options(old)
+#' }
+hr_config_options <- function(config) {
+  config_check(config)
+  v <- config$values
+  list(mask_secrets = isTRUE(v$safety.mask_secrets),
+       secret_guard = isTRUE(v$safety.secret_guard))
+}
+
+#' The settings two run configurations differ on
+#'
+#' @param a,b Two `hr_config` objects.
+#' @return A data frame with columns `setting`, `a` and `b`, one row per
+#'   setting whose value differs, values shown as text. No rows when they
+#'   agree.
+#' @seealso [hr_config()]
+#' @family harness
+#' @export
+#' @examples
+#' hr_config_diff(hr_config(), hr_config(budget.max_usd = 1))
+hr_config_diff <- function(a, b) {
+  config_check(a, "a")
+  config_check(b, "b")
+  nms <- names(config_schema())
+  differ <- nms[!vapply(nms, function(n) identical(a$values[[n]], b$values[[n]]), logical(1))]
+  data.frame(setting = differ,
+             a = vapply(differ, function(n) config_show(a$values[[n]]), character(1)),
+             b = vapply(differ, function(n) config_show(b$values[[n]]), character(1)),
+             stringsAsFactors = FALSE, row.names = NULL)
+}
+
+#' @noRd
+config_check <- function(x, arg = "config") {
+  if (!inherits(x, "hr_config")) {
+    gr_abort(sprintf("`%s` must come from hr_config().", arg), class = "gr_bad_setting")
+  }
+  invisible(x)
+}
+
+#' A setting's value as short text.
+#' @noRd
+config_show <- function(v) {
+  if (is.null(v)) return("NULL")
+  if (is.character(v)) return(paste(v, collapse = ", "))
+  paste(format(v, trim = TRUE), collapse = ", ")
+}
+
+#' The rows of a configuration as a data frame: setting, value, basis,
+#' confidence, who may change it, and whether it was set.
+#' @noRd
+config_table <- function(config) {
+  p <- config_schema()
+  data.frame(
+    setting = names(p),
+    value = vapply(names(p), function(n) config_show(config$values[[n]]), character(1)),
+    basis = vapply(p, function(x) evidence_basis(x$evidence), character(1)),
+    confidence = vapply(p, function(x) x$evidence$confidence %||% NA_character_, character(1)),
+    who = vapply(p, function(x) x$who, character(1)),
+    set = names(p) %in% config$set,
+    stringsAsFactors = FALSE, row.names = NULL)
+}
+
+#' @export
+format.hr_config <- function(x, ...) {
+  tab <- config_table(x)
+  line <- function(r) {
+    sprintf("  %-30s %-22s %s%s", tab$setting[r], tab$value[r], tab$basis[r],
+            if (tab$set[r]) " (set)" else "")
+  }
+  guess <- tab$basis == "guess"
+  c(sprintf("<hr_config %s> profile %s%s, hash %s", x$version, x$profile,
+            if (x$automated) " (automated)" else "", substr(hr_config_hash(x), 1, 12)),
+    if (length(x$caps_off)) sprintf("Caps switched off: %s", paste(x$caps_off, collapse = ", ")),
+    "Settings with evidence:",
+    vapply(which(!guess), line, character(1)),
+    "Settings that are guesses, to calibrate:",
+    vapply(which(guess), line, character(1)))
+}
+
+#' @export
+print.hr_config <- function(x, ...) {
+  cat(format(x, ...), sep = "\n")
+  invisible(x)
+}
+

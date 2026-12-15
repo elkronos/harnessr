@@ -240,7 +240,7 @@ register_builtin_readers <- function() {
     signature = "all|1|none", cost_calls = "1",
     description = "Whole document in one prompt. The baseline; errors or truncates if it does not fit.")
   gr_register_reader("map_reduce", read_map_reduce,
-    calls = c("map.answer", "reduce"), cost = cost_map_reduce,
+    calls = c("map.answer", "map.findings", "reduce"), cost = cost_map_reduce,
     signature = "all|N+logN|tree", cost_calls = "N + merges",
     description = "Answer each chunk independently, then tree-reduce. Parallel, order-independent.")
   gr_register_reader("refine", read_refine,
@@ -264,6 +264,11 @@ register_builtin_readers <- function() {
     signature = "all|N+tree+1|tree",
     cost_calls = "N + fan-in levels + 1",
     description = "Recursively summarise until the summaries fit, then answer. Truly recursive.")
+  gr_register_reader("agentic", read_agentic,
+    calls = "agentic.step", cost = cost_agentic,
+    signature = "tools|steps|forward", cost_calls = "up to max_tool_steps",
+    description = paste0("The model reads the document with tools: it searches the chunks, ",
+                         "reads the ones it chooses, and answers. Untested; off unless chosen."))
   gr_register_reader("iterative", read_iterative,
     calls = c("iterative.step", "iterative.final"), cost = cost_iterative,
     signature = "topk|rounds*2|forward",

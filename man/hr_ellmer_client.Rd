@@ -98,6 +98,16 @@ A chat whose settings cannot be read gets an identity that lasts only for the
 session.
 }
 
+\section{Tools}{
+
+An ellmer chat runs the tools registered on it by itself, inside its own
+loop, where no limit, policy or sandbox of this package can see them. So a
+request with \code{tools}, or with tool messages, is refused before anything is
+sent, with an error of class \code{hr_tools_unsupported}; use \code{\link[=hr_client]{hr_client()}} for
+tool calls, which returns them unrun. Tools you register on the chat
+yourself are carried onto each call's copy as before, and ellmer runs them.
+}
+
 \examples{
 \dontrun{
 library(ellmer)

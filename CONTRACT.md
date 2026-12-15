@@ -1,13 +1,14 @@
 # The module contract
 
 A module is a function or object the package runs through a registry: an
-extractor, cleaner, segmenter, reader, embedder, protocol or step, or a
+extractor, cleaner, segmenter, reader, embedder, protocol, step, verifier,
+context strategy, tool, sandbox or loop, or a
 module of your own. The module
 contract is what the core requires of a module and what a conformance check
 reports about it. Its version is what `hr_contract_version()` returns
 (internal, in `R/core-registry-contract.R`):
 
-**Current version: 0.2**
+**Current version: 0.3**
 
 ## What the version covers
 
@@ -16,9 +17,12 @@ reports about it. Its version is what `hr_contract_version()` returns
    given (the document layer gives `registry`, the name of the registry its
    modules are kept in). The document layer registers six kinds at load:
    `extractor`, `cleaner`, `segmenter`, `reader`, `embedder` and
-   `protocol`. The core then registers its own kind, `step`, whose
-   registry it keeps itself. Models are not a kind: the model registry
-   stays outside the module registry.
+   `protocol`. The core then registers its own kinds, `step`,
+   `verifier` and `context_strategy`, whose registries it keeps itself.
+   Last, the coding-agent layer registers `tool`, `sandbox` and `loop`,
+   whose registries it keeps in its own state. Any layer or package may
+   register a tool into that registry through `hr_register("tool", ...)`. Models are not a kind: the
+   model registry stays outside the module registry.
 2. **The entry fields.** An entry registered with `hr_register()` has
    `version` and `contract`: the version you give (for a step, the step's
    own version when you give none) and the contract version the package
@@ -52,7 +56,18 @@ reports about it. Its version is what `hr_contract_version()` returns
    `finite`, `unit_rows`, `source`, `deterministic`; protocol
    `protocol_class`, `name_matches`, `question`, `criteria`, `fields`,
    `outline`, `round_trip`; step `returns_value`, `declared_output`,
-   `held_attached`; and, for a reader under a call cap,
+   `held_attached`; verifier `returns_verdict`, `passes_control`,
+   `fails_control` (the verifier is run on a candidate it must pass and one
+   it must fail); context strategy `returns_messages`, `events_shape`,
+   `results_have_calls`, `keeps_system`, `restates_constraints` (the
+   strategy is run on a coding history well over its trigger); tool
+   `returns_observation`, `text_is_one_string`, `ok_is_logical`,
+   `example_succeeds` (the tool is run on its example arguments in a
+   sandbox made for the check); sandbox `is_sandbox`, `fresh_from_base`,
+   `refuses_escape`, `write_shows_in_diff`, `exec_runs`; loop
+   `returns_result`, `stops_at_cap`, `records_events` (the loop is run on a
+   toy task with a scripted client); and, for a
+   reader under a call cap,
    `within_max_calls`, `stops_cleanly`, `partial_when_capped`.
 
 The version is recorded where a result depends on it: in the `contract`
@@ -81,6 +96,41 @@ its key stays byte-identical, when the module contract moves.
   fields are frozen, and 1.0 follows.
 
 ## Changelog
+
+### 0.3 (2026-12-07)
+
+- Kinds: `verifier` (registry `verifiers`) and `context_strategy`
+  (registry `context_strategies`), both kept by the core, join the seven
+  kinds of 0.2. A verifier is a function of `(candidate, ctx)` that
+  returns an `hr_verdict()`: `status` `"passed"`, `"failed"` or `"error"`,
+  `detail` and `evidence`. Two are built in, `tests` and `quote`.
+  A context strategy is a function of `(messages, ctx)` that returns a list
+  with `messages` and `events`; three are built in, `none`,
+  `clear_tool_outputs` and `clear_then_summary`, and a fourth, `summary`,
+  serves conversations only. A strategy may carry a `conversation` packer,
+  which `hr_conversation()` runs for its condense modes.
+- Kinds: `tool` (registry `tools`), `sandbox` (registry `sandboxes`) and
+  `loop` (registry `loops`), kept by the coding-agent layer, which
+  registers them with `hr_register_kind()`, now exported. A tool is a
+  function of `(args, ctx)` that returns an observation (`text`, `ok`,
+  `kind`, `data`) and carries its `hr_tool()` definition and whether it
+  `mutates` the workspace. A tool from outside the agent layer may return
+  its text as a character vector, or a list with `text` and `ok = FALSE`
+  when it failed; its `ctx` has only `root` (the workspace), `path()` (a
+  path relative to it, refusing one outside) and `timeout`. Such a tool is
+  offered only when read-only and named in `tools.extra`. A sandbox is a function of `(repo, ...)` that
+  returns an `ag_sandbox` and says whether it `isolates`. A loop is a
+  function of `(state, ctx)` that runs a prepared task to a result.
+- Entry fields: a verifier entry adds `has_controls`; a context strategy
+  entry adds `messages` and `conversations`, whether it works on message
+  lists and on conversations. Each is shown by `hr_modules(kind)`. Controls
+  and packers are kept but not listed.
+- Rules: the verifier, context strategy, tool, sandbox and loop rules
+  listed above.
+- Listings: the six `gr_*()` listings are unchanged. `hr_modules()` gains
+  the verifier, context strategy, tool, sandbox and loop rows.
+- The conformance report, the entry fields of other kinds and the other
+  rules are unchanged; a report's `contract` attribute now says 0.3.
 
 ### 0.2 (2026-11-24)
 

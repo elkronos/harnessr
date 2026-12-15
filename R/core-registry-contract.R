@@ -13,7 +13,7 @@
 #' fields of a registry entry (CONTRACT.md). Signal calibrations record their
 #' own contract version, .hr_signal_contract, which stays at "0.1".
 #' @noRd
-hr_contract_version <- function() "0.2"
+hr_contract_version <- function() "0.3"
 
 #' Check a module against a set of rules
 #'

@@ -147,7 +147,7 @@ test_that("an effort map may only name declared call stems", {
 
 test_that("the registries list each module's call stems", {
   r <- gr_readers()
-  expect_identical(r$calls[r$name == "map_reduce"], "map.answer, reduce")
+  expect_identical(r$calls[r$name == "map_reduce"], "map.answer, map.findings, reduce")
   s <- gr_segmenters()
   expect_identical(s$calls[s$name == "paragraph"], "")
   expect_identical(s$calls[s$name == "proposition"], "segment.proposition")

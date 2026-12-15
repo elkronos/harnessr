@@ -261,9 +261,12 @@ docx_notes <- function(path, what) {
 #' nothing cites goes at the end. A text box is read after the paragraph it is
 #' anchored to.
 #' @noRd
-docx_blocks <- function(dir) {
+docx_blocks <- function(dir, hidden = "off") {
   x <- xml2::read_xml(file.path(dir, "word", "document.xml"))
   ns <- c(docx_ns(x), mc = "http://schemas.openxmlformats.org/markup-compatibility/2006")
+  # Runs marked hidden, found (and under "drop" removed) before the text is
+  # read; see doc-ingest-hidden.R.
+  found <- if (!identical(hidden, "off")) docx_hidden_runs(x, ns, hidden)
   heading_styles <- docx_heading_styles(file.path(dir, "word", "styles.xml"))
   notes <- list(footnote = docx_notes(file.path(dir, "word", "footnotes.xml"), "footnote"),
                 endnote = docx_notes(file.path(dir, "word", "endnotes.xml"), "endnote"))
@@ -373,6 +376,8 @@ docx_blocks <- function(dir) {
     }
   }
   keep <- seq_len(n)
-  data.frame(text = text[keep], section = section[keep], kind = kind[keep],
-             stringsAsFactors = FALSE)
+  out <- data.frame(text = text[keep], section = section[keep], kind = kind[keep],
+                    stringsAsFactors = FALSE)
+  if (!is.null(found)) attr(out, "gr_hidden") <- found
+  out
 }

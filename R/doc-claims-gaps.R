@@ -49,7 +49,7 @@ gr_gaps <- function(claims, extraction = NULL, max_cells = 40L, min_reported = 0
   if (!inherits(claims, "gr_claims")) {
     gr_abort("`claims` must come from gr_claims().", class = "gr_bad_claims")
   }
-  claims <- gr_upgrade_stage(claims)
+  claims <- gr_validate_claims(claims)
   st <- claims$studies
   cw <- claims$claims
   fields <- if (inherits(extraction, "gr_extraction")) extraction$fields else

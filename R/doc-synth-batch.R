@@ -305,8 +305,11 @@
 #'       that are verified records: studies with at least one value whose
 #'       quote verified), `linked` (`TRUE` when it cites at least one verified
 #'       record; `NA` when the table cannot say) and `flag`: `"cites no
-#'       study"`, `"cites no verified record"`, or NA. A flag marks nothing
-#'       partial; it says where to look. With a bare table, a study is a
+#'       study"`, `"cites no verified record"`, or NA. When the extraction
+#'       carried its evidence, also `document_ids`, `chunk_ids` and `pages`:
+#'       where the verified records it cites hold their verified values,
+#'       chunks and pages written `study:chunk` and `study:page`. A flag
+#'       marks nothing partial; it says where to look. With a bare table, a study is a
 #'       verified record when `n_filled` is above `n_unverified`.}
 #'     \item{`uncited`}{The studies the text as published cites nowhere,
 #'       from the final cited set (the one the reference list follows):
@@ -514,6 +517,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
     gr_abort("`study_weights` must be NULL or a function of the studies table.",
              class = "gr_bad_setting")
   }
+  if (inherits(extraction, "gr_extraction")) gr_validate_extraction(extraction)
   tab <- if (inherits(extraction, "gr_extraction")) extraction$table else extraction
   if (!is.data.frame(tab) || !nrow(tab)) {
     gr_abort("`extraction` must be a gr_extraction, or a data frame shaped like its $table.",
@@ -571,7 +575,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
     if (!inherits(claims, "gr_claims")) {
       gr_abort("`claims` must come from gr_claims().", class = "gr_bad_claims")
     }
-    claims <- gr_upgrade_stage(claims)
+    claims <- gr_validate_claims(claims)
     # THE guard for this whole layer. A claim number and a `[study N]` marker are
     # the same identifier, and they agree only because both sides derive it from
     # synth_studies() over the same table. Hand gr_claims() one extraction and
@@ -884,7 +888,8 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   refs <- if (isTRUE(references)) reference_list(used, keys, cited, cols, resolved) else NULL
   # Every sentence of the text as published, linked to a verified record it
   # cites, or flagged. It sends nothing.
-  sentences <- sentence_links(final_marked, used, study_verified(used, values))
+  sentences <- sentence_links(final_marked, used, study_verified(used, values),
+                              pointers = study_pointers(values))
   # The studies the published text cites nowhere, from the final cited set,
   # and whether any section was shown each. A count, not a quota.
   section_studies <- section_studies_table(rows)
@@ -897,7 +902,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
                                                      stringsAsFactors = FALSE),
                                         sections = sections$section)
 
-  out <- structure(list(
+  out <- new_stage(list(
     text = append_references(published, refs),
     text_marked = final_marked,
     draft = append_references(drafted, refs),
@@ -930,7 +935,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
     coherence = revised$report,
     unrendered = if (identical(resolved, "marker")) integer(0) else unrendered,
     trace = trace
-  ), class = "gr_synthesis")
+  ), "gr_synthesis")
   # Added only when there is something to say, so a write-up from a single
   # outline is the object it always was.
   if (!is.null(chosen)) out$outline_alternative <- chosen

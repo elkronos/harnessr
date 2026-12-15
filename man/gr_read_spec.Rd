@@ -48,6 +48,8 @@ gr_read_spec(
   context_policy = NULL,
   refine_state = c("draft", "ledger"),
   effort_mode = c("static", "escalate"),
+  findings = c("text", "structured"),
+  max_tool_steps = 8L,
   ...
 )
 }
@@ -399,6 +401,25 @@ an \code{"effort.escalate"} step of the trace, whether it resolved the
 trigger an \code{"effort.resolve"} step, and \code{\link[=hr_effort_log]{hr_effort_log()}} lists both.
 \code{\link[=hr_effort_check]{hr_effort_check()}} compares it with fixed levels. Untested.}
 
+\item{findings}{What \code{map_reduce}'s map step returns for each chunk.
+\code{"text"} (the default) is a free-text answer, as before. \code{"structured"}
+asks each chunk, through a JSON schema, for findings: a claim that
+answers the question and the words of the chunk that state it. Each
+quote is checked against the chunk when the reply comes back, and only
+findings whose quote is found go to the reduce step, marked with their
+chunk id and page, which the reduce prompt asks the answer to cite. The
+answer's evidence keeps the verified findings of the chunks it cites
+(all of them when it cites none), as \code{"extracted"} rows, so
+\code{\link[=gr_verify_evidence]{gr_verify_evidence()}} checks them as quotations; \code{notes} gain
+\code{findings}, \code{findings_unverified} and \code{findings_cited}. Only
+\code{map_reduce} reads it, and it cannot yet be combined with
+\code{premise = TRUE}. Untested, so it stays off until measured on a
+reading set.}
+
+\item{max_tool_steps}{For \code{agentic}: the most model requests its tool
+loop makes, searches, reads and the answer together. Counted with the
+run's own limits, which still apply.}
+
 \item{...}{Extra fields for custom readers.}
 }
 \value{
@@ -501,6 +522,7 @@ keeps the store and cache keys it had before they existed.
 \item \code{fan_in} (default \code{5}, advanced): untested. Set when hierarchical was written; not tuned.
 \item \code{max_levels} (default \code{5}, advanced): untested. Set when hierarchical was written; not tuned.
 \item \code{max_rounds} (default \code{4}, advanced): untested. Set when iterative was written; not tuned.
+\item \code{max_tool_steps} (default \code{8}, advanced): untested. Enough for a few searches and reads and the answer; not tuned. Searches can take much of a run's cost, so steps are capped.
 \item \code{preview_tokens} (default \code{1200}, advanced): untested. Set when preview was written; not tuned.
 \item \code{members} (default \code{NULL}, advanced): untested. NULL takes ensemble's own pair, retrieve and map_reduce; not compared with other pairs.
 \item \code{cite} (default \code{FALSE}, basic): untested. Off, so the answer prompt is the one used before the setting existed.
@@ -521,6 +543,7 @@ keeps the store and cache keys it had before they existed.
 \item \code{rrf_k} (default \code{60}, advanced): cited. Cormack, Clarke and Buettcher (2009), "Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods", SIGIR, use k = 60; not tuned here.
 \item \code{answer_format} (default \code{"parsed"}, advanced): untested. "parsed", the requests sent before the setting existed. Published comparisons of forced schemas and free text disagree; owner decision DEC-05 keeps the question open until a live comparison.
 \item \code{premise_verdict} (default \code{"sentence"}, advanced): untested. "sentence", the requests premise = TRUE sent before the setting existed. Not measured.
+\item \code{findings} (default \code{"text"}, advanced): untested. "text", the requests sent before the setting existed. Not measured.
 \item \code{context_policy} (default \code{NULL}, advanced): untested. NULL: each reader cuts as it did before the setting existed, keeping the start of what it cuts. No policy has been compared with it.
 \item \code{refine_state} (default \code{"draft"}, advanced): untested. "draft", the state refine carried before the setting existed. Not compared with "ledger"; gr_condensation_check() builds the test.
 \item \code{effort_mode} (default \code{"static"}, advanced): untested. "static": the effort \code{effort} names, as before the setting existed. Not compared with "escalate"; hr_effort_check() makes the comparison.
@@ -557,7 +580,7 @@ runs at different efforts never share answers. Unset, none of those keys
 change.
 
 The labels are the \code{stage} column of \code{as.data.frame(trace)}:
-\code{segment.context}, \code{segment.proposition}; \code{stuff.answer}; \code{map.answer},
+\code{segment.context}, \code{segment.proposition}; \code{stuff.answer}; \code{map.answer}, \code{map.findings},
 \code{reduce}; \code{refine.draft}, \code{refine.revise}, \code{refine.answer}; \code{skim.extract},
 \code{skim.consolidate}, \code{skim.answer}; \code{retrieve.answer}; \code{rerank.score},
 \code{rerank.answer}; \code{hier.summarise.L1} (and \code{L2}, ...), \code{hier.answer};
@@ -625,6 +648,7 @@ Other reading functions:
 \code{\link{gr_reader_signature}()},
 \code{\link{gr_readers}()},
 \code{\link{gr_register_reader}()},
+\code{\link{gr_route_calibrate}()},
 \code{\link{gr_step}()},
 \code{\link{is_not_found}()},
 \code{\link{new_answer}()}

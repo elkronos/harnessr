@@ -101,7 +101,8 @@
   governor = c(
     max_calls = "a number", max_cost_usd = "a number", max_tokens_total = "a number",
     max_output_tokens = "a number", allowed_models = "model names",
-    allow_unpriced = "a flag", reserve_calls = "a number", reserve_usd = "a number"
+    allow_unpriced = "a flag", reserve_calls = "a number", reserve_usd = "a number",
+    max_steps = "a number", max_wall_clock_s = "a number"
   ),
   # One step, a request or a local step.
   step = c(
@@ -129,7 +130,8 @@
   ),
   tokens = c(
     input = "a count", output = "a count", reasoning = "a count",
-    cached_input = "a count",
+    cached_input = "a count", cache_write = "a count",
+    convention = "one of a fixed set: how the provider reported its cache",
     provenance = "one of a fixed set: where the counts came from"
   ),
   params = c(

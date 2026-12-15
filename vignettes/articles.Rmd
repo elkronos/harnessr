@@ -11,10 +11,12 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-harnessr has two layers. The core, the `hr_` functions, sends requests to a
-model, holds them to limits and keeps the record of each one. The document
-layer, the `gr_` functions, reads files, cuts them into chunks and asks
-questions of them through the core. Each paragraph below names one guide and
+harnessr has a core and two layers on it. The core, the `hr_` functions,
+sends requests to a model, holds them to limits and keeps the record of each
+one. The document layer, the `gr_` functions, reads files, cuts them into
+chunks and asks questions of them through the core. The coding-agent layer,
+the `ag_` functions, runs a model on a task in a copy of a repository, also
+through the core. Each paragraph below names one guide and
 the functions it shows. Every guide runs offline with no API key, and once
 the package is installed each one is also in R as `vignette("name")`. This
 page describes the version below:
@@ -150,6 +152,16 @@ extractors, cleaners, segmenters, readers and embedders
 (`gr_register_reader()` and the others), declaring their calls and cost
 (`hr_cost()`), registering a module of any kind with `hr_register()`, and
 checking it against the contract (`gr_check_reader()`, `hr_check_module()`).
+
+## Coding agent
+
+**Coding agent: runs from task to patch**, `vignette("agent")`. A coding
+task (`ag_task()`) run to a terminal state (`ag_run()`): the sandbox
+(`ag_sandbox()`), the tools, the policy on every call (`ag_policy()`), the
+test gate and repair rounds, the caps, stopping a run with a STOP file,
+resuming it (`ag_resume()`), replaying it (`ag_replay()`), the report
+(`ag_report()`), and the container a real-model run needs
+(`ag_sandbox_image()`).
 
 ## Upgrade
 

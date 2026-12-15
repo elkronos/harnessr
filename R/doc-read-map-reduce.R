@@ -7,6 +7,11 @@
 # ---------------------------------------------------------------------------
 #' @noRd
 read_map_reduce <- function(chunks, question, client, spec, trace) {
+  # findings = "structured": the map step returns checked findings
+  # (doc-read-findings.R).
+  if (identical(spec$findings, "structured")) {
+    return(read_map_findings(chunks, question, client, spec, trace))
+  }
   d <- chunks$chunks
   warn_capped_batch(trace, "map_reduce", nrow(d), "reduce the chunk count")
   # The largest chunk with its reply at the cap: what gr_lapply() holds a

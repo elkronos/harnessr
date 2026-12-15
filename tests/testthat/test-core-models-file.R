@@ -46,7 +46,9 @@ test_that("the built-in registry keeps every limit it had at c3a86ee, and no pri
     e <- now[[old$id[i]]]
     expect_identical(names(e), c("id", "context_window", "max_output", "input_usd",
                                  "output_usd", "reasoning", "supports_temperature", "kind",
-                                 "dimensions", "as_of"))
+                                 "dimensions", "as_of", "family"))
+    # The family was added after every field the entries had before.
+    expect_identical(e$family, "openai", info = old$id[i])
     for (f in fields) {
       expect_identical(e[[f]], old[[f]][i], info = paste(old$id[i], f))
     }
@@ -99,12 +101,12 @@ test_that("a malformed built-in file fails loudly instead of giving an empty reg
 
   # A missing comma would shift values into the wrong columns.
   short <- good
-  short[4] <- sub(",2026-08$", "", short[4])
+  short[4] <- sub(",2026-08,", ",", short[4], fixed = TRUE)
   e <- models_file_error(seed(write_models(short)))
   expect_identical(e$row, 3L)
 
   # A missing column, and an embedding model without its dimensions.
-  e <- models_file_error(seed(write_models(sub(",as_of$", "", sub(",2026-08$", "", good)))))
+  e <- models_file_error(seed(write_models(sub(",as_of,", ",", sub(",2026-08,", ",", good, fixed = TRUE), fixed = TRUE))))
   expect_identical(e$column, "as_of")
   emb <- grep("^text-embedding-3-small,", good)
   nodims <- good

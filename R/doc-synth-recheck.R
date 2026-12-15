@@ -208,7 +208,7 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
              class = "gr_bad_synthesis")
   }
   text_marked <- mark_utf8(text_marked)
-  x <- gr_upgrade_stage(synthesis)
+  x <- gr_validate_synthesis(synthesis)
   used <- x$studies
   word <- "study"
   cols <- x$bib_columns
@@ -279,7 +279,8 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   x$text <- append_references(published, refs)
   x$references <- refs
   x$figures <- ft
-  x$sentences <- sentence_links(text_marked, used, study_verified(used, x$values))
+  x$sentences <- sentence_links(text_marked, used, study_verified(used, x$values),
+                                pointers = study_pointers(x$values))
   x$uncited <- synth_uncited(used, ok, sec_st)
   x$contradictions <- contradiction_flags(text_marked, x$claims, x$claim_sections,
                                           sections = x$sections$section)

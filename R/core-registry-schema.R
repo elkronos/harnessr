@@ -124,7 +124,11 @@ format_settings <- function(x) {
 #'   published source, which `source` names) or `"untested"` (nothing has
 #'   measured it; `source` says how it was chosen), and `source`, one
 #'   non-empty string. Anything else is an error of class `gr_bad_setting`.
-#'   The package's own spec parameters all declare it.
+#'   The package's own spec parameters all declare it. Two optional fields
+#'   say more: `basis`, one of `"tested"`, `"practice"`, `"inferred"` or
+#'   `"guess"`, and `confidence`, one of `"low"`, `"medium"` or `"high"`.
+#'   Without `basis`, `"measured"` reads as tested, `"cited"` as inferred
+#'   and `"untested"` as guess.
 #' @param depends_on `NULL`, or a condition (a string) under which the
 #'   parameter applies.
 #' @param since The version that added the parameter.
@@ -134,6 +138,14 @@ format_settings <- function(x) {
 #' @param resolve `NULL`, or a function of `(value, param, params)` returning
 #'   the resolved value, used instead of the type's rule. `params` holds the
 #'   parameters resolved before this one.
+#' @param who Who may change the parameter: `"user"` (the default), `"llm_within_bounds"`
+#'   (a model may set it within `min` and `max`, and each change is logged),
+#'   `"both"`, or `"locked"` (no one changes it during a run, as for
+#'   measurement and accounting settings).
+#' @param tighten_only `NULL`, or the direction that makes an `integer`,
+#'   `number` or `boolean` parameter safer: `"lower"` or `"higher"` (for a
+#'   boolean, `TRUE` is higher). [hr_validate()] with `loosen = FALSE` refuses
+#'   a value on the other side of the default.
 #' @return An object of class `hr_param`.
 #' @seealso [hr_schema()], [hr_validate()]
 #' @export
@@ -150,7 +162,8 @@ hr_param <- function(name, type = c("integer", "number", "string", "boolean", "e
                      choices = NULL, required = FALSE, help = "", cost_class = "none",
                      affects_output = TRUE, tier = c("basic", "advanced"), evidence = NULL,
                      depends_on = NULL, since = NULL, kind = NULL, strict = TRUE,
-                     resolve = NULL) {
+                     resolve = NULL, who = c("user", "llm_within_bounds", "both", "locked"),
+                     tighten_only = NULL) {
   if (!is_nonblank(name)) gr_abort("A parameter's `name` must be a non-empty string.",
                                    class = "gr_bad_setting")
   # match.arg() alone stops with a bare "'arg' should be one of", which names
@@ -164,6 +177,18 @@ hr_param <- function(name, type = c("integer", "number", "string", "boolean", "e
   }
   type <- one_of(type, "type")
   tier <- one_of(tier, "tier")
+  who <- one_of(who, "who")
+  if (!is.null(tighten_only)) {
+    if (!is.character(tighten_only) || length(tighten_only) != 1L ||
+        !tighten_only %in% c("lower", "higher")) {
+      gr_abort(sprintf("`tighten_only` of '%s' must be NULL, \"lower\" or \"higher\".", name),
+               class = "gr_bad_setting")
+    }
+    if (!type %in% c("integer", "number", "boolean")) {
+      gr_abort(sprintf("`tighten_only` of '%s' needs an integer, number or boolean parameter.",
+                       name), class = "gr_bad_setting")
+    }
+  }
   if (!cost_class %in% .hr_cost_classes) {
     gr_abort(sprintf("`cost_class` of '%s' must be one of %s.", name,
                      paste(.hr_cost_classes, collapse = ", ")), class = "gr_bad_setting")
@@ -181,15 +206,19 @@ hr_param <- function(name, type = c("integer", "number", "string", "boolean", "e
   }
   if (!is.null(evidence) && !evidence_ok(evidence)) {
     gr_abort(sprintf(paste0("`evidence` of '%s' must be NULL or a list with `status` (one of %s) ",
-                            "and a non-empty `source`."),
-                     name, paste0("\"", .hr_evidence_status, "\"", collapse = ", ")),
+                            "and a non-empty `source`, and optionally `basis` (one of %s) ",
+                            "and `confidence` (one of %s)."),
+                     name, paste0("\"", .hr_evidence_status, "\"", collapse = ", "),
+                     paste0("\"", .hr_evidence_basis, "\"", collapse = ", "),
+                     paste0("\"", .hr_evidence_confidence, "\"", collapse = ", ")),
              class = "gr_bad_setting")
   }
   structure(list(name = name, type = type, default = default, min = min, max = max,
                  choices = choices, required = isTRUE(required), help = help,
                  cost_class = cost_class, affects_output = isTRUE(affects_output), tier = tier,
                  evidence = evidence, depends_on = depends_on, since = since, kind = kind,
-                 strict = isTRUE(strict), resolve = resolve),
+                 strict = isTRUE(strict), resolve = resolve, who = who,
+                 tighten_only = tighten_only),
             class = "hr_param")
 }
 
@@ -200,10 +229,31 @@ hr_param <- function(name, type = c("integer", "number", "string", "boolean", "e
 #' @noRd
 .hr_evidence_status <- c("measured", "cited", "untested")
 
+#' What a default's evidence rests on, and how sure it is. `tested`: a
+#' comparison of the options backs it. `practice`: production practice,
+#' untested. `inferred`: reasoned from evidence on its parts. `guess`: no
+#' evidence; a test is planned.
+#' @noRd
+.hr_evidence_basis <- c("tested", "practice", "inferred", "guess")
+
+#' @noRd
+.hr_evidence_confidence <- c("low", "medium", "high")
+
 #' @noRd
 evidence_ok <- function(x) {
+  one <- function(v, allowed) is.null(v) || (is.character(v) && length(v) == 1L && v %in% allowed)
   is.list(x) && length(x$status) == 1L && is.character(x$status) &&
-    x$status %in% .hr_evidence_status && is_nonblank(x$source)
+    x$status %in% .hr_evidence_status && is_nonblank(x$source) &&
+    one(x$basis, .hr_evidence_basis) && one(x$confidence, .hr_evidence_confidence)
+}
+
+#' The basis of a parameter's evidence: the `basis` it declares, or one read
+#' from its status when it declares none. NA when there is no evidence.
+#' @noRd
+evidence_basis <- function(ev) {
+  if (is.null(ev)) return(NA_character_)
+  if (!is.null(ev$basis)) return(ev$basis)
+  switch(ev$status, measured = "tested", cited = "inferred", untested = "guess")
 }
 
 #' Evidence for a default nothing has measured; `source` says how it was set.
@@ -325,6 +375,10 @@ as.data.frame.hr_schema <- function(x, row.names = NULL, optional = FALSE, ...) 
 #' @param schema An [hr_schema()].
 #' @param values A named list of settings. A name the schema does not have is
 #'   an error of class `hr_unknown_param`.
+#' @param loosen Whether a value may be on the loose side of the default for
+#'   a parameter declared with `tighten_only`. With `FALSE`, such a value is
+#'   an error of class `hr_loosened`, as in automated runs, where safety
+#'   settings may only be tightened.
 #' @return A named list with one resolved value per parameter, in schema
 #'   order. A parameter that resolves to `NULL` is kept as a `NULL` element.
 #' @seealso [hr_param()], [hr_schema()]
@@ -332,7 +386,7 @@ as.data.frame.hr_schema <- function(x, row.names = NULL, optional = FALSE, ...) 
 #' @examples
 #' s <- hr_schema(hr_param("order", "enum", choices = c("relevance", "document")))
 #' hr_validate(s, list(order = "doc"))$order
-hr_validate <- function(schema, values = list()) {
+hr_validate <- function(schema, values = list(), loosen = TRUE) {
   if (!inherits(schema, "hr_schema")) gr_abort("`schema` must come from hr_schema().",
                                                class = "gr_bad_setting")
   if (is.null(values)) values <- list()
@@ -352,10 +406,27 @@ hr_validate <- function(schema, values = list()) {
       gr_abort(sprintf("`%s` is required.", p$name), class = "gr_bad_setting")
     }
     v <- if (is.function(p$resolve)) p$resolve(x, p, out) else param_resolve(x, p, out)
+    if (!isTRUE(loosen) && !is.null(p$tighten_only) && p$name %in% given &&
+        param_looser(v, p)) {
+      gr_abort(sprintf("`%s` may only be made %s than its default (%s) here.", p$name,
+                       if (identical(p$tighten_only, "lower")) "lower" else "higher",
+                       format(p$default)),
+               class = c("hr_loosened", "gr_bad_setting"))
+    }
     # `out[[name]] <- NULL` would drop the element; a NULL setting is kept.
     out[p$name] <- list(v)
   }
   out
+}
+
+#' Whether a resolved value of a tighten-only parameter is on the loose side
+#' of its default.
+#' @noRd
+param_looser <- function(v, p) {
+  if (is.null(v) || is.null(p$default)) return(FALSE)
+  v <- as.numeric(v)
+  d <- as.numeric(p$default)
+  if (identical(p$tighten_only, "lower")) v > d else v < d
 }
 
 #' The rule of a parameter's type, applied to one value.

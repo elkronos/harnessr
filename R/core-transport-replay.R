@@ -546,7 +546,12 @@ replay_steps <- function(source) {
                            if (as_chr1(tok$provenance, "") %in% .gr_usage_provenance)
                              tok$provenance else NA_character_,
                            reasoning = as_int1(tok$reasoning, NA_integer_),
-                           cached_input = as_int1(tok$cached_input, NA_integer_)),
+                           cached_input = as_int1(tok$cached_input, NA_integer_),
+                           cache_write = as_int1(tok$cache_write, NA_integer_),
+                           convention = as_chr1(tok$convention, NA_character_)),
+      # The tools the reply asked for, given back as recorded.
+      tool_calls = tryCatch(tool_call_records(st[["tool_calls", exact = TRUE]]),
+                            error = function(e) NULL),
       served_model = as_chr1(st$served_model, NA_character_),
       response_id = as_chr1(st$response_id, NA_character_),
       fingerprint = as_chr1(st$fingerprint, NA_character_),
@@ -757,7 +762,16 @@ replay_prompt <- function(p) {
   out <- lapply(p, function(m) {
     if (is.character(m)) return(list(role = "user", content = as_chr1(m)))
     if (!is.list(m)) return(NULL)
-    list(role = as_chr1(m$role, "user"), content = as_chr1(m$content, ""))
+    out <- list(role = as_chr1(m$role, "user"), content = as_chr1(m$content, ""))
+    # A tool message's fields, only on one that recorded them, read back
+    # through the same check as a live message's. Damaged ones are dropped,
+    # and the step's key, which covered them, then finds nothing.
+    calls <- tryCatch(tool_call_records(m[["tool_calls", exact = TRUE]]),
+                      error = function(e) NULL)
+    if (!is.null(calls)) out$tool_calls <- calls
+    id <- as_chr1(m[["tool_call_id", exact = TRUE]], NA_character_)
+    if (!is.na(id)) out$tool_call_id <- id
+    out
   })
   Filter(Negate(is.null), out)
 }
@@ -780,7 +794,7 @@ replay_prompt <- function(p) {
 #' note on key_text() in core-transport-cache.R.
 #' @noRd
 replay_key <- function(messages, model, effort = NULL, temperature = NULL, max_output = NULL,
-                       schema = NULL, schema_name = "result") {
+                       schema = NULL, schema_name = "result", tools = NULL) {
   hr_hash(c("harnessr-replay-v2",
             as_chr1(model, "?"),
             if (!is.null(effort)) paste0("effort:", as_chr1(effort)),
@@ -791,8 +805,8 @@ replay_key <- function(messages, model, effort = NULL, temperature = NULL, max_o
                    else format(as.numeric(max_output), digits = 15L)),
             if (is.null(schema)) "schema:<none>"
             else paste0("schema:", as_chr1(schema_name, "result"), ":", hr_hash(schema)),
-            key_text(unlist(lapply(messages, function(m) c(as_chr1(m$role), as_chr1(m$content))),
-                            use.names = FALSE))))
+            tools_key_part(tools),
+            key_text(message_key_parts(messages))))
 }
 
 #' A step's recorded replay_key, when it is one; NA otherwise.
@@ -999,7 +1013,8 @@ replay_lookup <- function(client, req) {
     served_model = st$served_model %||% NA_character_,
     response_id = st$response_id %||% NA_character_,
     fingerprint = st$fingerprint %||% NA_character_,
-    attempts = 0L
+    attempts = 0L,
+    tool_calls = st[["tool_calls", exact = TRUE]]
   )
   # What the recorded call sent; model_call() records it in place of a record
   # of its own, since a replay sends nothing.

@@ -37,6 +37,9 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       OPENAI_API_KEY: ''
+      # The tests that skip on CRAN (the agent's, which need git, among them)
+      # run here. Without it about a third of the suite skipped on CI.
+      NOT_CRAN: 'true'
 
     steps:
       - uses: actions/checkout@v5
@@ -296,4 +299,55 @@ jobs:
             exit 1
           fi
           echo "The package directory is unchanged."
+        shell: bash
+
+  # The container sandbox: no network, a read-only root, the workspace the
+  # only writable mount, files kept yours, a timeout that removes the
+  # container. Its tests skip wherever docker does not answer, so no other
+  # job runs them. They need only a shell in the image, so a small stock
+  # image stands in for the sandbox's own, which takes long to build.
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      NOT_CRAN: 'true'
+      HARNESSR_TEST_IMAGE: 'ubuntu:24.04'
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: 'release'
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          dependencies: '"hard"'
+          extra-packages: |
+            any::testthat
+            any::withr
+
+      - name: Install package
+        run: R CMD INSTALL . --no-byte-compile
+        shell: bash
+
+      - name: Fetch the test image
+        run: docker pull "$HARNESSR_TEST_IMAGE"
+        shell: bash
+
+      - name: Run the container sandbox tests
+        run: |
+          Rscript -e '
+            suppressPackageStartupMessages({library(harnessr); library(testthat)})
+            res <- as.data.frame(test_file("tests/testthat/test-agent-sandbox-container.R",
+                                           package = "harnessr", load_package = "installed",
+                                           reporter = "summary"))
+            cat(sprintf("\nPASS %d  FAIL %d  ERROR %d  SKIP %d\n", sum(res$passed),
+                        sum(res$failed), sum(res$error), sum(res$skipped)))
+            # A job whose tests all skipped checked nothing.
+            if (sum(res$failed) + sum(res$error) > 0 || sum(res$passed) == 0) quit(status = 1)
+            if (sum(res$skipped) > 0) { cat("A container test skipped.\n"); quit(status = 1) }
+          '
         shell: bash

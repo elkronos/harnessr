@@ -9,7 +9,8 @@ hr_judge_ppi(
   human_labels,
   inclusion_prob = NULL,
   conf = 0.95,
-  tune = TRUE
+  tune = TRUE,
+  cluster = NULL
 )
 }
 \arguments{
@@ -26,6 +27,10 @@ the order the labelled items have in \code{human_labels}.}
 \item{conf}{Confidence level.}
 
 \item{tune}{\code{TRUE} to tune lambda (PPI++); see \code{\link[=hr_ppi]{hr_ppi()}}.}
+
+\item{cluster}{\code{NULL}, or the cluster of every item (such as its
+document or repository), one per item, for a cluster-robust interval;
+see \code{\link[=hr_ppi]{hr_ppi()}}.}
 }
 \value{
 The one-row data frame of \code{\link[=hr_ppi]{hr_ppi()}}, with \code{judge_mean}, the

@@ -13,7 +13,7 @@ hr_model_info(model = NULL)
 A named list: \code{id}, \code{context_window}, \code{max_output}, \code{input_usd},
 \code{output_usd} and \code{cached_input_usd} (per 1M tokens, used by
 \code{\link[=hr_estimate_cost]{hr_estimate_cost()}}), \code{reasoning}, \code{supports_temperature}, \code{kind},
-\code{dimensions}, \code{as_of}, \code{certain}, and
+\code{dimensions}, \code{as_of}, \code{effective_window} (\code{NA} unless measured), \code{certain}, and
 \code{source} (\code{"registered"}, \code{"builtin"}, \code{"alias"}, \code{"pattern:..."} or
 \code{"default"}).
 }
@@ -48,6 +48,7 @@ Other cost and token functions:
 \code{\link{hr_load_models}()},
 \code{\link{hr_model_limits}()},
 \code{\link{hr_models}()},
+\code{\link{hr_probe_window}()},
 \code{\link{hr_register_model}()},
 \code{\link{hr_set_tokenizer}()},
 \code{\link{hr_tokenizer}()},

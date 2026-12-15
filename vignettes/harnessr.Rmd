@@ -577,15 +577,15 @@ table(factor(settings$stage, unique(settings$stage)))
 
 | stage | settings | where you set it | guide |
 |---|---|---|---|
-| ingest | 21 | `gr_ingest_spec()`, or by name in `answer_document()` | `vignette("ingest")` |
+| ingest | 22 | `gr_ingest_spec()`, or by name in `answer_document()` | `vignette("ingest")` |
 | segment | 20 | `gr_segment_spec()`, or by name | `vignette("segment")` |
-| read | 50 | `gr_read_spec()`, or by name; `gr_read_many()` for a folder | `vignette("readers")` |
+| read | 52 | `gr_read_spec()`, or by name; `gr_read_many()` for a folder | `vignette("readers")` |
 | screen | 34 | the arguments of `gr_screen()` and the functions beside it | `vignette("review")` |
 | extract | 10 | the arguments of `gr_extract()` | `vignette("review")` |
 | synthesise | 31 | the arguments of `gr_synthesise()` and the functions beside it | `vignette("review")` |
 | evaluate | 31 | the arguments of `hr_benchmark()`, `hr_report()` and `hr_judge()` | `vignette("evaluate")`, `vignette("judges")`, `vignette("compare")` |
 | conversation | 25 | the arguments of `hr_conversation()`, `hr_say()` and `hr_add_turn()` | `vignette("context")` |
-| options | 43 | `hr_options()`, for the whole session | `vignette("core")`, `vignette("models")`, `vignette("context")`, `vignette("effort")`, `vignette("runs")` |
+| options | 46 | `hr_options()`, for the whole session | `vignette("core")`, `vignette("models")`, `vignette("context")`, `vignette("effort")`, `vignette("runs")` |
 
 Most runs change a few of them, and `gr_settings_table()` marks those `basic`.
 The table below lists the basic settings to try first, with their defaults and
@@ -616,7 +616,7 @@ when to change each:
 | options | `max_cost_usd` (5) and `max_calls` (400) | a run is stopped that should finish, or you want a mistake to stop sooner |
 | options | `cache_dir` (a temporary directory) | a long run should be paid for once and survive the session |
 
-`vignette("settings")` lists all 265 with their defaults and where each
+`vignette("settings")` lists all 271 with their defaults and where each
 default came from, and `gr_settings_table()` returns them in R. The settings
 page links each setting that has a walkthrough to it; the walkthroughs sit at
 the end of ten guides.

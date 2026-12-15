@@ -201,13 +201,36 @@ pick_auto_recipe <- function(tokens, fast, models = fast$read$model %||% hr_opti
                   error = function(e) NULL)
     if (is.null(b) || !isTRUE(b$certain)) NA_real_ else as.numeric(b$input)
   }, numeric(1))
+  cap <- auto_cutoff(models)
   limit <- if (!length(room) || anyNA(room)) NA_real_
-           else floor(min(as_num1(hr_options("auto_max_tokens"), 50000),
-                          min(room) * as_num1(hr_options("auto_room_share"), 0.5)))
+           else floor(min(cap$cutoff, min(room) * as_num1(hr_options("auto_room_share"), 0.5)))
   pick <- if (!is.na(tokens) && !is.na(limit) && tokens <= limit) "fast" else "thorough"
-  trace_note(trace, "auto_recipe", list(chose = pick, tokens = tokens, limit = limit,
-                                        models = models, key = key))
+  trace_note(trace, "auto_recipe", c(list(chose = pick, tokens = tokens, limit = limit,
+                                          models = models, key = key),
+                                     if (!identical(cap$threshold, "fixed"))
+                                       list(threshold = cap$threshold)))
   pick
+}
+
+#' The cut-off of the auto choice before the room condition: the
+#' auto_max_tokens option, or under auto_threshold = "effective_window" the
+#' smallest effective window of `models`, falling back to auto_max_tokens
+#' when one of them has none recorded. `threshold` says which was used.
+#' @noRd
+auto_cutoff <- function(models) {
+  fixed <- as_num1(hr_options("auto_max_tokens"), 50000)
+  if (!identical(hr_options("auto_threshold"), "effective_window")) {
+    return(list(cutoff = fixed, threshold = "fixed"))
+  }
+  eff <- vapply(models, function(m) {
+    info <- tryCatch(suppressWarnings(hr_model_info(m), classes = "gr_unknown_model"),
+                     error = function(e) NULL)
+    as_num1(info[["effective_window", exact = TRUE]], NA_real_)
+  }, numeric(1))
+  if (!length(eff) || anyNA(eff)) {
+    return(list(cutoff = fixed, threshold = "fixed (no effective window recorded)"))
+  }
+  list(cutoff = min(eff), threshold = "effective_window")
 }
 
 #' What every answer drawn from a document carries beyond what the reader set.

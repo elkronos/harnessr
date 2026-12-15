@@ -1,7 +1,10 @@
-# test-boundary.R: the core layer does not call or read the document layer.
+# test-boundary.R: the core layer does not call or read the document layer,
+# and the agent layer and the others meet only through core exports and
+# registries (a tool registered with hr_register("tool", ...)).
 #
 # R/ is split into core-*.R (the general core), doc-*.R (the document layer),
-# compat-*.R (shims) and the glue files zzz.R and harnessr-package.R. No
+# agent-*.R (the coding-agent layer), compat-*.R (shims) and the glue files
+# zzz.R and harnessr-package.R. No
 # function defined in a core file may call a function defined in a doc file,
 # or use a value defined in one (the document layer's state, a pattern, a
 # table), except the crossings listed in fixtures/boundary/allowed.csv.
@@ -24,7 +27,7 @@ test_that("every namespace object is placed in a layer", {
 
 test_that("layers.csv names only objects that exist, as what they are", {
   layers <- boundary_layers()
-  odd <- setdiff(layers$layer, c("core", "doc", "compat", "glue"))
+  odd <- setdiff(layers$layer, c("core", "doc", "compat", "glue", "agent"))
   expect(length(odd) == 0, sprintf("Unknown layer in layers.csv: %s.",
                                    paste(odd, collapse = ", ")))
   gone <- setdiff(layers$name, boundary_ns_objects())
@@ -90,4 +93,26 @@ test_that("every allowed crossing still occurs", {
   expect(length(stale) == 0,
          sprintf("No longer crosses, delete from fixtures/boundary/allowed.csv: %s.",
                  paste(stale, collapse = "; ")))
+})
+
+test_that("neither the core nor the document layer reaches into the agent layer", {
+  skip_if_not_installed("codetools")
+  layers <- boundary_layers()
+  found <- rbind(boundary_crossings(layers, from = "core", to = "agent"),
+                 boundary_crossings(layers, from = "doc", to = "agent"))
+  expect(nrow(found) == 0,
+         sprintf("Reaches into the agent layer: %s.", paste(boundary_key(found), collapse = "; ")))
+})
+
+test_that("the agent layer uses only core exports and never the document layer", {
+  skip_if_not_installed("codetools")
+  layers <- boundary_layers()
+  doc <- boundary_crossings(layers, from = "agent", to = "doc")
+  core <- boundary_crossings(layers, from = "agent", to = "core")
+  core <- core[core$kind != "function" | !core$callee %in% getNamespaceExports("harnessr"), ]
+  found <- rbind(doc, core)
+  expect(nrow(found) == 0,
+         sprintf(paste("The agent layer uses a core internal or the document layer: %s.",
+                       "Use a core export, or export what it needs."),
+                 paste(boundary_key(found), collapse = "; ")))
 })

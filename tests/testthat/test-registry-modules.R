@@ -117,7 +117,10 @@ test_that("hr_modules() has one row per module and a list column of calls", {
   expect_identical(nrow(m), sum(lengths(mget(c("extractors", "cleaners", "segmenters",
                                                 "readers", "embedders", "protocols"),
                                               envir = st))) +
-                     length(harnessr:::hr_state$steps))
+                     length(harnessr:::hr_state$steps) + length(harnessr:::hr_state$verifiers) +
+                     length(harnessr:::hr_state$context_strategies) +
+                     sum(lengths(mget(c("tools", "sandboxes", "loops"),
+                                      envir = harnessr:::ag_state))))
   r <- m[m$kind == "reader", ]
   rownames(r) <- NULL
   expect_identical(r$name, sort(names(st$readers), method = "radix"))
@@ -149,7 +152,7 @@ test_that("get and set are kept apart from the kinds table", {
   expect_identical(tail(hr_modules()$kind, 1), "probe")
   # A kind without the accessor asked for is an unknown kind for that use.
   expect_error(harnessr:::check_kind("probe", "one"), class = "hr_unknown_kind")
-  expect_error(harnessr:::check_kind("probe", "one"), "Kinds you can check: [^.]*step\\.$")
+  expect_error(harnessr:::check_kind("probe", "one"), "Kinds you can check: [^.]*context_strategy, tool, sandbox, loop\\.$")
   harnessr:::hr_register_kind("noget", registry = "nogets", get = NULL, set = NULL)
   expect_error(hr_modules("noget"), class = "hr_unknown_kind")
   expect_error(hr_register("noget", "x", fn = identity), class = "hr_unknown_kind")

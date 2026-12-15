@@ -316,7 +316,7 @@ golden_recipe_runs <- function() {
 # from the registry because other test files register readers of their own
 # in the same session; test-golden.R checks it against the readers the package
 # registers when it loads, so a new built-in reader fails until it is recorded.
-golden_readers <- c("ensemble", "hierarchical", "iterative", "map_reduce", "preview", "refine",
+golden_readers <- c("agentic", "ensemble", "hierarchical", "iterative", "map_reduce", "preview", "refine",
                     "rerank", "retrieve", "skim", "stuff")
 
 # The names of the readers the package registers when it loads, read from the

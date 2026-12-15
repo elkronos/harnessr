@@ -50,6 +50,10 @@ navbar:
       - text: Extending harnessr
         href: articles/extending.html
       - text: -------
+      - text: Coding agent
+      - text: "Coding agent: runs from task to patch"
+        href: articles/agent.html
+      - text: -------
       - text: Upgrade
       - text: Upgrading from older versions
         href: articles/migrate.html
@@ -101,6 +105,16 @@ articles:
   - review
   - extending
 
+- title: Coding agent
+  navbar: Coding agent
+  desc: >
+    The coding-agent layer, built on the core. Run a coding task in a
+    sandbox, with a policy on every tool call, a test gate and repair
+    rounds, caps, a run folder you can stop, resume and replay, and a
+    report.
+  contents:
+  - agent
+
 - title: Upgrade
   navbar: Upgrade
   desc: >
@@ -127,6 +141,9 @@ reference:
     files and the HTML report.
   contents:
   - hr_call
+  - hr_tool
+  - hr_tool_fn
+  - hr_tool_loop
   - gr_result
   - hr_client
   - hr_api_key
@@ -155,6 +172,7 @@ reference:
   - hr_models
   - hr_model_info
   - hr_model_limits
+  - hr_probe_window
   - hr_register_model
   - hr_load_models
   - hr_estimate_cost
@@ -205,11 +223,13 @@ reference:
   contents:
   - hr_options
   - hr_governor
+  - hr_governor_tick
   - hr_cache
   - hr_cache_client
   - hr_cache_stats
   - hr_cache_clear
   - hr_replay_client
+  - hr_hash
 
 - subtitle: Store
   desc: >
@@ -241,7 +261,36 @@ reference:
   - hr_set
   - hr_step_command
   - hr_command_digest
+  - hr_verify
+  - hr_verdict
+  - hr_tests_verdict
+  - hr_context_apply
+  - hr_constraints
+  - hr_observation_cap
+  - hr_data_framing
+  - hr_secrets_found
+  - hr_instructions
+  - hr_trace_event
   - hr_skill
+
+- subtitle: Run configuration
+  desc: >
+    Hold every setting of a harness run in one validated object, with the
+    evidence for each default and who may change it; start from a profile,
+    compare two configurations and hash one for the record. Read back the
+    choices a run made, with their reasons.
+  contents:
+  - hr_config
+  - hr_config_profile
+  - hr_register_profile
+  - hr_profiles
+  - hr_profile_choose
+  - hr_config_profile_apply
+  - hr_config_hash
+  - hr_config_diff
+  - hr_config_governor
+  - hr_config_options
+  - hr_decisions
 
 - subtitle: Modules and the registry
   desc: >
@@ -251,6 +300,7 @@ reference:
     document guide, covers `hr_cost()` with a reader.
   contents:
   - hr_register
+  - hr_register_kind
   - hr_modules
   - hr_check_module
   - hr_cost
@@ -266,10 +316,22 @@ reference:
   - hr_benchmark
   - hr_bench_save
   - hr_report
+  - hr_experiment
+  - hr_experiment_read
+  - hr_experiment_bench
+  - hr_experiment_metrics
+  - hr_experiment_report
   - hr_error_correlation
   - hr_mdd
   - hr_contrast
   - hr_drift_check
+  - hr_findings
+  - hr_propose
+  - hr_gate
+  - hr_signoff
+  - hr_monitor
+  - hr_design_study
+  - hr_draft_patch
   - hr_arm
   - hr_sweep
   - hr_sweep_check
@@ -439,6 +501,14 @@ reference:
   - gr_gaps
   - gr_synthesise
   - gr_recheck
+  - gr_repair
+  - gr_validate_stage
+  - gr_validate_answer
+  - gr_validate_chunks
+  - gr_validate_screening
+  - gr_validate_extraction
+  - gr_validate_claims
+  - gr_validate_synthesis
   - gr_flow
   - gr_audit_report
 
@@ -454,6 +524,13 @@ reference:
   - gr_step
   - gr_qa_reference
   - gr_scorer_answer
+  - gr_reading_set
+  - gr_reading_set_write
+  - gr_reading_set_read
+  - gr_reading_set_verify
+  - gr_reading_tasks
+  - gr_experiment_runner
+  - gr_route_calibrate
   - gr_condensation_check
   - gr_reverse_text
   - gr_label_sheet
@@ -486,3 +563,37 @@ reference:
   - new_answer
   - gr_check_reader
   - gr_check_segmenter
+
+- title: Coding agent
+  desc: >
+    The coding-agent layer, built on the core: a sandbox that holds a copy
+    of a repository, the tools a model may call there, the policy every call
+    passes, the loop that runs a task to a tested patch, and task sets,
+    experiments and calibration that compare settings on your model. See
+    `vignette("agent")`.
+  contents:
+  - ag_task
+  - ag_run
+  - ag_run_file
+  - ag_audit
+  - ag_result
+  - ag_report
+  - ag_resume
+  - ag_replay
+  - ag_sandbox
+  - ag_sandbox_image
+  - ag_sandbox_size
+  - ag_seatbelt_profile
+  - ag_tool
+  - ag_policy
+  - ag_policy_check
+  - ag_command_allowlist
+  - ag_experiment_runner
+  - ag_task_set
+  - ag_task_set_write
+  - ag_task_set_read
+  - ag_task_set_tasks
+  - ag_reference_config
+  - ag_mine_tasks
+  - ag_task_set_verify
+  - ag_calibrate

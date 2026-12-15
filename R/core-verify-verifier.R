@@ -1,0 +1,302 @@
+# core-verify-verifier.R: the verifier kind.
+#
+# A verifier checks one candidate and says whether it holds: a test suite
+# passes, a quote appears in its source. It returns a verdict, never a score:
+# "passed", "failed", or "error" when it could not tell. The difference
+# matters. A test run that ran no tests did not pass; it is an error, so a
+# loop that stops on "passed" does not stop on a suite that found nothing.
+#
+# Verifiers are a core kind, kept in hr_state$verifiers and registered with
+# hr_register("verifier", ...). Three are built in: "tests", "quote" and the
+# advisory "entailment" (core-verify-entailment.R). Each
+# verifier may carry controls: a candidate it must pass and one it must fail.
+# Its conformance check runs both, so a verifier that passes everything, or
+# fails everything, is caught before it is trusted.
+
+.hr_verdict_status <- c("passed", "failed", "error")
+
+#' A verifier's verdict
+#'
+#' `hr_verdict()` builds what a verifier returns: whether the candidate
+#' passed, failed, or could not be checked, with a line saying why.
+#'
+#' @param status `"passed"`, `"failed"` or `"error"`. An error means the
+#'   verifier could not tell, such as a test run that ran no tests.
+#' @param detail One line saying why, for a person or a model.
+#' @param evidence Anything the verifier wants to keep with the verdict, such
+#'   as the command result of a test run. `NULL` for none.
+#' @return An object of class `hr_verdict`: a list with `status`, `detail`
+#'   and `evidence`.
+#' @seealso [hr_verify()]
+#' @family harness
+#' @export
+#' @examples
+#' hr_verdict("failed", "2 tests failed")
+hr_verdict <- function(status, detail = "", evidence = NULL) {
+  if (!is.character(status) || length(status) != 1L || !status %in% .hr_verdict_status) {
+    gr_abort("A verdict's `status` must be \"passed\", \"failed\" or \"error\".",
+             class = "gr_bad_setting")
+  }
+  structure(list(status = status, detail = mark_utf8(as_chr1(detail, "")),
+                 evidence = evidence), class = "hr_verdict")
+}
+
+#' @export
+print.hr_verdict <- function(x, ...) {
+  cat(sprintf("<hr_verdict> %s%s\n", x$status,
+              if (nzchar(x$detail)) paste0(": ", x$detail) else ""))
+  invisible(x)
+}
+
+#' Run a verifier on a candidate
+#'
+#' `hr_verify()` runs a registered verifier, or a verifier function, on one
+#' candidate and returns its verdict. A verifier that stops with an error, or
+#' returns something other than a verdict, gives a verdict of `"error"`
+#' rather than stopping the caller.
+#'
+#' Two verifiers are built in:
+#'
+#' \describe{
+#'   \item{`"tests"`}{Runs a test command with [hr_step_command()] under
+#'     `parse = "testthat"`. The candidate is a list with `argv` (the
+#'     command), and optionally `wd` and `timeout`. It passes when the run
+#'     reports no failures and at least one passing expectation; a run that
+#'     reports no expectations at all is an `"error"`, not a pass. The
+#'     command result is the verdict's evidence.}
+#'   \item{`"quote"`}{The candidate is a list with `quote` and `source`. It
+#'     passes when the quote appears in the source, with runs of white space
+#'     counted as one space. An empty quote is an `"error"`.}
+#'   \item{`"entailment"`}{Advisory. The candidate is a list with `claim`
+#'     and `source` (a passage); `ctx` gives the `client`, and optionally
+#'     `model`, `trace` and `max_output`. One fresh-context call asks whether
+#'     the passage entails the claim, contradicts it or neither, and for the
+#'     passage's words that decide it. Those words are checked like a quote:
+#'     a verdict the model cannot back with a verbatim quote counts as not
+#'     entailed. It passes when the passage entails the claim and fails
+#'     otherwise; the verdict's evidence holds `entailment`
+#'     (`"entailed"`, `"not_entailed"` or `"contradicted"`), the model's own
+#'     verdict, the quote, whether it verified and the reason. Model checks
+#'     pass many wrong answers, so use it to advise, never as the only gate,
+#'     and validate it on labelled pairs with [hr_judge_validate()] using a
+#'     judge from another model family before relying on it.}
+#' }
+#'
+#' Register a verifier of your own with
+#' `hr_register("verifier", name, fn = function(candidate, ctx) ...)`. Give
+#' it `controls = list(pass = ..., fail = ...)`, a candidate it must pass and
+#' one it must fail, and its conformance check runs both.
+#'
+#' @param verifier The name of a registered verifier, or a function of
+#'   `(candidate, ctx)` that returns an [hr_verdict()].
+#' @param candidate What to check, in the form the verifier takes.
+#' @param ctx A list of anything else the verifier needs. Empty by default.
+#' @return An [hr_verdict()].
+#' @seealso [hr_verdict()], [hr_register()], [hr_modules()]
+#' @family harness
+#' @export
+#' @examples
+#' hr_verify("quote", list(quote = "net income rose",
+#'                         source = "In 2024 net   income rose by 4%."))
+#' hr_verify("quote", list(quote = "net income fell", source = "Net income rose."))
+hr_verify <- function(verifier, candidate, ctx = list()) {
+  fn <- if (is.function(verifier)) verifier
+        else if (is_nonblank(verifier)) registry_get("verifier", verifier)$fn
+        else gr_abort("`verifier` must be a verifier's name or a function.",
+                      class = "gr_bad_setting")
+  if (!is.list(ctx)) gr_abort("`ctx` must be a list.", class = "gr_bad_setting")
+  got <- tryCatch(fn(candidate, ctx), error = function(e) {
+    hr_verdict("error", paste("The verifier stopped:", conditionMessage(e)))
+  })
+  if (!inherits(got, "hr_verdict")) {
+    return(hr_verdict("error", sprintf("The verifier returned an object of class %s, not a verdict.",
+                                       paste(class(got), collapse = "/"))))
+  }
+  got
+}
+
+#' The `set` of the verifier kind: file a verifier under `name`. `fn` is a
+#' function of (candidate, ctx). `controls`, when given, is a list with a
+#' `pass` and a `fail` candidate, which the conformance check runs.
+#' @noRd
+register_verifier <- function(name, fn, ..., description = "", calls = NULL, version = NULL,
+                              contract = NA_character_, controls = NULL) {
+  if (!is_nonblank(name)) gr_abort("A verifier's name must be a non-empty string.",
+                                   class = "gr_bad_setting")
+  if (...length()) {
+    gr_abort(sprintf("A verifier takes no settings of its own: got %s.",
+                     paste(names(list(...)), collapse = ", ")), class = "gr_bad_setting")
+  }
+  if (!is.function(fn) || length(formals(fn)) < 2L) {
+    gr_abort("A verifier must be a function of (candidate, ctx).", class = "gr_bad_setting")
+  }
+  if (!is.character(description) || length(description) != 1L || is.na(description)) {
+    gr_abort("`description` must be one string.", class = "gr_bad_setting")
+  }
+  if (!is.null(calls) && (!is.character(calls) || anyNA(calls) || !all(has_visible(calls)))) {
+    gr_abort("`calls` must be a character vector of call label stems.", class = "gr_bad_setting")
+  }
+  if (!is.null(controls) && !is.function(controls) &&
+      (!is.list(controls) || !all(c("pass", "fail") %in% names(controls)))) {
+    gr_abort("`controls` must be a list with a `pass` and a `fail` candidate, or a function that returns one.",
+             class = "gr_bad_setting")
+  }
+  # Kept as a function, so the listing leaves it out like the verifier itself.
+  if (!is.null(controls) && !is.function(controls)) {
+    fixed <- controls
+    controls <- function() fixed
+  }
+  entry <- list(name = name, fn = fn, description = description,
+                calls = unique(calls %||% character(0)),
+                has_controls = !is.null(controls), controls = controls,
+                version = version, contract = as_chr1(contract, NA_character_))
+  registry_set("verifiers", name, entry, state = hr_state)
+}
+
+#' The rules a verifier's conformance check applies to its two verdicts.
+#' @noRd
+verifier_rules <- function() {
+  is_verdict <- function(v) inherits(v, "hr_verdict") && v$status %in% .hr_verdict_status
+  list(
+    returns_verdict = function(out) {
+      ok <- is_verdict(out$pass) && is_verdict(out$fail)
+      list(ok = ok, detail = if (ok) "" else "a control did not return an hr_verdict")
+    },
+    passes_control = function(out) {
+      if (!is_verdict(out$pass)) return(NA)
+      list(ok = identical(out$pass$status, "passed"),
+           detail = sprintf("the passing control gave '%s'%s", out$pass$status,
+                            if (nzchar(out$pass$detail)) paste0(": ", out$pass$detail) else ""))
+    },
+    fails_control = function(out) {
+      if (!is_verdict(out$fail)) return(NA)
+      list(ok = identical(out$fail$status, "failed"),
+           detail = sprintf("the failing control gave '%s'%s", out$fail$status,
+                            if (nzchar(out$fail$detail)) paste0(": ", out$fail$detail) else ""))
+    })
+}
+
+#' The `check` of the verifier kind. The controls come from `input` when
+#' given, as list(pass =, fail =), else from the entry. A verifier with no
+#' controls cannot be checked, and says so.
+#' @noRd
+check_verifier <- function(name, client = NULL, input = NULL, ...) {
+  entry <- registry_get("verifier", name)
+  controls <- input %||% entry$controls
+  if (is.null(controls)) {
+    gr_abort(sprintf(paste0("Verifier '%s' has no controls to check it with: give ",
+                            "input = list(pass = , fail = )."), name),
+             class = "gr_bad_setting")
+  }
+  if (is.function(controls)) controls <- controls()
+  if (!is.null(attr(controls, "dir"))) on.exit(unlink(attr(controls, "dir"), recursive = TRUE), add = TRUE)
+  ctx <- list(client = client)
+  hr_check_module(entry$fn, function() {
+    list(pass = entry$fn(controls$pass, ctx), fail = entry$fn(controls$fail, ctx))
+  }, rules = verifier_rules(), kind = "verifier", name = name)
+}
+
+#' The verdict on a test run's result
+#'
+#' `hr_tests_verdict()` judges a parsed testthat run, wherever it ran: on
+#' this machine through [hr_step_command()], or in a sandbox. A run that
+#' reported no expectations, ran out of memory or ended some other way is
+#' an error, not a pass, because it shows nothing about the code. The
+#' built-in `"tests"` verifier and the coding agent's test gate both use it.
+#'
+#' @param res A command result with `parse = "testthat"`: a list with
+#'   `status` (`"passed"`, `"failed"` or another), `counts` (with `pass` and
+#'   `fail`) and, from a sandbox, `oom` (whether it ran out of memory).
+#' @return An [hr_verdict()], with `res` as its evidence.
+#' @seealso [hr_verify()], [hr_step_command()]
+#' @family harness
+#' @export
+#' @examples
+#' hr_tests_verdict(list(status = "failed", counts = c(pass = 4L, fail = 1L)))$detail
+#' hr_tests_verdict(list(status = "passed", counts = c(pass = 0L, fail = 0L)))$status
+hr_tests_verdict <- function(res) {
+  if (!is.list(res)) gr_abort("`res` must be a command result (a list).", class = "gr_bad_setting")
+  counts <- res$counts
+  if (isTRUE(res$oom)) {
+    return(hr_verdict("error", paste(
+      "The test run ran out of memory, which says nothing about the code;",
+      "give the run more memory."), evidence = res))
+  }
+  if (!identical(res$status, "passed") && !identical(res$status, "failed")) {
+    return(hr_verdict("error", sprintf("The test run ended with status '%s'.",
+                                       as_chr1(res$status, "unknown")), evidence = res))
+  }
+  ran <- if (is.null(counts)) 0L else counts[["pass"]] + counts[["fail"]]
+  if (ran == 0L) {
+    return(hr_verdict("error", "The test run reported no expectations, so it shows nothing.",
+                      evidence = res))
+  }
+  if (identical(res$status, "failed")) {
+    return(hr_verdict("failed", sprintf("%d failed, %d passed.", counts[["fail"]],
+                                        counts[["pass"]]), evidence = res))
+  }
+  hr_verdict("passed", sprintf("%d passed.", counts[["pass"]]), evidence = res)
+}
+
+#' The built-in "tests" verifier: a testthat run through hr_step_command().
+#' @noRd
+verifier_tests <- function(candidate, ctx) {
+  if (!is.list(candidate) || !is.character(candidate$argv) || !length(candidate$argv)) {
+    return(hr_verdict("error", "The candidate needs `argv`, the test command."))
+  }
+  step <- hr_step_command("verify", candidate$argv, parse = "testthat",
+                          timeout = candidate$timeout %||% 60, wd = candidate$wd)
+  hr_tests_verdict(step(list(), list())$check)
+}
+
+#' Controls for the "tests" verifier: a test file that passes and one that
+#' fails, written to a temporary directory and run with Rscript.
+#' @noRd
+verifier_tests_controls <- function() {
+  dir <- tempfile("hr-verify-")
+  dir.create(dir)
+  rscript <- file.path(R.home("bin"), "Rscript")
+  one <- function(file, body) {
+    path <- file.path(dir, file)
+    writeLines(c("library(testthat)", body), path)
+    list(argv = c(rscript, "-e",
+                  sprintf("testthat::test_file('%s', reporter = 'check')",
+                          gsub("\\\\", "/", path))),
+         timeout = 120)
+  }
+  structure(list(pass = one("test-pass.R", "test_that('one', expect_equal(1 + 1, 2))"),
+                 fail = one("test-fail.R", "test_that('one', expect_equal(1 + 1, 3))")),
+            dir = dir)
+}
+
+#' The built-in "quote" verifier: the quote appears in its source.
+#' @noRd
+verifier_quote <- function(candidate, ctx) {
+  squash <- function(x) trimws(gsub("[[:space:]]+", " ", enc2utf8(as_chr1(x, ""))))
+  if (!is.list(candidate)) return(hr_verdict("error", "The candidate needs `quote` and `source`."))
+  q <- squash(candidate$quote)
+  if (!nzchar(q)) return(hr_verdict("error", "The quote is empty."))
+  if (is.null(candidate$source)) return(hr_verdict("error", "The candidate has no `source`."))
+  src <- squash(paste(candidate$source, collapse = "\n"))
+  if (grepl(q, src, fixed = TRUE)) hr_verdict("passed", "The quote appears in the source.")
+  else hr_verdict("failed", "The quote does not appear in the source.")
+}
+
+#' Register the built-in verifiers, run by .onLoad().
+#' @noRd
+register_builtin_verifiers <- function() {
+  register_verifier("tests", verifier_tests,
+                    description = "A testthat run passes, with at least one expectation.",
+                    controls = verifier_tests_controls)
+  register_verifier("quote", verifier_quote,
+                    description = "A quote appears in its source text.",
+                    controls = list(pass = list(quote = "net income rose",
+                                                source = "In 2024 net income rose by 4%."),
+                                    fail = list(quote = "net income fell",
+                                                source = "In 2024 net income rose by 4%.")))
+  register_verifier("entailment", verifier_entailment,
+                    description = paste0("A model reads whether a passage supports a claim, ",
+                                         "backed by a verbatim quote. Advisory."),
+                    calls = "verify.entailment", controls = verifier_entailment_controls)
+  invisible(NULL)
+}

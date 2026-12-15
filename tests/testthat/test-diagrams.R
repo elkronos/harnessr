@@ -94,23 +94,20 @@ test_that("every function a diagram names is in harnessr", {
   }
 })
 
-test_that("layers.svg names both layers and the rule between them", {
-  txt <- paste(diagram_text(read_diagram("layers.svg")), collapse = "\n")
-  expect_match(txt, "Document layer: gr_ functions", fixed = TRUE)
-  expect_match(txt, "Core: hr_ functions", fixed = TRUE)
-  expect_match(txt, "never: core to document layer", fixed = TRUE)
-  expect_match(txt, "test-boundary.R", fixed = TRUE)
-})
-
-test_that("layers.svg lists what each layer holds, as the spec does", {
+test_that("layers.svg names the three layers and how they meet", {
   doc <- read_diagram("layers.svg")
-  expect_identical(diagram_text(doc, "core-item"),
-                   c("calls and clients", "trace", "models and prices", "context", "effort",
-                     "limits", "cache and replay", "composing", "evaluating",
-                     "registry and modules"))
-  expect_identical(diagram_text(doc, "doc-item"),
-                   c("ingest", "segment", "read", "screen", "extract", "claims", "synthesis",
-                     "review"))
+  expect_identical(diagram_text(doc, "layer-title"),
+                   c("Document layer: gr_ functions", "Agent layer: ag_ functions",
+                     "Core: hr_ functions"))
+  txt <- paste(diagram_text(doc), collapse = "\n")
+  expect_match(txt, "The layers meet only here", fixed = TRUE)
+  expect_match(txt, "Calls go down, never up", fixed = TRUE)
+  # Every function it names is exported.
+  fns <- unlist(strsplit(diagram_text(doc, "fn"), ", ", fixed = TRUE))
+  expect_gt(length(fns), 0)
+  for (f in sub("[(][)]$", "", fns)) {
+    expect_true(f %in% getNamespaceExports("harnessr"), info = f)
+  }
 })
 
 # The points of a <path> drawn with M and L, as a 2-row matrix of x and y.
@@ -119,7 +116,7 @@ path_points <- function(p) {
   matrix(as.numeric(regmatches(d, gregexpr("-?[0-9.]+", d))[[1]]), nrow = 2)
 }
 
-test_that("layers.svg draws calls going down and the crossed-out arrow going up", {
+test_that("layers.svg puts both layers above the core and draws calls going down", {
   doc <- read_diagram("layers.svg")
   layer_rect <- function(cls) {
     r <- xml2::xml_find_all(doc, sprintf("//rect[@class='%s']", cls))
@@ -127,27 +124,18 @@ test_that("layers.svg draws calls going down and the crossed-out arrow going up"
     as.numeric(c(xml2::xml_attr(r, "y"), xml2::xml_attr(r, "height")))
   }
   core <- layer_rect("core-layer")
-  docl <- layer_rect("doc-layer")
-  expect_lt(docl[1] + docl[2], core[1])
-
+  for (cls in c("doc-layer", "agent-layer")) {
+    l <- layer_rect(cls)
+    expect_lt(l[1] + l[2], core[1] + 1e-9)
+  }
   calls <- xml2::xml_find_all(doc, "//path[@class='call']")
-  expect_gte(length(calls), 4)
+  expect_gte(length(calls), 5)
   for (p in calls) {
     m <- path_points(p)
     expect_identical(ncol(m), 2L)
     expect_equal(m[1, 1], m[1, 2])
     expect_gt(m[2, 2], m[2, 1])
   }
-
-  never <- xml2::xml_find_all(doc, "//path[@class='never']")
-  expect_length(never, 1)
-  m <- path_points(never[[1]])
-  expect_identical(ncol(m), 2L)
-  expect_equal(m[1, 1], m[1, 2])
-  # It starts at the top of the core and ends at the bottom of the document
-  # layer: the call the core never makes.
-  expect_equal(m[2, 1], core[1])
-  expect_equal(m[2, 2], docl[1] + docl[2])
 })
 
 test_that("document-run.svg shows the stages of a run, in order, and what each hands on", {
@@ -168,6 +156,8 @@ test_that("document-run.svg shows the stages of a run, in order, and what each h
 
 # Which limits governor_check() reads in its call stage and in its send
 # stage, in the order it reads them.
+# A list of limits too long for its box wraps onto more lines of the same
+# class, so the tests join the lines with ", " to compare the list.
 governor_stage_limits <- function() {
   src <- paste(deparse(body(harnessr:::governor_check), width.cutoff = 500L), collapse = "\n")
   parts <- strsplit(src, "if (stage %in% c(\"both\", \"send\"))", fixed = TRUE)[[1]]
@@ -194,12 +184,14 @@ test_that("document-run.svg puts each governor limit under the stage that checks
   limits <- governor_stage_limits()
   expect_true(all(c("allowed_models", "max_calls") %in% limits[[1]]))
   expect_true(all(c("max_tokens_total", "max_cost_usd") %in% limits[[2]]))
-  expect_identical(diagram_text(doc, "limits-call"), paste(limits[[1]], collapse = ", "))
-  expect_identical(diagram_text(doc, "limits-send"), paste(limits[[2]], collapse = ", "))
+  expect_identical(paste(diagram_text(doc, "limits-call"), collapse = ", "),
+                   paste(limits[[1]], collapse = ", "))
+  expect_identical(paste(diagram_text(doc, "limits-send"), collapse = ", "),
+                   paste(limits[[2]], collapse = ", "))
   txt <- diagram_text(doc)
   at <- function(s) which(txt == s)
-  expect_identical(at(diagram_text(doc, "limits-call")), at("1. governor, before the cache") + 1L)
-  expect_identical(at(diagram_text(doc, "limits-send")), at("3. governor, on a cache miss") + 1L)
+  expect_identical(at(diagram_text(doc, "limits-call")[1]), at("1. governor, before the cache") + 1L)
+  expect_identical(at(diagram_text(doc, "limits-send")[1]), at("3. governor, on a cache miss") + 1L)
 })
 
 test_that("document-run.svg names the reserve under each governor stage", {
@@ -211,8 +203,11 @@ test_that("document-run.svg names the reserve under each governor stage", {
   expect_identical(sub(",.*$", "", shown), unlist(reserves))
   txt <- diagram_text(doc)
   at <- function(s) which(txt == s)
-  expect_identical(at(shown[[1]]), at("1. governor, before the cache") + 2L)
-  expect_identical(at(shown[[2]]), at("3. governor, on a cache miss") + 2L)
+  # Under the title and the lines of limits, however many those wrap onto.
+  n_call <- length(diagram_text(doc, "limits-call"))
+  n_send <- length(diagram_text(doc, "limits-send"))
+  expect_identical(at(shown[[1]]), at("1. governor, before the cache") + 1L + n_call)
+  expect_identical(at(shown[[2]]), at("3. governor, on a cache miss") + 1L + n_send)
 })
 
 test_that("request.svg shows the steps of one request and the limits of each stage", {
@@ -225,14 +220,16 @@ test_that("request.svg shows the steps of one request and the limits of each sta
                      "context overflow"))
   limits <- governor_stage_limits()
   reserves <- governor_stage_reserves()
-  expect_identical(diagram_text(doc, "limits-call"), paste(limits[[1]], collapse = ", "))
-  expect_identical(diagram_text(doc, "limits-send"), paste(limits[[2]], collapse = ", "))
+  expect_identical(paste(diagram_text(doc, "limits-call"), collapse = ", "),
+                   paste(limits[[1]], collapse = ", "))
+  expect_identical(paste(diagram_text(doc, "limits-send"), collapse = ", "),
+                   paste(limits[[2]], collapse = ", "))
   expect_identical(sub(",.*$", "", c(diagram_text(doc, "reserve-call"),
                                      diagram_text(doc, "reserve-send"))), unlist(reserves))
   txt <- diagram_text(doc)
   at <- function(s) which(txt == s)
-  expect_identical(at(diagram_text(doc, "limits-call")), at(steps[[2]]) + 1L)
-  expect_identical(at(diagram_text(doc, "limits-send")), at(steps[[4]]) + 1L)
+  expect_identical(at(diagram_text(doc, "limits-call")[1]), at(steps[[2]]) + 1L)
+  expect_identical(at(diagram_text(doc, "limits-send")[1]), at(steps[[4]]) + 1L)
   expect_identical(at(diagram_text(doc, "reserve-call")), at(steps[[2]]) + 2L)
   expect_identical(at(diagram_text(doc, "reserve-send")), at(steps[[4]]) + 2L)
   status <- harnessr:::.retryable_status
@@ -317,17 +314,12 @@ svg_class_text <- function(name, cls) {
 test_that("README and the guides show the diagrams, each with alt text", {
   root <- diagram_root()
   readme <- paste(readLines(file.path(root, "README.md"), warn = FALSE), collapse = "\n")
-  expect_match(readme, "![Two stacked layers", fixed = TRUE)
+  expect_match(readme, "![Three layers", fixed = TRUE)
   expect_match(readme, "](man/figures/layers.svg)", fixed = TRUE)
-  # The alt text names what each layer holds, as the diagram does.
-  alt <- regmatches(readme, regexpr("!\\[Two stacked layers[^]]+\\]", readme))
+  # The alt text names each layer and how they meet, as the diagram does.
+  alt <- regmatches(readme, regexpr("!\\[Three layers[^]]+\\]", readme))
   expect_length(alt, 1)
-  # An empty scan would skip the loop, so check first that each layer has items.
-  core_items <- svg_class_text("layers.svg", "core-item")
-  doc_items <- svg_class_text("layers.svg", "doc-item")
-  expect_gt(length(core_items), 0)
-  expect_gt(length(doc_items), 0)
-  for (item in c(core_items, doc_items)) {
+  for (item in c("document layer", "coding-agent layer", "core", "registry")) {
     expect_match(alt, item, fixed = TRUE, info = item)
   }
 

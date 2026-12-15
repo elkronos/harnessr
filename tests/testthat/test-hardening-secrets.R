@@ -317,8 +317,11 @@ test_that("with command_env_keep a program without R's start-up sees exactly the
   hr_options(command_env_keep = c("PATH", "HRT_KEEP_.*"))
   out <- hr_step_command("env", unname(env_prog))(list(), list())$check
   got <- sub("=.*$", "", strsplit(out$stdout, "\n", fixed = TRUE)[[1]])
-  # The shell that starts the program adds PWD, SHLVL and `_`.
-  expect_setequal(setdiff(got, c("PWD", "SHLVL", "_", "OLDPWD")), c("PATH", "HRT_KEEP_A"))
+  # The shell that starts the program adds PWD, SHLVL and `_`; the step adds
+  # the three variables that keep a child R from reading ~/.Renviron and
+  # ~/.Rprofile, which hold paths, not secrets.
+  expect_setequal(setdiff(got, c("PWD", "SHLVL", "_", "OLDPWD")),
+                  c("PATH", "HRT_KEEP_A", "R_ENVIRON_USER", "R_PROFILE_USER", "R_LIBS"))
 })
 
 test_that("a provider variable or a key value is shown only when kept by its exact name", {
@@ -586,4 +589,19 @@ test_that("each line of a hidden value that spans lines is masked in failures an
   d <- hr_command_digest(r, max_chars = 70000)
   for (ln in lines) expect_false(grepl(ln, d, fixed = TRUE))
   expect_true(endsWith(d, "END"))
+})
+
+test_that("a hidden variable set again by ~/.Renviron does not reach a child R", {
+  home <- withr::local_tempdir()
+  renviron <- file.path(home, ".Renviron")
+  writeLines("HRT_RENV_API_KEY=from-renviron", renviron)
+  withr::local_envvar(c(HRT_RENV_API_KEY = "from-session", R_ENVIRON_USER = renviron))
+  seen <- sec_seen(sec_env_step("HRT_RENV_API_KEY")(list(), list()))
+  expect_identical(unname(seen["HRT_RENV_API_KEY"]), "")
+  # The session's own setting is put back, and the child still finds the
+  # packages of this session's library.
+  expect_identical(Sys.getenv("R_ENVIRON_USER"), renviron)
+  libs <- hr_step_command("libs", c(sec_rscript, "-e",
+                                    "cat(requireNamespace('testthat', quietly = TRUE))"))
+  expect_identical(libs(list(), list())$check$stdout, "TRUE")
 })

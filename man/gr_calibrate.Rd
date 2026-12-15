@@ -365,9 +365,11 @@ Other corpus functions:
 \code{\link{gr_records}()},
 \code{\link{gr_reference}()},
 \code{\link{gr_reference_consensus}()},
+\code{\link{gr_repair}()},
 \code{\link{gr_resolve}()},
 \code{\link{gr_screen_sample_size}()},
 \code{\link{gr_search}()},
-\code{\link{gr_search_recall}()}
+\code{\link{gr_search_recall}()},
+\code{\link{gr_validate_stage}()}
 }
 \concept{corpus functions}

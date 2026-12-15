@@ -191,6 +191,12 @@ effort_to_send <- function(effort, label, info) {
 #' @noRd
 effort_body <- function(body, effort, api) {
   if (is.null(effort)) return(body)
+  if (identical(api, "messages")) {
+    oc <- body[["output_config", exact = TRUE]]
+    body$output_config <- if (is.list(oc)) utils::modifyList(oc, list(effort = effort))
+                          else list(effort = effort)
+    return(body)
+  }
   r <- body[["reasoning", exact = TRUE]]
   if (identical(api, "responses")) {
     body$reasoning <- if (is.list(r)) utils::modifyList(r, list(effort = effort))

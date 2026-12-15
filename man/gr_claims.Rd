@@ -92,7 +92,10 @@ studies: 5 of 5 gives 0.0625. \code{low_power} is \code{TRUE} when the tally is
 5 studies or fewer, so that no split of it can reach p < 0.05. See
 "Direction of effect" below.}
 \item{\code{support}}{Long: \code{claim_id}, \code{study}, \code{role} (\code{"supports"} or
-\code{"contradicts"}). Join it to \verb{$studies} to reach documents and quotes.}
+\code{"contradicts"}). Join it to \verb{$studies} to reach documents and quotes.
+When the extraction carried its evidence, also \code{document_id},
+\code{chunk_ids} and \code{pages}: where the study's verified values are in its
+document (chunk ids and pages comma-joined, or NA).}
 \item{\code{studies}}{The rows the claims were drawn from, numbered.}
 \item{\code{dropped}}{What verification removed, and why.}
 \item{\code{partial}}{\code{TRUE} when some studies contributed nothing because
@@ -104,9 +107,10 @@ reconciled, so one finding may appear as more than one claim.}
 \item{\code{hidden}}{The columns withheld from the model as bibliographic.}
 \item{\code{values}}{Each extracted value of the studies, one row per study
 and field: \code{study}, \code{document}, \code{field}, \code{value}, \code{status}
-(\code{"verified"}, \code{"unverified"} or \code{"not reported"}) and \code{quote} (the
-verified quote, else the closest one given, else \code{NA}). Empty for a
-bare table, which carries no quotes.}
+(\code{"verified"}, \code{"unverified"} or \code{"not reported"}), \code{quote} (the
+verified quote, else the closest one given, else \code{NA}), and
+\code{document_id}, \code{chunk_id} and \code{page}, where that quote is in the
+document. Empty for a bare table, which carries no quotes.}
 \item{\code{moderators}}{One row per claim that names a moderator:
 \code{claim_id}, \code{moderator}, \code{declared}, \code{exploratory}, \code{n_support} and
 \code{n_contradict} (the studies on each side that report it),

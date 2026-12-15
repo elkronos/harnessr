@@ -1,0 +1,161 @@
+# test-config.R: hr_config(), its profiles, hash, diff and print.
+
+test_that("a configuration resolves every setting with its defaults", {
+  cfg <- hr_config()
+  expect_s3_class(cfg, "hr_config")
+  expect_identical(cfg$profile, "laptop")
+  expect_false(cfg$automated)
+  expect_identical(cfg$values$budget.max_usd, 3)
+  expect_identical(cfg$values$repair.rounds, 3L)
+  expect_identical(cfg$values$context.strategy, "clear_tool_outputs")
+  expect_identical(cfg$values$safety.mask_secrets, TRUE)
+  expect_length(cfg$caps_off, 0L)
+})
+
+test_that("the hash is stable across the order settings are given in", {
+  a <- hr_config(budget.max_usd = 1, repair.rounds = 2L)
+  b <- hr_config(repair.rounds = 2L, budget.max_usd = 1)
+  expect_identical(hr_config_hash(a), hr_config_hash(b))
+  expect_match(hr_config_hash(a), "^[0-9a-f]{64}$")
+  expect_false(identical(hr_config_hash(a), hr_config_hash(hr_config())))
+  # Switching a cap off changes the hash too.
+  expect_false(identical(hr_config_hash(hr_config(budget.max_steps = Inf)),
+                         hr_config_hash(hr_config())))
+})
+
+test_that("invalid values give classed errors naming the setting", {
+  expect_error(hr_config(budget.max_usdd = 1), class = "hr_unknown_param")
+  expect_error(hr_config(context.strategy = "forget_all"), "context.strategy",
+               class = "gr_bad_setting")
+  expect_error(hr_config(safety.network = "yes"), "safety.network", class = "gr_bad_setting")
+  expect_error(hr_config(profile = "cloud"), class = "gr_bad_setting")
+  expect_error(hr_config("laptop", 3), class = "gr_bad_setting")
+  expect_error(hr_config(overlay = "x"), class = "gr_bad_setting")
+})
+
+test_that("caps are on by default and Inf switches one off, which is reported", {
+  cfg <- hr_config("automated", budget.max_steps = Inf, budget.max_usd = Inf)
+  expect_identical(cfg$caps_off, c("budget.max_steps", "budget.max_usd"))
+  expect_true(any(grepl("Caps switched off: budget.max_steps, budget.max_usd",
+                        format(cfg), fixed = TRUE)))
+})
+
+test_that("an automated profile refuses a looser safety setting, a laptop one allows it", {
+  expect_error(hr_config("automated", safety.network = TRUE), class = "hr_loosened")
+  expect_error(hr_config("scale", safety.mask_secrets = FALSE), class = "hr_loosened")
+  expect_error(hr_config("automated", safety.apply_patch = TRUE), class = "hr_loosened")
+  expect_true(hr_config("laptop", safety.network = TRUE)$values$safety.network)
+  # Tightening is always allowed.
+  expect_identical(hr_config("automated", safety.max_denials = 2L)$values$safety.max_denials, 2L)
+})
+
+test_that("profiles and overlays layer under your own settings", {
+  expect_identical(hr_config_profile("laptop"), list())
+  expect_identical(hr_config("scale")$values$safety.sandbox, "container")
+  cfg <- hr_config("scale", overlay = list(repair.rounds = 1L, tools.timeout_s = 100),
+                   tools.timeout_s = 200)
+  expect_identical(cfg$values$repair.rounds, 1L)
+  expect_identical(cfg$values$tools.timeout_s, 200)
+  # The secret guard is on by default now, so no profile sets it.
+  expect_setequal(cfg$set, c("tools.timeout_s", "safety.sandbox", "repair.rounds"))
+})
+
+test_that("diff lists only the settings that differ", {
+  d <- hr_config_diff(hr_config(), hr_config(budget.max_usd = 1))
+  expect_identical(d$setting, "budget.max_usd")
+  expect_identical(c(d$a, d$b), c("3", "1"))
+  expect_identical(nrow(hr_config_diff(hr_config(), hr_config())), 0L)
+  expect_error(hr_config_diff(hr_config(), list()), class = "gr_bad_setting")
+})
+
+test_that("the print groups the guesses apart and every setting has evidence", {
+  out <- format(hr_config())
+  expect_true("Settings that are guesses, to calibrate:" %in% out)
+  guesses <- out[seq(which(out == "Settings that are guesses, to calibrate:") + 1L, length(out))]
+  expect_true(any(grepl("budget.max_usd", guesses, fixed = TRUE)))
+  tab <- harnessr:::config_table(hr_config())
+  expect_false(anyNA(tab$basis))
+  expect_true(all(tab$basis %in% c("tested", "practice", "inferred", "guess")))
+  expect_output(print(hr_config()), "hr_config 0.3")
+})
+
+test_that("a configuration wins over hr_options for its run and puts them back", {
+  old <- hr_options("mask_secrets")
+  on.exit(hr_options(mask_secrets = old), add = TRUE)
+  hr_options(mask_secrets = FALSE)
+  skip_if_no_agent()
+  seen <- NULL
+  cl <- hr_mock_client(function(messages, params) {
+    seen <<- hr_options("mask_secrets")
+    "Done."
+  })
+  ag_toy_run(NULL, client = cl, config = hr_config("laptop"))
+  expect_true(seen)
+  expect_false(hr_options("mask_secrets"))
+})
+
+test_that("safety.auto_approve is renamed safety.unattended, which only tightens", {
+  expect_warning(cfg <- hr_config("laptop", safety.auto_approve = TRUE),
+                 class = "hr_setting_renamed")
+  expect_true(cfg$values[["safety.unattended"]])
+  expect_null(cfg$values[["safety.auto_approve"]])
+  expect_false(hr_config("laptop")$values[["safety.unattended"]])
+  # TRUE is the stricter value: an automated run may set it.
+  expect_true(hr_config("automated", safety.unattended = TRUE)$values[["safety.unattended"]])
+})
+
+test_that("settings that nothing read are gone, and the loop's fixed values are settings", {
+  for (k in c("loop.planner", "memory.experience", "experiment.workers")) {
+    expect_error(do.call(hr_config, c(list("laptop"), stats::setNames(list(TRUE), k))))
+  }
+  expect_error(hr_config("laptop", safety.sandbox = "seatbelt"), class = "gr_bad_setting")
+  v <- hr_config("laptop")$values
+  expect_identical(v[["guards.max_continuations"]], 2L)
+  expect_true(v[["guards.empty_patch"]])
+  expect_identical(v[["tools.search_max_hits"]], 100L)
+})
+
+test_that("caps = sets several caps at once, and \"off\" switches them all off", {
+  cfg <- hr_config("laptop", caps = list(usd = 1, minutes = 10, tokens = 5e5))
+  expect_identical(cfg$values$budget.max_usd, 1)
+  expect_identical(cfg$values$budget.max_wall_clock_s, 600)
+  expect_identical(cfg$values$budget.max_tokens, 5e5)
+  expect_identical(cfg$caps_off, character(0))
+  off <- hr_config("automated", caps = "off")
+  expect_setequal(off$caps_off, c("budget.max_steps", "budget.max_usd",
+                                  "budget.max_wall_clock_s", "budget.max_calls",
+                                  "budget.max_tokens"))
+  expect_output(print(off), "Caps switched off")
+  expect_identical(hr_config(caps = list(steps = "off"))$caps_off, "budget.max_steps")
+  expect_error(hr_config(caps = list(dollars = 1)), class = "gr_bad_setting")
+  expect_error(hr_config(caps = list(usd = "lots")), class = "gr_bad_setting")
+  expect_error(hr_config(caps = list(usd = 1), budget.max_usd = 2), class = "gr_bad_setting")
+})
+
+test_that("the token cap is on by default and reaches the governor", {
+  cfg <- hr_config()
+  expect_identical(cfg$values$budget.max_tokens, 2e6)
+  expect_equal(hr_config_governor(cfg)$max_tokens_total, 2e6)
+  expect_null(hr_config_governor(hr_config(caps = list(tokens = Inf)))$max_tokens_total)
+})
+
+test_that("context.max_tokens takes \"window\", and the trigger stays in 0.5 to 0.95", {
+  w <- hr_config(context.max_tokens = "window")
+  expect_identical(w$values$context.max_tokens, Inf)
+  expect_identical(hr_config_hash(w), hr_config_hash(hr_config(context.max_tokens = Inf)))
+  expect_error(hr_config(context.max_tokens = "lots"), class = "gr_bad_setting")
+  expect_warning(small <- hr_config(context.max_tokens = 100), class = "hr_param_clamped")
+  expect_identical(small$values$context.max_tokens, 2000)
+  expect_warning(low <- hr_config(context.trigger_fraction = 0.3), class = "hr_param_clamped")
+  expect_identical(low$values$context.trigger_fraction, 0.5)
+  expect_warning(high <- hr_config(context.trigger_fraction = 0.99), class = "hr_param_clamped")
+  expect_identical(high$values$context.trigger_fraction, 0.95)
+  expect_identical(hr_config(context.trigger_fraction = 0.9)$values$context.trigger_fraction, 0.9)
+})
+
+test_that("an automated configuration hashes apart from the same values by hand", {
+  a <- hr_config("automated")
+  l <- hr_config("laptop")
+  expect_identical(a$values, l$values)
+  expect_false(identical(hr_config_hash(a), hr_config_hash(l)))
+})

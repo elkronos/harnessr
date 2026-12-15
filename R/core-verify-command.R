@@ -87,6 +87,12 @@ command_expect_pass <- function(x, p, params) {
 #' @noRd
 .hr_command_output_cap <- 65536L
 
+#' The variables testthat reads to decide that it runs inside a coding agent,
+#' when it prints a reporter without test names. A step that parses testthat
+#' output unsets them for the call and puts them back after it.
+#' @noRd
+.hr_command_agent_markers <- c("AGENT", "CLAUDECODE", "GEMINI_CLI", "CURSOR_AGENT")
+
 #' A step that runs a program
 #'
 #' `hr_step_command()` builds a step that runs one program you name, such as
@@ -221,6 +227,16 @@ command_expect_pass <- function(x, p, params) {
 #' A provider variable, or one that holds an `api_headers` value or the
 #' `harnessr.api_key` key, is shown only when an entry is its name itself.
 #' [hr_options()] gives a starting list.
+#'
+#' When any variable is hidden, the program also gets `R_ENVIRON_USER` and
+#' `R_PROFILE_USER` pointing at an empty file, so a child R does not read
+#' `~/.Renviron` or `~/.Rprofile` and set a hidden variable again, and
+#' `R_LIBS` set to this session's library paths, so it still finds the
+#' packages an `R_LIBS_USER` in `~/.Renviron` pointed at. These three are
+#' added even under `command_env_keep`. With `parse = "testthat"` the
+#' variables testthat reads to detect a coding agent (`AGENT`, `CLAUDECODE`,
+#' `GEMINI_CLI`, `CURSOR_AGENT`) are unset for the call, since under them
+#' testthat prints failures without test names.
 #'
 #' With `hr_options(command_temp_home = TRUE)` the program gets `HOME` (and
 #' `USERPROFILE` on Windows) set to an empty folder made for the call and
@@ -472,6 +488,25 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
   if (length(hidden)) {
     Sys.unsetenv(names(hidden))
     on.exit(do.call(Sys.setenv, as.list(hidden)), add = TRUE)
+    # A child R reads ~/.Renviron and ~/.Rprofile at start-up, which can set
+    # the very variables hidden above. Both point at an empty file for the
+    # call; R_LIBS carries this session's library paths, since an
+    # R_LIBS_USER set in ~/.Renviron would otherwise be lost.
+    empty <- tempfile("hr-cmd-renviron-")
+    file.create(empty)
+    startup <- command_env_set(c(
+      R_ENVIRON_USER = empty, R_PROFILE_USER = empty,
+      R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)))
+    on.exit({
+      command_env_restore(startup)
+      unlink(empty)
+    }, add = TRUE)
+  }
+  if (testthat) {
+    # testthat switches to a reporter without test names when it sees one of
+    # these, as it does when the session runs inside a coding agent.
+    markers <- command_env_set(unset = .hr_command_agent_markers)
+    on.exit(command_env_restore(markers), add = TRUE)
   }
   if (isTRUE(hr_options("command_temp_home"))) {
     home <- tempfile("hr-cmd-home-")
@@ -611,6 +646,28 @@ command_home_vars <- function(windows = .Platform$OS.type == "windows") {
   c("HOME", if (windows) "USERPROFILE")
 }
 
+#' Set and unset environment variables for a command, returning what they
+#' were before, for command_env_restore().
+#' @noRd
+command_env_set <- function(set = character(0), unset = character(0)) {
+  vars <- unique(c(names(set), unset))
+  before <- Sys.getenv(vars, unset = NA, names = TRUE)
+  if (length(unset)) Sys.unsetenv(unset)
+  if (length(set)) do.call(Sys.setenv, as.list(set))
+  before
+}
+
+#' Put back the variables command_env_set() changed: the ones that were set
+#' get their old values, the others are unset again.
+#' @noRd
+command_env_restore <- function(before) {
+  was <- before[!is.na(before)]
+  if (length(was)) do.call(Sys.setenv, as.list(was))
+  gone <- names(before)[is.na(before)]
+  if (length(gone)) Sys.unsetenv(gone)
+  invisible(NULL)
+}
+
 #' Which variable names a keep list keeps: each entry is a Perl regular
 #' expression matched against the whole name, as if it began with ^ and
 #' ended with $, with regard to case except on Windows.
@@ -666,6 +723,8 @@ command_testthat_counts <- function(text) {
 #' stop reporter prints the same headers and parses to the same rows. Another
 #' format, such as the summary reporter's numbered headers, gives zero rows.
 #' The headers are text on stdout, so the program can print false ones.
+#' testthat's reporter for coding agents prints "FAILURE: 'test-x.R:2:3'"
+#' followed by hyphens, with no test name; those rows have `test` NA.
 #' @noRd
 command_testthat_failures <- function(text) {
   if (!is.character(text) || length(text) != 1L || is.na(text) || !nzchar(text)) {
@@ -682,24 +741,37 @@ command_testthat_failures <- function(text) {
   # A rule line, or a heading between rules such as "== Skipped tests ==".
   # A message that starts with two hyphens, as "-- note", is neither.
   ruled <- paste0("^", rule, "{3,}$|^", rule, "{2} .*", rule, "{3,}$")
+  agent <- "^(?:FAILURE|ERROR): '([^']*)' -+$"
   at <- grep(header, lines, perl = TRUE)
-  if (!length(at)) return(command_no_failures())
+  at_agent <- grep(agent, lines, perl = TRUE)
+  if (!length(at) && !length(at_agent)) return(command_no_failures())
   parts <- regmatches(lines[at], regexec(header, lines[at], perl = TRUE))
   # Only a header that opens with a rule closes with one; the progress
   # reporter's bare header ends with the test name, which can end in " -".
   test <- vapply(parts, `[`, "", 4L)
   open <- nzchar(vapply(parts, `[`, "", 2L))
   test[open] <- sub(" (?:\u2500+|-+)$", "", test[open], perl = TRUE)
+  location <- vapply(parts, `[`, "", 3L)
+  if (length(at_agent)) {
+    agent_parts <- regmatches(lines[at_agent], regexec(agent, lines[at_agent], perl = TRUE))
+    test <- c(test, rep(NA_character_, length(at_agent)))
+    location <- c(location, vapply(agent_parts, `[`, "", 2L))
+    at <- c(at, at_agent)
+    ord <- order(at)
+    at <- at[ord]
+    test <- test[ord]
+    location <- location[ord]
+  }
+  is_header <- function(x) grepl(header, x, perl = TRUE) || grepl(agent, x, perl = TRUE)
   message <- vapply(at, function(i) {
     nxt <- lines[seq_len(length(lines) - i) + i]
     nxt <- nxt[nzchar(trimws(nxt))]
-    if (!length(nxt) || grepl(header, nxt[1], perl = TRUE) ||
-        grepl(ruled, nxt[1], perl = TRUE)) {
+    if (!length(nxt) || is_header(nxt[1]) || grepl(ruled, nxt[1], perl = TRUE)) {
       return(NA_character_)
     }
     trimws(nxt[1])
   }, character(1))
-  data.frame(test = test, location = vapply(parts, `[`, "", 3L),
+  data.frame(test = test, location = location,
              message = message, stringsAsFactors = FALSE)
 }
 

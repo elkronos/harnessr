@@ -1,5 +1,105 @@
 {
   "exports": {
+    "ag_audit": {
+      "formals": ["path", "canaries = character(0)"],
+      "type": "function"
+    },
+    "ag_calibrate": {
+      "formals": ["client", "model", "tasks", "grid", "dir", "max_usd", "base = NULL", "seeds = 1:3", "margin = 0.1", "pairing_tasks = 2L", "sandbox = NULL", "workers = 1L", "repo = NULL", "worker_setup = NULL"],
+      "type": "function"
+    },
+    "ag_command_allowlist": {
+      "formals": [],
+      "type": "function"
+    },
+    "ag_experiment_runner": {
+      "formals": ["client", "model = NULL", "sandbox = NULL", "..."],
+      "type": "function"
+    },
+    "ag_mine_tasks": {
+      "formals": ["repo", "name", "max_tasks = 60L", "max_r_files = 4L", "max_r_lines = 300L", "max_test_files = 3L", "prefix = \"c\""],
+      "type": "function"
+    },
+    "ag_policy": {
+      "formals": ["protected = ag_protected_default()", "network = FALSE", "max_denials = 5L", "automated = TRUE", "rules = list()", "allowlist = NULL"],
+      "type": "function"
+    },
+    "ag_policy_check": {
+      "formals": ["policy", "call", "ctx = list()"],
+      "type": "function"
+    },
+    "ag_reference_config": {
+      "formals": ["..."],
+      "type": "function"
+    },
+    "ag_replay": {
+      "formals": ["run_dir", "..."],
+      "type": "function"
+    },
+    "ag_report": {
+      "formals": ["result", "path = NULL"],
+      "type": "function"
+    },
+    "ag_result": {
+      "formals": ["run_dir"],
+      "type": "function"
+    },
+    "ag_resume": {
+      "formals": ["run_dir", "client", "config = NULL", "allow_uncapped = FALSE", "..."],
+      "type": "function"
+    },
+    "ag_run": {
+      "formals": ["task", "client", "config = hr_config(\"laptop\")", "model = NULL", "run_dir = NULL", "sandbox = NULL", "approve = NULL", "keep_sandbox = FALSE", "allow_uncapped = FALSE", "..."],
+      "type": "function"
+    },
+    "ag_run_file": {
+      "formals": ["path"],
+      "type": "function"
+    },
+    "ag_sandbox": {
+      "formals": ["repo", "ref = \"HEAD\"", "kind = \"copy\"", "dir = NULL", "..."],
+      "type": "function"
+    },
+    "ag_sandbox_image": {
+      "formals": ["name = ag_image_default()", "docker = \"docker\""],
+      "type": "function"
+    },
+    "ag_sandbox_size": {
+      "formals": ["tasks", "memory = \"8g\"", "cpus = NULL", "repeats = 1L", "sandbox = \"container\"", "timeout = 900", "repo = NULL", "..."],
+      "type": "function"
+    },
+    "ag_seatbelt_profile": {
+      "formals": ["write", "deny_read = file.path(path.expand(\"~\"), .ag_seatbelt_deny_read)"],
+      "type": "function"
+    },
+    "ag_task": {
+      "formals": ["repo", "prompt", "test = NULL", "ref = \"HEAD\"", "id = NULL", "protected = NULL", "hidden = NULL", "cluster = NULL", "replaced = c(\"remove\", \"keep\")", "family = NULL", "size = NULL"],
+      "type": "function"
+    },
+    "ag_task_set": {
+      "formals": ["specs", "name"],
+      "type": "function"
+    },
+    "ag_task_set_read": {
+      "formals": ["path"],
+      "type": "function"
+    },
+    "ag_task_set_tasks": {
+      "formals": ["set", "repo = NULL"],
+      "type": "function"
+    },
+    "ag_task_set_verify": {
+      "formals": ["set", "repo", "sandbox = \"container\"", "timeout = 900", "name = set$name", "progress = interactive()", "workers = 1L"],
+      "type": "function"
+    },
+    "ag_task_set_write": {
+      "formals": ["set", "dir"],
+      "type": "function"
+    },
+    "ag_tool": {
+      "formals": ["name", "fn", "description", "args = NULL", "version = NULL", "example = NULL"],
+      "type": "function"
+    },
     "answer_document": {
       "formals": ["source", "question", "recipe = \"auto\"", "client = NULL", "return = c(\"answer\", \"text\", \"json\")", "trace = NULL", "..."],
       "type": "function"
@@ -72,6 +172,10 @@
       "formals": [],
       "type": "function"
     },
+    "gr_experiment_runner": {
+      "formals": ["client", "max_usd = 0.5", "max_calls = 50"],
+      "type": "function"
+    },
     "gr_extract": {
       "formals": ["sources", "fields", "goal = NULL", "recipe = \"research\"", "client = NULL", "store = NULL", "resolve = c(\"first\", \"model\", \"vote\")", "require_quote = FALSE", "on_error = c(\"continue\", \"stop\")", "max_total_usd = NULL", "max_total_calls = NULL", "keep_answers = FALSE", "recursive = FALSE", "trace = NULL", "agreement_columns = FALSE", "..."],
       "type": "function"
@@ -109,7 +213,7 @@
       "type": "function"
     },
     "gr_ingest_spec": {
-      "formals": ["clean = \"standard\"", "ocr = c(\"auto\", \"always\", \"never\")", "ocr_lang = \"eng\"", "ocr_dpi = 300", "ocr_min_chars = 40L", "min_chars = 20L", "extractor = NULL", "parallel = NULL", "cleaner_opts = list()", "layout = c(\"auto\", \"raw\")", "layout_opts = list()", "ocr_trigger = c(\"raw_text\", \"after_running_lines\")", "ocr_confidence = FALSE"],
+      "formals": ["clean = \"standard\"", "ocr = c(\"auto\", \"always\", \"never\")", "ocr_lang = \"eng\"", "ocr_dpi = 300", "ocr_min_chars = 40L", "min_chars = 20L", "extractor = NULL", "parallel = NULL", "cleaner_opts = list()", "layout = c(\"auto\", \"raw\")", "layout_opts = list()", "ocr_trigger = c(\"raw_text\", \"after_running_lines\")", "ocr_confidence = FALSE", "hidden_text = c(\"off\", \"flag\", \"drop\")"],
       "type": "function"
     },
     "gr_inventory": {
@@ -173,7 +277,7 @@
       "type": "function"
     },
     "gr_read_spec": {
-      "formals": ["reader = \"map_reduce\"", "model = NULL", "temperature = NULL", "max_answer_tokens = 1500L", "max_chunk_tokens = 700L", "max_summary_tokens = 500L", "top_k = 6L", "min_score = -Inf", "mmr = 1", "context_order = c(\"relevance\", \"document\", \"edges\")", "rerank_candidates = 20L", "rerank_min_score = 4", "fan_in = 5L", "max_levels = 5L", "max_rounds = 4L", "preview_tokens = 1200L", "restate = c(\"auto\", \"always\", \"never\", \"window\")", "members = NULL", "cite = FALSE", "skim_model = NULL", "summary_model = NULL", "parallel = NULL", "delay_between_calls = 0", "on_overflow = c(\"warn\", \"error\")", "effort = NULL", "premise = FALSE", "verify = FALSE", "accept_near_verbatim = FALSE", "max_merge_levels = 6L", "restate_tokens = 1200L", "bm25_k1 = 1.5", "bm25_b = 0.75", "lexical_blend = 0.5", "unskip_k = 0L", "reread_on = c(\"never\", \"not_found\")", "low_score = c(\"not_found\", \"read_top_k\")", "fusion = c(\"default\", \"rrf\")", "rrf_k = 60", "answer_format = c(\"parsed\", \"schema\")", "premise_verdict = c(\"sentence\", \"structured\")", "context_policy = NULL", "refine_state = c(\"draft\", \"ledger\")", "effort_mode = c(\"static\", \"escalate\")", "..."],
+      "formals": ["reader = \"map_reduce\"", "model = NULL", "temperature = NULL", "max_answer_tokens = 1500L", "max_chunk_tokens = 700L", "max_summary_tokens = 500L", "top_k = 6L", "min_score = -Inf", "mmr = 1", "context_order = c(\"relevance\", \"document\", \"edges\")", "rerank_candidates = 20L", "rerank_min_score = 4", "fan_in = 5L", "max_levels = 5L", "max_rounds = 4L", "preview_tokens = 1200L", "restate = c(\"auto\", \"always\", \"never\", \"window\")", "members = NULL", "cite = FALSE", "skim_model = NULL", "summary_model = NULL", "parallel = NULL", "delay_between_calls = 0", "on_overflow = c(\"warn\", \"error\")", "effort = NULL", "premise = FALSE", "verify = FALSE", "accept_near_verbatim = FALSE", "max_merge_levels = 6L", "restate_tokens = 1200L", "bm25_k1 = 1.5", "bm25_b = 0.75", "lexical_blend = 0.5", "unskip_k = 0L", "reread_on = c(\"never\", \"not_found\")", "low_score = c(\"not_found\", \"read_top_k\")", "fusion = c(\"default\", \"rrf\")", "rrf_k = 60", "answer_format = c(\"parsed\", \"schema\")", "premise_verdict = c(\"sentence\", \"structured\")", "context_policy = NULL", "refine_state = c(\"draft\", \"ledger\")", "effort_mode = c(\"static\", \"escalate\")", "findings = c(\"text\", \"structured\")", "max_tool_steps = 8L", "..."],
       "type": "function"
     },
     "gr_reader_signature": {
@@ -182,6 +286,26 @@
     },
     "gr_readers": {
       "formals": [],
+      "type": "function"
+    },
+    "gr_reading_set": {
+      "formals": ["specs", "name", "root"],
+      "type": "function"
+    },
+    "gr_reading_set_read": {
+      "formals": ["path"],
+      "type": "function"
+    },
+    "gr_reading_set_verify": {
+      "formals": ["set", "root", "spec = NULL"],
+      "type": "function"
+    },
+    "gr_reading_set_write": {
+      "formals": ["set", "dir"],
+      "type": "function"
+    },
+    "gr_reading_tasks": {
+      "formals": ["set", "root"],
       "type": "function"
     },
     "gr_recheck": {
@@ -232,6 +356,10 @@
       "formals": ["name", "fn", "description = \"\"", "cost = c(\"free\", \"embedding\", \"llm\")", "needs_client = FALSE", "calls = NULL"],
       "type": "function"
     },
+    "gr_repair": {
+      "formals": ["synthesis", "client", "mode = c(\"verbatim\", \"rewrite_flagged\", \"second_pass\", \"suggest\")", "max_rounds = 2L", "model = NULL", "trace = NULL"],
+      "type": "function"
+    },
     "gr_resolve": {
       "formals": ["screening", "document", "decision", "by", "reason = NA_character_", "at = Sys.time()"],
       "type": "function"
@@ -242,6 +370,10 @@
     },
     "gr_review_sheet": {
       "formals": ["queue", "outputs", "path", "rubric = NULL", "reviewers = 1", "blind = TRUE", "seed = NULL"],
+      "type": "function"
+    },
+    "gr_route_calibrate": {
+      "formals": ["set", "root", "client", "dir", "routes = c(\"stuff\", \"retrieve\", \"map_reduce\")", "buckets = c(0, 4000, 16000, 64000, Inf)", "seeds = 1L", "max_usd = 5", "run_usd = 0.5", "tolerance = 0.05", "model = NULL"],
       "type": "function"
     },
     "gr_scorer_answer": {
@@ -316,8 +448,36 @@
       "formals": ["extraction", "protocol = NULL", "outline = NULL", "question = NULL", "client = NULL", "model = NULL", "max_section_tokens = 1200L", "temperature = NULL", "include_unclear = FALSE", "cite_style = c(\"auto\", \"marker\", \"author-year\", \"numeric\")", "bib = NULL", "style = NULL", "coherence = FALSE", "references = TRUE", "claims = NULL", "gaps = NULL", "trace = NULL", "effort = NULL", "coherence_rounds = 1L", "figure_bands = c(about = 0.1, over = 0.25, under = 0.25)", "prominence = c(top = 1/3, middle = 1/3)", "study_weights = NULL", "revision_check = c(\"lexicon\", \"judge\")", "context_policy = NULL", "context_order = c(\"relevance\", \"document\", \"edges\")"],
       "type": "function"
     },
+    "gr_validate_answer": {
+      "formals": ["x"],
+      "type": "function"
+    },
+    "gr_validate_chunks": {
+      "formals": ["x"],
+      "type": "function"
+    },
+    "gr_validate_claims": {
+      "formals": ["x"],
+      "type": "function"
+    },
+    "gr_validate_extraction": {
+      "formals": ["x"],
+      "type": "function"
+    },
+    "gr_validate_screening": {
+      "formals": ["x"],
+      "type": "function"
+    },
+    "gr_validate_stage": {
+      "formals": ["x"],
+      "type": "function"
+    },
+    "gr_validate_synthesis": {
+      "formals": ["x"],
+      "type": "function"
+    },
     "gr_verify_evidence": {
-      "formals": ["answer", "chunks = NULL"],
+      "formals": ["answer", "chunks = NULL", "entailment = FALSE", "client = NULL", "model = NULL", "trace = NULL"],
       "type": "function"
     },
     "hr_add_turn": {
@@ -405,7 +565,7 @@
       "type": "function"
     },
     "hr_call": {
-      "formals": ["client", "messages", "model = NULL", "max_output = NULL", "temperature = NULL", "schema = NULL", "schema_name = \"result\"", "trace = NULL", "label = \"call\"", "...", "effort = NULL", "draw_index = 0L", "closing = FALSE"],
+      "formals": ["client", "messages", "model = NULL", "max_output = NULL", "temperature = NULL", "schema = NULL", "schema_name = \"result\"", "trace = NULL", "label = \"call\"", "...", "effort = NULL", "draw_index = 0L", "closing = FALSE", "tools = NULL"],
       "type": "function"
     },
     "hr_chain": {
@@ -421,11 +581,47 @@
       "type": "function"
     },
     "hr_client": {
-      "formals": ["model = NULL", "api = NULL", "api_key = NULL", "base_url = NULL", "embedding_model = NULL", "max_retries = NULL", "retry_pause_base = NULL", "timeout = NULL", "extra_body = list()", "headers = NULL"],
+      "formals": ["model = NULL", "api = NULL", "api_key = NULL", "base_url = NULL", "embedding_model = NULL", "max_retries = NULL", "retry_pause_base = NULL", "timeout = NULL", "extra_body = list()", "headers = NULL", "prompt_cache = c(\"5m\", \"1h\", \"none\")"],
       "type": "function"
     },
     "hr_command_digest": {
       "formals": ["x", "max_chars = 2000"],
+      "type": "function"
+    },
+    "hr_config": {
+      "formals": ["profile = c(\"laptop\", \"automated\", \"scale\")", "...", "overlay = NULL", "caps = NULL"],
+      "type": "function"
+    },
+    "hr_config_diff": {
+      "formals": ["a", "b"],
+      "type": "function"
+    },
+    "hr_config_governor": {
+      "formals": ["config"],
+      "type": "function"
+    },
+    "hr_config_hash": {
+      "formals": ["config"],
+      "type": "function"
+    },
+    "hr_config_options": {
+      "formals": ["config"],
+      "type": "function"
+    },
+    "hr_config_profile": {
+      "formals": ["profile = c(\"laptop\", \"automated\", \"scale\")"],
+      "type": "function"
+    },
+    "hr_config_profile_apply": {
+      "formals": ["config", "name"],
+      "type": "function"
+    },
+    "hr_constraints": {
+      "formals": ["..."],
+      "type": "function"
+    },
+    "hr_context_apply": {
+      "formals": ["strategy", "messages", "budget", "trigger = 0.7", "keep = 0.5", "recent = 4L", "constraints = NULL", "client = NULL", "model = NULL", "trace = NULL", "summary_model = NULL"],
       "type": "function"
     },
     "hr_context_fit": {
@@ -452,12 +648,28 @@
       "formals": ["text", "model = NULL"],
       "type": "function"
     },
+    "hr_data_framing": {
+      "formals": ["system = NULL", "on = TRUE"],
+      "type": "function"
+    },
+    "hr_decisions": {
+      "formals": ["trace"],
+      "type": "function"
+    },
+    "hr_design_study": {
+      "formals": ["client", "goal", "settings", "p_disc", "tasks_available", "run_usd", "max_usd", "margin = 0.05", "seeds = 1L", "model = NULL", "trace = NULL"],
+      "type": "function"
+    },
     "hr_dialogue_check": {
       "formals": ["n_facts = 6L", "n_lures = 2L", "correction = TRUE", "requirement = TRUE", "filler = 6L", "n_dialogues = 1L", "modes = .hr_dialogue_modes", "...", "budget_share = 0.6", "seed = 1L", "split = \"test\""],
       "type": "function"
     },
     "hr_dialogue_summary": {
       "formals": ["check", "bench"],
+      "type": "function"
+    },
+    "hr_draft_patch": {
+      "formals": ["files", "repo", "dir", "name", "why", "kind = c(\"code\", \"tool\")", "allow_tools = FALSE", "proposal = NULL"],
       "type": "function"
     },
     "hr_drift_check": {
@@ -493,7 +705,35 @@
       "type": "function"
     },
     "hr_estimate_cost": {
-      "formals": ["model", "input_tokens", "output_tokens = 0", "cached_input_tokens = 0", "detail = FALSE"],
+      "formals": ["model", "input_tokens", "output_tokens = 0", "cached_input_tokens = 0", "detail = FALSE", "cache_write_tokens = 0"],
+      "type": "function"
+    },
+    "hr_experiment": {
+      "formals": ["arms", "tasks", "runner", "dir", "seeds = 1:5", "max_usd = NULL", "run_usd = NULL", "workers = 1L", "worker_setup = NULL", "reruns = NULL"],
+      "type": "function"
+    },
+    "hr_experiment_bench": {
+      "formals": ["x", "arms = NULL"],
+      "type": "function"
+    },
+    "hr_experiment_metrics": {
+      "formals": ["x", "by = \"arm\""],
+      "type": "function"
+    },
+    "hr_experiment_read": {
+      "formals": ["dir"],
+      "type": "function"
+    },
+    "hr_experiment_report": {
+      "formals": ["x", "reference", "rerun = NULL", "margin = 0.1", "icc = NULL", "conf = 0.95", "B = 2000", "seed = 1", "min_runs = 5L"],
+      "type": "function"
+    },
+    "hr_findings": {
+      "formals": ["x"],
+      "type": "function"
+    },
+    "hr_gate": {
+      "formals": ["proposal", "experiment", "conf = 0.95"],
       "type": "function"
     },
     "hr_gate_threshold": {
@@ -501,11 +741,23 @@
       "type": "function"
     },
     "hr_governor": {
-      "formals": ["max_calls = hr_options(\"max_calls\")", "max_cost_usd = hr_options(\"max_cost_usd\")", "max_tokens_total = hr_options(\"max_tokens_total\")", "max_output_tokens = hr_options(\"max_output_tokens\")", "allowed_models = hr_options(\"allowed_models\")", "allow_unpriced = hr_options(\"allow_unpriced\")", "reserve_calls = hr_options(\"reserve_calls\")", "reserve_usd = hr_options(\"reserve_usd\")"],
+      "formals": ["max_calls = hr_options(\"max_calls\")", "max_cost_usd = hr_options(\"max_cost_usd\")", "max_tokens_total = hr_options(\"max_tokens_total\")", "max_output_tokens = hr_options(\"max_output_tokens\")", "allowed_models = hr_options(\"allowed_models\")", "allow_unpriced = hr_options(\"allow_unpriced\")", "reserve_calls = hr_options(\"reserve_calls\")", "reserve_usd = hr_options(\"reserve_usd\")", "max_steps = NULL", "max_wall_clock_s = NULL"],
+      "type": "function"
+    },
+    "hr_governor_tick": {
+      "formals": ["trace", "label = \"step\""],
+      "type": "function"
+    },
+    "hr_hash": {
+      "formals": ["x"],
       "type": "function"
     },
     "hr_ht_estimate": {
       "formals": ["y", "pi", "strata = NULL", "estimand = c(\"mean\", \"total\", \"ratio\")", "den = NULL", "yhat = NULL", "yhat_pop = NULL", "B = 2000", "conf = 0.95", "seed = 1"],
+      "type": "function"
+    },
+    "hr_instructions": {
+      "formals": ["root", "files = c(\"AGENTS.md\", \"CLAUDE.md\")", "max_tokens = 4000L", "model = NULL"],
       "type": "function"
     },
     "hr_judge": {
@@ -521,7 +773,7 @@
       "type": "function"
     },
     "hr_judge_ppi": {
-      "formals": ["judge_scores", "human_labels", "inclusion_prob = NULL", "conf = 0.95", "tune = TRUE"],
+      "formals": ["judge_scores", "human_labels", "inclusion_prob = NULL", "conf = 0.95", "tune = TRUE", "cluster = NULL"],
       "type": "function"
     },
     "hr_judge_registration": {
@@ -545,7 +797,7 @@
       "type": "function"
     },
     "hr_judge_validate": {
-      "formals": ["judge_config", "labels", "n_pos_min = 50", "n_neg_min = 50", "positive = NULL", "B = 2000", "conf = 0.95", "seed = 1", "task = NULL", "inclusion_prob = NULL", "ceiling = NULL", "registration = NULL"],
+      "formals": ["judge_config", "labels", "n_pos_min = 50", "n_neg_min = 50", "positive = NULL", "B = 2000", "conf = 0.95", "seed = 1", "task = NULL", "inclusion_prob = NULL", "ceiling = NULL", "registration = NULL", "cluster = NULL"],
       "type": "function"
     },
     "hr_judge_validation_check": {
@@ -608,8 +860,16 @@
       "formals": ["kind = NULL"],
       "type": "function"
     },
+    "hr_monitor": {
+      "formals": ["runs", "window = 20L", "mode = c(\"report\", \"propose\", \"off\")", "conf = 0.95"],
+      "type": "function"
+    },
     "hr_n_needed": {
       "formals": ["delta", "m = NULL", "icc = NULL", "p_disc = NULL", "cv = 0", "power = 0.8", "alpha = 0.025", "n_contrasts = 1", "holm = TRUE", "true_diff = 0"],
+      "type": "function"
+    },
+    "hr_observation_cap": {
+      "formals": ["text", "n = 2000", "keep = c(\"both\", \"head\", \"tail\")", "dir = NULL", "model = NULL"],
       "type": "function"
     },
     "hr_options": {
@@ -617,15 +877,31 @@
       "type": "function"
     },
     "hr_param": {
-      "formals": ["name", "type = c(\"integer\", \"number\", \"string\", \"boolean\", \"enum\", \"string_vector\", \"named_map\", \"module_ref\", \"file\")", "default = NULL", "min = NULL", "max = NULL", "choices = NULL", "required = FALSE", "help = \"\"", "cost_class = \"none\"", "affects_output = TRUE", "tier = c(\"basic\", \"advanced\")", "evidence = NULL", "depends_on = NULL", "since = NULL", "kind = NULL", "strict = TRUE", "resolve = NULL"],
+      "formals": ["name", "type = c(\"integer\", \"number\", \"string\", \"boolean\", \"enum\", \"string_vector\", \"named_map\", \"module_ref\", \"file\")", "default = NULL", "min = NULL", "max = NULL", "choices = NULL", "required = FALSE", "help = \"\"", "cost_class = \"none\"", "affects_output = TRUE", "tier = c(\"basic\", \"advanced\")", "evidence = NULL", "depends_on = NULL", "since = NULL", "kind = NULL", "strict = TRUE", "resolve = NULL", "who = c(\"user\", \"llm_within_bounds\", \"both\", \"locked\")", "tighten_only = NULL"],
       "type": "function"
     },
     "hr_ppi": {
-      "formals": ["yhat_unlabelled", "yhat_labelled", "y_labelled", "pi = NULL", "conf = 0.95", "tune = TRUE"],
+      "formals": ["yhat_unlabelled", "yhat_labelled", "y_labelled", "pi = NULL", "conf = 0.95", "tune = TRUE", "cluster = NULL"],
+      "type": "function"
+    },
+    "hr_probe_window": {
+      "formals": ["client", "model", "max_usd", "lengths = NULL", "depths = c(0.1, 0.5, 0.9)", "threshold = 1", "register = FALSE"],
+      "type": "function"
+    },
+    "hr_profile_choose": {
+      "formals": ["model", "task_family", "objective", "max_quality_loss"],
+      "type": "function"
+    },
+    "hr_profiles": {
+      "formals": [],
       "type": "function"
     },
     "hr_prop_ci": {
       "formals": ["x", "n", "method = c(\"wilson\", \"clopper_pearson\", \"jeffreys\")", "side = c(\"two\", \"lower\", \"upper\")", "conf = 0.95"],
+      "type": "function"
+    },
+    "hr_propose": {
+      "formals": ["name", "contrast", "change", "hypothesis", "search_tasks = character(0)", "max_usd"],
       "type": "function"
     },
     "hr_reference": {
@@ -644,8 +920,16 @@
       "formals": ["plan", "contrasts", "mdd"],
       "type": "function"
     },
+    "hr_register_kind": {
+      "formals": ["name", "...", "get = NULL", "set = NULL", "check = NULL"],
+      "type": "function"
+    },
     "hr_register_model": {
-      "formals": ["id", "context_window", "max_output", "input_usd = NA_real_", "output_usd = NA_real_", "reasoning = FALSE", "supports_temperature = TRUE", "kind = c(\"chat\", \"embedding\")", "dimensions = NA_integer_", "cached_input_usd = NA_real_"],
+      "formals": ["id", "context_window", "max_output", "input_usd = NA_real_", "output_usd = NA_real_", "reasoning = FALSE", "supports_temperature = TRUE", "kind = c(\"chat\", \"embedding\")", "dimensions = NA_integer_", "cached_input_usd = NA_real_", "cache_write_usd = NA_real_", "effective_window = NA_integer_", "family = NA_character_"],
+      "type": "function"
+    },
+    "hr_register_profile": {
+      "formals": ["name", "values", "model = \"*\"", "task_family = \"*\"", "objective = c(\"balanced\", \"cost\", \"speed\")", "evidence = list()"],
       "type": "function"
     },
     "hr_register_store_kind": {
@@ -732,6 +1016,10 @@
       "formals": ["script", "fallback = NULL", "on_mismatch = c(\"error\", \"collect\")"],
       "type": "function"
     },
+    "hr_secrets_found": {
+      "formals": ["text"],
+      "type": "function"
+    },
     "hr_set": {
       "formals": ["x", "..."],
       "type": "function"
@@ -754,6 +1042,10 @@
     },
     "hr_signals": {
       "formals": ["x", "name = NULL"],
+      "type": "function"
+    },
+    "hr_signoff": {
+      "formals": ["gate", "by", "note = \"\""],
       "type": "function"
     },
     "hr_skill": {
@@ -816,6 +1108,10 @@
       "formals": ["bench"],
       "type": "function"
     },
+    "hr_tests_verdict": {
+      "formals": ["res"],
+      "type": "function"
+    },
     "hr_tfidf": {
       "formals": ["texts", "min_df = 2", "max_features = 5000"],
       "type": "function"
@@ -824,12 +1120,28 @@
       "formals": [],
       "type": "function"
     },
+    "hr_tool": {
+      "formals": ["name", "description", "parameters = NULL"],
+      "type": "function"
+    },
+    "hr_tool_fn": {
+      "formals": ["tool", "fn", "read_only = TRUE"],
+      "type": "function"
+    },
+    "hr_tool_loop": {
+      "formals": ["client", "messages", "tools", "model = NULL", "max_steps = 8L", "max_usd = 0.5", "max_tokens = 2e+05", "max_output = NULL", "max_result_chars = 8000L", "trace = NULL", "label = \"tool_loop\""],
+      "type": "function"
+    },
     "hr_trace": {
       "formals": ["run_id = NULL", "meta = list()", "system = NULL", "owner = NULL", "run_by = NULL", "purpose = NULL", "approved_by = NULL", "governor = NULL"],
       "type": "function"
     },
     "hr_trace_cost": {
       "formals": ["trace"],
+      "type": "function"
+    },
+    "hr_trace_event": {
+      "formals": ["trace", "type", "..."],
       "type": "function"
     },
     "hr_trace_events": {
@@ -868,12 +1180,24 @@
       "formals": ["conv", "id"],
       "type": "function"
     },
+    "hr_unregister_profile": {
+      "formals": ["name"],
+      "type": "function"
+    },
     "hr_unregister_store_kind": {
       "formals": ["name"],
       "type": "function"
     },
     "hr_validate": {
-      "formals": ["schema", "values = list()"],
+      "formals": ["schema", "values = list()", "loosen = TRUE"],
+      "type": "function"
+    },
+    "hr_verdict": {
+      "formals": ["status", "detail = \"\"", "evidence = NULL"],
+      "type": "function"
+    },
+    "hr_verify": {
+      "formals": ["verifier", "candidate", "ctx = list()"],
       "type": "function"
     },
     "is_not_found": {
@@ -1035,6 +1359,51 @@
       "formals": ["client", "req"],
       "generic": "client_sent_params"
     },
+    "format.hr_config": {
+      "class": "hr_config",
+      "formals": ["x", "..."],
+      "generic": "format"
+    },
+    "print.ag_audit": {
+      "class": "ag_audit",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_calibration": {
+      "class": "ag_calibration",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_policy": {
+      "class": "ag_policy",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_result": {
+      "class": "ag_result",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_sandbox": {
+      "class": "ag_sandbox",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_sandbox_size": {
+      "class": "ag_sandbox_size",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_task": {
+      "class": "ag_task",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_task_set": {
+      "class": "ag_task_set",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.gr_answer": {
       "class": "gr_answer",
       "formals": ["x", "..."],
@@ -1125,6 +1494,11 @@
       "formals": ["x", "..."],
       "generic": "print"
     },
+    "print.gr_reading_set": {
+      "class": "gr_reading_set",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.gr_recipe": {
       "class": "gr_recipe",
       "formals": ["x", "..."],
@@ -1135,6 +1509,11 @@
       "formals": ["x", "..."],
       "generic": "print"
     },
+    "print.gr_repair": {
+      "class": "gr_repair",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.gr_replay_client": {
       "class": "gr_replay_client",
       "formals": ["x", "..."],
@@ -1142,6 +1521,11 @@
     },
     "print.gr_result": {
       "class": "gr_result",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.gr_route_calibration": {
+      "class": "gr_route_calibration",
       "formals": ["x", "..."],
       "generic": "print"
     },
@@ -1220,8 +1604,18 @@
       "formals": ["x", "..."],
       "generic": "print"
     },
+    "print.hr_config": {
+      "class": "hr_config",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.hr_conformance": {
       "class": "hr_conformance",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_constraints": {
+      "class": "hr_constraints",
       "formals": ["x", "..."],
       "generic": "print"
     },
@@ -1270,8 +1664,33 @@
       "formals": ["x", "..."],
       "generic": "print"
     },
+    "print.hr_experiment": {
+      "class": "hr_experiment",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_experiment_report": {
+      "class": "hr_experiment_report",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_findings": {
+      "class": "hr_findings",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_gate": {
+      "class": "hr_gate",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.hr_governor": {
       "class": "hr_governor",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_instructions": {
+      "class": "hr_instructions",
       "formals": ["x", "..."],
       "generic": "print"
     },
@@ -1310,8 +1729,18 @@
       "formals": ["x", "..."],
       "generic": "print"
     },
+    "print.hr_monitor": {
+      "class": "hr_monitor",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.hr_n_needed": {
       "class": "hr_n_needed",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_proposal": {
+      "class": "hr_proposal",
       "formals": ["x", "..."],
       "generic": "print"
     },
@@ -1360,6 +1789,11 @@
       "formals": ["x", "..."],
       "generic": "print"
     },
+    "print.hr_signoff": {
+      "class": "hr_signoff",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.hr_skill": {
       "class": "hr_skill",
       "formals": ["x", "..."],
@@ -1382,6 +1816,36 @@
     },
     "print.hr_store_db": {
       "class": "hr_store_db",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_study_design": {
+      "class": "hr_study_design",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_tool": {
+      "class": "hr_tool",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_tool_fn": {
+      "class": "hr_tool_fn",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_tool_loop": {
+      "class": "hr_tool_loop",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_verdict": {
+      "class": "hr_verdict",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_window_probe": {
+      "class": "hr_window_probe",
       "formals": ["x", "..."],
       "generic": "print"
     }

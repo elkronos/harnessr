@@ -59,7 +59,8 @@
 #'
 #'   `budget_stop` is `TRUE` once a limit stopped the run, and `stop_reason`
 #'   says which: `"calls"` for `max_calls`, `"cost"` for `max_cost_usd`,
-#'   `"tokens"` for `max_tokens_total`, and `"output"`, `"model"` or
+#'   `"tokens"` for `max_tokens_total`, `"steps"` for `max_steps`,
+#'   `"wall_clock"` for `max_wall_clock_s`, and `"output"`, `"model"` or
 #'   `"unpriced"` for the other limits of [hr_governor()] (see [hr_options()]).
 #'   `refusals` has one entry per request the governor did not send: its
 #'   `label`, `model`, the `limit` it would have passed, its worst-case cost
@@ -315,6 +316,8 @@ step_tokens <- function(usage) {
   out <- list(input = u$input %||% 0L, output = u$output %||% 0L)
   if (!is.null(u$reasoning)) out$reasoning <- u$reasoning
   if (!is.null(u$cached_input)) out$cached_input <- u$cached_input
+  if (!is.null(u$cache_write)) out$cache_write <- u$cache_write
+  if (!is.null(u$convention)) out$convention <- u$convention
   out$provenance <- as_chr1(u$provenance, NA_character_)
   out
 }
@@ -327,7 +330,8 @@ usage_cost <- function(model, usage) {
   # The unknown-model warning only: a stale price warns, once per model.
   tryCatch(suppressWarnings(as.numeric(hr_estimate_cost(
     as_chr1(model, "unknown"), u$input %||% 0L, u$output %||% 0L,
-    cached_input_tokens = u$cached_input %||% 0L)), classes = "gr_unknown_model"),
+    cached_input_tokens = u$cached_input %||% 0L,
+    cache_write_tokens = u$cache_write %||% 0L)), classes = "gr_unknown_model"),
     error = function(e) NA_real_)
 }
 
@@ -415,8 +419,11 @@ trace_record <- function(trace, label, messages, result, params = list(), second
     # were always right; nothing had told R what they were. Labelling them here,
     # without converting anything, is what makes a saved trace portable, and is
     # what a replay from a file depends on.
-    prompt = lapply(messages, function(m) list(role = m$role,
-                                               content = mark_utf8(as_chr1(m$content)))),
+    prompt = lapply(messages, function(m) {
+      c(list(role = m$role, content = mark_utf8(as_chr1(m$content))),
+        # A tool message's fields, only on one that has them.
+        m[intersect(c("tool_calls", "tool_call_id"), names(m))])
+    }),
     response = mark_utf8(as_chr1(result$text)),
     error = if (isTRUE(result$ok)) NULL else mark_utf8(as_chr1(result$error)),
     tokens = step_tokens(result$usage),
@@ -438,7 +445,7 @@ trace_record <- function(trace, label, messages, result, params = list(), second
     # reported 0 misses: it certified itself as an exact reproduction of a run
     # it had not reproduced.
     finish_reason = as_chr1(result$finish_reason, NA_character_),
-    params = params[setdiff(names(params), "schema")],
+    params = params[setdiff(names(params), c("schema", "tools"))],
     # What the request counted against max_cost_usd: its price when it was
     # sent; for a call a replay answered, what it cost when it was recorded;
     # and 0 from a cache. A replay of this trace counts the same figures, so it
@@ -448,6 +455,10 @@ trace_record <- function(trace, label, messages, result, params = list(), second
   # Only on embeddings requests, so a model call's step keeps the fields it
   # always had.
   if (isTRUE(embedding)) step$kind <- "embedding"
+  # The tools a request offered, by name, and the calls its reply asked for.
+  # Only on steps that have them.
+  if (!is.null(params$tools)) step$tools <- vapply(params$tools, function(t) t$name, character(1))
+  if (!is.null(result[["tool_calls", exact = TRUE]])) step$tool_calls <- result$tool_calls
   # The request as it went out (see client_sent_params()); `params` above is
   # what the caller asked for.
   if (is.list(sent)) step$params_sent <- sent
@@ -946,7 +957,8 @@ as.data.frame.gr_trace <- function(x, row.names = NULL, optional = FALSE, ...) {
     if (!ok[i] && identical(tin[i], 0L) && identical(tout[i], 0L)) return(0)
     usage_cost(model[i], if (cached[i]) list(input = 0L, output = 0L)
                          else list(input = tin[i], output = tout[i],
-                                   cached_input = steps[[i]]$tokens$cached_input))
+                                   cached_input = steps[[i]]$tokens$cached_input,
+                                   cache_write = steps[[i]]$tokens$cache_write))
   }, numeric(1))
   prompt <- vapply(steps, function(s) {
     parts <- vapply(s$prompt %||% list(), function(m) sprintf("[%s] %s", as_chr1(m$role, "?"),

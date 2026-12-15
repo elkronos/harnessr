@@ -14,7 +14,10 @@ hr_register_model(
   supports_temperature = TRUE,
   kind = c("chat", "embedding"),
   dimensions = NA_integer_,
-  cached_input_usd = NA_real_
+  cached_input_usd = NA_real_,
+  cache_write_usd = NA_real_,
+  effective_window = NA_integer_,
+  family = NA_character_
 )
 }
 \arguments{
@@ -44,6 +47,24 @@ an existing entry.}
 \item{cached_input_usd}{Price per 1M input tokens the provider served from
 its prompt cache, where that is billed at its own rate. \code{NA} (the
 default) prices them as other input tokens, which never undercounts.}
+
+\item{cache_write_usd}{Price per 1M input tokens the provider wrote to its
+prompt cache, where writing is billed at its own rate (Anthropic bills a
+five-minute write at 1.25 times the input price). \code{NA} (the default)
+prices them as other input tokens.}
+
+\item{effective_window}{The length in tokens up to which the model was
+measured to use its context well, as \code{\link[=hr_probe_window]{hr_probe_window()}} measures it;
+\code{NA} (the default) when not measured. At most \code{context_window}.}
+
+\item{family}{The model's family, a lower-case name such as \code{"openai"}
+or \code{"anthropic"}: models from one developer share one. A judge from the
+family of the model it grades is warned about (class
+\code{hr_judge_same_family}), since such judges agree with each other more
+than with people. \code{NA} (the default) when not known; a family is then
+read from the id's prefix where one is known (\code{claude} is \code{"anthropic"},
+\verb{gpt-}, \code{o1} and \code{text-embedding} are \code{"openai"}, \code{gemini} is
+\code{"google"}).}
 }
 \value{
 Invisibly, \code{id}.
@@ -100,6 +121,7 @@ Other cost and token functions:
 \code{\link{hr_model_info}()},
 \code{\link{hr_model_limits}()},
 \code{\link{hr_models}()},
+\code{\link{hr_probe_window}()},
 \code{\link{hr_set_tokenizer}()},
 \code{\link{hr_tokenizer}()},
 \code{\link{hr_truncate}()},

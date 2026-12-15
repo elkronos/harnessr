@@ -52,6 +52,38 @@
   )
 }
 
+# Families read from a model id's prefix, for a model whose entry names
+# none. Only developers whose ids say who made them are listed.
+.hr_family_prefixes <- c(
+  "^claude" = "anthropic", "^anthropic[./:]" = "anthropic", "^gpt-" = "openai",
+  "^o[1-9]" = "openai", "^text-embedding" = "openai", "^chatgpt" = "openai",
+  "^gemini" = "google", "^gemma" = "google", "^llama" = "meta", "^mistral" = "mistral",
+  "^qwen" = "alibaba", "^deepseek" = "deepseek", "^grok" = "xai"
+)
+
+#' The family of a model: its registry entry's `family`, else one read from
+#' the id's prefix, else NA. Quiet: an id the registry does not know is not
+#' warned about here.
+#' @noRd
+model_family <- function(model) {
+  model <- as_chr1(model, NA_character_)
+  if (is.na(model) || !nzchar(model)) return(NA_character_)
+  entry <- hr_state$models[[model]] %||% (hr_state$seed_models %||% list())[[model]]
+  alias <- .gr_aliases[[model]]
+  if (is.null(entry) && !is.null(alias)) {
+    entry <- hr_state$models[[alias]] %||% (hr_state$seed_models %||% list())[[alias]]
+  }
+  fam <- as_chr1(entry$family, NA_character_)
+  if (!is.na(fam)) return(fam)
+  id <- tolower(sub("^.*/", "", model))
+  for (p in names(.hr_family_prefixes)) {
+    if (grepl(p, id, perl = TRUE) || grepl(p, tolower(model), perl = TRUE)) {
+      return(.hr_family_prefixes[[p]])
+    }
+  }
+  NA_character_
+}
+
 .gr_aliases <- list(
   "gpt-5.6"     = "gpt-5.6-sol",
   "gpt-4o-2024-08-06"      = "gpt-4o",
@@ -68,7 +100,8 @@
   context_window = 128000L, max_output = 4096L, input_usd = NA_real_,
   output_usd = NA_real_, reasoning = FALSE, supports_temperature = TRUE,
   kind = "chat", dimensions = NA_integer_, certain = FALSE, as_of = NA_character_,
-  cached_input_usd = NA_real_
+  cached_input_usd = NA_real_, cache_write_usd = NA_real_, effective_window = NA_integer_,
+  family = NA_character_
 )
 
 #' Register a model, or set the prices of a known one
@@ -113,6 +146,21 @@
 #' @param cached_input_usd Price per 1M input tokens the provider served from
 #'   its prompt cache, where that is billed at its own rate. `NA` (the
 #'   default) prices them as other input tokens, which never undercounts.
+#' @param cache_write_usd Price per 1M input tokens the provider wrote to its
+#'   prompt cache, where writing is billed at its own rate (Anthropic bills a
+#'   five-minute write at 1.25 times the input price). `NA` (the default)
+#'   prices them as other input tokens.
+#' @param effective_window The length in tokens up to which the model was
+#'   measured to use its context well, as [hr_probe_window()] measures it;
+#'   `NA` (the default) when not measured. At most `context_window`.
+#' @param family The model's family, a lower-case name such as `"openai"`
+#'   or `"anthropic"`: models from one developer share one. A judge from the
+#'   family of the model it grades is warned about (class
+#'   `hr_judge_same_family`), since such judges agree with each other more
+#'   than with people. `NA` (the default) when not known; a family is then
+#'   read from the id's prefix where one is known (`claude` is `"anthropic"`,
+#'   `gpt-`, `o1` and `text-embedding` are `"openai"`, `gemini` is
+#'   `"google"`).
 #' @return Invisibly, `id`.
 #' @seealso [hr_load_models()] to register many models from a file,
 #'   [hr_models()] to see the registry, [hr_model_info()] for lookup and its
@@ -135,13 +183,15 @@ hr_register_model <- function(id, context_window, max_output,
                               input_usd = NA_real_, output_usd = NA_real_,
                               reasoning = FALSE, supports_temperature = TRUE,
                               kind = c("chat", "embedding"), dimensions = NA_integer_,
-                              cached_input_usd = NA_real_) {
+                              cached_input_usd = NA_real_, cache_write_usd = NA_real_,
+                              effective_window = NA_integer_, family = NA_character_) {
   if (!missing(kind)) kind <- match.arg(kind)
   if (!is_nonblank(id)) gr_abort("`id` must be a non-empty string.")
   # Only the arguments the caller gave: what is left out is either a default
   # (a full registration) or kept from the current entry (a change to one).
   args <- c("context_window", "max_output", "input_usd", "output_usd", "reasoning",
-            "supports_temperature", "kind", "dimensions", "cached_input_usd")
+            "supports_temperature", "kind", "dimensions", "cached_input_usd", "cache_write_usd",
+            "effective_window", "family")
   supplied <- intersect(args, names(as.list(match.call())[-1]))
   env <- environment()
   given <- stats::setNames(lapply(supplied, function(nm) get(nm, envir = env, inherits = FALSE)),
@@ -173,7 +223,7 @@ hr_register_model <- function(id, context_window, max_output,
 #' @return A named list: `id`, `context_window`, `max_output`, `input_usd`,
 #'   `output_usd` and `cached_input_usd` (per 1M tokens, used by
 #'   [hr_estimate_cost()]), `reasoning`, `supports_temperature`, `kind`,
-#'   `dimensions`, `as_of`, `certain`, and
+#'   `dimensions`, `as_of`, `effective_window` (`NA` unless measured), `certain`, and
 #'   `source` (`"registered"`, `"builtin"`, `"alias"`, `"pattern:..."` or
 #'   `"default"`).
 #' @seealso [hr_register_model()], [hr_models()], [hr_budget()]
@@ -250,9 +300,9 @@ hr_model_info <- function(model = NULL) {
 #' A two-field convenience wrapper over [hr_model_info()].
 #'
 #' @param model Model id.
-#' @return A list with exactly two elements: `context_window` and
-#'   `output_tokens`. The second name differs from [hr_model_info()]'s
-#'   `max_output`.
+#' @return A list with two elements: `context_window` and `output_tokens`.
+#'   The second name differs from [hr_model_info()]'s `max_output`. A
+#'   measured effective window is in [hr_model_info()] and [hr_models()].
 #' @seealso [hr_model_info()], [hr_budget()]
 #' @family cost and token functions
 #' @export
@@ -265,8 +315,10 @@ hr_model_limits <- function(model = NULL) {
 
 #' List every known model
 #' @return A data frame with `id`, `kind`, `context_window`, `max_output`,
-#'   `reasoning`, `input_usd_per_1m`, `output_usd_per_1m`, `as_of` and
-#'   `cached_input_usd_per_1m`. Built-in models have no prices, so their
+#'   `reasoning`, `input_usd_per_1m`, `output_usd_per_1m`, `as_of`,
+#'   `cached_input_usd_per_1m`, `cache_write_usd_per_1m`, `effective_window` (`NA`
+#'   unless measured with [hr_probe_window()]) and `family` (see
+#'   [hr_register_model()]). Built-in models have no prices, so their
 #'   price columns are `NA` until you set them. `as_of` is the month a
 #'   built-in model's limits were last checked, or the month a registered
 #'   entry was recorded; check an entry with an old date against the
@@ -288,6 +340,9 @@ hr_models <- function() {
                output_usd_per_1m = as_num1(e$output_usd),
                as_of = as_chr1(e$as_of, NA_character_),
                cached_input_usd_per_1m = as_num1(e$cached_input_usd),
+               cache_write_usd_per_1m = as_num1(e$cache_write_usd),
+               effective_window = as_int1(e$effective_window),
+               family = as_chr1(e$family, NA_character_),
                stringsAsFactors = FALSE)
   }))
   df <- df[order(df$kind, df$id), , drop = FALSE]
@@ -303,6 +358,10 @@ hr_models <- function() {
 #' @param cached_input_tokens How many of `input_tokens` the provider served
 #'   from its prompt cache. They are priced at the model's `cached_input_usd`
 #'   when it has one, and as other input tokens when it does not.
+#' @param cache_write_tokens How many of `input_tokens` the provider wrote to
+#'   its prompt cache. They are priced at the model's `cache_write_usd` when it
+#'   has one, and as other input tokens when it does not. Cached and written
+#'   tokens together are at most `input_tokens`.
 #' @return A single numeric USD figure, or `NA_real_` when the model has no
 #'   pricing in the registry, or no output price and `output_tokens` above zero
 #'   (an embedding model's missing output price counts as zero, since it
@@ -335,12 +394,13 @@ hr_models <- function() {
 #' # The source and month of the figure's prices.
 #' hr_estimate_cost("gpt-4o", 120000, 4000, detail = TRUE)
 hr_estimate_cost <- function(model, input_tokens, output_tokens = 0, cached_input_tokens = 0,
-                             detail = FALSE) {
+                             detail = FALSE, cache_write_tokens = 0) {
   if (!is.logical(detail) || length(detail) != 1L || is.na(detail)) {
     gr_abort("`detail` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
   if (detail) {
-    usd <- hr_estimate_cost(model, input_tokens, output_tokens, cached_input_tokens)
+    usd <- hr_estimate_cost(model, input_tokens, output_tokens, cached_input_tokens,
+                            cache_write_tokens = cache_write_tokens)
     return(data.frame(model = as_chr1(model), usd = usd,
                       price_status(as_chr1(model))[c("priced", "as_of", "certain")],
                       stringsAsFactors = FALSE))
@@ -379,6 +439,15 @@ hr_estimate_cost <- function(model, input_tokens, output_tokens = 0, cached_inpu
   } else {
     cached <- min(cached, tin)
     (tin - cached) / 1e6 * info$input_usd + cached / 1e6 * cached_usd + tout / 1e6 * out_usd
+  }
+  # Cache writes likewise, from what is left of the input once the cached
+  # part is taken out, at the extra the write rate adds over the input rate.
+  written <- suppressWarnings(usable(cache_write_tokens))
+  write_usd <- as_num1(info$cache_write_usd)
+  if (!is.na(write_usd) && !is.na(written) && written > 0) {
+    taken <- if (is.na(cached_usd) || is.na(cached) || cached <= 0) 0 else min(cached, tin)
+    written <- min(written, tin - taken)
+    usd <- usd + written / 1e6 * (write_usd - info$input_usd)
   }
   # A figure computed from old prices is the one to warn about; NA is not.
   warn_stale_price(model, info)

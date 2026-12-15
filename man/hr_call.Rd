@@ -17,7 +17,8 @@ hr_call(
   ...,
   effort = NULL,
   draw_index = 0L,
-  closing = FALSE
+  closing = FALSE,
+  tools = NULL
 )
 }
 \arguments{
@@ -79,6 +80,17 @@ governor holds back with \code{reserve_calls} and \code{reserve_usd} (see
 refused once it would reach into them. The request, the trace and the
 cache and replay keys stay as they are. Must be named in full, since it
 follows \code{...}.}
+
+\item{tools}{Tools the model may ask to call: a list of \code{\link[=hr_tool]{hr_tool()}}
+definitions, or one. \code{NULL} (the default) offers none, and the request
+and its keys are what they were before tools existed. A model that asks
+for tools returns them in the result's \code{tool_calls}, each with \code{id},
+\code{name} and \code{arguments} (the JSON text it wrote); nothing runs them. To
+answer, send the conversation back with the assistant message carrying
+\code{tool_calls} and one message per call with role \code{"tool"}, its
+\code{tool_call_id} and the result as \code{content}. A client that cannot send
+tools refuses such a request with an error of class
+\code{hr_tools_unsupported}. Must be named in full, since it follows \code{...}.}
 }
 \value{
 A \link{gr_result}. \strong{Never} \code{NULL}; \verb{$text} is always a single string,

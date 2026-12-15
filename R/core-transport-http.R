@@ -92,6 +92,7 @@ normalise_headers <- function(headers, arg = "headers") {
 #' carried back in the error, so that is a slower answer, not a silent one.
 #' @noRd
 request_headers <- function(client) {
+  if (identical(client$api, "messages")) return(messages_headers(client))
   user <- normalise_headers(client$headers)
   # A key that cannot be sent is raised, not treated as no key: that would
   # report "No API key found" to someone whose key is set.
@@ -104,8 +105,10 @@ request_headers <- function(client) {
   h[!is.na(h)]
 }
 
+#' With keep_source = TRUE a message's `source` tag (where its text came
+#' from, such as "task" or "tool:bash") is kept; a request never sends it.
 #' @noRd
-normalise_messages <- function(messages) {
+normalise_messages <- function(messages, keep_source = FALSE) {
   if (is.character(messages)) {
     txt <- paste(messages, collapse = "\n")
     if (!nzchar(trimws(txt))) gr_abort("`messages` is empty; there is nothing to send.")
@@ -120,7 +123,7 @@ normalise_messages <- function(messages) {
   lapply(messages, function(m) {
     if (is.character(m)) m <- list(role = "user", content = m)
     role <- as_chr1(m$role, "user")
-    if (!role %in% c("system", "user", "assistant", "developer")) {
+    if (!role %in% c("system", "user", "assistant", "developer", "tool")) {
       gr_abort(sprintf("Unsupported message role '%s'.", role))
     }
     # Labelled here, before anything counts, keys, records or sends it. Under a
@@ -132,7 +135,13 @@ normalise_messages <- function(messages) {
     # help text that paste() joined to labelled document text before it got
     # here: paste() escapes the unlabelled part itself, so that has to be
     # labelled where the user's text comes in.
-    list(role = role, content = mark_utf8(message_content_text(m$content)))
+    out <- list(role = role, content = mark_utf8(message_content_text(m$content)))
+    # The tool fields, only on a message that has them (core-transport-tools.R).
+    out <- c(out, message_tool_fields(m, role))
+    if (keep_source && is.character(m$source) && length(m$source) == 1L && !is.na(m$source)) {
+      out$source <- m$source
+    }
+    out
   })
 }
 
@@ -166,20 +175,26 @@ message_content_text <- function(content) {
 
 #' @noRd
 build_request_body <- function(client, messages, model, max_output, temperature,
-                               schema, schema_name, info, extra, effort = NULL) {
+                               schema, schema_name, info, extra, effort = NULL, tools = NULL) {
   temperature <- temperature %||% hr_options("temperature")
   # Reasoning models reject `temperature`; sending it is a hard 400.
   if (isTRUE(info$reasoning) || !isTRUE(info$supports_temperature)) temperature <- NULL
 
-  if (identical(client$api, "responses")) {
+  if (identical(client$api, "messages")) {
+    body <- messages_request_body(client, messages, model, max_output, schema, tools)
+  } else if (identical(client$api, "responses")) {
     sys <- vapply(Filter(function(m) m$role %in% c("system", "developer"), messages),
                   function(m) m$content, character(1))
     rest <- Filter(function(m) !m$role %in% c("system", "developer"), messages)
     body <- list(
       model = model,
-      input = lapply(rest, function(m) list(role = m$role, content = m$content)),
+      input = responses_input(rest),
       max_output_tokens = max_output
     )
+    if (!is.null(tools)) body$tools <- lapply(tools, function(t) {
+      list(type = "function", name = t$name, description = t$description,
+           parameters = t$parameters)
+    })
     if (length(sys)) body$instructions <- paste(sys, collapse = "\n\n")
     if (!is.null(temperature)) body$temperature <- temperature
     if (!is.null(schema)) {
@@ -187,8 +202,11 @@ build_request_body <- function(client, messages, model, max_output, temperature,
                                       strict = TRUE, schema = schema))
     }
   } else {
-    body <- list(model = model, messages = lapply(messages, function(m)
-      list(role = m$role, content = m$content)))
+    body <- list(model = model, messages = lapply(messages, chat_message))
+    if (!is.null(tools)) body$tools <- lapply(tools, function(t) {
+      list(type = "function", `function` = list(name = t$name, description = t$description,
+                                              parameters = t$parameters))
+    })
     # Reasoning models reject `max_tokens` on Chat Completions with a 400 and
     # take `max_completion_tokens` instead. It is the same kind of rule as the
     # temperature one above. Other models keep `max_tokens`, which every
@@ -217,6 +235,21 @@ build_request_body <- function(client, messages, model, max_output, temperature,
 # malformed on every attempt, and retrying it four times was pure waste.
 .retryable_status <- c(408L, 409L, 425L, 429L, 500L, 502L, 503L, 504L)
 
+#' The timeout of one request: the client's, or longer when the request asks
+#' for many output tokens. A reply that is not streamed arrives all at once,
+#' so a long one sends nothing until it is done: at 32,768 tokens that can
+#' take several minutes, and a 120-second timeout cut it off with nothing
+#' received and retried it to the same end. The floor allows 60 seconds plus
+#' one second per 30 tokens asked for, slower than models write, up to an
+#' hour.
+#' @noRd
+request_timeout <- function(timeout, body) {
+  asked <- suppressWarnings(as.numeric(body$max_tokens %||% body$max_completion_tokens %||%
+                                         body$max_output_tokens %||% NA)[1])
+  if (is.na(asked) || asked <= 0) return(timeout)
+  max(timeout, min(3600, 60 + asked / 30))
+}
+
 #' @noRd
 http_call <- function(client, url, body) {
   headers <- request_headers(client)
@@ -226,6 +259,7 @@ http_call <- function(client, url, body) {
   # swallowed as that argument by do.call() instead of being sent. Placed after
   # content_type_json() so a caller who names Content-Type wins.
   hdr <- httr::add_headers(.headers = headers)
+  timeout <- request_timeout(client$timeout, body)
   attempt <- 0L
   # Every attempt is a request the provider may bill, so the result says how
   # many there were.
@@ -245,11 +279,16 @@ http_call <- function(client, url, body) {
   repeat {
     attempt <- attempt + 1L
     resp <- tryCatch(
-      httr::POST(url,
-                 httr::content_type_json(),
-                 hdr,
-                 httr::timeout(client$timeout),
-                 body = body, encode = "json"),
+      if (identical(client$api, "messages")) {
+        httr::POST(url, httr::content_type_json(), hdr, httr::timeout(timeout),
+                   body = messages_json(body), encode = "raw")
+      } else {
+        httr::POST(url,
+                   httr::content_type_json(),
+                   hdr,
+                   httr::timeout(timeout),
+                   body = body, encode = "json")
+      },
       error = function(e) e
     )
     if (inherits(resp, "condition")) {
@@ -382,6 +421,21 @@ parse_response <- function(resp, api) {
                     fld(fld(ug, "prompt_tokens_details"), "cached_tokens") %||% NA_integer_)
   if (!is.na(reasoning)) usage$reasoning <- reasoning
   if (!is.na(cached_in)) usage$cached_input <- cached_in
+  # Anthropic's Messages API reports the cache apart: `input_tokens` is the
+  # uncached remainder, with `cache_read_input_tokens` and
+  # `cache_creation_input_tokens` beside it. Counted into the input here, so
+  # every provider's input count holds its cached part, as OpenAI's does, and
+  # a cost is never computed from the remainder alone. `convention` records
+  # that the reply was reported the other way.
+  read_in <- int1(fld(ug, "cache_read_input_tokens") %||% NA_integer_)
+  wrote_in <- int1(fld(ug, "cache_creation_input_tokens") %||% NA_integer_)
+  if (!is.na(read_in) || !is.na(wrote_in)) {
+    extra <- sum(c(read_in, wrote_in), na.rm = TRUE)
+    if (!is.na(usage$input)) usage$input <- usage$input + extra
+    if (!is.na(read_in)) usage$cached_input <- read_in
+    if (!is.na(wrote_in)) usage$cache_write <- wrote_in
+    usage$convention <- "cache_apart"
+  }
   # Who answered, as the provider tells it. Kept out of every key.
   str1 <- function(v) if (is.character(v) && length(v) == 1L && !is.na(v)) v else NA_character_
   about <- list(served_model = str1(fld(parsed, "model")), response_id = str1(fld(parsed, "id")),
@@ -398,15 +452,37 @@ parse_response <- function(resp, api) {
   finish <- as_chr1(status %||%
                     (if (is.list(ch) && length(ch) && is.list(ch[[1]])) fld(ch[[1]], "finish_reason")) %||%
                     NA_character_, NA_character_)
+  if (identical(api, "messages")) finish <- messages_finish(parsed)
 
   # A refusal is not an answer. Returning ok = TRUE here let the refusal text be
   # spliced into the next prompt as if it were document evidence.
-  if (is_refusal(parsed)) {
+  if (is_refusal(parsed) || identical(finish, "refusal")) {
     return(gr_result(FALSE, text = "", status = httr::status_code(resp), usage = usage,
                      finish_reason = "refusal", raw = parsed,
                      served_model = about$served_model, response_id = about$response_id,
                      fingerprint = about$fingerprint,
                      error = paste0("Model refused the request: ", substr(text, 1, 200))))
+  }
+  # Tool calls the model asks for. A reply that asks for some is a usable
+  # reply even with no text: the calls are its answer. One whose calls cannot
+  # be read (no id or name) is a failure, not calls dropped without a word.
+  calls <- tryCatch(if (identical(api, "messages")) messages_reply_calls(parsed)
+                    else reply_tool_calls(parsed), error = function(e) e)
+  if (inherits(calls, "error")) {
+    return(gr_result(FALSE, text = "", status = httr::status_code(resp), usage = usage,
+                     finish_reason = finish, raw = parsed,
+                     served_model = about$served_model, response_id = about$response_id,
+                     fingerprint = about$fingerprint,
+                     error = paste0("The model asked for a tool call that cannot be read: ",
+                                    conditionMessage(calls))))
+  }
+  if (!is.null(calls)) {
+    # The Responses API says "completed"; the call is what the reply is.
+    if (is.na(finish) || identical(finish, "completed")) finish <- "tool_calls"
+    return(gr_result(TRUE, text = text, status = httr::status_code(resp), usage = usage,
+                     finish_reason = finish, raw = parsed, served_model = about$served_model,
+                     response_id = about$response_id, fingerprint = about$fingerprint,
+                     tool_calls = calls))
   }
   # An empty completion is a *successful* call with no content. Report it as
   # a failure so callers do not splice "" into a downstream prompt as evidence.
@@ -540,6 +616,7 @@ extract_text <- function(parsed, api) {
   # Every branch is also defensive about shape: a 200 response whose fields are
   # a different type than expected must produce "", not an uncaught error.
   if (!is.list(parsed)) return("")
+  if (identical(api, "messages")) return(messages_reply_text(parsed))
   fld <- function(x, nm) if (is.list(x)) x[[nm, exact = TRUE]] else NULL
   # Repaired before trimws(), whose regex stops on bytes that are not UTF-8;
   # see repair_utf8().

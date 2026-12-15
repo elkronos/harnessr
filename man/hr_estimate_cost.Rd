@@ -9,7 +9,8 @@ hr_estimate_cost(
   input_tokens,
   output_tokens = 0,
   cached_input_tokens = 0,
-  detail = FALSE
+  detail = FALSE,
+  cache_write_tokens = 0
 )
 }
 \arguments{
@@ -24,6 +25,11 @@ when it has one, and as other input tokens when it does not.}
 
 \item{detail}{\code{FALSE} (the default) for the figure alone; \code{TRUE} for a
 data frame that also says where the prices came from.}
+
+\item{cache_write_tokens}{How many of \code{input_tokens} the provider wrote to
+its prompt cache. They are priced at the model's \code{cache_write_usd} when it
+has one, and as other input tokens when it does not. Cached and written
+tokens together are at most \code{input_tokens}.}
 }
 \value{
 A single numeric USD figure, or \code{NA_real_} when the model has no
@@ -69,6 +75,7 @@ Other cost and token functions:
 \code{\link{hr_model_info}()},
 \code{\link{hr_model_limits}()},
 \code{\link{hr_models}()},
+\code{\link{hr_probe_window}()},
 \code{\link{hr_register_model}()},
 \code{\link{hr_set_tokenizer}()},
 \code{\link{hr_tokenizer}()},

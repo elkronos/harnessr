@@ -230,6 +230,7 @@ gr_extract <- function(sources, fields, goal = NULL, recipe = "research",
                        max_total_usd = NULL, max_total_calls = NULL,
                        keep_answers = FALSE, recursive = FALSE, trace = NULL,
                        agreement_columns = FALSE, ...) {
+  if (inherits(sources, "gr_screening")) gr_validate_screening(sources)
   # A protocol is a schema plus the two things a schema cannot say: what the
   # reading is FOR, and how to read it. Unpacked here rather than made a separate
   # argument, because `gr_extract(papers, my_protocol)` reads the way people
@@ -317,7 +318,7 @@ gr_extract <- function(sources, fields, goal = NULL, recipe = "research",
   answers <- out$answers[docs]          # NULL for failed and skipped rows
   names(answers) <- docs
 
-  structure(list(
+  new_stage(list(
     table    = attach_record_fields(extraction_table(docs, answers, fields, out$summary,
                                                      agreement_columns = agreement_columns,
                                                      model_picks = identical(resolve, "model")),
@@ -330,7 +331,7 @@ gr_extract <- function(sources, fields, goal = NULL, recipe = "research",
     records  = out$records,
     trace    = out$trace,
     store    = out$store
-  ), class = "gr_extraction")
+  ), "gr_extraction")
 }
 
 #' @export

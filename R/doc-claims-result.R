@@ -10,7 +10,7 @@ new_claims <- function(claims, used, question, dropped, trace, lost = integer(0)
                        hidden = character(0), unmerged = FALSE, values = NULL,
                        unverified = "exclude", declared = character(0), moderators = NULL) {
   claims <- reindex_claims(claims)
-  support <- claim_support_table(claims)
+  support <- claim_support_pointers(claim_support_table(claims), values)
   n_sup <- vapply(claims$.support, length, integer(1))
   n_con <- vapply(claims$.contradict, length, integer(1))
   wide <- data.frame(
@@ -80,6 +80,20 @@ claim_support_table <- function(claims) {
                stringsAsFactors = FALSE)
   rownames(out) <- NULL
   out
+}
+
+#' The support table with where each study's verified values are in its
+#' document (study_pointers()): `document_id`, `chunk_ids` and `pages`.
+#' Unchanged when `values` has no pointer columns.
+#' @noRd
+claim_support_pointers <- function(support, values) {
+  p <- study_pointers(values)
+  if (is.null(p)) return(support)
+  at <- match(support$study, p$study)
+  support$document_id <- p$document_id[at]
+  support$chunk_ids <- p$chunk_ids[at]
+  support$pages <- p$pages[at]
+  support
 }
 
 #' @export

@@ -315,7 +315,8 @@ cache_files <- function(dir) {
 #' previous scheme is still read: see legacy_cache_key_v2() and cache_get().
 #' @noRd
 cache_key <- function(client, messages, model, max_output, temperature,
-                      schema, schema_name, extra, effort = NULL, draw_index = 0L) {
+                      schema, schema_name, extra, effort = NULL, draw_index = 0L,
+                      tools = NULL) {
   draw_index <- as_int1(draw_index, 0L)
   parts <- c(
     # v3: SHA-256 through hr_hash() in place of xxhash64, and the draw index.
@@ -351,8 +352,9 @@ cache_key <- function(client, messages, model, max_output, temperature,
     if (length(rf <- nondefault_options("reasoning_floor"))) {
       paste0("reasoning_floor:", format(rf$reasoning_floor))
     },
-    key_text(unlist(lapply(messages, function(m) c(as_chr1(m$role), as_chr1(m$content))),
-                    use.names = FALSE))
+    # The tools offered, only when there are some (core-transport-tools.R).
+    tools_key_part(tools),
+    key_text(message_key_parts(messages))
   )
   hr_hash(parts)
 }
@@ -471,6 +473,10 @@ cache_entry_result <- function(entry) {
   prov <- as_chr1(.subset2(u, "provenance"), NA_character_)
   if (!prov %in% .gr_usage_provenance) prov <- NA_character_
   chr <- function(nm) as_chr1(.subset2(r, nm), NA_character_)
+  # Tool calls go through the same check as a live reply's; an entry whose
+  # calls do not pass it is not used.
+  calls <- tryCatch(tool_call_records(.subset2(r, "tool_calls")), error = function(e) FALSE)
+  if (isFALSE(calls)) return(NULL)
   gr_result(TRUE,
             text = as_chr1(.subset2(r, "text")),
             status = as_int1(.subset2(r, "status"), NA_integer_),
@@ -478,12 +484,16 @@ cache_entry_result <- function(entry) {
                                  as_int1(.subset2(u, "output"), 0L), prov,
                                  reasoning = as_int1(.subset2(u, "reasoning"), NA_integer_),
                                  cached_input = as_int1(.subset2(u, "cached_input"),
-                                                        NA_integer_)),
+                                                        NA_integer_),
+                                 cache_write = as_int1(.subset2(u, "cache_write"), NA_integer_),
+                                 convention = as_chr1(.subset2(u, "convention"),
+                                                      NA_character_)),
             model = chr("model"),
             finish_reason = chr("finish_reason"),
             cached = TRUE,
             served_model = chr("served_model"), response_id = chr("response_id"),
-            fingerprint = chr("fingerprint"))
+            fingerprint = chr("fingerprint"),
+            tool_calls = calls)
 }
 
 #' Whether `x` is plain data all the way down.

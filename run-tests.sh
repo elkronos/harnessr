@@ -11,17 +11,22 @@
 #   bash run-tests.sh --no-install # skip dependency installation
 #   bash run-tests.sh --yes        # install missing deps without asking
 #   bash run-tests.sh --deps       # list the R packages it needs, then stop
+#   bash run-tests.sh --cran       # run as CRAN does, skipping the tests it skips
+#
+# By default NOT_CRAN is "true", so the tests that skip on CRAN (the coding
+# agent's among them) run too.
 #
 set -euo pipefail
 
-MODE=test; ASK=1; DO_INSTALL=1; DEPS_ONLY=0
+MODE=test; ASK=1; DO_INSTALL=1; DEPS_ONLY=0; NOT_CRAN_VALUE=true
 for a in "$@"; do
   case "$a" in
     --check)      MODE=check ;;
     --no-install) DO_INSTALL=0 ;;
     --yes|-y)     ASK=0 ;;
     --deps)       DEPS_ONLY=1 ;;
-    -h|--help)    sed -n '2,14p' "$0"; exit 0 ;;
+    --cran)       NOT_CRAN_VALUE=false ;;
+    -h|--help)    sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "Unknown option: $a" >&2; exit 2 ;;
   esac
 done
@@ -145,9 +150,9 @@ if [ "$MODE" = "check" ]; then
   exit $?
 fi
 
-echo "Running the test suite..."
+echo "Running the test suite (NOT_CRAN=$NOT_CRAN_VALUE)..."
 echo
-Rscript -e "
+NOT_CRAN="$NOT_CRAN_VALUE" Rscript -e "
   .libPaths(c('$LIB', .libPaths()))
   suppressPackageStartupMessages({ library(harnessr); library(testthat) })
   hr_options(verbose = FALSE)

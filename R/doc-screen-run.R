@@ -471,7 +471,7 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
                          draws = samples > 1L)
   sets <- screening_sets(tab, out$sources)
 
-  res <- structure(list(
+  res <- new_stage(list(
     table    = tab,
     included = sets$included,
     forward  = sets$forward,
@@ -486,7 +486,7 @@ gr_screen <- function(sources, protocol = NULL, question = NULL, include = NULL,
     records  = out$records,
     trace    = out$trace,
     store    = out$store
-  ), class = "gr_screening")
+  ), "gr_screening")
   # The rule that made each decision from its draws. Absent at one sample, so
   # a default screening has the fields it had.
   if (samples > 1L) {

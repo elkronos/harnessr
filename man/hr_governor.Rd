@@ -12,7 +12,9 @@ hr_governor(
   allowed_models = hr_options("allowed_models"),
   allow_unpriced = hr_options("allow_unpriced"),
   reserve_calls = hr_options("reserve_calls"),
-  reserve_usd = hr_options("reserve_usd")
+  reserve_usd = hr_options("reserve_usd"),
+  max_steps = NULL,
+  max_wall_clock_s = NULL
 )
 }
 \arguments{
@@ -41,10 +43,20 @@ a whole number of 0 or more, at most \code{max_calls}. 0 holds none back.}
 
 \item{reserve_usd}{Dollars held back from \code{max_cost_usd} for closing
 requests, 0 or more, at most \code{max_cost_usd}. 0 holds none back.}
+
+\item{max_steps}{Loop steps the run may take, a whole number of 1 or more,
+counted by \code{\link[=hr_governor_tick]{hr_governor_tick()}}; \code{NULL} or \code{Inf} for no limit. Not read
+from the options: a step is a turn of an agent loop, which sets it from
+its run configuration.}
+
+\item{max_wall_clock_s}{Seconds the run may last from the start of its
+trace, above 0; \code{NULL} or \code{Inf} for no limit. Checked before each request
+and each loop step. Not read from the options.}
 }
 \value{
 An object of class \code{hr_governor}: a list of the six limits, plus
-\code{reserve_calls} and \code{reserve_usd} when either is above 0.
+\code{reserve_calls} and \code{reserve_usd} when either is above 0, and
+\code{max_steps} and \code{max_wall_clock_s} when set.
 }
 \description{
 A governor holds the limits that every request a run makes is checked
@@ -80,7 +92,8 @@ caller can catch with \code{withCallingHandlers()} or \code{tryCatch()} to stop 
 trace records the refusal in \code{refusals}, sets \code{budget_stop} and names the
 limit in \code{stop_reason}: \code{"calls"}, \code{"cost"}, \code{"tokens"} (the token
 ceiling), \code{"output"} (the per-call ceiling), \code{"model"} (not an allowed
-model) or \code{"unpriced"}.
+model), \code{"unpriced"}, \code{"steps"} (the loop-step limit) or \code{"wall_clock"}
+(the time limit).
 
 A text-generation model with no registered price cannot be held to a
 spending limit. harnessr ships no prices, so by default

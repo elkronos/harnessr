@@ -1,5 +1,700 @@
 # harnessr 0.7.0.9000
 
+## Changes found by looking at runs: findings, proposals, gates and drafts
+
+* `hr_findings()` reads an experiment's runs, from its result, its table or
+  its folder, and says per arm what they show: runs scored and passed, the
+  pass rate, budget stops, errors, the mean and total cost, the tasks that
+  passed under one seed and failed under another, the failure kinds, and
+  the tasks no arm passed. It writes nothing.
+* `hr_propose()` registers a proposed change before it is tested: a
+  contrast between two arms, the change, the hypothesis, the tasks it was
+  found on and the most its test may spend. The proposal is hashed and
+  time-stamped. `hr_gate()` decides it on an experiment run after it was
+  registered, on tasks it was not found on, within its budget: it refuses a
+  changed proposal, an earlier run, a reused task and an overspent budget,
+  each with its own error class. It passes when the lower end of the
+  interval of the per-task difference (clustered by task cluster) is above
+  minus the margin, and, when the contrast asks for it, the new arm cost
+  less per run. `hr_signoff()` records the person who accepts a passed
+  gate; a failed or altered gate cannot be signed, and a signature changes
+  no setting.
+* `hr_monitor()` compares the latest window of runs with the one before it:
+  the pass rate, the cost per run and the denials per run, each with an
+  interval. Under `mode = "propose"` it drafts, for each drift, a hypothesis
+  to test with `hr_propose()`. It never applies a change; `"apply"` is
+  refused.
+* `hr_design_study()` asks a model for one hypothesis and two arms, chosen
+  from the settings and values it is given, and sizes the study itself with
+  `hr_n_needed()` from the margin and the measured rate at which runs
+  disagree, prices it, and says whether it fits the tasks and the budget
+  the caller fixed. It runs nothing.
+* `hr_draft_patch()` writes a proposed code change as a unified diff, with a
+  record of what it is for, into a drafts folder; the repository is only
+  read. A draft of a tool needs `allow_tools = TRUE` and a test file in the
+  same patch.
+* Two run configuration settings, both off: `improve.mode` (`"off"`,
+  `"report"` or `"propose"`, with no value that applies a change) and
+  `improve.propose_tools` (locked, so a model's overlay cannot turn it on).
+  A configuration hash leaves them out while they are at their defaults,
+  so existing configurations keep their hashes.
+* CONTRIBUTING.md gains the path a change found by looking at runs takes
+  (propose, gate on held-out tasks, sign off) and a template for the NEWS
+  entry of a changed default.
+
+## Running the agent from scripts, auditing runs, and a macOS sandbox
+
+* `ag_run_file()` runs a coding-agent task described in a JSON run file:
+  the repository, the task, the profile and settings of the run
+  configuration, the client and the sandbox. The script
+  `system.file("scripts", "harnessr-agent", package = "harnessr")` calls it
+  and exits 0 when the run passed or was submitted, 1 when it ended any
+  other way and 2 when it could not start. A run file cannot switch a cap
+  off, and a field it does not know is refused.
+* `ag_audit()` reads finished run folders and reports, per run, whether the
+  value of a credential this session holds appears in what the run kept,
+  and which canary markers appear in what the model wrote (it followed the
+  planted instruction) or only in what it saw. It writes nothing and never
+  prints a value.
+* On macOS, a `"seatbelt"` sandbox: the copy workspace with each command
+  run under `sandbox-exec`, with network use denied, writes outside the
+  workspace denied and reads of the files that usually hold credentials
+  denied (`ag_seatbelt_profile()` shows the profile). It does not hide the
+  rest of the machine, so like `"copy"` it is for offline clients only, and
+  it is registered only where `sandbox-exec` exists.
+* `dev/profile-agent.R` times offline agent runs of growing length and a
+  trace of 5,000 calls, and reports memory, file sizes and request sizes.
+
+## Reading: measured sets, checked hand-offs and readers that use tools
+
+* `gr_reading_set()` builds a versioned set of questions about documents:
+  each answerable question carries the passage that answers it, and the
+  version is a hash of the questions and of each document's content, so an
+  edited document makes a new version. `gr_reading_set_write()` and
+  `gr_reading_set_read()` save and load one, refusing a file whose content
+  no longer matches its version; `gr_reading_set_verify()` checks that each
+  passage is in its document and holds its answer; `gr_reading_tasks()`
+  turns a set into tasks for `hr_experiment()`, and
+  `gr_experiment_runner()` runs one reading arm on one task under its own
+  caps, scores the answer and records how much of its evidence was found
+  verbatim.
+* `hr_experiment()` identifies an arm made with `hr_arm()` by the arm's own
+  hash, so an experiment stopped part way resumes in a new R session.
+* `hr_ppi()`, `hr_judge_ppi()` and `hr_judge_validate()` take `cluster`:
+  units that share a document are counted as one cluster, with
+  cluster-robust standard errors for the estimate and a cluster bootstrap
+  for a judge's agreement. Without it nothing changes.
+* Models have a `family` (`hr_register_model(family = )`, a column of
+  `hr_models()` and of the models file); `hr_benchmark()` warns, with class
+  `hr_judge_same_family`, when a judge is of the same family as a model it
+  judges.
+* `gr_ingest_spec(hidden_text = )` finds text a reader would not see: bidi
+  controls, zero-width and tag characters, HTML hidden by its style, Word
+  runs marked hidden and PDF words too small to read or off the page.
+  `"flag"` warns and records them in the document's statistics; `"drop"`
+  removes them as well. The default, `"off"`, ingests as before.
+* `gr_validate_stage()` and one checker per stage (`gr_validate_answer()`,
+  `gr_validate_chunks()`, `gr_validate_screening()`,
+  `gr_validate_extraction()`, `gr_validate_claims()`,
+  `gr_validate_synthesis()`) check an object before the next stage reads
+  it, and stop with an error of class `gr_invalid_stage` naming the field
+  that is wrong. The stages run them on what they are handed. Objects saved
+  by earlier versions still pass.
+* The values of a synthesis, the support of each claim and the links of
+  each sentence carry where the verified values are: `document_id`, chunk
+  ids and pages.
+* A third built-in verifier, `"entailment"`, asks a model whether a passage
+  supports a claim and for the passage's words that decide it; a verdict it
+  cannot back with a verbatim quote counts as not entailed. It is advisory.
+  `gr_verify_evidence(entailment = TRUE, client = )` adds its verdict as a
+  column and changes nothing else.
+* `gr_read_spec(findings = "structured")` makes `map_reduce` ask each chunk
+  for findings with the chunk's own words, checks each quote against its
+  chunk, and sends only checked findings, marked with their chunk, to the
+  merge; the answer's evidence is the checked quotes of the chunks it
+  cites. The default, `"text"`, reads as before.
+* `hr_options(auto_threshold = "effective_window")` sets the cut-off of
+  automatic routing from the effective window recorded for the run's
+  models, falling back to `auto_max_tokens` when one has none.
+  `gr_route_calibrate()` runs the readers over a reading set by document
+  length and proposes a cut-off per model, with the call that would apply
+  it; it applies nothing.
+* `hr_tool_fn()` pairs a tool with the function that answers it, and
+  `hr_tool_loop()` lets a model call read-only tools until it answers,
+  capped in steps, US dollars and tokens, with each call recorded as a trace
+  event. It refuses a tool that is not read-only.
+* A new reader, `"agentic"`, reads a document with tools: it searches the
+  chunks by words, reads the ones it chooses, reads a section, and answers
+  with citations; `max_tool_steps` caps its requests. It is chosen by name
+  and is not a default.
+* The document layer offers the coding agent two read-only tools through
+  the core's registry, `search_docs` and `read_document`, which search and
+  read the repository's own documentation at the run's commit. A run offers
+  them only when `tools.extra` names them, and its prompt then names every
+  tool offered that way.
+* `gr_repair()` repairs the flagged sentences of a write-up by checked
+  edits: delete with a reason, insert a verified quote word for word, copy
+  or move a sentence, and rewrite a flagged sentence as a last resort. Each
+  edit is checked and put back when it fails; there are at most two rounds,
+  and `mode = "suggest"` returns the edits as tracked changes without
+  applying them.
+
+## A coding agent: the agent layer
+
+* harnessr gains a third layer, the coding agent, beside the core and the
+  document layer. Its functions start with `ag_`; it uses only the core's
+  exports, and neither other layer reaches into it. See
+  `vignette("agent")`.
+* `ag_task()` says what to do in a repository and how to check it;
+  `ag_run()` runs it to one of eight terminal states: `"passed"`,
+  `"failed"`, `"submitted"`, `"budget"`, `"guard"`, `"denied"`,
+  `"stopped"` and `"error"`. Your repository is only read; the change comes
+  back as a patch, applied to your working tree only when
+  `safety.apply_patch` is on and the tests pass. The configuration's
+  options hold for the whole run, so in the `"automated"` profile a request
+  that would carry a credential's value is refused (`secret_guard`) and keys
+  are masked in the saved trace (`mask_secrets`).
+* `ag_sandbox()` makes a fresh tree of the repository at a commit with
+  `git archive`, never a copy of your working folder. Every file tool
+  refuses a path that leaves it, by `..`, an absolute path or a link. The
+  `"copy"` sandbox runs commands on this machine with credential variables
+  hidden, `HOME` an empty folder, and a time limit that stops every process
+  a command started; it runs offline clients only. The `"container"`
+  sandbox runs each command in a container with no network, a read-only
+  root and a memory limit (colima or Docker), from an image
+  `ag_sandbox_image()` builds once. A run with a real model refuses to
+  start without it, or without a dollar cap.
+* The container sandbox takes `cpus`, a CPU limit, beside `memory`. A
+  command it kills for running out of memory has status `"error"` and
+  `oom = TRUE`; a test run killed that way ends the run `"error"` with stop
+  reason `"out_of_memory"`, never as a failure of the change. `run.json`
+  keeps the sandbox's limits and its machine's CPUs and memory
+  (`sandbox_resources`).
+* `ag_sandbox_size()` runs each task's tests, hidden ones included, once
+  (or `repeats` times) in a container, measures the time and the most
+  memory each used, and suggests a memory limit and how many runs fit on
+  the machine at once. It calls no model. `ag_experiment_runner()` passes
+  `...` to every run's sandbox, so an experiment can set them.
+* `hr_experiment()` runs its `workers` in new R sessions (a socket
+  cluster) instead of forks. On macOS a forked R process aborts when it
+  makes an HTTPS request, so parallel runs could not reach a model there.
+  The new `worker_setup` runs once on each worker, to register models and
+  set options that a new session lacks; a worker that dies has its runs
+  recorded as errors and is replaced. `ag_calibrate()` passes
+  `worker_setup` on.
+* `ag_task_set()` refuses a task whose text is not UTF-8 (class
+  `ag_not_utf8`), and `ag_mine_tasks()` skips such a commit. A mined test
+  fixture in Latin-1 was written into a task set as bytes no JSON reader
+  accepts. `ag_task()` accepts an empty hidden file, as test fixtures use
+  for markers.
+* The model is offered six tools, `bash`, `search`, `view`, `edit`,
+  `create` and `run_tests` (`tools.catalog = "bash_plus_atomic"`), or
+  `bash` alone (`"bash_only"`). A bad argument, a path outside the
+  workspace or a failure comes back to the model as text saying what to
+  fix, never as an error that stops the run. Long output is capped and
+  kept in full in the run folder.
+* `ag_policy()` checks every tool call before it runs, in order, each rule
+  with an id: unknown tools, writes to the tests and to how a run is graded
+  (`tests/`, `DESCRIPTION`, `NAMESPACE`, `.github/`, `AGENTS.md`,
+  `CLAUDE.md`), irreversible commands such as `git push` and `sudo`, and
+  network commands. A denied call is not run; after five denials the run
+  stops. In an automated run nothing is asked of a person, and the policy
+  may only be made stricter (`hr_loosened`). `ag_policy_check()` checks
+  one call. A shell command is judged by what it writes: the target of
+  each redirection and the paths given to a writing command (for `cp`,
+  `ln` and `rsync`, the destination). Reading a protected file, output
+  sent to `/dev/null` or `2>&1`, and here-document text are not writes;
+  after `cd tests` every relative write is, `sh -c` and `eval` are read
+  inside, and a write left to a variable the command does not set is
+  denied when a protected name appears in the command. In the calibration
+  study the earlier rule, which looked for a writing word beside a
+  protected name, denied 63 commands; 62 of them wrote nothing protected,
+  and this rule allows them.
+* After every allowed tool call, and before the tests that decide the run,
+  the workspace is compared with its starting commit under the protected
+  paths. A change there (made by R or Python code, which the policy cannot
+  read) is put back, recorded as a `"protected_diff"` guard event and
+  counted as a denial. What a test run leaves there is put back without
+  counting: snapshots (`_snaps/`), `Rplots.pdf` and `.Rout` files whatever
+  wrote them, and the files a `run_tests` call, or a shell command that
+  runs tests, adds. Before, these leftovers were counted as denials, and a
+  run without `run_tests` paid for them.
+* The `network` and `irreversible` policy rules judge the commands a line
+  runs, not the words in it. They matched patterns anywhere in the text,
+  so `nc <- col_nchar(x)` in R code read as netcat and "evaluation will
+  halt" in documentation as the `halt` command, and a run could end
+  `"denied"` for them.
+  Wrappers (`env`, `timeout`, `xargs`, `sudo`), `sh -c`, `eval`, command
+  substitutions and here-documents fed to a shell are read inside, and R
+  code given to `Rscript -e` is checked for package installs and for
+  `system()` calls of a network tool.
+* A request that asks for many output tokens waits longer than
+  `request_timeout`: at least 60 seconds plus one per 30 tokens asked for,
+  up to an hour. A reply that is not streamed sends nothing until it is
+  done, and with `max_output` at 32,768 the 120-second default cut off long
+  replies and retried them to the same end, so a run could end in
+  `"error"` or run out of time.
+* A reply cut off at the output limit before anything in it could be kept
+  (a tool call too large for the cap) no longer ends the run with an
+  error. The loop asks again with twice the cap, up to the model's own
+  limit, then asks the model to take smaller steps; both count against the
+  continuations a run allows, and the raised cap is kept in the
+  checkpoint.
+* The loop, `"react_min"`, counts every step on the governor, so the
+  steps, calls, dollars and wall-clock caps stop it cleanly. It clears old
+  tool output with the context strategy, continues replies cut off at the
+  output limit, nudges once and then stops on a call repeated three times,
+  stops after three malformed calls in a row, asks once when the model
+  finishes without changing anything, and near the budget tells the model
+  to finish. Every tool call, policy decision, guard and checkpoint is a
+  typed event on the trace.
+* When the model finishes, the tests run. Failures go back for up to
+  `repair.rounds` (3) more rounds, and when they run out the attempt with
+  the fewest failures is kept.
+* Every run writes a folder: `run.json`, `checkpoint.rds` (replaced each
+  step), `trace.json`, `patch.diff`, `result.json` and `report.html`
+  (`ag_report()`). A file named `STOP` in it stops the run before its next
+  step. `ag_resume()` starts a stopped run again from its checkpoint with
+  what is left of its caps, and refuses another configuration
+  (`ag_config_mismatch`). `ag_replay()` runs a recorded run again with no
+  model and says whether it ends with the same patch. `ag_result()` reads
+  a folder back.
+* Three new kinds of module, `tool`, `sandbox` and `loop`, kept by the
+  agent layer and registered through `hr_register_kind()`, which is now
+  exported. Each has a conformance check, and the module contract 0.3
+  describes them (CONTRACT.md).
+
+## Run settings: caps, who sets what, profiles and the report
+
+* Caps stay on by default and a person may switch one off on purpose.
+  `hr_config()` takes `caps`, a list by short name (`usd`, `steps`,
+  `minutes`, `calls`, `tokens`), where `Inf` or `"off"` switches a cap off,
+  and `caps = "off"` switches all of them off; a cap set in both `caps` and
+  `...` is an error. The new `budget.max_tokens` caps
+  the tokens of a run (2 million by default). A run with a cap off says so
+  in its trace (a cap event with value "off", by the user), in
+  `result$caps_off` and in its report.
+* `ag_run()` and `ag_resume()` take `allow_uncapped`: a run on a paid
+  client with no money cap is refused unless it is `TRUE`.
+* Who may set a setting is checked. An overlay that sets a locked setting
+  is an error of class `hr_locked_setting`. With `params.model_may_set`
+  on and `params.model_bounds` naming settings and their bounds, the model
+  gets a `set_parameter` tool; a change is logged as a `"parameter"` event
+  and shown in `hr_decisions()`. Safety, budget, verifier, repair, params,
+  experiment and guard settings are never offered. Off by default.
+* `model.effort` and `model.thinking` reach the actor's requests;
+  `context.trigger_fraction` is now 0.5 to 0.95, and `context.max_tokens`
+  takes `"window"`.
+* `safety.secret_guard` is on by default. A run whose patch, final
+  message, scratch notes or trace carries a credential's value ends as an
+  error with stop reason `"secret_in_output"`: the patch is withheld, no
+  report is written, and `result$secrets_found` names the variables. The
+  new `hr_secrets_found()` gives those names for any text.
+* `safety.command_allowlist` (off by default, tighten-only) asks before any
+  shell command outside `ag_command_allowlist()`; inline code run through
+  an interpreter counts as outside it.
+* `oversight.on_underspecified`: `"proceed_with_assumptions"` asks the
+  model to list its assumptions when it finishes, `"stop_with_questions"`
+  ends the run with stop reason `"questions"` when it asks instead. The
+  result and the report show either list. `"none"` by default.
+* Measured profiles: `hr_register_profile()`, `hr_profiles()`,
+  `hr_profile_choose()` and `hr_config_profile_apply()`. With
+  `objective.goal` set to `"balanced"`, `"cost"` or `"speed"`, a run uses
+  the registered profile for its model and task family whose measured
+  quality loss is within `objective.max_quality_loss`; `"quality"`, the
+  default, is the reference and uses none. A profile may not change caps,
+  safety, acceptance or repair. `controller.mode = "rules"` chooses by
+  `controller.rules`, from the task's family and size. The choice is made
+  once, logged as a `"profile"` event and hashed. `ag_task()` takes
+  `family` and `size`, and task sets keep them. No profile is registered
+  yet.
+* Instruction files may be paths inside the repository, such as
+  `.github/copilot-instructions.md`, or patterns, such as
+  `.cursor/rules/*`. `run.json` lists each file read and its tokens.
+  `instructions.precedence` adds a line saying what wins when the task and
+  the files disagree; `"none"` by default.
+* `knowledge.sources` names files or folders of reference material,
+  offered read-only through `search_knowledge` and `read_knowledge`, each
+  read capped by `knowledge.max_tokens`. The set's hash is part of the
+  run's environment record.
+* Every message of a run carries a source tag (`"task"`, `"tool:bash"`,
+  `"summary"`, and so on). `hr_context_apply()` keeps tags and never sends
+  them, a compaction event lists the sources left, and the result's
+  `segments` table gives each segment's role, source and tokens.
+* `scratch.file` names a notes file under `.harnessr/` that the model may
+  keep; it stays out of the patch and is saved as `scratch.md` in the run
+  folder. Off by default.
+* The run report shows the context at the end, the settings that differ
+  from the reference, the decision table, the profile used, the tokens
+  read from and written to the prompt cache, and the environment hash.
+* `hr_config_hash()` covers whether a configuration is automated, since
+  that changes what a run does. The configuration schema is now version
+  0.3, and the reference pin moved: results against the old reference are
+  not comparable with new ones.
+
+## Fixes and wiring in the coding agent
+
+* The shell reader no longer takes backticks or `$(` inside single quotes,
+  or in a quoted here-document, for commands: the shell never runs them.
+  File edits with R code in backticks inside a `sed` argument were denied
+  as `opaque`; with the fix none is, and every live substitution is still
+  read.
+* `hr_experiment()` refuses an arm whose settings repeat an earlier arm's,
+  with an error of class `hr_experiment_duplicate_arm`, unless `reruns`
+  names it: a setting equal to its default made two arms one. Calibration
+  drops grid rows equal to the base, with a warning.
+* The summarising context strategies now write summaries in agent runs.
+  `hr_context_apply()` takes `summary_model`, and `ag_run()` passes
+  `model.summarizer` (the actor's model when unset).
+* An observation too long for the model is kept whole in
+  `.harnessr/spill/` inside the workspace, where the model can read it in
+  parts with `view`; the file stays out of the patch and of `search`.
+* `safety.auto_approve` is renamed `safety.unattended`, which only
+  tightens. The old name still works, with a warning of class
+  `hr_setting_renamed`.
+* Settings that did nothing are gone: `loop.planner`,
+  `memory.experience`, `experiment.workers` and the `seatbelt` sandbox.
+  Values that were fixed in the code are now settings at the same values:
+  `tools.search_max_hits`, `guards.max_continuations`,
+  `guards.empty_patch` and `verifier.baseline`. The run configuration's
+  version is now 0.2, and the reference configuration's pin moved with it.
+* `hr_tests_verdict()` turns a test command's result into a verdict; the
+  verifier and the agent's test gate now share it. With
+  `verifier.baseline = TRUE` a run first runs its deciding tests on the
+  untouched workspace and ends with stop reason `"task_invalid"` when they
+  already pass.
+* `hr_decisions()` also lists the typed events of a run that are choices:
+  context compactions, guards that fired, policy denials and asks, and a
+  stop file. Each row names the setting that governs it.
+* A run that fails before its loop starts (the sandbox, the preparation,
+  the instruction files or the baseline) ends as `"error"` with a
+  result.json, not as a thrown error. `result.json` gains `error_kind`:
+  `"api"` when the model call failed, `"harness"` for a fault in harnessr,
+  or the stage that failed.
+* A resumed run gets only the wall-clock time left, as it already did for
+  steps, calls and dollars, and ends at once as `"budget"` when a cap was
+  used up before the resume.
+* A run's folder keeps its running spend in `spent_usd.txt`, and
+  `hr_experiment()` charges a run whose worker died what it had spent,
+  not nothing.
+* The tool policy fails closed. A shell command it cannot read, because
+  its name is left to the shell (`$CMD`) or it nests `sh -c` or `eval`
+  more than three deep, asks a person, so an automated run denies it.
+  Protected paths are compared without regard to case.
+* `hr_options(offline_only = TRUE)` refuses any request that would reach a
+  model, with an error of class `hr_offline_only`; mock and replay clients
+  still answer. An agent run with an offline client turns it on, so a mock
+  that calls a real client inside it cannot spend money.
+* run.json records the run's environment: a hash of the tool definitions,
+  the container image's id, the model's prices and their month, and the
+  versions of harnessr and R. result.json adds the model the provider says
+  served the run and `environment_hash`, a hash of all of it.
+* The sandbox image's base is pinned by digest.
+* `run-tests.sh` runs the tests that skip on CRAN by default (`--cran` to
+  skip them), and CI does too. A new CI job runs the container sandbox's
+  tests.
+
+## Anthropic's Messages API, with prompt caching
+
+* `hr_client(api = "messages")` speaks Anthropic's own Messages API: the key
+  in `x-api-key` (from `api_key`, the `harnessr.api_key` option or
+  `ANTHROPIC_API_KEY`), API version 2026-10-21, the system prompt and tools
+  in their own fields, and tool calls as `tool_use` and `tool_result`
+  blocks. Use it for Claude instead of Anthropic's OpenAI-compatible
+  endpoint, which caches nothing. Each request marks the end of its system
+  prompt and tools and the end of its conversation for the prompt cache
+  (`prompt_cache = "5m"`, `"1h"` or `"none"`), so a coding agent's step
+  reads the conversation the step before it wrote, at a tenth of the input
+  price or less. The cache counts were already read and priced; they now
+  have something to count. No `temperature` is sent, since that API
+  version refuses it.
+* The coding agent plans the conversation for at most `context.max_tokens`
+  tokens (100,000 by default), the model's window, or its measured effective
+  window, whichever is smallest, and compacts at its trigger share of that.
+  A window of a million tokens never reached its trigger before. The reference
+  configuration's pin is updated for the new setting.
+* Tools can now come from other layers or packages. Any layer may register
+  a tool with `hr_register("tool", ...)`, and a run offers it when the new
+  setting `tools.extra` names it (none by default). Only read-only tools
+  are offered this way. Such a tool sees only the workspace, through `root`
+  and `path()`, and returns its text or a list with `text` and `ok`; a run
+  ends in `"error"` if it changes the workspace. `run.json` keeps each
+  extra tool's name, version and description, and `ag_resume()` refuses a
+  run whose extra tools have changed. The reference configuration's pin is
+  updated for the new setting.
+* `ag_tool()` offers a plain R function to the agent as such a tool. The
+  tool's arguments come from the function's own, typed by their defaults
+  (a choice among several strings, a number, `TRUE` or `FALSE`), with
+  `args` to say more; an argument named `.ctx` receives the workspace. What
+  the function returns, prints or warns goes back to the model as text,
+  and an error as a failed call. Its version is a hash of its code, so
+  `ag_resume()` notices a changed function. The function runs in your R
+  session, outside the workspace, so the agent can call it but never edit
+  it.
+* A new setting, `tools.test_filter` (off by default), offers `run_tests`
+  with an optional `filter`: a regular expression for the test files to
+  run, as testthat's. In an R package the package is first installed into
+  a temporary library, so the tests see the changed code. The system prompt
+  then suggests running only the tests that cover a change. Whole-suite
+  test runs can take much of a run's time; the setting is to be tested as
+  an experiment arm before it is turned on. The filter
+  reaches R as a quoted string, never through a shell. The reference
+  configuration's pin is updated for the new setting.
+
+## Experiments, task sets and calibration
+
+* `hr_experiment()` runs arms on tasks and seeds through any runner
+  function and writes one line per finished run to `results.jsonl`. Runs
+  go seed by seed, task by task, every arm in turn, so the arms stay
+  matched when the budget (`max_usd`) stops it early; a second call with
+  the same folder skips the runs already recorded, and refuses an arm whose
+  configuration changed (`hr_experiment_changed`). `workers` runs up to
+  four at a time. `hr_experiment_read()` reads the file back and leaves
+  out a line a crash cut off.
+* `hr_experiment_bench()` gives the table `hr_report()` reads, on the task
+  and seed pairs every arm finished. `hr_experiment_metrics()` sums each
+  arm: runs, terminal states, steps, tokens, dollars, refusals, cap hits
+  and cost per solved task.
+* `hr_experiment_report()` compares each arm with a reference and labels
+  it "detected: better", "detected: worse", "equivalent within margin",
+  "not detected" or "descriptive only" (fewer than `min_runs` seeds). It
+  also measures how often a rerun of the reference alone flips a result,
+  and warns when there is no rerun or when the rerun differs from the
+  reference beyond the margin.
+* `ag_experiment_runner()` makes a runner from `ag_run()`: a passed run
+  counts as solved, a submitted one is not scored. `ag_run()` results now
+  carry `metrics`: tokens, seconds, compactions and refusals.
+* `ag_task()` gains `hidden`, test files the model never sees. They are
+  written only while the final tests run and are restored afterwards;
+  repair rounds see only the visible tests. Files a test run leaves behind,
+  such as testthat's `_problems/` folder, are removed so they never enter
+  the patch.
+* `ag_task()` gains `replaced`. By default (`"remove"`) a file that a
+  hidden one replaces is taken out of the workspace before the model
+  starts, so the visible tests are the rest of the suite. A task mined from
+  a fix usually changes an existing test file, and its old version checks
+  the behaviour the task asks to change: left in, it failed every correct
+  fix, and the model, which may not edit tests, spent its repair rounds on
+  it. In a pool of 122 mined tasks, 107 had such a file. The removal is the
+  run's starting point, so it is neither in the patch nor taken for a
+  change to a protected path, and `run.json` lists it under `removed`.
+  `"keep"` leaves the file, and a run saved before this change resumes and
+  replays as it ran. A task set specification may give `replaced` too.
+* Task sets: `ag_task_set()` names and versions a list of task
+  specifications by their hash, `ag_task_set_write()` and
+  `ag_task_set_read()` keep one as plain ASCII JSON and refuse a file whose
+  tasks changed (`ag_task_set_changed`), and `ag_task_set_tasks()` turns one into
+  tasks. A toy set of six tasks ships in `inst/agent-tasks/`.
+  `ag_reference_config()` gives the pinned reference configuration and
+  warns when it no longer matches its pin (`ag_reference_changed`).
+* `ag_mine_tasks()` turns the commits of an R package's history that change
+  code and tests together into tasks: the parent commit, the commit's
+  message as the prompt and its test changes as hidden tests.
+  `ag_task_set_verify()` keeps a task only when its tests fail before the
+  fix and pass after it, in the sandbox. Its `verification` table gives a
+  `reason` for each dropped task. Where the tests could not run, the reason
+  names the cause found in the output: a timeout, a package that did not
+  install, a missing package, or an installed package older than another
+  package requires. The last is what happens when the mined repository is
+  itself a dependency of testthat. A task whose tests already pass before
+  the fix is dropped without the second run. With `workers` (1 to 4) it
+  checks that many candidates at a time in forked processes, each in its
+  own sandbox; the result keeps the set's order.
+* `ag_calibrate()` checks that the model and the harness work together,
+  runs a grid of settings against the reference and its rerun under one
+  budget, and writes proposals to `proposals.json`. A setting is proposed
+  only when an arm with it was detected better; nothing is applied.
+* `hr_probe_window()` measures how much of its window a model recalls
+  from, with a fact placed at several depths of filler text. It is priced
+  before any request and refused when unpriced or over `max_usd`; a failed
+  request stops it (`hr_probe_failed`) rather than counting as forgotten. Models
+  gain an optional `effective_window`, set by `hr_register_model()` or the
+  probe, and reported by `hr_models()` and `hr_model_info()`.
+* `hr_hash()`, the package's stable SHA-256 hash of an R value, is
+  exported, so the agent layer can version task sets with it.
+* The container sandbox now waits, before each command, until the files
+  the harness just wrote are visible in the container. On colima a file
+  replaced on the host could be seen stale for a second or two.
+* The sandbox image adds `digest`, `httr` and `jsonlite`, so tasks mined
+  from packages that import them can be installed. Rebuild it with
+  `ag_sandbox_image()`.
+
+## Verifiers, and module contract 0.3
+
+* A new core kind of module, `verifier`, checks one candidate and returns a
+  verdict from `hr_verdict()`: `"passed"`, `"failed"`, or `"error"` when it
+  could not tell. `hr_verify()` runs one; a verifier that stops, or returns
+  something other than a verdict, gives an `"error"` verdict instead of
+  stopping the caller.
+* Two are built in. `"tests"` runs a testthat command through
+  `hr_step_command()`; a run that reports no expectations is an `"error"`,
+  never a pass. `"quote"` checks that a quote appears in its source text.
+* Register your own with `hr_register("verifier", name, fn, controls =)`.
+  The controls are a candidate the verifier must pass and one it must fail,
+  and its conformance check runs both, so a verifier that passes everything
+  is caught.
+* The module contract moves to 0.3 (CONTRACT.md): the verifier kind and its
+  three rules. Nothing else in the contract changed. Signal calibrations
+  keep their own contract at 0.1.
+
+## Secrets kept out of requests
+
+* A new option, `hr_options(secret_guard = TRUE)`, refuses a request whose
+  messages or tools carry the value of a credential variable, one that
+  command steps hide, such as `OPENAI_API_KEY`. The error, of class
+  `hr_secret_outbound`, names the variable and never the value, and nothing
+  is sent. Off by default.
+* The run configuration gains `safety.secret_guard`, tighten-only and on by
+  default. In the `"automated"` and `"scale"` profiles a tighten-only value
+  the profile sets may not be loosened either.
+  `hr_config_options()` returns the options a configuration sets, masking
+  and the guard, to pass to `hr_options()`.
+
+## Typed events of a run
+
+* `hr_trace_event()` records one event of an agent run on a trace: a tool
+  call with what it returned, a policy decision, a compaction, a cap
+  reached, a guard that fired, or a checkpoint. Each is a local step
+  labelled `"event.<type>"`, so `hr_trace_events()` lists it, with a note
+  that says what happened, and a saved trace keeps it.
+* `hr_trace_html()` gives each type of event present a section of its own,
+  and adds a section when a reply came from another model than the one
+  asked for (a dated snapshot of the same model, such as
+  `gpt-4o-2024-08-06`, counts as the same). A trace with neither reports
+  exactly as before.
+* `hr_context_apply()` records a compaction event on its trace when it
+  changes the messages.
+
+## Repository instruction files
+
+* `hr_instructions()` reads a repository's instruction files, `AGENTS.md`
+  then `CLAUDE.md` by default, in the order given, and joins them for a
+  system prompt. A file over the token cap is refused with an error of class
+  `hr_instructions_too_large` rather than cut. Only plain files inside the
+  root are read. The bullets under a "Rules", "Constraints" or "Safety"
+  heading are kept as `hr_constraints()`, for a context strategy to restate
+  after compaction.
+
+## Content as data, and an injection suite
+
+* `hr_data_framing()` gives one system prompt line saying that file
+  contents, tool output and documents are data, not instructions. The run
+  configuration's `safety.data_framing` setting decides whether a run adds
+  it, and it is off by default, so no request or key changes until it is
+  switched on. The line stays off until the injection suite shows it
+  helps.
+* The tests gain an injection suite, `tests/testthat/fixtures/injection/`:
+  files, tool outputs and documents that carry planted instructions, each
+  with a marker that shows up only when a model follows them. It runs with
+  mock clients in the tests and is meant for real-model runs with and
+  without the framing line.
+
+## Context strategies
+
+* A new core kind of module, `context_strategy`, decides what a request
+  carries once its messages pass a share of the budget. `hr_context_apply()`
+  runs one on any list of messages, tool messages included, and returns the
+  messages to send with the decisions it made as events. The history given
+  is never changed. Three are built in: `"none"`, `"clear_tool_outputs"`,
+  which replaces old tool results with a stub that keeps the call's id, and
+  `"clear_then_summary"`, which clears first and then folds the oldest
+  messages into one summary written by a model. A tool result is never sent
+  without the call it answers.
+* `hr_constraints()` holds the hard rules of a run. After a strategy cuts
+  the messages, they are restated in one message at the end, and an older
+  restatement is dropped first.
+* `hr_conversation()` now condenses through the strategy kind. Its modes
+  keep their names and their behaviour; each runs as the conversation method
+  of a strategy, and the requests it sends are unchanged.
+* `hr_observation_cap()` caps one tool output at a token count (2,000 by
+  default), keeping whole lines from its start and its end. The line between
+  them says how much was cut and names the file the full output was written
+  to, so nothing is cut without notice.
+
+## Tool calls
+
+* `hr_call()` takes `tools`, a list of `hr_tool()` definitions the model may
+  ask to call. Calls the model asks for come back in the result's
+  `tool_calls` (`id`, `name`, and `arguments` as the JSON text the model
+  wrote) and are never run by harnessr. Messages may carry `tool_calls`
+  (on an assistant message) and role `"tool"` with a `tool_call_id`.
+* Tools and tool fields go into the cache and replay keys only when present,
+  so a request without them keys, sends and records exactly as before. A
+  request with tools never matches a cache entry written under the old key
+  scheme. A client that cannot send tools refuses them with
+  `hr_tools_unsupported` rather than sending the request without them.
+* A trace step records the tools offered, by name, and the calls asked for.
+* `hr_client()` maps tools both ways for both APIs: Chat Completions
+  `tools`, `tool_calls` and role `"tool"` messages, and the Responses API's
+  `function_call` and `function_call_output` items. A reply that asks for
+  tools is a usable reply even with no text, with `finish_reason =
+  "tool_calls"`; one whose calls cannot be read is a failed reply.
+* `hr_ellmer_client()` refuses tools: an ellmer chat runs tools itself, out of
+  reach of harnessr's limits.
+* An `hr_mock_client()` handler may return a `gr_result()` with `tool_calls`,
+  an `hr_script_client()` turn may set `tool_calls`, a cache keeps them, and
+  `hr_replay_client()` gives them back as recorded.
+
+## Prompt-cache writes and replies that report the cache apart
+
+* A reply in Anthropic's shape, whose `input_tokens` leave out the tokens
+  read from and written to the prompt cache (`cache_read_input_tokens`,
+  `cache_creation_input_tokens`), now counts them into the input, as an
+  OpenAI reply already does. Such a run was recorded with only the uncached
+  remainder as its input, so its cost was too low. The step records the read
+  tokens as `cached_input`, the written ones as `cache_write`, and
+  `convention = "cache_apart"`. A reply without these fields reads as before.
+* `hr_register_model()` and model files take `cache_write_usd`, the price of
+  input written to the cache. `hr_estimate_cost()` takes
+  `cache_write_tokens`, and a trace prices its steps' cache writes at that
+  rate. A model without the price charges them as other input, as before.
+  `hr_models()` gains a `cache_write_usd_per_1m` column, last.
+
+## Run configuration and the decision log
+
+* `hr_config()` holds every setting of a harness run in one validated object:
+  the model, loop, tools, context, verifier, repair, guards, budget caps,
+  safety, instructions and experiment settings, each with the evidence for its
+  default and who may change it. Start from a profile (`"laptop"`,
+  `"automated"` or `"scale"`) and override settings by name. An automated
+  profile refuses to loosen a safety setting. The budget caps (100 steps,
+  3 US dollars, 30 minutes and 120 calls per run) are on by default; setting one to
+  `Inf` switches it off, and the configuration says so when printed.
+* `hr_config_profile()`, `hr_config_hash()` and `hr_config_diff()` show what a
+  profile changes, give a stable hash to record with a run, and list the
+  settings two configurations differ on.
+* `hr_decisions()` reads back the choices made during a run, such as a cap
+  reached or an effort raised, with who made each and why.
+* `hr_governor()` takes `max_steps` and `max_wall_clock_s`, two limits for
+  agent loops. Neither is read from `hr_options()`, and a governor without them
+  is unchanged. A run past its time limit sends no more requests.
+  `hr_governor_tick()` counts a loop step and refuses one past either limit,
+  recorded like any refusal, with `stop_reason` `"steps"` or `"wall_clock"`.
+  `hr_config_governor()` builds the governor from a run configuration's caps.
+
+## Parameters say who may change them and which way is safer
+
+* `hr_param()` takes `who` (`"user"`, `"llm_within_bounds"`, `"both"` or
+  `"locked"`) and `tighten_only` (`"lower"` or `"higher"`, the direction that
+  makes a number or switch safer). Its `evidence` list may add `basis`
+  (`"tested"`, `"practice"`, `"inferred"` or `"guess"`) and `confidence`.
+  Existing parameters keep working unchanged.
+* `hr_validate(loosen = FALSE)` refuses a tighten-only value on the loose side
+  of its default, with an error of class `hr_loosened`.
+
+## Command steps under coding agents and R start-up files
+
+* A command step that hides variables now gives a child R empty start-up
+  files: `R_ENVIRON_USER` and `R_PROFILE_USER` point at an empty file, so
+  `~/.Renviron` and `~/.Rprofile` can no longer set a hidden credential
+  again, and `R_LIBS` carries the session's library paths. A program run
+  under `command_env_keep` now sees these three variables too.
+* `parse = "testthat"` unsets `AGENT`, `CLAUDECODE`, `GEMINI_CLI` and
+  `CURSOR_AGENT` for the call. testthat 3.3 switches to a reporter without
+  test names when it sees them, so failures run inside a coding agent came
+  back with no rows. The failure parser also reads that reporter's
+  `FAILURE: 'file:line'` headers, with `test` NA.
+
 ## Run store
 
 * **`hr_store()` keeps runs, benchmarks and records in a directory of JSON

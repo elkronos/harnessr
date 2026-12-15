@@ -18,7 +18,8 @@ hr_judge_validate(
   task = NULL,
   inclusion_prob = NULL,
   ceiling = NULL,
-  registration = NULL
+  registration = NULL,
+  cluster = NULL
 )
 
 hr_judge_valid(validation, judge_config)
@@ -87,6 +88,15 @@ carries the import time of its scores, as \code{\link[=hr_scores_judge_labels]{h
 gives it, the record keeps it too, as \code{labels_imported_utc}, so
 admission can tell whether the registration came first. Without
 \code{registration} the record keeps no import time.}
+
+\item{cluster}{Optional. The cluster of each row of \code{labels}, such as the
+document or repository an item comes from, with no \code{NA}. Items from one
+cluster are not independent, and intervals that treat them as
+independent are too narrow. With \code{cluster} the record gains
+\code{clustered}: kappa, sensitivity and specificity with percentile
+intervals from a bootstrap that resamples whole clusters (\code{B}
+resamples, \code{seed}), and the number of clusters. The other fields, and
+the record's hash, are as without it.}
 
 \item{validation}{An \code{hr_judge_validation}.}
 

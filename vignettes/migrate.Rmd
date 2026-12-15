@@ -235,7 +235,7 @@ that way raises an `hr_legacy_key` warning. Each item below names the test in
 - **Stores.** A `gr_read_many()` store written by an older version resumes.
   Tests: "a store written by an older version still resumes", in
   `test-corpus.R`, and "a store entry written by 0.5.0 is read again once, then
-  restored", in `test-review3-corpus.R`.
+  restored", in `test-corpus-round3.R`.
 - **Class names.** Objects keep their `gr_` classes, so an object saved before
   the rename still dispatches. Tests: "the renamed constructors still make gr_
   classes" and "a gr_result saved before the rename prints with its method",

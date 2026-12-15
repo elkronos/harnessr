@@ -221,7 +221,7 @@ par_matrix_doc <- function() {
 # Readers that make their requests one after another by design, so a run of
 # theirs never goes to the workers: refine and iterative carry each answer
 # into the next request, and the others make one request.
-par_matrix_sequential <- c("iterative", "refine", "retrieve", "screen", "stuff")
+par_matrix_sequential <- c("agentic", "iterative", "refine", "retrieve", "screen", "stuff")
 
 par_matrix_spec <- function(reader) {
   p <- golden_protocol()

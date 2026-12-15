@@ -1,0 +1,106 @@
+# test-agent-resume.R: a stopped run resumes from its checkpoint and ends as
+# an uninterrupted run would; a recorded run replays to the same patch with
+# no model; another configuration is refused.
+
+# Six turns: look around, fix f in two edits, look again, finish.
+resume_script <- function() {
+  list(ag_turn(ag_tc("c1", "view", path = "R/a.R")),
+       ag_turn(ag_tc("c2", "search", pattern = "x + 0")),
+       ag_turn(ag_tc("c3", "edit", path = "R/a.R", old_text = "x + 0", new_text = "x + 0.5")),
+       ag_turn(ag_tc("c4", "edit", path = "R/a.R", old_text = "x + 0.5", new_text = "x + 1")),
+       ag_turn(ag_tc("c5", "view", path = "R/a.R")),
+       "Fixed f.")
+}
+
+checkpoint_messages <- function(run_dir) {
+  m <- readRDS(file.path(run_dir, "checkpoint.rds"))$messages
+  vapply(m, function(x) paste(x$role, x$content, x$tool_call_id %||% ""), "")
+}
+
+test_that("a run stopped after step 3 resumes to the same end as one never stopped", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo()
+  whole <- ag_toy_run(resume_script(), repo = repo)
+  expect_identical(whole$status, "passed")
+
+  task <- ag_task(repo, "Make f add one.", test = "testthat", id = "toy")
+  rd <- tempfile("ag-run-")
+  first <- ag_hook_client(resume_script(), function(n) {
+    if (n == 3L) writeLines("stop", file.path(rd, "STOP"))
+  })
+  stopped <- ag_run(task, first, hr_config("automated"), model = "mock-model", run_dir = rd)
+  expect_identical(stopped$status, "stopped")
+  expect_identical(stopped$steps, 3L)
+  expect_match(stopped$patch, "x + 0.5", fixed = TRUE)
+
+  # The rest of the script, from the fourth request on.
+  rest <- hr_script_client(resume_script()[4:6], fallback = function(m, p) "Done.")
+  resumed <- ag_resume(rd, rest)
+  expect_identical(resumed$status, "passed")
+  expect_identical(resumed$steps, whole$steps)
+  expect_identical(resumed$patch, whole$patch)
+  expect_identical(resumed$calls, whole$calls)
+  expect_identical(resumed$resumes, 1L)
+  expect_false(file.exists(file.path(rd, "STOP")))
+  expect_true(file.exists(file.path(rd, "trace-resume-1.json")))
+  expect_identical(checkpoint_messages(rd), checkpoint_messages(whole$run_dir))
+})
+
+test_that("a resumed run keeps to what is left of its caps", {
+  skip_if_no_agent()
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  rd <- tempfile("ag-run-")
+  forever <- lapply(1:20, function(i) ag_turn(ag_tc(paste0("s", i), "search",
+                                                     pattern = paste0("x", i))))
+  cl <- ag_hook_client(forever, function(n) if (n == 3L) writeLines("stop", file.path(rd, "STOP")))
+  cfg <- hr_config("automated", budget.max_steps = 5)
+  first <- ag_run(task, cl, cfg, model = "mock-model", run_dir = rd)
+  expect_identical(first$steps, 3L)
+  res <- ag_resume(rd, hr_script_client(forever[4:20]))
+  expect_identical(res$status, "budget")
+  expect_identical(res$steps, 5L)
+})
+
+test_that("another configuration, or a run that is done, is refused", {
+  skip_if_no_agent()
+  res <- ag_toy_run(ag_fix_script())
+  expect_error(ag_resume(res$run_dir, hr_script_client(list("a"))), class = "ag_not_resumable")
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  rd <- tempfile("ag-run-")
+  cl <- ag_hook_client(ag_fix_script(), function(n) {
+    if (n == 2L) writeLines("stop", file.path(rd, "STOP"))
+  })
+  stopped <- ag_run(task, cl, hr_config("automated"), model = "mock-model", run_dir = rd)
+  expect_identical(stopped$status, "stopped")
+  expect_error(ag_resume(rd, hr_script_client(list("a")), config = hr_config("laptop")),
+               class = "ag_config_mismatch")
+  expect_error(ag_resume(tempdir(), hr_script_client(list("a"))), class = "gr_bad_setting")
+})
+
+test_that("a recorded run replays to an identical patch with no model", {
+  skip_if_no_agent()
+  res <- ag_toy_run(resume_script())
+  expect_identical(res$status, "passed")
+  rp <- ag_replay(res$run_dir)
+  expect_identical(rp$status, "passed")
+  expect_true(rp$same_patch)
+  expect_identical(rp$patch, res$patch)
+})
+
+test_that("a replay that strays from the recorded tools stops", {
+  skip_if_no_agent()
+  res <- ag_toy_run(ag_fix_script())
+  tf <- file.path(res$run_dir, "trace.json")
+  tr <- jsonlite::fromJSON(tf, simplifyVector = FALSE)
+  # Rename the recorded first tool event, so the replay finds another tool.
+  for (i in seq_along(tr$steps)) {
+    if (identical(tr$steps[[i]]$label, "event.tool")) {
+      tr$steps[[i]]$detail$name <- "search"
+      break
+    }
+  }
+  writeLines(jsonlite::toJSON(tr, auto_unbox = TRUE, null = "null", digits = NA), tf)
+  rp <- ag_replay(res$run_dir)
+  expect_identical(rp$status, "error")
+  expect_false(rp$same_patch)
+})

@@ -102,15 +102,18 @@ quiet <- function(expr) suppressWarnings(suppressMessages(force(expr)))
 # ---------------------------------------------------------------------------
 .gr_registry_slots <- c("extractors", "cleaners", "segmenters", "readers",
                         "embedders", "protocols")
-.hr_registry_slots <- c("models", "model_patterns", "steps")
+.ag_registry_slots <- c("tools", "sandboxes", "loops")
+.hr_registry_slots <- c("models", "model_patterns", "steps", "verifiers", "context_strategies")
 
 # Every registry slot with the environment it lives in.
 registry_snapshot <- function() {
   # `harnessr:::gr_state[[s]] <- v` is a REPLACEMENT call on `harnessr`, not on
   # the state environment, and fails with "object 'harnessr' not found". Bind the
   # environments to local names and assign into those.
-  envs <- list(doc = harnessr:::gr_state, core = harnessr:::hr_state)
-  slots <- list(doc = .gr_registry_slots, core = .hr_registry_slots)
+  envs <- list(doc = harnessr:::gr_state, core = harnessr:::hr_state,
+               agent = harnessr:::ag_state)
+  slots <- list(doc = .gr_registry_slots, core = .hr_registry_slots,
+                agent = .ag_registry_slots)
   lapply(stats::setNames(names(envs), names(envs)), function(layer) {
     st <- envs[[layer]]
     list(env = st, values = stats::setNames(lapply(slots[[layer]], function(s) st[[s]]),
@@ -225,4 +228,13 @@ preview_plan_json_ids <- function(ids, treatment) {
   jsonlite::toJSON(list(sections = data.frame(
     id = as.integer(ids), treatment = rep(as.character(treatment), length(ids)),
     reason = rep("stated", length(ids)), stringsAsFactors = FALSE)), auto_unbox = TRUE)
+}
+
+# Whether the container sandbox can run here: docker answers and the image
+# is built. Tests of the container sandbox skip otherwise.
+ag_container_ready <- function() {
+  tryCatch({
+    harnessr:::sandbox_container_preflight()
+    harnessr:::sandbox_container_has_image(harnessr:::ag_image_default())
+  }, error = function(e) FALSE)
 }

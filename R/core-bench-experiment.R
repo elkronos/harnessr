@@ -1,0 +1,701 @@
+# core-bench-experiment.R: arms x tasks x seeds, one finished run per line.
+#
+# hr_benchmark() runs every arm on every item in one process and saves at the
+# end. A coding-agent run is minutes long, makes its own folder and can be
+# interrupted, so an experiment of a few hundred of them needs three things
+# hr_benchmark() does not give: each finished run written down at once, a
+# restart that skips what is written, and a budget for the whole experiment
+# that keeps the arms level. hr_experiment() is that driver. It knows nothing
+# of agents: a `runner` function does one run, and the agent layer supplies
+# one (ag_experiment_runner()). hr_experiment_bench() turns the lines into the
+# table hr_report() reads.
+
+#' Run an experiment: arms x tasks x seeds, resumable
+#'
+#' Runs every arm on every task once per seed, through `runner`, and writes
+#' each finished run as one line of `results.jsonl` in `dir`. Run it again
+#' with the same `dir` and it skips the runs already written, so an
+#' interrupted experiment picks up where it stopped and no run is recorded
+#' twice.
+#'
+#' **Order.** Runs go seed by seed, task by task, and within a task arm by
+#' arm, so at any moment every arm has had the same tasks, give or take one.
+#' A budget that runs out therefore stops all arms at the same place, and
+#' [hr_experiment_bench()] keeps only the task and seed pairs every arm
+#' finished: the arms are compared on the same work.
+#'
+#' **Budget.** `max_usd` caps the whole experiment, runs already written
+#' included. A run starts only while the spend so far plus `run_usd` (the
+#' most one run may cost, such as the per-run cap of its configuration)
+#' stays within `max_usd`; without `run_usd` a run starts while anything is
+#' left. When the budget stops the experiment, the result says so and
+#' lists the runs not started. The runs themselves are held to their own
+#' caps by the runner.
+#'
+#' **Workers.** With `workers` above 1, runs go to that many worker R
+#' sessions at a time, and this process writes each finished batch. A batch
+#' is sent only when all of it fits the budget at `run_usd` each; otherwise
+#' the runs go one at a time. Without `run_usd`, a budgeted experiment runs
+#' one at a time. On a laptop use 2; more than 4 is refused.
+#'
+#' The workers are new R sessions (a socket cluster), not forks of this
+#' one: on macOS a forked R process that makes an HTTPS request aborts, so
+#' forked runs could not reach a model there. Each worker loads the
+#' installed harnessr, and `runner` and everything it refers to are sent to
+#' it; what this session set up some other way (a model registered with
+#' [hr_register_model()], [hr_options()]) is not. Give `worker_setup`, a
+#' function with no arguments, to set that up: it runs once on each worker
+#' before its first run. A worker that dies has its runs recorded as
+#' errors and is replaced.
+#'
+#' **What a run records.** `runner(arm, task, seed, run_dir)` does one run
+#' in its own empty folder `run_dir` and returns a list. `correct` (`TRUE`,
+#' `FALSE`, or `NA` when the task cannot be scored) is required; numbers and
+#' strings among `status`, `stop_reason`, `spent_usd`, `steps`, `calls`,
+#' `seconds`, `tokens_in`, `tokens_out`, `tokens_cached`,
+#' `tokens_reasoning`, `rounds`, `denials`, `patch_lines`, `compactions`,
+#' `refusals` and `cap_hit` are kept, and so is any other single value. A
+#' runner that raises an error records the run as `status = "error"`,
+#' `correct = FALSE`, with the message. Each line also holds the arm, its
+#' hash, the task, its cluster, the seed, the run folder and the times.
+#'
+#' **Spend of a run that fails.** A run that raises an error, or whose
+#' worker dies, has no result to report its cost. A runner that writes its
+#' running spend in US dollars, one number, to `spent_usd.txt` in `run_dir`
+#' as it goes has that counted instead of 0; the coding agent's runs
+#' do.
+#'
+#' **What may not change.** The first run writes `experiment.json` with
+#' each arm's hash and the tasks. A restart whose arm of the same name has
+#' another hash is refused (class `hr_experiment_changed`): its runs would
+#' mix two configurations under one name. Adding arms, tasks or seeds is
+#' allowed.
+#'
+#' **Arms that repeat another.** Two arms with the same hash run the same
+#' configuration, so a difference between them is rerun noise. That is
+#' refused (class `hr_experiment_duplicate_arm`) unless the later arm is
+#' named in `reruns`, and an arm named in `reruns` must repeat an earlier
+#' one.
+#'
+#' @param arms A named list of arm configurations, each passed to `runner`
+#'   as it is: an [hr_config()] (hashed with [hr_config_hash()]), an
+#'   [hr_arm()] (by its own `hash`) or any other value (hashed with its
+#'   content).
+#' @param tasks A list of tasks, each passed to `runner` as it is. Their ids
+#'   are the list's names or each task's `id`; a task's `cluster`, when it
+#'   has one, groups related tasks for the report, and defaults to its id.
+#' @param runner A function `(arm, task, seed, run_dir)` that does one run
+#'   and returns a list with at least `correct`.
+#' @param dir The experiment's folder, created when missing.
+#' @param seeds The seeds: whole numbers, one run of each arm on each task
+#'   per seed. A seed is passed to the runner and recorded, and it labels a
+#'   repeat; it does not make a model's reply the same twice. Providers
+#'   sample, so repeats of a run can differ, and that spread is what
+#'   several seeds measure.
+#' @param max_usd The budget for the whole experiment in US dollars, or
+#'   `NULL` for none.
+#' @param run_usd The most one run may cost in US dollars, or `NULL`.
+#' @param workers Runs at a time, 1 to 4.
+#' @param worker_setup A function with no arguments run once on each worker
+#'   before its first run, or `NULL`. Used only when `workers` is above 1.
+#' @param reruns Names of arms meant to repeat an earlier arm with the same
+#'   hash, to measure rerun noise, or `NULL`.
+#' @param x An `hr_experiment`.
+#' @param ... Ignored.
+#' @return An object of class `hr_experiment`: the data frame
+#'   [hr_experiment_read()] returns, with the attributes `dir`, `stopped`
+#'   (`"done"` or `"budget"`), `not_started` (the runs the budget left out,
+#'   as `arm`, `task` and `seed`) and `spent_usd`.
+#' @seealso [hr_experiment_read()], [hr_experiment_bench()],
+#'   [hr_experiment_metrics()], [hr_experiment_report()]
+#' @family harness
+#' @export
+#' @examples
+#' tasks <- list(t1 = list(answer = 2), t2 = list(answer = 3), t3 = list(answer = 4))
+#' arms <- list(plain = list(bonus = 0), bonus = list(bonus = 1))
+#' runner <- function(arm, task, seed, run_dir) {
+#'   guess <- task$answer + arm$bonus * (seed %% 2)
+#'   list(correct = guess == task$answer, spent_usd = 0.01, steps = 3L)
+#' }
+#' dir <- tempfile("exp-")
+#' ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:2)
+#' ex[, c("arm", "task", "seed", "correct")]
+#' # A second call skips what is written.
+#' nrow(hr_experiment(arms, tasks, runner, dir, seeds = 1:2))
+hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
+                          run_usd = NULL, workers = 1L, worker_setup = NULL,
+                          reruns = NULL) {
+  if (!is.null(worker_setup) && !is.function(worker_setup)) {
+    gr_abort("`worker_setup` must be a function with no arguments, or NULL.",
+             class = "gr_bad_setting")
+  }
+  if (!is.list(arms) || !length(arms) || is.null(names(arms)) || any(!nzchar(names(arms))) ||
+      anyDuplicated(names(arms))) {
+    gr_abort("`arms` must be a named list of arm configurations with unique names.",
+             class = "gr_bad_setting")
+  }
+  exp_check_name(names(arms), "arm names")
+  if (!is.function(runner)) {
+    gr_abort("`runner` must be a function (arm, task, seed, run_dir).", class = "gr_bad_setting")
+  }
+  if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir)) {
+    gr_abort("`dir` must be one folder path.", class = "gr_bad_setting")
+  }
+  if (!is.numeric(seeds) || !length(seeds) || anyNA(seeds) || any(seeds != round(seeds)) ||
+      anyDuplicated(seeds)) {
+    gr_abort("`seeds` must be distinct whole numbers.", class = "gr_bad_setting")
+  }
+  seeds <- as.integer(seeds)
+  for (nm in c("max_usd", "run_usd")) {
+    v <- get(nm)
+    if (!is.null(v) && (!is.numeric(v) || length(v) != 1L || is.na(v) || v <= 0)) {
+      gr_abort(sprintf("`%s` must be NULL or one positive number.", nm), class = "gr_bad_setting")
+    }
+  }
+  if (!is.numeric(workers) || length(workers) != 1L || is.na(workers) || workers < 1 ||
+      workers != round(workers)) {
+    gr_abort("`workers` must be one whole number, at least 1.", class = "gr_bad_setting")
+  }
+  if (workers > 4) {
+    gr_abort("`workers` above 4 is refused: each run may start its own container.",
+             class = "gr_bad_setting")
+  }
+  workers <- as.integer(workers)
+  task_list <- exp_tasks(tasks)
+  arm_hash <- vapply(arms, exp_arm_hash, character(1))
+  exp_check_reruns(arm_hash, reruns)
+
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  manifest <- exp_manifest(dir, arm_hash, task_list, seeds)
+  done <- hr_experiment_read(dir)
+  done_keys <- if (nrow(done)) paste(done$arm, done$arm_hash, done$task, done$seed) else character(0)
+  spent <- if (nrow(done)) sum(as.numeric(done$spent_usd), na.rm = TRUE) else 0
+
+  # The queue, seed by seed, task by task, arm by arm, without what is written.
+  grid <- expand.grid(arm = names(arms), task = names(task_list), seed = seeds,
+                      stringsAsFactors = FALSE, KEEP.OUT.ATTRS = FALSE)
+  grid <- grid[order(match(grid$seed, seeds), match(grid$task, names(task_list)),
+                     match(grid$arm, names(arms))), , drop = FALSE]
+  grid <- grid[!paste(grid$arm, arm_hash[grid$arm], grid$task, grid$seed) %in% done_keys, ,
+               drop = FALSE]
+  rownames(grid) <- NULL
+
+  results <- file.path(dir, "results.jsonl")
+  one <- function(i) {
+    g <- grid[i, ]
+    run_dir <- file.path(dir, "runs", g$arm, g$task, paste0("seed-", g$seed))
+    # A folder left by an interrupted run is started over.
+    unlink(run_dir, recursive = TRUE)
+    dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
+    exp_run_one(runner, arms[[g$arm]], task_list[[g$task]], g, arm_hash[[g$arm]], run_dir)
+  }
+  fits <- function(n) {
+    if (is.null(max_usd)) return(TRUE)
+    if (is.null(run_usd)) return(n == 1L && spent < max_usd)
+    spent + n * run_usd <= max_usd + 1e-12
+  }
+  parallel_ok <- workers > 1L && nrow(grid) > 1L
+  cl <- NULL
+  if (parallel_ok) {
+    cl <- exp_cluster(workers, worker_setup)
+    on.exit(exp_cluster_stop(cl), add = TRUE)
+  }
+  i <- 1L
+  stopped <- "done"
+  while (i <= nrow(grid)) {
+    n <- min(if (parallel_ok) workers else 1L, nrow(grid) - i + 1L)
+    while (n > 1L && !fits(n)) n <- n - 1L
+    if (!fits(n)) {
+      stopped <- "budget"
+      break
+    }
+    idx <- seq.int(i, length.out = n)
+    recs <- if (n > 1L) {
+      out_n <- tryCatch(
+        parallel::parLapply(cl[seq_len(n)], idx, function(j) {
+          tryCatch(one(j), error = function(e) e)
+        }),
+        error = function(e) e)
+      if (inherits(out_n, "error")) {
+        # A worker died: its batch is recorded as failed and the workers
+        # are started again for the rest.
+        exp_cluster_stop(cl)
+        cl <- exp_cluster(workers, worker_setup)
+        rep(list(out_n), n)
+      } else {
+        out_n
+      }
+    } else {
+      lapply(idx, one)
+    }
+    for (k in seq_along(recs)) {
+      rec <- recs[[k]]
+      if (!is.list(rec) || inherits(rec, "condition")) {
+        # A worker that failed returns an error, not a record.
+        g <- grid[idx[k], ]
+        rec <- exp_error_record(g, arm_hash[[g$arm]], task_list[[g$task]],
+                                file.path(dir, "runs", g$arm, g$task, paste0("seed-", g$seed)),
+                                paste("The worker failed:",
+                                      if (inherits(rec, "condition")) conditionMessage(rec)
+                                      else paste(format(rec), collapse = " ")),
+                                Sys.time())
+      }
+      exp_append(results, rec)
+      spent <- spent + (as.numeric(rec$spent_usd %||% 0) %||% 0)
+    }
+    i <- i + n
+  }
+  out <- hr_experiment_read(dir)
+  not_started <- if (i <= nrow(grid)) grid[seq.int(i, nrow(grid)), , drop = FALSE] else grid[0, ]
+  rownames(not_started) <- NULL
+  if (identical(stopped, "budget")) {
+    gr_warn(sprintf(paste0("The experiment's budget of %s US dollars stopped it after %s spent; ",
+                           "%d run(s) were not started. Raise `max_usd` and run it again to ",
+                           "finish."), format(max_usd), format(round(spent, 4)), nrow(not_started)),
+            class = "hr_experiment_budget")
+  }
+  attr(out, "stopped") <- stopped
+  attr(out, "not_started") <- not_started
+  attr(out, "spent_usd") <- spent
+  out
+}
+
+#' The worker sessions of an experiment: a socket cluster of `n` R sessions
+#' with harnessr loaded and `setup` run on each. An error of class
+#' hr_experiment_workers when they cannot start or the setup fails.
+#' @noRd
+exp_cluster <- function(n, setup = NULL) {
+  cl <- tryCatch(parallel::makePSOCKcluster(n), error = function(e) {
+    gr_abort(paste("Could not start the experiment's worker sessions:", conditionMessage(e)),
+             class = "hr_experiment_workers")
+  })
+  ok <- tryCatch({
+    parallel::clusterCall(cl, function() {
+      suppressPackageStartupMessages(loadNamespace("harnessr"))
+      TRUE
+    })
+    if (is.function(setup)) parallel::clusterCall(cl, setup)
+    TRUE
+  }, error = function(e) e)
+  if (inherits(ok, "error")) {
+    exp_cluster_stop(cl)
+    gr_abort(paste("The experiment's worker setup failed:", conditionMessage(ok)),
+             class = "hr_experiment_workers")
+  }
+  cl
+}
+
+#' Stop an experiment's worker sessions, quietly.
+#' @noRd
+exp_cluster_stop <- function(cl) {
+  if (!is.null(cl)) try(parallel::stopCluster(cl), silent = TRUE)
+  invisible(NULL)
+}
+
+#' Read an experiment's results
+#'
+#' Reads the `results.jsonl` an [hr_experiment()] wrote, one row per
+#' finished run. A last line cut off by a crash is left out with a warning
+#' (class `hr_experiment_partial_line`); the run it held is done again on
+#' the next [hr_experiment()] call.
+#'
+#' @param dir The experiment's folder.
+#' @return An object of class `hr_experiment`, a data frame with one row per
+#'   run and at least the columns `arm`, `arm_hash`, `task`, `cluster`,
+#'   `seed`, `correct`, `status`, `spent_usd`, `run_dir`, `started`,
+#'   `finished` and `seconds`, plus the other values the runner returned.
+#'   The `manifest` attribute holds `experiment.json` (the arms' hashes, the
+#'   tasks and the seeds), and `dir` the folder.
+#' @seealso [hr_experiment()]
+#' @family harness
+#' @export
+#' @examples
+#' hr_experiment_read(tempfile("none-"))
+hr_experiment_read <- function(dir) {
+  f <- file.path(dir, "results.jsonl")
+  base <- c("arm", "arm_hash", "task", "cluster", "seed", "correct", "status", "spent_usd",
+            "run_dir", "started", "finished", "seconds")
+  empty <- data.frame(arm = character(0), arm_hash = character(0), task = character(0),
+                      cluster = character(0), seed = integer(0), correct = logical(0),
+                      status = character(0), spent_usd = numeric(0), run_dir = character(0),
+                      started = character(0), finished = character(0), seconds = numeric(0),
+                      stringsAsFactors = FALSE)
+  rows <- list()
+  if (file.exists(f)) {
+    lines <- readLines(f, warn = FALSE, encoding = "UTF-8")
+    lines <- lines[nzchar(trimws(lines))]
+    bad <- 0L
+    for (ln in lines) {
+      r <- tryCatch(jsonlite::fromJSON(ln, simplifyVector = FALSE), error = function(e) NULL)
+      if (is.null(r) || !is.list(r) || is.null(r$arm)) {
+        bad <- bad + 1L
+        next
+      }
+      rows[[length(rows) + 1L]] <- r
+    }
+    if (bad) {
+      gr_warn(sprintf("%d line(s) of %s could not be read and were left out.", bad, f),
+              class = "hr_experiment_partial_line")
+    }
+  }
+  out <- if (!length(rows)) empty else {
+    cols <- unique(c(base, unlist(lapply(rows, names))))
+    df <- as.data.frame(lapply(stats::setNames(cols, cols), function(cn) {
+      v <- lapply(rows, function(r) {
+        x <- r[[cn]]
+        if (is.null(x) || length(x) != 1L) NA else x
+      })
+      types <- unique(vapply(v, function(x) if (is.na(x)[1]) "na" else class(x)[1],
+                             character(1)))
+      types <- setdiff(types, "na")
+      if (!length(types)) return(rep(NA, length(v)))
+      if (all(types %in% "logical")) return(as.logical(unlist(v)))
+      if (all(types %in% c("integer", "numeric"))) return(as.numeric(unlist(v)))
+      vapply(v, function(x) if (is.na(x)[1]) NA_character_ else as.character(x), character(1))
+    }), stringsAsFactors = FALSE, check.names = FALSE)
+    df$seed <- as.integer(df$seed)
+    df$correct <- as.logical(df$correct)
+    df
+  }
+  mf <- file.path(dir, "experiment.json")
+  attr(out, "manifest") <- if (file.exists(mf)) {
+    jsonlite::fromJSON(mf, simplifyVector = FALSE)
+  } else NULL
+  attr(out, "dir") <- dir
+  class(out) <- c("hr_experiment", "data.frame")
+  out
+}
+
+#' @rdname hr_experiment
+#' @export
+print.hr_experiment <- function(x, ...) {
+  df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
+  cat(sprintf("<hr_experiment> %d run(s) in %s\n", nrow(df), attr(x, "dir") %||% "?"))
+  if (nrow(df)) {
+    arms <- unique(df$arm)
+    for (a in arms) {
+      d <- df[df$arm == a, , drop = FALSE]
+      sc <- d$correct[!is.na(d$correct)]
+      cat(sprintf("  %-20s %3d run(s), %s solved, %s US dollars\n", a, nrow(d),
+                  if (length(sc)) sprintf("%.0f%%", 100 * mean(sc)) else "-",
+                  format(round(sum(as.numeric(d$spent_usd), na.rm = TRUE), 4))))
+    }
+  }
+  if (identical(attr(x, "stopped"), "budget")) {
+    cat(sprintf("  Stopped by the budget; %d run(s) not started.\n",
+                nrow(attr(x, "not_started"))))
+  }
+  invisible(x)
+}
+
+#' An experiment as a benchmark table
+#'
+#' Turns an [hr_experiment()] result into the table [hr_report()] reads:
+#' one row per cluster x task x arm x seed, with `item` the task, `run` the
+#' seed, and `correct`, `failure_kind`, `usd`, `tokens_in`, `tokens_out`,
+#' `tokens_cached`, `tokens_reasoning` and `seconds` from the runs.
+#'
+#' Arms are compared on the same work: a task and seed that not every arm
+#' finished (an experiment the budget stopped, or a run still to do) is left
+#' out, and so is a task scored on some seeds but not others (`correct` is
+#' `NA` on some). Both are counted in the `notes` attribute.
+#'
+#' A wrong run's `failure_kind` is its `status` (`"failed"`, `"budget"`,
+#' `"error"` and so on), or `"wrong"` when it has none.
+#'
+#' @param x An [hr_experiment()] or [hr_experiment_read()] result.
+#' @param arms The arms to keep, or `NULL` for all.
+#' @return A data frame with the columns above, `split = "test"` and
+#'   `reportable = TRUE`, and the attribute `notes`.
+#' @seealso [hr_experiment()], [hr_report()], [hr_experiment_report()]
+#' @family harness
+#' @export
+#' @examples
+#' tasks <- list(t1 = list(answer = 2), t2 = list(answer = 3))
+#' runner <- function(arm, task, seed, run_dir) list(correct = arm$ok, spent_usd = 0.01)
+#' ex <- hr_experiment(list(a = list(ok = TRUE), b = list(ok = FALSE)), tasks, runner,
+#'                     tempfile("exp-"), seeds = 1:2)
+#' hr_experiment_bench(ex)[, c("item", "arm", "run", "correct", "failure_kind")]
+hr_experiment_bench <- function(x, arms = NULL) {
+  if (!is.data.frame(x) || !all(c("arm", "task", "seed", "correct") %in% names(x))) {
+    gr_abort("`x` must be an hr_experiment() result.", class = "gr_bad_setting")
+  }
+  df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
+  if (!is.null(arms)) df <- df[df$arm %in% arms, , drop = FALSE]
+  notes <- character(0)
+  all_arms <- unique(df$arm)
+  if (!nrow(df)) gr_abort("The experiment has no finished runs.", class = "hr_bad_bench")
+  # Only task and seed pairs that every arm finished.
+  cell <- paste(df$task, df$seed, sep = "\r")
+  full <- names(which(tapply(df$arm, cell, function(a) all(all_arms %in% a))))
+  drop <- !cell %in% full
+  if (any(drop)) {
+    notes <- c(notes, sprintf(paste0("%d run(s) on %d task and seed pair(s) that not every arm ",
+                                     "finished were left out."), sum(drop),
+                              length(unique(cell[drop]))))
+    df <- df[!drop, , drop = FALSE]
+  }
+  if (!nrow(df)) {
+    gr_abort("No task and seed pair was finished by every arm.", class = "hr_bad_bench")
+  }
+  # A task with NA on some seeds but not all is left out, as hr_report() needs.
+  na_some <- tapply(df$correct, df$task, function(v) any(is.na(v)) && !all(is.na(v)))
+  part <- names(which(na_some))
+  if (length(part)) {
+    notes <- c(notes, sprintf("%d task(s) scored on some seeds but not others were left out.",
+                              length(part)))
+    df <- df[!df$task %in% part, , drop = FALSE]
+  }
+  # Every arm must have the same seeds on each task: keep the seeds every task has.
+  num <- function(name) if (name %in% names(df)) as.numeric(df[[name]]) else rep(NA_real_, nrow(df))
+  chr <- function(name) if (name %in% names(df)) as.character(df[[name]]) else rep(NA_character_, nrow(df))
+  status <- chr("status")
+  fk <- ifelse(df$correct %in% TRUE | is.na(df$correct), NA_character_,
+               ifelse(is.na(status) | status %in% c("passed", "submitted"), "wrong", status))
+  out <- data.frame(cluster = ifelse(is.na(chr("cluster")), df$task, chr("cluster")),
+                    item = df$task, arm = df$arm, run = df$seed, split = "test",
+                    correct = df$correct, failure_kind = fk, usd = num("spent_usd"),
+                    tokens_in = num("tokens_in"), tokens_out = num("tokens_out"),
+                    tokens_cached = num("tokens_cached"),
+                    tokens_reasoning = num("tokens_reasoning"), seconds = num("seconds"),
+                    reportable = TRUE, stringsAsFactors = FALSE)
+  out <- out[order(out$cluster, out$item, match(out$arm, all_arms), out$run), , drop = FALSE]
+  rownames(out) <- NULL
+  attr(out, "notes") <- notes
+  out
+}
+
+#' Metrics of an experiment's runs, per arm
+#'
+#' Sums up an [hr_experiment()] per arm: how often runs succeeded and how
+#' they ended, and what they used. Token savings do not turn into cost
+#' savings one for one (cached and reasoning tokens are priced apart), so
+#' tokens and dollars are both given.
+#'
+#' @param x An [hr_experiment()] or [hr_experiment_read()] result.
+#' @param by The columns to group by; `"arm"` by default.
+#' @return A data frame with one row per group and the columns `runs`,
+#'   `solved` (the share of scored runs that are correct), `scored`, the
+#'   count of each terminal state as `status_<state>`, the means of
+#'   `steps`, `calls`, `seconds`, `tokens_in`, `tokens_out`,
+#'   `tokens_cached`, `tokens_reasoning`, `patch_lines`, `rounds`,
+#'   `compactions` and `denials` (`NA` when no run recorded one),
+#'   `refusal_rate` (the share of runs with at least one refusal),
+#'   `cap_hit_rate` (the share of runs a cap stopped, as `status =
+#'   "budget"`), `usd` (total), `usd_per_run` and `usd_per_solved` (total
+#'   over the runs solved; `NA` when none was).
+#' @seealso [hr_experiment()], [hr_experiment_report()]
+#' @family harness
+#' @export
+#' @examples
+#' tasks <- list(t1 = list(), t2 = list())
+#' runner <- function(arm, task, seed, run_dir) {
+#'   list(correct = seed > 1, status = if (seed > 1) "passed" else "failed",
+#'        spent_usd = 0.02, steps = 4L + seed, tokens_in = 900, tokens_out = 120)
+#' }
+#' ex <- hr_experiment(list(a = list()), tasks, runner, tempfile("exp-"), seeds = 1:3)
+#' hr_experiment_metrics(ex)
+hr_experiment_metrics <- function(x, by = "arm") {
+  if (!is.data.frame(x) || !all(c("arm", "correct") %in% names(x))) {
+    gr_abort("`x` must be an hr_experiment() result.", class = "gr_bad_setting")
+  }
+  df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
+  if (!all(by %in% names(df))) {
+    gr_abort(sprintf("`by` names column(s) the results lack: %s.",
+                     paste(setdiff(by, names(df)), collapse = ", ")), class = "gr_bad_setting")
+  }
+  key <- do.call(paste, c(unname(as.list(df[by])), sep = "\r"))
+  groups <- unique(key)
+  states <- sort(unique(stats::na.omit(as.character(df$status %||% character(0)))))
+  num_mean <- function(d, col) {
+    if (!col %in% names(d)) return(NA_real_)
+    v <- as.numeric(d[[col]])
+    if (all(is.na(v))) NA_real_ else mean(v, na.rm = TRUE)
+  }
+  rows <- lapply(groups, function(g) {
+    d <- df[key == g, , drop = FALSE]
+    sc <- d$correct[!is.na(d$correct)]
+    usd <- if ("spent_usd" %in% names(d)) sum(as.numeric(d$spent_usd), na.rm = TRUE) else NA_real_
+    solved_n <- sum(sc)
+    st <- as.character(d$status)
+    row <- d[1L, by, drop = FALSE]
+    row$runs <- nrow(d)
+    row$scored <- length(sc)
+    row$solved <- if (length(sc)) mean(sc) else NA_real_
+    for (s in states) row[[paste0("status_", s)]] <- sum(st %in% s)
+    for (col in c("steps", "calls", "seconds", "tokens_in", "tokens_out", "tokens_cached",
+                  "tokens_reasoning", "patch_lines", "rounds", "compactions", "denials")) {
+      row[[col]] <- num_mean(d, col)
+    }
+    row$refusal_rate <- if ("refusals" %in% names(d) && any(!is.na(d$refusals))) {
+      mean(as.numeric(d$refusals) > 0, na.rm = TRUE)
+    } else NA_real_
+    row$cap_hit_rate <- mean(st %in% "budget")
+    row$usd <- usd
+    row$usd_per_run <- usd / nrow(d)
+    row$usd_per_solved <- if (solved_n > 0) usd / solved_n else NA_real_
+    row
+  })
+  out <- do.call(rbind, rows)
+  rownames(out) <- NULL
+  out
+}
+
+#' The hash an arm is recorded under: its configuration hash for an
+#' hr_config, its own hash for an hr_arm, its content hash otherwise. An
+#' hr_arm holds a closure, whose content hash differs between sessions, so
+#' a restarted experiment was refused as changed; its own hash is stable.
+#' @noRd
+exp_arm_hash <- function(arm) {
+  if (inherits(arm, "hr_config")) return(hr_config_hash(arm))
+  if (inherits(arm, "hr_arm") && is_nonblank(arm$hash)) return(arm$hash)
+  hr_hash(arm)
+}
+
+#' Refuses an arm that repeats an earlier one unless `reruns` names it, and
+#' an arm in `reruns` that repeats nothing.
+#' @noRd
+exp_check_reruns <- function(arm_hash, reruns) {
+  if (!is.null(reruns) && (!is.character(reruns) || anyNA(reruns) ||
+                           !all(reruns %in% names(arm_hash)))) {
+    gr_abort("`reruns` must be NULL or names of arms in `arms`.", class = "gr_bad_setting")
+  }
+  for (i in seq_along(arm_hash)) {
+    nm <- names(arm_hash)[i]
+    earlier <- names(arm_hash)[seq_len(i - 1L)][arm_hash[seq_len(i - 1L)] == arm_hash[[i]]]
+    if (length(earlier) && !nm %in% reruns) {
+      gr_abort(sprintf(paste("Arm '%s' has the same configuration as arm '%s', so it would",
+                             "measure rerun noise, not a setting. Change it, or name it in",
+                             "`reruns` if a rerun is meant."), nm, earlier[1]),
+               class = c("hr_experiment_duplicate_arm", "gr_bad_setting"))
+    }
+    if (!length(earlier) && nm %in% reruns) {
+      gr_abort(sprintf("Arm '%s' is named in `reruns` but repeats no earlier arm.", nm),
+               class = c("hr_experiment_duplicate_arm", "gr_bad_setting"))
+    }
+  }
+  invisible(TRUE)
+}
+
+#' Names usable as folder names.
+#' @noRd
+exp_check_name <- function(x, what) {
+  if (any(!grepl("^[A-Za-z0-9_.-]+$", x))) {
+    gr_abort(sprintf("The %s must use only letters, digits, '.', '_' and '-'.", what),
+             class = "gr_bad_setting")
+  }
+  invisible(x)
+}
+
+#' The tasks as a named list, by name or by each task's `id`.
+#' @noRd
+exp_tasks <- function(tasks) {
+  if (!is.list(tasks) || !length(tasks)) {
+    gr_abort("`tasks` must be a non-empty list of tasks.", class = "gr_bad_setting")
+  }
+  ids <- names(tasks)
+  if (is.null(ids) || any(!nzchar(ids))) {
+    ids <- vapply(tasks, function(t) {
+      id <- if (is.list(t)) t$id else NULL
+      if (is.character(id) && length(id) == 1L && !is.na(id)) id else NA_character_
+    }, character(1))
+    if (anyNA(ids)) {
+      gr_abort("Each task needs an id: name the list, or give each task an `id`.",
+               class = "gr_bad_setting")
+    }
+    names(tasks) <- ids
+  }
+  if (anyDuplicated(names(tasks))) gr_abort("Task ids must be unique.", class = "gr_bad_setting")
+  exp_check_name(names(tasks), "task ids")
+  tasks
+}
+
+#' Write experiment.json the first time; check the arms' hashes after.
+#' @noRd
+exp_manifest <- function(dir, arm_hash, tasks, seeds) {
+  f <- file.path(dir, "experiment.json")
+  old <- if (file.exists(f)) jsonlite::fromJSON(f, simplifyVector = FALSE) else NULL
+  if (!is.null(old)) {
+    for (a in intersect(names(old$arms), names(arm_hash))) {
+      if (!identical(old$arms[[a]], arm_hash[[a]])) {
+        gr_abort(sprintf(paste0("Arm '%s' has changed since the experiment in '%s' started ",
+                                "(hash %s, now %s). Give the changed arm a new name, or use a ",
+                                "new folder."), a, dir, substr(old$arms[[a]], 1, 12),
+                         substr(arm_hash[[a]], 1, 12)), class = "hr_experiment_changed")
+      }
+    }
+  }
+  arms <- c(old$arms, as.list(arm_hash[setdiff(names(arm_hash), names(old$arms))]))
+  task_ids <- unique(c(unlist(old$tasks), names(tasks)))
+  seeds <- sort(unique(c(unlist(old$seeds), seeds)))
+  mf <- list(created = old$created %||% format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
+             arms = arms, tasks = as.list(task_ids), seeds = as.list(as.integer(seeds)))
+  writeLines(jsonlite::toJSON(mf, auto_unbox = TRUE, pretty = TRUE), f, useBytes = TRUE)
+  invisible(mf)
+}
+
+#' Do one run and turn what the runner returned into a record.
+#' @noRd
+exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
+  started <- Sys.time()
+  res <- tryCatch(runner(arm, task, g$seed, run_dir), error = function(e) e)
+  if (inherits(res, "error")) {
+    return(exp_error_record(g, hash, task, run_dir, conditionMessage(res), started))
+  }
+  if (!is.list(res) || !"correct" %in% names(res)) {
+    return(exp_error_record(g, hash, task, run_dir,
+                            "The runner did not return a list with `correct`.", started))
+  }
+  keep <- Filter(function(v) (is.atomic(v) && length(v) == 1L) || is.null(v), res)
+  keep <- keep[!vapply(keep, is.null, logical(1))]
+  rec <- exp_base_record(g, hash, task, run_dir, started)
+  rec$correct <- as.logical(res$correct)[1]
+  rec$status <- if (!is.null(res$status)) as.character(res$status)[1] else {
+    if (isTRUE(rec$correct)) "passed" else if (isFALSE(rec$correct)) "failed" else "submitted"
+  }
+  rec$spent_usd <- as.numeric(res$spent_usd %||% 0)[1]
+  extra <- keep[setdiff(names(keep), names(rec))]
+  c(rec, extra)
+}
+
+#' The fields every record has.
+#' @noRd
+exp_base_record <- function(g, hash, task, run_dir, started) {
+  cl <- if (is.list(task) && is.character(task$cluster) && length(task$cluster) == 1L) {
+    task$cluster
+  } else g$task
+  now <- Sys.time()
+  list(arm = g$arm, arm_hash = hash, task = g$task, cluster = cl, seed = as.integer(g$seed),
+       run_dir = run_dir, started = format(started, "%Y-%m-%dT%H:%M:%S%z"),
+       finished = format(now, "%Y-%m-%dT%H:%M:%S%z"),
+       seconds = round(as.numeric(difftime(now, started, units = "secs")), 3))
+}
+
+#' The record of a run whose runner failed.
+#' @noRd
+exp_error_record <- function(g, hash, task, run_dir, msg, started) {
+  rec <- exp_base_record(g, hash, task, run_dir, started)
+  c(rec, list(correct = FALSE, status = "error", spent_usd = exp_spent_so_far(run_dir),
+              error = msg))
+}
+
+#' What a run that ended in an error had spent: the number its runner kept in
+#' `spent_usd.txt` in the run's folder as it went, or 0 when there is none.
+#' A worker that dies takes its result with it, but not that file, so the
+#' experiment's budget still counts what the run spent.
+#' @noRd
+exp_spent_so_far <- function(run_dir) {
+  f <- file.path(run_dir, "spent_usd.txt")
+  if (!file.exists(f)) return(0)
+  x <- suppressWarnings(as.numeric(readLines(f, n = 1L, warn = FALSE)))
+  if (length(x) == 1L && !is.na(x) && x >= 0) x else 0
+}
+
+#' Append one record as one JSON line.
+#' @noRd
+exp_append <- function(path, rec) {
+  line <- jsonlite::toJSON(rec, auto_unbox = TRUE, null = "null", na = "null", digits = NA)
+  con <- file(path, open = "a", encoding = "UTF-8")
+  on.exit(close(con), add = TRUE)
+  writeLines(line, con, useBytes = TRUE)
+}

@@ -1,0 +1,22 @@
+{
+  "name": "pkgbuild",
+  "version": "e55919fe1072",
+  "specs": [
+    {
+      "id": "pkgbuild-5762e2fd94",
+      "prompt": "Fix find_package_root() for relative paths\n\nPaths that need to be normalized were wrong.\n\nMake this change in the code under R/. Tests you cannot see check it when you finish.",
+      "test": ["sh", "-c", "L=\"${TMPDIR:-/tmp}/ag-lib-$$\"; mkdir -p \"$L\"; PKG=$(sed -n 's/^Package:[[:space:]]*//p' DESCRIPTION); export PKG; if ! R CMD INSTALL -\u002dno-test-load -\u002dno-docs -\u002dno-html -\u002dno-help -\u002dno-byte-compile -\u002dlibrary=\"$L\" . > \"$L.log\" 2>&1; then tail -n 30 \"$L.log\"; echo '[ FAIL 1 | WARN 0 | SKIP 0 | PASS 0 ]'; exit 1; fi; R_LIBS=\"$L\" Rscript -e \"testthat::test_dir('tests/testthat', filter = '^(find-package-root)$', package = Sys.getenv('PKG'), load_package = 'installed', reporter = 'check')\""],
+      "ref": "fd19ffb1a78825628b1db719cf9746e352659fe6",
+      "hidden": {
+        "tests/testthat/test-find-package-root.R": "test_that(\"find_package_root\", {\n  tmp <- tempfile()\n  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)\n  mkdirp(file.path(tmp, \"a\", \"b\", \"c\", \"d\"))\n  lns <- \"Package: this\"\n  writeLines(lns, file.path(tmp, \"DESCRIPTION\"))\n\n  expect_equal(\n    readLines(file.path(find_package_root(tmp), \"DESCRIPTION\")),\n    lns\n  )\n\n  expect_equal(\n    readLines(file.path(\n      find_package_root(file.path(tmp, \"a\")), \"DESCRIPTION\"\n    )),\n    lns\n  )\n\n  expect_equal(\n    readLines(file.path(\n      find_package_root(file.path(tmp, \"a\", \"b\", \"c\", \"d\")), \"DESCRIPTION\"\n    )),\n    lns\n  )\n\n  wd <- getwd()\n  on.exit(setwd(wd), add = TRUE)\n  setwd(file.path(tmp, \"a\", \"b\", \"c\"))\n  expect_equal(\n    readLines(file.path(find_package_root(\".\"), \"DESCRIPTION\")),\n    lns\n  )\n})\n\ntest_that(\"find_package_root errors\", {\n  expect_error(\n    find_package_root(basename(tempfile())),\n    \"Path does not exist\"\n  )\n\n  if (!file.exists(\"/DESCRIPTION\")) {\n    expect_error(\n      find_package_root(\"/\"),\n      \"Could not find R package\"\n    )\n  }\n})"
+      },
+      "cluster": "pkgbuild-5762e2fd94",
+      "repo": true,
+      "source": {
+        "commit": "5762e2fd947cf6e0c0e6eb5dd58d26f27cf18561",
+        "subject": "Fix find_package_root() for relative paths",
+        "solution": "diff -\u002dgit a/R/find-package-root.R b/R/find-package-root.R\nindex 1420451..0add54e 100644\n-\u002d\u002d a/R/find-package-root.R\n+++ b/R/find-package-root.R\n@@ -9,7 +9,7 @@ find_package_root <- function(path = \".\") {\n   if (!file.exists(path)) {\n     stop(\"Path does not exist: \", path)\n   }\n-  cur_path <- path\n+  cur_path <- normalizePath(path, winslash = \"/\")\n   errmsg <- paste0(\n     \"Could not find R package in `\",\n     path,\n"
+      }
+    }
+  ]
+}

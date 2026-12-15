@@ -33,7 +33,7 @@ cost_map_reduce <- function(stats, params) {
                         # The prompt the merge sends, the premise rule included
                         # when the spec checks it: a longer system prompt leaves
                         # each merge less room.
-                        stats$room(merge_system_prompt(params$premise)),
+                        stats$room(map_merge_system(params)),
                         levels = params$max_merge_levels %||% 6L)
   calls <- n + ceiling(n / 5)
   hr_cost(calls = calls, calls_max = if (is.null(m)) calls else n + m$calls,
@@ -109,6 +109,15 @@ cost_iterative <- function(stats, params) {
             else stats$embed_requests(stats$texts) + stats$embed_requests(stats$question) +
               as.integer(params$max_rounds) - 1L
   hr_cost(calls = params$max_rounds + 1L, batched = FALSE, embed_max = embeds)
+}
+
+#' @noRd
+cost_agentic <- function(stats, params) {
+  # One request a step at most; each step's prompt grows with what the tools
+  # returned, up to the whole document read once.
+  steps <- as.integer(params$max_tool_steps %||% 8L)
+  hr_cost(calls = steps, batched = FALSE,
+          sends = list(list(tokens = stats$tokens, model = params$model)))
 }
 
 #' @noRd

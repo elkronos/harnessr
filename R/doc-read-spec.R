@@ -457,6 +457,23 @@ gr_reader_signature <- function(reader) {
 #'   one goes to the merge and sets `notes$degradation` to
 #'   `"premise_flagged"`. `"structured"` without `premise = TRUE` is refused
 #'   with a `gr_bad_setting` error. Untested.
+#' @param findings What `map_reduce`'s map step returns for each chunk.
+#'   `"text"` (the default) is a free-text answer, as before. `"structured"`
+#'   asks each chunk, through a JSON schema, for findings: a claim that
+#'   answers the question and the words of the chunk that state it. Each
+#'   quote is checked against the chunk when the reply comes back, and only
+#'   findings whose quote is found go to the reduce step, marked with their
+#'   chunk id and page, which the reduce prompt asks the answer to cite. The
+#'   answer's evidence keeps the verified findings of the chunks it cites
+#'   (all of them when it cites none), as `"extracted"` rows, so
+#'   [gr_verify_evidence()] checks them as quotations; `notes` gain
+#'   `findings`, `findings_unverified` and `findings_cited`. Only
+#'   `map_reduce` reads it, and it cannot yet be combined with
+#'   `premise = TRUE`. Untested, so it stays off until measured on a
+#'   reading set.
+#' @param max_tool_steps For `agentic`: the most model requests its tool
+#'   loop makes, searches, reads and the answer together. Counted with the
+#'   run's own limits, which still apply.
 #' @param context_policy `NULL` (the default), or an [hr_context_policy()]
 #'   (or a named list of its arguments) that decides what a request keeps
 #'   when its text does not fit. `NULL` keeps each reader's own cuts, which
@@ -604,7 +621,7 @@ gr_reader_signature <- function(reader) {
 #' change.
 #'
 #' The labels are the `stage` column of `as.data.frame(trace)`:
-#' `segment.context`, `segment.proposition`; `stuff.answer`; `map.answer`,
+#' `segment.context`, `segment.proposition`; `stuff.answer`; `map.answer`, `map.findings`,
 #' `reduce`; `refine.draft`, `refine.revise`, `refine.answer`; `skim.extract`,
 #' `skim.consolidate`, `skim.answer`; `retrieve.answer`; `rerank.score`,
 #' `rerank.answer`; `hier.summarise.L1` (and `L2`, ...), `hier.answer`;
@@ -683,7 +700,8 @@ gr_read_spec <- function(reader = "map_reduce", model = NULL, temperature = NULL
                          answer_format = c("parsed", "schema"),
                          premise_verdict = c("sentence", "structured"),
                          context_policy = NULL, refine_state = c("draft", "ledger"),
-                         effort_mode = c("static", "escalate"), ...) {
+                         effort_mode = c("static", "escalate"),
+                         findings = c("text", "structured"), max_tool_steps = 8L, ...) {
   warn_near_miss(list(...), names(formals(gr_read_spec)), "read")
   # Every argument but `...` is checked and resolved by the schema
   # (.gr_read_schema): ranges clamped with a warning, a missing number taken
@@ -698,6 +716,11 @@ gr_read_spec <- function(reader = "map_reduce", model = NULL, temperature = NULL
   }
   # Without premise the verdict is never asked for, yet the setting would
   # still move the spec's hash and keys.
+  if (identical(p$findings, "structured") && isTRUE(p$premise)) {
+    gr_abort(paste0("`findings = \"structured\"` cannot be combined with `premise = TRUE` yet: ",
+                    "a chunk's findings carry no premise verdict."),
+             class = "gr_bad_setting")
+  }
   if (identical(p$premise_verdict, "structured") && !isTRUE(p$premise)) {
     gr_abort(paste0("`premise_verdict = \"structured\"` needs `premise = TRUE`: without it no ",
                     "verdict is asked for, so the setting has no effect."),
@@ -867,6 +890,12 @@ as_read_spec <- function(spec) {
   hr_param("max_rounds", "integer", default = 4L, min = 1, max = 20,
            help = "For iterative: retrieve-assess cycles.", cost_class = "per_round",
            tier = "advanced", evidence = ev_untested("Set when iterative was written; not tuned.")),
+  hr_param("max_tool_steps", "integer", default = 8L, min = 1, max = 50,
+           help = "For agentic: the most model requests of its tool loop.", cost_class = "per_round",
+           tier = "advanced",
+           evidence = ev_untested(paste0("Enough for a few searches and reads and the answer; ",
+                                         "not tuned. Searches can take much of a run's cost, ",
+                                         "so steps are capped."))),
   hr_param("preview_tokens", "integer", default = 1200L, min = 100, max = 1e5,
            help = "For preview: the cap on the outline the planner sees.", tier = "advanced",
            evidence = ev_untested("Set when preview was written; not tuned.")),
@@ -969,6 +998,11 @@ as_read_spec <- function(spec) {
                          "schema fields with a quote that is checked against the excerpts."),
            evidence = ev_untested(paste0("\"sentence\", the requests premise = TRUE sent ",
                                          "before the setting existed. Not measured."))),
+  hr_param("findings", "enum", choices = c("text", "structured"), tier = "advanced",
+           help = paste0("What map_reduce's map step returns: a free-text answer per chunk, or ",
+                         "findings with a quote checked against the chunk and its chunk id."),
+           evidence = ev_untested(paste0("\"text\", the requests sent before the setting ",
+                                         "existed. Not measured."))),
   hr_param("context_policy", "named_map", default = NULL, tier = "advanced",
            help = paste0("Which pieces of a request are never cut, which are cut first, and ",
                          "which part of a cut piece is kept."),
@@ -1021,7 +1055,8 @@ check_context_policy <- function(x) {
 .gr_read_late_params <- c("accept_near_verbatim", "max_merge_levels", "restate_tokens",
                           "bm25_k1", "bm25_b", "lexical_blend", "unskip_k", "reread_on",
                           "low_score", "fusion", "rrf_k", "answer_format",
-                          "premise_verdict", "context_policy", "refine_state", "effort_mode")
+                          "premise_verdict", "context_policy", "refine_state", "effort_mode",
+                          "findings", "max_tool_steps")
 
 #' The settings among `names` whose resolved value is not the schema's default,
 #' as a list to add to a spec. A spec is hashed whole into the corpus store and

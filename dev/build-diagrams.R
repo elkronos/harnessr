@@ -98,11 +98,12 @@ width_px <- 900
 font_stack <- paste("system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',",
                     "Arial, 'Liberation Sans', sans-serif")
 
-# One neutral, one color for core, one for the document layer, one accent.
+# One neutral, one color for each layer, one accent.
 pal <- list(
   neutral = list(fill = "#f6f8fa", line = "#8c959f", ink = "#1f2328"),
   core    = list(fill = "#ddf4ff", line = "#0969da", ink = "#0550ae"),
   doc     = list(fill = "#dafbe1", line = "#1a7f37", ink = "#116329"),
+  agent   = list(fill = "#fbefff", line = "#8250df", ink = "#6639ba"),
   accent  = list(fill = "#fff1e5", line = "#bc4c00", ink = "#953800"))
 ink <- "#1f2328"
 muted <- "#57606a"
@@ -161,6 +162,25 @@ txt <- function(cv, x, y, s, size = 14, anchor = "start", bold = FALSE, color = 
 # One line of text inside a box.
 ln <- function(s, size = 14, bold = FALSE, color = ink, cls = NULL) {
   list(s = s, size = size, bold = bold, color = color, cls = cls)
+}
+
+# A list of names as lines of a box `w` wide, joined by ", " and wrapped
+# between names when a line would not fit. Every line has class `cls`, so a
+# reader joins them with ", " to get the list back.
+name_lines <- function(x, w, size = 13, cls = NULL) {
+  out <- list()
+  cur <- character(0)
+  for (v in x) {
+    more <- c(cur, v)
+    if (length(cur) && text_width(paste(more, collapse = ", "), size) > w - 16) {
+      out <- c(out, list(cur))
+      cur <- v
+    } else {
+      cur <- more
+    }
+  }
+  out <- c(out, list(cur))
+  lapply(out, function(l) ln(paste(l, collapse = ", "), size, cls = cls))
 }
 
 # Split `s` into lines no wider than `w` at `size`, at spaces.
@@ -269,7 +289,8 @@ heading <- function(cv, title, caption) {
 # ---------------------------------------------------------------------------
 
 # The prefix most exported functions of each layer share. Core files are
-# R/core-*.R and document layer files R/doc-*.R (dev/record-layers.R).
+# R/core-*.R, document layer files R/doc-*.R and agent layer files
+# R/agent-*.R (dev/record-layers.R).
 layer_prefix <- function(layer) {
   own <- names(defined_in)[startsWith(defined_in, paste0(layer, "-"))]
   own <- intersect(own, exports)
@@ -279,110 +300,76 @@ layer_prefix <- function(layer) {
 }
 core_prefix <- layer_prefix("core")
 doc_prefix <- layer_prefix("doc")
-must(identical(core_prefix, "hr_") && identical(doc_prefix, "gr_"),
-     "the core exports hr_ functions and the document layer gr_ functions")
+agent_prefix <- layer_prefix("agent")
+must(identical(core_prefix, "hr_") && identical(doc_prefix, "gr_") &&
+       identical(agent_prefix, "ag_"),
+     "the core exports hr_ functions, the document layer gr_ and the agent layer ag_")
 
-# What each layer holds, with the functions that stand for it. The core items
-# follow the core guides in the order the site lists them (core, models,
-# context, effort, runs, compose, evaluate, then extending for the registry);
-# each function is checked to be exported and to be defined in a file of its
-# layer.
-core_items <- list(
-  list("calls and clients", fn("hr_call", "core"), fn("hr_client", "core")),
-  list("trace", fn("hr_trace", "core")),
-  list("models and prices", fn("hr_register_model", "core"), fn("hr_load_models", "core")),
-  list("context", fn("hr_budget", "core"), fn("hr_context_fit", "core")),
-  list("effort", fn("hr_effort_escalate", "core"), fn("hr_effort_check", "core")),
-  list("limits", fn("hr_governor", "core")),
-  list("cache and replay", fn("hr_cache_client", "core"), fn("hr_replay_client", "core")),
-  list("composing", fn("hr_chain", "core"), fn("hr_step", "core")),
-  list("evaluating", fn("hr_benchmark", "core"), fn("hr_report", "core")),
-  list("registry and modules", fn("hr_register", "core")))
-doc_items <- list(
-  list("ingest", fn("gr_ingest", "doc")),
-  list("segment", fn("gr_segment", "doc")),
-  list("read", fn("gr_read", "doc")),
-  list("screen", fn("gr_screen", "doc")),
-  list("extract", fn("gr_extract", "doc")),
-  list("claims", fn("gr_claims", "doc")),
-  list("synthesis", fn("gr_synthesise", "doc")),
-  list("review", fn("gr_audit_report", "doc")))
+# What each layer is for, and a few functions to start from. Each function
+# is checked to be exported and defined in a file of its layer.
+layer_info <- list(
+  doc = list(title = sprintf("Document layer: %s functions", doc_prefix),
+             what = "reads, screens and extracts from documents",
+             fns = c(fn("gr_read", "doc"), fn("gr_extract", "doc"),
+                     fn("gr_synthesise", "doc"))),
+  agent = list(title = sprintf("Agent layer: %s functions", agent_prefix),
+               what = "runs a model on a coding task in a sandbox",
+               fns = c(fn("ag_run", "agent"), fn("ag_resume", "agent"),
+                       fn("ag_calibrate", "agent"))),
+  core = list(title = sprintf("Core: %s functions", core_prefix),
+              what = "sends every model request, within limits, and records it",
+              fns = c(fn("hr_call", "core"), fn("hr_trace", "core"), fn("hr_governor", "core"),
+                      fn("hr_chain", "core"), fn("hr_benchmark", "core"),
+                      fn("hr_register", "core"))))
 clients <- c(fn("hr_client", "core"), fn("hr_ellmer_client", "core"),
              fn("hr_backend_client", "core"), fn("hr_mock_client", "core"),
              fn("hr_replay_client", "core"))
 
-item_lines <- function(it, layer) {
-  c(list(ln(it[[1]], 14, bold = TRUE, color = pal[[layer]]$ink, cls = paste0(layer, "-item"))),
-    lapply(it[-1], function(f) ln(paste0(f, "()"), 13, cls = "fn")))
+layer_lines <- function(layer) {
+  li <- layer_info[[layer]]
+  list(ln(li$title, 15, bold = TRUE, color = pal[[layer]]$ink, cls = "layer-title"),
+       ln(li$what, 13, color = pal[[layer]]$ink),
+       ln(paste0(li$fns, "()", collapse = ", "), 13, cls = "fn"))
 }
 
 draw_layers <- function() {
-  cv <- canvas("layers", 756)
-  heading(cv, "harnessr: a core and a document layer",
-          "The core sends every model request. The document layer builds on it; calls go down.")
+  cv <- canvas("layers", 470)
+  heading(cv, "harnessr: a core and two layers on it",
+          "Every model request goes through the core. Calls go down, never up.")
   box(cv, 24, 76, 852, 40, list(ln("Your R code", 15, bold = TRUE)))
 
-  # The document layer.
-  arrow(cv, c(380, 116, 380, 154), cls = "call")
-  txt(cv, 388, 140, sprintf("calls %s functions", doc_prefix), 13, color = muted)
-  rect(cv, 24, 154, 720, 166, "doc", cls = "doc-layer")
-  txt(cv, 40, 178, sprintf("Document layer: %s functions in R/doc-*.R", doc_prefix), 15,
-      bold = TRUE, color = pal$doc$ink)
-  iw <- (720 - 32 - 36) / 4
-  for (i in seq_along(doc_items)) {
-    col <- (i - 1) %% 4
-    row <- (i - 1) %/% 4
-    box(cv, 40 + col * (iw + 12), 190 + row * 62, iw, 52,
-        item_lines(doc_items[[i]], "doc"), "doc")
-  }
+  # The two layers, side by side; your code may also call the core directly.
+  arrow(cv, c(230, 116, 230, 156), cls = "call")
+  arrow(cv, c(650, 116, 650, 156), cls = "call")
+  arrow(cv, c(862, 116, 862, 262), cls = "call")
+  rect(cv, 24, 156, 410, 76, "doc", cls = "doc-layer")
+  box(cv, 24, 156, 410, 76, layer_lines("doc"), "doc")
+  rect(cv, 446, 156, 400, 76, "agent", cls = "agent-layer")
+  box(cv, 446, 156, 400, 76, layer_lines("agent"), "agent")
 
-  # Your code can call the core directly.
-  arrow(cv, c(810, 116, 810, 378), cls = "call")
-  txt(cv, 818, 140, sprintf("calls %s", core_prefix), 13, color = muted)
+  arrow(cv, c(230, 232, 230, 262), cls = "call")
+  arrow(cv, c(650, 232, 650, 262), cls = "call")
 
-  arrow(cv, c(380, 320, 380, 378), cls = "call")
-  txt(cv, 388, 354, sprintf("calls %s functions", core_prefix), 13, color = muted)
+  # The core.
+  rect(cv, 24, 262, 852, 98, "core", cls = "core-layer")
+  box(cv, 24, 262, 852, 98, c(layer_lines("core"), list(
+    ln("The layers meet only here: a tool one registers, a run of the other may offer.", 13,
+       color = pal$core$ink, cls = "meet"))), "core")
 
-  # The rule, crossed out: no call goes up.
-  arrow(cv, c(520, 378, 520, 320), "accent", dash = TRUE, cls = "never")
-  add(cv, sprintf(paste0("<path d=\"M512 341 L528 357 M528 341 L512 357\" stroke=\"%s\" ",
-                         "stroke-width=\"2.5\"/>"), pal$accent$line))
-  txt(cv, 540, 344, "never: core to document layer", 13, bold = TRUE, color = pal$accent$ink)
-  txt(cv, 540, 362, "test-boundary.R checks it", 13, color = muted)
-
-  # The core, one box per area, in the order of the core guides.
-  rows <- ceiling(length(core_items) / 4)
-  core_h <- 36 + rows * 76 + 4
-  rect(cv, 24, 378, 852, core_h, "core", cls = "core-layer")
-  txt(cv, 40, 402, sprintf("Core: %s functions in R/core-*.R", core_prefix), 15,
-      bold = TRUE, color = pal$core$ink)
-  cw <- (852 - 32 - 36) / 4
-  for (i in seq_along(core_items)) {
-    col <- (i - 1) %% 4
-    row <- (i - 1) %/% 4
-    box(cv, 40 + col * (cw + 12), 414 + row * 76, cw, 66,
-        item_lines(core_items[[i]], "core"), "core")
-  }
-
-  core_end <- 378 + core_h
-  arrow(cv, c(450, core_end, 450, core_end + 38), cls = "call")
-  txt(cv, 458, core_end + 24, "sends requests", 13, color = muted)
-  box(cv, 24, core_end + 38, 852, 52, list(
+  arrow(cv, c(450, 360, 450, 398), cls = "call")
+  box(cv, 24, 398, 852, 52, list(
     ln("A model provider over HTTP or through ellmer, your own function, a mock or a recording", 13),
     ln(paste0(clients, "()", collapse = ", "), 13, cls = "fn")))
-  if (core_end + 38 + 52 + 20 != cv$height) {
-    stop(sprintf("Set the layers height to %s.", fmt(core_end + 38 + 52 + 20)), call. = FALSE)
-  }
 
-  svg_file(cv, "harnessr: a core and a document layer",
-           paste0("Two stacked layers. The core (", core_prefix, " functions: ",
-                  paste(vapply(core_items, `[[`, "", 1), collapse = ", "),
-                  ") sends every request to a model provider or a stand-in: ",
-                  paste0(clients, "()", collapse = ", "), ". The document layer (", doc_prefix,
-                  " functions: ", paste(vapply(doc_items, `[[`, "", 1), collapse = ", "),
-                  ") sits above it and calls the core. Your R code calls either layer. ",
-                  "The core never calls the document layer; tests/testthat/test-boundary.R ",
-                  "checks that."))
+  svg_file(cv, "harnessr: a core and two layers on it",
+           paste0("Three layers. Your R code calls the document layer (", doc_prefix,
+                  " functions, which read, screen and extract from documents), the ",
+                  "coding-agent layer (", agent_prefix, " functions, which run a model on a ",
+                  "coding task in a sandbox) or the core (", core_prefix, " functions). Both ",
+                  "layers call the core, which sends every model request to a provider or a ",
+                  "stand-in: ", paste0(clients, "()", collapse = ", "), ". The core never calls ",
+                  "the layers above it, and the two layers meet only through the core's ",
+                  "registry, where tools pass between them."))
 }
 
 # ---------------------------------------------------------------------------
@@ -463,7 +450,7 @@ must(length(readers_budget) > 0, "readers size prompts with hr_budget()")
 cache_documents <- isTRUE(ns$hr_options("cache_documents"))
 
 draw_document_run <- function() {
-  cv <- canvas("document-run", 752)
+  cv <- canvas("document-run", 768.9)
   heading(cv, "A document run",
           sprintf("%s() runs the stages of %s() in order: %s.", fn("answer_document", "doc"),
                   fn("gr_recipe", "doc"), paste(stages, collapse = ", ")))
@@ -507,15 +494,15 @@ draw_document_run <- function() {
   arrow(cv, c(lx + lw, segment_mid, 444, segment_mid), head = FALSE)
   arrow(cv, c(lx + lw, read_mid, 444, read_mid, 444, 104, rx, 104))
   steps <- list(
-    list(list(ln("1. governor, before the cache", 14, bold = TRUE),
-              ln(paste(gov_limits[[1]], collapse = ", "), 13, cls = "limits-call"),
-              ln(reserve_line(gov_reserves[[1]]), 13, color = muted, cls = "reserve-call")),
+    list(c(list(ln("1. governor, before the cache", 14, bold = TRUE)),
+           name_lines(gov_limits[[1]], rw, cls = "limits-call"),
+           list(ln(reserve_line(gov_reserves[[1]]), 13, color = muted, cls = "reserve-call"))),
          "core"),
     list(list(ln(sprintf("2. cache: %s()", fn("hr_cache_client", "core")), 14, bold = TRUE),
               ln("a hit is returned; nothing is sent", 13)), "core"),
-    list(list(ln("3. governor, on a cache miss", 14, bold = TRUE),
-              ln(paste(gov_limits[[2]], collapse = ", "), 13, cls = "limits-send"),
-              ln(reserve_line(gov_reserves[[2]]), 13, color = muted, cls = "reserve-send")),
+    list(c(list(ln("3. governor, on a cache miss", 14, bold = TRUE)),
+           name_lines(gov_limits[[2]], rw, cls = "limits-send"),
+           list(ln(reserve_line(gov_reserves[[2]]), 13, color = muted, cls = "reserve-send"))),
          "core"),
     list(list(ln("4. the client answers it", 14, bold = TRUE),
               ln("a provider over HTTP, a mock or a replay", 13)), "neutral"),
@@ -718,12 +705,12 @@ draw_composition <- function() {
 kinds <- ns$hr_kinds()
 # Which layer registers each kind: the file whose hr_register_kind() call
 # names it (register_doc_layer() in R/doc-modules.R, register_core_kinds() in
-# R/core-registry-modules.R).
+# R/core-registry-modules.R, register_agent_layer() in R/agent-kinds.R).
 kind_owner <- character(0)
 for (f in r_files) {
   src <- paste(readLines(f, warn = FALSE), collapse = "\n")
-  hits <- regmatches(src, gregexpr("hr_register_kind\\(\"[a-z]+\"", src))[[1]]
-  for (h in hits) kind_owner[[sub("^hr_register_kind\\(\"([a-z]+)\"$", "\\1", h)]] <- basename(f)
+  hits <- regmatches(src, gregexpr("hr_register_kind\\(\"[a-z_]+\"", src))[[1]]
+  for (h in hits) kind_owner[[sub("^hr_register_kind\\(\"([a-z_]+)\"$", "\\1", h)]] <- basename(f)
 }
 must(all(names(kinds) %in% names(kind_owner)), "every kind has an hr_register_kind() call")
 # Where each kind's registry lives: what its `get` reads.
@@ -731,7 +718,7 @@ kind_store <- vapply(names(kinds), function(k) {
   g <- ns$hr_state$kind_access[[k]]$get
   paste(deparse(body(g)), collapse = "")
 }, character(1))
-must(all(grepl("^(gr|hr)_state\\$[a-z]+$", kind_store)), "each kind's get reads one registry")
+must(all(grepl("^(gr|hr|ag)_state\\$[a-z_]+$", kind_store)), "each kind's get reads one registry")
 # hr_register() goes through the kind's own function (R/doc-modules.R) and
 # stamps the contract.
 reader_set <- paste(deparse(ns$hr_state$kind_access$reader$set), collapse = "\n")
@@ -754,7 +741,13 @@ signal_contract <- ns$.hr_signal_contract
 key_fields <- ns$.hr_calibration_key_fields
 
 draw_registry <- function() {
-  cv <- canvas("registry", 750)
+  # The kinds take rows of three, wide enough for the longest registry
+  # name, with one more cell for the legend; the panel grows by a row, and
+  # everything under it moves down, for each row past two.
+  ncols <- 3L
+  kind_rows <- (length(kinds) + 1L + ncols - 1L) %/% ncols
+  dy <- 70 * max(0L, kind_rows - 2L)
+  cv <- canvas("registry", 750 + dy)
   heading(cv, "The registry and modules",
           sprintf("%s() stores a module of any kind, and %s() finds it by kind and name.",
                   fn("hr_register", "core"), fn("registry_get", "core", internal = TRUE)))
@@ -779,29 +772,49 @@ draw_registry <- function() {
   arrow(cv, c(24 + 2 * (bw + gap) + bw / 2, 172, 24 + 2 * (bw + gap) + bw / 2, 196))
 
   # The kinds, from hr_kinds(), colored by the layer that registers them.
-  rect(cv, 24, 196, 852, 180, "neutral", fill = "#ffffff")
+  rect(cv, 24, 196, 852, 180 + dy, "neutral", fill = "#ffffff")
   txt(cv, 40, 220, sprintf("The registry: %d kinds, listed by %s()", length(kinds),
                            fn("hr_modules", "core")), 15, bold = TRUE)
-  cw <- (852 - 32 - 36) / 4
+  cw <- (852 - 32 - 12 * (ncols - 1L)) / ncols
   for (i in seq_along(kinds)) {
     k <- names(kinds)[[i]]
-    st <- if (startsWith(kind_owner[[k]], "core-")) "core" else "doc"
-    col <- (i - 1) %% 4
-    row <- (i - 1) %/% 4
+    st <- if (startsWith(kind_owner[[k]], "core-")) "core"
+          else if (startsWith(kind_owner[[k]], "agent-")) "agent" else "doc"
+    col <- (i - 1) %% ncols
+    row <- (i - 1) %/% ncols
     box(cv, 40 + col * (cw + 12), 234 + row * 70, cw, 58, list(
       ln(k, 15, bold = TRUE, color = pal[[st]]$ink, cls = "kind"),
       ln(kind_store[[k]], 13)), st)
   }
   # The legend sits in the empty cell after the last kind.
-  lx <- 40 + 3 * (cw + 12)
-  rect(cv, lx, 312, 18, 14, "doc", rx = 3)
-  txt(cv, lx + 26, 324, "document layer kind", 13)
-  rect(cv, lx, 338, 18, 14, "core", rx = 3)
-  txt(cv, lx + 26, 350, "core kind", 13)
+  lcol <- length(kinds) %% ncols
+  lrow <- length(kinds) %/% ncols
+  lx <- 40 + lcol * (cw + 12)
+  ly <- 234 + lrow * 70
+  # One legend entry per layer that registers a kind: in a row when the
+  # legend has a row of its own, else stacked in its cell.
+  owners <- unique(vapply(names(kinds), function(k) {
+    if (startsWith(kind_owner[[k]], "core-")) "core"
+    else if (startsWith(kind_owner[[k]], "agent-")) "agent" else "doc"
+  }, ""))
+  legend <- c(doc = "document layer kind", core = "core kind", agent = "agent layer kind")
+  legend <- legend[intersect(names(legend), owners)]
+  for (j in seq_along(legend)) {
+    if (lcol == 0L) {
+      ex <- lx + (j - 1) * 200
+      ey <- ly + 21
+    } else {
+      ex <- lx
+      ey <- ly + 8 + (j - 1) * 20
+    }
+    must(ex + 200 <= 876, "the legend fits the panel")
+    rect(cv, ex, ey, 18, 14, names(legend)[j], rx = 3)
+    txt(cv, ex + 26, ey + 12, legend[[j]], 13)
+  }
 
-  txt(cv, 24, 430, "Looking up", 16, bold = TRUE)
+  txt(cv, 24, 430 + dy, "Looking up", 16, bold = TRUE)
   # registry_get() reads the registry.
-  arrow(cv, c(24 + bw + gap + bw / 2, 376, 24 + bw + gap + bw / 2, 442))
+  arrow(cv, c(24 + bw + gap + bw / 2, 376 + dy, 24 + bw + gap + bw / 2, 442 + dy))
   look <- list(
     list(ln("a spec names a module", 14, bold = TRUE),
          ln("spec$reader = \"stuff\"", 13)),
@@ -813,17 +826,17 @@ draw_registry <- function() {
          ln("rd$fn(chunks, question,", 13), ln("client, spec, trace)", 13)))
   for (i in 1:3) {
     x <- 24 + (i - 1) * (bw + gap)
-    box(cv, x, 442, bw, 64, look[[i]], "neutral")
-    if (i < 3) arrow(cv, c(x + bw, 474, x + bw + gap, 474))
+    box(cv, x, 442 + dy, bw, 64, look[[i]], "neutral")
+    if (i < 3) arrow(cv, c(x + bw, 474 + dy, x + bw + gap, 474 + dy))
   }
-  txt(cv, 24, 524, sprintf("An unknown name is an error of class %s, which lists the registered names;",
+  txt(cv, 24, 524 + dy, sprintf("An unknown name is an error of class %s, which lists the registered names;",
                            lookup_error), 13, color = pal$accent$ink)
-  txt(cv, 24, 542, sprintf("an unknown kind is an error of class %s.", kind_error), 13,
+  txt(cv, 24, 542 + dy, sprintf("an unknown kind is an error of class %s.", kind_error), 13,
       color = pal$accent$ink)
 
-  txt(cv, 24, 582, "Two contracts", 16, bold = TRUE)
+  txt(cv, 24, 582 + dy, "Two contracts", 16, bold = TRUE)
   hw <- (852 - 16) / 2
-  box(cv, 24, 594, hw, 132, list(
+  box(cv, 24, 594 + dy, hw, 132, list(
     ln(sprintf("Modules: contract %s", contract), 15, bold = TRUE, color = pal$core$ink),
     ln(sprintf("%s() returns \"%s\"", fn("hr_contract_version", "core", internal = TRUE),
                contract), 13, cls = "fn"),
@@ -832,7 +845,7 @@ draw_registry <- function() {
     ln("module breaks, and does not refuse it", 13)), "core")
   sig_lines <- wrap(sprintf("A record is keyed by %s.", paste(key_fields, collapse = ", ")),
                     hw - 24, 13)
-  box(cv, 24 + hw + 16, 594, hw, 132, c(
+  box(cv, 24 + hw + 16, 594 + dy, hw, 132, c(
     list(ln(sprintf("Signal calibrations: contract %s", signal_contract), 15, bold = TRUE,
             color = pal$core$ink),
          ln(sprintf(".hr_signal_contract stays \"%s\", apart from", signal_contract), 13),
@@ -921,9 +934,10 @@ draw_request <- function() {
          out = list(ln("no room for a reply", 14, bold = TRUE, color = pal$accent$ink),
                     ln("a failed result with status 0;", 13),
                     ln("a step of the trace, never sent", 13)), out_style = "accent"),
-    list(main = step("2. governor, before the cache",
-                     ln(paste(gov_limits[[1]], collapse = ", "), 13, cls = "limits-call"),
-                     ln(reserve_line(gov_reserves[[1]]), 13, color = muted, cls = "reserve-call")),
+    list(main = do.call(step, c(list("2. governor, before the cache"),
+                                name_lines(gov_limits[[1]], mw, cls = "limits-call"),
+                                list(ln(reserve_line(gov_reserves[[1]]), 13, color = muted,
+                                        cls = "reserve-call")))),
          out = list(ln("refused", 14, bold = TRUE, color = pal$accent$ink),
                     ln("ok = FALSE, refused = TRUE;", 13),
                     ln("class hr_budget_refused;", 13),
@@ -935,9 +949,10 @@ draw_request <- function() {
          out = list(ln("a hit", 14, bold = TRUE),
                     ln("returned with cached = TRUE and", 13),
                     ln("attempts = 0; nothing is paid", 13)), out_style = "core"),
-    list(main = step("4. governor, on a cache miss",
-                     ln(paste(gov_limits[[2]], collapse = ", "), 13, cls = "limits-send"),
-                     ln(reserve_line(gov_reserves[[2]]), 13, color = muted, cls = "reserve-send")),
+    list(main = do.call(step, c(list("4. governor, on a cache miss"),
+                                name_lines(gov_limits[[2]], mw, cls = "limits-send"),
+                                list(ln(reserve_line(gov_reserves[[2]]), 13, color = muted,
+                                        cls = "reserve-send")))),
          out = list(ln("refused", 14, bold = TRUE, color = pal$accent$ink),
                     ln("as at step 2: nothing is sent", 13),
                     ln("and nothing is paid", 13)), out_style = "accent"),

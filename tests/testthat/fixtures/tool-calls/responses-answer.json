@@ -1,0 +1,4 @@
+{"id":"resp_2","object":"response","status":"completed","model":"tool-model-0001",
+ "output":[{"type":"message","role":"assistant",
+   "content":[{"type":"output_text","text":"a.R sets x to 1."}]}],
+ "usage":{"input_tokens":160,"output_tokens":9}}

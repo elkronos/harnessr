@@ -33,6 +33,7 @@
 #' rbind(run("retrieve", top_k = 2), run("map_reduce"))
 gr_read <- function(chunks, question, client, spec = NULL, trace = NULL) {
   if (!inherits(chunks, "gr_chunks")) gr_abort("`chunks` must come from gr_segment().")
+  gr_validate_chunks(chunks)
   # UTF-8, and labelled so, before anything pastes it next to the document's
   # labelled text: a question in CP1252 stopped the token count with "invalid
   # UTF-8", and one in UTF-8 without the label had its accented letters
@@ -75,6 +76,7 @@ gr_read <- function(chunks, question, client, spec = NULL, trace = NULL) {
   if (!inherits(out, "gr_answer")) {
     gr_abort(sprintf("Reader '%s' did not return a gr_answer object.", spec$reader))
   }
+  gr_validate_answer(out)
   # That the premise was checked, and what came of it, on the answer and in the
   # trace (read-premise.R). Before `trace_steps` is set, so the step is this
   # run's. Nothing at all when the spec did not ask.

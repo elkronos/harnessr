@@ -45,7 +45,8 @@
 #' trace records the refusal in `refusals`, sets `budget_stop` and names the
 #' limit in `stop_reason`: `"calls"`, `"cost"`, `"tokens"` (the token
 #' ceiling), `"output"` (the per-call ceiling), `"model"` (not an allowed
-#' model) or `"unpriced"`.
+#' model), `"unpriced"`, `"steps"` (the loop-step limit) or `"wall_clock"`
+#' (the time limit).
 #'
 #' A text-generation model with no registered price cannot be held to a
 #' spending limit. harnessr ships no prices, so by default
@@ -135,8 +136,16 @@
 #'   a whole number of 0 or more, at most `max_calls`. 0 holds none back.
 #' @param reserve_usd Dollars held back from `max_cost_usd` for closing
 #'   requests, 0 or more, at most `max_cost_usd`. 0 holds none back.
+#' @param max_steps Loop steps the run may take, a whole number of 1 or more,
+#'   counted by [hr_governor_tick()]; `NULL` or `Inf` for no limit. Not read
+#'   from the options: a step is a turn of an agent loop, which sets it from
+#'   its run configuration.
+#' @param max_wall_clock_s Seconds the run may last from the start of its
+#'   trace, above 0; `NULL` or `Inf` for no limit. Checked before each request
+#'   and each loop step. Not read from the options.
 #' @return An object of class `hr_governor`: a list of the six limits, plus
-#'   `reserve_calls` and `reserve_usd` when either is above 0.
+#'   `reserve_calls` and `reserve_usd` when either is above 0, and
+#'   `max_steps` and `max_wall_clock_s` when set.
 #' @seealso [hr_options()] for the session defaults, [hr_trace()],
 #'   [hr_register_model()] to give a model its prices
 #' @export
@@ -169,7 +178,8 @@ hr_governor <- function(max_calls = hr_options("max_calls"),
                         allowed_models = hr_options("allowed_models"),
                         allow_unpriced = hr_options("allow_unpriced"),
                         reserve_calls = hr_options("reserve_calls"),
-                        reserve_usd = hr_options("reserve_usd")) {
+                        reserve_usd = hr_options("reserve_usd"),
+                        max_steps = NULL, max_wall_clock_s = NULL) {
   # The same checks as the options, so a governor cannot hold a limit the
   # options would refuse.
   gov <- structure(list(max_calls = check_option("max_calls", max_calls),
@@ -187,7 +197,25 @@ hr_governor <- function(max_calls = hr_options("max_calls"),
   # one, are what they were before the reserve existed.
   if (rc > 0) gov$reserve_calls <- rc
   if (ru > 0) gov$reserve_usd <- ru
+  # The same for the loop limits: a governor without them is unchanged.
+  gov$max_steps <- check_run_limit(max_steps, "max_steps", whole = TRUE)
+  gov$max_wall_clock_s <- check_run_limit(max_wall_clock_s, "max_wall_clock_s")
   gov
+}
+
+#' A loop limit: NULL or Inf for none, else one number above 0, whole when
+#' `whole` is TRUE. Returns NULL for no limit, so the field is left out.
+#' @noRd
+check_run_limit <- function(x, name, whole = FALSE) {
+  if (is.null(x) || (is.numeric(x) && length(x) == 1L && identical(x, Inf))) return(NULL)
+  ok <- is.numeric(x) && length(x) == 1L && !is.na(x) && is.finite(x) && x > 0 &&
+    (!whole || x == round(x))
+  if (!ok) {
+    gr_abort(sprintf("`%s` must be NULL, Inf or a single %s above 0.", name,
+                     if (whole) "whole number" else "number"),
+             class = "gr_bad_setting")
+  }
+  as.numeric(x)
 }
 
 #' Refuse a reserve larger than the limit it is held back from, with class
@@ -229,6 +257,10 @@ print.hr_governor <- function(x, ...) {
   cat(sprintf("  allow_unpriced:    %s\n", isTRUE(x$allow_unpriced)))
   if (!is.null(x$reserve_calls)) cat(sprintf("  reserve_calls:     %s\n", lim(x$reserve_calls)))
   if (!is.null(x$reserve_usd)) cat(sprintf("  reserve_usd:       %s\n", lim(x$reserve_usd, "$")))
+  if (!is.null(x$max_steps)) cat(sprintf("  max_steps:         %s\n", lim(x$max_steps)))
+  if (!is.null(x$max_wall_clock_s)) {
+    cat(sprintf("  max_wall_clock_s:  %s\n", lim(x$max_wall_clock_s)))
+  }
   invisible(x)
 }
 
@@ -363,6 +395,14 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
                                 model = model, worst_usd = worst))
   }
   if (stage %in% c("both", "call")) {
+    late <- governor_late(trace, gov)
+    if (!is.null(late)) {
+      return(refuse("wall_clock", sprintf(paste0(
+        "time limit reached: the run has lasted %s of the %s seconds it may, so the '%s' ",
+        "request was not sent; raise max_wall_clock_s"),
+        format(round(late), scientific = FALSE),
+        format(gov$max_wall_clock_s, scientific = FALSE), label)))
+    }
     allowed <- gov$allowed_models
     if (!is.null(allowed) && !model %in% allowed) {
       return(refuse("model", sprintf(paste0(
@@ -473,6 +513,76 @@ governor_refuse <- function(trace, cnd) {
   invisible(cnd)
 }
 
+#' How long the run has lasted, in seconds, when that is past its time
+#' limit; NULL when it is not, or there is no limit or no live trace.
+#' @noRd
+governor_late <- function(trace, gov) {
+  lim <- finite_limit(gov$max_wall_clock_s)
+  if (is.null(lim) || !inherits(trace, "gr_trace") || !inherits(trace$started, "POSIXct")) {
+    return(NULL)
+  }
+  took <- as.numeric(difftime(Sys.time(), trace$started, units = "secs"))
+  if (took >= lim) took else NULL
+}
+
+#' Count a loop step against the run's limits
+#'
+#' An agent loop calls this before each step. It counts the step on the trace
+#' when the run's governor allows one more, and otherwise records the refusal
+#' as [hr_call()] does for a request: in `refusals`, with `budget_stop` set
+#' and `stop_reason` naming the limit (`"steps"` for `max_steps`,
+#' `"wall_clock"` for `max_wall_clock_s`). The condition, of class
+#' `hr_budget_refused`, is signalled, not raised, and returned, so the loop
+#' stops when the result is not `NULL`.
+#'
+#' @param trace A `gr_trace`, or `NULL`, which counts nothing.
+#' @param label What the step is, for the refusal message.
+#' @return `NULL`, invisibly, when the step may run; otherwise the refusal
+#'   condition, invisibly.
+#' @seealso [hr_governor()] for `max_steps` and `max_wall_clock_s`,
+#'   [hr_config_governor()] to set them from a run configuration
+#' @export
+#' @examples
+#' tr <- hr_trace(governor = hr_governor(max_steps = 2))
+#' for (i in 1:3) if (!is.null(hr_governor_tick(tr))) break
+#' tr$loop_steps
+#' tr$stop_reason
+hr_governor_tick <- function(trace, label = "step") {
+  if (is.null(trace)) return(invisible(NULL))
+  if (!inherits(trace, "gr_trace")) {
+    gr_abort("`trace` must be a gr_trace or NULL.", class = "gr_bad_setting")
+  }
+  label <- as_chr1(label, "step")
+  gov <- trace_governor(trace)
+  taken <- as_num1(trace$loop_steps, 0)
+  refusal <- function(limit, msg) {
+    structure(class = c("hr_budget_refused", "condition"),
+              list(message = msg, call = NULL, limit = limit, label = label,
+                   model = NA_character_, worst_usd = NA_real_))
+  }
+  late <- governor_late(trace, gov)
+  cap <- finite_limit(gov$max_steps)
+  cnd <- if (!is.null(late)) {
+    refusal("wall_clock", sprintf(paste0(
+      "time limit reached: the run has lasted %s of the %s seconds it may, so the '%s' ",
+      "step was not started; raise max_wall_clock_s"),
+      format(round(late), scientific = FALSE),
+      format(gov$max_wall_clock_s, scientific = FALSE), label))
+  } else if (!is.null(cap) && taken + 1 > cap) {
+    refusal("steps", sprintf(paste0(
+      "step limit reached: the run has taken %s of the %s steps it may, so the '%s' step ",
+      "was not started; raise max_steps"),
+      format(taken, scientific = FALSE), format(cap, scientific = FALSE), label))
+  }
+  if (!is.null(cnd)) {
+    governor_refuse(trace, cnd)
+    return(invisible(cnd))
+  }
+  trace_writable(trace)
+  trace$loop_steps <- taken + 1
+  invisible(NULL)
+}
+
 #' The failed result a refused request comes back as.
 #' @noRd
 refused_result <- function(cnd, model) {
@@ -547,7 +657,8 @@ fmt_usd <- function(x) {
 cap_name <- function(trace) {
   why <- if (inherits(trace, "gr_trace")) as_chr1(trace$stop_reason, "") else ""
   switch(why, cost = "spending limit", unpriced = "spending limit", tokens = "token ceiling",
-         output = "output ceiling", model = "model allow-list", "call cap")
+         output = "output ceiling", model = "model allow-list", steps = "step limit",
+         wall_clock = "time limit", "call cap")
 }
 
 #' Warn that a batch of `n` requests cannot all be made under the call cap, or

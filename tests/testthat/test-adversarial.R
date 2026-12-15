@@ -1648,7 +1648,7 @@ test_that("max_pdf_pages = Inf samples every page, and NA is the default", {
   # The first three pages are blank. A sample of three is spread across the
   # document (pages 2, 4 and 6), so it finds the text layer and estimates the
   # blank pages from what it saw. Taking the first three called this
-  # born-digital PDF a scan (screen-protocol-07, test-review6-records.R).
+  # born-digital PDF a scan (screen-protocol-07, test-records-round6.R).
   expect_identical(inv(3L)$status, "ready")
   expect_identical(inv(3L)$ocr_pages, 2L)     # estimated from pages 2, 4 and 6
   expect_identical(inv(Inf)$status, "ready")

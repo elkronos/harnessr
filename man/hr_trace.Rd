@@ -76,7 +76,8 @@ at all, and this entry is the record of it.
 
 \code{budget_stop} is \code{TRUE} once a limit stopped the run, and \code{stop_reason}
 says which: \code{"calls"} for \code{max_calls}, \code{"cost"} for \code{max_cost_usd},
-\code{"tokens"} for \code{max_tokens_total}, and \code{"output"}, \code{"model"} or
+\code{"tokens"} for \code{max_tokens_total}, \code{"steps"} for \code{max_steps},
+\code{"wall_clock"} for \code{max_wall_clock_s}, and \code{"output"}, \code{"model"} or
 \code{"unpriced"} for the other limits of \code{\link[=hr_governor]{hr_governor()}} (see \code{\link[=hr_options]{hr_options()}}).
 \code{refusals} has one entry per request the governor did not send: its
 \code{label}, \code{model}, the \code{limit} it would have passed, its worst-case cost

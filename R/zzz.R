@@ -26,6 +26,13 @@
   register_builtin_embedders()
   hr_state$embed_fallback <- registry_get("embedder", "lexical")$fn
   register_builtin_protocols()
+  register_builtin_verifiers()
+  register_builtin_context_strategies()
+  # The agent layer last: it uses only core exports, all loaded by now.
+  register_agent_layer()
+  # The document layer's tools for the agent, through the core's tool
+  # registry, which exists only once the agent layer has registered its kind.
+  register_doc_agent_tools()
   invisible(NULL)
 }
 

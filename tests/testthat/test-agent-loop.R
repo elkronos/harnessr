@@ -1,0 +1,381 @@
+# test-agent-loop.R: the "react_min" loop on a toy repository with scripted
+# clients. Tool calls pass the policy and come back as observations; the
+# guards stop repeats and bad calls; a reply cut off at the output limit is
+# continued; every cap and the STOP file stop the run cleanly.
+
+skip_if_no_git <- function() {
+  if (!nzchar(Sys.which("git"))) skip("git is not installed")
+}
+
+tc <- function(id, name, ...) {
+  list(id = id, name = name,
+       arguments = as.character(jsonlite::toJSON(list(...), auto_unbox = TRUE)))
+}
+turn <- function(...) list(reply = "", tool_calls = list(...))
+
+loop_run <- function(script, governor = hr_governor(max_steps = 20), ..., client = NULL,
+                     model = "mock-model",
+                     files = list("R/a.R" = "f <- function(x) x + 1\n")) {
+  sb <- ag_sandbox(harnessr:::ag_toy_repo(files))
+  withr::defer(sb$dispose(), envir = parent.frame())
+  cl <- client %||% hr_script_client(script, fallback = function(messages, params) "Done.")
+  tr <- hr_trace(governor = governor)
+  args <- utils::modifyList(list(context_tokens = 100000L), list(...))
+  ctx <- do.call(harnessr:::ag_loop_ctx, c(list(cl, sb, tr, model = model), args))
+  st <- harnessr:::ag_loop_state(list(list(role = "system", content = "You fix code."),
+                                      list(role = "user", content = "Fix f.")))
+  out <- harnessr:::ag_loop_react_min(st, ctx)
+  ev <- hr_trace_events(tr)
+  list(state = out, trace = tr, sandbox = sb, client = cl,
+       labels = if (is.null(ev)) character(0) else ev$label, events = ev)
+}
+`%||%` <- function(x, y) if (is.null(x)) y else x
+
+test_that("a tool call runs, its observation goes back, and a reply with no calls finishes", {
+  skip_if_no_git()
+  r <- loop_run(list(
+    turn(tc("c1", "view", path = "R/a.R")),
+    list(reply = "", tool_calls = list(tc("c2", "edit", path = "R/a.R", old_text = "x + 1",
+                                          new_text = "x + 2")),
+         expect = "f <- function(x) x + 1"),
+    "I changed f."))
+  expect_identical(r$state$status, "submitted")
+  expect_identical(r$state$step, 3L)
+  expect_identical(r$state$final_text, "I changed f.")
+  expect_identical(r$sandbox$read("R/a.R"), "f <- function(x) x + 2\n")
+  roles <- vapply(r$state$messages, `[[`, "", "role")
+  expect_identical(roles, c("system", "user", "assistant", "tool", "assistant", "tool",
+                            "assistant"))
+  expect_identical(r$state$messages[[4]]$tool_call_id, "c1")
+  expect_identical(sum(r$labels == "event.tool"), 2L)
+  expect_identical(sum(r$labels == "event.policy"), 2L)
+  expect_equal(r$trace$loop_steps, 3)
+})
+
+test_that("the same call three times is nudged once, then stops the run", {
+  skip_if_no_git()
+  same <- function(i) turn(tc(paste0("c", i), "view", path = "R/a.R"))
+  r <- loop_run(lapply(1:8, same))
+  expect_identical(r$state$status, "guard")
+  expect_identical(r$state$stop_reason, "repeat")
+  expect_identical(r$state$step, 6L)
+  nudges <- grep("same call 3 times", vapply(r$state$messages, `[[`, "", "content"))
+  expect_length(nudges, 1L)
+  g <- r$events[r$events$label == "event.guard", "detail"]
+  expect_identical(g, c("event=guard; guard=repeat; outcome=nudged",
+                        "event=guard; guard=repeat; outcome=stopped"))
+})
+
+test_that("three malformed calls in a row stop the run", {
+  skip_if_no_git()
+  bad <- function(i) turn(list(id = paste0("b", i), name = "view", arguments = "{oops"))
+  r <- loop_run(lapply(1:5, bad))
+  expect_identical(r$state$status, "guard")
+  expect_identical(r$state$stop_reason, "malformed_calls")
+  expect_identical(r$state$step, 3L)
+})
+
+test_that("denied calls are not run, and too many denials stop the run", {
+  skip_if_no_git()
+  push <- function(i) turn(tc(paste0("p", i), "bash", command = sprintf("git push %d", i)))
+  r <- loop_run(lapply(1:6, push), policy = ag_policy(max_denials = 2))
+  expect_identical(r$state$status, "denied")
+  expect_identical(r$state$denials, 2L)
+  tool_msgs <- Filter(function(m) m$role == "tool", r$state$messages)
+  expect_match(tool_msgs[[1]]$content, "Denied by the policy (rule irreversible)", fixed = TRUE)
+  pol <- r$events[r$events$label == "event.policy", "detail"]
+  expect_match(pol[1], "decision=deny; rule=irreversible", fixed = TRUE)
+})
+
+test_that("a reply cut off at the output limit is continued, at most twice in a row", {
+  skip_if_no_git()
+  n <- 0
+  cl <- hr_mock_client(function(messages, params) {
+    n <<- n + 1
+    gr_result(TRUE, sprintf("part %d", n), finish_reason = "length",
+              usage = list(input = 10L, output = 10L))
+  })
+  r <- loop_run(NULL, client = cl, nudge_empty = FALSE)
+  expect_identical(r$state$status, "submitted")
+  expect_identical(r$state$continuations, 0L)
+  expect_identical(r$state$step, 3L)
+  contents <- vapply(r$state$messages, `[[`, "", "content")
+  expect_identical(sum(grepl("cut off at the output limit", contents)), 2L)
+  expect_identical(r$state$final_text, "part 3")
+})
+
+test_that("finishing with no change is nudged once", {
+  skip_if_no_git()
+  r <- loop_run(list("Nothing to do.", "Really nothing."))
+  expect_identical(r$state$status, "submitted")
+  expect_identical(r$state$step, 2L)
+  expect_true(r$state$nudged_empty)
+  contents <- vapply(r$state$messages, `[[`, "", "content")
+  expect_identical(sum(grepl("You have not changed any file", contents)), 1L)
+  expect_identical(r$state$final_text, "Really nothing.")
+})
+
+test_that("near the budget the model is told once to finish, on a closing request", {
+  skip_if_no_git()
+  forever <- lapply(1:30, function(i) turn(tc(paste0("s", i), "search", pattern = paste0("x", i))))
+  r <- loop_run(forever, governor = hr_governor(max_steps = 10), near_budget = 0.5)
+  expect_identical(r$state$status, "budget")
+  expect_true(r$state$warned_budget)
+  contents <- vapply(r$state$messages, `[[`, "", "content")
+  expect_identical(sum(grepl("close to its budget", contents)), 1L)
+  # The warning opens step 5, once the governor has counted five of ten
+  # steps, so four replies come before it.
+  at <- which(grepl("close to its budget", contents))
+  assistants_before <- sum(vapply(r$state$messages[seq_len(at)], `[[`, "", "role") == "assistant")
+  expect_identical(assistants_before, 4L)
+  expect_match(r$events$detail, "guard=near_budget; outcome=warned", fixed = TRUE, all = FALSE)
+})
+
+test_that("the step, call and dollar caps stop the run cleanly", {
+  skip_if_no_git()
+  forever <- lapply(1:30, function(i) turn(tc(paste0("s", i), "search", pattern = paste0("x", i))))
+  r <- loop_run(forever, governor = hr_governor(max_steps = 4))
+  expect_identical(r$state$status, "budget")
+  expect_identical(r$state$stop_reason, "steps")
+  expect_identical(r$state$step, 4L)
+  expect_true("event.cap" %in% r$labels)
+  r <- loop_run(forever, governor = hr_governor(max_calls = 2))
+  expect_identical(r$state$status, "budget")
+  expect_identical(r$state$step, 3L)
+  expect_true(isTRUE(r$trace$budget_stop))
+  # The sandbox is left as the last step made it, ready for a report.
+  expect_identical(r$sandbox$diff(), "")
+})
+
+test_that("a STOP file stops the run before its next step", {
+  skip_if_no_git()
+  stop_file <- tempfile("STOP")
+  forever <- lapply(1:10, function(i) turn(tc(paste0("s", i), "search", pattern = paste0("x", i))))
+  n <- 0
+  cp <- function(state) {
+    n <<- n + 1
+    if (state$step == 2L) writeLines("stop", stop_file)
+    sprintf("step-%03d", state$step)
+  }
+  r <- loop_run(forever, stop_file = stop_file, checkpoint = cp)
+  expect_identical(r$state$status, "stopped")
+  expect_identical(r$state$step, 2L)
+  expect_identical(n, 2)
+  cps <- r$events[r$events$label == "event.checkpoint", "detail"]
+  expect_identical(cps, c("event=checkpoint; ref=step-001", "event=checkpoint; ref=step-002"))
+})
+
+test_that("old tool output is cleared when the conversation passes the trigger", {
+  skip_if_no_git()
+  big <- paste(rep("some words to fill the file up", 400), collapse = "\n")
+  views <- lapply(1:6, function(i) turn(tc(paste0("v", i), "view", path = paste0("R/f", i, ".R"))))
+  files <- stats::setNames(as.list(rep(big, 6)), paste0("R/f", 1:6, ".R"))
+  r <- loop_run(c(views, list("Done.")), files = files, observation_cap = 100000L,
+                context_tokens = 20000L)
+  expect_identical(r$state$status, "submitted")
+  expect_true("event.compaction" %in% r$labels)
+})
+
+test_that("clear_then_summary writes a summary in an agent run, with the summarizer model", {
+  skip_if_no_git()
+  big <- paste(rep("some words to fill the file up", 400), collapse = "\n")
+  files <- stats::setNames(as.list(rep(big, 8)), paste0("R/f", 1:8, ".R"))
+  i <- 0L
+  seen <- list()
+  cl <- hr_mock_client(function(messages, params) {
+    sys <- messages[[1]]$content
+    if (grepl("^Summarise this part", sys)) {
+      seen[[length(seen) + 1L]] <<- params$model
+      return("SUMMARY: viewed the files; nothing changed yet.")
+    }
+    i <<- i + 1L
+    if (i > 8L) return("Done.")
+    # Long notes from the model itself: clearing tool output alone cannot get
+    # under the trigger, so the strategy has to fold old turns into a summary.
+    note <- paste(rep(sprintf("Note %d: thinking about the next file to read.", i), 250),
+                  collapse = " ")
+    harnessr:::gr_result(TRUE, text = note, usage = list(input = 0L, output = 0L),
+                         finish_reason = "tool_calls",
+                         tool_calls = list(tc(paste0("v", i), "view", path = paste0("R/f", i, ".R"))))
+  })
+  r <- loop_run(NULL, client = cl, files = files, observation_cap = 100000L,
+                context_tokens = 20000L, strategy = "clear_then_summary",
+                summary_model = "mock-model")
+  expect_identical(r$state$status, "submitted")
+  expect_true(length(seen) >= 1L)
+  expect_identical(seen[[1]], "mock-model")
+  expect_true(any(vapply(r$state$messages, function(m) {
+    is.character(m$content) && grepl("SUMMARY: viewed the files", m$content, fixed = TRUE)
+  }, logical(1))))
+  expect_true("context.summary" %in% as.data.frame(r$trace)$stage)
+})
+
+test_that("a bug in the harness ends the run as an error of kind harness", {
+  skip_if_no_git()
+  sb <- ag_sandbox(harnessr:::ag_toy_repo(list("R/a.R" = "f <- function(x) x\n")))
+  withr::defer(sb$dispose())
+  cl <- hr_script_client(list(turn(tc("c1", "view", path = "R/a.R"))))
+  tr <- hr_trace(governor = hr_governor(max_steps = 5))
+  ctx <- harnessr:::ag_loop_ctx(cl, sb, tr, model = "mock-model", context_tokens = 100000L,
+                                tool_runner = function(call, ctx) stop("a bug in a tool runner"))
+  st <- harnessr:::ag_loop_state(list(list(role = "user", content = "Fix f.")))
+  out <- harnessr:::ag_run_loop(st, ctx, list())
+  expect_identical(out$status, "error")
+  expect_identical(out$error_kind, "harness")
+  expect_match(out$stop_reason, "a bug in a tool runner")
+})
+
+test_that("a failed model call ends the run with an error, not a throw", {
+  skip_if_no_git()
+  cl <- hr_mock_client(function(messages, params) gr_result(FALSE, "", error = "boom", status = 400L))
+  r <- loop_run(NULL, client = cl)
+  expect_identical(r$state$status, "error")
+  expect_match(r$state$stop_reason, "boom")
+})
+
+test_that("the react_min loop passes the loop kind's rules", {
+  skip_if_no_git()
+  res <- harnessr:::check_kind("loop", "react_min")
+  expect_identical(res$rule[!res$ok %in% TRUE], character(0))
+})
+
+test_that("a write to a protected path the policy cannot see is put back and counted", {
+  skip_if_no_git()
+  files <- list("R/a.R" = "f <- function(x) x + 1\n",
+                "tests/testthat/test-a.R" = "test_that('a', expect_true(TRUE))\n")
+  # R code writes the test file, adds a new one and removes nothing else.
+  code <- paste0("Rscript -e 'writeLines(\"bad\", \"tests/testthat/test-a.R\"); ",
+                 "writeLines(\"x\", \"tests/testthat/test-new.R\"); writeLines(\"ok\", \"R/b.R\")'")
+  r <- loop_run(list(turn(tc("c1", "bash", command = code))), files = files)
+  sb <- r$sandbox
+  expect_identical(sb$read("tests/testthat/test-a.R"), files[["tests/testthat/test-a.R"]])
+  expect_false(sb$exists("tests/testthat/test-new.R"))
+  expect_true(sb$exists("R/b.R"))
+  expect_false(grepl("tests/", sb$diff(), fixed = TRUE))
+  expect_identical(r$state$denials, 1L)
+  tool_msgs <- Filter(function(m) m$role == "tool", r$state$messages)
+  expect_match(tool_msgs[[1]]$content, "changed protected paths, which were put back", fixed = TRUE)
+  expect_match(tool_msgs[[1]]$content, "tests/testthat/test-new.R", fixed = TRUE)
+  g <- r$events[r$events$label == "event.guard", "detail"]
+  expect_true(any(grepl("guard=protected_diff; outcome=reverted", g, fixed = TRUE)))
+})
+
+test_that("a deleted protected file is restored, and the policy's own paths are used", {
+  skip_if_no_git()
+  files <- list("R/a.R" = "f <- function(x) x + 1\n", "NOTES.md" = "keep\n")
+  code <- "Rscript -e 'file.remove(\"NOTES.md\")'"
+  r <- loop_run(list(turn(tc("c1", "bash", command = code))), files = files,
+                policy = ag_policy(protected = c(ag_protected_default(), "NOTES.md")))
+  expect_identical(r$sandbox$read("NOTES.md"), "keep\n")
+  expect_identical(r$state$denials, 1L)
+})
+
+test_that("files a test run leaves under a protected path are put back without a denial", {
+  skip_if_no_git()
+  cl <- ag_hook_client(list(turn(tc("c1", "run_tests")), "Done."))
+  files <- list("R/a.R" = "f <- function(x) x + 1\n",
+                "tests/testthat/test-a.R" = "test_that('a', expect_true(TRUE))\n")
+  r <- loop_run(NULL, client = cl, files = files, nudge_empty = FALSE)
+  # Simulate a snapshot the run wrote, then check it the way the loop does.
+  r$sandbox$write("tests/testthat/_snaps/a.md", "# a\n")
+  undone <- harnessr:::ag_loop_protect(list(sandbox = r$sandbox, policy = ag_policy(),
+                                            trace = r$trace),
+                                       list(id = "c9", name = "run_tests"))
+  expect_identical(undone$path, "tests/testthat/_snaps/a.md")
+  expect_false(r$sandbox$exists("tests/testthat/_snaps/a.md"))
+  expect_identical(r$state$denials, 0L)
+})
+
+test_that("what a shell test run leaves behind is put back without a denial", {
+  skip_if_no_git()
+  files <- list("R/a.R" = "f <- function(x) x + 1\n",
+                "tests/testthat/test-a.R" = "test_that('a', expect_true(TRUE))\n")
+  # A bash command that runs the tests and, as test runs do, writes a
+  # snapshot, a plot file and an output file under tests/.
+  runs <- paste0("Rscript -e 'dir.create(\"tests/testthat/_snaps\"); ",
+                 "writeLines(\"s\", \"tests/testthat/_snaps/a.md\"); ",
+                 "writeLines(\"p\", \"tests/testthat/Rplots.pdf\"); ",
+                 "writeLines(\"o\", \"tests/testthat/out.txt\"); ",
+                 "invisible(\"testthat::test_dir\")'")
+  r <- loop_run(list(turn(tc("c1", "bash", command = runs))), files = files)
+  expect_identical(r$state$denials, 0L)
+  expect_false(r$sandbox$exists("tests/testthat/_snaps/a.md"))
+  expect_false(r$sandbox$exists("tests/testthat/out.txt"))
+  tool_msgs <- Filter(function(m) m$role == "tool", r$state$messages)
+  expect_match(tool_msgs[[1]]$content, "Files the test run wrote", fixed = TRUE)
+  g <- r$events[r$events$label == "event.guard", "detail"]
+  expect_true(any(grepl("counted=FALSE", g, fixed = TRUE)))
+  # A snapshot alone is a byproduct whatever wrote it; a new file elsewhere
+  # under tests/ is one only when the command runs tests; a changed test
+  # file never is.
+  bp <- harnessr:::ag_test_byproducts
+  plain <- list(name = "bash", arguments = '{"command": "Rscript -e 1"}')
+  tests <- list(name = "bash", arguments = '{"command": "Rscript -e \'devtools::test()\'"}')
+  snap <- data.frame(status = "A", path = "tests/testthat/_snaps/x.md")
+  new <- data.frame(status = "A", path = "tests/testthat/out.txt")
+  edit <- data.frame(status = "M", path = "tests/testthat/test-a.R")
+  expect_true(bp(snap, plain))
+  expect_false(bp(new, plain))
+  expect_true(bp(new, tests))
+  expect_false(bp(edit, tests))
+  expect_false(bp(rbind(snap, edit), tests))
+})
+
+test_that("a reply cut off with nothing kept is asked again with a larger cap, then split", {
+  skip_if_no_git()
+  hr_register_model("mock-cut", context_window = 100000L, max_output = 4000L)
+  caps <- integer(0)
+  cl <- hr_mock_client(function(messages, params) {
+    caps <<- c(caps, as.integer(params$max_output %||% NA))
+    if (length(caps) <= 3L) {
+      return(gr_result(FALSE, "", error = "Model returned no text content (finish reason: max_tokens).",
+                       finish_reason = "max_tokens", usage = list(input = 10L, output = 1000L)))
+    }
+    gr_result(TRUE, "Done.", finish_reason = "stop", usage = list(input = 10L, output = 5L))
+  })
+  r <- loop_run(NULL, client = cl, nudge_empty = FALSE, max_output = 1000L,
+                max_continuations = 3L, model = "mock-cut")
+  expect_identical(r$state$status, "submitted")
+  expect_identical(caps[1:3], c(1000L, 2000L, 4000L))
+  g <- r$events[r$events$label == "event.guard", "detail"]
+  expect_identical(sum(grepl("outcome=retried_larger", g, fixed = TRUE)), 2L)
+  expect_identical(sum(grepl("outcome=split", g, fixed = TRUE)), 1L)
+  contents <- vapply(r$state$messages, `[[`, "", "content")
+  expect_identical(sum(grepl("nothing in it was kept", contents, fixed = TRUE)), 1L)
+})
+
+test_that("a cut-off failure past the continuation limit still ends the run with an error", {
+  skip_if_no_git()
+  cl <- hr_mock_client(function(messages, params) {
+    gr_result(FALSE, "", error = "Model returned no text content (finish reason: length).",
+              finish_reason = "length", usage = list(input = 10L, output = 10L))
+  })
+  r <- loop_run(NULL, client = cl)
+  expect_identical(r$state$status, "error")
+  expect_match(r$state$stop_reason, "no text content")
+})
+
+test_that("model.effort and model.thinking reach the request, and nothing moves at the defaults", {
+  skip_if_no_agent()
+  hr_register_model("mock-reasoner-r2", context_window = 200000L, max_output = 8000L,
+                    reasoning = TRUE)
+  seen <- list()
+  cl <- hr_mock_client(function(messages, params) {
+    seen[[length(seen) + 1L]] <<- params
+    "Done."
+  })
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  ag_run(task, cl, hr_config("automated"), model = "mock-reasoner-r2",
+         run_dir = tempfile("ag-run-"))
+  expect_null(seen[[1]]$effort)
+  ag_run(task, cl, hr_config("automated", model.effort = "high"), model = "mock-reasoner-r2",
+         run_dir = tempfile("ag-run-"))
+  expect_identical(seen[[length(seen)]]$effort, "high")
+  # Thinking is a Messages API field: a client of another API gets none.
+  expect_identical(harnessr:::ag_thinking_body("on", cl), list())
+  expect_identical(harnessr:::ag_thinking_body("auto", list(api = "messages")), list())
+  expect_identical(harnessr:::ag_thinking_body("on", list(api = "messages")),
+                   list(thinking = list(type = "adaptive")))
+  expect_identical(harnessr:::ag_thinking_body("off", list(api = "messages")),
+                   list(thinking = list(type = "disabled")))
+})

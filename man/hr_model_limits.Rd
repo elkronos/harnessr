@@ -10,9 +10,9 @@ hr_model_limits(model = NULL)
 \item{model}{Model id.}
 }
 \value{
-A list with exactly two elements: \code{context_window} and
-\code{output_tokens}. The second name differs from \code{\link[=hr_model_info]{hr_model_info()}}'s
-\code{max_output}.
+A list with two elements: \code{context_window} and \code{output_tokens}.
+The second name differs from \code{\link[=hr_model_info]{hr_model_info()}}'s \code{max_output}. A
+measured effective window is in \code{\link[=hr_model_info]{hr_model_info()}} and \code{\link[=hr_models]{hr_models()}}.
 }
 \description{
 A two-field convenience wrapper over \code{\link[=hr_model_info]{hr_model_info()}}.
@@ -32,6 +32,7 @@ Other cost and token functions:
 \code{\link{hr_load_models}()},
 \code{\link{hr_model_info}()},
 \code{\link{hr_models}()},
+\code{\link{hr_probe_window}()},
 \code{\link{hr_register_model}()},
 \code{\link{hr_set_tokenizer}()},
 \code{\link{hr_tokenizer}()},

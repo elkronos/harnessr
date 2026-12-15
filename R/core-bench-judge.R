@@ -828,6 +828,14 @@ print.hr_judgement <- function(x, ...) {
 #'   gives it, the record keeps it too, as `labels_imported_utc`, so
 #'   admission can tell whether the registration came first. Without
 #'   `registration` the record keeps no import time.
+#' @param cluster Optional. The cluster of each row of `labels`, such as the
+#'   document or repository an item comes from, with no `NA`. Items from one
+#'   cluster are not independent, and intervals that treat them as
+#'   independent are too narrow. With `cluster` the record gains
+#'   `clustered`: kappa, sensitivity and specificity with percentile
+#'   intervals from a bootstrap that resamples whole clusters (`B`
+#'   resamples, `seed`), and the number of clusters. The other fields, and
+#'   the record's hash, are as without it.
 #' @param validation An `hr_judge_validation`.
 #' @param x An `hr_judge_validation`.
 #' @param ... Ignored.
@@ -881,8 +889,14 @@ print.hr_judgement <- function(x, ...) {
 #' hr_judge_valid(v, cfg2)
 hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 50,
                               positive = NULL, B = 2000, conf = 0.95, seed = 1, task = NULL,
-                              inclusion_prob = NULL, ceiling = NULL, registration = NULL) {
+                              inclusion_prob = NULL, ceiling = NULL, registration = NULL,
+                              cluster = NULL) {
   check_judge_config(judge_config)
+  if (!is.null(cluster) && (!is.data.frame(labels) || length(cluster) != nrow(labels) ||
+                            anyNA(cluster))) {
+    gr_abort("`cluster` must give the cluster of every row of `labels`, with no NA.",
+             class = "gr_bad_setting")
+  }
   if (!is.null(task) && (!is.character(task) || length(task) != 1L || is.na(task) ||
                          !nzchar(trimws(task)))) {
     gr_abort("`task` must be one non-blank string, or NULL.", class = "gr_bad_setting")
@@ -903,6 +917,10 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
                 n_neg_min = as.integer(n_neg_min), positive = stats$positive,
                 labels_sha256 = stats$labels_sha256))
   if (!is.null(task)) rec$task <- task
+  if (!is.null(cluster)) {
+    rec$clustered <- validation_clustered(cluster[stats$keep], stats$pos_j, stats$pos_h,
+                                          B = B, conf = conf, seed = seed)
+  }
   rec <- c(rec, validation_weighted(inclusion_prob, stats, B = B, conf = conf, seed = seed),
            validation_ceiling(ceiling, stats$positive, judge_config, B = B, conf = conf,
                               seed = seed))
@@ -919,6 +937,48 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
   rec$origin <- "session"
   rec$hash <- validation_hash(rec)
   structure(rec, class = "hr_judge_validation")
+}
+
+#' Kappa, sensitivity and specificity with cluster bootstrap percentile
+#' intervals: each resample draws whole clusters with replacement (as
+#' cluster_counts() draws them) and recomputes the three from the 2 x 2
+#' table of the drawn items. A resample with no positive or no negative item
+#' gives NA for the rate it cannot compute and is left out of that rate's
+#' interval.
+#' @noRd
+validation_clustered <- function(cluster, pos_j, pos_h, B, conf, seed) {
+  cl <- as.character(cluster)
+  ids <- unique(cl)
+  if (length(ids) < 2L) {
+    gr_abort("`cluster` must hold at least two clusters among the labelled rows.",
+             class = "gr_bad_setting")
+  }
+  cell <- cbind(tp = pos_j & pos_h, fn = !pos_j & pos_h, fp = pos_j & !pos_h,
+                tn = !pos_j & !pos_h)
+  sums <- rowsum(cell * 1, factor(cl, levels = ids))
+  stats3 <- function(m) {
+    tp <- m[, 1]; fn <- m[, 2]; fp <- m[, 3]; tn <- m[, 4]
+    n <- tp + fn + fp + tn
+    po <- (tp + tn) / n
+    pe <- ((tp + fn) * (tp + fp) + (tn + fp) * (tn + fn)) / n^2
+    cbind(kappa = ifelse(pe < 1, (po - pe) / (1 - pe), NA_real_),
+          sensitivity = ifelse(tp + fn > 0, tp / (tp + fn), NA_real_),
+          specificity = ifelse(tn + fp > 0, tn / (tn + fp), NA_real_))
+  }
+  est <- stats3(matrix(colSums(sums), nrow = 1L))
+  counts <- with_private_rng(seed, cluster_counts(length(ids), B))
+  boot <- stats3(counts %*% sums)
+  alpha <- (1 + c(-conf, conf)) / 2
+  rows <- lapply(colnames(est), function(s) {
+    v <- boot[, s]
+    q <- if (all(is.na(v))) c(NA_real_, NA_real_)
+         else stats::quantile(v, alpha, names = FALSE, na.rm = TRUE, type = 7)
+    data.frame(statistic = s, estimate = unname(est[1, s]), lower = q[1], upper = q[2],
+               stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, rows)
+  out$clusters <- length(ids)
+  out
 }
 
 #' The label columns a validation reads, by exact name, in this order.
@@ -1318,6 +1378,12 @@ print.hr_judge_validation <- function(x, ...) {
   cat(sprintf("  sensitivity: %s, n = %d, half-width %.3f\n", f(x$sensitivity),
               x$sensitivity$n, x$sens_halfwidth))
   cat(sprintf("  specificity: %s, n = %d\n", f(x$specificity), x$specificity$n))
+  if (is.data.frame(x$clustered) && nrow(x$clustered)) {
+    cat(sprintf("  clustered (%d clusters, whole clusters resampled):\n", x$clustered$clusters[1]))
+    for (i in seq_len(nrow(x$clustered))) {
+      cat(sprintf("    %-12s %s\n", paste0(x$clustered$statistic[i], ":"), f(x$clustered[i, ])))
+    }
+  }
   if (!is.null(x$sensitivity_weighted)) {
     fw <- function(r) {
       if (is.na(r$lower)) sprintf("%.3f, no interval %s", r$estimate, no_interval_why(x$B))
@@ -1676,6 +1742,9 @@ judge_not_admitted_first <- function() {
 #'   the order the labelled items have in `human_labels`.
 #' @param conf Confidence level.
 #' @param tune `TRUE` to tune lambda (PPI++); see [hr_ppi()].
+#' @param cluster `NULL`, or the cluster of every item (such as its
+#'   document or repository), one per item, for a cluster-robust interval;
+#'   see [hr_ppi()].
 #' @return The one-row data frame of [hr_ppi()], with `judge_mean`, the
 #'   uncorrected mean of `judge_scores`, added.
 #' @references
@@ -1699,7 +1768,7 @@ judge_not_admitted_first <- function() {
 #' human[lab] <- truth[lab]
 #' hr_judge_ppi(judge, human)
 hr_judge_ppi <- function(judge_scores, human_labels, inclusion_prob = NULL, conf = 0.95,
-                         tune = TRUE) {
+                         tune = TRUE, cluster = NULL) {
   if (is.logical(judge_scores)) judge_scores <- as.numeric(judge_scores)
   if (!is.numeric(judge_scores) || !length(judge_scores) || anyNA(judge_scores)) {
     gr_abort("`judge_scores` must be numeric (or logical) with no NA.", class = "gr_bad_setting")
@@ -1726,8 +1795,13 @@ hr_judge_ppi <- function(judge_scores, human_labels, inclusion_prob = NULL, conf
                                        "per labelled item (%d)."), N, sum(lab)),
                         class = "gr_bad_setting")
   }
+  if (!is.null(cluster) && length(cluster) != N) {
+    gr_abort(sprintf("`cluster` must give one cluster per item (%d).", N),
+             class = "gr_bad_setting")
+  }
   out <- hr_ppi(judge_scores[!lab], judge_scores[lab], human_labels[lab], pi = pi,
-                conf = conf, tune = tune)
+                conf = conf, tune = tune,
+                cluster = if (!is.null(cluster)) c(cluster[!lab], cluster[lab]))
   out$judge_mean <- mean(judge_scores)
   out
 }

@@ -1,0 +1,318 @@
+# agent-policy.R: what a model's tool calls may do.
+#
+# Every tool call passes the policy before it runs. The policy is an ordered
+# list of rules, each with an id; the first rule with an opinion decides
+# "allow", "deny" or "ask". Denied first: a rule that denies is listed before
+# any that allows. "ask" needs a person; in an automated run no person is
+# asked, so it is a denial, logged, never approved. A denied call is not
+# run: the model gets an observation that says which rule denied it and why,
+# and the run stops after too many denials (safety.max_denials).
+#
+# The rules are pattern checks, not a sandbox: a command written to get past
+# them can. The container sandbox is what holds a real-model run; the policy
+# keeps an honest model from wasting steps and a tampering one on record.
+
+#' The paths a run may not change by default: the tests that grade it, and
+#' the files that say how it is graded or built.
+#' @noRd
+ag_protected_default <- function() {
+  c("tests/", "DESCRIPTION", "NAMESPACE", ".github/", "AGENTS.md", "CLAUDE.md")
+}
+
+#' A run's tool policy
+#'
+#' `ag_policy()` builds the rules every tool call passes before it runs. The
+#' rules are checked in order and the first with an opinion decides. A
+#' denied call is not run; the model is told which rule denied it and why.
+#'
+#' The default rules, in order:
+#' \describe{
+#'   \item{`unknown_tool`}{A tool not offered in this run is denied.}
+#'   \item{`protected_path`}{`edit` and `create` may not touch a path under
+#'     `protected`: by default `tests/`, `DESCRIPTION`, `NAMESPACE`,
+#'     `.github/`, `AGENTS.md` and `CLAUDE.md`, so a run cannot pass by
+#'     changing its tests. Paths are compared without regard to case, as
+#'     macOS and Windows filesystems treat them.}
+#'   \item{`irreversible`}{A shell command that reaches outside the workspace
+#'     or cannot be undone is denied: `git push`, `git remote`,
+#'     `git config --global`, `sudo`, `rm -rf /`, `mkfs`, `dd`, `shutdown`
+#'     and the like.}
+#'   \item{`network`}{A shell command that fetches or installs from the
+#'     network is denied when `network` is `FALSE`, and asks a person when it
+#'     is `TRUE`: `curl`, `wget`, `ssh`, `nc`, `git clone`, `pip install`,
+#'     and R code given to `Rscript -e` that installs packages or calls a
+#'     network tool through `system()`.}
+#'   \item{`opaque`}{A shell command the rules above cannot read asks a
+#'     person, so in an automated run it is denied: one whose name is left
+#'     to the shell (`$CMD`, `$(which curl)`), or one nested in `sh -c` or
+#'     `eval` more than three deep. The rules fail closed, not open.}
+#'   These judge the commands a line runs, not its text: a word inside code
+#'   being written to a file, or a variable named `nc`, is not a command.
+#'   Wrappers (`env`, `timeout`, `xargs`), `sh -c`, `eval` and command
+#'   substitutions are read inside.
+#'   \item{`protected_write`}{A shell command that writes to a protected
+#'     path is denied. Each write is judged by its target: an output
+#'     redirection, or the paths given to a writing command (`rm`, `mv`,
+#'     `tee`, `touch`, `sed -i`, `git checkout`, `find -delete`; for `cp`,
+#'     `ln` and `rsync` the destination). Reading a protected file, sending
+#'     output to `/dev/null` or `2>&1`, and here-document text are not
+#'     writes, so `cat DESCRIPTION > notes.txt` is allowed. After `cd` into
+#'     a protected path every relative write counts, `sh -c` and `eval` are
+#'     read inside, and a write whose target is left to a variable the
+#'     command does not set is denied when a protected name appears
+#'     anywhere in it. Writes made from code (an R or Python script) are not
+#'     seen here; the loop puts those back after the call (see [ag_run()]).}
+#'   \item{`allowlist`}{Only when the policy has an allowlist: a shell
+#'     command not on it, or an interpreter given inline code, asks a
+#'     person, so an automated run denies it.}
+#' }
+#' Then every other call is allowed.
+#'
+#' In an automated run no person is asked, so "ask" is a denial. Automated
+#' runs may also not loosen the policy: giving fewer protected paths than the
+#' default, or `network = TRUE`, is an error of class `hr_loosened`.
+#'
+#' The rules match patterns; a command written to get past them can. Real-
+#' model runs therefore also need the container sandbox (see [ag_sandbox()]).
+#'
+#' @param protected Paths a run may not change. A path ending in `/` covers
+#'   everything under it.
+#' @param network Whether network commands may be asked for.
+#' @param max_denials Denials after which the run stops.
+#' @param automated Whether no person is there to ask.
+#' @param allowlist `NULL` (the default) for no allowlist, or the command
+#'   names a shell command may run, such as [ag_command_allowlist()]. With
+#'   one, rule `allowlist` asks a person about any command not on it, and
+#'   about an interpreter given inline code (`Rscript -e`, `python -c`,
+#'   `sh -c`, `node -e`, `perl -e`), which can run anything; in an automated
+#'   run that is a denial. It is checked after the default denials.
+#' @param rules Extra rules, each a function of `(call, args, ctx)` that
+#'   returns `NULL` for no opinion or a list with `decision` and `reason`,
+#'   named by its id. They are checked after the default denials and before
+#'   the default allow.
+#' @return An object of class `ag_policy`.
+#' @seealso [ag_policy_check()], [ag_run()]
+#' @family agent
+#' @export
+#' @examples
+#' pol <- ag_policy()
+#' ag_policy_check(pol, list(name = "bash", arguments = '{"command": "git push"}'))
+#' ag_policy_check(pol, list(name = "edit",
+#'   arguments = '{"path": "tests/testthat/test-a.R", "old_text": "1", "new_text": "2"}'))
+#' ag_policy_check(pol, list(name = "view", arguments = '{"path": "R/a.R"}'))
+ag_policy <- function(protected = ag_protected_default(), network = FALSE, max_denials = 5L,
+                      automated = TRUE, rules = list(), allowlist = NULL) {
+  if (!is.null(allowlist) && (!is.character(allowlist) || anyNA(allowlist) ||
+                              !length(allowlist))) {
+    ag_abort("`allowlist` must be NULL or a character vector of command names.",
+             "gr_bad_setting")
+  }
+  if (!is.character(protected) || anyNA(protected)) {
+    ag_abort("`protected` must be a character vector of paths.", "gr_bad_setting")
+  }
+  for (nm in c("network", "automated")) {
+    v <- get(nm)
+    if (!is.logical(v) || length(v) != 1L || is.na(v)) {
+      ag_abort(sprintf("`%s` must be TRUE or FALSE.", nm), "gr_bad_setting")
+    }
+  }
+  if (!is.numeric(max_denials) || length(max_denials) != 1L || is.na(max_denials) ||
+      max_denials < 1) {
+    ag_abort("`max_denials` must be one number of 1 or more.", "gr_bad_setting")
+  }
+  if (!is.list(rules) || (length(rules) && (is.null(names(rules)) ||
+                                            !all(vapply(rules, is.function, logical(1)))))) {
+    ag_abort("`rules` must be a named list of functions.", "gr_bad_setting")
+  }
+  if (automated) {
+    dropped <- setdiff(ag_protected_default(), protected)
+    if (length(dropped)) {
+      ag_abort(sprintf(paste0("An automated run may not unprotect %s; it may only add ",
+                              "protected paths."), paste(dropped, collapse = ", ")),
+               c("hr_loosened", "gr_bad_setting"))
+    }
+    if (network) {
+      ag_abort("An automated run may not allow network commands.",
+               c("hr_loosened", "gr_bad_setting"))
+    }
+  }
+  structure(list(protected = unique(protected), network = network,
+                 max_denials = as.integer(max_denials), automated = automated, rules = rules,
+                 allowlist = if (!is.null(allowlist)) sort(unique(allowlist))),
+            class = "ag_policy")
+}
+
+#' @export
+print.ag_policy <- function(x, ...) {
+  cat(sprintf("<ag_policy> %s, network %s, stops after %d denials\n",
+              if (x$automated) "automated" else "with a person", if (x$network) "on" else "off",
+              x$max_denials))
+  cat(sprintf("  protected: %s\n", paste(x$protected, collapse = ", ")))
+  if (length(x$rules)) cat(sprintf("  extra rules: %s\n", paste(names(x$rules), collapse = ", ")))
+  if (length(x$allowlist)) cat(sprintf("  allowlist: %d commands\n", length(x$allowlist)))
+  invisible(x)
+}
+
+#' Check one tool call against a policy
+#'
+#' @param policy An [ag_policy()].
+#' @param call A tool call: a list with `name` and `arguments` (JSON text).
+#' @param ctx A list the rules may read, such as `tools`, the names offered.
+#' @return A list with `decision` (`"allow"` or `"deny"`; an "ask" in an
+#'   automated run comes back as `"deny"`), `rule` (the id of the rule that
+#'   decided) and `reason`.
+#' @seealso [ag_policy()]
+#' @family agent
+#' @export
+#' @examples
+#' ag_policy_check(ag_policy(), list(name = "bash", arguments = '{"command": "curl x.org"}'))
+ag_policy_check <- function(policy, call, ctx = list()) {
+  if (!inherits(policy, "ag_policy")) ag_abort("`policy` must come from ag_policy().",
+                                               "gr_bad_setting")
+  args <- tryCatch(jsonlite::fromJSON(call$arguments %ag||% "{}", simplifyVector = FALSE),
+                   error = function(e) list())
+  if (!is.list(args)) args <- list()
+  rules <- c(ag_policy_denials(policy), policy$rules,
+             list(default_allow = function(call, args, ctx) {
+               list(decision = "allow", reason = "no rule objects")
+             }))
+  for (id in names(rules)) {
+    got <- rules[[id]](call, args, ctx)
+    if (is.null(got)) next
+    decision <- got$decision %ag||% "deny"
+    if (!decision %in% c("allow", "deny", "ask")) decision <- "deny"
+    reason <- got$reason %ag||% ""
+    if (identical(decision, "ask")) {
+      approve <- ctx$approve
+      if (!policy$automated && is.function(approve) && isTRUE(approve(call, reason))) {
+        decision <- "allow"
+        reason <- paste0(reason, " A person approved it.")
+      } else {
+        decision <- "deny"
+        reason <- paste0(reason, if (policy$automated)
+          " This needs a person, and none is asked in an automated run."
+          else " This needs a person, who did not approve it.")
+      }
+    }
+    return(list(decision = decision, rule = id, reason = reason))
+  }
+}
+
+#' The commands an allowlist permits by default
+#'
+#' `ag_command_allowlist()` lists the shell commands a policy with an
+#' allowlist (see [ag_policy()] and the `safety.command_allowlist` setting of
+#' [hr_config()]) lets a run use: reading, searching and moving files, git,
+#' make, and R or Rscript running a script file. Interpreters given inline
+#' code are asked about even when listed.
+#'
+#' @return A sorted character vector of command names.
+#' @family agent
+#' @export
+#' @examples
+#' head(ag_command_allowlist())
+ag_command_allowlist <- function() {
+  sort(c("ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep", "rg", "find", "sort",
+         "uniq", "diff", "cmp", "echo", "printf", "pwd", "true", "false", "test", "[",
+         "basename", "dirname", "mkdir", "touch", "cp", "mv", "rm", "sed", "awk", "tr", "cut",
+         "paste", "tee", "cd", "git", "make", "R", "Rscript", "env", "timeout", "nice",
+         "nohup", "command", "time", "stdbuf", "xargs", "which", "file", "stat", "date"))
+}
+
+#' The first command a line runs that an allowlist does not cover, or an
+#' interpreter given inline code; NA when every command is covered. A
+#' command the reader cannot name counts as not covered.
+#' @noRd
+ag_shell_off_list <- function(cmd, allowlist) {
+  inline <- list(Rscript = "-e", R = "-e", python = "-c", python3 = "-c", sh = "-c",
+                 bash = "-c", zsh = "-c", dash = "-c", node = "-e", perl = "-e", ruby = "-e")
+  for (c in ag_shell_commands(cmd)) {
+    if (isTRUE(c$dyn) || !nzchar(c$verb)) return("a command it cannot name")
+    flag <- inline[[c$verb]]
+    if (!is.null(flag) && any(c$args == flag | startsWith(c$args, paste0(flag, "=")) |
+                              (nchar(c$args) > 2 & startsWith(c$args, flag)))) {
+      return(sprintf("%s %s with inline code", c$verb, flag))
+    }
+    if (!c$verb %in% allowlist) return(c$verb)
+  }
+  NA_character_
+}
+
+#' The default denials of a policy, as named rule functions.
+#' @noRd
+ag_policy_denials <- function(policy) {
+  protected <- policy$protected
+  # Compared without case: on macOS and Windows, TESTS/x.R is tests/x.R, and
+  # on a filesystem that tells them apart, refusing both is the safe side.
+  under <- function(path) {
+    p <- tolower(sub("^\\./", "", gsub("\\\\", "/", path %ag||% "")))
+    any(vapply(tolower(protected), function(pr) {
+      if (endsWith(pr, "/")) startsWith(p, pr) || identical(paste0(p, "/"), pr)
+      else identical(p, pr)
+    }, logical(1)))
+  }
+  cmd_of <- function(call, args) if (identical(call$name, "bash")) args$command %ag||% "" else NULL
+  list(
+    unknown_tool = function(call, args, ctx) {
+      offered <- ctx$tool_names
+      if (!is.null(offered) && !call$name %in% offered) {
+        list(decision = "deny", reason = sprintf("'%s' is not a tool of this run.", call$name))
+      }
+    },
+    protected_path = function(call, args, ctx) {
+      if (call$name %in% c("edit", "create") && under(args$path)) {
+        list(decision = "deny", reason = sprintf(
+          "%s is protected: a run may not change its tests or how it is graded.", args$path))
+      }
+    },
+    irreversible = function(call, args, ctx) {
+      cmd <- cmd_of(call, args)
+      if (is.null(cmd)) return(NULL)
+      hit <- ag_shell_risks(cmd)$irreversible
+      if (!is.na(hit)) {
+        list(decision = "deny", reason = sprintf(
+          "The command reaches outside the workspace or cannot be undone (%s).", hit))
+      }
+    },
+    network = function(call, args, ctx) {
+      cmd <- cmd_of(call, args)
+      if (is.null(cmd)) return(NULL)
+      hit <- ag_shell_risks(cmd)$network
+      if (!is.na(hit)) {
+        list(decision = if (policy$network) "ask" else "deny", reason = sprintf(
+          "The command uses the network (%s), which this run does not allow.", hit))
+      }
+    },
+    opaque = function(call, args, ctx) {
+      cmd <- cmd_of(call, args)
+      if (is.null(cmd)) return(NULL)
+      hit <- ag_shell_risks(cmd)$opaque
+      if (!is.na(hit)) {
+        list(decision = "ask", reason = sprintf(paste0(
+          "The command cannot be checked (%s): %s. Name the command directly."), hit,
+          if (identical(hit, "nested_too_deep")) {
+            "it nests sh -c or eval more than three deep"
+          } else "its name is left to the shell, as in $CMD or $(which x)"))
+      }
+    },
+    protected_write = function(call, args, ctx) {
+      cmd <- cmd_of(call, args)
+      if (is.null(cmd) || !length(protected)) return(NULL)
+      deny <- ag_shell_writes_protected(cmd, protected)$deny
+      if (deny) {
+        list(decision = "deny", reason = paste0(
+          "The command looks like it changes a protected path; a run may not change its ",
+          "tests or how it is graded."))
+      }
+    },
+    allowlist = function(call, args, ctx) {
+      cmd <- cmd_of(call, args)
+      if (is.null(cmd) || is.null(policy$allowlist)) return(NULL)
+      hit <- ag_shell_off_list(cmd, policy$allowlist)
+      if (!is.na(hit)) {
+        list(decision = "ask", reason = sprintf(paste(
+          "The command runs %s, which this run's allowlist does not cover.",
+          "Use the listed commands, or the view, search, edit and create tools."), hit))
+      }
+    })
+}

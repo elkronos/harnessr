@@ -17,10 +17,17 @@ documents count, `gr_extract()` fills a typed schema across all of them, and
 `gr_synthesise()` writes the result up, citing the rows each section rests on
 and flagging any sentence that cites none.
 
-![Two stacked layers. The core (hr_ functions for calls and clients, the trace, models and prices, context, effort, limits, cache and replay, composing, evaluating, and the registry and modules) sends every request to a model provider over HTTP or through ellmer, your own function, a mock or a recording. The document layer (gr_ functions for ingest, segment, read, screen, extract, claims, synthesis and review) sits above it and calls the core. Your code calls either layer, and the core never calls the document layer.](man/figures/layers.svg)
+The coding-agent layer sits on the core too. `ag_run()` gives a model a task
+in a copy of a repository, with tools, a policy, a sandbox and hard limits,
+and checks the change with the repository's tests. `ag_calibrate()` and the
+task-set functions measure which settings help. See `vignette("agent")`.
 
-The document functions (`gr_`) build on the core functions (`hr_`), and the
-core never calls the document layer.
+![Three layers. Your R code calls the document layer (gr_ functions, which read, screen and extract from documents), the coding-agent layer (ag_ functions, which run a model on a coding task in a sandbox) or the core (hr_ functions). Both layers call the core, which sends every model request to a provider over HTTP or through ellmer, your own function, a mock or a recording. The core never calls the layers above it, and the two layers meet only through the core's registry, where tools pass between them.](man/figures/layers.svg)
+
+The document functions (`gr_`) and the agent functions (`ag_`) build on the
+core functions (`hr_`). The core never calls either, and the two meet only
+through the core's registry: a tool one layer registers, a run of the other
+may offer.
 
 harnessr was called readgpt up to version 0.6.0. If you have code written for
 readgpt, `vignette("migrate")` lists the old names and what replaced them.
@@ -158,6 +165,10 @@ build on them.
 - [Choosing how the model reads](https://elkronos.github.io/harnessr/articles/readers.html) (`readers`): the reading strategies, recipes, what each costs, and how to choose.
 - [Many documents and literature reviews](https://elkronos.github.io/harnessr/articles/review.html) (`review`): search, screening, calibration and recall, several reviewers, extraction, claims, synthesis, the audit report.
 - [Extending harnessr](https://elkronos.github.io/harnessr/articles/extending.html) (`extending`): registering your own extractors, cleaners, segmenters, readers and embedders, declaring their calls and cost, and checking them against the contract.
+
+### Coding agent
+
+- [Coding agent: runs from task to patch](https://elkronos.github.io/harnessr/articles/agent.html) (`agent`): a task, the sandbox, the tools and the policy, the test gate and repair rounds, caps, stopping, resuming and replaying a run, the report, and what a real-model run needs.
 
 ### Upgrade
 

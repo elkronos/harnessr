@@ -17,7 +17,7 @@ gr_defaults <- list(
   # `api-key`, API Management wants a subscription key, and most want a
   # correlation or cost-centre id. Set once here and every client inherits it.
   api_headers         = character(0),
-  api                 = "responses",   # "responses" | "chat"
+  api                 = "responses",   # "responses" | "chat" | "messages"
   temperature         = NULL,          # NULL = let the model decide / omit
   max_retries         = 4L,
   retry_pause_base    = 2,
@@ -73,6 +73,13 @@ gr_defaults <- list(
   command_temp_home   = FALSE,
   command_hide_url_credentials = FALSE,
   mask_secrets        = FALSE,
+  # Whether a request carrying the value of a credential variable is refused
+  # before it is sent.
+  secret_guard        = FALSE,
+  # Whether a request that would reach a model (over HTTP, through ellmer or
+  # a backend function) is refused: set by a run that says it is offline, so
+  # a mock that calls a real client inside it is stopped.
+  offline_only        = FALSE,
   # Prices older than this many days, counted from the first day of their
   # as_of month, warn once per model when a cost is computed from them. NULL =
   # never.
@@ -85,6 +92,7 @@ gr_defaults <- list(
   # keeps the constant's value; see .gr_late_options.
   auto_max_tokens     = 50000L,
   auto_room_share     = 0.5,
+  auto_threshold      = "fixed",       # "fixed" | "effective_window"
   reasoning_floor     = 2048L,
   output_reserve_share = 0.25,
   near_verbatim_sim   = 0.90,
@@ -99,11 +107,12 @@ gr_defaults <- list(
 #' reply or an answer join the cache and store keys only then
 #' (nondefault_options()).
 #' @noRd
-.gr_late_options <- c("auto_max_tokens", "auto_room_share", "reasoning_floor",
+.gr_late_options <- c("auto_max_tokens", "auto_room_share", "auto_threshold", "reasoning_floor",
                       "output_reserve_share", "near_verbatim_sim", "near_verbatim_sim_short",
                       "near_verbatim_short_chars", "price_max_age_days", "reserve_calls",
                       "reserve_usd", "on_overflow", "command_hide_env", "command_env_keep",
-                      "command_temp_home", "command_hide_url_credentials", "mask_secrets")
+                      "command_temp_home", "command_hide_url_credentials", "mask_secrets",
+                      "secret_guard", "offline_only")
 
 #' The options among `names` that are not their default, as a named list.
 #' Empty at the defaults, so a key built with it is the key built without it.
@@ -242,7 +251,20 @@ nondefault_options <- function(names = .gr_late_options) {
                            evidence = list(status = "untested", source = paste0(
                              "Off, so traces and output are written as they were; a choice, ",
                              "not a tuned value."))),
+  secret_guard      = list(kind = "switch",
+                           evidence = list(status = "untested", source = paste0(
+                             "Off, so every request is sent as it was; on in the automated ",
+                             "run profiles. A choice, not a tuned value."))),
+  offline_only      = list(kind = "switch",
+                           evidence = list(status = "untested", source = paste0(
+                             "Off, so every client sends as it did; on while an agent run ",
+                             "with a mock or replay client runs. A safety check, not a tuned ",
+                             "value."))),
   # A choice, checked by check_option() itself; listed for its evidence.
+  auto_threshold    = list(kind = "switch",
+                           evidence = list(status = "untested", source = paste0(
+                             "\"fixed\", the rule auto routing had. The cut-off is measured per ",
+                             "model (gr_route_calibrate()) before it changes. Not measured."))),
   on_overflow       = list(kind = "switch",
                            evidence = list(status = "untested", source = paste0(
                              "\"error\" sends nothing more, so a run costs what it did; a ",
@@ -296,11 +318,19 @@ check_option <- function(name, value) {
     }
     return(unname(value))
   }
-  if (name %in% c("command_temp_home", "command_hide_url_credentials", "mask_secrets")) {
+  if (name %in% c("command_temp_home", "command_hide_url_credentials", "mask_secrets",
+                  "secret_guard", "offline_only")) {
     if (!is.logical(value) || length(value) != 1L || is.na(value)) {
       gr_abort(sprintf("hr_options(%s = ) must be TRUE or FALSE.", name), class = "gr_bad_option")
     }
     return(value)
+  }
+  if (identical(name, "auto_threshold")) {
+    if (is.character(value) && length(value) == 1L && value %in% c("fixed", "effective_window")) {
+      return(value)
+    }
+    gr_abort("hr_options(auto_threshold = ) must be \"fixed\" or \"effective_window\".",
+             class = "gr_bad_option")
   }
   if (identical(name, "on_overflow")) {
     if (is.function(value) || identical(value, "error")) return(value)
@@ -407,7 +437,8 @@ check_option <- function(name, value) {
 #'   \item{`tokenizer` ("heuristic")}{Token counter: `"heuristic"` (conservative,
 #'     no dependencies), `"words"`, `"chars"`, `"tiktoken"` (needs reticulate),
 #'     or a name registered via [hr_set_tokenizer()].}
-#'   \item{`api` ("responses")}{`"responses"` or `"chat"` request shape.}
+#'   \item{`api` ("responses")}{`"responses"` or `"chat"` request shape, or
+#'     `"messages"` for Anthropic's Messages API (see [hr_client()]).}
 #'   \item{`api_base` ("https://api.openai.com/v1")}{API root; point this at a
 #'     proxy or a compatible endpoint.}
 #'   \item{`api_headers` (none)}{Named character vector of extra HTTP headers
@@ -422,8 +453,12 @@ check_option <- function(name, value) {
 #'     retries were written, with no measurement behind the number.}
 #'   \item{`retry_pause_base` (2)}{Seconds; exponential backoff base.
 #'     Untested: set when retries were written.}
-#'   \item{`request_timeout` (120)}{Per-request timeout, seconds. Untested:
-#'     set when the HTTP client was written.}
+#'   \item{`request_timeout` (120)}{Per-request timeout, seconds. A request
+#'     that asks for many output tokens waits longer: at least 60 seconds
+#'     plus one per 30 tokens asked for, up to an hour, since a reply that is
+#'     not streamed sends nothing until it is done. Untested: set when the
+#'     HTTP client was written; the longer wait was added after replies of
+#'     32,768 tokens timed out.}
 #'   \item{`safety_margin` (0.10)}{Fraction of the context window left unused to
 #'     absorb tokenizer error. Not a spending cap (see `max_cost_usd`).
 #'     Untested: set to absorb the error of counting tokens locally, and not
@@ -589,6 +624,21 @@ check_option <- function(name, value) {
 #'     so a key printed changed, such as base64 encoded, URL encoded or split
 #'     across lines, is not masked; it is not a security boundary. Untested:
 #'     a choice.}
+#'   \item{`secret_guard` (FALSE)}{Whether [hr_call()] refuses, with an
+#'     error of class `hr_secret_outbound`, a request whose messages or tools
+#'     carry the value of a credential variable: a variable
+#'     [hr_step_command()] hides as a credential, such as `OPENAI_API_KEY`,
+#'     with a value of 8 characters or more. The error names the variable,
+#'     never the value. Nothing is sent and nothing is spent. The automated
+#'     run profiles turn it on (see [hr_config_options()]). Like masking, it
+#'     matches exact text and is not a security boundary. Untested: a
+#'     choice.}
+#'   \item{`offline_only` (FALSE)}{Whether a request that would reach a
+#'     model is refused, with an error of class `hr_offline_only`: one sent
+#'     over HTTP, through an ellmer chat, or to a backend function. Mock,
+#'     script and replay clients still answer. A coding-agent run with an
+#'     offline client turns it on, so a mock whose handler calls a real
+#'     client cannot spend money in a run that has no dollar cap.}
 #'   \item{`price_max_age_days` (120)}{How old a price may be, in days, before
 #'     a cost computed from it warns with class `hr_stale_price`. A price's age
 #'     is counted from the first day of its `as_of` month (see [hr_models()]),
@@ -614,6 +664,15 @@ check_option <- function(name, value) {
 #'     document must fill at most this share of the input room [hr_budget()]
 #'     leaves on every model of the run. Untested: the other half was left
 #'     for the error of counting tokens locally.}
+#'   \item{`auto_threshold` ("fixed")}{How that choice sets its cut-off.
+#'     `"fixed"` uses `auto_max_tokens`. `"effective_window"` uses, in its
+#'     place, the smallest effective window of the run's models, the length
+#'     at which [hr_probe_window()] found the model still reads reliably and
+#'     which [hr_register_model()] records; the `auto_room_share` condition
+#'     still applies. When a model of the run has no effective window
+#'     recorded, the choice falls back to `auto_max_tokens` and its trace note
+#'     says so. [gr_route_calibrate()] measures where the recipes' answers
+#'     diverge on a reading set and proposes a cut-off. Untested.}
 #'   \item{`reasoning_floor` (2048)}{The smallest output cap a request to a
 #'     reasoning model is sent with. A smaller cap is raised to it, within the
 #'     model's limit and the room the context window leaves, so a short
@@ -646,7 +705,7 @@ check_option <- function(name, value) {
 #' options; each keeps the constant's value. A trace records them, and
 #' `price_max_age_days`, `reserve_calls`, `reserve_usd`, `on_overflow`,
 #' `command_hide_env`, `command_env_keep`, `command_temp_home`,
-#' `command_hide_url_credentials` and `mask_secrets` (in its
+#' `command_hide_url_credentials`, `mask_secrets` and `secret_guard` (in its
 #' options snapshot) only when one is not its default, so a trace
 #' made at the defaults holds none of them. A function given
 #' as `on_overflow` is recorded as `"<function>"`. Each tuning setting's entry
@@ -654,7 +713,7 @@ check_option <- function(name, value) {
 #' `request_timeout`, `safety_margin`, `min_output_tokens`, `workers`,
 #' `price_max_age_days` and the settings listed last) says where its default
 #' came from, as do those of `allow_unpriced`, the reserves, `on_overflow`
-#' and the five credential settings;
+#' and the six credential settings;
 #' "untested" means no measurement backs the value. The other entries are
 #' switches, limits and names, which are choices rather than tuned values.
 #'

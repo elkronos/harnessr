@@ -69,6 +69,7 @@ hr_trace_cost <- function(trace) {
   # move part of a known count to another rate.
   treas <- vapply(steps, function(s) as_int1(s$tokens$reasoning, 0L), integer(1))
   tcach <- vapply(steps, function(s) as_int1(s$tokens$cached_input, 0L), integer(1))
+  twrite <- vapply(steps, function(s) as_int1(s$tokens$cache_write, 0L), integer(1))
   # A request that failed and sent no tokens cost nothing whatever its model, as
   # as.data.frame.gr_trace() prices it. An embeddings request to a gateway
   # without embeddings fails like that, usually for an embedding model with no
@@ -91,7 +92,8 @@ hr_trace_cost <- function(trace) {
       # a model with no price is still NA. Nothing left, nothing to price.
       usd = if (!any(i & !free)) 0
             else tryCatch(as.numeric(hr_estimate_cost(m, pin, pout,
-                                                      cached_input_tokens = pcach)),
+                                                      cached_input_tokens = pcach,
+                                                      cache_write_tokens = sum(twrite[i & paid]))),
                           error = function(e) NA_real_,
                           # An unknown model is unpriced. A stale price still
                           # prices the calls, and warns.

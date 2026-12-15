@@ -503,7 +503,8 @@ conversation_drop <- function(conv, id) {
 #' `"mask"`, mask_pack() first masks old turns when the history passes the
 #' trigger, and a masked turn is sent as its stub. With `"summary"` and
 #' `"mask_then_summary"`, summary_pack() also folds runs of old turns into
-#' one summary message each. `max_output` is the
+#' one summary message each. Each packer is reached through the context
+#' strategy kind. `max_output` is the
 #' request's output cap, which the budget reserves. After a restart
 #' (core-conversation-restart.R), the turns it covers are left out and its
 #' message follows the system prompt; `restart` is the current restart, or
@@ -520,22 +521,34 @@ conversation_pack <- function(conv, max_output = NULL, restart = conv$restart) {
     turns <- Filter(function(t) !t$id %in% restart$covered, turns)
     head <- restart$text
   }
+  # Each condense mode runs through the context strategy kind: its packer is
+  # the `conversation` method of the strategy .hr_condense_strategy names
+  # (core-context-strategy.R).
+  packer <- registry_get("context_strategy",
+                         .hr_condense_strategy[[conv$condense]])$conversation
+  extra <- 0L
   if (!identical(conv$condense, "none")) {
     beside <- c(block, head)
     extra <- if (is.null(beside)) 0L else
       as.integer(sum(hr_count_tokens(beside, model = conversation_model(conv))))
-    packer <- if (identical(conv$condense, "mask")) mask_pack else summary_pack
-    packed <- packer(conv, max_output, extra, turns = turns,
-                     epoch = max(conv$epoch, restart$epoch))
-  } else {
-    packed <- list(messages = lapply(turns, function(t) list(role = t$role, content = t$text)),
-                   ids = vapply(turns, function(t) t$id, integer(1)), tokens = NA_integer_,
-                   budget = NA_integer_)
   }
+  packed <- packer(conv, max_output, extra, turns = turns,
+                   epoch = max(conv$epoch, restart$epoch))
   packed$messages <- restart_insert(packed$messages, head)
   if (!is.null(restart)) packed$ids <- sort(c(packed$ids, restart$carried))
   packed$messages <- conv_ledger_insert(packed$messages, block)
   packed
+}
+
+#' The packed view under condense = "none": the whole history in order, one
+#' message per turn, the text as stored. The `conversation` method of the
+#' "none" context strategy.
+#' @noRd
+conversation_pack_none <- function(conv, max_output = NULL, extra = 0L, turns = conv$turns,
+                                   epoch = conv$epoch) {
+  list(messages = lapply(turns, function(t) list(role = t$role, content = t$text)),
+       ids = vapply(turns, function(t) t$id, integer(1)), tokens = NA_integer_,
+       budget = NA_integer_)
 }
 
 #' Send the next user turn of a conversation

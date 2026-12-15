@@ -28,6 +28,7 @@ Other cost and token functions:
 \code{\link{hr_model_info}()},
 \code{\link{hr_model_limits}()},
 \code{\link{hr_models}()},
+\code{\link{hr_probe_window}()},
 \code{\link{hr_register_model}()},
 \code{\link{hr_set_tokenizer}()},
 \code{\link{hr_truncate}()},

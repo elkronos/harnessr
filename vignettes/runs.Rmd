@@ -325,7 +325,14 @@ embeddings, and any request a custom reader or a script makes with `hr_call()`.
 | `allowed_models` | the model ids the run may call, text and embedding models alike | any |
 | `allow_unpriced` | whether a model with no registered price may be called under a spending limit | `TRUE` |
 
-Each limit is also an option of the same name:
+Two more limits are for agent loops, and are not options: `max_steps`, the
+loop steps a run may take, which `hr_governor_tick()` counts before each
+step, and `max_wall_clock_s`, the seconds a run may last from the start of
+its trace. Past the time limit no request is sent and no step starts. Both
+are off unless set, and `hr_config_governor()` sets them from a run
+configuration's caps.
+
+Each of the six in the table is also an option of the same name:
 `hr_options(max_tokens_total = 50000)` sets it for every run, and each trace's
 config snapshot lists all six. `NULL` or `Inf` removes a limit. A limit that
 cannot be compared is refused as soon as you set it:

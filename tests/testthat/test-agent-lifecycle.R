@@ -1,0 +1,340 @@
+# test-agent-lifecycle.R: a run from task to terminal state. The preflight
+# refuses an unsafe run before anything starts; every failure path ends in a
+# terminal state with its folder written, never a throw; the checkpoint is
+# one file, replaced each step.
+
+fake_real_client <- function() structure(list(model = "real-model"), class = "gr_client")
+
+test_that("a task checks what it is given", {
+  repo <- tempdir()
+  expect_s3_class(ag_task(repo, "Do it."), "ag_task")
+  expect_error(ag_task(file.path(repo, "none"), "Do it."), class = "gr_bad_setting")
+  expect_error(ag_task(repo, ""), class = "gr_bad_setting")
+  expect_error(ag_task(repo, "Do it.", test = 1), class = "gr_bad_setting")
+  expect_error(ag_task(repo, "Do it.", id = "a b"), class = "gr_bad_setting")
+  expect_output(print(ag_task(repo, "Do it.", test = "testthat")), "test: testthat")
+})
+
+test_that("the preflight refuses a real model without an isolating sandbox or a dollar cap", {
+  cfg <- hr_config("automated")
+  expect_error(harnessr:::ag_preflight(fake_real_client(), cfg, "copy"), class = "ag_unsafe")
+  expect_identical(harnessr:::ag_preflight(fake_real_client(), cfg)$sandbox, "container")
+  expect_identical(harnessr:::ag_preflight(hr_mock_client(), cfg)$sandbox, "copy")
+  expect_identical(harnessr:::ag_preflight(hr_script_client(list("a")), cfg)$sandbox, "copy")
+  nocap <- hr_config("automated", budget.max_usd = Inf)
+  expect_error(harnessr:::ag_preflight(fake_real_client(), nocap, "container"),
+               "needs a dollar cap", class = "ag_unsafe")
+  # An offline client needs no dollar cap.
+  expect_identical(harnessr:::ag_preflight(hr_mock_client(), nocap)$sandbox, "copy")
+})
+
+test_that("an unsafe run is refused before its folder or sandbox is made", {
+  skip_if_no_agent()
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.")
+  rd <- tempfile("ag-run-")
+  expect_error(ag_run(task, fake_real_client(), hr_config("automated"), run_dir = rd,
+                      sandbox = "copy"), class = "ag_unsafe")
+  expect_false(dir.exists(rd))
+  d <- tempfile("ag-full-")
+  dir.create(d)
+  writeLines("x", file.path(d, "f"))
+  expect_error(ag_run(task, hr_script_client(list("a")), run_dir = d), class = "gr_bad_setting")
+})
+
+test_that("a passing run writes its folder, and its repository is untouched", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo()
+  before <- tools::md5sum(file.path(repo, "R/a.R"))
+  res <- ag_toy_run(ag_fix_script(), repo = repo)
+  expect_s3_class(res, "ag_result")
+  expect_identical(res$status, "passed")
+  expect_identical(res$stop_reason, "tests_pass")
+  expect_identical(res$calls, 3L)
+  expect_false(res$applied)
+  expect_true(all(file.exists(file.path(res$run_dir, c(
+    "run.json", "config.rds", "checkpoint.rds", "trace.json", "patch.diff", "result.json",
+    "report.html")))))
+  expect_match(res$patch, "+f <- function(x) x + 1", fixed = TRUE)
+  expect_identical(unname(tools::md5sum(file.path(repo, "R/a.R"))), unname(before))
+  run <- jsonlite::fromJSON(file.path(res$run_dir, "run.json"))
+  expect_identical(run$sandbox, "copy")
+  expect_identical(run$config_hash, hr_config_hash(hr_config("automated")))
+  again <- ag_result(res$run_dir)
+  expect_identical(again$status, "passed")
+  expect_identical(again$patch, res$patch)
+  expect_output(print(again), "<ag_result> passed: The tests pass.")
+})
+
+test_that("with apply_patch on, a passing patch is applied to the repository", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo()
+  res <- ag_toy_run(ag_fix_script(), repo = repo,
+                    config = hr_config("laptop", safety.apply_patch = TRUE))
+  expect_identical(res$status, "passed")
+  expect_true(res$applied)
+  expect_identical(readLines(file.path(repo, "R/a.R")), "f <- function(x) x + 1")
+})
+
+test_that("a model that fails ends the run as an error, with its folder written", {
+  skip_if_no_agent()
+  cl <- hr_mock_client(function(messages, params) gr_result(FALSE, "", error = "server down",
+                                                             status = 400L))
+  res <- ag_toy_run(NULL, client = cl)
+  expect_identical(res$status, "error")
+  expect_match(res$stop_reason, "server down")
+  expect_true(file.exists(file.path(res$run_dir, "result.json")))
+  expect_identical(jsonlite::fromJSON(file.path(res$run_dir, "result.json"))$status, "error")
+  expect_identical(res$error_kind, "api")
+})
+
+test_that("a harness error inside the loop is a terminal state, not a throw", {
+  skip_if_no_agent()
+  cl <- hr_mock_client(function(messages, params) stop("the client broke"))
+  res <- ag_toy_run(NULL, client = cl)
+  expect_identical(res$status, "error")
+  # The client failed, not the harness: hr_call() turns its error into a failed request.
+  expect_identical(res$error_kind, "api")
+})
+
+test_that("a failure before the loop starts ends the run with a result, not a throw", {
+  skip_if_no_agent()
+  repo <- harnessr:::ag_toy_repo(list("R/a.R" = "f <- function(x) x\n",
+                                      "AGENTS.md" = strrep("Always do this. ", 2000)))
+  task <- ag_task(repo, "Make f add one.", id = "big-instructions")
+  cl <- hr_script_client(list("Done."))
+  rd <- tempfile("ag-run-")
+  res <- ag_run(task, cl, hr_config("automated", instructions.max_tokens = 50L),
+                model = "mock-model", run_dir = rd)
+  expect_identical(res$status, "error")
+  expect_identical(res$error_kind, "instructions")
+  expect_match(res$stop_reason, "^instructions failed: ")
+  on_disk <- jsonlite::fromJSON(file.path(rd, "result.json"))
+  expect_identical(on_disk$error_kind, "instructions")
+  expect_identical(on_disk$calls, 0L)
+})
+
+test_that("a resumed run gets only the caps left, wall clock included", {
+  cfg <- hr_config("automated", budget.max_wall_clock_s = 100, budget.max_steps = 10)
+  g <- harnessr:::ag_governor_left(cfg, list(step = 4, calls = 2, spent_usd = 0.5,
+                                            elapsed_s = 60))
+  expect_identical(attr(g, "exhausted"), character(0))
+  expect_equal(g$max_wall_clock_s, 40)
+  expect_equal(g$max_steps, 6)
+  g2 <- harnessr:::ag_governor_left(cfg, list(step = 4, elapsed_s = 120))
+  expect_identical(attr(g2, "exhausted"), "budget.max_wall_clock_s")
+})
+
+test_that("a STOP file in the run folder stops the run before its next step", {
+  skip_if_no_agent()
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  rd <- tempfile("ag-run-")
+  forever <- lapply(1:20, function(i) ag_turn(ag_tc(paste0("s", i), "search",
+                                                     pattern = paste0("x", i))))
+  cl <- ag_hook_client(forever, function(n) if (n == 3L) writeLines("stop", file.path(rd, "STOP")))
+  res <- ag_run(task, cl, hr_config("automated"), model = "mock-model", run_dir = rd)
+  expect_identical(res$status, "stopped")
+  expect_identical(res$stop_reason, "stop_file")
+  expect_identical(res$steps, 3L)
+})
+
+test_that("caps stop the run cleanly, as the configuration sets them", {
+  skip_if_no_agent()
+  forever <- lapply(1:20, function(i) ag_turn(ag_tc(paste0("s", i), "search",
+                                                     pattern = paste0("x", i))))
+  res <- ag_toy_run(forever, config = hr_config("automated", budget.max_steps = 4))
+  expect_identical(res$status, "budget")
+  expect_identical(res$stop_reason, "steps")
+  expect_identical(res$steps, 4L)
+  res <- ag_toy_run(forever, config = hr_config("automated", budget.max_calls = 2))
+  expect_identical(res$status, "budget")
+})
+
+test_that("the checkpoint is one file, replaced each step, its size the state's", {
+  skip_if_no_agent()
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  rd <- tempfile("ag-run-")
+  sizes <- numeric(0)
+  forever <- lapply(1:12, function(i) ag_turn(ag_tc(paste0("s", i), "search",
+                                                     pattern = paste0("x", i))))
+  cl <- ag_hook_client(forever, function(n) {
+    f <- file.path(rd, "checkpoint.rds")
+    if (file.exists(f)) sizes <<- c(sizes, file.size(f))
+  })
+  res <- ag_run(task, cl, hr_config("automated", budget.max_steps = 12), model = "mock-model",
+                run_dir = rd)
+  expect_identical(res$status, "budget")
+  expect_length(list.files(rd, pattern = "checkpoint"), 1L)
+  # Each step adds one call and one observation: a few hundred bytes, never
+  # a copy of the history.
+  growth <- diff(sizes)
+  expect_true(all(growth > 0))
+  expect_lt(max(growth), 2000)
+  expect_lt(max(sizes), 20000)
+})
+
+test_that("a run records its environment and hashes it with the served model", {
+  skip_if_no_agent()
+  res <- ag_toy_run(ag_fix_script())
+  meta <- jsonlite::fromJSON(file.path(res$run_dir, "run.json"), simplifyVector = FALSE)
+  env <- meta$environment
+  expect_match(env$tools_hash, "^[0-9a-f]+$")
+  expect_true(all(c("image_id", "prices", "harnessr", "r") %in% names(env)))
+  out <- jsonlite::fromJSON(file.path(res$run_dir, "result.json"), simplifyVector = FALSE)
+  expect_match(out$environment_hash, "^[0-9a-f]+$")
+  # Another tool catalogue is another environment.
+  res2 <- ag_toy_run(ag_fix_script(), config = hr_config("automated", tools.catalog = "bash_only"))
+  env2 <- jsonlite::fromJSON(file.path(res2$run_dir, "run.json"), simplifyVector = FALSE)$environment
+  expect_false(identical(env$tools_hash, env2$tools_hash))
+})
+
+test_that("caps switched off are in run.json, the decision log and the report", {
+  skip_if_no_agent()
+  res <- ag_toy_run(ag_fix_script(), config = hr_config("automated", caps = list(steps = "off")))
+  meta <- jsonlite::fromJSON(file.path(res$run_dir, "run.json"))
+  expect_identical(meta$caps_off, "budget.max_steps")
+  expect_identical(res$caps_off, "budget.max_steps")
+  d <- hr_decisions(res$trace)
+  row <- d[d$point == "cap off", ]
+  expect_identical(row$config_key, "budget.max_steps")
+  expect_identical(row$actor, "user")
+  html <- paste(readLines(file.path(res$run_dir, "report.html")), collapse = "\n")
+  expect_match(html, "Caps switched off:</strong> budget.max_steps", fixed = TRUE)
+})
+
+test_that("the near-budget valve watches tokens and wall-clock time too", {
+  tr <- hr_trace(governor = hr_governor(max_tokens_total = 1000, max_wall_clock_s = 100))
+  expect_false(harnessr:::ag_loop_near_budget(tr, 0.9))
+  tr$tokens_in <- 950
+  expect_true(harnessr:::ag_loop_near_budget(tr, 0.9))
+  tr2 <- hr_trace(governor = hr_governor(max_wall_clock_s = 100))
+  tr2$started <- Sys.time() - 95
+  expect_true(harnessr:::ag_loop_near_budget(tr2, 0.9))
+})
+
+test_that("only allow_uncapped = TRUE lets a real model run with no dollar cap", {
+  nocap <- hr_config("automated", caps = "off")
+  expect_error(harnessr:::ag_preflight(fake_real_client(), nocap, "container"),
+               "allow_uncapped", class = "ag_unsafe")
+  ok <- harnessr:::ag_preflight(fake_real_client(), nocap, "container", allow_uncapped = TRUE)
+  expect_identical(ok$sandbox, "container")
+  # The sandbox rule still holds: no isolation, no real model.
+  expect_error(harnessr:::ag_preflight(fake_real_client(), nocap, "copy", allow_uncapped = TRUE),
+               class = "ag_unsafe")
+  # It is an argument, not a setting: no configuration carries it.
+  expect_false("allow_uncapped" %in% names(hr_config()$values))
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.")
+  expect_error(ag_run(task, hr_mock_client(), allow_uncapped = "yes"), class = "gr_bad_setting")
+  rd <- tempfile("ag-run-")
+  expect_error(ag_run(task, fake_real_client(), nocap, run_dir = rd, sandbox = "container"),
+               class = "ag_unsafe")
+  expect_false(dir.exists(rd))
+})
+
+test_that("assumptions and questions reach the result and the report", {
+  skip_if_no_agent()
+  sys <- NULL
+  cl <- function(final) {
+    n <- 0L
+    hr_mock_client(function(messages, params) {
+      n <<- n + 1L
+      sys <<- messages[[1]]$content
+      final
+    })
+  }
+  # At the default nothing is added to the request.
+  ag_toy_run(NULL, client = cl("Done."))
+  expect_false(grepl("Assumptions:", sys, fixed = TRUE))
+  res <- ag_toy_run(NULL, client = cl("Done.\n\nAssumptions:\n- f takes numbers\n- no NA"),
+                    config = hr_config("automated",
+                                       oversight.on_underspecified = "proceed_with_assumptions"))
+  expect_match(sys, "Assumptions:", fixed = TRUE)
+  expect_identical(res$assumptions, c("f takes numbers", "no NA"))
+  html <- paste(readLines(file.path(res$run_dir, "report.html")), collapse = "\n")
+  expect_match(html, "Assumptions the model made", fixed = TRUE)
+  expect_match(html, "<li>f takes numbers</li>", fixed = TRUE)
+  q <- ag_toy_run(NULL, client = cl("I need to know:\n\nQuestions:\n- add one or two?"),
+                  config = hr_config("automated",
+                                     oversight.on_underspecified = "stop_with_questions"))
+  expect_identical(q$status, "submitted")
+  expect_identical(q$stop_reason, "questions")
+  expect_identical(q$questions, "add one or two?")
+  expect_true("guard: questions" %in% hr_decisions(q$trace)$point)
+})
+
+test_that("the run records each instruction file read, and states precedence only when asked", {
+  skip_if_no_agent()
+  sys <- NULL
+  cl <- hr_mock_client(function(messages, params) {
+    sys <<- messages[[1]]$content
+    "Done."
+  })
+  repo <- ag_toy_fix_repo(list("AGENTS.md" = "# Notes\n\nKeep f small.\n"))
+  task <- ag_task(repo, "Make f add one.", test = "testthat", id = "toy")
+  res <- ag_run(task, cl, hr_config("automated"), model = "mock-model",
+                run_dir = tempfile("ag-run-"))
+  meta <- jsonlite::fromJSON(file.path(res$run_dir, "run.json"))
+  expect_identical(meta$instructions$file, "AGENTS.md")
+  expect_true(meta$instructions$tokens > 0)
+  expect_false(grepl("disagree", sys, fixed = TRUE))
+  ag_run(task, cl, hr_config("automated", instructions.precedence = "task_first"),
+         model = "mock-model", run_dir = tempfile("ag-run-"))
+  expect_match(sys, "follow the task, then the instruction files", fixed = TRUE)
+})
+
+test_that("every context segment carries its source, through compaction", {
+  skip_if_no_agent()
+  msgs <- list(list(role = "system", content = "s", source = "harness"),
+               list(role = "user", content = "do it", source = "task"),
+               list(role = "assistant", content = "",
+                    tool_calls = list(list(id = "c1", name = "bash", arguments = "{}"))),
+               list(role = "tool", tool_call_id = "c1", content = strrep("x <- 1\n", 400)),
+               list(role = "user", content = "again"))
+  tagged <- harnessr:::ag_tag_sources(msgs)
+  expect_identical(vapply(tagged, function(m) m$source, ""),
+                   c("harness", "task", "model", "tool:bash", "harness"))
+  tr <- hr_trace()
+  out <- hr_context_apply("clear_tool_outputs", c(tagged, tagged[3:4]), budget = 2000,
+                          recent = 1L, constraints = hr_constraints("Never edit tests."),
+                          trace = tr)
+  expect_true(out$changed)
+  src <- vapply(out$messages, function(m) m$source %||% NA_character_, "")
+  expect_false(anyNA(src))
+  expect_identical(src[length(src)], "constraints")
+  ev <- hr_trace_events(tr)
+  expect_match(ev$detail[ev$label == "event.compaction"], "tool:bash 2", fixed = TRUE)
+  # A source tag is never sent.
+  sent <- NULL
+  cl <- hr_mock_client(function(messages, params) { sent <<- messages; "ok" })
+  hr_call(cl, out$messages[1:2])
+  expect_false(any(vapply(sent, function(m) "source" %in% names(m), logical(1))))
+})
+
+test_that("a scratch file stays out of the patch and is kept with the run", {
+  skip_if_no_agent()
+  script <- list(list(tool_calls = list(ag_tc("n1", "create", path = ".harnessr/notes.md",
+                                              content = "Tried the obvious fix.\n"))),
+                 "Done.")
+  cfg <- hr_config("automated", scratch.file = "notes.md")
+  res <- ag_toy_run(script, config = cfg)
+  sys <- harnessr:::ag_run_messages(res$task_obj %||% ag_task(ag_toy_fix_repo(), "x"),
+                                    list(root = ag_toy_fix_repo()), cfg$values, NULL)[[1]]$content
+  expect_match(sys, ".harnessr/notes.md", fixed = TRUE)
+  expect_false(grepl("notes.md", res$patch, fixed = TRUE))
+  expect_identical(readLines(file.path(res$run_dir, "scratch.md")), "Tried the obvious fix.")
+  expect_error(ag_toy_run(list(), config = hr_config("automated", scratch.file = "../x.md")),
+               class = "gr_bad_setting")
+})
+
+test_that("the report shows segments, changed settings, decisions, tokens and hashes", {
+  skip_if_no_agent()
+  res <- ag_toy_run(list(), config = hr_config("automated", repair.rounds = 1L,
+                                             caps = list(usd = 0.5)))
+  expect_true("repair.rounds" %in% res$settings_changed$setting)
+  expect_true(all(c("index", "role", "source", "tokens") %in% names(res$segments)))
+  expect_identical(res$segments$source[1:2], c("harness", "task"))
+  html <- paste(readLines(file.path(res$run_dir, "report.html")), collapse = "\n")
+  for (s in c("Settings that differ from the reference", "Context at the end", "Decisions",
+              "Environment hash", "read from the cache", "repair.rounds")) {
+    expect_match(html, s, fixed = TRUE, info = s)
+  }
+})

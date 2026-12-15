@@ -204,15 +204,23 @@ check_kind <- function(kind, name, client = NULL, path = NULL, input = NULL) {
   kind_access(kind, "check")(name, client = client, path = path, input = input)
 }
 
-#' Tell the core about its own kind of module, "step", run by .onLoad() after
-#' the document layer has registered its kinds. Steps are kept in
-#' `hr_state$steps`. The model registry stays outside the module registry.
+#' Tell the core about its own kinds of module, "step", "verifier" and
+#' "context_strategy", run by .onLoad() after the document layer has
+#' registered its kinds. Each is kept in hr_state under its registry name. The model registry stays outside the module registry.
 #' @noRd
 register_core_kinds <- function() {
   hr_register_kind("step", registry = "steps",
                    get = function() hr_state$steps,
                    set = register_step,
                    check = check_step)
+  hr_register_kind("verifier", registry = "verifiers",
+                   get = function() hr_state$verifiers,
+                   set = register_verifier,
+                   check = check_verifier)
+  hr_register_kind("context_strategy", registry = "context_strategies",
+                   get = function() hr_state$context_strategies,
+                   set = register_context_strategy,
+                   check = check_context_strategy)
   invisible(NULL)
 }
 

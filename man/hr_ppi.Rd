@@ -10,7 +10,8 @@ hr_ppi(
   y_labelled,
   pi = NULL,
   conf = 0.95,
-  tune = TRUE
+  tune = TRUE,
+  cluster = NULL
 )
 }
 \arguments{
@@ -26,11 +27,17 @@ labelling, in (0, 1].}
 \item{conf}{Confidence level.}
 
 \item{tune}{\code{TRUE} to tune lambda (PPI++). \code{FALSE} fixes it at 1.}
+
+\item{cluster}{\code{NULL}, or the cluster of every unit: the unlabelled units
+first, in the order of \code{yhat_unlabelled}, then the labelled ones, in
+the order of \code{y_labelled} (\code{N + n} values, no \code{NA}). At least two
+clusters.}
 }
 \value{
 A one-row data frame: \code{estimate}, \code{se}, \code{lower}, \code{upper}, \code{n}
 (labelled), \code{N} (unlabelled), \code{lambda} and \code{method} (\code{"ppi"}, \code{"ppi++"},
-\code{"dsl"} or \code{"dsl tuned"}).
+\code{"dsl"} or \code{"dsl tuned"}). With \code{cluster}, the method ends in
+\code{" clustered"} and a \code{clusters} column gives C.
 }
 \description{
 Estimates the mean of an outcome from many units that have only a model's
@@ -73,6 +80,16 @@ the lambda in \verb{[0, 1]} that minimises that variance. Equal \code{pi} gives 
 unweighted form above.
 
 The interval is normal: estimate +/- z * se.
+
+\strong{Clustered units.} Units that share a cluster (questions on one
+document, tasks from one repository) are not independent, and treating
+them as independent gives an interval that is too narrow. With \code{cluster}
+the standard error is cluster-robust: each cluster's contribution to the
+estimate is summed first, and the variance is C / (C - 1) times the sum
+of their squares over the C clusters (the linearised form the cluster
+bootstrap of \code{\link[=hr_report]{hr_report()}} uses; Cameron and Miller 2015), with t
+quantiles on C - 1 degrees of freedom. A cluster may hold both labelled
+and unlabelled units. lambda is tuned as without clusters.
 }
 \examples{
 set.seed(2)
@@ -82,6 +99,9 @@ judged <- ifelse(runif(2100) < 0.85, truth, 1 - truth)
 lab <- 1:100
 hr_ppi(judged[-lab], judged[lab], truth[lab])
 hr_ppi(judged[-lab], judged[lab], truth[lab], tune = FALSE)
+# Units in 70 clusters of 30: the clustered interval is honest about it.
+doc <- rep(1:70, each = 30)
+hr_ppi(judged[-lab], judged[lab], truth[lab], cluster = c(doc[-lab], doc[lab]))
 }
 \references{
 Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
@@ -94,6 +114,9 @@ Egami, N., Hinck, M., Stewart, B. M. and Wei, H. (2023). Using imperfect
 surrogates for downstream inference: design-based supervised learning for
 social science applications of large language models. \emph{Advances in Neural
 Information Processing Systems} 36.
+
+Cameron, A. C. and Miller, D. L. (2015). A practitioner's guide to
+cluster-robust inference. \emph{Journal of Human Resources} 50(2), 317-372.
 }
 \seealso{
 Other statistics: 

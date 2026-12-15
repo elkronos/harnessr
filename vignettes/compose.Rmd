@@ -163,8 +163,10 @@ identical(attr(a, "hr_config"), attr(b, "hr_config"))
 
 `hr_register()` files a module in the registry under a kind. The kinds are
 `"extractor"`, `"cleaner"`, `"segmenter"`, `"reader"`, `"embedder"`,
-`"protocol"` and `"step"`. The first six belong to the document layer, and
-`vignette("extending")` registers them. For any other kind, `hr_register()`
+`"protocol"`, `"step"`, `"verifier"`, `"context_strategy"`, `"tool"`,
+`"sandbox"` and `"loop"`. The first six belong to the document layer, and
+`vignette("extending")` registers them; the last three belong to the
+coding-agent layer (`vignette("agent")`). For any other kind, `hr_register()`
 raises an error of class `hr_unknown_kind`.
 
 A step from `hr_step()` registers under the kind `"step"`. Its version is the

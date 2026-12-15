@@ -33,7 +33,10 @@ test_that("every registered module of every kind passes its kind's rules", {
   mods <- hr_modules()
   expect_setequal(unique(mods$kind),
                   c("extractor", "cleaner", "segmenter", "reader", "embedder", "protocol",
-                    "step"))
+                    "step", "verifier", "context_strategy", "tool", "sandbox", "loop"))
+  # A strategy that serves conversations only has no check of its own; the
+  # conversation tests cover it.
+  conv_only <- with(hr_modules("context_strategy"), name[!messages])
   paths <- conformance_paths()
   # An extractor runs only where its packages are installed, and only on a
   # file of its format.
@@ -44,6 +47,9 @@ test_that("every registered module of every kind passes its kind's rules", {
     kind <- mods$kind[i]
     name <- mods$name[i]
     if (kind == "extractor" && !name %in% usable) next
+    if (kind == "context_strategy" && name %in% conv_only) next
+    # The container sandbox needs a running daemon and its image.
+    if (kind == "sandbox" && name == "container" && !ag_container_ready()) next
     res <- quiet(harnessr:::check_kind(kind, name, path = paths[[name]]))
     expect_s3_class(res, "hr_conformance")
     expect_identical(attr(res, "kind"), kind)
@@ -71,7 +77,9 @@ test_that("every registered module of every kind passes its kind's rules", {
   }
   expect_true(all(c("extractor txt", "extractor md", "cleaner references", "embedder api",
                     "embedder lexical", "segmenter paragraph", "reader stuff",
-                    "protocol claims", "step keep") %in% checked))
+                    "protocol claims", "step keep", "verifier quote",
+                    "context_strategy clear_tool_outputs", "sandbox copy", "tool bash",
+                    "tool edit", "loop react_min") %in% checked))
 })
 
 test_that("every registered protocol passes the protocol rules", {

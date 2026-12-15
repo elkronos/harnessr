@@ -327,8 +327,11 @@ the records it rests on: \code{section}, \code{sentence}, \code{studies} (the
 studies it cites, comma-joined, or NA), \code{verified} (those of them
 that are verified records: studies with at least one value whose
 quote verified), \code{linked} (\code{TRUE} when it cites at least one verified
-record; \code{NA} when the table cannot say) and \code{flag}: \code{"cites no study"}, \code{"cites no verified record"}, or NA. A flag marks nothing
-partial; it says where to look. With a bare table, a study is a
+record; \code{NA} when the table cannot say) and \code{flag}: \code{"cites no study"}, \code{"cites no verified record"}, or NA. When the extraction
+carried its evidence, also \code{document_ids}, \code{chunk_ids} and \code{pages}:
+where the verified records it cites hold their verified values,
+chunks and pages written \code{study:chunk} and \code{study:page}. A flag
+marks nothing partial; it says where to look. With a bare table, a study is a
 verified record when \code{n_filled} is above \code{n_unverified}.}
 \item{\code{uncited}}{The studies the text as published cites nowhere,
 from the final cited set (the one the reference list follows):
