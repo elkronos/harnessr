@@ -698,10 +698,21 @@ command_tail <- function(x) {
   iconv(x, "UTF-8", "UTF-8", sub = "")
 }
 
+#' Text without the terminal's colour and style codes (ANSI escape
+#' sequences). testthat colours its summary when the terminal or the
+#' environment asks for colour, as on GitHub Actions, and "PASS" printed
+#' between codes did not match the summary line, so a passing run read as
+#' one that ended in an error.
+#' @noRd
+strip_ansi <- function(text) {
+  gsub("\033\\[[0-9;?]*[ -/]*[@-~]", "", text, perl = TRUE)
+}
+
 #' The counts on the last testthat summary line of a command's output, or
 #' NULL when there is none.
 #' @noRd
 command_testthat_counts <- function(text) {
+  text <- strip_ansi(text)
   pat <- "\\[ FAIL ([0-9]+) \\| WARN ([0-9]+) \\| SKIP ([0-9]+) \\| PASS ([0-9]+) \\]"
   hits <- regmatches(text, gregexpr(pat, text))[[1]]
   if (!length(hits)) return(NULL)
@@ -727,6 +738,7 @@ command_testthat_counts <- function(text) {
 #' followed by hyphens, with no test name; those rows have `test` NA.
 #' @noRd
 command_testthat_failures <- function(text) {
+  text <- strip_ansi(text)
   if (!is.character(text) || length(text) != 1L || is.na(text) || !nzchar(text)) {
     return(command_no_failures())
   }

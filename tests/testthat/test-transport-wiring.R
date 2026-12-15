@@ -282,3 +282,14 @@ test_that("a test run that broke says what it printed", {
   expect_identical(hr_tests_verdict(list(status = "timeout"))$detail,
                    "The test run ended with status 'timeout'.")
 })
+
+test_that("a coloured testthat summary is read as a plain one", {
+  coloured <- "[ FAIL 0 | WARN 0 | SKIP 0 | \033[32mPASS\033[39m 1 ]"
+  counts <- harnessr:::command_testthat_counts(coloured)
+  expect_identical(counts$pass, 1L)
+  expect_identical(counts$fail, 0L)
+  failures <- harnessr:::command_testthat_failures(paste0(
+    "\033[31m── Failure ('test-a.R:2:3'): adds up ──\033[39m\nExpected 2, got 3.\n"))
+  expect_identical(nrow(failures), 1L)
+  expect_identical(failures$location, "test-a.R:2:3")
+})
