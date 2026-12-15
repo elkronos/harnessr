@@ -1,14 +1,14 @@
 # core-stats-alttest.R: may a model's labels stand in for people's?
 
-# The epsilon rule of thumb of Calderon, Reichart and Dror (2025), by the
-# expertise of the human annotators being replaced.
+# The test's epsilon rule of thumb, by the expertise of the human annotators
+# being replaced.
 .hr_alt_epsilon <- c(expert = 0.2, skilled = 0.15, crowd = 0.1)
 
 #' The alternative annotator test
 #'
 #' Tests whether a model's labels can be used in place of human annotators,
-#' with the leave-one-out procedure of Calderon, Reichart and Dror (2025) as
-#' implemented in their reference code (github.com/nitaytech/alttest).
+#' with the test's leave-one-out procedure as implemented in its reference
+#' code (github.com/nitaytech/alttest).
 #'
 #' For each human annotator j in turn, on every item j labelled:
 #' 1. score the model's label against the labels of the other annotators of
@@ -65,15 +65,6 @@
 #'   `per_annotator` (a data frame: `annotator`, `n`, `rho_model`,
 #'   `rho_human`, `p_value`, `p_adjusted`, `rejected`), `sweep` (a data frame
 #'   of `epsilon`, `omega` and `passed`), `skipped` and `notes`.
-#' @references
-#' Calderon, N., Reichart, R. and Dror, R. (2025). The alternative annotator
-#' test for LLM-as-a-judge: how to statistically justify replacing human
-#' annotators with LLMs. *Proceedings of the 63rd Annual Meeting of the
-#' Association for Computational Linguistics*, 16051-16081.
-#'
-#' Benjamini, Y. and Yekutieli, D. (2001). The control of the false discovery
-#' rate in multiple testing under dependency. *Annals of Statistics* 29(4),
-#' 1165-1188.
 #' @family statistics
 #' @export
 #' @examples

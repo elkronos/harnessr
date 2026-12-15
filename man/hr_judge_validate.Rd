@@ -150,8 +150,7 @@ specificity, with Wilson intervals, and the half-width of the
 sensitivity interval;
 \item the swap-inconsistency rate: the share of judged items whose verdict
 changed with the presentation order, with a Wilson interval (\code{NA} for a
-one-order judge). Swap inconsistency is the position-bias measure of
-Zheng et al. (2023).
+one-order judge). Swap inconsistency measures position bias.
 }
 
 At least 50 human-positive and 50 human-negative items are required, and a
@@ -275,17 +274,6 @@ hr_judge_valid(v, cfg)
 # A new rubric voids the record.
 cfg2 <- hr_judge_config("mock-model", "Is the response right?", mode = "grade")
 hr_judge_valid(v, cfg2)
-}
-\references{
-Cohen, J. (1960). A coefficient of agreement for nominal scales.
-\emph{Educational and Psychological Measurement} 20(1), 37-46.
-
-Wilson, E. B. (1927). Probable inference, the law of succession, and
-statistical inference. \emph{Journal of the American Statistical Association}
-22(158), 209-212.
-
-Zheng, L. et al. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot
-Arena. \emph{Advances in Neural Information Processing Systems} 36.
 }
 \seealso{
 \code{\link[=hr_judge]{hr_judge()}}, \code{\link[=hr_scorer_judge]{hr_scorer_judge()}}, \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}

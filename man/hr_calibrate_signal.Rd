@@ -121,7 +121,7 @@ at random). The map is fitted on the fit half. Every metric, and the
 threshold search in \code{\link[=hr_gate_threshold]{hr_gate_threshold()}}, uses the calibration half, so
 the map is never judged on the items it was fitted to.
 \itemize{
-\item \strong{Platt scaling} (Platt 1999) fits \code{p = plogis(a + b * score)} by
+\item \strong{Platt scaling} fits \code{p = plogis(a + b * score)} by
 logistic regression on the targets \code{(N+ + 1) / (N+ + 2)} for a right
 item and \code{1 / (N- + 2)} for a wrong one, which keeps the fit finite when
 the halves separate. It is the default and the only fitted map allowed
@@ -144,7 +144,7 @@ and not the map. A Platt slope is free to be negative, and a map fitted to
 a signal that points the wrong way would otherwise rank well and hide it.
 \itemize{
 \item \strong{Brier score} \code{mean((p - y)^2)}, with its decomposition over bins of
-\code{p} (Murphy 1973; the two within-bin terms of Stephenson et al. 2008):
+\code{p} (Murphy's decomposition plus two within-bin terms):
 \code{brier = reliability - resolution + uncertainty + within_var - 2 * within_cov}. \code{reliability} is the weighted mean of
 \verb{(mean p - mean y)^2} per bin, \code{resolution} the weighted mean of
 \verb{(mean y in bin - mean y)^2}, \code{uncertainty} is \code{mean(y) * (1 - mean(y))},
@@ -156,15 +156,14 @@ this is Murphy's three-part decomposition exactly.
 right item scores above a wrong one, ties counting half (the
 Mann-Whitney statistic), on the raw score. It measures ranking alone,
 and is below 0.5 for a signal that is higher when the item is wrong.
-\item \strong{AURC}, the area under the risk-coverage curve (Geifman and El-Yaniv
-2017): items are accepted from the most to the least confident, and the
+\item \strong{AURC}, the area under the risk-coverage curve: items are accepted from the most to the least confident, and the
 error rate among the first \code{k} is averaged over \verb{k = 1, ..., n}, in the
 order of the raw score. Tied
 scores enter together, each position taking the expected error rate
 under a random order within the tie. \code{selective_risk} gives the same
 error rate at 50, 80 and 90 percent coverage. Lower is better.
-\item \strong{ECE}, the debiased L2 calibration error over equal-mass bins (Kumar,
-Liang and Ma 2019): \verb{sqrt(max(0, sum_k w_k * ((mean p - mean y)^2 - mean y * (1 - mean y) / (n_k - 1))))}. The plug-in error is biased upward
+\item \strong{ECE}, the debiased L2 calibration error over equal-mass bins:
+\verb{sqrt(max(0, sum_k w_k * ((mean p - mean y)^2 - mean y * (1 - mean y) / (n_k - 1))))}. The plug-in error is biased upward
 by the noise in each bin's mean, and the subtracted term removes that
 bias, so a perfectly calibrated signal scores near 0 rather than at the
 noise floor. \code{bins} is held between 5 and 10. A calibration half of
@@ -215,24 +214,6 @@ cal
 raw <- hr_calibrate_signal("gr.iterative.can_answer", graded, key, method = "none",
                            seed = 7, B = 0)
 raw$metrics[raw$metrics$metric \%in\% c("brier", "ece"), ]
-}
-\references{
-Geifman, Y. and El-Yaniv, R. (2017). Selective classification for deep
-neural networks. \emph{Advances in Neural Information Processing Systems} 30.
-
-Kumar, A., Liang, P. and Ma, T. (2019). Verified uncertainty calibration.
-\emph{Advances in Neural Information Processing Systems} 32.
-
-Murphy, A. H. (1973). A new vector partition of the probability score.
-\emph{Journal of Applied Meteorology} 12(4), 595-600.
-
-Platt, J. (1999). Probabilistic outputs for support vector machines and
-comparisons to regularized likelihood methods. In \emph{Advances in Large
-Margin Classifiers}, 61-74.
-
-Stephenson, D. B., Coelho, C. A. S. and Jolliffe, I. T. (2008). Two extra
-components in the Brier score decomposition. \emph{Weather and Forecasting}
-23(4), 752-757.
 }
 \seealso{
 \code{\link[=hr_gate_threshold]{hr_gate_threshold()}}, \code{\link[=hr_calibration_valid]{hr_calibration_valid()}}, \code{\link[=hr_signals]{hr_signals()}}

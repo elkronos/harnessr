@@ -109,10 +109,10 @@ disagree, so p_disc / n_eff is the variance of the mean paired
 difference. Items in one
 cluster are not independent, so the effective number of items is
 n_eff = n_items / DE with the design effect DE = 1 + (m - 1) x ICC_D
-(Kish 1965), where m is the mean cluster size and ICC_D the intra-cluster
+where m is the mean cluster size and ICC_D the intra-cluster
 correlation of the paired item difference, not of raw accuracy. With
 unequal cluster sizes of coefficient of variation \code{cv}, m is replaced by
-(cv^2 + 1) x m (Eldridge, Ashby and Kerry 2006). \code{hr_mdd()} solves for
+(cv^2 + 1) x m. \code{hr_mdd()} solves for
 Delta:
 
 Delta = (t_(C - 1, 1 - alpha') + t_(C - 1, power)) x sqrt(p_disc / n_eff).
@@ -147,13 +147,6 @@ hr_mdd(480, n_clusters = 80, icc = 0.2, p_disc = 0.2, n_contrasts = 9)
 
 # Items and documents needed for an 8-point margin under that Holm family.
 hr_n_needed(0.08, m = 6, icc = 0.2, p_disc = 0.2, n_contrasts = 9)
-}
-\references{
-Eldridge, S. M., Ashby, D. and Kerry, S. (2006). Sample size for cluster
-randomized trials: effect of coefficient of variation of cluster size and
-analysis method. \emph{International Journal of Epidemiology} 35(5), 1292-1300.
-
-Kish, L. (1965). \emph{Survey Sampling}. Wiley.
 }
 \seealso{
 \code{\link[=hr_register_contrasts]{hr_register_contrasts()}}, \code{\link[=hr_report]{hr_report()}}

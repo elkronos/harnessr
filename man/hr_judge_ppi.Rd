@@ -39,8 +39,8 @@ uncorrected mean of \code{judge_scores}, added.
 \description{
 A judge's own errors bias its accuracy figures. Given the judge's score on
 every item and human labels on a sample of them, \code{hr_judge_ppi()} returns
-the prediction-powered estimate of the human-scored mean (Angelopoulos et al.
-2023), through \code{\link[=hr_ppi]{hr_ppi()}}:
+the prediction-powered estimate of the human-scored mean, through
+\code{\link[=hr_ppi]{hr_ppi()}}:
 
 \if{html}{\out{<div class="sourceCode">}}\preformatted{estimate = mean(judge on unlabelled) + mean(human - judge on labelled)
 }\if{html}{\out{</div>}}
@@ -50,8 +50,7 @@ with PPI++ tuning by default.
 \details{
 If \code{inclusion_prob} varies, the labelled
 items were drawn with unequal probabilities and the correction is
-inverse-probability weighted, the design-based supervised learning form
-(Egami et al. 2023):
+inverse-probability weighted, the design-based supervised learning form:
 
 \if{html}{\out{<div class="sourceCode">}}\preformatted{estimate = mean over all items of
            lambda * judge_i + R_i * (human_i - lambda * judge_i) / pi_i
@@ -74,15 +73,6 @@ human <- rep(NA, 1000)
 lab <- sample(1000, 150)
 human[lab] <- truth[lab]
 hr_judge_ppi(judge, human)
-}
-\references{
-Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
-(2023). Prediction-powered inference. \emph{Science} 382(6671), 669-674.
-
-Egami, N., Hinck, M., Stewart, B. M. and Wei, H. (2023). Using imperfect
-surrogates for downstream inference: design-based supervised learning for
-social science applications of large language models. \emph{Advances in Neural
-Information Processing Systems} 36.
 }
 \seealso{
 \code{\link[=hr_ppi]{hr_ppi()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}

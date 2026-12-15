@@ -104,8 +104,8 @@ for near misses.
 
 Krippendorff's alpha is 1 - D_o / D_e, observed over expected disagreement
 computed from the coincidence matrix with the difference function of the
-level (Krippendorff 2011). Its interval is a percentile bootstrap over
-documents (Hayes and Krippendorff 2007). Alpha is reported only when at
+level. Its interval is a percentile bootstrap over
+documents. Alpha is reported only when at
 least 30 documents are compared and the field is not constant; otherwise it
 is \code{NA}, \code{note} says why, and percent agreement is the figure to read.
 Agreement between a model and a person measures how far the model's table
@@ -127,14 +127,6 @@ person <- data.frame(document = c("a.pdf", "b.pdf", "c.pdf", "d.pdf"),
 ag <- gr_extract_agreement(model, person, fields = fields, B = 0)
 ag
 subset(ag$pairs, x != y)
-}
-\references{
-Hayes, A. F. and Krippendorff, K. (2007). Answering the call for a standard
-reliability measure for coding data. \emph{Communication Methods and Measures},
-1(1), 77-89.
-
-Krippendorff, K. (2011). Computing Krippendorff's alpha-reliability.
-University of Pennsylvania, Annenberg School for Communication.
 }
 \seealso{
 \code{\link[=gr_extract]{gr_extract()}}, \code{\link[=hr_agreement]{hr_agreement()}}, \code{\link[=gr_fields]{gr_fields()}}

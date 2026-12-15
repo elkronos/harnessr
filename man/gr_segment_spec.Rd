@@ -105,16 +105,14 @@ of each batch's request. [100, 1e6], default 2000. Untested.}
 chosen. \code{"percentile"} (the default) cuts wherever the distance between
 two consecutive windows reaches the \code{semantic_percentile} of all of them,
 so about one gap in ten is cut whatever the text is about.
-\code{"texttiling"} cuts by depth score, as TextTiling does (Hearst, M. A.
-1997, "TextTiling: segmenting text into multi-paragraph subtopic
-passages", Computational Linguistics 23(1), 33-64): each gap's
+\code{"texttiling"} cuts by depth score, as TextTiling does: each gap's
 similarity is the cosine between the \code{semantic_window} sentences before
 it and the \code{semantic_window} after it (the same windows, so no extra
 embedding request), its depth is how far that similarity sits below the
 nearest peak on each side, summed, and a gap is cut when it is a valley
-whose depth exceeds Hearst's cutoff (the mean depth less half its
+whose depth exceeds TextTiling's cutoff (the mean depth less half its
 standard deviation) and also exceeds the spread of the similarities
-(largest less smallest). That second test is added here, not Hearst's,
+(largest less smallest). That second test is added here, not TextTiling's,
 so a text on one topic gets at most about one cut. \code{semantic_percentile}
 is not used under \code{"texttiling"}. Untested.}
 

@@ -223,8 +223,9 @@ hr_tests_verdict <- function(res) {
       "give the run more memory."), evidence = res))
   }
   if (!identical(res$status, "passed") && !identical(res$status, "failed")) {
-    return(hr_verdict("error", sprintf("The test run ended with status '%s'.",
-                                       as_chr1(res$status, "unknown")), evidence = res))
+    return(hr_verdict("error", paste0(sprintf("The test run ended with status '%s'.",
+                                              as_chr1(res$status, "unknown")),
+                                      tests_output_tail(res)), evidence = res))
   }
   ran <- if (is.null(counts)) 0L else counts[["pass"]] + counts[["fail"]]
   if (ran == 0L) {
@@ -299,4 +300,18 @@ register_builtin_verifiers <- function() {
                                          "backed by a verbatim quote. Advisory."),
                     calls = "verify.entailment", controls = verifier_entailment_controls)
   invisible(NULL)
+}
+
+#' The last lines a test run printed, for the verdict on a run that ended
+#' some other way than passing or failing: without them the verdict says
+#' that the run broke but not why. Standard error first, else standard
+#' output; at most 400 characters, from the end.
+#' @noRd
+tests_output_tail <- function(res) {
+  out <- c(as_chr1(res$stderr, ""), as_chr1(res$stdout, ""), as_chr1(res$output, ""))
+  out <- out[nzchar(trimws(out))]
+  if (!length(out)) return("")
+  text <- gsub("\\s+", " ", trimws(out[[1L]]))
+  if (nchar(text) > 400L) text <- paste0("...", substr(text, nchar(text) - 399L, nchar(text)))
+  paste0(" It printed: ", text)
 }

@@ -74,8 +74,7 @@ from a test text reach its model.
 against the first. Its coefficients maximise
 sum_i log L_i - (lambda / 2) * sum_j beta_j^2, with the intercept not
 penalised, fitted by iteratively reweighted least squares (each step a
-weighted ridge solve on the working response; Hastie, Tibshirani and
-Friedman 2009, section 4.4) with step halving. \code{lambda = 1} is the same
+weighted ridge solve on the working response) with step halving. \code{lambda = 1} is the same
 penalty as scikit-learn's \code{LogisticRegression} default (\code{C = 1}). For more
 than two labels, one model per label against the rest, with the
 probabilities divided by their sum; a label missing from a training fold
@@ -97,13 +96,6 @@ labels <- rep(c("trial", "survey", "trial", "survey"), c(3, 3, 2, 2))
 fit <- hr_baseline_classifier(texts, labels, folds = 2)
 fit
 fit$predictions
-}
-\references{
-Hastie, T., Tibshirani, R. and Friedman, J. (2009). \emph{The Elements of
-Statistical Learning}, 2nd edition. Springer.
-
-le Cessie, S. and van Houwelingen, J. C. (1992). Ridge estimators in
-logistic regression. \emph{Applied Statistics} 41(1), 191-201.
 }
 \seealso{
 Other baselines: 

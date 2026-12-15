@@ -1503,8 +1503,8 @@ synth_empty_citations <- function() {
 #' Not a quality score, and on purpose not a design hierarchy. Ranking designs
 #' would mean asserting that a cohort study beats a qualitative one, which is a
 #' methodological claim this package has no standing to make on its own.
-#' Adding up per-item scores to get a total is the thing Cochrane says plainly
-#' is discouraged. Design earns its place as a GROUPING variable instead: it is
+#' Adding up per-item scores to get a total is discouraged too. Design earns
+#' its place as a GROUPING variable instead: it is
 #' what distinguishes the studies on each side of a disagreement, and what
 #' [gr_gaps()] crosstabs.
 #'

@@ -324,8 +324,7 @@ print.hr_judge_config <- function(x, ...) {
 #' sent. With `orders = 2` the order is swapped on the second request (see
 #' [hr_judge_config()]); when the verdicts, mapped back to the candidates they
 #' name, differ between orders, the result is `"unresolved"` with
-#' `degradation = "judge_inconsistent"`, never a pick. Position bias of this
-#' kind is common in model judges (Zheng et al. 2023; Wang et al. 2024).
+#' `degradation = "judge_inconsistent"`, never a pick.
 #'
 #' Every request goes through [hr_call()]'s path, so the governor checks it
 #' before it is sent, an [hr_cache()] keys it with its draw index, and the
@@ -398,15 +397,6 @@ print.hr_judge_config <- function(x, ...) {
 #'     candidates and the configuration used.}
 #'   \item{`trace`}{The judge's own `gr_trace`.}
 #' }
-#' @references
-#' Wang, P., Li, L., Chen, L., Cai, Z., Zhu, D., Lin, B., Cao, Y., Kong, L.,
-#' Liu, Q., Liu, T. and Sui, Z. (2024). Large language models are not fair
-#' evaluators. *Proceedings of ACL 2024*, 9440-9450.
-#'
-#' Zheng, L., Chiang, W.-L., Sheng, Y., Zhuang, S., Wu, Z., Zhuang, Y., Lin,
-#' Z., Li, Z., Li, D., Xing, E. P., Zhang, H., Gonzalez, J. E. and Stoica, I.
-#' (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. *Advances
-#' in Neural Information Processing Systems* 36.
 #' @seealso [hr_judge_config()], [hr_judge_validate()], [hr_scorer_judge()]
 #' @family judges
 #' @export
@@ -672,8 +662,7 @@ print.hr_judgement <- function(x, ...) {
 #'   sensitivity interval;
 #' * the swap-inconsistency rate: the share of judged items whose verdict
 #'   changed with the presentation order, with a Wilson interval (`NA` for a
-#'   one-order judge). Swap inconsistency is the position-bias measure of
-#'   Zheng et al. (2023).
+#'   one-order judge). Swap inconsistency measures position bias.
 #'
 #' At least 50 human-positive and 50 human-negative items are required, and a
 #' smaller sample is refused with an error of class `hr_judge_too_few_labels`.
@@ -866,16 +855,6 @@ print.hr_judgement <- function(x, ...) {
 #'   `hash`. `hash` covers the fields from `config_hash` to
 #'   `validated_at`, as it did before the fields after `validated_at` were
 #'   added. `hr_judge_valid()` returns `TRUE` or `FALSE`.
-#' @references
-#' Cohen, J. (1960). A coefficient of agreement for nominal scales.
-#' *Educational and Psychological Measurement* 20(1), 37-46.
-#'
-#' Wilson, E. B. (1927). Probable inference, the law of succession, and
-#' statistical inference. *Journal of the American Statistical Association*
-#' 22(158), 209-212.
-#'
-#' Zheng, L. et al. (2023). Judging LLM-as-a-judge with MT-Bench and Chatbot
-#' Arena. *Advances in Neural Information Processing Systems* 36.
 #' @seealso [hr_judge()], [hr_scorer_judge()], [hr_judge_ppi()]
 #' @family judges
 #' @export
@@ -1715,8 +1694,8 @@ judge_not_admitted_first <- function() {
 #' @description
 #' A judge's own errors bias its accuracy figures. Given the judge's score on
 #' every item and human labels on a sample of them, `hr_judge_ppi()` returns
-#' the prediction-powered estimate of the human-scored mean (Angelopoulos et al.
-#' 2023), through [hr_ppi()]:
+#' the prediction-powered estimate of the human-scored mean, through
+#' [hr_ppi()]:
 #'
 #'     estimate = mean(judge on unlabelled) + mean(human - judge on labelled)
 #'
@@ -1725,8 +1704,7 @@ judge_not_admitted_first <- function() {
 #' @details
 #' If `inclusion_prob` varies, the labelled
 #' items were drawn with unequal probabilities and the correction is
-#' inverse-probability weighted, the design-based supervised learning form
-#' (Egami et al. 2023):
+#' inverse-probability weighted, the design-based supervised learning form:
 #'
 #'     estimate = mean over all items of
 #'                lambda * judge_i + R_i * (human_i - lambda * judge_i) / pi_i
@@ -1753,14 +1731,6 @@ judge_not_admitted_first <- function() {
 #'   see [hr_ppi()].
 #' @return The one-row data frame of [hr_ppi()], with `judge_mean`, the
 #'   uncorrected mean of `judge_scores`, added.
-#' @references
-#' Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
-#' (2023). Prediction-powered inference. *Science* 382(6671), 669-674.
-#'
-#' Egami, N., Hinck, M., Stewart, B. M. and Wei, H. (2023). Using imperfect
-#' surrogates for downstream inference: design-based supervised learning for
-#' social science applications of large language models. *Advances in Neural
-#' Information Processing Systems* 36.
 #' @seealso [hr_ppi()], [hr_judge_validate()]
 #' @family judges
 #' @export

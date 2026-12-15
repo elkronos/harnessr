@@ -14,7 +14,7 @@
 #' with confidence `1 - delta`, on the calibration half of the record.
 #'
 #' @section The procedure:
-#' Learn-then-Test (Angelopoulos et al. 2021) with fixed-sequence testing:
+#' Learn-then-Test with fixed-sequence testing:
 #' each threshold `t` is a hypothesis "the risk at `t` exceeds `alpha`",
 #' rejected when the one-sided Clopper-Pearson upper bound
 #' `ucb = qbeta(1 - delta, k + 1, n - k)` is at most `alpha` (1 when
@@ -47,7 +47,7 @@
 #' where `deff`, the design effect at that threshold, is the cluster
 #' (linearisation) variance of `k / n` over the calibration half's
 #' `cluster`s divided by the variance the same formula gives with each item
-#' its own cluster, and is never below 1 (Kish 1965). In the draws above the
+#' its own cluster, and is never below 1. In the draws above the
 #' gate then passed in 2.4 percent of them. Items with no cluster, or in
 #' clusters of one, give `deff = 1` and the exact Clopper-Pearson bound. A
 #' single cluster, and a threshold with no error (or no right item) among
@@ -91,15 +91,6 @@
 #'   frame of every threshold with its `n`, `k`, `deff`, `ucb`,
 #'   whether it was `tested` and whether it `passed`. `$status` and
 #'   `$reasons` are updated.
-#' @references
-#' Angelopoulos, A. N., Bates, S., Candes, E. J., Jordan, M. I. and Lei, L.
-#' (2021). Learn then test: calibrating predictive algorithms to achieve risk
-#' control. arXiv:2110.01052.
-#'
-#' Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or fiducial
-#' limits illustrated in the case of the binomial. *Biometrika* 26(4), 404-413.
-#'
-#' Kish, L. (1965). *Survey Sampling*. New York: Wiley.
 #' @seealso [hr_calibrate_signal()], [hr_apply_signal()]
 #' @family signals
 #' @export

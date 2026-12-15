@@ -125,12 +125,6 @@ tfidf_apply <- function(tokens, idf) {
 #' @return A numeric matrix with one row per text (named by `names(texts)`
 #'   when present) and one column per term, in C-locale order. The idf
 #'   weights are attached as the named vector `attr(, "idf")`.
-#' @references
-#' Salton, G. and Buckley, C. (1988). Term-weighting approaches in automatic
-#' text retrieval. *Information Processing and Management* 24(5), 513-523.
-#'
-#' Pedregosa, F. et al. (2011). Scikit-learn: machine learning in Python.
-#' *Journal of Machine Learning Research* 12, 2825-2830.
 #' @family baselines
 #' @export
 #' @examples
@@ -307,8 +301,7 @@ baseline_folds <- function(labels, cluster, folds, seed) {
 #' against the first. Its coefficients maximise
 #' sum_i log L_i - (lambda / 2) * sum_j beta_j^2, with the intercept not
 #' penalised, fitted by iteratively reweighted least squares (each step a
-#' weighted ridge solve on the working response; Hastie, Tibshirani and
-#' Friedman 2009, section 4.4) with step halving. `lambda = 1` is the same
+#' weighted ridge solve on the working response) with step halving. `lambda = 1` is the same
 #' penalty as scikit-learn's `LogisticRegression` default (`C = 1`). For more
 #' than two labels, one model per label against the rest, with the
 #' probabilities divided by their sum; a label missing from a training fold
@@ -341,12 +334,6 @@ baseline_folds <- function(labels, cluster, folds, seed) {
 #'   * `train_items`: the training item positions of each fold.
 #'   * `accuracy`: the [hr_prop_ci()] row for the out-of-fold accuracy.
 #'   * `classes`, `settings` and `note`.
-#' @references
-#' Hastie, T., Tibshirani, R. and Friedman, J. (2009). *The Elements of
-#' Statistical Learning*, 2nd edition. Springer.
-#'
-#' le Cessie, S. and van Houwelingen, J. C. (1992). Ridge estimators in
-#' logistic regression. *Applied Statistics* 41(1), 191-201.
 #' @family baselines
 #' @export
 #' @examples
@@ -485,7 +472,7 @@ relevance_labels <- function(labels, n = length(labels), what = "labels") {
 #' Records screened to reach a recall level, and work saved over reading all.
 #'
 #' n_r is the position of the ceiling(r * R)-th relevant record in the order;
-#' WSS@r = (N - n_r) / N - (1 - r) (Cohen et al. 2006).
+#' WSS@r = (N - n_r) / N - (1 - r), work saved over sampling.
 #' @noRd
 wss_at <- function(relevant_in_order, r = 0.95) {
   n <- length(relevant_in_order)
@@ -522,7 +509,7 @@ wss_at <- function(relevant_in_order, r = 0.95) {
 #' **Measures.** `recall` is the share of relevant records found after each
 #' screened record. `n_95` is the number screened when recall first reaches
 #' 0.95 (the position of the ceiling(0.95 R)-th relevant record, R relevant in
-#' all), and WSS@95 = (N - n_95) / N - 0.05 (Cohen et al. 2006): the share of
+#' all), and WSS@95 = (N - n_95) / N - 0.05: the share of
 #' records left unread at 95% recall, less the 5% a random order would leave
 #' at that recall. `random_n_95` is the expected n_95 of a random order,
 #' k (N + 1) / (R + 1) with k = ceiling(0.95 R). The seed records count as
@@ -548,15 +535,6 @@ wss_at <- function(relevant_in_order, r = 0.95) {
 #'   `n_95`, `wss_95`, `random_n_95`, `prior` (the seed records), `n_fits`,
 #'   `n_total`, `n_relevant` and `settings`. [gr_stop_test()] accepts it
 #'   directly.
-#' @references
-#' Cohen, A. M., Hersh, W. R., Peterson, K. and Yen, P.-Y. (2006). Reducing
-#' workload in systematic review preparation using automated citation
-#' classification. *Journal of the American Medical Informatics Association*
-#' 13(2), 206-219.
-#'
-#' van de Schoot, R. et al. (2021). An open source machine learning framework
-#' for efficient and transparent systematic reviews. *Nature Machine
-#' Intelligence* 3, 125-133.
 #' @family baselines
 #' @export
 #' @examples

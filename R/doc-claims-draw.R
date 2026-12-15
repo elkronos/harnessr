@@ -153,10 +153,8 @@
 #' A sign test is weak: with 5 studies or fewer no split, however even or
 #' uneven, can reach p < 0.05, and `print()` warns of low power. Read such a
 #' tally as a count of directions, not as evidence of an effect or of none.
-#' This follows SWiM's guidance on vote counting by direction of effect
-#' (Campbell et al. 2020, BMJ 368:l6890) and Boon and Thomson (2021,
-#' Research Synthesis Methods 12:29-33) on direction tallies and their sign
-#' test.
+#' This is vote counting by direction of effect, with the sign test on the
+#' direction tally.
 #'
 #' @section Moderators:
 #' A moderator is kept only when it separates a claim's supporting studies
@@ -174,8 +172,8 @@
 #'
 #' These are between-study comparisons of direction, not tests of an
 #' interaction on effect sizes. Assess each moderator you rely on against the
-#' ICEMAN items for effect modification (Schandelmaier et al. 2020, CMAJ
-#' 192:E901-E906); harnessr scores none of them, and lists them, with what it
+#' ICEMAN items for effect modification; harnessr scores none of them, and
+#' lists them, with what it
 #' reports on each, in the audit report:
 #' \itemize{
 #'   \item Is the effect modification based on comparison within studies

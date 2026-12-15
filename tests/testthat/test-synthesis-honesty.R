@@ -212,7 +212,8 @@ test_that("print() gives each claim's tally and sign test, and warns of low powe
   out <- paste(capture.output(print(cm)), collapse = "\n")
   expect_match(out, "5 of 5 studies in its direction, sign test p = 0.0625 (low power)",
                fixed = TRUE)
-  expect_match(out, "Campbell et al. 2020; Boon and Thomson 2021", fixed = TRUE)
+  expect_match(out, "read it as a count of directions, not as evidence\n  of an effect",
+               fixed = TRUE)
 })
 
 # --- P3-06: moderators, declared or exploratory, tested ------------------------
@@ -261,7 +262,7 @@ test_that("a declared moderator reports Fisher, Holm and the smallest attainable
   out <- paste(capture.output(print(cm)), collapse = "\n")
   expect_match(out, "design, declared, 3 vs 2 studies, Fisher p = 0.1 (smallest attainable 0.1), Holm p = 0.2",
                fixed = TRUE)
-  expect_match(out, "ICEMAN items (Schandelmaier et al. 2020)", fixed = TRUE)
+  expect_match(out, "ICEMAN items for effect modification, listed in", fixed = TRUE)
 })
 
 test_that("an undeclared moderator is exploratory, has no Holm p, and is marked so to the writer", {

@@ -1,7 +1,7 @@
 # core-stats-alpha.R: Krippendorff's alpha for any number of coders.
 
-# Alpha below this many pairable items is not reported (Hayes and
-# Krippendorff 2007 on its instability with few units).
+# Alpha below this many pairable items is not reported: it is unstable with
+# few units.
 .hr_alpha_min_items <- 30L
 
 #' The coders branch of hr_agreement().
@@ -124,7 +124,7 @@ merge_levels <- function(lev_list, level) {
 
 #' Krippendorff's alpha from a matrix of category indices.
 #'
-#' Follows Krippendorff (2011): each pairable unit u with m_u values adds
+#' Follows the coincidence-matrix computation: each pairable unit u with m_u values adds
 #' 1 / (m_u - 1) to the coincidence cell of every ordered pair of its values,
 #' n_c are the margins and n their total, and
 #'   alpha = 1 - (n - 1) sum o_ck d_ck / sum n_c n_k d_ck
@@ -167,7 +167,7 @@ kripp_from_o <- function(o_vec, K, delta, level, categories) {
        delta = delta)
 }
 
-#' Squared difference function of Krippendorff (2011) for one level.
+#' Krippendorff's squared difference function for one level.
 #' @noRd
 kripp_delta <- function(categories, level, nc) {
   K <- length(categories)

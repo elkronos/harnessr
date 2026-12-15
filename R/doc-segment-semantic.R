@@ -86,20 +86,20 @@ seg_semantic <- function(doc, spec, client, trace) {
   out
 }
 
-#' Boundaries by TextTiling's depth score (Hearst 1997), for
+#' Boundaries by TextTiling's depth score, for
 #' semantic_threshold = "texttiling".
 #'
 #' `emb` holds one row per sentence unit: the embedding of the `win` units
 #' ending at it. The similarity at the gap after unit i is the cosine between
 #' the block of units ending at i and the block ending at i + win, which are
-#' the `win` units on each side of the gap: Hearst's block comparison, from
+#' the `win` units on each side of the gap: TextTiling's block comparison, from
 #' the same vectors. Only gaps with a full block on each side are scored.
 #' A gap's depth is how far its similarity sits below the highest point
 #' reached climbing left from it, plus the same to the right. A gap is cut
 #' when it is a valley (lower than its scored neighbours), its depth exceeds
-#' Hearst's cutoff, the mean of the depths less half their standard
+#' TextTiling's cutoff, the mean of the depths less half their standard
 #' deviation, and its depth exceeds the spread of the similarities (largest
-#' less smallest). The last test is not Hearst's: his cutoff is relative, so
+#' less smallest). The last test is not TextTiling's: its cutoff is relative, so
 #' it cuts a text on a single topic as often as one on many.
 #' @return `list(cut_after, cutoff, similarity, depth)`; `cut_after` are unit
 #'   indices, as the percentile rule gives them.

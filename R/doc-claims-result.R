@@ -141,13 +141,13 @@ print.gr_claims <- function(x, ...) {
                     if (!is.na(mt$holm_p[j])) sprintf(", Holm p = %s", format_sign_p(mt$holm_p[j]))
                     else ""))
       }
-      cat(paste0("  assess each against the ICEMAN items (Schandelmaier et al. 2020), listed in\n",
+      cat(paste0("  assess each against the ICEMAN items for effect modification, listed in\n",
                  "  ?gr_claims; harnessr scores none of them\n"))
     }
     if (any(isTRUE_vec(low))) {
       cat(paste0("  low power: a tally of 5 or fewer studies cannot reach p < 0.05 by a sign\n",
                  "  test however it falls, so read it as a count of directions, not as evidence\n",
-                 "  of an effect (Campbell et al. 2020; Boon and Thomson 2021)\n"))
+                 "  of an effect\n"))
     }
   }
   if (nrow(x$dropped)) {

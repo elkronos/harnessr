@@ -46,7 +46,8 @@ model's bias. Use it to report a judge-scored accuracy, or any rate where a
 model labelled everything and people labelled a sample.
 }
 \details{
-With \code{tune = FALSE} this is the estimator of Angelopoulos et al. (2023):
+With \code{tune = FALSE} this is the prediction-powered inference (PPI)
+estimator:
 
 \if{html}{\out{<div class="sourceCode">}}\preformatted{estimate = mean(yhat_U) + mean(y_L - yhat_L)
 variance = var(yhat_U) / N + var(y_L - yhat_L) / n
@@ -55,7 +56,7 @@ variance = var(yhat_U) / N + var(y_L - yhat_L) / n
 where U are the \code{N} unlabelled units and L the \code{n} labelled ones. The
 second term (the rectifier) removes the predictions' bias.
 
-With \code{tune = TRUE} (PPI++, Angelopoulos, Duchi and Zrnic 2023) the
+With \code{tune = TRUE} (PPI++) the
 predictions are scaled by lambda:
 
 \if{html}{\out{<div class="sourceCode">}}\preformatted{estimate = mean(y_L) + lambda * (mean(yhat_U) - mean(yhat_L))
@@ -69,7 +70,7 @@ in large samples: poor predictions get little weight.
 If \code{pi} is given and varies, the labelled units were drawn with unequal
 probabilities from the whole set (U and L together, N + n units), and the
 rectifier is inverse-probability weighted as in design-based supervised
-learning (Egami et al. 2023). Each unit gets the pseudo-outcome
+learning. Each unit gets the pseudo-outcome
 
 \if{html}{\out{<div class="sourceCode">}}\preformatted{ytilde_i = lambda * yhat_i + R_i * (y_i - lambda * yhat_i) / pi_i
 }\if{html}{\out{</div>}}
@@ -87,7 +88,7 @@ them as independent gives an interval that is too narrow. With \code{cluster}
 the standard error is cluster-robust: each cluster's contribution to the
 estimate is summed first, and the variance is C / (C - 1) times the sum
 of their squares over the C clusters (the linearised form the cluster
-bootstrap of \code{\link[=hr_report]{hr_report()}} uses; Cameron and Miller 2015), with t
+bootstrap of \code{\link[=hr_report]{hr_report()}} uses), with t
 quantiles on C - 1 degrees of freedom. A cluster may hold both labelled
 and unlabelled units. lambda is tuned as without clusters.
 }
@@ -102,21 +103,6 @@ hr_ppi(judged[-lab], judged[lab], truth[lab], tune = FALSE)
 # Units in 70 clusters of 30: the clustered interval is honest about it.
 doc <- rep(1:70, each = 30)
 hr_ppi(judged[-lab], judged[lab], truth[lab], cluster = c(doc[-lab], doc[lab]))
-}
-\references{
-Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
-(2023). Prediction-powered inference. \emph{Science} 382(6671), 669-674.
-
-Angelopoulos, A. N., Duchi, J. C. and Zrnic, T. (2023). PPI++: Efficient
-prediction-powered inference. arXiv:2311.01453.
-
-Egami, N., Hinck, M., Stewart, B. M. and Wei, H. (2023). Using imperfect
-surrogates for downstream inference: design-based supervised learning for
-social science applications of large language models. \emph{Advances in Neural
-Information Processing Systems} 36.
-
-Cameron, A. C. and Miller, D. L. (2015). A practitioner's guide to
-cluster-robust inference. \emph{Journal of Human Resources} 50(2), 317-372.
 }
 \seealso{
 Other statistics: 

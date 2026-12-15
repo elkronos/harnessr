@@ -41,8 +41,8 @@ of \code{epsilon}, \code{omega} and \code{passed}), \code{skipped} and \code{not
 }
 \description{
 Tests whether a model's labels can be used in place of human annotators,
-with the leave-one-out procedure of Calderon, Reichart and Dror (2025) as
-implemented in their reference code (github.com/nitaytech/alttest).
+with the test's leave-one-out procedure as implemented in its reference
+code (github.com/nitaytech/alttest).
 }
 \details{
 For each human annotator j in turn, on every item j labelled:
@@ -91,16 +91,6 @@ gold <- sample(c("a", "b", "c"), 80, replace = TRUE)
 noisy <- function(p) ifelse(runif(80) < p, gold, sample(c("a", "b", "c"), 80, TRUE))
 people <- sapply(1:4, function(j) noisy(0.75))
 hr_alt_test(noisy(0.95), people, expertise = "skilled")
-}
-\references{
-Calderon, N., Reichart, R. and Dror, R. (2025). The alternative annotator
-test for LLM-as-a-judge: how to statistically justify replacing human
-annotators with LLMs. \emph{Proceedings of the 63rd Annual Meeting of the
-Association for Computational Linguistics}, 16051-16081.
-
-Benjamini, Y. and Yekutieli, D. (2001). The control of the false discovery
-rate in multiple testing under dependency. \emph{Annals of Statistics} 29(4),
-1165-1188.
 }
 \seealso{
 Other statistics: 

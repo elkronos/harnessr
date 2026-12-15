@@ -42,7 +42,7 @@ n successes.
 \item \strong{Clopper-Pearson} for any "at least" or "at most" guarantee, such as
 "recall is at least 0.95" or "the error rate is at most 2\%". It never
 covers less than \code{conf}, where Wilson can dip below it when x or n - x is
-0 to 3 (Brown, Cai and DasGupta 2001).
+0 to 3.
 \item \strong{Jeffreys}, the equal-tailed interval of the Beta(x + 1/2, n - x + 1/2)
 posterior, as a middle ground for comparison with other Bayesian
 summaries.
@@ -67,17 +67,6 @@ hr_prop_ci(46, 50, method = "clopper_pearson", side = "lower")
 
 # Vectorised: three rates at once.
 hr_prop_ci(c(0, 5, 20), c(20, 20, 20), method = "jeffreys")
-}
-\references{
-Brown, L. D., Cai, T. T. and DasGupta, A. (2001). Interval estimation for a
-binomial proportion. \emph{Statistical Science} 16(2), 101-133.
-
-Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or fiducial
-limits illustrated in the case of the binomial. \emph{Biometrika} 26(4), 404-413.
-
-Wilson, E. B. (1927). Probable inference, the law of succession, and
-statistical inference. \emph{Journal of the American Statistical Association}
-22(158), 209-212.
 }
 \seealso{
 Other statistics: 

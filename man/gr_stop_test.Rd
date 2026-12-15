@@ -45,8 +45,7 @@ reached there.
 After each screened record, tests the null hypothesis that recall is still
 below \code{target}, given what has been screened and how many records are left.
 Screening may stop at the first record where the p-value falls below
-\code{alpha}. This is the test of Callaghan and Muller-Hansen (2020), computed
-with \code{\link[stats:Hypergeometric]{stats::phyper()}}. It is for prioritised screening only (records read
+\code{alpha}. The test is computed with \code{\link[stats:Hypergeometric]{stats::phyper()}}. It is for prioritised screening only (records read
 in ranked order, as \code{\link[=hr_baseline_ranker]{hr_baseline_ranker()}} simulates); a one-pass screen
 that reads every record has no stopping point to choose.
 }
@@ -86,11 +85,6 @@ st
 # null at least 6 relevant records were among the 900 left before them.
 prod((500 - 0:5) / (900 - 0:5))
 st$steps$p_value[500]
-}
-\references{
-Callaghan, M. W. and Muller-Hansen, F. (2020). Statistical stopping
-criteria for automated screening in systematic reviews. \emph{Systematic
-Reviews} 9, 273.
 }
 \seealso{
 \code{\link[=hr_baseline_ranker]{hr_baseline_ranker()}} for a simulated screening order.

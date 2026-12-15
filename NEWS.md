@@ -82,6 +82,10 @@
 * `hr_gate()` reads a run's start time with its UTC offset. Before, it read
   local times as UTC, so west of UTC it refused valid experiments and east
   of UTC it could admit runs started before the proposal.
+* A test run that ends neither passed nor failed (it errored or timed
+  out) now says, in its verdict, the last lines it printed, and a failed
+  `ag_calibrate()` pairing check says what each test round of its first
+  failed run reported.
 * run.json records the model's prices; before, they were always missing.
 * `gr_route_calibrate()` counts the documents of each cell; before, it
   counted their distinct lengths.
@@ -111,6 +115,11 @@
   each default was chosen. Some defaults are provisional: a measurement
   study now under way will inform them, and any change will be announced
   here.
+* Help pages and printed reports no longer cite papers: methods are named
+  without authors or years, and the reference lists are gone.
+* The request diagram in `vignette("core")` shows the checks made before a
+  request is counted (tools a client cannot send, a credential in the
+  request) and the `offline_only` refusal.
 * The reference index groups experiments and proposals under their own
   heading and splits the coding agent into four.
 

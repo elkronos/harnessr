@@ -47,13 +47,6 @@ m <- hr_tfidf(c("Masks cut infection.", "Masks and handwashing.",
 round(m, 3)
 attr(m, "idf")
 }
-\references{
-Salton, G. and Buckley, C. (1988). Term-weighting approaches in automatic
-text retrieval. \emph{Information Processing and Management} 24(5), 513-523.
-
-Pedregosa, F. et al. (2011). Scikit-learn: machine learning in Python.
-\emph{Journal of Machine Learning Research} 12, 2825-2830.
-}
 \seealso{
 Other baselines: 
 \code{\link{hr_baseline_classifier}()},

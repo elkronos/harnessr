@@ -21,7 +21,7 @@
 #' the predictions, and its variance shrinks as they improve.
 #'
 #' The interval is a percentile bootstrap with the finite population
-#' correction: the rescaling bootstrap of Rao and Wu (1988) with n_h - 1 draws
+#' correction: the Rao-Wu rescaling bootstrap with n_h - 1 draws
 #' per stratum. In each of `B` resamples (under `seed`, with the caller's
 #' random state put back) each stratum h draws n_h - 1 of its n_h sampled
 #' units with replacement, and unit i gets the weight multiplier
@@ -53,20 +53,6 @@
 #'   `"hajek"`, `"ratio"` or `"difference"`), `estimate`, `se`, `lower`,
 #'   `upper`, `n` (sampled units), `N_hat` (sum(1 / pi), the estimated
 #'   population size), `conf`, `B` and `note`.
-#' @references
-#' Horvitz, D. G. and Thompson, D. J. (1952). A generalization of sampling
-#' without replacement from a finite universe. *Journal of the American
-#' Statistical Association* 47(260), 663-685.
-#'
-#' Hajek, J. (1971). Comment on a paper by D. Basu. In Godambe, V. P. and
-#' Sprott, D. A. (eds), *Foundations of Statistical Inference*, 236.
-#'
-#' Rao, J. N. K. and Wu, C. F. J. (1988). Resampling inference with complex
-#' survey data. *Journal of the American Statistical Association* 83(401),
-#' 231-241.
-#'
-#' Sarndal, C.-E., Swensson, B. and Wretman, J. (1992). *Model Assisted Survey
-#' Sampling*. Springer. (The difference estimator, section 6.3.)
 #' @family statistics
 #' @export
 #' @examples
@@ -200,7 +186,8 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' model's bias. Use it to report a judge-scored accuracy, or any rate where a
 #' model labelled everything and people labelled a sample.
 #'
-#' With `tune = FALSE` this is the estimator of Angelopoulos et al. (2023):
+#' With `tune = FALSE` this is the prediction-powered inference (PPI)
+#' estimator:
 #'
 #'     estimate = mean(yhat_U) + mean(y_L - yhat_L)
 #'     variance = var(yhat_U) / N + var(y_L - yhat_L) / n
@@ -208,7 +195,7 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' where U are the `N` unlabelled units and L the `n` labelled ones. The
 #' second term (the rectifier) removes the predictions' bias.
 #'
-#' With `tune = TRUE` (PPI++, Angelopoulos, Duchi and Zrnic 2023) the
+#' With `tune = TRUE` (PPI++) the
 #' predictions are scaled by lambda:
 #'
 #'     estimate = mean(y_L) + lambda * (mean(yhat_U) - mean(yhat_L))
@@ -221,7 +208,7 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' If `pi` is given and varies, the labelled units were drawn with unequal
 #' probabilities from the whole set (U and L together, N + n units), and the
 #' rectifier is inverse-probability weighted as in design-based supervised
-#' learning (Egami et al. 2023). Each unit gets the pseudo-outcome
+#' learning. Each unit gets the pseudo-outcome
 #'
 #'     ytilde_i = lambda * yhat_i + R_i * (y_i - lambda * yhat_i) / pi_i
 #'
@@ -238,7 +225,7 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' the standard error is cluster-robust: each cluster's contribution to the
 #' estimate is summed first, and the variance is C / (C - 1) times the sum
 #' of their squares over the C clusters (the linearised form the cluster
-#' bootstrap of [hr_report()] uses; Cameron and Miller 2015), with t
+#' bootstrap of [hr_report()] uses), with t
 #' quantiles on C - 1 degrees of freedom. A cluster may hold both labelled
 #' and unlabelled units. lambda is tuned as without clusters.
 #'
@@ -257,20 +244,6 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #'   (labelled), `N` (unlabelled), `lambda` and `method` (`"ppi"`, `"ppi++"`,
 #'   `"dsl"` or `"dsl tuned"`). With `cluster`, the method ends in
 #'   `" clustered"` and a `clusters` column gives C.
-#' @references
-#' Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
-#' (2023). Prediction-powered inference. *Science* 382(6671), 669-674.
-#'
-#' Angelopoulos, A. N., Duchi, J. C. and Zrnic, T. (2023). PPI++: Efficient
-#' prediction-powered inference. arXiv:2311.01453.
-#'
-#' Egami, N., Hinck, M., Stewart, B. M. and Wei, H. (2023). Using imperfect
-#' surrogates for downstream inference: design-based supervised learning for
-#' social science applications of large language models. *Advances in Neural
-#' Information Processing Systems* 36.
-#'
-#' Cameron, A. C. and Miller, D. L. (2015). A practitioner's guide to
-#' cluster-robust inference. *Journal of Human Resources* 50(2), 317-372.
 #' @family statistics
 #' @export
 #' @examples

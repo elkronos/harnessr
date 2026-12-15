@@ -159,7 +159,7 @@ critical_tokens <- function(s) {
 #' The fewest character edits that turn `q` into some window of `s`, and the
 #' window. Both are integer code points.
 #'
-#' Approximate substring matching (Sellers 1980): the edit table with a free
+#' Approximate substring matching: the edit table with a free
 #' start along the source, filled a row at a time. The insertion term of a
 #' row depends on the cell before it, which is a running minimum, so each row
 #' is one vector operation. The end of the best window is where the last row

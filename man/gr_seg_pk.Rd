@@ -23,10 +23,9 @@ One number from 0 to 1, with the window used as attribute \code{k}.
 \description{
 Both slide a window of \code{k} positions along two boundary sequences of the
 same length and count the windows where they disagree, as a share of the
-\code{L - k + 1} windows of a sequence of length \code{L}. \code{gr_seg_pk()} (Beeferman,
-Berger and Lafferty 1999) counts a window as an error when one sequence
-has a boundary in it and the other has none. \code{gr_seg_windowdiff()}
-(Pevzner and Hearst 2002) counts it when the two have a different number
+\code{L - k + 1} windows of a sequence of length \code{L}. \code{gr_seg_pk()} counts a
+window as an error when one sequence has a boundary in it and the other
+has none. \code{gr_seg_windowdiff()} counts it when the two have a different number
 of boundaries in it, so it also sees a window where the hypothesis puts
 two boundaries and the reference one. Both are 0 for identical sequences
 and rise towards 1; lower is better.
@@ -36,7 +35,7 @@ These are the definitions of NLTK's \code{pk()} and \code{windowdiff()}, with th
 same windows and the same default \code{k}, \code{round(L / (2 * boundaries))},
 rounded half to even as Python rounds. That is NLTK's
 approximation of half the mean reference segment length. Half the mean
-length itself, as Beeferman et al. define \code{k}, is
+length itself, as the original Pk definition sets \code{k}, is
 \code{(L + 1) / (2 * (boundaries + 1))}, since \code{L} positions describe \code{L + 1}
 units in \code{boundaries + 1} segments. For \code{"0100"} the default is 2: the
 reference has 5 units in 2 segments, a mean length of 2.5, and half of
@@ -60,14 +59,6 @@ gr_seg_windowdiff("000100000010", "000010000100", k = 3)
 # an error for WindowDiff only.
 gr_seg_pk("0110", "0100", k = 2)
 gr_seg_windowdiff("0110", "0100", k = 2)
-}
-\references{
-Beeferman, D., Berger, A. and Lafferty, J. (1999). Statistical models for
-text segmentation. \emph{Machine Learning} 34, 177-210.
-
-Pevzner, L. and Hearst, M. A. (2002). A critique and improvement of an
-evaluation metric for text segmentation. \emph{Computational Linguistics}
-28(1), 19-36.
 }
 \seealso{
 \code{\link[=gr_seg_boundaries]{gr_seg_boundaries()}}, \code{\link[=gr_seg_recall]{gr_seg_recall()}}

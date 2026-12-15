@@ -777,7 +777,7 @@ audit_claims <- function(synthesis, claims = NULL) {
       sprintf(paste0("<p class='sub'>sign_p is the exact sign test of each claim's direction ",
                      "tally. %d claim(s) rest on 5 studies or fewer, where no tally can reach ",
                      "p &lt; 0.05: read those as counts of directions, not as evidence of an ",
-                     "effect (Campbell et al. 2020; Boon and Thomson 2021).</p>"),
+                     "effect.</p>"),
               sum(isTRUE_vec(low))),
     lost_note,
     unmerged_note,
@@ -827,7 +827,7 @@ audit_moderators <- function(cm) {
                flag = list(exploratory = function(v) v %in% c("TRUE", TRUE)),
                caption = "The moderators the claims name", scope = TRUE),
     paste0("<p class='sub'>Assess each moderator you rely on against these ICEMAN items ",
-           "(Schandelmaier et al. 2020). harnessr scores none of them; the last column says ",
+           "for effect modification. harnessr scores none of them; the last column says ",
            "what it reports that bears on each.</p>"),
     html_table(.gr_iceman_items, caption = "ICEMAN items for judging a moderator", scope = TRUE))
 }

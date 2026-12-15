@@ -274,3 +274,11 @@ test_that("offline_only refuses an embeddings request before it is sent", {
                  regexp = "offline_only")
   expect_identical(nrow(as.matrix(v)), 1L)
 })
+
+test_that("a test run that broke says what it printed", {
+  v <- hr_tests_verdict(list(status = "error", stderr = "Error: there is no package called 'testthat'"))
+  expect_identical(v$status, "error")
+  expect_match(v$detail, "no package called 'testthat'", fixed = TRUE)
+  expect_identical(hr_tests_verdict(list(status = "timeout"))$detail,
+                   "The test run ended with status 'timeout'.")
+})

@@ -29,10 +29,10 @@
 #' difference. Items in one
 #' cluster are not independent, so the effective number of items is
 #' n_eff = n_items / DE with the design effect DE = 1 + (m - 1) x ICC_D
-#' (Kish 1965), where m is the mean cluster size and ICC_D the intra-cluster
+#' where m is the mean cluster size and ICC_D the intra-cluster
 #' correlation of the paired item difference, not of raw accuracy. With
 #' unequal cluster sizes of coefficient of variation `cv`, m is replaced by
-#' (cv^2 + 1) x m (Eldridge, Ashby and Kerry 2006). `hr_mdd()` solves for
+#' (cv^2 + 1) x m. `hr_mdd()` solves for
 #' Delta:
 #'
 #' Delta = (t_(C - 1, 1 - alpha') + t_(C - 1, power)) x sqrt(p_disc / n_eff).
@@ -94,12 +94,6 @@
 #'   given it rounds the clusters up first and prints that many clusters of
 #'   m as the items, so n_items 837.8 at m = 6 prints as 840 items in 140
 #'   clusters.
-#' @references
-#' Eldridge, S. M., Ashby, D. and Kerry, S. (2006). Sample size for cluster
-#' randomized trials: effect of coefficient of variation of cluster size and
-#' analysis method. *International Journal of Epidemiology* 35(5), 1292-1300.
-#'
-#' Kish, L. (1965). *Survey Sampling*. Wiley.
 #' @seealso [hr_register_contrasts()], [hr_report()]
 #' @family harness
 #' @export
@@ -577,7 +571,7 @@ check_no_dev <- function(bench) {
   invisible(bench)
 }
 
-#' Tango's (1998) score interval for the difference of two paired
+#' Tango's score interval for the difference of two paired
 #' proportions.
 #'
 #' With b items right under the first arm only, c right under the second
@@ -622,7 +616,7 @@ tango_interval <- function(b, c, n, conf = 0.95) {
 #'
 #' Every cluster then gives the same mean difference per item, which says
 #' nothing about how much the difference varies, so the interval takes the
-#' items, not the clusters, as the sampling units. It is Tango's (1998)
+#' items, not the clusters, as the sampling units. It is Tango's
 #' score interval on n_eff pairs with counts n_eff x q10 and n_eff x q01,
 #' where q10 and q01 are the discordant shares of one paired run (the means
 #' over items of p_new (1 - p_ref) and (1 - p_new) p_ref; q10 - q01 is the
@@ -740,7 +734,7 @@ report_ni <- function(reg, arms, S, U, n, p, counts) {
   }
   out$p_value <- vapply(seq_len(K), pval, numeric(1))
   level <- ifelse(tab$confirmatory, NA_real_, alpha)
-  # Holm's step-down over the confirmatory contrasts (Holm 1979), in order of
+  # Holm's step-down over the confirmatory contrasts, in order of
   # their p-values: the j-th of k is tested at alpha / (k - j + 1), and the
   # first that fails stops the procedure, leaving it and every later one
   # untested at a smaller level and so not passed. The decision at each step
@@ -777,8 +771,8 @@ report_ni <- function(reg, arms, S, U, n, p, counts) {
     # the reverse; their means give the discordant shares of one paired run.
     # The effective number of pairs is the count at which a simple paired
     # sample with those shares would have the linearised variance of the
-    # bound, (q10 + q01 - estimate^2) / SE^2, as Korn and Graubard (1998)
-    # define an effective size for one proportion, and it is capped at the
+    # bound, (q10 + q01 - estimate^2) / SE^2, as the Korn-Graubard effective
+    # size is defined for one proportion, and it is capped at the
     # number of items: runs of one item mostly agree, so they are not
     # independent pairs (as korn_graubard() counts items, not runs).
     q10 <- sh$q10[[j]]; q01 <- sh$q01[[j]]
