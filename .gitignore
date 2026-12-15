@@ -68,3 +68,5 @@ _old_gptread/
 legacy/_scratch/
 dev/agent-smoke-runs/
 dev/experiments/runs/
+tests/testthat/testthat-problems.rds
+tests/testthat/_problems/
