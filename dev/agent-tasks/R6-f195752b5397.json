@@ -1,6 +1,6 @@
 {
   "name": "R6",
-  "version": "0c7a4a611fe9",
+  "version": "f195752b5397",
   "specs": [
     {
       "id": "R6-4c9ddd4d44",
@@ -68,7 +68,7 @@
     },
     {
       "id": "R6-a2fea5333e",
-      "prompt": "Add locking for ext methods class\n\nMake this change in the code under R/. Tests you cannot see check it when you finish.",
+      "prompt": "Add locking for ext methods class\n\nThe tests use names that do not exist yet; use them exactly: the argument `lock` of `createExternalMethodClass()`.\n\nMake this change in the code under R/. Tests you cannot see check it when you finish.",
       "test": ["sh", "-c", "L=\"${TMPDIR:-/tmp}/ag-lib-$$\"; mkdir -p \"$L\"; PKG=$(sed -n 's/^Package:[[:space:]]*//p' DESCRIPTION); export PKG; if ! R CMD INSTALL -\u002dno-test-load -\u002dno-docs -\u002dno-html -\u002dno-help -\u002dno-byte-compile -\u002dlibrary=\"$L\" . > \"$L.log\" 2>&1; then tail -n 30 \"$L.log\"; echo '[ FAIL 1 | WARN 0 | SKIP 0 | PASS 0 ]'; exit 1; fi; R_LIBS=\"$L\" Rscript -e \"testthat::test_dir('tests/testthat', filter = '^(extmethodclass)$', package = Sys.getenv('PKG'), load_package = 'installed', reporter = 'check')\""],
       "ref": "52393f981a589090d3cce1ebe76231acbd74195d",
       "hidden": {

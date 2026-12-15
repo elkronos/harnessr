@@ -1,6 +1,6 @@
 {
   "name": "pkgload",
-  "version": "e17199c9d425",
+  "version": "f18a91ca1ff5",
   "specs": [
     {
       "id": "pkgload-0a53791189",
@@ -39,7 +39,7 @@
     },
     {
       "id": "pkgload-9331cec52c",
-      "prompt": "Be stricter about package name parsing\n\nSince S7 method aliases qualify the class name with the package name.\n\nMake this change in the code under R/. Tests you cannot see check it when you finish.",
+      "prompt": "Be stricter about package name parsing\n\nSince S7 method aliases qualify the class name with the package name.\n\nThe tests use names that do not exist yet; use them exactly: the argument `packages` of `dev_topic_parse()`.\n\nMake this change in the code under R/. Tests you cannot see check it when you finish.",
       "test": ["sh", "-c", "L=\"${TMPDIR:-/tmp}/ag-lib-$$\"; mkdir -p \"$L\"; PKG=$(sed -n 's/^Package:[[:space:]]*//p' DESCRIPTION); export PKG; if ! R CMD INSTALL -\u002dno-test-load -\u002dno-docs -\u002dno-html -\u002dno-help -\u002dno-byte-compile -\u002dlibrary=\"$L\" . > \"$L.log\" 2>&1; then tail -n 30 \"$L.log\"; echo '[ FAIL 1 | WARN 0 | SKIP 0 | PASS 0 ]'; exit 1; fi; R_LIBS=\"$L\" Rscript -e \"testthat::test_dir('tests/testthat', filter = '^(help)$', package = Sys.getenv('PKG'), load_package = 'installed', reporter = 'check')\""],
       "ref": "14de2897fc9b28f37f693e324e5a21836aa3a4aa",
       "hidden": {
@@ -51,8 +51,7 @@
         "commit": "9331cec52c1776178cb9ccce08350df27c76b09d",
         "subject": "Be stricter about package name parsing (#332)",
         "solution": "diff -\u002dgit a/R/dev-topic.R b/R/dev-topic.R\nindex 92efdf4..214c22c 100644\n-\u002d\u002d a/R/dev-topic.R\n+++ b/R/dev-topic.R\n@@ -24,19 +24,18 @@ dev_topic_find <- function(topic, dev_packages = NULL) {\n   NULL\n }\n \n-dev_topic_parse <- function(topic, dev_packages = NULL) {\n+dev_topic_parse <- function(topic, packages = NULL) {\n   stopifnot(is_string(topic))\n \n-  pieces <- strsplit(topic, \":::?\")[[1]]\n-  if (length(pieces) == 1) {\n-    if (is.null(dev_packages)) {\n-      pkgs <- dev_packages()\n-    } else {\n-      pkgs <- dev_packages\n-    }\n-  } else {\n-    pkgs <- pieces[1]\n-    topic <- pieces[2]\n+  # Only treat `::`/`:::` as a namespace qualifier when preceded by a valid\n+  # package name at the start. Otherwise `::` may appear inside an S7 method\n+  # alias like `fn,pkg::Class-method`.\n+  m <- regmatches(topic, regexec(\"^([a-zA-Z][a-zA-Z0-9.]*):::?(.+)$\", topic))[[1]]\n+  if (length(m) == 3) {\n+    pkgs <- m[[2]]\n+    topic <- m[[3]]\n+  } else  {\n+    pkgs <- packages %||% dev_packages()\n   }\n \n   list(\n"
-      },
-      "tags": "unstated_names"
+      }
     }
   ]
 }

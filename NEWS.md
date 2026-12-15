@@ -18,7 +18,11 @@
   tag, with a finding that gives each arm's pass rate without the tagged
   tasks. The evaluate, harnessr, lifecycle and pkgload task sets tag 15
   tasks whose hidden tests need a name the prompt never gives
-  (`unstated_names`) or a sentence word for word (`exact_wording`).
+  (`unstated_names`) or a sentence word for word (`exact_wording`). The
+  prompts of 18 tasks in the evaluate, harnessr, lifecycle, pkgload and R6
+  sets now name the functions and arguments their tests use
+  (`ag_task_set_review(apply = "state")`); their `unstated_names` tags are
+  gone.
 
 * A task with hidden tests now gets a repair round when its visible tests
   end in an error, such as a change that no longer parses, not only when
