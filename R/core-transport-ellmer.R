@@ -69,8 +69,10 @@
 #' @section Settings and the ellmer chat:
 #' `temperature` belongs to the chat object: ellmer fixes
 #' sampling parameters when the chat is constructed, so a `temperature` in a
-#' [gr_read_spec()] cannot be honoured per-call; the adapter ignores it and
-#' warns once (`gr_ellmer_temperature`). Build a second chat if you need a second
+#' [gr_read_spec()] or an [hr_call()], or set with `hr_options(temperature =)`,
+#' cannot be honoured per-call; the adapter ignores it and warns once
+#' (`gr_ellmer_temperature`). A model that takes no temperature (see
+#' [hr_model_info()]) is given none, so it is not warned about. Build a second chat if you need a second
 #' temperature.
 #'
 #' Reasoning effort is the same. An `effort` in a [gr_read_spec()], or given to

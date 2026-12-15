@@ -202,16 +202,19 @@ pdf_hidden_words <- function(path, pages, mode, min_height = 2) {
 }
 
 #' What gr_ingest() records for the hidden text it found: the warning, with a
-#' count by kind, and nothing when there is none.
+#' count by kind, and nothing when there is none. The warning carries no
+#' call, so the console does not name this internal function.
 #' @noRd
 hidden_warn <- function(found, mode, label) {
   if (!nrow(found)) return(invisible(NULL))
   by <- table(factor(found$kind, levels = unique(found$kind)))
-  gr_warn(sprintf(paste0("'%s' holds text a reader would not see: %s. %s See ",
-                         "`stats$hidden_text` of the document."),
-                  label, paste(sprintf("%d %s", as.integer(by), names(by)), collapse = ", "),
-                  if (mode == "drop") sprintf("%d of %d were removed.", sum(found$removed),
-                                              nrow(found))
-                  else "It was kept (hidden_text = \"flag\")."),
-          class = "gr_hidden_text")
+  msg <- sprintf(paste0("'%s' holds text a reader would not see: %s. %s See ",
+                        "`stats$hidden_text` of the document."),
+                 label, paste(sprintf("%d %s", as.integer(by), names(by)), collapse = ", "),
+                 if (mode == "drop") sprintf("%d of %d were removed.", sum(found$removed),
+                                             nrow(found))
+                 else "It was kept (hidden_text = \"flag\").")
+  warning(structure(class = c("gr_hidden_text", "gr_warning", "warning", "condition"),
+                    list(message = msg, call = NULL)))
+  invisible(NULL)
 }

@@ -46,14 +46,17 @@ m[m$id %in% c("gpt-5.6-terra", "gpt-4o", "gpt-4", "text-embedding-3-small"), ]
 ```
 
 harnessr ships `r nrow(m)` models, `r sum(m$kind == "chat")` chat models and
-`r sum(m$kind == "embedding")` embedding models, all OpenAI's, read from `inst/extdata/models.csv` when the package loads. For each
-it ships the limits: `context_window` (prompt and reply together, in tokens),
-`max_output` (the most tokens one reply may have), whether it is a reasoning
-model and, for an embedding model, its dimensions. The price columns are `NA`
-because harnessr ships no prices. The table leaves out
-`supports_temperature` and `dimensions`; `hr_model_info()` has every field. For a model with no price, `as_of` is the
-month its limits were last checked; once you set prices, it is the month of
-the prices.
+`r sum(m$kind == "embedding")` embedding models, all OpenAI's, read from
+`inst/extdata/models.csv` when the package loads. For each it ships the
+limits: `context_window` (prompt and reply together, in tokens), `max_output`
+(the most tokens one reply may have), whether it is a reasoning model and, for
+an embedding model, its dimensions. The four price columns are `NA` because
+harnessr ships no prices. `effective_window` is how much of the window the
+model recalls from, `NA` until you measure it ([The window a model
+uses](#effective-window)), and `family` names the model's maker. The table
+leaves out `supports_temperature` and `dimensions`; `hr_model_info()` has
+every field. For a model with no price, `as_of` is the month its limits were
+last checked; once you set prices, it is the month of the prices.
 
 gpt-4 lists an output cap equal to its window. A prompt to it still has room:
 `hr_budget()` reserves a quarter of the usable window for the reply, not the
@@ -78,14 +81,23 @@ Three fields here change how an `hr_client()` request is built. A model with
 `reasoning = TRUE` gets no `temperature`, and its output cap is raised to at
 least the `reasoning_floor` option (2,048 tokens) where the window has room,
 because its reasoning is billed as output inside the same cap. A model with
-`supports_temperature = FALSE` gets no `temperature` either. A mock or backend
-handler is given the temperature and cap the call asked for, and passing them
-on is its business. `kind` says whether the model answers prompts or returns
-embeddings.
+`supports_temperature = FALSE` gets no `temperature` either, and neither does
+any model under `api = "messages"`; the trace records a temperature the
+Messages API was not sent as `unsent_temperature`. A mock or backend handler
+is given the temperature an `hr_client()` request would carry (the call's,
+else `hr_options("temperature")`, and `NULL` for a model that takes none) and
+the cap the call asked for, and passing them on is its business.
+`kind` says whether the model answers prompts or returns embeddings.
+
+`family` groups models by maker. `hr_benchmark()` reads it, and warns with
+class `hr_judge_same_family` when a judge is of the same family as a model it
+judges (`vignette("judges")`).
 
 `source` says where the entry came from, and `certain` says whether harnessr
 knows the model or guessed. harnessr tries five places in order and stops at
-the first that has the id:
+the first that has the id. Between the alias and the patterns it tries the
+first three again with the id a gateway's prefix removed (see [Gateway
+ids](#gateway-ids)):
 
 | `source` | where the entry came from | `certain` |
 |---|---|---|
@@ -119,6 +131,29 @@ str(hr_model_info("acme-chat-7")[c("context_window", "max_output", "source",
                                    "certain")])
 ```
 
+### Gateway ids {#gateway-ids}
+
+A gateway or cloud often adds to a provider's id: LiteLLM and OpenRouter put
+the provider in front (`"openai/gpt-5"`, `"azure/gpt-5"`,
+`"anthropic/claude-opus-5-5"`), Amazon Bedrock adds `"anthropic."`, often with
+a region in front and a version at the end
+(`"us.anthropic.claude-opus-5-5-v1:0"`), and Vertex AI adds a date after `@`.
+`hr_model_info()` looks such an id up without those parts. The entry keeps the
+id as given in `id`, names the bare id in `lookup_id`, and the request sends
+the id as given:
+
+```{r}
+str(hr_model_info("us.anthropic.claude-opus-5-5")[c("id", "lookup_id",
+                                                     "context_window", "source",
+                                                     "certain")])
+```
+
+A built-in entry found this way is certain: a gateway serves the model with
+its limits. A registered entry is not, and warns with class
+`gr_unknown_model`, because a gateway can charge another price than the one
+you registered for the bare id. Register the gateway's id with its prices to
+be sure. A bare id the registry does not hold goes on to the patterns.
+
 The warning repeats on every call that names the model, so a run that uses an
 unknown id says so for each request. Read it as "check this before you trust a
 budget or a cost": a guessed window can be far from the real one, and a
@@ -149,6 +184,42 @@ The second element is named `output_tokens`, not `max_output` as in
 `hr_model_info()`. It goes through the same lookup, so an unknown id warns
 here too.
 
+### The window a model uses: `hr_probe_window()` {#effective-window}
+
+A model can accept a prompt as long as its window and still miss what sits in
+the middle of it. `hr_probe_window()` measures how much of the window a model
+recalls from: at each prompt length it hides an access code at several depths
+of filler text and asks for it back, shortest length first, and stops after
+the first length that falls short. The effective window is the longest length
+up to which every length recalled the codes. The probe prices itself before
+it sends anything and refuses a model with no price or an estimate above
+`max_usd`.
+
+This mock stands in for a model that loses track past about 6,000 tokens:
+
+```{r}
+# Illustrative prices for a stand-in model.
+hr_register_model("probe-mock", context_window = 32000, max_output = 1000,
+                  input_usd = 0.1, output_usd = 0.4)
+forgetful <- hr_mock_client(function(messages, params) {
+  if (params$prompt_tokens > 6000) return("I cannot find it.")
+  question <- messages[[length(messages)]]$content
+  regmatches(question, regexpr("[A-Z]{4}-[0-9]{4}", question))
+})
+probe <- hr_probe_window(forgetful, "probe-mock", max_usd = 0.05,
+                         lengths = c(2000, 4000, 8000, 16000), register = TRUE)
+probe
+hr_model_info("probe-mock")$effective_window
+```
+
+`register = TRUE` stores the result in the model's entry for the session;
+put it in a models file to keep it. `hr_options(auto_threshold =
+"effective_window")` routes a document by it (`?hr_options`), and the coding
+agent plans its conversation for no more than it (`context.max_tokens` in
+`vignette("configuration")`). A real probe sends one request per length and depth,
+with prompts up to 128,000 tokens by default, so set `max_usd` before you run
+it.
+
 ## Adding a model or changing one
 
 `hr_register_model()` adds an entry or changes one. harnessr uses the
@@ -158,7 +229,7 @@ figures you give as they stand and does not check them with the provider.
 
 A model behind a company gateway, or a local one, needs both limits.
 `reasoning`, `supports_temperature`, `kind` and `dimensions` default to a chat
-model that takes a temperature:
+model that takes a temperature, and `family` to none:
 
 ```{r}
 hr_register_model("gateway-chat", context_window = 200000, max_output = 8192)
@@ -240,8 +311,11 @@ Four rules hold for every price:
   because a cost with half its price missing cannot be estimated. An
   embedding model needs only `input_usd`, since it returns no output tokens.
 - `cached_input_usd` sets a rate for input the provider served from its prompt
-  cache. Without it, cached input is priced as other input, which never
-  undercounts.
+  cache, and `cache_write_usd` a rate for input written to it, which
+  some providers charge above the plain input price. Without them, both are
+  priced as other input. For cached input that never undercounts; for a
+  cache write it can, so give `cache_write_usd` for a provider that charges
+  one.
 - A local model costs nothing: give it `input_usd = 0` and `output_usd = 0`.
   Its cost is then 0, not `NA`, and the spending limit counts it at zero with
   no warning.
@@ -257,6 +331,59 @@ hr_register_model("local-llama", context_window = 32768, max_output = 4096,
 hr_register_model("gateway-embed", input_usd = 0.05)
 ```
 
+harnessr knows the current Claude models: their limits, their family, the
+reasoning efforts each takes and how each turns thinking off. It ships no
+prices for them either. One you reach with `hr_client(api = "messages")`
+needs all four, since that API reads from and writes to the prompt cache on
+every request:
+
+```{r}
+hr_model_info("claude-opus-5-5")[c("context_window", "max_output", "effort_levels",
+                                   "thinking_off")]
+# Illustrative figures: use your provider's current prices.
+hr_register_model("claude-opus-5-5", input_usd = 4, output_usd = 20,
+                  cached_input_usd = 0.20, cache_write_usd = 5)
+```
+
+A Claude id harnessr does not list, such as a newer model or a dated id of an
+older one (`"claude-opus-4-1-20250805"`), is matched by its family's pattern,
+with a warning that the limits are a guess. The patterns hold Anthropic's
+published limits for each family back to Claude 3: Opus 4.5, Sonnet 4.5 and
+Haiku 4.5 have a 64,000-token output cap, Opus 4.1 and Opus 4 one of 32,000,
+Claude 3.5 one of 8,192 and Claude 3 one of 4,096, all with a 200,000-token
+window. Of these only Opus 4.5 is a reasoning model, taking the efforts
+`low`, `medium` and `high`. An id that matches none of them gets the smallest
+cap, 4,096 tokens. Register a model with its real limits to make them certain.
+
+The `gpt-5-chat` snapshots (`"gpt-5-chat-latest"`, `"gpt-5.1-chat-latest"`)
+match a pattern of their own before the `^gpt-5` one: they are not reasoning
+models, so they are sent a temperature and no reasoning effort.
+
+### Efforts and thinking per model {#effort-levels}
+
+Two fields say what a reasoning model accepts. `effort_levels` lists the
+reasoning efforts it takes: a call asking it for another stops before it is
+sent, with class `gr_bad_setting`, so a typo or a level from another provider
+costs nothing. Blank means harnessr does not know, and any effort is sent as
+given; that is the case for the built-in OpenAI models. `thinking_off` says
+how the model turns thinking off for `model.thinking = "off"` in
+`hr_config()`: `"disabled"`, `"between_tools"`, or `"none"` for a model that
+cannot, where a run asking for it stops before its first request.
+
+Only a model whose entry says `reasoning = TRUE` is sent an effort. A model
+the registry knows to be a non-reasoning one is never sent it, without a
+word. A model it only guessed at is not sent it either, and the first such
+call for each model warns with class `hr_effort_unsent`, naming the
+registration that fixes it:
+
+```{r}
+hr_register_model("my-reasoner", context_window = 128000, max_output = 16000,
+                  reasoning = TRUE, effort_levels = c("low", "medium", "high"),
+                  thinking_off = "disabled")
+hr_models()[hr_models()$id == "my-reasoner", c("id", "reasoning", "effort_levels",
+                                               "thinking_off")]
+```
+
 ### Setting many prices from a file: `hr_load_models()`
 
 `hr_load_models()` reads a CSV file with a header row and registers each row as
@@ -268,11 +395,14 @@ blank cell, or `NA`, means the value is not given:
 | `id` | the model id, exactly as the API expects it; each id once |
 | `input_usd`, `output_usd` | price per million tokens, in USD; both for a chat model, or neither |
 | `cached_input_usd` | price per million input tokens served from the provider's prompt cache |
+| `cache_write_usd` | price per million input tokens written to the provider's prompt cache |
 | `as_of` | the month you checked the prices, as `YYYY-MM`; blank stamps the current month, and a later month is an error |
 | `context_window`, `max_output` | limits in tokens; both for a model harnessr does not know |
 | `reasoning`, `supports_temperature` | `TRUE` or `FALSE` |
 | `kind` | `chat` or `embedding` |
 | `dimensions` | how many dimensions an embedding model's vectors have |
+| `effective_window` | the tokens of the window the model recalls from, no more than `context_window` |
+| `family` | the model's maker, one lower-case name |
 
 `?hr_load_models` documents the format in full. A row that leaves a limit
 blank changes the model's current entry, as `hr_register_model()` does without
@@ -350,8 +480,9 @@ column of a cost report says which month's prices the cost used.
 hr_estimate_cost("gpt-4o", input_tokens = 120000, output_tokens = 4000)
 ```
 
-That is 120,000 input tokens at \$2.50 per million plus 4,000 output tokens at
-\$10. Vectors of counts are summed, so one call prices a whole run of requests:
+That is 120,000 input tokens at 2.50 US dollars per million plus 4,000 output
+tokens at 10. Vectors of counts are summed, so one call prices a whole run of
+requests:
 
 ```{r}
 hr_estimate_cost("gpt-4o", input_tokens = c(60000, 60000), output_tokens = c(2000, 2000))
@@ -359,15 +490,27 @@ hr_estimate_cost("gpt-4o", input_tokens = c(60000, 60000), output_tokens = c(200
 
 `cached_input_tokens` says how many of the input tokens the provider served
 from its prompt cache. gpt-4o has a cached rate here, so 100,000 of the
-120,000 are charged at \$1.25:
+120,000 are charged at 1.25 US dollars per million:
 
 ```{r}
 hr_estimate_cost("gpt-4o", 120000, 4000, cached_input_tokens = 100000)
 ```
 
-A model with no cached rate charges them as other input. The estimate is `NA`,
-never 0, when the model has no price, when a token count is `NA`, or when a
-chat model has no output price and the call has output tokens. A local model
+A model with no cached rate charges them as other input.
+
+`cache_write_tokens` says how many of the input tokens were written to the
+cache. Here 100,000 were read from it, 15,000 written to it, and the other
+5,000 sent plain:
+
+```{r}
+hr_estimate_cost("claude-example", 120000, 4000, cached_input_tokens = 100000,
+                 cache_write_tokens = 15000)
+```
+
+That is 100,000 tokens at 0.30 US dollars per million, 15,000 at 3.75, 5,000
+at 3 and 4,000 output tokens at 15. The estimate is `NA`, never 0, when the
+model has no price, when a token count is `NA`, or when a chat model has no
+output price and the call has output tokens. A local model
 at zero prices costs 0:
 
 ```{r}
@@ -459,7 +602,8 @@ hr_estimate_cost("gpt-4.1", 120000, 4000)
 
 harnessr still returns the figure, and the second estimate does not warn
 again. To clear the warning, check your provider's current prices and set
-every price the entry has again, `cached_input_usd` included when it has one:
+every price the entry has again, `cached_input_usd` and `cache_write_usd`
+included when it has them:
 `hr_register_model()` then stamps the current month, and so does a row of
 `hr_load_models()` with a blank `as_of`. A change that leaves one of the
 entry's prices out keeps the older month, and the warning stays, even when the
@@ -506,7 +650,10 @@ in at or above the real count on tables, digit lists, tab-separated text and
 short punctuated lines. Rare long words are where it
 can fall short: on a table of medical terms it came in about a tenth under.
 The `safety_margin` option, a tenth of the window by default, is the room
-`hr_budget()` leaves for that error.
+`hr_budget()` leaves for that error. That default and `reasoning_floor`
+(2,048 tokens, above) are provisional: a measurement study now under way
+will inform them, and any change will be announced in NEWS. See "Where
+defaults come from" in `vignette("settings")`.
 
 The two other built-in counters are cruder. `"words"` counts words, and
 `"chars"` divides the characters by 4:
@@ -591,7 +738,10 @@ provider's bill on a real run.
 
 ## Choosing the settings
 
-Four options decide how the registry and the counter behave.
+Four options decide how the registry and the counter behave. The defaults
+of `allow_unpriced` and `price_max_age_days` are provisional: a measurement
+study now under way will inform them, and any change will be announced in
+NEWS. See "Where defaults come from" in `vignette("settings")`.
 
 ### Unknown models: `unknown_model_action` {#set-unknown-model}
 
@@ -710,7 +860,7 @@ consider, and compare the counts with the prompt tokens your provider reports
 for the same text:
 
 ```{r}
-sample_text <- c("Net revenue rose 12% to $45.2 million in fiscal 2024.",
+sample_text <- c("Net revenue rose 12% to 45.2 million US dollars in fiscal 2024.",
                  "| segment | 2023 | 2024 |\n| retail | 38.1 | 45.2 |")
 sapply(c("heuristic", "words", "chars"), function(t) {
   hr_set_tokenizer(t)
@@ -719,8 +869,8 @@ sapply(c("heuristic", "words", "chars"), function(t) {
 hr_set_tokenizer(prev_tok)
 ```
 
-The heuristic counts both texts highest, 22 and 27, since it is built to come
-out high; `"words"` and `"chars"` give 10 to 14. Keep the counter whose
+The heuristic counts both texts highest, 25 and 27, since it is built to come
+out high; `"words"` and `"chars"` give 12 to 16. Keep the counter whose
 figures sit closest above your provider's reported prompt tokens.
 
 ## The document layer builds on this {#where-the-document-layer-builds-on-this}

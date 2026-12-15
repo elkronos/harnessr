@@ -15,7 +15,9 @@ hr_tool_loop(
   max_output = NULL,
   max_result_chars = 8000L,
   trace = NULL,
-  label = "tool_loop"
+  label = "tool_loop",
+  effort = NULL,
+  temperature = NULL
 )
 }
 \arguments{
@@ -42,6 +44,14 @@ default.}
 \item{trace}{A \code{gr_trace} to record into, or \code{NULL} for a new one.}
 
 \item{label}{The label of the requests; each is \verb{<label>.<step>}.}
+
+\item{effort}{Reasoning effort for every request of the loop, or \code{NULL}
+(the default) to send none; the same values as \code{effort} in \code{\link[=hr_call]{hr_call()}},
+including a map named by label prefix, which matches \verb{<label>.<step>}.}
+
+\item{temperature}{The sampling temperature of every request of the loop,
+or \code{NULL} (the default) for the session's, as in \code{\link[=hr_call]{hr_call()}}, which also
+drops it for a model that takes none.}
 }
 \value{
 A list of class \code{hr_tool_loop}:

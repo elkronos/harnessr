@@ -142,7 +142,7 @@ route_calibration_table <- function(runs, task_tokens, buckets) {
     if (!nrow(cell)) next
     scored <- cell[!is.na(cell$correct), , drop = FALSE]
     rows[[length(rows) + 1L]] <- data.frame(
-      bucket = b, route = r, documents = length(unique(cell$tokens)), runs = nrow(scored),
+      bucket = b, route = r, documents = length(unique(cell$task)), runs = nrow(scored),
       accuracy = if (nrow(scored)) mean(as.logical(scored$correct)) else NA_real_,
       mean_usd = mean(as.numeric(cell$spent_usd), na.rm = TRUE),
       max_tokens = max(cell$tokens), stringsAsFactors = FALSE)

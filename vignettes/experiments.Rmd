@@ -1,0 +1,456 @@
+---
+title: "Experiments, calibration and proposals"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Experiments, calibration and proposals}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+has_git <- nzchar(Sys.which("git"))
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+One run says little about a setting: a model can pass a task on one try
+and fail it on the next. To learn whether a change helps, you run arms on
+the same tasks and seeds, compare each with a reference and with a rerun
+of the reference, and read the difference against how far results move
+with no change at all. harnessr gives you the experiment driver, the
+report, the task sets the coding agent is measured on, and a path from a
+finding to a change that a person signs: propose it, test it on held-out
+tasks, sign it off.
+
+Every example here runs offline, with runner functions, scripted clients
+and folders under `tempdir()`. Code that needs a real model is shown and
+not run.
+
+```{r message = FALSE}
+library(harnessr)
+old <- hr_options(verbose = FALSE)
+```
+
+## Running an experiment {#run}
+
+`hr_experiment()` runs every arm on every task once per seed, through a
+`runner` function you give it, and writes each finished run as one line of
+`results.jsonl` in its folder. It knows nothing of agents: a runner takes
+`(arm, task, seed, run_dir)` and returns a list with at least `correct`.
+
+Here the arms are plain lists and the runner draws a result at random, so
+the reference and its rerun differ by noise alone and `cheaper` passes as
+often at half the cost:
+
+```{r}
+set.seed(1)
+tasks <- stats::setNames(lapply(1:12, function(i) list(p = stats::runif(1, 0.3, 0.9))),
+                         paste0("t", 1:12))
+runner <- function(arm, task, seed, run_dir) {
+  ok <- stats::runif(1) < task$p
+  list(correct = ok, spent_usd = arm$usd, status = if (ok) "passed" else "failed")
+}
+arms <- list(reference = list(usd = 0.02), reference_rerun = list(usd = 0.02),
+             cheaper = list(usd = 0.01))
+dir <- tempfile("exp-")
+ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:5, reruns = "reference_rerun")
+ex
+```
+
+The rules the driver keeps:
+
+- **Order.** Runs go seed by seed, task by task, every arm in turn, so at
+  any moment the arms have done the same work, give or take one run.
+- **Resuming.** Call it again with the same folder and it skips the runs
+  already written. An arm whose configuration changed under the same name
+  is refused (`hr_experiment_changed`); new arms, tasks and seeds are
+  allowed.
+- **Reruns.** Two arms with the same content run the same configuration,
+  so `hr_experiment()` refuses the second (`hr_experiment_duplicate_arm`)
+  unless `reruns` names it, as here.
+- **Budget.** `max_usd` caps the whole experiment. With `run_usd`, the
+  most one run may cost, a run starts only while the spend so far plus
+  `run_usd` fits; the result then lists the runs not started.
+- **Workers.** `workers` (1 to 4) runs that many at a time in new R
+  sessions. `worker_setup` runs once in each to set up what a new session
+  lacks, such as a model registered with `hr_register_model()`.
+
+`hr_experiment_read()` reads the folder back, and `hr_experiment_bench()`
+gives the table `hr_report()` reads, on the task and seed pairs every arm
+finished.
+
+## Reading an experiment {#report}
+
+`hr_experiment_metrics()` sums each arm: runs, solved share, terminal
+states, steps, tokens, dollars, cap hits and the cost per solved task.
+
+```{r}
+hr_experiment_metrics(ex)[, c("arm", "runs", "solved", "usd", "usd_per_solved")]
+```
+
+`hr_experiment_report()` compares each arm with the reference and labels
+the comparison "detected: better", "detected: worse", "equivalent within
+margin", "not detected" or "descriptive only" (fewer than `min_runs`
+seeds). The rerun arm measures noise: the report gives the share of task
+and seed pairs whose outcome flipped between the reference and its rerun,
+and reads a difference no larger than that as noise. An experiment with no
+rerun arm warns (`hr_no_rerun`).
+
+```{r}
+rpt <- hr_experiment_report(ex, "reference", rerun = "reference_rerun", margin = 0.1,
+                            B = 200)
+rpt
+```
+
+Twelve tasks are too few to call anything equivalent at a 10-point
+margin, and the report says so. `hr_mdd()` gives the smallest difference a
+design detects, and `hr_n_needed()` the tasks a margin needs, from
+`p_disc`, the share of tasks on which two runs disagree:
+
+```{r}
+hr_mdd(12, p_disc = 0.3)
+hr_n_needed(0.1, p_disc = 0.3)
+```
+
+`vignette("evaluate")` explains these statistics in full.
+
+## Coding-agent runs as experiment runs {#agent-runner}
+
+`ag_experiment_runner()` makes a runner from `ag_run()`: each arm is an
+`hr_config()`, each task an `ag_task()`, and a run counts as solved when it
+ends `"passed"`. `ag_reference_config()` is the reference arm: the
+`"automated"` profile pinned by its hash. When the defaults change, the
+hash no longer matches the pin and it warns (`ag_reference_changed`), since
+results measured against the old reference no longer compare with new ones.
+
+```{r}
+ref <- ag_reference_config()
+attr(ref, "pinned")
+```
+
+The example below runs offline. The client is a function of
+`(arm, seed)` that returns a scripted client for each run: under an odd
+seed the model fixes the bug at once; under an even seed it gets it wrong,
+reads the failing test and fixes it in a repair round. An arm with no
+repair rounds cannot take that second chance.
+
+```{r eval = has_git}
+make_repo <- function(files) {
+  dir <- tempfile("toy-")
+  for (f in names(files)) {
+    dir.create(dirname(file.path(dir, f)), recursive = TRUE, showWarnings = FALSE)
+    writeLines(files[[f]], file.path(dir, f))
+  }
+  git <- function(...) system2("git", c("-C", dir, ...), stdout = FALSE, stderr = FALSE)
+  git("init", "--quiet")
+  git("add", "-A")
+  git("-c", "user.name=you", "-c", "user.email=you@example.org", "commit", "--quiet",
+      "-m", "start")
+  dir
+}
+files <- list(
+  "R/a.R" = "f <- function(x) x + 0",
+  "tests/testthat/helper-load.R" =
+    "for (f in list.files('../../R', full.names = TRUE)) source(f)",
+  "tests/testthat/test-a.R" = "test_that('f adds one', expect_equal(f(1), 2))")
+agent_tasks <- list(
+  ag_task(make_repo(files), "Make f() add one.", test = "testthat", id = "add-one-a"),
+  ag_task(make_repo(files), "f() should add one to x.", test = "testthat", id = "add-one-b"))
+
+call <- function(id, name, ...) {
+  list(id = id, name = name, arguments = jsonlite::toJSON(list(...), auto_unbox = TRUE))
+}
+client_for <- function(arm, seed) {
+  first <- if (seed %% 2 == 1) "x + 1" else "x + 2"
+  hr_script_client(list(
+    list(reply = "", tool_calls = list(call("c1", "edit", path = "R/a.R",
+                                            old_text = "x + 0", new_text = first))),
+    "Done.",
+    list(reply = "", tool_calls = list(call("c2", "edit", path = "R/a.R",
+                                            old_text = first, new_text = "x + 1"))),
+    "Fixed."))
+}
+
+agent_arms <- list(reference = ref, reference_rerun = ref,
+                   `repair-0` = hr_config("automated", repair.rounds = 0))
+agent_ex <- hr_experiment(agent_arms, agent_tasks,
+                          ag_experiment_runner(client_for, model = "mock-model"),
+                          tempfile("agent-exp-"), seeds = 1:2, reruns = "reference_rerun")
+as.data.frame(agent_ex)[, c("arm", "task", "seed", "status", "rounds")]
+```
+
+With a real model, give one client, a model and the container sandbox.
+`...` reaches every run's sandbox, such as `memory` and `cpus`:
+
+```{r eval = FALSE}
+client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
+runner <- ag_experiment_runner(client, model = "claude-sonnet-5-5", sandbox = "container",
+                               memory = "8g")
+ex <- hr_experiment(agent_arms, tasks, runner, "runs/repair", seeds = 1:5,
+                    max_usd = 20, run_usd = 3, reruns = "reference_rerun")
+hr_experiment_report(ex, "reference", rerun = "reference_rerun")
+```
+
+## Task sets {#task-sets}
+
+A task set is a frozen list of task specifications that experiments are
+measured on. `ag_task_set()` versions one by the hash of its content, so a
+changed prompt, test or file gives a new version. `ag_task_set_write()`
+saves it as plain ASCII JSON, `ag_task_set_read()` refuses a file whose
+content no longer matches its version (`ag_task_set_changed`), and
+`ag_task_set_tasks()` turns the specifications into tasks.
+
+```{r}
+set <- ag_task_set(list(list(
+  id = "add-one", prompt = "Make f() add one.", test = "testthat",
+  files = list("R/a.R" = "f <- function(x) x\n",
+               "tests/testthat/test-a.R" = "test_that('f', expect_equal(f(1), 2))\n"))),
+  name = "tiny")
+set
+path <- ag_task_set_write(set, tempfile("sets-"))
+identical(ag_task_set_read(path)$version, set$version)
+```
+
+A toy set of six tasks ships with the package:
+
+```{r}
+ag_task_set_read(system.file("agent-tasks", "toy.json", package = "harnessr"))
+```
+
+Six tasks detect only a large difference. More come from a package's own
+history: `ag_mine_tasks()` turns small commits that change code under
+`R/` and a test together into tasks that start at the parent commit, ask
+in the commit's words, and check with the commit's tests as hidden files
+the model never sees. `ag_task_set_verify()` keeps a task only when its
+tests fail before the fix and pass after it, in the sandbox, and says why
+it dropped each of the others. Both read your repository and change
+nothing in it.
+
+```{r eval = FALSE}
+mined <- ag_mine_tasks(".", "mine", max_tasks = 60)
+kept <- ag_task_set_verify(mined, ".", sandbox = "container")
+kept$verification
+tasks <- ag_task_set_tasks(kept, repo = ".")
+```
+
+A fix that changed an existing test file leaves an old version that checks
+the behaviour the task asks to change. A run takes that file out before the
+model starts, so the visible tests are the rest of the suite;
+`ag_task(replaced = "keep")` leaves it in.
+
+## Calibration {#calibrate}
+
+`ag_calibrate()` runs the steps above for a grid of settings on your
+model, under one budget:
+
+1. **Pairing check.** The base configuration runs the first
+   `pairing_tasks` tasks once. A run that ends `"error"`, or that stops
+   for malformed tool calls, means the model and the harness do not work
+   together; calibration stops with `ag_pairing_failed` and spends nothing
+   more.
+2. **Grid.** One arm per row of `grid`, with the base as the reference and
+   again as its rerun, through `hr_experiment()`, so an interrupted
+   calibration resumes.
+3. **Proposals.** A setting is proposed only when an arm with it was
+   "detected: better". The proposals go to `proposals.json` in its folder.
+   Nothing is applied: no default and no configuration changes.
+
+Offline, with the scripted client from above and a small base budget so
+the runs fit `max_usd`:
+
+```{r eval = has_git}
+cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
+                    grid = list(repair.rounds = 0), dir = tempfile("cal-"),
+                    max_usd = 1, base = hr_config("automated", budget.max_usd = 0.01),
+                    seeds = 1:2, pairing_tasks = 1)
+cal
+```
+
+Two seeds on two tasks are too few to tell, so the base value stays. With
+a real model:
+
+```{r eval = FALSE}
+set <- ag_task_set_read(system.file("agent-tasks", "toy.json", package = "harnessr"))
+cal <- ag_calibrate(client, "claude-sonnet-5-5", set,
+                    grid = list(tools.catalog = "bash_only", repair.rounds = c(1, 5)),
+                    dir = "calibration", max_usd = 30, sandbox = "container")
+cal$proposals
+```
+
+## From runs to a change {#change}
+
+A change found by looking at runs goes through four steps, and only a
+person adopts it:
+
+1. `hr_findings()` describes what runs show, and proposes nothing.
+2. `hr_propose()` registers a change before it is tested.
+3. `hr_gate()` decides it on tasks it was not found on.
+4. `hr_signoff()` records the person who accepts a passed gate.
+
+`hr_draft_patch()`, `hr_monitor()` and `hr_design_study()` feed this path.
+None of them applies a change or edits a default.
+
+### Findings
+
+`hr_findings()` reads an experiment's result, its table or its folder and
+says per arm what the runs show: runs scored and passed, the pass rate,
+budget stops, errors, cost, the tasks that passed under one seed and
+failed under another, and the tasks no arm passed. It writes nothing.
+
+```{r}
+f <- hr_findings(ex)
+f$arms[, c("arm", "scored", "passed", "pass_rate", "mean_usd")]
+head(f$findings, 3)
+```
+
+A finding describes the runs it read. The search that found it saw those
+tasks, so a gain there is usually larger than the gain on tasks the search
+never saw; the next step tests it elsewhere.
+
+### Proposals
+
+`hr_propose()` fixes, before anything is tested, the contrast between the
+arm with the change and the reference (from `hr_contrast()`, with its
+margin), the change, a hypothesis, the tasks the change was found on, and
+the most its test may spend. The proposal is hashed and time-stamped.
+`hr_contrast()` asks by default that the new arm also cost less per run
+(`cost_test = TRUE`).
+
+```{r}
+p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
+                change = list(context.strategy = "clear_then_summary"),
+                hypothesis = "Summaries cost less a run and pass within 15 points.",
+                search_tasks = names(tasks), max_usd = 5)
+p
+```
+
+### The gate {#gate}
+
+`hr_gate()` decides a proposal on an experiment with both arms. Per task it
+takes each arm's mean result over the seeds and the difference, new minus
+reference, with a cluster-robust interval over the tasks' clusters. The
+proposal passes when the lower end of the interval is above minus the
+margin and, when the contrast asks for it, the new arm cost less per run.
+
+It refuses, each with its own error class:
+
+- a proposal whose content changed since it was registered
+  (`hr_proposal_changed`);
+- an experiment with a run that started before the proposal was
+  registered (`hr_registration_after_scoring`): runs from
+  `hr_experiment()` record when each started, in local time with its UTC
+  offset, which the gate reads (a stamp with no offset is read as UTC),
+  and a table without `started` skips this check;
+- an experiment that uses a task the change was found on
+  (`hr_gate_not_heldout`);
+- an experiment that spent more than the proposal allowed
+  (`hr_gate_over_budget`).
+
+The held-out runs here are a table of 20 tasks the search never used:
+
+```{r}
+set.seed(4)
+p_task <- stats::runif(20, 0.5, 0.95)
+held <- expand.grid(arm = c("reference", "cheaper"), task = paste0("h", 1:20), seed = 1:5,
+                    stringsAsFactors = FALSE)
+held$correct <- stats::runif(nrow(held)) < p_task[as.integer(sub("h", "", held$task))]
+held$spent_usd <- ifelse(held$arm == "cheaper", 0.01, 0.02)
+g <- hr_gate(p, held)
+g
+```
+
+Running the gate on the search experiment is refused: its runs started
+before the proposal was registered, and it uses the tasks the change was
+found on. A held-out table with one search task in it is refused too:
+
+```{r}
+refused <- function(e) class(e)[1]
+tryCatch(hr_gate(p, ex), error = refused)
+leaky <- rbind(held, data.frame(arm = c("reference", "cheaper"), task = "t1", seed = 1,
+                                correct = TRUE, spent_usd = 0.02))
+tryCatch(hr_gate(p, leaky), error = refused)
+```
+
+### Sign-off
+
+`hr_signoff()` records that a person read a passed gate and accepts its
+change. It is a record: it changes no setting and no default. A failed
+gate, or one altered since it was decided, cannot be signed.
+
+```{r}
+s <- hr_signoff(g, by = "A. Reviewer", note = "Read the held-out runs.")
+s$by
+```
+
+To adopt the change, you set it yourself in your configuration. A change
+to a package default also needs its NEWS entry, which names the proposal,
+the gate and the sign-off (see "Changing a default" in CONTRIBUTING.md).
+
+### Draft patches
+
+`hr_draft_patch()` writes a proposed code change as a unified diff,
+`<name>.patch`, and a record of it, `<name>.json`, into a drafts folder.
+It reads the repository and writes nothing else; you apply the patch with
+`git apply`, or not. A draft of a tool (`kind = "tool"`) needs
+`allow_tools = TRUE` and a test file under `tests/` in the same patch.
+Pass a run configuration as `config` and, when you give no `allow_tools`,
+its locked `improve.propose_tools` sets it.
+
+```{r eval = has_git}
+repo <- tempfile("repo-")
+dir.create(repo)
+writeLines("f <- function(x) x + 0", file.path(repo, "f.R"))
+drafts <- tempfile("drafts-")
+patch <- hr_draft_patch(list("f.R" = "f <- function(x) x + 1\n"), repo, drafts,
+                        "add-one", why = "f() should add one.", proposal = p)
+cat(readLines(patch), sep = "\n")
+list.files(drafts)
+```
+
+### Watching for drift
+
+`hr_monitor()` compares the last `window` runs with the `window` before
+them: the pass rate, the cost per run and the denials per run, each with an
+interval. Pass a run configuration as `config` and, when you give no
+`mode`, its `improve.mode` sets it: `"report"` says what drifted, `"propose"` also drafts a hypothesis for each
+drift to test with `hr_propose()`, and `"off"` does nothing. Runs over time
+are not randomised between configurations, so a drift can start an
+experiment but cannot justify a change. The monitor has no mode that
+applies one, and refuses `"apply"`.
+
+```{r}
+runs <- data.frame(passed = c(rep(TRUE, 17), rep(FALSE, 3), rep(c(TRUE, FALSE), 10)),
+                   spent_usd = c(rep(0.10, 20), rep(0.18, 20)) + rep(c(-0.01, 0.01), 20))
+m <- hr_monitor(runs, window = 20, mode = "propose")
+m
+m$proposals$hypothesis[1]
+```
+
+### Designing a study
+
+`hr_design_study()` asks a model for one hypothesis and two arms, chosen
+only from the settings and values you list. The code then sizes the study
+with `hr_n_needed()`, from the margin and your measured `p_disc` (such as
+the rerun's flip rate), prices it at `run_usd` a run, and checks it against
+the held-out tasks you have and the budget you fixed. The model chooses
+what to test, never the size or the budget. It runs nothing.
+
+```{r}
+designer <- hr_mock_client(function(messages, params) {
+  '{"hypothesis": "Clearing old output with a summary passes as often and costs less.",
+    "new": {"name": "summary", "settings": {"context.strategy": "clear_then_summary"}},
+    "reference": {"name": "reference",
+                  "settings": {"context.strategy": "clear_tool_outputs"}},
+    "margin": 0.1, "rationale": "A summary keeps what matters in fewer tokens."}'
+})
+hr_design_study(designer, "Does a summary strategy cost less without losing passes?",
+                settings = list(context.strategy = list("clear_tool_outputs",
+                                                        "clear_then_summary")),
+                p_disc = 0.2, tasks_available = 150, run_usd = 0.3, max_usd = 100)
+```
+
+The design needs more held-out tasks than there are, so it is not marked
+runnable. A runnable design is still for a person to approve.
+
+```{r include = FALSE}
+hr_options(old)
+```

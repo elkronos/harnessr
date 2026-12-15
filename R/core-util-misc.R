@@ -228,8 +228,33 @@ clamp <- function(x, lo = -Inf, hi = Inf) {
 gr_abort <- function(msg, class = "gr_error", ...) {
   stop(structure(
     class = c(class, "gr_error", "error", "condition"),
-    list(message = msg, call = sys.call(-1), ...)
+    list(message = msg, call = user_facing_call(), ...)
   ))
+}
+
+#' The call an error names: the innermost call on the stack to a function
+#' this package exports, or NULL when there is none. The caller of
+#' gr_abort() is often an internal helper, such as registry_get() or
+#' chain_check_order(), whose name tells the user nothing about what they
+#' called.
+#' @noRd
+user_facing_call <- function() {
+  calls <- sys.calls()
+  exports <- getNamespaceExports("harnessr")
+  # Skip this function and gr_abort() itself.
+  for (i in rev(seq_len(max(length(calls) - 2L, 0L)))) {
+    fn <- calls[[i]][[1L]]
+    name <- if (is.symbol(fn)) {
+      as.character(fn)
+    } else if (is.call(fn) && length(fn) == 3L &&
+                 (identical(fn[[1L]], as.name("::")) || identical(fn[[1L]], as.name(":::")))) {
+      as.character(fn[[3L]])
+    } else {
+      NA_character_
+    }
+    if (!is.na(name) && name %in% exports) return(calls[[i]])
+  }
+  NULL
 }
 
 #' Emit a warning with a package class.

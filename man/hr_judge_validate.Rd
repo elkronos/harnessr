@@ -96,7 +96,10 @@ independent are too narrow. With \code{cluster} the record gains
 \code{clustered}: kappa, sensitivity and specificity with percentile
 intervals from a bootstrap that resamples whole clusters (\code{B}
 resamples, \code{seed}), and the number of clusters. The other fields, and
-the record's hash, are as without it.}
+\code{hash}, which covers the fields from \code{config_hash} to \code{validated_at},
+are as without it. \code{\link[=hr_judge_validation_save]{hr_judge_validation_save()}} writes \code{clustered} to
+the file, so a record made with \code{cluster} has a different
+\code{record_sha256} from one made without it.}
 
 \item{validation}{An \code{hr_judge_validation}.}
 
@@ -120,6 +123,8 @@ and \code{specificity_weighted} when the inclusion probabilities vary (one-row
 data frames: \code{estimate}, \code{lower}, \code{upper} and \code{n}), with \code{ceiling}
 \code{ceiling_design}, \code{n_ceiling}, \code{ceiling_raters} and \code{human_kappa} or
 \code{human_alpha} (one-row data frames: \code{estimate}, \code{lower} and \code{upper}),
+\code{clustered} with \code{cluster} (a data frame: \code{statistic}, \code{estimate},
+\code{lower}, \code{upper} and \code{clusters}),
 \code{registration_sha256} with \code{registration}, and with it
 \code{labels_imported_utc} when \code{labels} carries an \code{imported_utc} attribute
 (as \code{\link[=hr_scores_judge_labels]{hr_scores_judge_labels()}} gives it, from the scores), \code{origin}

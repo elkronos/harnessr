@@ -34,9 +34,11 @@ config_schema_build <- function() hr_schema(
                                 "common practice: the actor's model unless one is set",
                                 "inferred")),
   hr_param("model.effort", "enum",
-           choices = c("provider_default", "low", "medium", "high", "xhigh"),
+           choices = c("provider_default", "none", "minimal", "low", "medium", "high",
+                       "xhigh", "max"),
            help = paste("Reasoning effort the actor's requests ask for. provider_default sends",
-                        "none, so requests are as they were; a reasoning model only."),
+                        "none, so requests are as they were; a reasoning model only, and",
+                        "only a level the model's registry entry lists, where it lists any."),
            evidence = ev_config("cited",
                                 "common practice; the effect of effort depends on the model, so none is sent by default",
                                 "inferred")),
@@ -91,12 +93,13 @@ config_schema_build <- function() hr_schema(
            help = paste("Share of the model's window at which the harness compacts. A model",
                         "may change it during a run only within params.model_bounds."),
            evidence = ev_config("untested", "guess", "guess")),
-  hr_param("context.max_tokens", "number", default = 100000, min = 2000, max = Inf,
+  hr_param("context.max_tokens", "number", default = 100000, min = 4000, max = Inf,
            resolve = config_resolve_window,
            help = paste0("Most tokens the conversation is planned for, whatever the window: ",
                          "compaction triggers at its trigger share. \"window\" (or Inf) ",
                          "plans for the model's whole window: the measured effective window ",
-                         "when there is one, else the listed window, less the reply."),
+                         "when there is one, else the listed window, less the reply. ",
+                         "At least 4000: a smaller value is raised to it."),
            evidence = ev_config("untested",
                                 "guess: a cap below the largest windows, checked in calibration",
                                 "guess")),
@@ -125,19 +128,29 @@ config_schema_build <- function() hr_schema(
            evidence = ev_config("cited", "common practice", "inferred")),
   # Guards.
   hr_param("guards.repeat_threshold", "integer", default = 3L, min = 2, max = 20,
-           help = "Identical actions in a row before a warning; twice that stops the run.",
+           help = paste("Identical tool calls in a row before the model is warned; twice",
+                        "that stops the run with status guard."),
            evidence = ev_config("untested", "guess", "guess")),
   hr_param("guards.near_budget_fraction", "number", default = 0.9, min = 0.5, max = 1,
-           help = "Share of a cap at which the model is asked for its best submission.",
+           help = paste("Share of any cap at which the model is told, once, to finish now;",
+                        "that request may use the governor's reserve."),
            evidence = ev_config("untested", "practice, untested", "practice")),
   hr_param("guards.continue_truncated", "boolean", default = TRUE,
-           help = "Whether a reply cut at the output cap is continued.",
+           help = paste("Whether a reply cut at the output cap is followed up: a cut text",
+                        "reply is asked to continue, and a cut request that kept nothing",
+                        "(often a tool call too large for the cap) is sent again with a",
+                        "larger output cap, or the model is asked for smaller steps. FALSE:",
+                        "a cut text reply is the final reply, and a cut request that kept",
+                        "nothing ends the run as an error."),
            evidence = ev_config("cited", "common practice", "inferred")),
   hr_param("guards.max_continuations", "integer", default = 2L, min = 0, max = 5,
-           help = "Times one cut reply is continued before the model is asked for smaller steps.",
+           help = paste("Times in a row a cut reply is followed up (continued, or sent again",
+                        "with a larger cap) before the run takes the reply as it is or stops.",
+                        "Read only while guards.continue_truncated is TRUE."),
            evidence = ev_config("untested", "practice, untested", "practice")),
   hr_param("guards.empty_patch", "boolean", default = TRUE,
-           help = "Whether a model that finishes with no change is asked once to make one.",
+           help = paste("Whether a model that finishes with no change to any file is asked",
+                        "once to make one."),
            evidence = ev_config("untested", "practice, untested", "practice")),
   # Budgets. Each cap is on by default; Inf switches it off, which the
   # configuration reports.
@@ -160,7 +173,10 @@ config_schema_build <- function() hr_schema(
   # Safety. Tighten-only: an automated run may only make these safer.
   hr_param("safety.sandbox", "enum", choices = c("auto", "container", "copy"),
            help = paste("Where commands run; auto picks the container for a real model and",
-                        "the copy for an offline (mock or replay) client."),
+                        "the copy for an offline (mock or replay) client. The scale profile",
+                        "sets container, but a value you give replaces it: this is not a",
+                        "tighten-only setting. ag_run() refuses copy for a real model in",
+                        "every profile."),
            evidence = ev_config("cited", "common practice: the run is isolated", "inferred")),
   hr_param("safety.command_allowlist", "boolean", default = FALSE, tighten_only = "higher",
            help = paste("Whether shell commands must be on a list of known commands; others,",
@@ -171,7 +187,10 @@ config_schema_build <- function() hr_schema(
                                 "common practice; off until its cost to useful runs is measured",
                                 "inferred")),
   hr_param("safety.network", "boolean", default = FALSE, tighten_only = "lower",
-           help = "Whether commands may reach the network.",
+           help = paste("What the command policy does with a command that would use the",
+                        "network: FALSE denies it; TRUE asks a person, so an unattended or",
+                        "automated run still denies it. The container and seatbelt sandboxes",
+                        "deny network use whatever this says."),
            evidence = ev_config("cited", "common practice: no network in the sandbox", "inferred")),
   hr_param("safety.unattended", "boolean", default = FALSE, tighten_only = "higher",
            help = paste("Whether no person is there to ask: every action the policy would",
@@ -198,7 +217,9 @@ config_schema_build <- function() hr_schema(
            help = "Denied actions before the run stops.",
            evidence = ev_config("untested", "guess", "guess")),
   hr_param("safety.apply_patch", "boolean", default = FALSE, tighten_only = "lower",
-           help = "Whether the patch is applied to your own tree; never in automated runs.",
+           help = paste("Whether the patch of a run that ends \"passed\" is applied to your",
+                        "own tree; no other status applies one, and an automated run never",
+                        "does."),
            evidence = ev_config("cited",
                                 "common practice: a person reviews the patch",
                                 "practice")),
@@ -266,15 +287,16 @@ config_schema_build <- function() hr_schema(
   # Self-improvement. Off: nothing reviews, proposes or drafts. No value
   # applies a change.
   hr_param("improve.mode", "enum", choices = c("off", "report", "propose"),
-           help = paste("What the drift monitor (hr_monitor()) does with a run log: off, report",
-                        "what drifted, or also propose an experiment to test it. No value",
-                        "applies a change."),
+           help = paste("What the drift monitor does with a run log when handed this",
+                        "configuration (hr_monitor(config = )): off, report what drifted, or",
+                        "also propose an experiment to test it. No value applies a change."),
            evidence = ev_config("untested", paste(
              "a choice: runs over time are not randomised, so a drift can start an",
              "experiment but not justify a change"), "guess")),
   hr_param("improve.propose_tools", "boolean", default = FALSE, who = "locked",
-           help = paste("Whether hr_draft_patch() may draft a new or changed tool, with its",
-                        "tests, for a person to review. A model never registers one itself."),
+           help = paste("Whether hr_draft_patch(config = ) may draft a new or changed tool,",
+                        "with its tests, for a person to review. A model never registers one",
+                        "itself."),
            evidence = ev_config("untested", paste(
              "a choice: a tool a model wrote is reviewed as a patch before anyone",
              "registers it"), "guess")),
@@ -397,13 +419,24 @@ config_caps <- function(caps) {
 #' In an automated profile (`"automated"` or `"scale"`), a setting declared
 #' tighten-only, such as `safety.network` or `safety.mask_secrets`, may only
 #' be made safer than its default, or than the profile sets it; a looser
-#' value is an error of class `hr_loosened`. Every profile turns
+#' value is an error of class `hr_loosened`. `safety.sandbox` is not
+#' tighten-only: the `"scale"` profile sets it to `"container"`, and a value
+#' you give replaces that; [ag_run()] refuses the copy sandbox for a real
+#' model in every profile. Every profile turns
 #' `safety.secret_guard` on (see [hr_config_options()]). A run configuration
 #' wins over [hr_options()] for the run it is handed to.
+#'
+#' A name in `tools.extra` must be a registered tool (see
+#' `hr_modules("tool")`): an unknown name is an error of class
+#' `gr_unknown_method`, as it is when a run starts.
 #'
 #' @param profile `"laptop"`, `"automated"` or `"scale"`.
 #' @param ... Settings by name, such as `budget.max_usd = 1`.
 #' @param overlay A named list of settings for a model, applied before `...`.
+#'   It may change a cap but not switch one off: a cap set to `Inf` or
+#'   `"off"` in it is an error of class `hr_cap_off_refused`. It is kept in
+#'   `$overlay`, so [hr_config_profile_apply()] lays it on again over a
+#'   profile's settings.
 #' @param caps Several budget caps at once: a named list of `usd`, `steps`,
 #'   `minutes`, `calls` and `tokens` (each a number, or `Inf` or `"off"` to
 #'   switch that cap off), or `"off"` to switch them all off. Applied after
@@ -411,8 +444,9 @@ config_caps <- function(caps) {
 #'   default, leaves the caps as the profile sets them.
 #' @return An object of class `hr_config`: a list with `version`, `profile`,
 #'   `automated`, `values` (one resolved value per setting), `set` (the names
-#'   set by the profile, the overlay or you) and `caps_off` (the caps set to
-#'   `Inf`).
+#'   set by the profile, the overlay or you), `caps_off` (the caps set to
+#'   `Inf`), `given` (the names you set, by name or through `caps`) and, when
+#'   one was given, `overlay`.
 #' @seealso [hr_config_hash()], [hr_config_diff()], [hr_config_profile()]
 #' @family harness
 #' @export
@@ -448,6 +482,18 @@ hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay 
     gr_abort(sprintf("%s is set both in `caps` and by name; set it once.",
                      paste(both, collapse = ", ")), class = "gr_bad_setting")
   }
+  # An overlay is written for a model, not by the person running it, so it
+  # may change a cap but never switch one off.
+  off <- names(overlay)[names(overlay) %in% .hr_config_caps &
+                          vapply(overlay, function(v) {
+                            is.numeric(v) && length(v) == 1L && is.infinite(v) ||
+                              identical(v, "off")
+                          }, logical(1))]
+  if (length(off)) {
+    gr_abort(sprintf(paste0("An overlay may not switch a cap off (%s). Switch it off yourself, ",
+                            "by name or with `caps`."), paste(off, collapse = ", ")),
+             class = c("hr_cap_off_refused", "gr_bad_setting"))
+  }
   values <- .hr_config_profiles[[profile]]
   for (layer in list(overlay %||% list(), cap_values, user)) {
     for (nm in names(layer)) values[nm] <- list(layer[[nm]])
@@ -473,13 +519,37 @@ hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay 
     }
   }
   resolved[["params.model_bounds"]] <- config_check_bounds(resolved[["params.model_bounds"]])
+  config_check_extra_tools(resolved[["tools.extra"]])
   caps_off <- .hr_config_caps[vapply(.hr_config_caps, function(n) {
     is.infinite(resolved[[n]])
   }, logical(1))]
-  structure(list(version = .hr_config_version, profile = profile, automated = automated,
-                 values = resolved, set = names(values), caps_off = caps_off,
-                 given = union(names(user), names(cap_values))),
-            class = "hr_config")
+  out <- list(version = .hr_config_version, profile = profile, automated = automated,
+              values = resolved, set = names(values), caps_off = caps_off,
+              given = union(names(user), names(cap_values)))
+  # The overlay is kept so hr_config_profile_apply() can lay it on again
+  # over a profile's values. It is not hashed: its effect is in `values`.
+  if (length(overlay)) out$overlay <- overlay
+  structure(out, class = "hr_config")
+}
+
+#' Refuse a tools.extra name no layer registered as a tool. The tool kind is
+#' a core registry (hr_modules("tool")); before a layer has registered the
+#' kind, as while the package loads, there is nothing to check against.
+#' @noRd
+config_check_extra_tools <- function(extra) {
+  if (!length(extra)) return(invisible(NULL))
+  get <- hr_state$kind_access$tool$get
+  if (!is.function(get)) return(invisible(NULL))
+  known <- names(get()) %||% character(0)
+  unknown <- setdiff(unique(extra), known)
+  if (length(unknown)) {
+    gr_abort(sprintf(paste0("`tools.extra` names %s, which no layer registered as a tool. ",
+                            "Registered: %s."),
+                     paste0("'", unknown, "'", collapse = ", "),
+                     paste(sort(known), collapse = ", ")),
+             class = c("gr_unknown_method", "gr_bad_setting"))
+  }
+  invisible(NULL)
 }
 
 #' Refuse a model overlay that sets a locked setting, and a schema that lets

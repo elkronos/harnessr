@@ -59,22 +59,26 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
   live[["context.trigger_fraction"]] <- trigger
   if (length(model_bounds)) tools <- c(tools, list(ag_set_parameter_tool(model_bounds)))
   if (length(knowledge)) tools <- c(tools, ag_knowledge_tools())
+  # The model the run's sizes are read for: the run's own, else the client's.
+  # hr_model_info(NULL) would read the session's default model instead.
+  info_model <- model %ag||% ag_client_model(client)
   if (is.null(context_tokens)) {
     # What the conversation is planned for: the window less the reply, no
     # more than the measured effective window, and no more than the run's
     # own cap. A 1M-token window alone never reached its trigger, and every
     # step resent the whole conversation.
-    info <- suppressWarnings(hr_model_info(model))
+    info <- suppressWarnings(hr_model_info(info_model))
     room <- info$context_window - (max_output %ag||% info$max_output)
     eff <- suppressWarnings(as.numeric(info$effective_window))
     if (length(eff) == 1L && !is.na(eff)) room <- min(room, eff)
     if (is.numeric(max_context) && length(max_context) == 1L && !is.na(max_context)) {
       room <- min(room, max_context)
     }
+    # 4000 is also the least context.max_tokens takes.
     context_tokens <- as.integer(max(4000, room))
   }
   list(client = client, sandbox = sandbox, root = sandbox$root, trace = trace, model = model,
-       summary_model = summary_model, policy = policy,
+       info_model = info_model, summary_model = summary_model, policy = policy,
        tools = tools, tool_names = vapply(tools, function(t) t$name, ""), timeout = timeout,
        observation_cap = observation_cap, strategy = strategy, trigger = trigger,
        constraints = constraints, test_argv = test_argv, repair_rounds = as.integer(repair_rounds),
@@ -108,14 +112,34 @@ ag_loop_near_budget <- function(tr, fraction) {
     near(secs, g$max_wall_clock_s)
 }
 
-#' The body field that asks for thinking, for a Messages API client: none
-#' for "auto", adaptive thinking for "on", disabled for "off". Other APIs
-#' take no such field, and get none.
+#' The model a client calls when a request names none: its `model` field,
+#' or NULL when it has none.
 #' @noRd
-ag_thinking_body <- function(thinking, client) {
+ag_client_model <- function(client) {
+  m <- if (is.list(client)) client[["model", exact = TRUE]]
+  if (is.character(m) && length(m) == 1L && !is.na(m) && nzchar(m)) m else NULL
+}
+
+#' The body field that asks for thinking, for a Messages API client: none
+#' for "auto", adaptive thinking for "on", and for "off" the way the model's
+#' registry entry says it turns thinking off (`thinking_off`): "disabled" or
+#' not known sends type "disabled", "between_tools" sends that type, and
+#' "none" (a model that cannot turn it off) stops the run before the request
+#' is sent, since the provider would refuse it. Other APIs take no such
+#' field, and get none.
+#' @noRd
+ag_thinking_body <- function(thinking, client, model = NULL) {
   if (is.null(thinking) || identical(thinking, "auto")) return(list())
   if (!identical(client[["api", exact = TRUE]], "messages")) return(list())
-  list(thinking = list(type = if (identical(thinking, "on")) "adaptive" else "disabled"))
+  if (identical(thinking, "on")) return(list(thinking = list(type = "adaptive")))
+  info <- tryCatch(suppressWarnings(hr_model_info(model %ag||% "")), error = function(e) NULL)
+  off <- as.character(info$thinking_off %ag||% NA_character_)[1]
+  if (identical(off, "none")) {
+    ag_abort(sprintf(paste0("Model '%s' cannot turn thinking off, so model.thinking = \"off\" ",
+                            "would be refused. Use \"auto\" and a lower model.effort instead."),
+                     model), class = c("ag_thinking_unsupported", "ag_error"))
+  }
+  list(thinking = list(type = if (identical(off, "between_tools")) "between_tools" else "disabled"))
 }
 
 #' Give each message without a source tag one: the model's replies are
@@ -216,19 +240,25 @@ ag_loop_react_min <- function(state, ctx) {
                                    max_output = state$max_output %ag||% ctx$max_output,
                                    trace = tr, label = sprintf("agent.step.%d", state$step),
                                    tools = ctx$tools, closing = closing, effort = ctx$effort),
-                              ag_thinking_body(ctx$thinking, ctx$client)))
+                              ag_thinking_body(ctx$thinking, ctx$client,
+                                               ctx$info_model %ag||% ctx$model)))
     if (!isTRUE(res$ok)) {
       if (isTRUE(tr$budget_stop)) {
         hr_trace_event(tr, "cap", limit = tr$stop_reason %ag||% "budget", value = state$step)
         return(stop_with("budget", tr$stop_reason %ag||% "budget"))
       }
-      if (identical(res$finish_reason, "length") &&
+      if (identical(res$finish_reason, "length") && !isTRUE(ctx$continue_truncated)) {
+        hr_trace_event(tr, "guard", guard = "truncated", outcome = "stopped",
+                       reason = "guards.continue_truncated is FALSE")
+      }
+      if (identical(res$finish_reason, "length") && isTRUE(ctx$continue_truncated) &&
           state$continuations < ctx$max_continuations) {
         # Cut off before anything could be kept: often a tool call too large
         # for the output cap (a whole file in one `create`). Ask again with
         # a larger cap while the model allows one, then ask for smaller steps.
         state$continuations <- state$continuations + 1L
-        limit <- tryCatch(hr_model_info(ctx$model)$max_output, error = function(e) NULL)
+        limit <- tryCatch(hr_model_info(ctx$info_model %ag||% ctx$model)$max_output,
+                          error = function(e) NULL)
         cur <- state$max_output %ag||% ctx$max_output %ag||% limit
         bigger <- if (is.numeric(cur) && is.numeric(limit)) as.integer(min(cur * 2, limit)) else NULL
         if (!is.null(bigger) && bigger > cur) {

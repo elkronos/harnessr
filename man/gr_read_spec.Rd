@@ -59,7 +59,9 @@ gr_read_spec(
 \item{model}{Chat model id. \code{NULL} (the default) means the model of the
 client the spec is read with, so \code{hr_client(model = "gpt-4o-mini")} is the
 model that answers, is budgeted for and is billed. A model named here, or
-in a recipe, is used whatever the client's.}
+in a recipe, is used whatever the client's. In a recipe it also answers
+the segmenters that call a model (\code{contextual} with
+\code{context_source = "llm"}, and \code{proposition}), and so does \code{temperature}.}
 
 \item{temperature}{Sampling temperature, or \code{NULL} to omit the field. You do
 not need to null it yourself for reasoning models: it is dropped
@@ -143,7 +145,8 @@ for citations there asks the model to invent them. For \code{skim}, when its
 evidence has to be consolidated to fit and no \verb{[chunk N]} label survives
 the consolidation, citations are not asked for either
 (\code{notes$cite_dropped = TRUE}); when some survive, a citation is checked
-against those.}
+against those. \code{agentic} always asks for citations, whatever \code{cite} says:
+its evidence is the chunks the answer cites.}
 
 \item{skim_model, summary_model}{Optional cheaper models for the per-chunk
 stages. \code{skim_model} is used by \code{skim}'s extraction \strong{and} \code{rerank}'s
@@ -210,7 +213,9 @@ reading of the excerpts, not a check harnessr makes, so weigh it as you
 would any answer. Off by default because it changes what is sent: the
 prompts are longer, so a cache, a recorded replay or a \code{\link[=gr_read_many]{gr_read_many()}}
 store made without it does not answer a run with it, and the reverse.
-\code{screen} and \code{extract}, which answer no question, ignore it.}
+\code{screen} and \code{extract}, which answer no question, ignore it, and so
+does \code{agentic}, whose prompt does not carry the premise rule; asked of
+any of the three, it warns (class \code{gr_read_premise_ignored}).}
 
 \item{verify}{Check the answer's quotations against the chunks they come
 from, and let the check decide what is accepted. \code{FALSE} (the default)
@@ -254,9 +259,8 @@ the code called it "a number, and an arbitrary one".}
 
 \item{bm25_k1, bm25_b}{The Okapi BM25 parameters of the word-matching scores
 that \code{rerank} prefilters its candidates with and that \code{retrieve} blends
-in when embeddings are lexical. Defaults 1.5 and 0.75, the usual values
-given by Robertson and Zaragoza (2009), "The Probabilistic Relevance
-Framework: BM25 and Beyond"; not tuned on this package's tasks.
+in when embeddings are lexical. Defaults 1.5 and 0.75, the values BM25
+is usually run with; not tuned on this package's tasks.
 \code{bm25_k1} [0, 10], \code{bm25_b} [0, 1].}
 
 \item{lexical_blend}{For \code{retrieve} when the embeddings are lexical (the
@@ -299,9 +303,7 @@ one function. \code{"default"} keeps each reader's 0.6.0 ranking: \code{retrieve
 blends cosine with BM25 by \code{lexical_blend} when the embeddings are
 lexical and uses cosine alone otherwise, and \code{iterative} uses cosine
 alone, so on embeddings that are not lexical the two rank alike.
-\code{"rrf"} is reciprocal rank fusion (Cormack, Clarke and Buettcher 2009,
-"Reciprocal Rank Fusion outperforms Condorcet and individual Rank
-Learning Methods"): each chunk scores the sum of \code{1 / (rrf_k + rank)}
+\code{"rrf"} is reciprocal rank fusion: each chunk scores the sum of \code{1 / (rrf_k + rank)}
 over the two rankings, whatever the embeddings, and both readers fuse
 alike. It costs no request. Under \code{"rrf"}, \code{min_score} applies to the
 fused score, which lies between 0 and \code{2 / (rrf_k + 1)}, about 0.033 at
@@ -313,7 +315,7 @@ weighed against similarity, which lies between 0 and 1; the order, and
 so the plain top-k pick, is unchanged. Untested.}
 
 \item{rrf_k}{Under \code{fusion = "rrf"}, the constant \code{k}. [1, 1e4], default
-60, the value Cormack, Clarke and Buettcher (2009) use (\code{cited}); not
+60, the value reciprocal rank fusion is usually run with (\code{cited}); not
 tuned here. A larger \code{k} flattens the difference between top ranks.}
 
 \item{answer_format}{How the requests that answer the question report
@@ -533,14 +535,14 @@ keeps the store and cache keys it had before they existed.
 \item \code{accept_near_verbatim} (default \code{FALSE}, advanced): untested. Off, as the code behaved before the setting existed. Not measured as a stopping rule; on the labelled quotation set, 25 of 46 quotations with one content word swapped score near_verbatim (NEWS, 0.7.0).
 \item \code{max_merge_levels} (default \code{6}, advanced): untested. The cap the merge code had as a constant; not tuned.
 \item \code{restate_tokens} (default \code{1200}, advanced): untested. An arbitrary number, as its comment said when it was a constant; not measured.
-\item \code{bm25_k1} (default \code{1.5}, advanced): cited. Robertson and Zaragoza (2009), "The Probabilistic Relevance Framework: BM25 and Beyond", give k1 between 1.2 and 2.0 as usual; not tuned here.
-\item \code{bm25_b} (default \code{0.75}, advanced): cited. Robertson and Zaragoza (2009), "The Probabilistic Relevance Framework: BM25 and Beyond", give b = 0.75 as usual; not tuned here.
+\item \code{bm25_k1} (default \code{1.5}, advanced): cited. The usual published range for BM25's k1 is 1.2 to 2.0; 1.5 is within it. Not tuned here.
+\item \code{bm25_b} (default \code{0.75}, advanced): cited. 0.75 is the usual published value of BM25's b. Not tuned here.
 \item \code{lexical_blend} (default \code{0.5}, advanced): untested. An even blend, set when the offline path was written.
 \item \code{unskip_k} (default \code{0}, advanced): untested. Off (0), so the plan is followed as it was before the setting existed. Not measured.
 \item \code{reread_on} (default \code{"never"}, advanced): untested. "never", so a run makes the requests it made before the setting existed. Not measured.
 \item \code{low_score} (default \code{"not_found"}, advanced): untested. "not_found", the behaviour before the setting existed: no answer request. Not measured.
 \item \code{fusion} (default \code{"default"}, advanced): untested. "default" keeps the 0.6.0 ranking of each reader. Reciprocal rank fusion is not compared with it here.
-\item \code{rrf_k} (default \code{60}, advanced): cited. Cormack, Clarke and Buettcher (2009), "Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods", SIGIR, use k = 60; not tuned here.
+\item \code{rrf_k} (default \code{60}, advanced): cited. 60 is the value published with reciprocal rank fusion. Not tuned here.
 \item \code{answer_format} (default \code{"parsed"}, advanced): untested. "parsed", the requests sent before the setting existed. Published comparisons of forced schemas and free text disagree; owner decision DEC-05 keeps the question open until a live comparison.
 \item \code{premise_verdict} (default \code{"sentence"}, advanced): untested. "sentence", the requests premise = TRUE sent before the setting existed. Not measured.
 \item \code{findings} (default \code{"text"}, advanced): untested. "text", the requests sent before the setting existed. Not measured.
@@ -568,8 +570,9 @@ an effort the client's \code{extra_body} sets. An \code{\link[=hr_ellmer_client]
 it per call, says so once (\code{gr_effort_unsupported}) and does not record it
 as sent. A value is passed
 through as given; one that is not \code{"none"}, \code{"minimal"}, \code{"low"},
-\code{"medium"}, \code{"high"} or \code{"xhigh"} is warned about (\code{gr_effort_unknown}) and
-sent anyway, since providers add levels.
+\code{"medium"}, \code{"high"}, \code{"xhigh"} or \code{"max"} is warned about
+(\code{gr_effort_unknown}) and sent anyway, since providers add levels. A model
+whose registry entry lists its levels refuses any other before sending.
 
 Each request's effort is in its trace step (\code{params$effort}, and an \code{effort}
 column of \code{as.data.frame(trace)}), and \code{\link[=gr_audit_report]{gr_audit_report()}} shows it beside

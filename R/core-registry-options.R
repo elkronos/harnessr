@@ -635,7 +635,8 @@ check_option <- function(name, value) {
 #'     choice.}
 #'   \item{`offline_only` (FALSE)}{Whether a request that would reach a
 #'     model is refused, with an error of class `hr_offline_only`: one sent
-#'     over HTTP, through an ellmer chat, or to a backend function. Mock,
+#'     over HTTP, through an ellmer chat, or to a backend function, and an
+#'     embeddings request ([hr_embed()]'s `fallback` then decides). Mock,
 #'     script and replay clients still answer. A coding-agent run with an
 #'     offline client turns it on, so a mock whose handler calls a real
 #'     client cannot spend money in a run that has no dollar cap.}

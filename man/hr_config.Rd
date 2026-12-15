@@ -16,7 +16,11 @@ hr_config(
 
 \item{...}{Settings by name, such as \code{budget.max_usd = 1}.}
 
-\item{overlay}{A named list of settings for a model, applied before \code{...}.}
+\item{overlay}{A named list of settings for a model, applied before \code{...}.
+It may change a cap but not switch one off: a cap set to \code{Inf} or
+\code{"off"} in it is an error of class \code{hr_cap_off_refused}. It is kept in
+\verb{$overlay}, so \code{\link[=hr_config_profile_apply]{hr_config_profile_apply()}} lays it on again over a
+profile's settings.}
 
 \item{caps}{Several budget caps at once: a named list of \code{usd}, \code{steps},
 \code{minutes}, \code{calls} and \code{tokens} (each a number, or \code{Inf} or \code{"off"} to
@@ -27,8 +31,9 @@ default, leaves the caps as the profile sets them.}
 \value{
 An object of class \code{hr_config}: a list with \code{version}, \code{profile},
 \code{automated}, \code{values} (one resolved value per setting), \code{set} (the names
-set by the profile, the overlay or you) and \code{caps_off} (the caps set to
-\code{Inf}).
+set by the profile, the overlay or you), \code{caps_off} (the caps set to
+\code{Inf}), \code{given} (the names you set, by name or through \code{caps}) and, when
+one was given, \code{overlay}.
 }
 \description{
 \code{hr_config()} builds one validated object that holds every setting of a
@@ -47,9 +52,16 @@ them all off.
 In an automated profile (\code{"automated"} or \code{"scale"}), a setting declared
 tighten-only, such as \code{safety.network} or \code{safety.mask_secrets}, may only
 be made safer than its default, or than the profile sets it; a looser
-value is an error of class \code{hr_loosened}. Every profile turns
+value is an error of class \code{hr_loosened}. \code{safety.sandbox} is not
+tighten-only: the \code{"scale"} profile sets it to \code{"container"}, and a value
+you give replaces that; \code{\link[=ag_run]{ag_run()}} refuses the copy sandbox for a real
+model in every profile. Every profile turns
 \code{safety.secret_guard} on (see \code{\link[=hr_config_options]{hr_config_options()}}). A run configuration
 wins over \code{\link[=hr_options]{hr_options()}} for the run it is handed to.
+
+A name in \code{tools.extra} must be a registered tool (see
+\code{hr_modules("tool")}): an unknown name is an error of class
+\code{gr_unknown_method}, as it is when a run starts.
 }
 \examples{
 cfg <- hr_config("laptop", budget.max_usd = 1)

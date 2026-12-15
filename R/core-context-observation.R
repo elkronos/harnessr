@@ -94,7 +94,12 @@ hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"),
     return(done(out, TRUE, spill))
   }
   cut_lines <- length(lines) - h - t
-  cut_tokens <- sum(tok[seq.int(h + 1L, length.out = cut_lines)])
+  # The cut text counted as one text, as `full` is. The per-line counts in
+  # `tok` are for fitting lines in the room: each carries the tokenizer's own
+  # framing and a line break, so their sum overstated the cut, by close to
+  # two thirds on a log of short lines.
+  cut_tokens <- as.integer(hr_count_tokens(
+    paste(lines[seq.int(h + 1L, length.out = cut_lines)], collapse = "\n"), model = model))
   out <- c(lines[seq_len(h)], note(cut_lines, cut_tokens),
            lines[seq.int(length(lines) - t + 1L, length.out = t)])
   done(paste(out, collapse = "\n"), TRUE, spill)

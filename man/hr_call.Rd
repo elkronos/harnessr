@@ -40,8 +40,17 @@ context window); otherwise the reasoning can use all of it and the reply
 come back empty. The API then no longer holds the reply to the smaller
 cap, and the provider bills the extra tokens if the model uses them.}
 
-\item{temperature}{Sampling temperature. \code{hr_call()} drops it for reasoning
-models that reject it.}
+\item{temperature}{Sampling temperature, or \code{NULL} (the default) for
+\code{hr_options("temperature")}. \code{hr_call()} drops it for reasoning models
+and other models that reject it (see \code{\link[=hr_model_info]{hr_model_info()}}), and on the
+Messages API (\code{api = "messages"} in \code{\link[=hr_client]{hr_client()}}), which takes none: the
+trace then records it as \code{unsent_temperature} in the step's \code{params}, and
+\code{params_sent} has no temperature. An \code{\link[=hr_mock_client]{hr_mock_client()}},
+\code{\link[=hr_backend_client]{hr_backend_client()}} or \code{\link[=hr_ellmer_client]{hr_ellmer_client()}} handler finds in
+\code{params$temperature} the temperature an HTTP request would carry, so
+\code{NULL} when it would carry none. On the Messages API the temperature is
+left out of the \code{\link[=hr_cache]{hr_cache()}} key, so requests that differ only by it share
+an entry; the \code{\link[=hr_replay_client]{hr_replay_client()}} key keeps it.}
 
 \item{schema}{Optional JSON Schema (as a list) requesting structured output.}
 
@@ -56,7 +65,8 @@ models that reject it.}
 \item{effort}{Reasoning effort for this call, or \code{NULL} (the default) to
 send none. One string, or a character vector named by label prefix,
 resolved against \code{label} as \code{\link[=gr_read_spec]{gr_read_spec()}} describes. Sent only when
-\code{model} is a reasoning model (see \code{\link[=hr_model_info]{hr_model_info()}}), as \code{reasoning = {effort}} on the Responses API and \code{reasoning_effort} on Chat Completions;
+\code{model} is a reasoning model (see \code{\link[=hr_model_info]{hr_model_info()}}), as \code{reasoning = {effort}} on the Responses API, \code{reasoning_effort} on Chat Completions
+and \code{output_config = {effort}} on the Messages API;
 an \code{\link[=hr_mock_client]{hr_mock_client()}} or \code{\link[=hr_backend_client]{hr_backend_client()}} handler finds it in
 \code{params$effort}. Must be named in full, since it follows \code{...}. It may
 also be an \code{\link[=hr_effort_escalate]{hr_effort_escalate()}} policy, which sends the call at its

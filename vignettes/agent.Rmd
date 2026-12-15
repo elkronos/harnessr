@@ -84,9 +84,11 @@ model <- hr_script_client(list(
 ```
 
 `ag_run()` runs the task under a run configuration (`hr_config()`). The
-`"automated"` profile is the one for runs nobody watches: its caps are on
-(100 steps, 3 US dollars, 1800 seconds, 120 calls) and its safety settings
-can only be made stricter.
+`"automated"` profile is the one for runs nobody watches: nobody is asked
+to approve a call, and its safety settings can only be made stricter. The
+caps (100 steps, 120 calls, 3 US dollars, 1800 seconds and 2 million
+tokens) are on under every profile. `vignette("configuration")` covers the
+profiles and settings.
 
 ```{r}
 run_dir <- tempfile("run-")
@@ -98,8 +100,9 @@ cat(res$patch)
 The run passed: after the model finished, the tests ran in the copy and
 passed. The patch is the change against the commit the run started from.
 Nothing was written to `repo`; with `safety.apply_patch = TRUE` (not
-allowed in the `"automated"` profile) a passing patch is applied to your
-working tree.
+allowed in the `"automated"` profile) the patch of a run that ends
+`"passed"` is applied to your working tree, and no other status applies
+one.
 
 ## The run folder
 
@@ -109,10 +112,13 @@ Every run writes one folder:
 list.files(run_dir)
 ```
 
-`run.json` holds the task and the hash of the configuration;
-`checkpoint.rds` the state after the latest step; `trace.json` every request
-and event; `patch.diff` the change; `result.json` the terminal state and
-the numbers; and `report.html` a page for reading the run. `ag_result()`
+`run.json` holds the task, the hash of the configuration and what the run
+ran with; `config.rds` the configuration itself; `checkpoint.rds` the state
+after the latest step; `trace.json` every request and event; `spill/` the
+full output of tool calls too long to show the model whole;
+`spent_usd.txt` the running spend; `patch.diff` the change; `result.json`
+the terminal state and the numbers; and `report.html` a page for reading
+the run. `ag_result()`
 reads a folder back, and `ag_report()` rebuilds its page.
 
 ```{r}
@@ -130,7 +136,8 @@ system prompt suggests running only the tests that cover a change.
 
 Another layer or package can add a tool with `hr_register("tool", ...)`.
 A run offers it only when `tools.extra` names it, and only if it is
-read-only. Such a tool gets the workspace's `root`, a `path()` function and
+read-only. `hr_config()` refuses a `tools.extra` name that no layer
+registered, so register the tool before you build the configuration. Such a tool gets the workspace's `root`, a `path()` function and
 the timeout, nothing else of the run; it returns its text, or a list with
 `text` and `ok = FALSE`. A run stops with an error if the tool changes the
 workspace, and `run.json` keeps each extra tool's name and version.
@@ -153,45 +160,28 @@ A tool never stops the run with an error: bad
 arguments, a path outside the copy or a failed command come back to the
 model as text that says what to fix.
 
-Before a call runs it passes the policy, `ag_policy()`. Its rules are
-checked in order and the first with an opinion decides:
+Before a call runs it passes the policy, `ag_policy()`, whose rules are
+checked in order. A run may not change its tests or the files that say
+how it is graded, push, reach the network, or run commands that cannot be
+undone:
 
 ```{r}
 pol <- ag_policy()
-pol
 ag_policy_check(pol, list(name = "bash", arguments = '{"command": "git push"}'))$rule
 ag_policy_check(pol, list(name = "edit",
   arguments = '{"path": "tests/testthat/test-a.R", "old_text": "2", "new_text": "1"}'))$rule
-ag_policy_check(pol, list(name = "bash", arguments = '{"command": "curl example.org"}'))$rule
 ```
 
-A run may not change its tests or the files that say how it is graded, push,
-reach the network, or run commands that cannot be undone. A denied call is
-not run; the model is told which rule denied it. After five denials the run
-stops. In an automated run nobody is asked to approve anything, so a call
-that would need a person is a denial, and the policy may only be made
-stricter: `ag_policy(network = TRUE)` is an error there.
-
-A shell command is judged by what it writes, so reading a test file, or
-sending output to `/dev/null` beside one, is allowed:
-
-```{r}
-ag_policy_check(pol, list(name = "bash",
-  arguments = '{"command": "ls tests 2>/dev/null; cat DESCRIPTION > notes.txt"}'))$decision
-ag_policy_check(pol, list(name = "bash",
-  arguments = '{"command": "echo x >> tests/testthat/test-a.R"}'))$rule
-```
-
-The rules read a command before it runs and cannot see a write made by R
-or Python code. So after every allowed call the run compares the workspace
-with its starting commit under the protected paths, puts back anything
-changed there and counts it as a denial. The rules stop an honest model
-that wanders and put a tampering one on record; the container, below,
-keeps a command that gets past them inside the workspace.
+A denied call is not run; the model is told which rule denied it, and
+after five denials the run stops. After every allowed call the run also
+puts back any change under the protected paths, such as one made by R
+code the rules cannot read, and counts it as a denial.
+`vignette("agent-safety")` covers every rule, the check after each call,
+the sandboxes, how credentials are kept out, and auditing runs.
 
 ## The test gate and repair rounds
 
-When the model finishes, the tests run. If they fail, the failures go back
+The tests run once the model finishes. If they fail, the failures go back
 to the model and the loop goes on, up to `repair.rounds` (3) more times. If
 the rounds run out, the run ends `"failed"` and the best attempt, the one
 with the fewest failures, is put back.
@@ -210,16 +200,21 @@ vapply(failed$rounds, function(r) r$detail, "")
 ## Guards and caps
 
 The loop watches for a model that is stuck. The same call three times in a
-row gets one warning, then stops the run (`"guard"`); three malformed calls
-in a row stop it too. A reply cut off at the output limit is continued; one
-cut off before anything in it could be kept, such as a tool call too large
-for the cap, is asked again with a larger cap, up to the model's limit,
-and then the model is asked to take smaller steps. A
+row gets one warning, and three more in a row stop the run (`"guard"`);
+three malformed calls in a row stop it too. A reply cut off at the output
+limit is continued; one cut off before anything in it could be kept, such
+as a tool call too large for the cap, is asked again with a larger cap, up
+to the model's limit, and then the model is asked to take smaller steps.
+`guards.max_continuations` (2) bounds how many times in a row, and
+`guards.continue_truncated = FALSE` turns both off: a cut text reply is
+taken as the final reply, and a cut request that kept nothing ends the run
+as `"error"`. A
 model that finishes without changing anything is asked once whether it
 meant to. Near its budget the model is told to finish.
 
 The governor counts every step, so whichever cap comes first stops the run
-cleanly, as `"budget"`:
+cleanly, as `"budget"`. "Caps" in `vignette("configuration")` says how to
+switch one off on purpose and how a run records it.
 
 ```{r}
 searching <- hr_script_client(lapply(1:10, function(i) {
@@ -257,35 +252,18 @@ ag_replay(run_dir)$same_patch
 ## Running with a real model
 
 A run with a real model needs two things, and `ag_run()` refuses to start
-without them:
+without them (an error of class `ag_unsafe`):
 
-- A dollar cap, `budget.max_usd`, which every profile sets.
+- A dollar cap, `budget.max_usd`, which is 3 US dollars unless you switch
+  it off and pass `allow_uncapped = TRUE`.
 - The container sandbox. The copy sandbox used above runs commands on your
   machine with your credentials hidden, but it cannot stop network use or
   reads outside the copy, so it runs offline clients only. The container
-  sandbox runs every command in a container with no network, a read-only
-  root and a memory limit, the copy its only writable folder.
+  needs Docker, or colima on a Mac (`colima start`), and an image built
+  once with `ag_sandbox_image()`.
 
-The container sandbox needs Docker, or colima on a Mac (`colima start`),
-and an image built once with `ag_sandbox_image()`. Building it downloads an
-R base image of about 1 GB the first time.
-
-Each container has a memory limit, `"4g"` unless you pass `memory` to the
-run, and no CPU limit unless you pass `cpus`. A test run the container
-kills for running out of memory ends the run `"error"` with stop reason
-`"out_of_memory"`, so a container too small never reads as code that
-fails. To choose the limit, and how many runs to start at once,
-`ag_sandbox_size()` runs each task's tests once and measures them; it
-calls no model:
-
-```{r eval = FALSE}
-size <- ag_sandbox_size(tasks, memory = "8g")
-size            # peak memory, slowest run, and a suggested limit and workers
-size$runs       # one row per test run
-```
-
-`run.json` keeps the limits a run had and the CPUs and memory of the
-machine it ran on.
+"Sandboxes" in `vignette("agent-safety")` says what each sandbox isolates
+and how to size the container's memory with `ag_sandbox_size()`.
 
 The client must hand tool calls back unrun, so the policy and the sandbox
 see them: use `hr_client(api = "messages")` for Claude, or
@@ -303,39 +281,34 @@ res <- ag_run(task, client, hr_config("automated"),
 ```
 
 The conversation is planned for at most `context.max_tokens` (100,000) tokens,
-or the model's window if that is smaller: past the trigger share of it, old
-tool output is cleared. A window of a million tokens would otherwise never
+or the model's window if that is smaller, and never fewer than 4,000: past
+the trigger share of it, old tool output is cleared. With no `model` and
+no `model.actor`, the window and the reply limit are those of the
+client's own model. A window of a million tokens would otherwise never
 reach its trigger, and every step would resend everything.
 
 ## Comparing settings
 
 One run says little: a model can pass a task on one try and fail it on the
 next. To learn whether a setting helps, run several arms on the same tasks
-and seeds with `hr_experiment()`, and compare each arm with a reference and
-a rerun of the reference with `hr_experiment_report()`. The rerun shows how
-much results move with no change at all; an arm is called better or worse
-only when the difference clears that.
+and seeds with `hr_experiment()` and `ag_experiment_runner()`, and compare
+each arm with a reference and a rerun of the reference with
+`hr_experiment_report()`. `ag_calibrate()` does this for a grid of
+settings on your model and writes what it found as proposals; it changes
+nothing.
 
 ```{r eval = FALSE}
-set <- ag_task_set_read(system.file("agent-tasks", "toy.json", package = "harnessr"))
 ref <- ag_reference_config()
 arms <- list(reference = ref, reference_rerun = ref,
              `repair-0` = hr_config("automated", repair.rounds = 0))
-runner <- ag_experiment_runner(client, model = "your-model", sandbox = "container")
+runner <- ag_experiment_runner(client, model = "claude-sonnet-5-5", sandbox = "container")
+set <- ag_task_set_read(system.file("agent-tasks", "toy.json", package = "harnessr"))
 ex <- hr_experiment(arms, ag_task_set_tasks(set), runner, "runs/repair",
-                    seeds = 1:5, max_usd = 20)
+                    seeds = 1:5, max_usd = 20, reruns = "reference_rerun")
 hr_experiment_report(ex, "reference", rerun = "reference_rerun")
-hr_experiment_metrics(ex)
 ```
 
-Six toy tasks are too few to detect anything but a large difference;
-`hr_mdd()` says how large. More tasks come from a package's own history:
-`ag_mine_tasks()` turns commits that change code and tests together into
-tasks whose tests the model never sees, and `ag_task_set_verify()` keeps
-those that fail before the fix and pass after it. When a fix changed an
-existing test file, the old version checks the behaviour the task asks to
-change, so a run takes it out before the model starts and the visible tests
-are the rest of the suite; `ag_task(replaced = "keep")` leaves it.
-
-`ag_calibrate()` does this for a grid of settings on your model and writes
-what it found as proposals. It changes nothing; the decision stays yours.
+`vignette("experiments")` covers experiments, task sets mined from a
+package's history, calibration, and the path from a finding to a change: a
+proposal registered before it is tested, a gate on held-out tasks, and a
+person's sign-off.

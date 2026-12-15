@@ -21,13 +21,19 @@ models_file_columns <- c(
   id = "string", context_window = "count", max_output = "count",
   input_usd = "price", output_usd = "price", cached_input_usd = "price",
   cache_write_usd = "price", reasoning = "flag", supports_temperature = "flag", kind = "kind",
-  dimensions = "count", as_of = "month", effective_window = "count", family = "string"
+  dimensions = "count", as_of = "month", effective_window = "count", family = "string",
+  effort_levels = "levels", thinking_off = "thinking_off"
 )
 
 # The columns of the shipped file, all required, in the order of the entries
 # it builds. It has no price columns.
 models_file_seed_columns <- c("id", "context_window", "max_output", "reasoning",
                               "supports_temperature", "kind", "dimensions", "as_of", "family")
+
+# How a model turns thinking off, where it can: "disabled" sends
+# `thinking = {type: "disabled"}`, "between_tools" sends that type, and
+# "none" means the model cannot turn it off.
+.hr_thinking_off <- c("disabled", "between_tools", "none")
 
 #' Stop on a malformed models file, naming the row and column.
 #'
@@ -103,6 +109,22 @@ models_file_cells <- function(x, column, type, fail) {
     kind = {
       for (i in which(!blank)) {
         if (!x[i] %in% c("chat", "embedding")) bad(i, "a kind; use chat or embedding")
+      }
+      ifelse(blank, NA_character_, x)
+    },
+    levels = {
+      for (i in which(!blank)) {
+        if (!grepl("^[a-z]+(\\|[a-z]+)*$", tolower(x[i]))) {
+          bad(i, "a list of effort levels; separate them with '|', such as low|medium|high")
+        }
+      }
+      ifelse(blank, NA_character_, tolower(x))
+    },
+    thinking_off = {
+      for (i in which(!blank)) {
+        if (!x[i] %in% .hr_thinking_off) {
+          bad(i, sprintf("a way to turn thinking off; use %s", paste(.hr_thinking_off, collapse = ", ")))
+        }
       }
       ifelse(blank, NA_character_, x)
     },
@@ -222,11 +244,13 @@ models_file_seed <- function(file) {
   }
   f <- models_file_read(file, shipped = TRUE)
   cl <- f$cells
+  opt <- function(col, i) if (col %in% f$columns) cl[[col]][i] else NA_character_
   out <- lapply(seq_len(f$n), function(i) {
     list(id = cl$id[i], context_window = cl$context_window[i], max_output = cl$max_output[i],
          input_usd = NA_real_, output_usd = NA_real_, reasoning = cl$reasoning[i],
          supports_temperature = cl$supports_temperature[i], kind = cl$kind[i],
-         dimensions = cl$dimensions[i], as_of = cl$as_of[i], family = cl$family[i])
+         dimensions = cl$dimensions[i], as_of = cl$as_of[i], family = cl$family[i],
+         effort_levels = opt("effort_levels", i), thinking_off = opt("thinking_off", i))
   })
   stats::setNames(out, cl$id)
 }
@@ -272,7 +296,8 @@ model_entry <- function(id, given, as_of = NULL) {
   defaults <- list(input_usd = NA_real_, output_usd = NA_real_, reasoning = FALSE,
                    supports_temperature = TRUE, kind = "chat", dimensions = NA_integer_,
                    cached_input_usd = NA_real_, cache_write_usd = NA_real_,
-                   effective_window = NA_integer_, family = NA_character_)
+                   effective_window = NA_integer_, family = NA_character_,
+                   effort_levels = NA_character_, thinking_off = NA_character_)
   pick <- function(nm) {
     if (has(nm)) return(given[[nm]])
     if (!is.null(base) && !is.null(base[[nm]])) return(base[[nm]])
@@ -355,8 +380,44 @@ model_entry <- function(id, given, as_of = NULL) {
     cached_input_usd = as_num1(pick("cached_input_usd")),
     cache_write_usd = as_num1(pick("cache_write_usd")),
     effective_window = effective_window,
-    family = model_family_check(pick("family"))
+    family = model_family_check(pick("family")),
+    effort_levels = model_levels_check(pick("effort_levels")),
+    thinking_off = model_thinking_off_check(pick("thinking_off"))
   )
+}
+
+#' The effort levels a model takes, as stored: one string of lower-case
+#' levels joined by '|', or NA when not known. A character vector of levels
+#' is joined.
+#' @noRd
+model_levels_check <- function(levels) {
+  if (is.null(levels) || !length(levels) || all(is.na(levels))) return(NA_character_)
+  if (!is.character(levels)) {
+    gr_abort("`effort_levels` must be a character vector of effort levels, or NA.",
+             class = "gr_bad_setting", column = "effort_levels")
+  }
+  parts <- unique(tolower(trimws(unlist(strsplit(levels[!is.na(levels)], "|", fixed = TRUE)))))
+  parts <- parts[nzchar(parts)]
+  if (!length(parts)) return(NA_character_)
+  if (!all(grepl("^[a-z]+$", parts))) {
+    gr_abort("`effort_levels` must be effort levels of lower-case letters, such as c(\"low\", \"high\").",
+             class = "gr_bad_setting", column = "effort_levels")
+  }
+  paste(parts, collapse = "|")
+}
+
+#' How a model turns thinking off, as stored: one of .hr_thinking_off or NA.
+#' @noRd
+model_thinking_off_check <- function(x) {
+  x <- as_chr1(x, NA_character_)
+  if (is.na(x) || !nzchar(trimws(x))) return(NA_character_)
+  x <- trimws(x)
+  if (!x %in% .hr_thinking_off) {
+    gr_abort(sprintf("`thinking_off` must be one of %s, or NA.",
+                     paste(sprintf("\"%s\"", .hr_thinking_off), collapse = ", ")),
+             class = "gr_bad_setting", column = "thinking_off")
+  }
+  x
 }
 
 #' A model family as stored: one lower-case name of letters, digits, '.',
@@ -406,6 +467,10 @@ model_family_check <- function(family) {
 #'   \item{`dimensions`}{Embedding dimensions, for an embedding model.}
 #'   \item{`family`}{The model's family, such as `openai` or `anthropic`;
 #'     see [hr_register_model()].}
+#'   \item{`effort_levels`}{The reasoning efforts the model takes, joined by
+#'     `|`, such as `low|medium|high`; see [hr_register_model()].}
+#'   \item{`thinking_off`}{`disabled`, `between_tools` or `none`; see
+#'     [hr_register_model()].}
 #' }
 #'
 #' A row that gives both `context_window` and `max_output` registers the

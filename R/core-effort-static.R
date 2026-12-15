@@ -27,7 +27,7 @@
 
 #' The reasoning efforts harnessr knows. Others are sent as given, with a warning.
 #' @noRd
-.gr_effort_levels <- c("none", "minimal", "low", "medium", "high", "xhigh")
+.gr_effort_levels <- c("none", "minimal", "low", "medium", "high", "xhigh", "max")
 
 #' Check an `effort` setting and say what is wrong with it.
 #'
@@ -162,15 +162,47 @@ effort_for <- function(effort, label) {
 #'
 #' A model that does not reason refuses the field with a 400, so it is left
 #' out, as `temperature` is left out for a model that refuses that. Left out
-#' without a warning: a recipe that reads with a cheap non-reasoning
-#' `skim_model` and answers with a reasoning model is an ordinary setup, and
-#' the effort reaches every call that can take it. Each step of the trace
-#' records the effort its request carried, so what was and was not sent is on
-#' the record either way.
+#' without a warning when the registry knows the model: a recipe that reads
+#' with a cheap non-reasoning `skim_model` and answers with a reasoning model
+#' is an ordinary setup, and the effort reaches every call that can take it.
+#' For a model the registry only guessed at (`certain = FALSE`), leaving it
+#' out may be wrong, so that is warned about once per model per session
+#' (class `hr_effort_unsent`), naming the registration that sends it. Each
+#' step of the trace records the effort its request carried, so what was and
+#' was not sent is on the record either way.
+#'
+#' A model whose entry lists the efforts it takes (`effort_levels`) is never
+#' sent another: the call stops here, before anything is spent, instead of
+#' coming back as a provider's 400.
 #' @noRd
 effort_to_send <- function(effort, label, info) {
-  if (is.null(effort) || !isTRUE(info$reasoning)) return(NULL)
-  effort_for(effort, label)
+  if (is.null(effort)) return(NULL)
+  if (!isTRUE(info$reasoning)) {
+    v <- effort_for(effort, label)
+    model <- as_chr1(info$id, "")
+    if (!is.null(v) && !isTRUE(info$certain) && nzchar(model) &&
+        price_warning_first("effort_unsent", model)) {
+      price_warn(sprintf(paste0(
+        "Reasoning effort '%s' was not sent to '%s': the registry does not know that model, ",
+        "and only a reasoning model is sent one. If it takes an effort, register it with ",
+        "hr_register_model('%s', context_window = ..., max_output = ..., reasoning = TRUE)."),
+        v, model, model), class = "hr_effort_unsent", model = model)
+    }
+    return(NULL)
+  }
+  v <- effort_for(effort, label)
+  levels <- as_chr1(info$effort_levels, NA_character_)
+  if (!is.null(v) && !is.na(levels)) {
+    ok <- strsplit(levels, "|", fixed = TRUE)[[1]]
+    if (!v %in% ok) {
+      gr_abort(sprintf(paste0(
+        "Model '%s' takes a reasoning effort of %s, not '%s'. Choose one of those, or correct ",
+        "the model's entry with hr_register_model('%s', effort_levels = ...)."),
+        as_chr1(info$id, "?"), paste(sprintf("'%s'", ok), collapse = ", "), v,
+        as_chr1(info$id, "?")), class = "gr_bad_setting")
+    }
+  }
+  v
 }
 
 #' Put an effort into a request body, in the field the API reads it from.

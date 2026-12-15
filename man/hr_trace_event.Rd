@@ -10,7 +10,7 @@ hr_trace_event(trace, type, ...)
 \item{trace}{A trace from \code{\link[=hr_trace]{hr_trace()}}.}
 
 \item{type}{One of \code{"tool"}, \code{"policy"}, \code{"compaction"}, \code{"cap"},
-\code{"guard"} or \code{"checkpoint"}.}
+\code{"guard"}, \code{"checkpoint"}, \code{"parameter"} or \code{"profile"}.}
 
 \item{...}{The event's fields, by name.}
 }

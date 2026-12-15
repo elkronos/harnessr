@@ -12,7 +12,8 @@ hr_draft_patch(
   why,
   kind = c("code", "tool"),
   allow_tools = FALSE,
-  proposal = NULL
+  proposal = NULL,
+  config = NULL
 )
 }
 \arguments{
@@ -29,10 +30,15 @@ the file's proposed content as one string, or \code{NULL} to delete it.}
 
 \item{kind}{\code{"code"} or \code{"tool"}.}
 
-\item{allow_tools}{Whether tool drafts are allowed. \code{FALSE} by default.}
+\item{allow_tools}{Whether tool drafts are allowed. When not given, the
+\code{improve.propose_tools} of \code{config}, or \code{FALSE} without one.}
 
 \item{proposal}{An \code{\link[=hr_propose]{hr_propose()}} proposal the draft belongs to, or
 \code{NULL}.}
+
+\item{config}{A run configuration from \code{\link[=hr_config]{hr_config()}}, or \code{NULL}. Its
+\code{improve.propose_tools} sets \code{allow_tools} when \code{allow_tools} is not
+given.}
 }
 \value{
 The path of the patch, invisibly. The record holds \code{name}, \code{why},
@@ -46,9 +52,9 @@ a person to review and apply with \verb{git apply}, or not.
 }
 \details{
 A draft of a tool (\code{kind = "tool"}) is written only with
-\code{allow_tools = TRUE}, as the run configuration's \code{improve.propose_tools}
-sets it, and only with at least one test file under \verb{tests/} in the same
-patch: a new tool comes with its tests.
+\code{allow_tools = TRUE}, which a run configuration's \code{improve.propose_tools}
+sets when you pass it as \code{config}, and only with at least one test file
+under \verb{tests/} in the same patch: a new tool comes with its tests.
 }
 \examples{
 \dontshow{if (nzchar(Sys.which("git"))) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}

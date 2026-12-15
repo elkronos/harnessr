@@ -17,7 +17,9 @@ hr_register_model(
   cached_input_usd = NA_real_,
   cache_write_usd = NA_real_,
   effective_window = NA_integer_,
-  family = NA_character_
+  family = NA_character_,
+  effort_levels = NA_character_,
+  thinking_off = NA_character_
 )
 }
 \arguments{
@@ -36,7 +38,10 @@ price missing cannot be estimated. An embedding model needs only
 \code{input_usd}. A price you leave out keeps its current value if you change
 an existing entry.}
 
-\item{reasoning}{Whether this is a reasoning model (affects prompt shape).}
+\item{reasoning}{Whether this is a reasoning model. Only a reasoning
+model is sent a reasoning effort (\code{effort} in \code{\link[=hr_call]{hr_call()}} and
+\code{\link[=gr_read_spec]{gr_read_spec()}}, \code{model.effort} in \code{\link[=hr_config]{hr_config()}}); for any other model
+the effort is left out of the request, since such a model refuses it.}
 
 \item{supports_temperature}{Whether the API accepts \code{temperature}.}
 
@@ -65,6 +70,19 @@ than with people. \code{NA} (the default) when not known; a family is then
 read from the id's prefix where one is known (\code{claude} is \code{"anthropic"},
 \verb{gpt-}, \code{o1} and \code{text-embedding} are \code{"openai"}, \code{gemini} is
 \code{"google"}).}
+
+\item{effort_levels}{The reasoning efforts the model accepts, such as
+\code{c("low", "medium", "high")}. A call asking this model for another
+effort stops before it is sent, with class \code{gr_bad_setting}, rather than
+being refused by the provider. \code{NA} (the default) when not known: any
+effort is then sent as given.}
+
+\item{thinking_off}{How the model turns thinking off, for
+\code{model.thinking = "off"} in \code{\link[=hr_config]{hr_config()}} on the Messages API:
+\code{"disabled"} sends \code{thinking = {type: "disabled"}}, \code{"between_tools"}
+sends that type, and \code{"none"} means the model cannot turn thinking off,
+so a run asking it to stops before its first request. \code{NA} (the default)
+when not known, which sends \code{"disabled"}.}
 }
 \value{
 Invisibly, \code{id}.

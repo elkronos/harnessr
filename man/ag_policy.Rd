@@ -17,7 +17,10 @@ ag_policy(
 \item{protected}{Paths a run may not change. A path ending in \code{/} covers
 everything under it.}
 
-\item{network}{Whether network commands may be asked for.}
+\item{network}{Whether a network command asks a person (\code{TRUE}) instead
+of being denied (\code{FALSE}). It never allows one outright, so an automated
+run denies it either way, and the container and seatbelt sandboxes deny
+network use whatever this says.}
 
 \item{max_denials}{Denials after which the run stops.}
 

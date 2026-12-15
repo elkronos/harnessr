@@ -39,15 +39,18 @@ models_file_error <- function(expr) {
 test_that("the built-in registry keeps every limit it had at c3a86ee, and no prices", {
   old <- seed_fixture()
   now <- harnessr:::hr_state$seed_models
-  expect_identical(names(now), old$id)
+  # Models added since keep their own place; the old ones keep their order.
+  expect_identical(intersect(names(now), old$id), old$id)
   fields <- c("id", "context_window", "max_output", "reasoning", "supports_temperature",
               "kind", "dimensions", "as_of")
   for (i in seq_len(nrow(old))) {
     e <- now[[old$id[i]]]
     expect_identical(names(e), c("id", "context_window", "max_output", "input_usd",
                                  "output_usd", "reasoning", "supports_temperature", "kind",
-                                 "dimensions", "as_of", "family"))
-    # The family was added after every field the entries had before.
+                                 "dimensions", "as_of", "family", "effort_levels",
+                                 "thinking_off"))
+    # The family, then the effort levels and the way to turn thinking off,
+    # were added after every field the entries had before.
     expect_identical(e$family, "openai", info = old$id[i])
     for (f in fields) {
       expect_identical(e[[f]], old[[f]][i], info = paste(old$id[i], f))
@@ -106,7 +109,7 @@ test_that("a malformed built-in file fails loudly instead of giving an empty reg
   expect_identical(e$row, 3L)
 
   # A missing column, and an embedding model without its dimensions.
-  e <- models_file_error(seed(write_models(sub(",as_of,", ",", sub(",2026-08,", ",", good, fixed = TRUE), fixed = TRUE))))
+  e <- models_file_error(seed(write_models(sub(",as_of,", ",", sub(",[0-9]{4}-[0-9]{2},", ",", good), fixed = TRUE))))
   expect_identical(e$column, "as_of")
   emb <- grep("^text-embedding-3-small,", good)
   nodims <- good

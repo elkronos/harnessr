@@ -33,7 +33,9 @@ its contrast asks for it, when the new arm also cost less per run.
 \details{
 The gate refuses, with an error, a proposal whose content changed since
 it was made (\code{hr_proposal_changed}), an experiment with a run that started
-before the proposal was registered (\code{hr_registration_after_scoring}), one
+before the proposal was registered (\code{hr_registration_after_scoring};
+each run's \code{started} stamp is read with its UTC offset, such as \code{-0600},
+and one with no offset as UTC), one
 that uses a task the change was found on (\code{hr_gate_not_heldout}), and one
 that spent more than the proposal allowed (\code{hr_gate_over_budget}).
 }

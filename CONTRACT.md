@@ -103,7 +103,8 @@ its key stays byte-identical, when the module contract moves.
   (registry `context_strategies`), both kept by the core, join the seven
   kinds of 0.2. A verifier is a function of `(candidate, ctx)` that
   returns an `hr_verdict()`: `status` `"passed"`, `"failed"` or `"error"`,
-  `detail` and `evidence`. Two are built in, `tests` and `quote`.
+  `detail` and `evidence`. Three are built in: `tests`, `quote` and
+  `entailment`, whose verdict is advisory.
   A context strategy is a function of `(messages, ctx)` that returns a list
   with `messages` and `events`; three are built in, `none`,
   `clear_tool_outputs` and `clear_then_summary`, and a fourth, `summary`,

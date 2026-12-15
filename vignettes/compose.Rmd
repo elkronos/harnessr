@@ -165,9 +165,12 @@ identical(attr(a, "hr_config"), attr(b, "hr_config"))
 `"extractor"`, `"cleaner"`, `"segmenter"`, `"reader"`, `"embedder"`,
 `"protocol"`, `"step"`, `"verifier"`, `"context_strategy"`, `"tool"`,
 `"sandbox"` and `"loop"`. The first six belong to the document layer, and
-`vignette("extending")` registers them; the last three belong to the
-coding-agent layer (`vignette("agent")`). For any other kind, `hr_register()`
-raises an error of class `hr_unknown_kind`.
+`vignette("extending")` registers them. The core owns `"step"`, `"verifier"`
+and `"context_strategy"`, and the coding-agent layer the last three
+(`vignette("agent")`). Any layer may still add a read-only tool with
+`hr_register("tool", ...)`; a coding-agent run offers it only when its
+`tools.extra` setting names it. For any other kind, `hr_register()` raises an
+error of class `hr_unknown_kind`.
 
 A step from `hr_step()` registers under the kind `"step"`. Its version is the
 step's own unless you give `hr_register()` another:
@@ -525,7 +528,15 @@ a failed test is `"failed"` whatever its exit code. Run the file with a
 reporter that prints that line, such as the default, `"progress"` or
 `"check"`. A run that prints no such line, as under `"summary"`, reads as
 `"error"`. Pass `stop_on_failure = TRUE` to `testthat::test_file()` as well if
-you want the exit code to agree with the result.
+you want the exit code to agree with the result. The result also lists each
+failed test in `failures`, and `expect_pass` makes `"passed"` need an exact
+count of passing expectations ("The exact count a run must pass" in
+`vignette("evaluate")`).
+
+A command step hides credential variables, such as `OPENAI_API_KEY`, from
+the program it runs, and puts them back after it. A draft that reads one
+finds it empty. "Credentials and the program" in `vignette("core")` lists
+what is hidden and how to keep a variable the program needs.
 
 A stand-in model's handler must be stateless: its reply should depend only
 on the messages and settings it gets, as `coder`'s does. A handler that counts
@@ -678,6 +689,8 @@ hr_options(old)
 
 - `vignette("compare")`: comparing arms, sweeping a setting over its values,
   and reading the report.
+- `vignette("experiments")`: running arms over tasks and seeds with
+  `hr_experiment()`, which resumes an experiment stopped part way.
 - `vignette("evaluate")`: references, scorers and signals.
 - `vignette("judges")`: a model judge as a scorer, and the people who check
   it.

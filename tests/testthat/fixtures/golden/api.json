@@ -669,7 +669,7 @@
       "type": "function"
     },
     "hr_draft_patch": {
-      "formals": ["files", "repo", "dir", "name", "why", "kind = c(\"code\", \"tool\")", "allow_tools = FALSE", "proposal = NULL"],
+      "formals": ["files", "repo", "dir", "name", "why", "kind = c(\"code\", \"tool\")", "allow_tools = FALSE", "proposal = NULL", "config = NULL"],
       "type": "function"
     },
     "hr_drift_check": {
@@ -861,7 +861,7 @@
       "type": "function"
     },
     "hr_monitor": {
-      "formals": ["runs", "window = 20L", "mode = c(\"report\", \"propose\", \"off\")", "conf = 0.95"],
+      "formals": ["runs", "window = 20L", "mode = c(\"report\", \"propose\", \"off\")", "conf = 0.95", "config = NULL"],
       "type": "function"
     },
     "hr_n_needed": {
@@ -925,7 +925,7 @@
       "type": "function"
     },
     "hr_register_model": {
-      "formals": ["id", "context_window", "max_output", "input_usd = NA_real_", "output_usd = NA_real_", "reasoning = FALSE", "supports_temperature = TRUE", "kind = c(\"chat\", \"embedding\")", "dimensions = NA_integer_", "cached_input_usd = NA_real_", "cache_write_usd = NA_real_", "effective_window = NA_integer_", "family = NA_character_"],
+      "formals": ["id", "context_window", "max_output", "input_usd = NA_real_", "output_usd = NA_real_", "reasoning = FALSE", "supports_temperature = TRUE", "kind = c(\"chat\", \"embedding\")", "dimensions = NA_integer_", "cached_input_usd = NA_real_", "cache_write_usd = NA_real_", "effective_window = NA_integer_", "family = NA_character_", "effort_levels = NA_character_", "thinking_off = NA_character_"],
       "type": "function"
     },
     "hr_register_profile": {
@@ -1129,7 +1129,7 @@
       "type": "function"
     },
     "hr_tool_loop": {
-      "formals": ["client", "messages", "tools", "model = NULL", "max_steps = 8L", "max_usd = 0.5", "max_tokens = 2e+05", "max_output = NULL", "max_result_chars = 8000L", "trace = NULL", "label = \"tool_loop\""],
+      "formals": ["client", "messages", "tools", "model = NULL", "max_steps = 8L", "max_usd = 0.5", "max_tokens = 2e+05", "max_output = NULL", "max_result_chars = 8000L", "trace = NULL", "label = \"tool_loop\"", "effort = NULL", "temperature = NULL"],
       "type": "function"
     },
     "hr_trace": {

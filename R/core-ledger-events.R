@@ -50,7 +50,7 @@
 #'
 #' @param trace A trace from [hr_trace()].
 #' @param type One of `"tool"`, `"policy"`, `"compaction"`, `"cap"`,
-#'   `"guard"` or `"checkpoint"`.
+#'   `"guard"`, `"checkpoint"`, `"parameter"` or `"profile"`.
 #' @param ... The event's fields, by name.
 #' @return The trace, invisibly.
 #' @seealso [hr_trace_events()], [hr_trace_html()], [hr_decisions()]

@@ -23,24 +23,26 @@
 #' class `gr_invalid_stage` that names it (the condition carries `stage` and
 #' `field`). The stages call them on what they are given; call one yourself
 #' on an object you built, edited or loaded from a file before you hand it
-#' on. An object saved by an earlier version of harnessr is first given the
-#' fields added since, as the stages do, so a saved object passes.
+#' on. A screening, extraction, claims or synthesis object saved by an
+#' earlier version of harnessr is first given the fields added since, as the
+#' stages do, so a saved object passes; an answer or chunks object has no
+#' such fields and is checked as it is.
 #'
 #' What each checks:
 #' \describe{
 #'   \item{answer}{`answer` is one string, `partial` one `TRUE` or `FALSE`,
-#'     `chunks_used` whole numbers, and `evidence` `NULL` or a data frame with
-#'     a `chunk_id` column.}
-#'   \item{chunks}{`chunks` is a data frame with `chunk_id` (whole, unique)
-#'     and `text` (character) columns.}
+#'     `chunks_used` `NULL` or whole numbers with no `NA`, and `evidence`
+#'     `NULL` or a data frame with a `chunk_id` column.}
+#'   \item{chunks}{`chunks` is a data frame with `chunk_id` (whole, unique,
+#'     no `NA`) and `text` (character) columns.}
 #'   \item{screening}{`table` is a data frame with `document` and `decision`,
 #'     each decision `"include"`, `"exclude"`, `"unclear"` or `NA`.}
 #'   \item{extraction}{`table` is a data frame with a `document` column;
 #'     `evidence`, when present, a data frame with `document`, `field`,
 #'     `chunk_id` and `quote`; `fields`, when present, a named list.}
-#'   \item{claims}{`claims` is a data frame with `claim_id` (whole, unique),
-#'     `claim` and `kind`; `studies` a data frame with a unique `study`
-#'     number; `support` a data frame of `claim_id`, `study` and `role`
+#'   \item{claims}{`claims` is a data frame with `claim_id` (whole, unique,
+#'     no `NA`), `claim` and `kind`; `studies` a data frame with a unique
+#'     `study` number; `support` a data frame of `claim_id`, `study` and `role`
 #'     (`"supports"` or `"contradicts"`) whose claims and studies are in
 #'     `claims` and `studies`.}
 #'   \item{synthesis}{`text` is one string; `studies`, when present, a data
@@ -49,8 +51,8 @@
 #' }
 #'
 #' @param x The object to check.
-#' @return `x`, invisibly, after the fields an older version lacked are
-#'   filled.
+#' @return `x`, invisibly: for a screening, extraction, claims or
+#'   synthesis object, after the fields an older version lacked are filled.
 #' @family corpus functions
 #' @export
 #' @examples
@@ -89,7 +91,7 @@ gr_validate_answer <- function(x) {
 gr_validate_chunks <- function(x) {
   v <- stage_checker(x, "gr_chunks", "chunks")
   v$frame("chunks", cols = c("chunk_id", "text"))
-  v$whole_col("chunks", "chunk_id", unique = TRUE)
+  v$whole_col("chunks", "chunk_id", unique = TRUE, allow_na = FALSE)
   v$char_col("chunks", "text")
   invisible(x)
 }
@@ -126,9 +128,9 @@ gr_validate_claims <- function(x) {
   x <- gr_upgrade_stage(x)
   v <- stage_checker(x, "gr_claims", "claims")
   v$frame("claims", cols = c("claim_id", "claim", "kind"))
-  v$whole_col("claims", "claim_id", unique = TRUE)
+  v$whole_col("claims", "claim_id", unique = TRUE, allow_na = FALSE)
   v$frame("studies", cols = "study")
-  v$whole_col("studies", "study", unique = TRUE)
+  v$whole_col("studies", "study", unique = TRUE, allow_na = FALSE)
   v$frame("support", cols = c("claim_id", "study", "role"))
   v$values_col("support", "role", c("supports", "contradicts"), allow_na = FALSE)
   v$links("support", "claim_id", "claims", "claim_id")
@@ -144,7 +146,7 @@ gr_validate_synthesis <- function(x) {
   v$string("text")
   if (!is.null(x[["studies", exact = TRUE]])) {
     v$frame("studies", cols = "study")
-    v$whole_col("studies", "study", unique = TRUE)
+    v$whole_col("studies", "study", unique = TRUE, allow_na = FALSE)
     if (is.data.frame(x[["citations", exact = TRUE]])) {
       v$frame("citations", cols = "study")
       v$links("citations", "study", "studies", "study")
@@ -168,20 +170,25 @@ new_stage <- function(fields, class) {
   x
 }
 
-#' Stop with the stage and field named.
+#' Stop with the stage and field named. The error carries no call: the
+#' function it would name is this internal one, not the one the user called.
 #' @noRd
 stage_fail <- function(stage, field, problem) {
-  gr_abort(sprintf("This %s object is malformed: `%s` %s.", stage, field, problem),
-           class = "gr_invalid_stage", stage = stage, field = field, problem = problem)
+  stop(structure(
+    class = c("gr_invalid_stage", "gr_error", "error", "condition"),
+    list(message = sprintf("This %s object is malformed: `%s` %s.", stage, field, problem),
+         call = NULL, stage = stage, field = field, problem = problem)))
 }
 
 #' The checks the validators share, bound to one object and stage name.
 #' @noRd
 stage_checker <- function(x, class, stage) {
   if (!inherits(x, class) || !is.list(x)) {
-    gr_abort(sprintf("Expected a %s object, not %s.", class, paste(class(x), collapse = "/")),
-             class = c("gr_invalid_stage", "gr_bad_setting"), stage = stage, field = NA_character_,
-             problem = "has the wrong class")
+    stop(structure(
+      class = c("gr_invalid_stage", "gr_bad_setting", "gr_error", "error", "condition"),
+      list(message = sprintf("Expected a %s object, not %s.", class,
+                             paste(class(x), collapse = "/")),
+           call = NULL, stage = stage, field = NA_character_, problem = "has the wrong class")))
   }
   get <- function(field) x[[field, exact = TRUE]]
   fail <- function(field, problem) stage_fail(stage, field, problem)
@@ -209,9 +216,10 @@ stage_checker <- function(x, class, stage) {
         fail(paste0(field, "$", miss[1]), "is missing: the table needs it")
       }
     },
-    whole_col = function(field, col, unique = FALSE) {
+    whole_col = function(field, col, unique = FALSE, allow_na = TRUE) {
       v <- get(field)[[col]]
       if (!whole(v)) fail(paste0(field, "$", col), "must hold whole numbers")
+      if (!allow_na && anyNA(v)) fail(paste0(field, "$", col), "must not be NA")
       if (unique && anyDuplicated(v[!is.na(v)])) {
         fail(paste0(field, "$", col), sprintf("must not repeat a number (%s repeats)",
                                               format(v[!is.na(v)][anyDuplicated(v[!is.na(v)])])))

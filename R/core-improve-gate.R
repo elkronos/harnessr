@@ -100,7 +100,9 @@ print.hr_proposal <- function(x, ...) {
 #'
 #' The gate refuses, with an error, a proposal whose content changed since
 #' it was made (`hr_proposal_changed`), an experiment with a run that started
-#' before the proposal was registered (`hr_registration_after_scoring`), one
+#' before the proposal was registered (`hr_registration_after_scoring`;
+#' each run's `started` stamp is read with its UTC offset, such as `-0600`,
+#' and one with no offset as UTC), one
 #' that uses a task the change was found on (`hr_gate_not_heldout`), and one
 #' that spent more than the proposal allowed (`hr_gate_over_budget`).
 #'
@@ -143,10 +145,9 @@ hr_gate <- function(proposal, experiment, conf = 0.95) {
              class = "gr_bad_setting")
   }
   runs <- runs[runs$arm %in% c(ct$new, ct$reference), , drop = FALSE]
-  reg <- as.POSIXct(proposal$registered_at, format = "%Y-%m-%dT%H:%M:%OS", tz = "UTC")
+  reg <- improve_parse_time(proposal$registered_at)
   if (!is.null(runs$started)) {
-    started <- as.POSIXct(sub("Z$", "", as.character(runs$started)),
-                          format = "%Y-%m-%dT%H:%M:%OS", tz = "UTC")
+    started <- improve_parse_time(runs$started)
     if (any(!is.na(started) & started < reg)) {
       gr_abort(paste("A run of the experiment started before the proposal was registered;",
                      "a gate decides only on runs made after it."),
@@ -207,6 +208,31 @@ hr_gate <- function(proposal, experiment, conf = 0.95) {
               decided_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
   out$hash <- hr_hash(out)
   structure(out, class = "hr_gate")
+}
+
+#' Parse ISO 8601 time stamps to UTC: "2026-12-14T10:00:00Z", with an
+#' offset such as "-0600" or "+05:30" (as hr_experiment() writes the start
+#' of each run, in local time), or with none, read as UTC. NA where a stamp
+#' does not parse.
+#' @noRd
+improve_parse_time <- function(x) {
+  if (inherits(x, "POSIXt")) {
+    return(as.POSIXct(as.numeric(as.POSIXct(x)), origin = "1970-01-01", tz = "UTC"))
+  }
+  x <- trimws(as.character(x))
+  rx <- paste0("^([0-9]{4}-[0-9]{2}-[0-9]{2})[T ]([0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]+)?)",
+               "\\s*(Z|[+-][0-9]{2}:?[0-9]{2})?$")
+  m <- regmatches(x, regexec(rx, x, perl = TRUE))
+  secs <- vapply(m, function(p) {
+    if (length(p) != 4L) return(NA_real_)
+    t <- as.numeric(as.POSIXct(paste(p[2], p[3]), format = "%Y-%m-%d %H:%M:%OS", tz = "UTC"))
+    off <- p[4]
+    if (is.na(off) || !nzchar(off) || identical(off, "Z")) return(t)
+    d <- gsub(":", "", substring(off, 2), fixed = TRUE)
+    mins <- as.numeric(substr(d, 1, 2)) * 60 + as.numeric(substr(d, 3, 4))
+    t - (if (startsWith(off, "-")) -1 else 1) * mins * 60
+  }, numeric(1))
+  as.POSIXct(secs, origin = "1970-01-01", tz = "UTC")
 }
 
 #' @export

@@ -17,8 +17,12 @@ An \code{hr_config}.
 \description{
 \code{hr_config_profile_apply()} lays a registered profile's settings under
 the ones you gave \code{\link[=hr_config]{hr_config()}} by name: a setting you set yourself
-stays as you set it. The result records the profile in
-\verb{$applied_profile}, which \code{\link[=hr_config_hash]{hr_config_hash()}} includes.
+stays as you set it. The configuration's overlay (see \code{\link[=hr_config]{hr_config()}}) is
+laid on again over the profile's settings, so the order is the run
+profile, the registered profile, the overlay, then your settings and
+caps. A tighten-only setting may not end looser than it was before: such
+a profile is an error of class \code{hr_loosened}. The result records the
+profile in \verb{$applied_profile}, which \code{\link[=hr_config_hash]{hr_config_hash()}} includes.
 }
 \examples{
 hr_register_profile("cheap-summaries", list(context.strategy = "clear_then_summary"),

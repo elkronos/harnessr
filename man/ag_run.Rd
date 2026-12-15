@@ -79,6 +79,16 @@ sandbox is for offline clients only. The caps and safety settings come
 from \code{config} (see \code{\link[=hr_config]{hr_config()}}): 100 steps, 3 US dollars, 1800 seconds
 and 120 calls by default.
 
+A run with no \code{model} and no \code{model.actor} sizes its context and replies,
+and chooses its profile, for the client's own model. Some settings the
+run cannot honour are recorded in the trace and warned about once per
+session: an \code{objective.goal} other than \code{"quality"} with no registered
+profile to use (a \code{"profile"} event named \code{"none"}; the run uses the
+reference settings; warning class \code{ag_profile_fallback}), and a
+\code{model.thinking} other than \code{"auto"} on a client that is not on the
+Messages API (a \code{"thinking"} guard event; warning class
+\code{ag_thinking_dropped}).
+
 The run folder holds \code{run.json} (with \code{extra_tools}, the name, version
 and description of each tool offered through \code{tools.extra}),
 \code{checkpoint.rds} (the state after the

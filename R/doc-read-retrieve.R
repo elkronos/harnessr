@@ -124,7 +124,7 @@ read_retrieve <- function(chunks, question, client, spec, trace) {
 #' On the same scores, texts and query the two then rank alike whenever the
 #' embeddings are not lexical.
 #'
-#' `"rrf"` is reciprocal rank fusion (Cormack, Clarke and Buettcher 2009):
+#' `"rrf"` is reciprocal rank fusion:
 #' each chunk scores the sum of `1 / (rrf_k + rank)` over the cosine ranking
 #' and the BM25 ranking, with ties sharing the better rank. Both readers fuse
 #' the same way under it, whatever the embeddings, so they rank alike.

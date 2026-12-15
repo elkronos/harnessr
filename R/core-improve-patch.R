@@ -16,9 +16,9 @@
 #' a person to review and apply with `git apply`, or not.
 #'
 #' A draft of a tool (`kind = "tool"`) is written only with
-#' `allow_tools = TRUE`, as the run configuration's `improve.propose_tools`
-#' sets it, and only with at least one test file under `tests/` in the same
-#' patch: a new tool comes with its tests.
+#' `allow_tools = TRUE`, which a run configuration's `improve.propose_tools`
+#' sets when you pass it as `config`, and only with at least one test file
+#' under `tests/` in the same patch: a new tool comes with its tests.
 #'
 #' @param files A named list: each name a path relative to `repo`, each value
 #'   the file's proposed content as one string, or `NULL` to delete it.
@@ -27,9 +27,13 @@
 #' @param name The draft's name: letters, digits, `-` and `_`.
 #' @param why One sentence on what the change is for.
 #' @param kind `"code"` or `"tool"`.
-#' @param allow_tools Whether tool drafts are allowed. `FALSE` by default.
+#' @param allow_tools Whether tool drafts are allowed. When not given, the
+#'   `improve.propose_tools` of `config`, or `FALSE` without one.
 #' @param proposal An [hr_propose()] proposal the draft belongs to, or
 #'   `NULL`.
+#' @param config A run configuration from [hr_config()], or `NULL`. Its
+#'   `improve.propose_tools` sets `allow_tools` when `allow_tools` is not
+#'   given.
 #' @return The path of the patch, invisibly. The record holds `name`, `why`,
 #'   `kind`, the files, the proposal's hash when given, and the patch's hash.
 #' @seealso [hr_propose()], [hr_gate()]
@@ -45,8 +49,12 @@
 #' cat(readLines(path), sep = "\n")
 #' unlink(c(repo, drafts), recursive = TRUE)
 hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool"),
-                           allow_tools = FALSE, proposal = NULL) {
+                           allow_tools = FALSE, proposal = NULL, config = NULL) {
   kind <- match.arg(kind)
+  if (!is.null(config)) {
+    config_check(config)
+    if (missing(allow_tools)) allow_tools <- isTRUE(config$values[["improve.propose_tools"]])
+  }
   if (!is.list(files) || !length(files) || is.null(names(files)) || any(!nzchar(names(files)))) {
     gr_abort("`files` must be a named list of paths and their proposed content.",
              class = "gr_bad_setting")

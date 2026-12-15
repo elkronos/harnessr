@@ -119,7 +119,8 @@ answer_document <- function(source, question, recipe = "auto", client = NULL,
     for (w in cand[[pick]]$warnings) warning(w)
     rec <- cand[[pick]]$recipe
   }
-  chunks <- gr_segment(doc, segment_effort(rec$segment, rec$read), client = client, trace = trace)
+  chunks <- gr_segment(doc, segment_for_read(rec$segment, rec$read), client = client,
+                       trace = trace)
   ans <- finish_answer(gr_read(chunks, question, client, rec$read, trace = trace),
                        doc, chunks, rec$name)
   if (auto) ans$notes$auto_recipe <- rec$name

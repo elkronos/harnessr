@@ -28,8 +28,8 @@ gr_validate_synthesis(x)
 \item{x}{The object to check.}
 }
 \value{
-\code{x}, invisibly, after the fields an older version lacked are
-filled.
+\code{x}, invisibly: for a screening, extraction, claims or
+synthesis object, after the fields an older version lacked are filled.
 }
 \description{
 Each stage of a review hands an object to the next: \code{\link[=gr_segment]{gr_segment()}} gives
@@ -40,25 +40,27 @@ is handed on, and stop at the first malformed field with an error of
 class \code{gr_invalid_stage} that names it (the condition carries \code{stage} and
 \code{field}). The stages call them on what they are given; call one yourself
 on an object you built, edited or loaded from a file before you hand it
-on. An object saved by an earlier version of harnessr is first given the
-fields added since, as the stages do, so a saved object passes.
+on. A screening, extraction, claims or synthesis object saved by an
+earlier version of harnessr is first given the fields added since, as the
+stages do, so a saved object passes; an answer or chunks object has no
+such fields and is checked as it is.
 }
 \details{
 What each checks:
 \describe{
 \item{answer}{\code{answer} is one string, \code{partial} one \code{TRUE} or \code{FALSE},
-\code{chunks_used} whole numbers, and \code{evidence} \code{NULL} or a data frame with
-a \code{chunk_id} column.}
-\item{chunks}{\code{chunks} is a data frame with \code{chunk_id} (whole, unique)
-and \code{text} (character) columns.}
+\code{chunks_used} \code{NULL} or whole numbers with no \code{NA}, and \code{evidence}
+\code{NULL} or a data frame with a \code{chunk_id} column.}
+\item{chunks}{\code{chunks} is a data frame with \code{chunk_id} (whole, unique,
+no \code{NA}) and \code{text} (character) columns.}
 \item{screening}{\code{table} is a data frame with \code{document} and \code{decision},
 each decision \code{"include"}, \code{"exclude"}, \code{"unclear"} or \code{NA}.}
 \item{extraction}{\code{table} is a data frame with a \code{document} column;
 \code{evidence}, when present, a data frame with \code{document}, \code{field},
 \code{chunk_id} and \code{quote}; \code{fields}, when present, a named list.}
-\item{claims}{\code{claims} is a data frame with \code{claim_id} (whole, unique),
-\code{claim} and \code{kind}; \code{studies} a data frame with a unique \code{study}
-number; \code{support} a data frame of \code{claim_id}, \code{study} and \code{role}
+\item{claims}{\code{claims} is a data frame with \code{claim_id} (whole, unique,
+no \code{NA}), \code{claim} and \code{kind}; \code{studies} a data frame with a unique
+\code{study} number; \code{support} a data frame of \code{claim_id}, \code{study} and \code{role}
 (\code{"supports"} or \code{"contradicts"}) whose claims and studies are in
 \code{claims} and \code{studies}.}
 \item{synthesis}{\code{text} is one string; \code{studies}, when present, a data

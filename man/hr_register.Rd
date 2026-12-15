@@ -59,19 +59,31 @@ runs, so a reader named \code{"auto"} or with a malformed \code{signature} is re
 here as it is there. \code{\link[=hr_modules]{hr_modules()}} lists the kinds and what each holds.
 }
 \details{
-The kinds the package brings, and the function each one goes through:
+The kinds the package brings, in the order \code{\link[=hr_modules]{hr_modules()}} lists them:
+\itemize{
+\item from the document layer, each through its own registration function:
 \code{"extractor"} (\code{\link[=gr_register_extractor]{gr_register_extractor()}}), \code{"cleaner"}
 (\code{\link[=gr_register_cleaner]{gr_register_cleaner()}}), \code{"segmenter"} (\code{\link[=gr_register_segmenter]{gr_register_segmenter()}}),
 \code{"reader"} (\code{\link[=gr_register_reader]{gr_register_reader()}}), \code{"embedder"}
-(\code{\link[=gr_register_embedder]{gr_register_embedder()}}), \code{"protocol"} (\code{\link[=gr_register_protocol]{gr_register_protocol()}}) and
-\code{"step"}. For a protocol, \code{fn} is the protocol object from
-\code{\link[=gr_protocol]{gr_protocol()}}. For a step, \code{fn} is a step from \code{\link[=hr_step]{hr_step()}}, or a
+(\code{\link[=gr_register_embedder]{gr_register_embedder()}}) and \code{"protocol"} (\code{\link[=gr_register_protocol]{gr_register_protocol()}}).
+For a protocol, \code{fn} is the protocol object from \code{\link[=gr_protocol]{gr_protocol()}}.
+\item from the core: \code{"step"}, where \code{fn} is a step from \code{\link[=hr_step]{hr_step()}}, or a
 function of \verb{(input, ctx)} that \code{hr_register()} passes to \code{\link[=hr_step]{hr_step()}}
-with the name and the arguments in \code{...}.
+with the name and the arguments in \code{...}; \code{"verifier"}, a function of
+\verb{(candidate, ctx)} that returns an \code{\link[=hr_verdict]{hr_verdict()}} (see \code{\link[=hr_verify]{hr_verify()}});
+and \code{"context_strategy"}, a strategy \code{\link[=hr_context_apply]{hr_context_apply()}} runs.
+\item from the coding-agent layer: \code{"tool"}, \code{"sandbox"} and \code{"loop"} (see
+\code{vignette("agent")} and "A read-only tool for the coding agent" in
+\code{vignette("extending")}). Any layer may register a read-only tool.
+}
+
+\code{\link[=hr_register_kind]{hr_register_kind()}} adds a kind. The kinds of record the run store keeps
+are a separate registry, extended with \code{\link[=hr_register_store_kind]{hr_register_store_kind()}}; they
+are not modules, and \code{\link[=hr_modules]{hr_modules()}} does not list them.
 
 A module registered here records two more fields: \code{version}, the version
 you give, and \code{contract}, the version of the module contract the package
-implements, 0.2 in this release. Every listing shows them as its last two
+implements, 0.3 in this release. Every listing shows them as its last two
 columns. A module registered through a kind's own function has \code{NA} in
 both, and its conformance check stays advisory.
 }

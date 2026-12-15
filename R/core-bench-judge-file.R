@@ -29,7 +29,7 @@
                            "positive", "labels_sha256", "task", "sensitivity_weighted",
                            "specificity_weighted", "ceiling_design", "n_ceiling",
                            "ceiling_raters", "human_kappa", "human_alpha",
-                           "labels_imported_utc", "registration_sha256")
+                           "labels_imported_utc", "registration_sha256", "clustered")
 
 #' Fields a file holds only when the record has them: a record made with
 #' hr_judge_validate()'s defaults has none of them, so its file is the one
@@ -37,7 +37,8 @@
 #' @noRd
 .hr_validation_optional <- c("task", "sensitivity_weighted", "specificity_weighted",
                              "ceiling_design", "n_ceiling", "ceiling_raters", "human_kappa",
-                             "human_alpha", "labels_imported_utc", "registration_sha256")
+                             "human_alpha", "labels_imported_utc", "registration_sha256",
+                             "clustered")
 
 #' Fields a file may hold as `null`: a record made before they were stored.
 #' `task` may also be left out.
@@ -85,7 +86,8 @@
 #' `sensitivity_weighted` and `specificity_weighted`; `ceiling_design`,
 #' `n_ceiling`, `ceiling_raters` (an array) and `human_kappa` or
 #' `human_alpha`; `registration_sha256`, with `labels_imported_utc` when the
-#' labels carried an import time.
+#' labels carried an import time; `clustered`, an array of one object per
+#' statistic (`statistic`, `estimate`, `lower`, `upper` and `clusters`).
 #'
 #' `record_sha256` is the SHA-256 of the canonical JSON of the whole object
 #' without `record_sha256` and `harnessr`. The reader computes it again and
@@ -296,8 +298,27 @@ validation_body <- function(x) {
   if (!is.null(x$ceiling_raters)) body$ceiling_raters <- I(as.character(x$ceiling_raters))
   if (!is.null(x$labels_imported_utc)) body$labels_imported_utc <- x$labels_imported_utc
   if (!is.null(x$registration_sha256)) body$registration_sha256 <- x$registration_sha256
+  if (!is.null(x$clustered)) body$clustered <- validation_clustered_out(x$clustered)
   if (!is.null(x$extra)) body$extra <- x$extra
   body
+}
+
+#' The fields of each object of `clustered` in the file, in the record's
+#' column order.
+#' @noRd
+.hr_validation_clustered_fields <- c("statistic", "estimate", "lower", "upper", "clusters")
+
+#' The cluster bootstrap table as the file writes it: an array of one object
+#' per statistic, `NA` as `null`.
+#' @noRd
+validation_clustered_out <- function(cl) {
+  cl <- as.data.frame(cl, stringsAsFactors = FALSE)
+  num <- function(v) if (length(v) != 1L || is.na(v)) NULL else as.numeric(v)
+  lapply(seq_len(nrow(cl)), function(i) {
+    list(statistic = as.character(cl$statistic[i]), estimate = num(cl$estimate[i]),
+         lower = num(cl$lower[i]), upper = num(cl$upper[i]),
+         clusters = as.integer(cl$clusters[i]))
+  })
 }
 
 #' The `record_sha256` a record's file has, or would have.
@@ -461,6 +482,30 @@ validation_from_file <- function(obj) {
   }
   if (!is.null(obj$labels_imported_utc)) rec$labels_imported_utc <- str1("labels_imported_utc")
   if (!is.null(obj$registration_sha256)) rec$registration_sha256 <- sha("registration_sha256")
+  if (!is.null(obj$clustered)) {
+    cl <- obj$clustered
+    fields <- .hr_validation_clustered_fields
+    ok_row <- function(r) {
+      is.list(r) && !is.null(names(r)) && all(names(r) %in% fields) &&
+        is.character(r$statistic) && length(r$statistic) == 1L &&
+        is.numeric(r$clusters) && length(r$clusters) == 1L && r$clusters == round(r$clusters) &&
+        all(vapply(c("estimate", "lower", "upper"), function(g) {
+          is.null(r[[g]]) || (is.numeric(r[[g]]) && length(r[[g]]) == 1L)
+        }, logical(1)))
+    }
+    if (!is.list(cl) || !is.null(names(cl)) || !length(cl) || !all(vapply(cl, ok_row, logical(1)))) {
+      bad(paste("`clustered` must be an array of objects with `statistic`, `estimate`,",
+                "`lower`, `upper` and `clusters`."))
+    }
+    val <- function(r, g) if (is.null(r[[g]])) NA_real_ else as.numeric(r[[g]])
+    rec$clustered <- data.frame(
+      statistic = vapply(cl, function(r) r$statistic, character(1)),
+      estimate = vapply(cl, val, numeric(1), "estimate"),
+      lower = vapply(cl, val, numeric(1), "lower"),
+      upper = vapply(cl, val, numeric(1), "upper"),
+      clusters = vapply(cl, function(r) as.integer(r$clusters), integer(1)),
+      stringsAsFactors = FALSE)
+  }
   odd <- intersect(c("n_ceiling", "ceiling_raters", "human_kappa", "human_alpha"), names(obj))
   if (is.null(obj$ceiling_design) && length(odd)) {
     bad(sprintf("%s need `ceiling_design`.", paste0("`", odd, "`", collapse = ", ")))

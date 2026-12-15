@@ -236,11 +236,11 @@ gr_compare <- function(source, question, recipes = c("fast", "needle", "thorough
       # And on what the document could not give: chunks carry the unread pages
       # and the warnings of the ingestion that produced them, so two ingestions
       # with the same text but different losses must not share chunks.
-      # With the reasoning effort a segmenter that calls a model sends: two
-      # recipes differing in it must not share chunks one of them cut at the
-      # other's effort. Unchanged without one, and for a segmenter that sends
-      # none (segment_effort()).
-      seg <- segment_effort(r$segment, r$read)
+      # With the reasoning effort, model and temperature a segmenter that
+      # calls a model sends: two recipes differing in them must not share
+      # chunks one of them cut with the other's. Unchanged without them, and
+      # for a segmenter that sends none (segment_for_read()).
+      seg <- segment_for_read(r$segment, r$read)
       skey <- gr_hash(list(d$text, unclass(seg), d$stats$unread_pages, d$warnings))
       hit <- seg_cache[[skey]]
       if (is.null(hit)) {

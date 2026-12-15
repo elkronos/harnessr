@@ -118,7 +118,10 @@ hr_profiles <- function() {
 #' measured quality loss is at most `max_quality_loss`, the most specific
 #' (this model and family, then this model, then this family, then any),
 #' and among those the one that lost least. `NULL` for the `"quality"`
-#' objective, which is the reference, and when none qualifies.
+#' objective, which is the reference, and when none qualifies: a run then
+#' uses the reference settings. [ag_run()] records that fallback as a
+#' `"profile"` trace event named `"none"` and warns once per session for
+#' each objective, model and task family.
 #'
 #' @param model The run's model, or `NULL`.
 #' @param task_family The task's family, or `NULL`.
@@ -148,8 +151,12 @@ hr_profile_choose <- function(model, task_family, objective, max_quality_loss) {
 #'
 #' `hr_config_profile_apply()` lays a registered profile's settings under
 #' the ones you gave [hr_config()] by name: a setting you set yourself
-#' stays as you set it. The result records the profile in
-#' `$applied_profile`, which [hr_config_hash()] includes.
+#' stays as you set it. The configuration's overlay (see [hr_config()]) is
+#' laid on again over the profile's settings, so the order is the run
+#' profile, the registered profile, the overlay, then your settings and
+#' caps. A tighten-only setting may not end looser than it was before: such
+#' a profile is an error of class `hr_loosened`. The result records the
+#' profile in `$applied_profile`, which [hr_config_hash()] includes.
 #'
 #' @param config An `hr_config`.
 #' @param name A registered profile's name.
@@ -171,10 +178,28 @@ hr_config_profile_apply <- function(config, name) {
   }
   given <- config$given %||% character(0)
   mine <- config$values[given]
-  out <- do.call(hr_config, c(list(config$profile), mine,
-                              list(overlay = prof$values[setdiff(names(prof$values), given)])))
-  # The caps a person gave by short name are among `given`; they came back above.
+  # The layers as hr_config() lays them: the run profile, the registered
+  # profile's values, the model's overlay, then what the person gave (the
+  # caps given by short name are among `given`). The overlay comes after the
+  # registered profile, so what it tightened stays tightened.
+  layer <- prof$values[setdiff(names(prof$values), given)]
+  for (nm in names(config$overlay)) layer[nm] <- list(config$overlay[[nm]])
+  out <- do.call(hr_config, c(list(config$profile), mine, list(overlay = layer)))
+  out$overlay <- config$overlay
   out$given <- given
+  # No tighten-only setting may end looser than it was before the profile.
+  for (p in config_schema()) {
+    if (is.null(p$tighten_only)) next
+    before <- p
+    before$default <- config$values[[p$name]]
+    if (param_looser(out$values[[p$name]], before)) {
+      gr_abort(sprintf(paste0("Profile '%s' would make `%s` %s than the configuration sets ",
+                              "it (%s); a profile may not loosen a tighten-only setting."),
+                       name, p$name, if (identical(p$tighten_only, "lower")) "higher" else "lower",
+                       format(config$values[[p$name]])),
+               class = c("hr_loosened", "gr_bad_setting"))
+    }
+  }
   out$applied_profile <- name
   out
 }

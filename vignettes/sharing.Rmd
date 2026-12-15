@@ -84,7 +84,10 @@ tryCatch(hr_call(cl, "And costs?", trace = back),
 ```
 
 `hr_trace_save()` can save it again, to mask a copy with
-`hr_options(mask_secrets = TRUE)`; the copy keeps its `run_id`. A file written
+`hr_options(mask_secrets = TRUE)`; the copy keeps its `run_id`. When an
+`hr_effort_escalate()` policy sent a request on the trace, the file also
+keeps the policy's state as `effort_state`, so `hr_effort_log()` on the trace
+read back lists the raises the run made (`vignette("effort")`). A file written
 before `utc_offset` was saved has its local steps placed by the offset its
 requests show; with no request, they cannot be placed, and `elapsed_s` is the
 time the requests and local steps measured. `back$tz` says which applies.
@@ -118,10 +121,15 @@ report <- hr_trace_html(small, path = tempfile(fileext = ".html"))
 file.exists(report)
 ```
 
-The page starts with the run's id, start time, models and the version that
-recorded it, then the summary, the cost by model, any refusals, budget stop
-and errors, one closed disclosure per request and the events table
-`hr_trace_events()` gives ("Events of a run" in `vignette("core")`).
+The page starts with the run's id, start time, models, the version that
+recorded it and the counts of masked strings, then the summary, the cost by
+model, any refusals, budget stop and errors, one closed disclosure per request
+and the events table `hr_trace_events()` gives ("Events of a run" in
+`vignette("core")`). Each type of typed event the run recorded with
+`hr_trace_event()`, such as tool calls, compactions and caps reached, gets a
+section of its own. A reply from a model other than the one asked for adds a
+section that names both; a dated snapshot of the same model, such as
+`gpt-4o-2024-08-06`, counts as the same.
 The file holds no JavaScript, images or remote resources. Key-shaped strings
 are masked in every report, whatever `hr_options("mask_secrets")` says.
 
@@ -193,8 +201,8 @@ Besides its rows, a benchmark holds the type of each column, the arms and
 their hashes, the reference hash, the seed, and every run's trace.
 `as_json()` writes the rows only. `hr_bench_save()` writes all of it to one
 JSON file, and `hr_bench_read()` reads the file back as an `hr_bench` that
-`hr_report()`, `hr_signals()`, `hr_effort_check()` and `hr_drift_check()`
-take as they take the original:
+`hr_report()`, `hr_signals()`, `hr_effort_check()`, `hr_dialogue_summary()`
+and `hr_drift_check()` take as they take the original:
 
 ```{r}
 kept <- tempfile(fileext = ".json")
@@ -352,10 +360,37 @@ sheet_uid <- hr_store_put(heldout, sheet)
 identical(hr_store_get(heldout, sheet_uid), sheet)
 ```
 
+### Kinds of your own
+
 A package adds its own objects to the store with `hr_register_store_kind()`,
-and removes the kind with `hr_unregister_store_kind()` when it unloads. The
-files of that kind stay in the store, and `hr_store_get()` refuses them until
-the kind is registered again.
+called from its `.onLoad()`. Give it the class, a `to_record()` function that
+turns an object into a data frame of rows, an optional `from_record()` that
+rebuilds the object from them, the side and a name. The store writes the rows
+under `objects/<name>/`, with the type of every column, and checks their hash
+like any record:
+
+```{r}
+hr_register_store_kind(
+  "wordtally",
+  to_record = function(x) x$rows,
+  from_record = function(rows) structure(list(rows = rows), class = "wordtally"),
+  side = "runs", name = "word_tally")
+tally <- structure(list(rows = data.frame(word = c("revenue", "costs"), n = c(3L, 1L))),
+                   class = "wordtally")
+kinds <- hr_store(file.path(tempdir(), "harnessr-kinds-store"))
+tally_uid <- hr_store_put(kinds, tally)
+identical(hr_store_get(kinds, tally_uid), tally)
+hr_unregister_store_kind("word_tally")
+```
+
+Call `hr_unregister_store_kind()` from the package's `.onUnload()`. harnessr
+keeps a registration after the package that made it unloads, so without it
+the next load, or a `devtools::load_all()`, is refused with
+`hr_store_kind_exists`. A name or class registered twice, or one of the
+store's own kinds, is refused the same way. The files of an unregistered kind
+stay in the store, and `hr_store_get()` refuses them with
+`hr_store_unknown_kind` until the package that registers the kind is loaded
+again. `hr_store_objects(kind = )` still lists the kinds you name.
 
 ### Masking
 
@@ -409,7 +444,8 @@ them. An arm's version, the scorer's name and row names you set are dropped.
 The store refuses records (rubrics, registrations, reports and every heldout
 record), since each holds text, ids or a hash of its content. It keeps the
 numbers exactly, so the store is not anonymous: a token count can still tell
-someone who knows the prompts which run is which.
+someone who knows the prompts which run is which. `content = "hashed"` is
+reserved for a later version and refused with `hr_store_not_yet`.
 
 ### The writer guard {#what-the-writer-guard-does}
 
@@ -474,8 +510,9 @@ DBI::dbGetQuery(con, "
 `runs`, `steps`, `scores` and `objects` have the columns of the matching
 readers. A corpus summary or a label sheet, and any kind a package adds with
 `hr_register_store_kind()`, is an `objects` row whose `json` holds its rows;
-`hr_store_get()` on the `hr_store_db()` returns it as the directory does. `runs` holds every snapshot, as `hr_store_runs(all = TRUE)` returns
-them: a trace you put again after more calls has a row for each put, and
+`hr_store_get()` on the `hr_store_db()` returns it as the directory does.
+Importing or reading a package's kind needs that kind registered. `runs`
+holds every snapshot, as `hr_store_runs(all = TRUE)` returns them: a trace you put again after more calls has a row for each put, and
 `steps` repeats the earlier steps under the later uid. A `SUM()` over all of
 `runs` counts that run once per put. The query above keeps the latest
 snapshot of each run, as `hr_store_runs()` does, and a month's spend needs
@@ -721,6 +758,9 @@ with `format` `"harnessr-judge-validation"` and `hr_schema_version` 1, and
 - `conf`, `validated_at`, `B`, `seed`, `n_pos_min` and `n_neg_min`.
 - `positive`: an array of the values counted as positive.
 - `labels_sha256`: the SHA-256 of the label table, below.
+- `clustered`: written only when the validation was given `cluster`. An
+  array of objects with `statistic`, `estimate`, `lower`, `upper` and
+  `clusters`. It is part of `record_sha256`, not of `hash`.
 - `task`: the task the labels came from, when given.
 - `sensitivity_weighted` and `specificity_weighted` (`estimate`, `lower`,
   `upper`, `n`): only when the validation had varying inclusion
@@ -894,5 +934,6 @@ hr_options(old)
 - `vignette("evaluate")`: benchmarks, the report and drift.
 - `vignette("judges")`: rubrics, validation records, human scores and
   admitting a judge.
-- `?hr_store`, `?hr_store_import`, `?hr_bench_save` and `?hr_trace_html`: the
-  full rules.
+- `vignette("agent")`: the folder a coding-agent run writes, with its trace.
+- `?hr_store`, `?hr_store_import`, `?hr_register_store_kind`, `?hr_bench_save`
+  and `?hr_trace_html`: the full rules.

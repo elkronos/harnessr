@@ -608,8 +608,8 @@ test_that("a map that cannot be read is refused; a level that is not known is se
   expect_silent(gr_read_spec(effort = c(map = "minimal", "xhigh", reduce = "none")))
   seen <- NULL
   cl <- hr_mock_client(function(m, p) { seen <<- p$effort; "ok" })
-  expect_warning(hr_call(cl, "hi", model = reasoner, effort = "max"), class = "gr_effort_unknown")
-  expect_identical(seen, "max")
+  expect_warning(hr_call(cl, "hi", model = reasoner, effort = "ultra"), class = "gr_effort_unknown")
+  expect_identical(seen, "ultra")
 })
 
 test_that("an ellmer chat is not sent an effort, and says so once", {

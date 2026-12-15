@@ -24,10 +24,13 @@ the module contract it was registered under with \code{\link[=hr_register]{hr_re
 for a module registered through its kind's own function.
 }
 \description{
-\code{hr_modules()} returns one table across the kinds of module: each registered extractor, cleaner,
-segmenter, reader, embedder, protocol and step, with its description, the
+\code{hr_modules()} returns one table across the kinds of module: each
+registered extractor, cleaner, segmenter, reader, embedder, protocol, step,
+verifier, context strategy, agent tool, sandbox and loop, and the modules
+of any kind added with \code{\link[=hr_register_kind]{hr_register_kind()}}, with its description, the
 call stems it declares, its version and the contract it was registered
-under. Ask for one kind to add the columns only that kind has, such
+under. The run store's kinds of record (\code{\link[=hr_register_store_kind]{hr_register_store_kind()}}) are
+not modules and are not listed. Ask for one kind to add the columns only that kind has, such
 as a reader's \code{signature} or an extractor's \code{extensions}. The kind's own
 listing, such as \code{\link[=gr_readers]{gr_readers()}}, keeps its columns and adds \code{version} and
 \code{contract} as its last two.

@@ -1,5 +1,119 @@
 # harnessr 0.7.0.9000
 
+## Effort for every model, and settings that now take effect
+
+* harnessr now knows the current Claude models: their limits, their family,
+  the reasoning efforts each takes and how each turns thinking off. They
+  ship without prices; set those with `hr_register_model()`. A Claude id
+  harnessr does not list is matched by its family's pattern, with a warning
+  that the limits are a guess. Before, every Claude id fell to the unknown
+  model, which was taken for a non-reasoning one, so an effort asked of it
+  was never sent.
+* Two model registry fields, also columns of the models file and arguments
+  of `hr_register_model()`: `effort_levels`, the efforts a model takes, and
+  `thinking_off`, how it turns thinking off (`"disabled"`,
+  `"between_tools"`, or `"none"` for a model that cannot). An effort a model
+  does not take is refused with `gr_bad_setting` before a request is sent.
+  `hr_models()` lists both.
+* An effort asked of a model whose entry is only a guess, and that is not
+  known to reason, is not sent; the first such call per model now warns
+  with class `hr_effort_unsent`, naming the registration that fixes it.
+  Before, it was dropped without a word.
+* `"max"` is a known effort level, and the `model.effort` setting of
+  `hr_config()` takes every level: `"none"`, `"minimal"`, `"low"`,
+  `"medium"`, `"high"`, `"xhigh"` and `"max"`.
+* `model.thinking = "off"` sends what the model takes to turn thinking off,
+  and a run on a model that cannot stops before its first request
+  (`ag_thinking_unsupported`). On a client of another API than the Messages
+  API, `model.thinking` is not sent; the run now warns once
+  (`ag_thinking_dropped`) and records it.
+* `hr_tool_loop()` takes `effort` and `temperature`, sent with every
+  request, and the `agentic` reader passes the read spec's. Before, both
+  were dropped. `gr_read_spec("agentic", premise = TRUE)` warns
+  (`gr_read_premise_ignored`), since that reader does not use it.
+* Model-calling segmenters in a reading recipe use the read spec's model
+  and temperature, as `?gr_read_spec` says. Before, they used the client's.
+* `hr_config_profile_apply()`, which a run calls when its objective or rules
+  pick a profile, kept your settings but dropped the overlay: settings the
+  overlay made safer, and its caps, went back to their defaults. It now
+  keeps the overlay, and refuses a profile that would loosen a tighten-only
+  setting (`hr_loosened`). A configuration with no overlay keeps its hash.
+* An overlay may change a cap but no longer switch one off
+  (`hr_cap_off_refused`), and a run file may not hold `caps` or `overlay` in
+  its `settings`, nor end up with any cap off. Only a person, in R, may
+  switch a cap off.
+* A model id with a gateway's additions, such as `openai/gpt-5`,
+  `anthropic/claude-opus-5-5`, `us.anthropic.claude-opus-5-5-v1:0` or
+  `claude-opus-5-5@20261101`, is looked up by its bare id, which
+  `hr_model_info()` returns as `lookup_id`; the request still sends the id
+  as given. Before, such ids fell to the unknown model. A registered entry
+  matched this way warns, since a gateway may charge another price.
+* Older Claude ids are matched by patterns with their own limits (Opus 4.5
+  takes `"low"`, `"medium"` and `"high"`), and the catch-all Claude pattern
+  asks for at most 4096 output tokens. GPT-5 chat ids (`gpt-5-chat-latest`)
+  are no longer taken for reasoning models.
+* A mock, script, backend or ellmer handler is handed the temperature an
+  HTTP request would carry: the call's, else the session's, and none for a
+  model that takes none. Cache and replay keys are unchanged.
+* The Messages API sends no temperature; its requests now record the
+  asked value as `params$unsent_temperature`, and their cache key leaves
+  the temperature out.
+* `hr_options(offline_only = TRUE)` refuses a request before the unpriced
+  model warning, says how the option was set, and refuses embeddings
+  requests too (`hr_embed()`'s `fallback` then decides).
+* `hr_observation_cap()` reports the tokens it cut correctly; it used to
+  count each line apart and overstate them.
+* `hr_probe_window()`'s print names the shortest length it probed, and
+  `?hr_trace_event` lists all eight event types.
+* `hr_config()` refuses a `tools.extra` name that is not a registered tool
+  (`gr_unknown_method`).
+* A run with no model of its own is sized, and its profile chosen, for its
+  client's model. Before, it used `hr_options("model")`.
+* An objective with no matching profile falls back to the reference
+  configuration as before, but now warns once (`ag_profile_fallback`) and
+  records it in the trace.
+* `guards.continue_truncated = FALSE` now also stops the retry with a
+  larger output cap: a cut reply ends the run as an error.
+* The smallest `context.max_tokens` is 4000, the least the loop uses.
+  Before, the setting took 2000 and the loop raised it to 4000 silently.
+* `improve.mode` and `improve.propose_tools` take effect: `hr_monitor()`
+  and `hr_draft_patch()` take a `config`, whose settings apply when `mode`
+  or `allow_tools` is not given.
+* `hr_gate()` reads a run's start time with its UTC offset. Before, it read
+  local times as UTC, so west of UTC it refused valid experiments and east
+  of UTC it could admit runs started before the proposal.
+* run.json records the model's prices; before, they were always missing.
+* `gr_route_calibrate()` counts the documents of each cell; before, it
+  counted their distinct lengths.
+* A saved judge validation keeps its clustered intervals (field
+  `clustered`), so they are part of `record_sha256`.
+* The stage checks refuse a missing chunk, claim or study id, as their help
+  says.
+* An error names the harnessr function you called, or no call, instead of
+  the internal helper that raised it, such as `registry_get()`; hidden-text
+  warnings and stage errors name none.
+* Help: `safety.network` lets a command ask for the network, but the
+  container and seatbelt sandboxes still deny it; `safety.apply_patch`
+  applies only a passed run's patch; the scale profile's container sandbox
+  is a starting value, not a floor. `?hr_register` and `?hr_modules` list
+  all twelve kinds of contract 0.3.
+
+## Documentation
+
+* Three new guides: `vignette("configuration")` (profiles, who sets what,
+  caps and how to switch one off), `vignette("experiments")` (experiments,
+  task sets, calibration and the path from findings to a signed change) and
+  `vignette("agent-safety")` (policy, sandboxes, secrets, caps, unattended
+  runs and the audit).
+* Every guide was checked against the code and rewritten where it was
+  wrong, stale or repeated another; examples run offline.
+* `vignette("settings")` gains "Where defaults come from", which says how
+  each default was chosen. Some defaults are provisional: a measurement
+  study now under way will inform them, and any change will be announced
+  here.
+* The reference index groups experiments and proposals under their own
+  heading and splits the coding agent into four.
+
 ## Changes found by looking at runs: findings, proposals, gates and drafts
 
 * `hr_findings()` reads an experiment's runs, from its result, its table or

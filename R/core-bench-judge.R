@@ -835,7 +835,10 @@ print.hr_judgement <- function(x, ...) {
 #'   `clustered`: kappa, sensitivity and specificity with percentile
 #'   intervals from a bootstrap that resamples whole clusters (`B`
 #'   resamples, `seed`), and the number of clusters. The other fields, and
-#'   the record's hash, are as without it.
+#'   `hash`, which covers the fields from `config_hash` to `validated_at`,
+#'   are as without it. [hr_judge_validation_save()] writes `clustered` to
+#'   the file, so a record made with `cluster` has a different
+#'   `record_sha256` from one made without it.
 #' @param validation An `hr_judge_validation`.
 #' @param x An `hr_judge_validation`.
 #' @param ... Ignored.
@@ -854,6 +857,8 @@ print.hr_judgement <- function(x, ...) {
 #'   data frames: `estimate`, `lower`, `upper` and `n`), with `ceiling`
 #'   `ceiling_design`, `n_ceiling`, `ceiling_raters` and `human_kappa` or
 #'   `human_alpha` (one-row data frames: `estimate`, `lower` and `upper`),
+#'   `clustered` with `cluster` (a data frame: `statistic`, `estimate`,
+#'   `lower`, `upper` and `clusters`),
 #'   `registration_sha256` with `registration`, and with it
 #'   `labels_imported_utc` when `labels` carries an `imported_utc` attribute
 #'   (as [hr_scores_judge_labels()] gives it, from the scores), `origin`
@@ -1502,9 +1507,10 @@ validation_ceiling_text <- function(x) {
 #' With `admission = NULL` the rows stay reportable, as before admission
 #' existed, and the first judge scorer built that way in a session warns
 #' with class `hr_judge_not_admitted`: the judge has no admission, so its
-#' accuracy is triage. Later scorers in the session do not warn again. The
-#' next minor release revisits this default and may make `NULL` mark the
-#' rows not reportable.
+#' accuracy is triage. Later scorers in the session do not warn again. This
+#' default is provisional: a measurement study now under way will inform it,
+#' and any change will be announced in NEWS. See "Where defaults come from"
+#' in `vignette("settings")`.
 #' @section Records from files:
 #' A record read with [hr_judge_validation_read()] (`origin = "file"`) is
 #' refused by default with an error of class `hr_judge_unverified`, even when

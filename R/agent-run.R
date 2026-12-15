@@ -204,6 +204,16 @@ ag_offline_client <- function(client) {
 #' from `config` (see [hr_config()]): 100 steps, 3 US dollars, 1800 seconds
 #' and 120 calls by default.
 #'
+#' A run with no `model` and no `model.actor` sizes its context and replies,
+#' and chooses its profile, for the client's own model. Some settings the
+#' run cannot honour are recorded in the trace and warned about once per
+#' session: an `objective.goal` other than `"quality"` with no registered
+#' profile to use (a `"profile"` event named `"none"`; the run uses the
+#' reference settings; warning class `ag_profile_fallback`), and a
+#' `model.thinking` other than `"auto"` on a client that is not on the
+#' Messages API (a `"thinking"` guard event; warning class
+#' `ag_thinking_dropped`).
+#'
 #' The run folder holds `run.json` (with `extra_tools`, the name, version
 #' and description of each tool offered through `tools.extra`),
 #' `checkpoint.rds` (the state after the
@@ -264,7 +274,10 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   if (!inherits(config, "hr_config")) {
     ag_abort("`config` must come from hr_config().", "gr_bad_setting")
   }
-  chosen <- ag_choose_profile(config, task, model %ag||% config$values[["model.actor"]])
+  # The model the run's sizes and profile are chosen for: the one asked
+  # for, else the configuration's, else the client's own.
+  info_model <- model %ag||% config$values[["model.actor"]] %ag||% ag_client_model(client)
+  chosen <- ag_choose_profile(config, task, info_model)
   config <- chosen$config
   pre <- ag_preflight(client, config, sandbox, allow_uncapped)
   # The configuration's options hold for the whole run: secret_guard refuses
@@ -319,12 +332,14 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
                    meta = list(task = task$id, config_hash = meta$config_hash))
     ag_log_caps_off(tr, config)
     if (!is.null(chosen$name)) hr_trace_event(tr, "profile", name = chosen$name, by = chosen$by)
+    ag_log_profile_fallback(tr, chosen)
+    ag_log_thinking_dropped(tr, client, values)
     stage <- "instructions"
     messages <- ag_run_messages(task, sb, values, model)
     meta$instructions <- attr(messages, "instructions")
     stage <- "prepare"
     ctx <- ag_run_ctx(task, client, config, model, sb, tr, run_dir, approve)
-    meta$environment <- ag_run_environment(ctx, sb, model)
+    meta$environment <- ag_run_environment(ctx, sb, model %ag||% info_model)
     ag_write_json(meta, file.path(run_dir, "run.json"))
     state <- ag_loop_state(messages)
     stage <- "baseline"
@@ -355,10 +370,12 @@ ag_run_environment <- function(ctx, sb, model) {
   price <- function(nm) as.numeric(info[[nm]] %ag||% NA_real_)
   list(tools_hash = hr_hash(ctx$tools),
        image_id = if (is.list(sb$resources)) sb$resources$image_id %ag||% NA else NA,
-       prices = list(input_usd_per_1m = price("input_usd_per_1m"),
-                     output_usd_per_1m = price("output_usd_per_1m"),
-                     cached_input_usd_per_1m = price("cached_input_usd_per_1m"),
-                     cache_write_usd_per_1m = price("cache_write_usd_per_1m"),
+       # hr_model_info() names the prices without the "_per_1m" that
+       # hr_models() adds; reading those names recorded every price as NA.
+       prices = list(input_usd_per_1m = price("input_usd"),
+                     output_usd_per_1m = price("output_usd"),
+                     cached_input_usd_per_1m = price("cached_input_usd"),
+                     cache_write_usd_per_1m = price("cache_write_usd"),
                      as_of = as.character(info$as_of %ag||% NA)),
        harnessr = as.character(utils::packageVersion("harnessr")),
        r = paste(R.version$major, R.version$minor, sep = "."),
@@ -445,13 +462,66 @@ ag_choose_profile <- function(config, task, model) {
       by <- "rules"
     }
   }
+  goal <- v[["objective.goal"]] %ag||% "quality"
   if (is.null(name)) {
-    name <- hr_profile_choose(model, task$family, v[["objective.goal"]] %ag||% "quality",
+    name <- hr_profile_choose(model, task$family, goal,
                               v[["objective.max_quality_loss"]] %ag||% 0)
     if (!is.null(name)) by <- "objective"
   }
-  if (is.null(name)) return(list(config = config, name = NULL, by = NULL))
+  if (is.null(name)) {
+    # An objective other than the reference with no profile to use: the run
+    # uses the reference settings, and says so.
+    fallback <- if (!identical(goal, "quality")) {
+      list(objective = goal, model = model %ag||% "", family = task$family %ag||% "",
+           max_quality_loss = v[["objective.max_quality_loss"]] %ag||% 0)
+    }
+    return(list(config = config, name = NULL, by = NULL, fallback = fallback))
+  }
   list(config = hr_config_profile_apply(config, name), name = name, by = by)
+}
+
+#' Record, and warn about once per session for each objective, model and
+#' task family, a run whose objective asked for a profile when none was
+#' registered within its quality loss: it runs with the reference settings.
+#' @noRd
+ag_log_profile_fallback <- function(tr, chosen) {
+  fb <- chosen$fallback
+  if (is.null(fb)) return(invisible(NULL))
+  why <- sprintf(paste0("no profile is registered for objective \"%s\" on model '%s' and ",
+                        "task family '%s' within a quality loss of %s; the run uses the ",
+                        "reference settings"),
+                 fb$objective, fb$model, fb$family, format(fb$max_quality_loss))
+  hr_trace_event(tr, "profile", name = "none", by = "objective", objective = fb$objective,
+                 reason = why)
+  key <- paste(fb$objective, fb$model, fb$family, sep = "|")
+  if (!key %in% ag_state$warned_fallback) {
+    ag_state$warned_fallback <- c(ag_state$warned_fallback, key)
+    warning(structure(class = c("ag_profile_fallback", "warning", "condition"), list(
+      message = paste0("objective.goal: ", why, "."), call = NULL)))
+  }
+  invisible(NULL)
+}
+
+#' Record, and warn about once per session for each API, a run whose
+#' model.thinking asks for something its client cannot send: thinking is a
+#' Messages API field, so any other client's requests go without it.
+#' @noRd
+ag_log_thinking_dropped <- function(tr, client, values) {
+  thinking <- values[["model.thinking"]] %ag||% "auto"
+  api <- if (is.list(client)) client[["api", exact = TRUE]]
+  if (identical(thinking, "auto") || identical(api, "messages")) return(invisible(NULL))
+  api <- if (is.character(api) && length(api) == 1L) api else "unknown"
+  why <- sprintf(paste0("model.thinking = \"%s\" is not sent: the client's API is \"%s\", ",
+                        "and only the Messages API takes it. Use model.effort instead"),
+                 thinking, api)
+  hr_trace_event(tr, "guard", guard = "thinking", outcome = "dropped", reason = why,
+                 config_key = "model.thinking")
+  if (!api %in% ag_state$warned_thinking) {
+    ag_state$warned_thinking <- c(ag_state$warned_thinking, api)
+    warning(structure(class = c("ag_thinking_dropped", "warning", "condition"), list(
+      message = paste0(why, "."), call = NULL)))
+  }
+  invisible(NULL)
 }
 
 #' Write each cap the configuration switches off to the trace, as a choice

@@ -45,6 +45,10 @@ older month, since the prices it leaves out are as old as before. A cost compute
 \item{\code{dimensions}}{Embedding dimensions, for an embedding model.}
 \item{\code{family}}{The model's family, such as \code{openai} or \code{anthropic};
 see \code{\link[=hr_register_model]{hr_register_model()}}.}
+\item{\code{effort_levels}}{The reasoning efforts the model takes, joined by
+\code{|}, such as \code{low|medium|high}; see \code{\link[=hr_register_model]{hr_register_model()}}.}
+\item{\code{thinking_off}}{\code{disabled}, \code{between_tools} or \code{none}; see
+\code{\link[=hr_register_model]{hr_register_model()}}.}
 }
 
 A row that gives both \code{context_window} and \code{max_output} registers the

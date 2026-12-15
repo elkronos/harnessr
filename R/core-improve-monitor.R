@@ -25,9 +25,11 @@
 #' @param runs A data frame of runs, oldest first, with `passed` (logical)
 #'   or `correct`, and optionally `spent_usd` and `denials`.
 #' @param window How many runs each window holds.
-#' @param mode `"report"`, `"propose"` or `"off"`, as the run
-#'   configuration's `improve.mode` says.
+#' @param mode `"report"`, `"propose"` or `"off"`. When not given, the
+#'   `improve.mode` of `config`, or `"report"` without one.
 #' @param conf The confidence level of the intervals.
+#' @param config A run configuration from [hr_config()], or `NULL`. Its
+#'   `improve.mode` sets `mode` when `mode` is not given.
 #' @return An object of class `hr_monitor`: a list with `table` (one row per
 #'   metric: `metric`, `before`, `recent`, `change`, `lower`, `upper`,
 #'   `drifted`), `drifted` (the metrics that drifted), `proposals` (under
@@ -41,7 +43,15 @@
 #' runs <- data.frame(passed = c(rep(TRUE, 18), FALSE, FALSE, rep(c(TRUE, FALSE), 10)),
 #'                    spent_usd = c(rep(0.1, 20), rep(0.2, 20)))
 #' hr_monitor(runs, window = 20)
-hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"), conf = 0.95) {
+#'
+#' # The mode a run configuration sets.
+#' hr_monitor(runs, window = 20, config = hr_config(improve.mode = "propose"))$proposals
+hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"), conf = 0.95,
+                       config = NULL) {
+  if (!is.null(config)) {
+    config_check(config)
+    if (missing(mode)) mode <- config$values[["improve.mode"]] %||% "off"
+  }
   if (identical(mode, "apply")) {
     gr_abort("The monitor never applies a change: use \"report\" or \"propose\".",
              class = "gr_bad_setting")

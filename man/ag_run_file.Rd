@@ -40,8 +40,10 @@ Instead of \code{client}.}
 taken from the run file's folder.}
 }
 
-A run file cannot switch a cap off: \code{\link[=ag_run]{ag_run()}}'s \code{allow_uncapped} is for
-a person to pass in R, and a run file with an unknown field is refused.
+A run file cannot switch a cap off: \code{settings} may not hold \code{caps} or
+\code{overlay}, a configuration with any cap off is refused, \code{\link[=ag_run]{ag_run()}}'s
+\code{allow_uncapped} is for a person to pass in R, and a run file with an
+unknown field is refused.
 }
 \examples{
 \dontrun{

@@ -92,6 +92,8 @@ test_that("calibration finds where whole-document reading stops paying", {
   short <- tab[tab$bucket == "[0,1000]", ]
   long <- tab[tab$bucket != "[0,1000]", ]
   expect_identical(short$accuracy[short$route == "stuff"], 1)
+  # Three short documents of the same length are three documents, not one.
+  expect_identical(short$documents[short$route == "stuff"], 3L)
   expect_identical(long$accuracy[long$route == "stuff"], 0)
   expect_identical(long$accuracy[long$route == "retrieve"], 1)
   p <- cal$proposal

@@ -53,6 +53,12 @@ navbar:
       - text: Coding agent
       - text: "Coding agent: runs from task to patch"
         href: articles/agent.html
+      - text: "Run configuration: profiles, caps and who sets what"
+        href: articles/configuration.html
+      - text: "Coding agent safety: policy, sandboxes and caps"
+        href: articles/agent-safety.html
+      - text: Experiments, calibration and proposals
+        href: articles/experiments.html
       - text: -------
       - text: Upgrade
       - text: Upgrading from older versions
@@ -111,9 +117,13 @@ articles:
     The coding-agent layer, built on the core. Run a coding task in a
     sandbox, with a policy on every tool call, a test gate and repair
     rounds, caps, a run folder you can stop, resume and replay, and a
-    report.
+    report. Then the run configuration and its defaults, the safety model,
+    and the experiments that test a setting before anyone changes it.
   contents:
   - agent
+  - configuration
+  - agent-safety
+  - experiments
 
 - title: Upgrade
   navbar: Upgrade
@@ -278,7 +288,9 @@ reference:
     Hold every setting of a harness run in one validated object, with the
     evidence for each default and who may change it; start from a profile,
     compare two configurations and hash one for the record. Read back the
-    choices a run made, with their reasons.
+    choices a run made, with their reasons. See `vignette("configuration")`,
+    and "Coding-agent run settings" in `vignette("settings")` for every
+    default.
   contents:
   - hr_config
   - hr_config_profile
@@ -316,28 +328,37 @@ reference:
   - hr_benchmark
   - hr_bench_save
   - hr_report
-  - hr_experiment
-  - hr_experiment_read
-  - hr_experiment_bench
-  - hr_experiment_metrics
-  - hr_experiment_report
   - hr_error_correlation
   - hr_mdd
   - hr_contrast
   - hr_drift_check
-  - hr_findings
-  - hr_propose
-  - hr_gate
-  - hr_signoff
-  - hr_monitor
-  - hr_design_study
-  - hr_draft_patch
   - hr_arm
   - hr_sweep
   - hr_sweep_check
   - hr_reference
   - hr_scorer
   - hr_assign_splits
+
+- subtitle: Experiments and proposals
+  desc: >
+    Run arms over tasks and seeds and compare each with a reference and a
+    rerun of it; then turn what the runs show into a change: findings, a
+    proposal registered before scoring, a gate on held-out tasks, a
+    person's sign-off, a drafted patch, monitoring that reports and never
+    applies, and a plan for a study's size. See `vignette("experiments")`.
+  contents:
+  - hr_experiment
+  - hr_experiment_read
+  - hr_experiment_bench
+  - hr_experiment_metrics
+  - hr_experiment_report
+  - hr_findings
+  - hr_propose
+  - hr_gate
+  - hr_signoff
+  - hr_draft_patch
+  - hr_monitor
+  - hr_design_study
 
 - subtitle: Judges
   desc: >
@@ -566,34 +587,60 @@ reference:
 
 - title: Coding agent
   desc: >
-    The coding-agent layer, built on the core: a sandbox that holds a copy
-    of a repository, the tools a model may call there, the policy every call
-    passes, the loop that runs a task to a tested patch, and task sets,
-    experiments and calibration that compare settings on your model. See
-    `vignette("agent")`.
+    The coding-agent layer, built on the core: the loop that runs a task to
+    a tested patch, the sandboxes and the policy that hold it, the tools a
+    model may call, and task sets and calibration that compare settings on
+    your model.
+
+- subtitle: Tasks and runs
+  desc: >
+    Say what to do and how to check it, run it to one of eight terminal
+    states, and read, report, resume or replay the run folder. Run a task
+    from a file or a script. See `vignette("agent")`.
   contents:
   - ag_task
   - ag_run
   - ag_run_file
-  - ag_audit
   - ag_result
   - ag_report
   - ag_resume
   - ag_replay
+
+- subtitle: Sandboxes, policy and audit
+  desc: >
+    Where commands run and what they may touch, the rules every tool call
+    passes, and a check of finished runs for leaked secrets. See
+    `vignette("agent-safety")`.
+  contents:
   - ag_sandbox
   - ag_sandbox_image
   - ag_sandbox_size
   - ag_seatbelt_profile
-  - ag_tool
   - ag_policy
   - ag_policy_check
   - ag_command_allowlist
-  - ag_experiment_runner
+  - ag_audit
+
+- subtitle: Tools
+  desc: >
+    Hand the agent a function of your own as a read-only tool. See "Tools
+    and the policy" in `vignette("agent")`.
+  contents:
+  - ag_tool
+
+- subtitle: Task sets and calibration
+  desc: >
+    Task sets on disk, tasks mined from a package's history and checked to
+    fail before the fix, the reference configuration, a runner for
+    `hr_experiment()`, and a calibration over a grid of settings. See
+    `vignette("experiments")`.
+  contents:
   - ag_task_set
   - ag_task_set_write
   - ag_task_set_read
   - ag_task_set_tasks
-  - ag_reference_config
-  - ag_mine_tasks
   - ag_task_set_verify
+  - ag_mine_tasks
+  - ag_reference_config
+  - ag_experiment_runner
   - ag_calibrate

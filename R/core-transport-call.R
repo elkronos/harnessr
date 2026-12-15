@@ -164,8 +164,17 @@ print.gr_result <- function(x, ...) {
 #'   context window); otherwise the reasoning can use all of it and the reply
 #'   come back empty. The API then no longer holds the reply to the smaller
 #'   cap, and the provider bills the extra tokens if the model uses them.
-#' @param temperature Sampling temperature. `hr_call()` drops it for reasoning
-#'   models that reject it.
+#' @param temperature Sampling temperature, or `NULL` (the default) for
+#'   `hr_options("temperature")`. `hr_call()` drops it for reasoning models
+#'   and other models that reject it (see [hr_model_info()]), and on the
+#'   Messages API (`api = "messages"` in [hr_client()]), which takes none: the
+#'   trace then records it as `unsent_temperature` in the step's `params`, and
+#'   `params_sent` has no temperature. An [hr_mock_client()],
+#'   [hr_backend_client()] or [hr_ellmer_client()] handler finds in
+#'   `params$temperature` the temperature an HTTP request would carry, so
+#'   `NULL` when it would carry none. On the Messages API the temperature is
+#'   left out of the [hr_cache()] key, so requests that differ only by it share
+#'   an entry; the [hr_replay_client()] key keeps it.
 #' @param schema Optional JSON Schema (as a list) requesting structured output.
 #' @param schema_name Name for the schema.
 #' @param trace Optional `gr_trace` to record this call into.
@@ -175,7 +184,8 @@ print.gr_result <- function(x, ...) {
 #'   send none. One string, or a character vector named by label prefix,
 #'   resolved against `label` as [gr_read_spec()] describes. Sent only when
 #'   `model` is a reasoning model (see [hr_model_info()]), as `reasoning =
-#'   {effort}` on the Responses API and `reasoning_effort` on Chat Completions;
+#'   {effort}` on the Responses API, `reasoning_effort` on Chat Completions
+#'   and `output_config = {effort}` on the Messages API;
 #'   an [hr_mock_client()] or [hr_backend_client()] handler finds it in
 #'   `params$effort`. Must be named in full, since it follows `...`. It may
 #'   also be an [hr_effort_escalate()] policy, which sends the call at its
@@ -370,7 +380,18 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
     return(res)
   }
 
-  params <- list(model = model, max_output = max_output, temperature = temperature,
+  # The temperature a handler is given and the trace keeps is the one an
+  # HTTP request would carry: the caller's, else the session's
+  # hr_options(temperature), and none for a model that takes none. A handler
+  # used to get the caller's value alone, so a session temperature never
+  # reached a mock, backend or ellmer handler, and a reasoning model's
+  # handler was given a temperature its request would not carry. The keys
+  # are worked out from `temperature` as asked, as before.
+  # A Messages request carries none at all (see messages_request_body()).
+  temperature_sent <- call_temperature(temperature, info)
+  unsent_temperature <- if (identical(client$api, "messages")) temperature_sent
+  if (!is.null(unsent_temperature)) temperature_sent <- NULL
+  params <- list(model = model, max_output = max_output, temperature = temperature_sent,
                  schema = schema, schema_name = schema_name, prompt_tokens = prompt_tokens)
   # Resolved for this call's label here, where the label is the one the trace
   # records, and added only when there is one to send: params is what a
@@ -463,6 +484,9 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
     params$effort <- NULL
     if (is.list(sent)) sent$effort <- NA_character_
   }
+  # A temperature the Messages API was not sent, kept under its own name as
+  # an unsent effort is, so the step shows it was asked for and not sent.
+  if (!is.null(unsent_temperature)) params$unsent_temperature <- unsent_temperature
   # A provider's refusal of a prompt longer than the model's window is named,
   # and the step keeps the local count and the window beside it.
   overflow <- NULL
@@ -756,6 +780,10 @@ client_dispatch.gr_client <- function(client, req) {
   # temperature for those models, so the key must not vary with one.
   temperature <- call_temperature(req$temperature, req$info)
   req["temperature"] <- list(temperature)
+  # The Messages API is sent no temperature (messages_request_body()), so
+  # two Messages requests that differ only by one are the same request, and
+  # share a cache entry. Other APIs key as before.
+  key_temperature <- if (!identical(client$api, "messages")) temperature
 
   accept <- req$accept
   cache <- client$.cache
@@ -763,7 +791,7 @@ client_dispatch.gr_client <- function(client, req) {
   usable <- function(r) is.null(accept) || isTRUE(tryCatch(accept(r$text), error = function(e) FALSE))
   if (inherits(cache, "gr_cache")) {
     draw <- as_int1(req$draw_index, 0L)
-    key <- cache_key(client, req$messages, req$model, req$max_output, temperature,
+    key <- cache_key(client, req$messages, req$model, req$max_output, key_temperature,
                      req$schema, req$schema_name, req$extra, effort = req$params$effort,
                      draw_index = draw, tools = req$tools)
     # The key this request had before harnessr-cache-v3, for an entry written
@@ -772,7 +800,7 @@ client_dispatch.gr_client <- function(client, req) {
     # Never for a request with tools: the old key did not see them, so it
     # would hand such a request the reply to the same text without them.
     legacy <- if (draw == 0L && !request_has_tools(req$messages, req$tools)) function() {
-      legacy_cache_key_v2(client, req$messages, req$model, req$max_output, temperature,
+      legacy_cache_key_v2(client, req$messages, req$model, req$max_output, key_temperature,
                           req$schema, req$schema_name, req$extra, effort = req$params$effort)
     }
     hit <- cache_get(cache, key, legacy)
@@ -793,8 +821,12 @@ client_dispatch.gr_client <- function(client, req) {
     }
   }
 
-  # Past the cache, so about to be sent: the spending limit and the unpriced
-  # rule are checked now, and a request either refuses is not sent.
+  # Past the cache, so about to be sent. Under hr_options(offline_only) the
+  # request is refused first: checked after the spending limit, a request to
+  # an unpriced model warned that its price was unknown and was then refused
+  # anyway. Then the spending limit and the unpriced rule are checked, and a
+  # request either refuses is not sent.
+  offline_refuse(client, req$model)
   refusal <- if (is.function(req$admit)) req$admit()
   if (!is.null(refusal)) return(refused_result(refusal, req$model))
   res <- client_send(client, req)
@@ -823,19 +855,26 @@ client_send <- function(client, req) UseMethod("client_send")
 
 #' Refuse a request that would reach a model while hr_options(offline_only)
 #' is on. Mock and replay clients answer from R and are never refused.
+#'
+#' The option is set by hand or by a coding-agent run with an offline
+#' client, so the message names the option, not the run.
 #' @noRd
-offline_refuse <- function(client) {
+offline_refuse <- function(client, model = NULL) {
   if (!isTRUE(hr_options("offline_only"))) return(invisible(NULL))
   if (inherits(client, c("gr_mock_client", "gr_replay_client"))) return(invisible(NULL))
-  gr_abort(paste("This run is offline (a mock or replay client), so a request to a model was",
-                 "refused: a client inside it tried to reach one. Run it with a real client,",
-                 "a sandbox that isolates and a dollar cap instead."),
+  model <- as_chr1(model %||% client$model, "")
+  gr_abort(paste0("hr_options(offline_only = TRUE) is on, so a request",
+                  if (nzchar(model)) sprintf(" to model '%s'", model),
+                  " was refused before it was sent: while it is on, only mock, script and ",
+                  "replay clients answer. A coding-agent run with an offline client turns it ",
+                  "on, so a client inside the run cannot reach a model. To reach one, use a ",
+                  "real client outside such a run, or set hr_options(offline_only = FALSE)."),
            class = c("hr_offline_only", "gr_bad_setting"))
 }
 
 #' @noRd
 client_send.gr_client <- function(client, req) {
-  offline_refuse(client)
+  offline_refuse(client, req$model)
   out <- http_call(client, request_url(client), request_body(client, req))
   # The model asked for, which pricing and the trace key on. The one the
   # provider says answered is kept apart, in `served_model`.
@@ -907,7 +946,8 @@ client_sent_params.gr_client <- function(client, req) {
 #' @noRd
 client_sent_params.gr_backend_client <- function(client, req) {
   # The handler is given `params` and the messages, nothing else: no extra
-  # body fields reach it, and a temperature left NULL reaches it as NULL.
+  # body fields reach it. Its temperature is resolved as an HTTP request's
+  # is (model_call()), so this is what the handler was given.
   p <- req$params
   sent_params(model = p$model, api = client$api, base_url = client$base_url,
               max_output = p$max_output, temperature = p$temperature, effort = p$effort,
@@ -956,7 +996,7 @@ json_sha256 <- function(x) {
 #' backend client, so it gets it by inheritance.
 #' @noRd
 client_send.gr_backend_client <- function(client, req) {
-  offline_refuse(client)
+  offline_refuse(client, req$model)
   params <- req$params
   out <- tryCatch(client$handler(req$messages, params), error = function(e) e)
   res <- handler_result(out, req$model, as_int1(params$prompt_tokens, 0L))

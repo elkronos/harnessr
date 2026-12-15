@@ -76,7 +76,7 @@ as.data.frame(tr)[, c("stage", "model", "tokens_in", "tokens_out", "usd")]
 
 `res$text` holds the reply and `res$ok` says whether the call succeeded.
 `hr_call()` checked the request against the run's limits before sending it:
-by default 400 calls and $5, set with `hr_options()` or `hr_governor()`.
+by default 400 calls and 5 US dollars, set with `hr_options()` or `hr_governor()`.
 `hr_trace_save()` writes the trace to a file, and `hr_replay_client()` answers
 the same requests from that file with no key and no network.
 `vignette("core")` covers every kind of client, what a result holds, the
@@ -114,7 +114,7 @@ Sys.setenv(OPENAI_API_KEY = "sk-...")
 
 harnessr knows each built-in model's limits but ships no prices, because
 providers change them more often than the package is released. Set the price
-you pay for the model you use, so the default $5 spending limit counts its
+you pay for the model you use, so the default limit of 5 US dollars counts its
 requests. Without a price, a request is still sent, with a warning that the
 limit does not cover it.
 
@@ -156,7 +156,7 @@ build on them.
 - [Measuring and comparing configurations](https://elkronos.github.io/harnessr/articles/evaluate.html) (`evaluate`): reference sets and label sheets, benchmarks and their intervals, non-inferiority, checks that run a program, baselines, drift, signals.
 - [Judges and human review](https://elkronos.github.io/harnessr/articles/judges.html) (`judges`): a model judge and its validation against people, scoring with a judge and correcting its accuracy, review samples, rubrics, sharing a validation record, human scores and Label Studio, review sheets, and admitting a judge.
 - [Comparing methods and settings](https://elkronos.github.io/harnessr/articles/compare.html) (`compare`): worked comparisons of readers, segmenters and chunk sizes, one setting over its values, screening settings and a judge against labels, and how to read each report.
-- [Settings reference](https://elkronos.github.io/harnessr/articles/settings.html) (`settings`): every setting of every stage with its default and where it came from, and the extractors, cleaners, segmenters, readers, embedders and recipes.
+- [Settings reference](https://elkronos.github.io/harnessr/articles/settings.html) (`settings`): every setting of every stage and every run setting of the coding agent, with its default, where it came from and whether it is provisional, and the extractors, cleaners, segmenters, readers, embedders and recipes.
 
 ### Documents
 
@@ -169,6 +169,9 @@ build on them.
 ### Coding agent
 
 - [Coding agent: runs from task to patch](https://elkronos.github.io/harnessr/articles/agent.html) (`agent`): a task, the sandbox, the tools and the policy, the test gate and repair rounds, caps, stopping, resuming and replaying a run, the report, and what a real-model run needs.
+- [Run configuration: profiles, caps and who sets what](https://elkronos.github.io/harnessr/articles/configuration.html) (`configuration`): the run settings and their defaults, the three profiles, the caps and how to switch one off on purpose, settings that may only be tightened, and settings a model may set.
+- [Coding agent safety: policy, sandboxes and caps](https://elkronos.github.io/harnessr/articles/agent-safety.html) (`agent-safety`): the policy rules, the protected-path check, what each sandbox isolates, secrets kept from commands, auditing runs with canaries, and running the agent from a script.
+- [Experiments, calibration and proposals](https://elkronos.github.io/harnessr/articles/experiments.html) (`experiments`): comparing settings over tasks and seeds, task sets, calibration, and the path from runs to a change: findings, a proposal registered before scoring, a held-out gate, sign-off, a drafted patch, and monitoring.
 
 ### Upgrade
 

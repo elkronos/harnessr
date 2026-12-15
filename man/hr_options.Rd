@@ -234,7 +234,8 @@ matches exact text and is not a security boundary. Untested: a
 choice.}
 \item{\code{offline_only} (FALSE)}{Whether a request that would reach a
 model is refused, with an error of class \code{hr_offline_only}: one sent
-over HTTP, through an ellmer chat, or to a backend function. Mock,
+over HTTP, through an ellmer chat, or to a backend function, and an
+embeddings request (\code{\link[=hr_embed]{hr_embed()}}'s \code{fallback} then decides). Mock,
 script and replay clients still answer. A coding-agent run with an
 offline client turns it on, so a mock whose handler calls a real
 client cannot spend money in a run that has no dollar cap.}

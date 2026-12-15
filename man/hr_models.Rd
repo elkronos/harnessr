@@ -10,8 +10,8 @@ hr_models()
 A data frame with \code{id}, \code{kind}, \code{context_window}, \code{max_output},
 \code{reasoning}, \code{input_usd_per_1m}, \code{output_usd_per_1m}, \code{as_of},
 \code{cached_input_usd_per_1m}, \code{cache_write_usd_per_1m}, \code{effective_window} (\code{NA}
-unless measured with \code{\link[=hr_probe_window]{hr_probe_window()}}) and \code{family} (see
-\code{\link[=hr_register_model]{hr_register_model()}}). Built-in models have no prices, so their
+unless measured with \code{\link[=hr_probe_window]{hr_probe_window()}}), \code{family}, \code{effort_levels}
+and \code{thinking_off} (see \code{\link[=hr_register_model]{hr_register_model()}}). Built-in models have no prices, so their
 price columns are \code{NA} until you set them. \code{as_of} is the month a
 built-in model's limits were last checked, or the month a registered
 entry was recorded; check an entry with an old date against the

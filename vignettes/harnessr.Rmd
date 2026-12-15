@@ -11,17 +11,26 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-harnessr is a harness for calls to large language models. Its core (the `hr_`
-functions) sends each request, checks it against your spending limits before it
-goes, can cache the reply, records it in a trace and checks what came back. The
-document layer (the `gr_` functions) is built on the core. It asks a model
-questions about your documents (a report, a contract, a folder of research
-papers) and returns the answer with a record of how it was reached: which parts
-of the document the model saw, what it was asked, what it said, and what that
-cost. You need no experience with language models.
+harnessr is a harness for calls to large language models. It has three layers:
 
-Every example below runs offline on a stand-in model, so it needs no account
-and costs nothing.
+- The core (the `hr_` functions) sends each request, checks it against your
+  spending limits before it goes, can cache the reply, records it in a trace
+  and checks what came back.
+- The document layer (the `gr_` functions) asks a model questions about your
+  documents (a report, a contract, a folder of research papers) and returns
+  the answer with a record of how it was reached: which parts of the document
+  the model saw, what it was asked, what it said, and what that cost.
+- The coding-agent layer (the `ag_` functions) gives a model a task in a git
+  repository, runs it in a sandbox under caps, and returns the change as a
+  patch with a record of every step.
+
+The document and agent layers are built on the core and use only its exported
+functions. Most of this guide covers the core and the document layer;
+"The coding-agent layer" near the end points to the guides for the third. You
+need no experience with language models.
+
+The examples below that run use a stand-in model offline, so they need no
+account and cost nothing.
 
 ## A few ideas first
 
@@ -161,9 +170,9 @@ tokens. A local model costs nothing, so register it at zero:
 ```{r eval = FALSE}
 library(ellmer)
 
-hr_register_model("claude-sonnet-4-5", context_window = 200000, max_output = 64000,
-                  input_usd = 3, output_usd = 15)
-cl <- hr_ellmer_client(chat_anthropic(model = "claude-sonnet-4-5"))
+# A built-in model needs only its prices; its limits are known.
+hr_register_model("claude-opus-5-5", input_usd = 4, output_usd = 20)
+cl <- hr_ellmer_client(chat_anthropic(model = "claude-opus-5-5"))
 answer_document("report.pdf", "What was revenue?", "thorough", client = cl)
 
 hr_register_model("llama3.1", context_window = 128000, max_output = 4096,
@@ -239,8 +248,9 @@ the same calls from that file later, with no model and no key. "The trace" in
 
 `usd` comes from the prices in harnessr's model registry (`hr_models()`). The
 mock costs nothing. For a real model, harnessr knows the limits but ships no
-prices, because providers change prices between releases. You set the price you pay, in US dollars per million tokens. Until
-you do, the model's cost is `NA`, never 0.
+prices, because providers change prices between releases. You set the price
+you pay, in US dollars per million tokens. Until you do, the model's cost is
+`NA`, never 0.
 
 Set the default model's price, then estimate before sending anything. Here is a
 120,000-token document with a 4,000-token answer:
@@ -254,7 +264,8 @@ hr_estimate_cost(hr_options("model"), input_tokens = 120000, output_tokens = 400
 `vignette("models")` covers the model registry, how to set the prices of many
 models from a file and what happens to a model with no price.
 
-Two safety limits are on from the start: $5 and 400 requests per run.
+Two safety limits are on from the start: 5 US dollars and 400 requests per
+run.
 harnessr checks each request before sending it, against what the run has spent
 plus the most that request could cost, and does not send one that could pass a
 limit. `hr_call()` then returns a result with `refused = TRUE`, and its
@@ -336,7 +347,12 @@ Each step is a registry you can extend without editing the package
 
 - Ingest has 6 extractors and 14 individually toggleable cleaners.
 - Segment has 9 segmenters.
-- Read has 12 strategies, each with a distinct traversal signature.
+- Read has 13 strategies, each with a distinct traversal signature.
+
+One strategy, `agentic`, gives the model read-only tools: it searches the chunks
+by words, opens the ones it picks and answers with citations, under a cap of
+`max_tool_steps` requests. No recipe uses it; name it in `gr_read_spec()` to try
+it.
 
 Any ingest composes with any segmenter and any reader. `gr_recipe()` binds one
 of each into a named pipeline. Run a recipe alongside others in `gr_compare()`
@@ -459,7 +475,7 @@ ans$evidence[, c("chunk_id", "page", "section")]
 
 On a long document there is a row for every chunk used, and `page` and `section`
 tell you where to find the passage. The contents of each row's `text` depend on
-the reading strategy. When the model is asked to quote the document, harnessr
+the reading strategy. If the model is asked to quote the document, harnessr
 checks every quotation against the text and marks the answer `partial` if one is
 not there. `vignette("readers")` shows both.
 
@@ -497,7 +513,7 @@ marked partial, and printing it names the limit that stopped it.
 
 harnessr also refuses, before the first request, a run that could not finish
 inside the limits: one that would need more than 400 requests, or one whose
-chunks would cost more than $5 to send once. `vignette("runs")` covers the
+chunks would cost more than 5 US dollars to send once. `vignette("runs")` covers the
 pre-flight check and how to cache a run so you pay for it once.
 
 A document run takes `effort` too, as in "Effort" above:
@@ -616,6 +632,11 @@ when to change each:
 | options | `max_cost_usd` (5) and `max_calls` (400) | a run is stopped that should finish, or you want a mistake to stop sooner |
 | options | `cache_dir` (a temporary directory) | a long run should be paid for once and survive the session |
 
+Most of these defaults are provisional: a measurement study now under way will
+inform them, and any change will be announced in NEWS. See "Where defaults come
+from" in `vignette("settings")`. The spending limits are the exception: they
+are safety rules and stay on.
+
 `vignette("settings")` lists all 271 with their defaults and where each
 default came from, and `gr_settings_table()` returns them in R. The settings
 page links each setting that has a walkthrough to it; the walkthroughs sit at
@@ -631,6 +652,30 @@ and returns one row per document. For a literature review, `gr_screen()` decides
 which documents meet your criteria, `gr_extract()` builds a table of the details
 you ask for, and `gr_synthesise()` writes up the findings with each statement
 citing the study it came from. `vignette("review")` covers each of these.
+
+## The coding-agent layer
+
+The `ag_` functions point a model at a git repository. `ag_task()` says what to
+change and which tests check it, and `ag_run()` runs the task in a sandbox: a
+fresh tree of the repository at a commit, never your working folder. The model
+works through a small set of tools (`bash`, `search`, `view`, `edit`, `create`
+and `run_tests`), and `ag_policy()` checks every call before it runs. A run
+ends in one of eight states, such as `"passed"` or `"budget"`, and returns its
+change as a patch. Your working tree changes only when you turn on applying
+patches and the tests pass.
+
+A run is set up by a run configuration from `hr_config()`. Its money, step,
+time, call and token caps are on by default. You can switch a cap off with an
+explicit argument, and the run then says so in its record and its report.
+
+- `vignette("agent")`: tasks, sandboxes, tools and what a run returns.
+- `vignette("configuration")`: `hr_config()`, its profiles, its caps and who
+  may change each setting.
+- `vignette("experiments")`: running arms over a task set, reading what the
+  runs show, and testing a proposed change on held-out tasks before anyone
+  adopts it.
+- `vignette("agent-safety")`: the sandbox, the policy and what keeps
+  credentials out of a run.
 
 ```{r include = FALSE}
 hr_options(old)
@@ -677,6 +722,10 @@ The document guides:
   export to a written review.
 - `vignette("extending")`: adding your own extractors, cleaners, segmenters,
   readers and embedders.
+
+The coding-agent guides are `vignette("agent")`, `vignette("configuration")`,
+`vignette("experiments")` and `vignette("agent-safety")`, listed in "The
+coding-agent layer" above.
 
 `browseVignettes("harnessr")` lists all the guides.
 

@@ -304,6 +304,11 @@ Three segmenters make model calls, and each takes a `client`:
   standalone factual statements, with pronouns resolved and numbers kept as
   written.
 
+These requests go to the client's model. When a recipe's read spec names a
+`model` or a `temperature`, `contextual` and `proposition` send their requests
+with them too, as they do with its `effort`. `semantic` calls an embedder,
+and neither setting changes it.
+
 With `proposition_context_tokens` above 0, each `proposition` request also
 carries that many tokens from the end of the batch before it, so the model can
 resolve what the batch refers back to. The chunks are the model's words, so
@@ -383,6 +388,11 @@ Each walkthrough gives what a segmentation setting controls, the signs that
 point to changing it, where its default came from and how to test it.
 
 `vignette("settings")` lists every segmentation setting with its default.
+
+These defaults are provisional: a measurement study now under way will inform
+them, and any change will be announced in NEWS. See "Where defaults come from"
+in `vignette("settings")`. Every segmentation setting is `untested` in
+`gr_settings_table("segment")`.
 
 Test a chunking first with the free statistics: `gr_chunk_stats()` above, and
 `gr_seg_recall()` and `gr_seg_pk()` in `vignette("compare")`. To test what a
@@ -557,10 +567,10 @@ distances between neighbouring windows into cuts.
 - `"percentile"` cuts every gap whose distance reaches the
   `semantic_percentile` of them all. At the default of 90, about one gap in ten
   is cut whether the text changes topic or not.
-- `"texttiling"` cuts by depth score, the rule of TextTiling (Hearst 1997). It
-  compares the `semantic_window` sentences before each gap with those after
-  it and finds the valleys of that similarity. It cuts a valley only when the
-  valley is deep by two tests: Hearst's cutoff, and a depth greater than the
+- `"texttiling"` cuts by depth score, the TextTiling rule. It compares the
+  `semantic_window` sentences before each gap with those after it and finds
+  the valleys of that similarity. It cuts a valley only when the valley is
+  deep by two tests: TextTiling's own cutoff, and a depth greater than the
   spread of the similarities. A text on one topic then gets at most about one
   cut, and a change of topic gets one.
 
@@ -760,6 +770,17 @@ read, or a helper fails, the app shows the error where the result would be.
 appears in `gr_segmenters()`, can be named in a recipe, and is held to the same
 cap. `new_chunks()` builds the object it must return. `vignette("extending")`
 has a worked example.
+
+`gr_validate_chunks()` checks a chunk set before a reader takes it, and stops
+with an error of class `gr_invalid_stage` that names the field at fault.
+`gr_read()` runs it on every chunk set it is handed, so a malformed set from
+your own segmenter fails at the hand-off with that message:
+
+```{r error = TRUE}
+broken <- ch
+broken$chunks$text <- NULL
+gr_validate_chunks(broken)
+```
 
 ```{r include = FALSE}
 hr_options(old)

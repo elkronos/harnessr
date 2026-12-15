@@ -118,7 +118,8 @@ read_agentic <- function(chunks, question, client, spec, trace) {
                        max_steps = as.integer(spec$max_tool_steps %||% 8L),
                        max_usd = 5, max_tokens = 2e6,
                        max_output = spec$max_answer_tokens, trace = trace,
-                       label = "agentic.step")
+                       label = "agentic.step", effort = spec$effort,
+                       temperature = spec$temperature)
   read <- sort(seen$read)
   shown <- sort(union(read, seen$searched))
   answered <- identical(loop$stop, "answered") && has_visible(loop$text)

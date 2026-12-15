@@ -57,8 +57,10 @@ instructions, and nothing in the result would show it.
 
 \code{temperature} belongs to the chat object: ellmer fixes
 sampling parameters when the chat is constructed, so a \code{temperature} in a
-\code{\link[=gr_read_spec]{gr_read_spec()}} cannot be honoured per-call; the adapter ignores it and
-warns once (\code{gr_ellmer_temperature}). Build a second chat if you need a second
+\code{\link[=gr_read_spec]{gr_read_spec()}} or an \code{\link[=hr_call]{hr_call()}}, or set with \code{hr_options(temperature =)},
+cannot be honoured per-call; the adapter ignores it and warns once
+(\code{gr_ellmer_temperature}). A model that takes no temperature (see
+\code{\link[=hr_model_info]{hr_model_info()}}) is given none, so it is not warned about. Build a second chat if you need a second
 temperature.
 
 Reasoning effort is the same. An \code{effort} in a \code{\link[=gr_read_spec]{gr_read_spec()}}, or given to

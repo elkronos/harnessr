@@ -77,7 +77,10 @@ ag_protected_default <- function() {
 #'
 #' @param protected Paths a run may not change. A path ending in `/` covers
 #'   everything under it.
-#' @param network Whether network commands may be asked for.
+#' @param network Whether a network command asks a person (`TRUE`) instead
+#'   of being denied (`FALSE`). It never allows one outright, so an automated
+#'   run denies it either way, and the container and seatbelt sandboxes deny
+#'   network use whatever this says.
 #' @param max_denials Denials after which the run stops.
 #' @param automated Whether no person is there to ask.
 #' @param allowlist `NULL` (the default) for no allowlist, or the command

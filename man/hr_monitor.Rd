@@ -8,7 +8,8 @@ hr_monitor(
   runs,
   window = 20L,
   mode = c("report", "propose", "off"),
-  conf = 0.95
+  conf = 0.95,
+  config = NULL
 )
 }
 \arguments{
@@ -17,10 +18,13 @@ or \code{correct}, and optionally \code{spent_usd} and \code{denials}.}
 
 \item{window}{How many runs each window holds.}
 
-\item{mode}{\code{"report"}, \code{"propose"} or \code{"off"}, as the run
-configuration's \code{improve.mode} says.}
+\item{mode}{\code{"report"}, \code{"propose"} or \code{"off"}. When not given, the
+\code{improve.mode} of \code{config}, or \code{"report"} without one.}
 
 \item{conf}{The confidence level of the intervals.}
+
+\item{config}{A run configuration from \code{\link[=hr_config]{hr_config()}}, or \code{NULL}. Its
+\code{improve.mode} sets \code{mode} when \code{mode} is not given.}
 }
 \value{
 An object of class \code{hr_monitor}: a list with \code{table} (one row per
@@ -48,6 +52,9 @@ so they can suggest an experiment but not justify a change. With
 runs <- data.frame(passed = c(rep(TRUE, 18), FALSE, FALSE, rep(c(TRUE, FALSE), 10)),
                    spent_usd = c(rep(0.1, 20), rep(0.2, 20)))
 hr_monitor(runs, window = 20)
+
+# The mode a run configuration sets.
+hr_monitor(runs, window = 20, config = hr_config(improve.mode = "propose"))$proposals
 }
 \seealso{
 \code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_gate]{hr_gate()}}, \code{\link[=hr_drift_check]{hr_drift_check()}} for drift of a

@@ -85,6 +85,12 @@ print.hr_tool_fn <- function(x, ...) {
 #' @param max_result_chars The longest tool result handed back to the model.
 #' @param trace A `gr_trace` to record into, or `NULL` for a new one.
 #' @param label The label of the requests; each is `<label>.<step>`.
+#' @param effort Reasoning effort for every request of the loop, or `NULL`
+#'   (the default) to send none; the same values as `effort` in [hr_call()],
+#'   including a map named by label prefix, which matches `<label>.<step>`.
+#' @param temperature The sampling temperature of every request of the loop,
+#'   or `NULL` (the default) for the session's, as in [hr_call()], which also
+#'   drops it for a model that takes none.
 #' @return A list of class `hr_tool_loop`:
 #'   \describe{
 #'     \item{`text`}{The model's last reply, `""` when it gave none.}
@@ -119,7 +125,9 @@ print.hr_tool_fn <- function(x, ...) {
 #' out$calls
 hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, max_usd = 0.5,
                          max_tokens = 200000, max_output = NULL, max_result_chars = 8000L,
-                         trace = NULL, label = "tool_loop") {
+                         trace = NULL, label = "tool_loop", effort = NULL,
+                         temperature = NULL) {
+  effort <- check_effort(effort)
   if (inherits(tools, "hr_tool_fn")) tools <- list(tools)
   if (!is.list(tools) || !length(tools) || !all(vapply(tools, inherits, logical(1), "hr_tool_fn"))) {
     gr_abort("`tools` must be a list of tools made with hr_tool_fn().", class = "gr_bad_setting")
@@ -183,7 +191,8 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
     }
     step <- step + 1L
     res <- hr_call(client, messages, model = model, max_output = max_output, tools = defs,
-                   trace = trace, label = sprintf("%s.%d", label, step))
+                   trace = trace, label = sprintf("%s.%d", label, step), effort = effort,
+                   temperature = temperature)
     if (!isTRUE(res$ok)) {
       if (is_refused(res)) {
         stop_reason <- as_chr1(res$refusal$limit, "budget")

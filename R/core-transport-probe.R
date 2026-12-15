@@ -160,11 +160,21 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
 #' @rdname hr_probe_window
 #' @export
 print.hr_window_probe <- function(x, ...) {
-  cat(sprintf("<hr_window_probe> %s: effective window %s of %s tokens\n", x$model,
-              if (is.na(x$effective_window)) "below the shortest length"
-              else paste0(if (is.na(x$stopped_at)) "at least " else "",
-                          format(x$effective_window, big.mark = ",")),
-              format(x$context_window, big.mark = ",")))
+  window <- format(x$context_window, big.mark = ",")
+  if (is.na(x$effective_window)) {
+    # The shortest length probed, not the context window: "below the
+    # shortest length of 32,000 tokens" read as if 32,000 had been probed.
+    shortest <- suppressWarnings(min(as.numeric(x$results$length), na.rm = TRUE))
+    shortest <- if (is.finite(shortest)) shortest else as_num1(x$stopped_at, NA_real_)
+    cat(sprintf(paste0("<hr_window_probe> %s: effective window below the shortest length ",
+                       "probed, %s tokens (context window %s tokens)\n"), x$model,
+                format(shortest, big.mark = ","), window))
+  } else {
+    cat(sprintf("<hr_window_probe> %s: effective window %s of %s tokens\n", x$model,
+                paste0(if (is.na(x$stopped_at)) "at least " else "",
+                       format(x$effective_window, big.mark = ",")),
+                window))
+  }
   agg <- stats::aggregate(correct ~ length, data = x$results, FUN = mean)
   for (i in seq_len(nrow(agg))) {
     cat(sprintf("  %8s tokens  %3.0f%% recalled\n", format(agg$length[i], big.mark = ","),

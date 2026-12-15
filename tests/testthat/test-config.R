@@ -145,7 +145,7 @@ test_that("context.max_tokens takes \"window\", and the trigger stays in 0.5 to 
   expect_identical(hr_config_hash(w), hr_config_hash(hr_config(context.max_tokens = Inf)))
   expect_error(hr_config(context.max_tokens = "lots"), class = "gr_bad_setting")
   expect_warning(small <- hr_config(context.max_tokens = 100), class = "hr_param_clamped")
-  expect_identical(small$values$context.max_tokens, 2000)
+  expect_identical(small$values$context.max_tokens, 4000)
   expect_warning(low <- hr_config(context.trigger_fraction = 0.3), class = "hr_param_clamped")
   expect_identical(low$values$context.trigger_fraction, 0.5)
   expect_warning(high <- hr_config(context.trigger_fraction = 0.99), class = "hr_param_clamped")

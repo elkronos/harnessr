@@ -14,9 +14,8 @@ has_pdftools <- requireNamespace("pdftools", quietly = TRUE)
 
 Before a model can read a document, harnessr has to get the text out of the
 file. This step is *ingestion*. Text that ingestion loses, or that a cleaner
-removes, is gone: no later step restores it. Below are the formats harnessr
-reads, what it keeps and removes, and how to check a folder before you spend
-anything on it.
+removes, is gone: no later step restores it. Check what ingestion kept, and
+check a whole folder with `gr_inventory()`, before you spend anything on it.
 
 Ingestion makes no model calls, so it rests on only two pieces of the core.
 The token counts in `doc$stats` and in `gr_inventory()` come from the counter
@@ -72,7 +71,7 @@ gr_extractors()[, c("name", "extensions", "available")]
 
 | extractor | what it keeps | needs |
 |---|---|---|
-| `txt` | paragraphs, split at blank lines | nothing |
+| `txt` | paragraphs, split at blank lines; `.csv`, `.tsv` and `.log` files are read the same way, as plain text | nothing |
 | `md` | paragraphs, plus headings as sections and code blocks and tables marked as such | nothing |
 | `html` | the text of the page in reading order, with `<h1>` to `<h6>` as sections and each table row as one block, its cells joined by a vertical bar; scripts, styles, navigation bars and footers are dropped | `xml2` |
 | `docx` | paragraphs, with headings as sections in any interface language; each table row as one block, its cells joined by a vertical bar; footnotes and endnotes after the paragraph that cites them; images inside the file are read by OCR when `tesseract` is installed | `xml2` |
@@ -80,7 +79,7 @@ gr_extractors()[, c("name", "extensions", "available")]
 | `image` | the text in a picture, by OCR | `tesseract` |
 
 harnessr does not read a file whose extension no extractor claims, such as an
-old `.doc` or a spreadsheet. `gr_inventory()`, below, finds those files before a
+old `.doc` or an `.xlsx` spreadsheet. `gr_inventory()`, below, finds those files before a
 run, not during one.
 
 You can also pass text directly. `gr_ingest()` reads a string that is not the
@@ -299,6 +298,39 @@ as.character(cleaned)
 
 The second line shows why `remove_numbers` is off by default.
 
+## Text a reader would not see {#hidden-text}
+
+A file can hold text that a person reading it never sees but a model does:
+zero-width and bidirectional control characters, Unicode tag characters that
+spell words out of sight, HTML elements marked hidden, Word runs marked
+hidden, and PDF words too small to read or placed off the page. Such text can
+carry instructions meant for the model. `hidden_text` in `gr_ingest_spec()`
+looks for it:
+
+- `"off"`, the default, does not look;
+- `"flag"` keeps the text, warns with class `gr_hidden_text`, and records each
+  finding in `doc$stats$hidden_text` and in the trace's ingest step;
+- `"drop"` records it the same way and also removes it from the text.
+
+```{r}
+spec <- gr_ingest_spec(hidden_text = "flag")
+flagged <- gr_ingest("Revenue rose to 45.2 million dollars.\u200b\n\nHeadcount grew to 1,204.",
+                     spec)
+flagged$stats$hidden_text
+```
+
+The `"standard"` preset's `control_chars` cleaner removes zero-width
+characters later in any case, so here the finding is the only trace of the
+character. Hiding that only rendering shows, such as white text on a white
+page or text behind an image, is not found. `?gr_ingest_spec` lists what each
+format is checked for. The setting reports what it finds and makes no claim
+that a document is safe. `vignette("agent-safety")` covers planted
+instructions in what a coding agent reads.
+
+The setting is new in this release, and its default is provisional: a
+measurement study now under way will inform it, and any change will be
+announced in NEWS. See "Where defaults come from" in `vignette("settings")`.
+
 ## When too little text is left
 
 harnessr refuses a document with almost no text after cleaning (a scan read
@@ -406,6 +438,10 @@ Each walkthrough gives what the setting controls, the signs that point to
 changing it, where its default came from and how to test it.
 
 `vignette("settings")` lists every ingest setting with its default.
+
+These defaults are provisional: a measurement study now under way will inform
+them, and any change will be announced in NEWS. See "Where defaults come from"
+in `vignette("settings")`.
 
 The tests use `hr_sweep()`, which builds one arm per value of a setting, and
 `hr_benchmark()`, which runs every arm on a reference of questions. Here they

@@ -98,9 +98,10 @@ the admission in \code{meta$admission} (\code{record_sha256} and \code{admitted}
 With \code{admission = NULL} the rows stay reportable, as before admission
 existed, and the first judge scorer built that way in a session warns
 with class \code{hr_judge_not_admitted}: the judge has no admission, so its
-accuracy is triage. Later scorers in the session do not warn again. The
-next minor release revisits this default and may make \code{NULL} mark the
-rows not reportable.
+accuracy is triage. Later scorers in the session do not warn again. This
+default is provisional: a measurement study now under way will inform it,
+and any change will be announced in NEWS. See "Where defaults come from"
+in \code{vignette("settings")}.
 }
 
 \section{Records from files}{

@@ -13,17 +13,32 @@ hr_model_info(model = NULL)
 A named list: \code{id}, \code{context_window}, \code{max_output}, \code{input_usd},
 \code{output_usd} and \code{cached_input_usd} (per 1M tokens, used by
 \code{\link[=hr_estimate_cost]{hr_estimate_cost()}}), \code{reasoning}, \code{supports_temperature}, \code{kind},
-\code{dimensions}, \code{as_of}, \code{effective_window} (\code{NA} unless measured), \code{certain}, and
+\code{dimensions}, \code{as_of}, \code{effective_window} (\code{NA} unless measured), \code{certain},
 \code{source} (\code{"registered"}, \code{"builtin"}, \code{"alias"}, \code{"pattern:..."} or
-\code{"default"}).
+\code{"default"}), and \code{lookup_id}, the id the entry was found under: \code{id}
+itself, or \code{id} without a gateway's prefix.
 }
 \description{
-Resolution order: user-registered exact id, built-in exact id, alias, family
-regex, then a conservative default. The returned list always carries
-\code{certain}, which is \code{FALSE} when the answer came from a regex or the default.
-Verify such an entry before you rely on it for cost control.
+Resolution order: user-registered exact id, built-in exact id, alias, the
+same three for the id without a gateway's prefix, family regex (on the id,
+then on the id without the prefix), then a conservative default. The
+returned list always carries \code{certain}, which is \code{FALSE} when the answer
+came from a regex or the default. Verify such an entry before you rely on
+it for cost control.
 }
 \details{
+A gateway's prefix is what LiteLLM, OpenRouter or a cloud adds to a
+provider's id: everything up to the last \code{/} (\code{"openai/gpt-5"},
+\code{"azure/gpt-5"}, \code{"anthropic/claude-opus-5-5"}), Amazon Bedrock's
+\code{"anthropic."} with or without a region in front (\code{"us."}, \code{"eu."},
+\code{"global."}) and its version suffix (\code{"-v1:0"}), and Vertex AI's \code{@} date.
+The entry found under the bare id is returned with \code{id} the id as given,
+and \code{lookup_id} the bare id; the request still sends the id as given. A
+built-in entry found this way is \code{certain}. A registered one is not, and
+warns with class \code{gr_unknown_model}, because a gateway can charge another
+price than the one registered for the bare id: register the gateway's id
+to be sure.
+
 An alias (\code{"chatgpt-4o-latest"}, say) takes the entry of the model it names,
 a registered override of that model included, and reports the alias as its
 \code{id}. A family-regex match and the default both warn with class
@@ -32,6 +47,9 @@ stop instead, because neither id is in the registry.
 }
 \examples{
 hr_model_info("gpt-4o")[c("context_window", "max_output", "certain")]
+
+# A gateway's spelling of a known model finds the model's entry.
+hr_model_info("openai/gpt-5")[c("id", "lookup_id", "context_window", "certain")]
 
 # An unrecognised id warns and falls back to conservative limits.
 suppressWarnings(hr_model_info("some-model-from-next-year")$certain)

@@ -41,8 +41,10 @@
 #'     taken from the run file's folder.}
 #' }
 #'
-#' A run file cannot switch a cap off: [ag_run()]'s `allow_uncapped` is for
-#' a person to pass in R, and a run file with an unknown field is refused.
+#' A run file cannot switch a cap off: `settings` may not hold `caps` or
+#' `overlay`, a configuration with any cap off is refused, [ag_run()]'s
+#' `allow_uncapped` is for a person to pass in R, and a run file with an
+#' unknown field is refused.
 #'
 #' @param path The run file.
 #' @return The [ag_run()] result.
@@ -90,7 +92,20 @@ ag_run_file <- function(path) {
   }
   settings <- lapply(settings, function(v) if (is.list(v) && is.null(names(v))) unlist(v) else v)
   profile <- spec$profile %ag||% "automated"
+  # `caps` and `overlay` are hr_config() arguments, not settings: through
+  # them a file could switch a cap off, which only a person in R may do.
+  args <- intersect(names(settings), c("caps", "overlay", "profile"))
+  if (length(args)) {
+    ag_abort(sprintf(paste0("`settings` may not hold %s: a run file sets run configuration ",
+                            "settings by name only."),
+                     paste(sprintf("\"%s\"", args), collapse = ", ")), "gr_bad_setting")
+  }
   config <- do.call(hr_config, c(list(profile = profile), settings))
+  if (length(config$caps_off)) {
+    ag_abort(sprintf(paste0("A run file cannot switch a cap off (%s). A person may, in R, with ",
+                            "hr_config() and ag_run(allow_uncapped = TRUE)."),
+                     paste(config$caps_off, collapse = ", ")), "gr_bad_setting")
+  }
   task <- ag_task(here(spec$repo), spec$prompt, test = spec$test, ref = spec$ref %ag||% "HEAD",
                   id = spec$id)
   client <- if (offline) {
