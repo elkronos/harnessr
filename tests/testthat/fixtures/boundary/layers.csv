@@ -81,6 +81,7 @@
 "ag_policy","agent","function"
 "ag_policy_check","agent","function"
 "ag_policy_denials","agent","function"
+"ag_policy_rel_path","agent","function"
 "ag_preflight","agent","function"
 "ag_protected_default","agent","function"
 "ag_read_result","agent","function"

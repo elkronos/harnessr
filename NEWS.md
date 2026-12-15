@@ -2,6 +2,14 @@
 
 ## Coding agent: test runs, paths and context
 
+* A task with hidden tests now gets a repair round when its visible tests
+  end in an error, such as a change that no longer parses, not only when
+  they fail. It goes straight to the hidden tests when there are no visible
+  tests or they ran past the time limit, since no repair changes either.
+* The protected-path rule judges a path as the sandbox resolves it, so
+  `/work/tests/x.R`, the workspace's full name for it, or `././tests/x.R` is
+  refused like `tests/x.R`. Before, only the plain relative name was.
+
 * New `ag_diagnose()` reads finished run folders and reports what went
   wrong inside them: tool errors, denied calls, protected files put back,
   test runs that could not run the tests, prompt caches lost after

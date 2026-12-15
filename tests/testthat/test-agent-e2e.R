@@ -224,3 +224,43 @@ test_that("new_tests allows only a new test-*.R file under tests/testthat", {
   expect_false(p("tests/testthat/../../R/test-x.R"))
   expect_false(p("tests/test-x.R"))
 })
+
+test_that("a hidden-test task gets a repair round when its visible tests end in an error", {
+  skip_if_no_agent()
+  hidden <- list("tests/testthat/test-hidden.R" = "test_that('h', expect_equal(f(1), 2))\n")
+  script <- list(
+    ag_turn(ag_tc("c1", "edit", path = "R/a.R", old_text = "x + 0", new_text = "x + (")),
+    "Done.",
+    ag_turn(ag_tc("c2", "edit", path = "R/a.R", old_text = "x + (", new_text = "x + 1")),
+    "Fixed.")
+  run <- function(task) {
+    ag_run(task, hr_script_client(script, fallback = function(m, p) "Done."), hr_config(),
+           model = "mock-model", run_dir = tempfile("ag-run-"))
+  }
+  # A syntax error ends the visible run in "error": it still goes back for repair.
+  res <- run(ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "syn",
+                     hidden = hidden))
+  expect_identical(res$status, "passed")
+  expect_identical(vapply(res$rounds, function(r) r$verdict, ""), c("error", "passed"))
+  expect_match(res$rounds[[1]]$detail, "^visible tests")
+  # With no visible tests there is nothing to repair against: the hidden tests decide.
+  bare <- harnessr:::ag_toy_repo(list("R/a.R" = "f <- function(x) x + 0\n",
+                                      "tests/testthat/helper-load.R" = harnessr:::ag_toy_helper()))
+  res <- run(ag_task(bare, "Make f add one.", test = "testthat", id = "bare", hidden = hidden))
+  expect_length(res$rounds, 1L)
+  expect_match(res$rounds[[1]]$detail, "^hidden tests")
+})
+
+test_that("a hidden-test task whose visible tests time out goes to the hidden tests, unrepaired", {
+  skip_if_no_agent()
+  slow <- ag_toy_fix_repo(list("tests/testthat/test-slow.R" =
+                                 "test_that('slow', { Sys.sleep(30); expect_true(TRUE) })\n"))
+  task <- ag_task(slow, "Make f add one.", test = "testthat", id = "slow",
+                  hidden = list("tests/testthat/test-hidden.R" =
+                                  "test_that('h', expect_equal(f(1), 2))\n"))
+  res <- ag_run(task, hr_script_client(ag_fix_script(), fallback = function(m, p) "Done."),
+                hr_config(tools.timeout_s = 3), model = "mock-model",
+                run_dir = tempfile("ag-run-"))
+  expect_length(res$rounds, 1L)
+  expect_match(res$rounds[[1]]$detail, "^hidden tests")
+})

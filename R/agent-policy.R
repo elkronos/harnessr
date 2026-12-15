@@ -162,6 +162,27 @@ print.ag_policy <- function(x, ...) {
   invisible(x)
 }
 
+#' A tool's path relative to the workspace root, as the sandbox resolves
+#' it: its absolute names stripped, "./" steps and doubled slashes dropped.
+#' The path as given when the sandbox would refuse it (the tool says why).
+#' @noRd
+ag_policy_rel_path <- function(path, ctx) {
+  if (!ag_is_string(path)) return(path)
+  sb <- ctx$sandbox
+  root <- ctx$root %ag||% sb$root
+  if (is.function(sb$path) && ag_is_string(root)) {
+    full <- tryCatch(sb$path(path), error = function(e) NULL)
+    if (!is.null(full)) {
+      if (identical(full, root)) return(".")
+      if (startsWith(full, paste0(root, "/"))) return(substring(full, nchar(root) + 2L))
+    }
+    return(path)
+  }
+  parts <- strsplit(gsub("\\\\", "/", path), "/", fixed = TRUE)[[1]]
+  parts <- parts[nzchar(parts) & parts != "."]
+  if (!length(parts)) "." else paste(parts, collapse = "/")
+}
+
 #' Whether `path` names a test file the model may add with new_tests on:
 #' tests/testthat/test-<name>.R, no deeper. Helpers and setup files, which
 #' run before every test file, are not.
@@ -278,13 +299,17 @@ ag_policy_denials <- function(policy) {
       }
     },
     protected_path = function(call, args, ctx) {
+      if (!call$name %in% c("edit", "create")) return(NULL)
+      # The path as the sandbox will resolve it, so "/work/tests/x.R" or
+      # "././tests/x.R" is judged as "tests/x.R".
+      rel <- ag_policy_rel_path(args$path, ctx)
       # With new_tests, a new test file of the model's own may be created.
       if (identical(call$name, "create") && isTRUE(policy$new_tests) &&
-          ag_own_test_path(args$path) &&
-          !isTRUE(tryCatch(ctx$sandbox$exists(args$path), error = function(e) TRUE))) {
+          ag_own_test_path(rel) &&
+          !isTRUE(tryCatch(ctx$sandbox$exists(rel), error = function(e) TRUE))) {
         return(NULL)
       }
-      if (call$name %in% c("edit", "create") && under(args$path)) {
+      if (under(rel)) {
         list(decision = "deny", reason = sprintf(
           "%s is protected: a run may not change its tests or how it is graded.", args$path))
       }

@@ -431,7 +431,12 @@ ag_loop_gate_hidden <- function(state, ctx) {
   if (isTRUE(vis$res$oom)) return(ag_loop_oom(state, ctx, vis$verdict))
   repairs <- sum(vapply(state$rounds, function(r) startsWith(r$detail %ag||% "", "visible"),
                         logical(1)))
-  if (identical(vis$verdict$status, "failed") && repairs < ctx$repair_rounds) {
+  # Anything short of a pass goes back for repair (a change that breaks the
+  # package ends in "error", not "failed"), unless there are no visible
+  # tests to run or they ran past the time limit: no repair changes that.
+  no_tests <- any(grepl("No test files found", c(vis$res$stdout, vis$res$stderr), fixed = TRUE))
+  stuck <- no_tests || identical(vis$res$status, "timeout")
+  if (!identical(vis$verdict$status, "passed") && !stuck && repairs < ctx$repair_rounds) {
     state <- ag_gate_record(state, ctx, vis$verdict, ag_gate_fails(vis$verdict, vis$res),
                             paste0("visible tests: ", vis$verdict$detail))
     return(ag_gate_ask_repair(state, ctx, repairs + 1L, vis))

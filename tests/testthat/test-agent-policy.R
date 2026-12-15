@@ -262,3 +262,28 @@ test_that("protected paths are read from the workspace root, not anywhere in a p
   # With no roots known an absolute path is judged by name, as before.
   expect_true(w("printf 'x' > /tmp/t/DESCRIPTION", roots = NULL))
 })
+
+test_that("protected paths are judged as the sandbox resolves them", {
+  skip_if_not(nzchar(Sys.which("git")))
+  sb <- ag_sandbox(harnessr:::ag_toy_repo(list("R/a.R" = "f <- 1\n",
+                                               "tests/testthat/test-a.R" = "1\n")))
+  on.exit(sb$dispose())
+  sb$aliases <- c(sb$aliases, "/work")
+  ctx <- list(sandbox = sb, root = sb$root, tool_names = c("edit", "create"))
+  decide <- function(path, name = "edit", policy = ag_policy()) {
+    args <- list(path = path, old_text = "1", new_text = "2", content = "x")
+    ag_policy_check(policy, list(id = "x", name = name, arguments = as.character(
+      jsonlite::toJSON(args, auto_unbox = TRUE))), ctx)$decision
+  }
+  for (p in c("tests/testthat/test-a.R", "/work/tests/testthat/test-a.R",
+              file.path(sb$root, "tests/testthat/test-a.R"), "././tests/testthat/test-a.R",
+              "/work/DESCRIPTION")) {
+    expect_identical(decide(p), "deny", label = p)
+  }
+  expect_identical(decide("/work/R/a.R"), "allow")
+  # new_tests sees the same path: a new test file by its absolute name is allowed.
+  expect_identical(decide("/work/tests/testthat/test-new.R", "create",
+                          ag_policy(new_tests = TRUE)), "allow")
+  expect_identical(decide("/work/tests/testthat/test-a.R", "create",
+                          ag_policy(new_tests = TRUE)), "deny")
+})
