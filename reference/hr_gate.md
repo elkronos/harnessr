@@ -140,6 +140,6 @@ g
 #> <hr_gate> short: PASS
 #>   new minus reference +0.000, 95% interval [+0.000, +0.000], margin 0.1; 6 task(s), 6 cluster(s)
 hr_signoff(g, by = "A. Person")
-#> <hr_signoff> short, signed by A. Person at 2026-12-15T13:42:40.860Z
-#>   gate 02b8a221ee6c
+#> <hr_signoff> short, signed by A. Person at 2026-12-15T22:20:13.742Z
+#>   gate 895eb3030f49
 ```

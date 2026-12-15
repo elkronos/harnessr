@@ -108,5 +108,5 @@ Other harness:
 
 ``` r
 hr_experiment_read(tempfile("none-"))
-#> <hr_experiment> 0 run(s) in /tmp/RtmpYjlwa6/none-1ea247b48af0
+#> <hr_experiment> 0 run(s) in /tmp/RtmpnZ4Pyl/none-1f025fd3fcdc
 ```

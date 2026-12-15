@@ -117,6 +117,6 @@ p <- hr_propose("short", hr_contrast("short", "long", margin = 0.1),
 runs <- data.frame(arm = rep(c("short", "long"), 6), task = rep(paste0("h", 1:6), each = 2),
                    correct = TRUE, spent_usd = rep(c(0.01, 0.02), 6))
 hr_signoff(hr_gate(p, runs), by = "A. Person", note = "Read the runs.")
-#> <hr_signoff> short, signed by A. Person at 2026-12-15T13:42:59.054Z
-#>   gate 549e57f7075a
+#> <hr_signoff> short, signed by A. Person at 2026-12-15T22:20:33.065Z
+#>   gate f794e2585962
 ```

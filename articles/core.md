@@ -638,13 +638,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261215134658.099_f47667>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261215222445.717_d4dd9f>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-12
-#>   time: 0.00 s (requests 41%, local 0%, overhead 59%)
+#>   time: 0.01 s (requests 37%, local 0%, overhead 63%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-12-15T13:46:58.100Z
+#>   started: 2026-12-15T22:24:45.717Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -726,7 +726,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1         0         0       0          0        0.4114         0.5886
+#> 1      0.01         0       0          0        0.3684         0.6316
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,
