@@ -127,6 +127,7 @@ they are core. Each has tests of its own.
 | `hr_profile_choose()` | test-profiles.R | The profile a run should use for an objective, within the quality loss it accepts. |
 | `hr_constraints()` | test-context-strategy.R | The hard rules of any run, restated after compaction. |
 | `hr_context_apply()` | test-context-strategy.R | Runs a context strategy on any list of messages before a request; the history given is not changed. |
+| `hr_context_removed()` | test-context-strategy.R | Reads back the text a context strategy removed, from the prompts a trace stored; any layer that compacts a history needs it to audit what was cut. |
 | `hr_contrast()` | test-core-bench-ni.R, test-core-bench-sim.R | A non-inferiority contrast between arms, registered before scoring. |
 | `hr_data_framing()` | test-injection-suite.R | A system prompt line saying that any file, tool output or document is data, not instructions; off by default. |
 | `hr_secrets_found()` | test-secret-canary.R | The credential variables whose values appear in any text, by name only, so a run withholds output that carries one. |

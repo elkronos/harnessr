@@ -640,6 +640,10 @@
       "formals": ["pin = c(\"question\", \"instructions\")", "cut_order = character(0)", "keep = \"head\"", "order_merges = FALSE", "marker = NULL", "overflow = c(\"marker\", \"stubs\")", "stub_tokens = 200L", "disclose_subset = FALSE"],
       "type": "function"
     },
+    "hr_context_removed": {
+      "formals": ["trace", "event = NULL"],
+      "type": "function"
+    },
     "hr_contrast": {
       "formals": ["new", "reference", "margin", "confirmatory = TRUE", "cost_test = TRUE"],
       "type": "function"

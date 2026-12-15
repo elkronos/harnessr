@@ -34,7 +34,13 @@ Each type needs some fields; any other named field is kept too.
 the tool returned, so a replay can hand it back, and \code{seconds}.}
 \item{\code{"policy"}}{\code{action}, \code{decision} (\code{"allow"}, \code{"deny"} or
 \code{"ask"}) and \code{rule}, the rule that decided.}
-\item{\code{"compaction"}}{\code{strategy}, \code{tokens_before} and \code{tokens_after}.}
+\item{\code{"compaction"}}{\code{strategy}, \code{tokens_before} and \code{tokens_after}.
+\code{\link[=hr_context_apply]{hr_context_apply()}} adds \code{changes}, one record for each message it
+removed, cut to a stub or folded into a summary (see its value);
+\code{changed} and \code{tokens_changed}, their count and tokens; and
+\code{request_ref} and \code{request_step}, the last request recorded before
+it, whose prompt held them in full. \code{\link[=hr_context_removed]{hr_context_removed()}} reads
+their text back.}
 \item{\code{"cap"}}{\code{limit} and \code{value}.}
 \item{\code{"guard"}}{\code{guard} and \code{outcome}.}
 \item{\code{"profile"}}{\code{name} and \code{by} (\code{"objective"} or \code{"rules"}): the
@@ -78,6 +84,7 @@ Other harness:
 \code{\link{hr_config_profile_apply}()},
 \code{\link{hr_constraints}()},
 \code{\link{hr_context_apply}()},
+\code{\link{hr_context_removed}()},
 \code{\link{hr_contrast}()},
 \code{\link{hr_data_framing}()},
 \code{\link{hr_decisions}()},

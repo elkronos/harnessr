@@ -57,6 +57,7 @@ Other harness:
 \code{\link{hr_config_profile_apply}()},
 \code{\link{hr_constraints}()},
 \code{\link{hr_context_apply}()},
+\code{\link{hr_context_removed}()},
 \code{\link{hr_contrast}()},
 \code{\link{hr_decisions}()},
 \code{\link{hr_design_study}()},

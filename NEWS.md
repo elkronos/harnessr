@@ -1,5 +1,16 @@
 # harnessr 0.7.0.9000
 
+## Monitoring: what a run changed and decided
+
+* A compaction event now lists every message the strategy changed: its
+  place, role, source, call id, tokens, the SHA-256 of its text, and
+  whether it was removed, cut to a stub or folded into a summary. It also
+  names the last request recorded before it, whose prompt held them in
+  full. `hr_context_apply()` returns the same `changes`. New
+  `hr_context_removed()` reads the text back from the stored prompts, and
+  says why when it cannot. A store with `content = "none"` keeps only the
+  counts.
+
 ## Coding agent: test runs, paths and context
 
 * New `ag_task_set_review()` finds what a task's hidden tests need that its

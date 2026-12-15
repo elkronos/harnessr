@@ -222,3 +222,96 @@ test_that("state_snapshot clears the oldest results too when stale ones are not 
   expect_true("clear_tool_outputs" %in% vapply(out$events, function(e) e$choice, ""))
   expect_lte(out$tokens_after, 400)
 })
+
+# What a compaction changed: each change listed on the event, and the text
+# read back from the prompt of the request before it.
+traced_history <- function(tr, msgs = coding_history()) {
+  invisible(hr_call(hr_mock_client(function(m, p) "ok"), msgs, trace = tr, label = "agent.step.1"))
+  msgs
+}
+
+test_that("a compaction event lists each change and the request before it", {
+  tr <- hr_trace()
+  msgs <- traced_history(tr)
+  out <- hr_context_apply("clear_tool_outputs", msgs, budget = 400, recent = 1, trace = tr)
+  ev <- Filter(function(s) identical(s$label, "event.compaction"), tr$steps)
+  expect_length(ev, 1L)
+  d <- ev[[1]]$detail
+  expect_identical(d$request_ref, "agent.step.1")
+  expect_identical(d$changed, length(out$changes))
+  ids <- vapply(d$changes, function(ch) ch$call_id, "")
+  expect_true("c1" %in% ids)
+  expect_true(all(vapply(d$changes, function(ch) ch$action, "") == "stubbed"))
+  c1 <- d$changes[[match("c1", ids)]]
+  expect_identical(c1$index, 4L)
+  expect_identical(c1$sha256, digest::digest(msgs[[4]]$content, algo = "sha256",
+                                              serialize = FALSE))
+  expect_identical(d$tokens_changed, sum(vapply(d$changes, function(ch) ch$tokens, 1L)))
+})
+
+test_that("hr_context_removed() reads the full text back", {
+  tr <- hr_trace()
+  msgs <- traced_history(tr)
+  hr_context_apply("clear_tool_outputs", msgs, budget = 400, recent = 1, trace = tr)
+  gone <- hr_context_removed(tr)
+  expect_true(nrow(gone) >= 1L)
+  expect_true(all(gone$found))
+  expect_true(all(is.na(gone$why_missing)))
+  expect_identical(gone$text[gone$call_id %in% "c1"], long_output())
+  # Saved and read back, the same.
+  f <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, f)
+  back <- hr_context_removed(hr_trace_read(f))
+  expect_identical(back$text, gone$text)
+  expect_identical(back$found, gone$found)
+})
+
+test_that("without an earlier request the text is missing, and says why", {
+  tr <- hr_trace()
+  hr_context_apply("clear_tool_outputs", coding_history(), budget = 400, recent = 1, trace = tr)
+  gone <- hr_context_removed(tr)
+  expect_true(nrow(gone) >= 1L)
+  expect_false(any(gone$found))
+  expect_true(all(gone$why_missing == "no_request"))
+  expect_true(all(is.na(gone$request_ref)))
+})
+
+test_that("no compaction gives an empty table with the columns", {
+  tr <- hr_trace()
+  hr_context_apply("clear_tool_outputs", list(list(role = "user", content = "Hi")),
+                   budget = 10000, trace = tr)
+  gone <- hr_context_removed(tr)
+  expect_identical(nrow(gone), 0L)
+  expect_identical(names(gone), c("step", "request_ref", "index", "role", "source", "call_id",
+                                  "tokens", "action", "found", "why_missing", "text"))
+  expect_error(hr_context_removed(list()), class = "gr_bad_setting")
+})
+
+test_that("folded messages are recorded as summarised", {
+  cl <- hr_mock_client(function(m, p) "Read c1 and ran c2; line 3 fails.")
+  tr <- hr_trace()
+  msgs <- traced_history(tr)
+  out <- hr_context_apply("clear_then_summary", msgs, budget = 300, recent = 1, keep = 0.2,
+                          trigger = 0.3, client = cl, trace = tr)
+  skip_if_not("summary" %in% vapply(out$events, function(e) e$choice, ""))
+  acts <- vapply(out$changes, function(ch) ch$action, "")
+  expect_true("summarised" %in% acts)
+  ev <- Filter(function(s) identical(s$label, "event.compaction"), tr$steps)[[1]]
+  # The summary request came after; the reference is the request before.
+  expect_identical(ev$detail$request_ref, "agent.step.1")
+})
+
+test_that("a store that keeps no text keeps only the counts of a compaction", {
+  tr <- hr_trace()
+  msgs <- traced_history(tr)
+  hr_context_apply("clear_tool_outputs", msgs, budget = 400, recent = 1, trace = tr)
+  dir <- withr::local_tempdir("ctx-none")
+  s <- hr_store(file.path(dir, "s"), content = "none")
+  hr_store_put(s, tr)
+  files <- list.files(file.path(dir, "s"), recursive = TRUE, full.names = TRUE)
+  bytes <- paste(vapply(files, function(f) rawToChar(readBin(f, "raw", file.size(f))), ""),
+                 collapse = "")
+  sha <- digest::digest(msgs[[4]]$content, algo = "sha256", serialize = FALSE)
+  expect_false(grepl(sha, bytes, fixed = TRUE))
+  expect_false(grepl("agent.step.1", bytes, fixed = TRUE))
+})

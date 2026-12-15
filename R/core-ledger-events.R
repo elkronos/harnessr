@@ -37,7 +37,13 @@
 #'     the tool returned, so a replay can hand it back, and `seconds`.}
 #'   \item{`"policy"`}{`action`, `decision` (`"allow"`, `"deny"` or
 #'     `"ask"`) and `rule`, the rule that decided.}
-#'   \item{`"compaction"`}{`strategy`, `tokens_before` and `tokens_after`.}
+#'   \item{`"compaction"`}{`strategy`, `tokens_before` and `tokens_after`.
+#'     [hr_context_apply()] adds `changes`, one record for each message it
+#'     removed, cut to a stub or folded into a summary (see its value);
+#'     `changed` and `tokens_changed`, their count and tokens; and
+#'     `request_ref` and `request_step`, the last request recorded before
+#'     it, whose prompt held them in full. [hr_context_removed()] reads
+#'     their text back.}
 #'   \item{`"cap"`}{`limit` and `value`.}
 #'   \item{`"guard"`}{`guard` and `outcome`.}
 #'   \item{`"profile"`}{`name` and `by` (`"objective"` or `"rules"`): the

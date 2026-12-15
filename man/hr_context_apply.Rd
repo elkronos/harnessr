@@ -49,9 +49,15 @@ client's own.}
 }
 \value{
 A list with \code{messages}, the messages to send; \code{changed}, whether
-any were cut; \code{tokens_before} and \code{tokens_after}; and \code{events}, a list of
+any were cut; \code{tokens_before} and \code{tokens_after}; \code{events}, a list of
 the decisions made, each a list with \code{point} ("compaction"), \code{choice},
-and the numbers behind it.
+and the numbers behind it; and \code{changes}, one list for each message
+given that is gone or whose text changed: its \code{index}, \code{role}, \code{source},
+\code{call_id}, \code{tokens}, the \code{sha256} of its text, and \code{action}
+(\code{"removed"}, \code{"stubbed"} or \code{"summarised"}). The compaction event on
+\code{trace} carries the same \code{changes}, with \code{request_ref}, the label of the
+last request recorded before it, whose prompt held them in full; read
+their text back with \code{\link[=hr_context_removed]{hr_context_removed()}}.
 }
 \description{
 \code{hr_context_apply()} runs a registered context strategy on a list of
@@ -125,6 +131,7 @@ Other harness:
 \code{\link{hr_config_profile}()},
 \code{\link{hr_config_profile_apply}()},
 \code{\link{hr_constraints}()},
+\code{\link{hr_context_removed}()},
 \code{\link{hr_contrast}()},
 \code{\link{hr_data_framing}()},
 \code{\link{hr_decisions}()},
