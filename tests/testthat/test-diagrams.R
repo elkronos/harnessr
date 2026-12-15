@@ -215,7 +215,8 @@ test_that("request.svg shows the steps of one request and the limits of each sta
   steps <- diagram_text(doc, "step")
   expect_identical(sub("^([0-9]+)[.] .*$", "\\1", steps), as.character(seq_along(steps)))
   expect_identical(sub(":.*$", "", sub("^[0-9]+[.] ", "", steps)),
-                   c("count and cap", "governor, before the cache", "cache",
+                   c("checks before anything is counted", "count and cap",
+                     "governor, before the cache", "cache",
                      "governor, on a cache miss", "the client sends it", "trace_record()",
                      "context overflow"))
   limits <- governor_stage_limits()
@@ -228,10 +229,16 @@ test_that("request.svg shows the steps of one request and the limits of each sta
                                      diagram_text(doc, "reserve-send"))), unlist(reserves))
   txt <- diagram_text(doc)
   at <- function(s) which(txt == s)
-  expect_identical(at(diagram_text(doc, "limits-call")[1]), at(steps[[2]]) + 1L)
-  expect_identical(at(diagram_text(doc, "limits-send")[1]), at(steps[[4]]) + 1L)
-  expect_identical(at(diagram_text(doc, "reserve-call")), at(steps[[2]]) + 2L)
-  expect_identical(at(diagram_text(doc, "reserve-send")), at(steps[[4]]) + 2L)
+  n_call <- length(diagram_text(doc, "limits-call"))
+  n_send <- length(diagram_text(doc, "limits-send"))
+  expect_identical(at(diagram_text(doc, "limits-call")[1]), at(steps[[3]]) + 1L)
+  # Two lines on the offline_only refusal come before the send stage's limits.
+  expect_identical(at(diagram_text(doc, "limits-send")[1]), at(steps[[5]]) + 3L)
+  expect_identical(at(diagram_text(doc, "reserve-call")), at(steps[[3]]) + 1L + n_call)
+  expect_identical(at(diagram_text(doc, "reserve-send")), at(steps[[5]]) + 3L + n_send)
+  expect_match(paste(txt, collapse = "\n"), "hr_tools_unsupported", fixed = TRUE)
+  expect_match(paste(txt, collapse = "\n"), "hr_secret_outbound", fixed = TRUE)
+  expect_match(paste(txt, collapse = "\n"), "hr_offline_only", fixed = TRUE)
   status <- harnessr:::.retryable_status
   expect_identical(diagram_text(doc, "retry-status"),
                    paste(paste(status[-length(status)], collapse = ", "), "and",
