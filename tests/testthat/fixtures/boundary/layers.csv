@@ -64,6 +64,7 @@
 "ag_mine_test_command","agent","function"
 "ag_observation","agent","function"
 "ag_offline_client","agent","function"
+"ag_pairing_tests","agent","function"
 "ag_parse_args","agent","function"
 "ag_policy","agent","function"
 "ag_policy_check","agent","function"

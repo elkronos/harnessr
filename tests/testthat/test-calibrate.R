@@ -93,3 +93,17 @@ test_that("bad arguments are refused", {
   expect_error(ag_calibrate(cl, "m", cal_tasks(1), list(2), d, max_usd = 1),
                class = "gr_bad_setting")
 })
+
+test_that("a pairing run whose tests never pass says what the tests said", {
+  skip_if_no_agent()
+  # The model only says it is done, so the tests fail every round and the
+  # script runs out: the error must carry the test rounds, not the turn alone.
+  quitter <- hr_script_client(list("Done.", "Done."))
+  e <- tryCatch(ag_calibrate(function(arm, seed) quitter, "mock-model", cal_tasks(1),
+                             grid = list(repair.rounds = 2), dir = withr::local_tempdir(),
+                             max_usd = 5, base = hr_config("automated", repair.rounds = 2),
+                             pairing_tasks = 1),
+                error = function(e) e)
+  expect_s3_class(e, "ag_pairing_failed")
+  expect_match(conditionMessage(e), "Its tests: round 1 failed")
+})

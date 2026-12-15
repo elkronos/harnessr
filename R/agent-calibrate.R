@@ -125,10 +125,11 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
     (pairing$status %in% "guard" & grepl("malformed|bad", pairing$stop_reason %ag||% ""))
   if (any(bad)) {
     ag_abort(sprintf(paste0("The pairing check failed: %d of %d run(s) ended in an error or ",
-                            "malformed tool calls (first: %s, %s). Fix the client, model or ",
+                            "malformed tool calls (first: %s, %s).%s Fix the client, model or ",
                             "output cap before calibrating; see the runs in %s."),
                      sum(bad), nrow(pairing), pairing$task[bad][1],
                      pairing$stop_reason[bad][1] %ag||% pairing$status[bad][1],
+                     ag_pairing_tests(pairing$run_dir[bad][1]),
                      file.path(dir, "pairing")), "ag_pairing_failed")
   }
   spent_pairing <- sum(as.numeric(pairing$spent_usd), na.rm = TRUE)
@@ -243,4 +244,22 @@ ag_calibrate_proposals <- function(report, settings, base, ex, seeds) {
   out <- do.call(rbind, rows)
   rownames(out) <- NULL
   out
+}
+
+#' What the tests of a failed pairing run said, for its error: the verdict
+#' and detail of each test round, or "" when the run has none. A run that
+#' fails because its tests never pass on this machine reads as a client
+#' fault otherwise.
+#' @noRd
+ag_pairing_tests <- function(run_dir) {
+  f <- file.path(run_dir %ag||% "", "result.json")
+  if (!length(f) || !nzchar(run_dir %ag||% "") || !file.exists(f)) return("")
+  r <- tryCatch(jsonlite::fromJSON(f, simplifyVector = FALSE), error = function(e) NULL)
+  rounds <- r$rounds
+  if (!length(rounds)) return("")
+  said <- vapply(rounds, function(x) {
+    sprintf("round %s %s: %s", x$round %ag||% "?", x$verdict %ag||% "?",
+            substr(gsub("\\s+", " ", x$detail %ag||% ""), 1, 300))
+  }, character(1))
+  paste0(" Its tests: ", paste(said, collapse = "; "), ".")
 }

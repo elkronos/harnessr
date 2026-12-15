@@ -869,7 +869,8 @@ draw_registry <- function() {
 # ---------------------------------------------------------------------------
 
 # The life of one request through hr_call(), in the order model_call() takes
-# it (R/core-transport-call.R): the cap, the governor's call stage, the
+# it (R/core-transport-call.R): the checks made before anything is counted
+# (tools, the secret guard), the cap, the governor's call stage, the
 # client's dispatch, the trace step, then a context overflow and its one
 # retry. A prompt that leaves no room for a reply is recorded and not sent.
 must(calls_in_order(ns$model_call, c(
@@ -877,6 +878,18 @@ must(calls_in_order(ns$model_call, c(
   "client_dispatch(client, req)", "governor_refuse(trace", "is_context_overflow(res)",
   "trace_record(trace", "signalCondition(", "overflow_refit(", "model_call(client, smaller")),
   "model_call() caps the reply, checks the governor, dispatches, records, then retries an overflow")
+must(calls_in_order(ns$model_call, c("request_has_tools(messages, tools)",
+                                     "outbound_secret_check(messages, tools)", "call_cap(")),
+     "model_call() refuses tools a client cannot send and a credential in the request before the cap")
+must(calls_in_order(get("client_dispatch.gr_client", envir = ns),
+                    c("cache_get(", "offline_refuse(client, req$model)", "req$admit()")),
+     "a client refuses an offline_only request after the cache and before the spend check")
+secret_class <- "hr_secret_outbound"
+must(any(grepl(secret_class, deparse(body(ns$outbound_secret_check)), fixed = TRUE)),
+     "a credential in a request is refused with class hr_secret_outbound")
+must(grepl("hr_tools_unsupported", paste(deparse(body(ns$model_call), width.cutoff = 500L),
+                                         collapse = "\n"), fixed = TRUE),
+     "tools to a client that cannot send them are refused with class hr_tools_unsupported")
 must(grepl("overflow_retry = TRUE", paste(deparse(body(ns$model_call), width.cutoff = 500L),
                                           collapse = "\n"), fixed = TRUE),
      "an overflow is retried once, marked overflow_retry = TRUE")
@@ -915,7 +928,7 @@ must("prompt is too long" %in% overflow_phrases, "\"prompt is too long\" names a
 
 draw_request <- function() {
   # The height is checked at the end, as for document-run.svg.
-  cv <- canvas("request", 864)
+  cv <- canvas("request", 1016)
   heading(cv, "The life of one request",
           sprintf("%s() takes each request down these steps; a refusal, a hit or no room ends it early.",
                   fn("hr_call", "core")))
@@ -928,13 +941,22 @@ draw_request <- function() {
       "core")
   step <- function(title, ...) c(list(ln(title, 14, bold = TRUE, cls = "step")), list(...))
   rows <- list(
-    list(main = step(sprintf("1. count and cap: %s()", fn("hr_count_tokens", "core")),
+    list(main = step("1. checks before anything is counted",
+                     ln("tools or tool messages to a client that cannot", 13),
+                     ln("send them: class hr_tools_unsupported", 13),
+                     ln(sprintf("under %s(secret_guard = TRUE), a credential's",
+                                fn("hr_options", "core")), 13, cls = "fn"),
+                     ln(sprintf("value in the request: class %s", secret_class), 13)),
+         out = list(ln("an error", 14, bold = TRUE, color = pal$accent$ink),
+                    ln("nothing is sent, nothing is paid", 13),
+                    ln("and nothing is recorded", 13)), out_style = "accent"),
+    list(main = step(sprintf("2. count and cap: %s()", fn("hr_count_tokens", "core")),
                      ln("counts the prompt; max_output is held to the model's", 13),
                      ln("output limit and to the room its context window leaves", 13)),
          out = list(ln("no room for a reply", 14, bold = TRUE, color = pal$accent$ink),
                     ln("a failed result with status 0;", 13),
                     ln("a step of the trace, never sent", 13)), out_style = "accent"),
-    list(main = do.call(step, c(list("2. governor, before the cache"),
+    list(main = do.call(step, c(list("3. governor, before the cache"),
                                 name_lines(gov_limits[[1]], mw, cls = "limits-call"),
                                 list(ln(reserve_line(gov_reserves[[1]]), 13, color = muted,
                                         cls = "reserve-call")))),
@@ -942,21 +964,24 @@ draw_request <- function() {
                     ln("ok = FALSE, refused = TRUE;", 13),
                     ln("class hr_budget_refused;", 13),
                     ln("not sent and not a step", 13)), out_style = "accent"),
-    list(main = step(sprintf("3. cache: %s()", fn("hr_cache_client", "core")),
+    list(main = step(sprintf("4. cache: %s()", fn("hr_cache_client", "core")),
                      ln(sprintf("an %s() answers from its recording", fn("hr_replay_client", "core")),
                         13, cls = "fn"),
                      ln("instead, and has no cache", 13)),
          out = list(ln("a hit", 14, bold = TRUE),
                     ln("returned with cached = TRUE and", 13),
                     ln("attempts = 0; nothing is paid", 13)), out_style = "core"),
-    list(main = do.call(step, c(list("4. governor, on a cache miss"),
+    list(main = do.call(step, c(list("5. governor, on a cache miss"),
+                                list(ln(sprintf("first, under %s(offline_only = TRUE), a",
+                                                fn("hr_options", "core")), 13, cls = "fn"),
+                                     ln("client that is not a mock or replay: hr_offline_only", 13)),
                                 name_lines(gov_limits[[2]], mw, cls = "limits-send"),
                                 list(ln(reserve_line(gov_reserves[[2]]), 13, color = muted,
                                         cls = "reserve-send")))),
          out = list(ln("refused", 14, bold = TRUE, color = pal$accent$ink),
-                    ln("as at step 2: nothing is sent", 13),
-                    ln("and nothing is paid", 13)), out_style = "accent"),
-    list(main = step("5. the client sends it",
+                    ln("as at step 3, or under offline_only", 13),
+                    ln("an error; nothing is sent or paid", 13)), out_style = "accent"),
+    list(main = step("6. the client sends it",
                      ln(sprintf("%s() retries a dropped connection and HTTP",
                                 fn("hr_client", "core")), 13, cls = "fn"),
                      ln(paste(paste(retry_status[-length(retry_status)], collapse = ", "), "and",
@@ -968,16 +993,16 @@ draw_request <- function() {
          out = list(ln("the reply is cached", 14, bold = TRUE),
                     ln("unless it failed, was cut off at", 13),
                     ln("its cap or fails the caller's check", 13)), out_style = "core"),
-    list(main = step(sprintf("6. %s()", fn("trace_record", "core", internal = TRUE)),
+    list(main = step(sprintf("7. %s()", fn("trace_record", "core", internal = TRUE)),
                      ln("adds one step: tokens, cost, seconds, when it started", 13),
                      ln("and ended, and the overflow fields when there is one", 13))),
-    list(main = step("7. context overflow",
+    list(main = step("8. context overflow",
                      ln("a 400 or 413 whose body says the prompt is too long", 13),
                      ln("signals hr_context_overflow", 13)),
          out = list(ln(sprintf("%s(on_overflow = fn)", fn("hr_options", "core")), 14, bold = TRUE,
                        cls = "fn"),
                     ln("fn makes a smaller prompt, sent", 13),
-                    ln("once, from step 1 again; the default", 13),
+                    ln("once, from step 2 again; the default", 13),
                     ln(sprintf("\"%s\" returns the failure", on_overflow_default), 13)),
          out_style = "core"))
   need <- function(lines) ceiling(12 + sum(vapply(lines, function(l) l$size * 1.3, numeric(1))))
@@ -1001,18 +1026,22 @@ draw_request <- function() {
                                      call. = FALSE)
 
   svg_file(cv, "The life of one request",
-           paste0("hr_call() takes a request through seven steps. 1: it counts the prompt and ",
+           paste0("hr_call() takes a request through eight steps. 1: it refuses, with an ",
+                  "error and nothing sent, tools to a client that cannot send them ",
+                  "(hr_tools_unsupported) and, under secret_guard, a credential's value in the ",
+                  "request (", secret_class, "). 2: it counts the prompt and ",
                   "caps the reply; a prompt that leaves no room is a failed step, not sent. ",
-                  "2: the governor checks ", paste(gov_limits[[1]], collapse = ", "), " and ",
-                  gov_reserves[[1]], "; a refused request is not sent and not a step. 3: the cache of ",
+                  "3: the governor checks ", paste(gov_limits[[1]], collapse = ", "), " and ",
+                  gov_reserves[[1]], "; a refused request is not sent and not a step. 4: the cache of ",
                   "hr_cache_client() returns a hit with nothing paid; a replay client answers ",
-                  "from its recording. 4: on a miss the governor checks ",
+                  "from its recording. 5: on a miss, under offline_only, a client that is not a ",
+                  "mock or replay is refused (hr_offline_only); then the governor checks ",
                   paste(gov_limits[[2]], collapse = ", "), " and ", gov_reserves[[2]],
                   ". A closing request may spend the ",
-                  "reserves. 5: the client sends it; hr_client() retries a dropped connection and ",
+                  "reserves. 6: the client sends it; hr_client() retries a dropped connection and ",
                   "HTTP ", paste(retry_status, collapse = ", "), " up to ", max_retries,
-                  " times, and the cache keeps a usable reply. 6: trace_record() adds the step. ",
-                  "7: a provider's refusal of a prompt that is too long signals ",
+                  " times, and the cache keeps a usable reply. 7: trace_record() adds the step. ",
+                  "8: a provider's refusal of a prompt that is too long signals ",
                   "hr_context_overflow, and an on_overflow function can retry it once with a ",
                   "smaller prompt. The call returns a gr_result."))
 }
