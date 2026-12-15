@@ -74,6 +74,11 @@ ag_terminal_states <- function() {
 #'   `controller.mode` in [hr_config()]).
 #' @param size The task's size, such as `"small"` or `"large"`, or `NULL`;
 #'   the rules controller can choose by it.
+#' @param tags Labels for reporting, such as `"unstated_names"` for a task
+#'   whose tests call a function the prompt never names, or `NULL`. A tag
+#'   changes nothing about the run: experiment records carry it, and
+#'   [hr_findings()] reports tagged tasks apart. Each is letters, digits,
+#'   `.`, `_` and `-`.
 #' @return An object of class `ag_task`.
 #' @seealso [ag_run()]
 #' @family agent
@@ -84,8 +89,9 @@ ag_terminal_states <- function() {
 #' }
 ag_task <- function(repo, prompt, test = NULL, ref = "HEAD", id = NULL, protected = NULL,
                     hidden = NULL, cluster = NULL, replaced = c("remove", "keep"),
-                    family = NULL, size = NULL) {
+                    family = NULL, size = NULL, tags = NULL) {
   replaced <- ag_task_replaced(replaced)
+  tags <- ag_task_tags(tags)
   if (!ag_is_string(repo) || !dir.exists(repo)) {
     ag_abort("`repo` must be a folder inside a git repository.", "gr_bad_setting")
   }
@@ -121,8 +127,19 @@ ag_task <- function(repo, prompt, test = NULL, ref = "HEAD", id = NULL, protecte
   structure(list(repo = normalizePath(repo, winslash = "/"), prompt = prompt, test = test,
                  ref = ref, id = id %ag||% "task", protected = protected %ag||% character(0),
                  hidden = hidden, cluster = cluster %ag||% id %ag||% "task",
-                 replaced = replaced, family = family, size = size),
+                 replaced = replaced, family = family, size = size, tags = tags),
             class = "ag_task")
+}
+
+#' Check a task's tags: NULL, or distinct names, returned sorted.
+#' @noRd
+ag_task_tags <- function(tags) {
+  if (is.null(tags) || !length(tags)) return(NULL)
+  tags <- as.character(unlist(tags))
+  if (anyNA(tags) || !all(grepl("^[A-Za-z0-9_.-]+$", tags))) {
+    ag_abort("`tags` must be names of letters, digits, '.', '_' and '-'.", "gr_bad_setting")
+  }
+  sort(unique(tags), method = "radix")
 }
 
 #' Check ag_task()'s `replaced`: "remove" or "keep".

@@ -13,7 +13,8 @@ hr_experiment_read(dir)
 An object of class \code{hr_experiment}, a data frame with one row per
 run and at least the columns \code{arm}, \code{arm_hash}, \code{task}, \code{cluster},
 \code{seed}, \code{correct}, \code{status}, \code{spent_usd}, \code{run_dir}, \code{started},
-\code{finished} and \code{seconds}, plus the other values the runner returned.
+\code{finished} and \code{seconds}, plus \code{tags} when a task has them (joined
+with \verb{;}) and the other values the runner returned.
 The \code{manifest} attribute holds \code{experiment.json} (the arms' hashes, the
 tasks and the seeds), and \code{dir} the folder.
 }

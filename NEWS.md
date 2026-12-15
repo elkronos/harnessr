@@ -2,6 +2,24 @@
 
 ## Coding agent: test runs, paths and context
 
+* New `ag_task_set_review()` finds what a task's hidden tests need that its
+  prompt never states. Its interface check, free and run without a model,
+  parses the code before and after the task's solution for new functions
+  and arguments the tests use. Given a client, a model review (one call per
+  task, under `max_usd`) lists more, such as exact wording. `apply = "tag"`
+  tags such tasks; `apply = "state"` writes the names the check found into
+  the prompt. A model's findings only tag. `ag_mine_tasks()` runs the check
+  on every mined task: `interface = "tag"` (the default), `"state"` or
+  `"none"`.
+
+* Tasks may carry `tags`: `ag_task(tags = )` and a task specification's
+  `tags`. A tag changes nothing about the run. `hr_experiment()` records a
+  task's tags, and `hr_findings()` gains `by_tag`, each arm's results per
+  tag, with a finding that gives each arm's pass rate without the tagged
+  tasks. The evaluate, harnessr, lifecycle and pkgload task sets tag 15
+  tasks whose hidden tests need a name the prompt never gives
+  (`unstated_names`) or a sentence word for word (`exact_wording`).
+
 * A task with hidden tests now gets a repair round when its visible tests
   end in an error, such as a change that no longer parses, not only when
   they fail. It goes straight to the hidden tests when there are no visible

@@ -641,6 +641,7 @@ reference:
   - ag_task_set_read
   - ag_task_set_tasks
   - ag_task_set_verify
+  - ag_task_set_review
   - ag_mine_tasks
   - ag_reference_config
   - ag_experiment_runner

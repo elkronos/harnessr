@@ -82,7 +82,7 @@ ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
 #'
 #' A specification is a list with `id`, `prompt` and `test` (as in
 #' [ag_task()]), optionally `ref`, `protected`, `hidden`, `cluster`,
-#' `replaced`, `family` and `size`, and
+#' `replaced`, `family`, `size` and `tags`, and
 #' where its repository comes from: either `files`, a named list of file
 #' contents from which a small git repository is made (a toy task), or
 #' `repo = TRUE` for a task on the repository given to
@@ -217,7 +217,8 @@ ag_task_set_tasks <- function(set, repo = NULL) {
     }
     ag_task(root, s$prompt, test = s$test, ref = s$ref %ag||% "HEAD", id = s$id,
             protected = s$protected, hidden = s$hidden, cluster = s$cluster,
-            replaced = s$replaced %ag||% "remove", family = s$family, size = s$size)
+            replaced = s$replaced %ag||% "remove", family = s$family, size = s$size,
+            tags = s$tags)
   })
   names(out) <- vapply(set$specs, function(s) s$id, character(1))
   out
@@ -305,7 +306,7 @@ ag_task_spec_check <- function(s) {
               protected = if (length(s$protected)) sort(as.character(unlist(s$protected))),
               hidden = named_text(s$hidden, "hidden"), cluster = s$cluster %ag||% s$id,
               files = named_text(s$files, "files"), repo = isTRUE(s$repo),
-              source = s$source, family = s$family, size = s$size,
+              source = s$source, family = s$family, size = s$size, tags = ag_task_tags(s$tags),
               replaced = if (!is.null(s$replaced)) ag_task_replaced(as.character(unlist(s$replaced))))
   out[!vapply(out, is.null, logical(1))]
 }
@@ -315,6 +316,7 @@ ag_task_spec_check <- function(s) {
 ag_task_spec_restore <- function(s) {
   if (!is.null(s$test)) s$test <- as.character(unlist(s$test))
   if (!is.null(s$protected)) s$protected <- as.character(unlist(s$protected))
+  if (!is.null(s$tags)) s$tags <- as.character(unlist(s$tags))
   s
 }
 

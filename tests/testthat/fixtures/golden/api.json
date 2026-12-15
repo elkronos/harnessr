@@ -21,7 +21,7 @@
       "type": "function"
     },
     "ag_mine_tasks": {
-      "formals": ["repo", "name", "max_tasks = 60L", "max_r_files = 4L", "max_r_lines = 300L", "max_test_files = 3L", "prefix = \"c\""],
+      "formals": ["repo", "name", "max_tasks = 60L", "max_r_files = 4L", "max_r_lines = 300L", "max_test_files = 3L", "prefix = \"c\"", "interface = c(\"tag\", \"state\", \"none\")"],
       "type": "function"
     },
     "ag_policy": {
@@ -77,7 +77,7 @@
       "type": "function"
     },
     "ag_task": {
-      "formals": ["repo", "prompt", "test = NULL", "ref = \"HEAD\"", "id = NULL", "protected = NULL", "hidden = NULL", "cluster = NULL", "replaced = c(\"remove\", \"keep\")", "family = NULL", "size = NULL"],
+      "formals": ["repo", "prompt", "test = NULL", "ref = \"HEAD\"", "id = NULL", "protected = NULL", "hidden = NULL", "cluster = NULL", "replaced = c(\"remove\", \"keep\")", "family = NULL", "size = NULL", "tags = NULL"],
       "type": "function"
     },
     "ag_task_set": {
@@ -86,6 +86,10 @@
     },
     "ag_task_set_read": {
       "formals": ["path"],
+      "type": "function"
+    },
+    "ag_task_set_review": {
+      "formals": ["set", "repo", "apply = c(\"none\", \"tag\", \"state\")", "client = NULL", "model = NULL", "max_usd = 1", "name = set$name"],
       "type": "function"
     },
     "ag_task_set_tasks": {
@@ -1405,6 +1409,11 @@
     },
     "print.ag_task": {
       "class": "ag_task",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_task_review": {
+      "class": "ag_task_review",
       "formals": ["x", "..."],
       "generic": "print"
     },

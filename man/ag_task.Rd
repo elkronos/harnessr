@@ -15,7 +15,8 @@ ag_task(
   cluster = NULL,
   replaced = c("remove", "keep"),
   family = NULL,
-  size = NULL
+  size = NULL,
+  tags = NULL
 )
 }
 \arguments{
@@ -63,6 +64,12 @@ rules controller choose by it (see \code{objective.goal} and
 
 \item{size}{The task's size, such as \code{"small"} or \code{"large"}, or \code{NULL};
 the rules controller can choose by it.}
+
+\item{tags}{Labels for reporting, such as \code{"unstated_names"} for a task
+whose tests call a function the prompt never names, or \code{NULL}. A tag
+changes nothing about the run: experiment records carry it, and
+\code{\link[=hr_findings]{hr_findings()}} reports tagged tasks apart. Each is letters, digits,
+\code{.}, \verb{_} and \code{-}.}
 }
 \value{
 An object of class \code{ag_task}.
@@ -100,6 +107,7 @@ Other agent:
 \code{\link{ag_sandbox_size}()},
 \code{\link{ag_seatbelt_profile}()},
 \code{\link{ag_task_set}()},
+\code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
 \code{\link{ag_tool}()}
 }

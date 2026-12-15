@@ -51,3 +51,38 @@ test_that("findings read the folder and write nothing", {
   expect_error(hr_findings(file.path(dir, "nope")), class = "gr_bad_setting")
   expect_error(hr_findings(data.frame(x = 1)), class = "gr_bad_setting")
 })
+
+test_that("tagged tasks are recorded and reported apart", {
+  dir <- tempfile("exp-")
+  on.exit(unlink(dir, recursive = TRUE))
+  tasks <- list(t1 = list(answer = 1), t2 = list(answer = 2, tags = "unstated_names"),
+                t3 = list(answer = 3, tags = c("unstated_names", "exact_wording")))
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = is.null(task$tags) || arm$all, spent_usd = 0)
+  }
+  exp <- quiet(hr_experiment(list(some = list(all = FALSE), all = list(all = TRUE)), tasks,
+                             runner, dir = dir, seeds = 1:2))
+  expect_setequal(unique(hr_experiment_read(dir)$tags),
+                  c(NA, "unstated_names", "exact_wording;unstated_names"))
+  f <- hr_findings(dir)
+  b <- f$by_tag
+  expect_identical(unique(b$tag), c("exact_wording", "unstated_names", "untagged"))
+  some <- b[b$arm == "some", ]
+  expect_identical(some$tasks, c(1L, 2L, 1L))
+  expect_identical(some$passed, c(0L, 0L, 2L))
+  expect_identical(some$pass_rate[some$tag == "untagged"], 1)
+  expect_true(any(grepl("2 task(s) carry tags (exact_wording: 1, unstated_names: 2)",
+                        f$findings, fixed = TRUE)))
+  expect_true(any(grepl("Without the tagged tasks, arm some passed 2 of 2 scored runs (100%).",
+                        f$findings, fixed = TRUE)))
+  # The arms table still counts every task.
+  expect_identical(f$arms$scored[f$arms$arm == "some"], 6L)
+})
+
+test_that("an experiment without tags has an empty by_tag and no tag findings", {
+  dir <- tempfile("exp-")
+  on.exit(unlink(dir, recursive = TRUE))
+  f <- hr_findings(toy_experiment(dir))
+  expect_identical(nrow(f$by_tag), 0L)
+  expect_false(any(grepl("tag", f$findings, fixed = TRUE)))
+})

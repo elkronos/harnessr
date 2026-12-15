@@ -175,3 +175,29 @@ test_that("a mined task hides only the files its hidden tests can use", {
   used <- harnessr:::ag_mine_hidden_used(paths, text)
   expect_identical(used, c(TRUE, TRUE, TRUE, FALSE, TRUE, TRUE, FALSE))
 })
+
+test_that("a mined task whose tests use an unstated name is tagged, or told the name", {
+  skip_if_no_agent()
+  repo <- mine_fixture()
+  git <- function(...) harnessr:::ag_git(c("-C", repo, ...))
+  writeLines(c("f <- function(x) x + 1", "twice <- function(x) 2 * x"), file.path(repo, "R/f.R"))
+  writeLines("test_that('twice', expect_equal(twice(2), 4))",
+             file.path(repo, "tests/testthat/test-twice.R"))
+  git("add", "-A")
+  git("-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false",
+      "commit", "--quiet", "--no-verify", "-m", "Add a doubling helper")
+  find <- function(set) set$specs[[which(vapply(set$specs, function(s) s$source$subject, "") ==
+                                           "Add a doubling helper")]]
+  tagged <- find(ag_mine_tasks(repo, "mine", prefix = "m"))
+  expect_identical(tagged$tags, "unstated_names")
+  expect_false(grepl("twice", tagged$prompt, fixed = TRUE))
+  stated <- find(ag_mine_tasks(repo, "mine", prefix = "m", interface = "state"))
+  expect_null(stated$tags)
+  expect_match(stated$prompt, "use them exactly: the function `twice()`.", fixed = TRUE)
+  plain <- find(ag_mine_tasks(repo, "mine", prefix = "m", interface = "none"))
+  expect_null(plain$tags)
+  # A task whose names the message states, or that adds none, is not tagged.
+  other <- ag_mine_tasks(repo, "mine", prefix = "m")$specs
+  expect_true(all(vapply(other, function(s) is.null(s$tags) ||
+                           identical(s$source$subject, "Add a doubling helper"), TRUE)))
+})

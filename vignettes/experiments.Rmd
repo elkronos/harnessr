@@ -210,6 +210,13 @@ path <- ag_task_set_write(set, tempfile("sets-"))
 identical(ag_task_set_read(path)$version, set$version)
 ```
 
+A specification may carry `tags`, labels that change nothing about the
+run but travel into every experiment record. Use them for tasks whose tests
+demand something the prompt never states, such as a helper function's
+exact name (`"unstated_names"`) or a sentence matched word for word
+(`"exact_wording"`): such a task lowers a pass rate without measuring
+whether the change works, and `hr_findings()` reports tagged tasks apart.
+
 A toy set of six tasks ships with the package:
 
 ```{r}
@@ -230,6 +237,26 @@ mined <- ag_mine_tasks(".", "mine", max_tasks = 60)
 kept <- ag_task_set_verify(mined, ".", sandbox = "container")
 kept$verification
 tasks <- ag_task_set_tasks(kept, repo = ".")
+```
+
+A commit message was written for people who already knew the change, so
+the hidden tests may call a function the commit added that the message
+never names. No model can know such a name, so the task measures guessing.
+`ag_mine_tasks()` finds those names by parsing the code before and after
+the commit's own fix, and tags such a task `"unstated_names"` by default;
+`interface = "state"` writes the names into the prompt instead.
+`ag_task_set_review()` runs the same check on any set, and, given a client,
+adds a model review: one call per task, under a cap, that lists what else
+the tests demand and the prompt does not say, such as exact wording. The
+model's findings tag a task but never change its prompt, since they are not
+checked against the code; a person reads them.
+
+```{r eval = FALSE}
+r <- ag_task_set_review(kept, ".", apply = "state",
+                        client = hr_client(), model = "claude-haiku-5-5", max_usd = 1)
+r
+r$review[nzchar(r$review$unstated), c("id", "unstated")]
+ag_task_set_write(r$set, "dev/agent-tasks")
 ```
 
 A fix that changed an existing test file leaves an old version that checks
@@ -301,6 +328,10 @@ f <- hr_findings(ex)
 f$arms[, c("arm", "scored", "passed", "pass_rate", "mean_usd")]
 head(f$findings, 3)
 ```
+
+When some tasks carry tags, `f$by_tag` gives each arm's results per tag,
+with `untagged` for the rest, and a finding gives each arm's pass rate
+without the tagged tasks. A task with two tags counts under each.
 
 Findings count outcomes. To see why runs failed inside, read the same
 folder with `ag_diagnose()` (see `vignette("agent")`): tool errors, denied

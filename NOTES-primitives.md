@@ -278,6 +278,7 @@ the test above checks only `hr_` names.
 | `ag_reference_config()` | `ag_calibrate()` | test-task-sets.R |
 | `ag_mine_tasks()` | a person, `dev/mine-tasks.R` | test-mine-tasks.R |
 | `ag_task_set_verify()` | a person, `dev/mine-tasks.R` | test-mine-tasks.R |
+| `ag_task_set_review()` | a person, `ag_mine_tasks()` | test-task-review.R, test-mine-tasks.R |
 | `ag_calibrate()` | a person, with a budget | test-calibrate.R |
 
 ## Without a caller

@@ -20,6 +20,11 @@ passed and failed: \code{arm}, \code{task}, \code{runs} and \code{passed}.}
 \item{\code{failures}}{Counts of \code{failure_kind} per arm, when the runs
 record one.}
 \item{\code{all_failed}}{The tasks no arm passed in any run.}
+\item{\code{by_tag}}{When some tasks carry tags (a \code{tags} column, as
+\code{\link[=hr_experiment]{hr_experiment()}} records a task's \code{tags}): one row per arm and tag,
+with \code{untagged} for the rest, and \code{tasks}, \code{scored}, \code{passed} and
+\code{pass_rate}. A task with two tags counts under each. Empty
+otherwise.}
 \item{\code{findings}}{A character vector of findings in words.}
 }
 }

@@ -123,3 +123,19 @@ test_that("a task set file is plain ASCII and reads back to the same text", {
   expect_identical(back$version, set$version)
   expect_identical(back$specs[[1]]$prompt, odd)
 })
+
+test_that("tags travel from a specification to its task, and are checked", {
+  s <- tiny_spec(); s$tags <- c("unstated_names", "exact_wording", "unstated_names")
+  set <- ag_task_set(list(s), "tiny")
+  expect_identical(set$specs[[1]]$tags, c("exact_wording", "unstated_names"))
+  # Tags are part of the content, so they change the version.
+  expect_false(identical(set$version, ag_task_set(list(tiny_spec()), "tiny")$version))
+  back <- ag_task_set_read(ag_task_set_write(set, withr::local_tempdir()))
+  expect_identical(back$version, set$version)
+  task <- ag_task_set_tasks(back)[[1]]
+  expect_identical(task$tags, c("exact_wording", "unstated_names"))
+  expect_null(ag_task_set_tasks(ag_task_set(list(tiny_spec()), "tiny"))[[1]]$tags)
+  bad <- tiny_spec(); bad$tags <- "has space"
+  expect_error(ag_task_set(list(bad), "tiny"), class = "gr_bad_setting")
+  expect_error(ag_task(tempdir(), "x", tags = NA_character_), class = "gr_bad_setting")
+})

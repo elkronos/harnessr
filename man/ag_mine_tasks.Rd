@@ -11,7 +11,8 @@ ag_mine_tasks(
   max_r_files = 4L,
   max_r_lines = 300L,
   max_test_files = 3L,
-  prefix = "c"
+  prefix = "c",
+  interface = c("tag", "state", "none")
 )
 }
 \arguments{
@@ -25,6 +26,9 @@ ag_mine_tasks(
 
 \item{prefix}{The start of each task's id; the rest is the commit's
 short hash.}
+
+\item{interface}{What to do with a task whose hidden tests use a name its
+prompt never states: \code{"tag"}, \code{"state"} or \code{"none"}, as above.}
 }
 \value{
 An \code{\link[=ag_task_set]{ag_task_set()}} of specifications with \code{repo = TRUE}, each
@@ -62,6 +66,15 @@ there, and 1 to \code{max_test_files} test files, and does not change
 protected files. Its other files (documentation, data) stay as they were
 at the start; \code{\link[=ag_task_set_verify]{ag_task_set_verify()}} drops a task whose check needs them.
 Newer commits come first. The repository is only read.
+
+A commit message was written for people who already knew the change, so
+the hidden tests may call a function or pass an argument the commit added
+and the message never names; no model can know such a name. Each task is
+checked for those with the interface check of \code{\link[=ag_task_set_review]{ag_task_set_review()}}
+(code is parsed, never run, and no model is called), and \code{interface} says
+what to do with one: \code{"tag"} (the default) tags it \code{"unstated_names"},
+so \code{\link[=hr_findings]{hr_findings()}} reports it apart, \code{"state"} writes the names into its
+prompt, and \code{"none"} leaves it.
 }
 \examples{
 \dontrun{
@@ -93,6 +106,7 @@ Other agent:
 \code{\link{ag_seatbelt_profile}()},
 \code{\link{ag_task}()},
 \code{\link{ag_task_set}()},
+\code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
 \code{\link{ag_tool}()}
 }

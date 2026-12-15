@@ -52,6 +52,7 @@ Other agent:
 \code{\link{ag_sandbox_size}()},
 \code{\link{ag_task}()},
 \code{\link{ag_task_set}()},
+\code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
 \code{\link{ag_tool}()}
 }

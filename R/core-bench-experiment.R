@@ -57,7 +57,8 @@
 #' `refusals` and `cap_hit` are kept, and so is any other single value. A
 #' runner that raises an error records the run as `status = "error"`,
 #' `correct = FALSE`, with the message. Each line also holds the arm, its
-#' hash, the task, its cluster, the seed, the run folder and the times.
+#' hash, the task, its cluster, the seed, the run folder and the times,
+#' and the task's tags when it has any.
 #'
 #' **Spend of a run that fails.** A run that raises an error, or whose
 #' worker dies, has no result to report its cost. A runner that writes its
@@ -83,7 +84,9 @@
 #'   content).
 #' @param tasks A list of tasks, each passed to `runner` as it is. Their ids
 #'   are the list's names or each task's `id`; a task's `cluster`, when it
-#'   has one, groups related tasks for the report, and defaults to its id.
+#'   has one, groups related tasks for the report, and defaults to its id;
+#'   its `tags`, a character vector, label it for [hr_findings()], which
+#'   reports tagged tasks apart.
 #' @param runner A function `(arm, task, seed, run_dir)` that does one run
 #'   and returns a list with at least `correct`.
 #' @param dir The experiment's folder, created when missing.
@@ -303,7 +306,8 @@ exp_cluster_stop <- function(cl) {
 #' @return An object of class `hr_experiment`, a data frame with one row per
 #'   run and at least the columns `arm`, `arm_hash`, `task`, `cluster`,
 #'   `seed`, `correct`, `status`, `spent_usd`, `run_dir`, `started`,
-#'   `finished` and `seconds`, plus the other values the runner returned.
+#'   `finished` and `seconds`, plus `tags` when a task has them (joined
+#'   with `;`) and the other values the runner returned.
 #'   The `manifest` attribute holds `experiment.json` (the arms' hashes, the
 #'   tasks and the seeds), and `dir` the folder.
 #' @seealso [hr_experiment()]
@@ -665,10 +669,17 @@ exp_base_record <- function(g, hash, task, run_dir, started) {
     task$cluster
   } else g$task
   now <- Sys.time()
-  list(arm = g$arm, arm_hash = hash, task = g$task, cluster = cl, seed = as.integer(g$seed),
-       run_dir = run_dir, started = format(started, "%Y-%m-%dT%H:%M:%S%z"),
-       finished = format(now, "%Y-%m-%dT%H:%M:%S%z"),
-       seconds = round(as.numeric(difftime(now, started, units = "secs")), 3))
+  rec <- list(arm = g$arm, arm_hash = hash, task = g$task, cluster = cl,
+              seed = as.integer(g$seed), run_dir = run_dir,
+              started = format(started, "%Y-%m-%dT%H:%M:%S%z"),
+              finished = format(now, "%Y-%m-%dT%H:%M:%S%z"),
+              seconds = round(as.numeric(difftime(now, started, units = "secs")), 3))
+  # A task's tags, when it has any, as one string: "a;b".
+  tags <- if (is.list(task)) task$tags
+  if (is.character(tags) && length(tags) && !anyNA(tags)) {
+    rec$tags <- paste(sort(unique(tags), method = "radix"), collapse = ";")
+  }
+  rec
 }
 
 #' The record of a run whose runner failed.

@@ -29,6 +29,11 @@
 #'     \item{`failures`}{Counts of `failure_kind` per arm, when the runs
 #'       record one.}
 #'     \item{`all_failed`}{The tasks no arm passed in any run.}
+#'     \item{`by_tag`}{When some tasks carry tags (a `tags` column, as
+#'       [hr_experiment()] records a task's `tags`): one row per arm and tag,
+#'       with `untagged` for the rest, and `tasks`, `scored`, `passed` and
+#'       `pass_rate`. A task with two tags counts under each. Empty
+#'       otherwise.}
 #'     \item{`findings`}{A character vector of findings in words.}
 #'   }
 #' @seealso [hr_experiment_metrics()], [hr_propose()], [hr_gate()]
@@ -80,6 +85,8 @@ hr_findings <- function(x) {
   tasks <- unique(as.character(scored$task))
   all_failed <- tasks[vapply(tasks, function(t) !any(scored$correct[scored$task == t]), logical(1))]
 
+  by_tag <- improve_by_tag(runs, scored, arms)
+
   words <- character(0)
   for (i in seq_len(nrow(arm_tab))) {
     a <- arm_tab[i, ]
@@ -99,8 +106,51 @@ hr_findings <- function(x) {
     words <- c(words, sprintf("No arm passed %d task(s) in any run: %s.", length(all_failed),
                               improve_list(all_failed)))
   }
+  if (nrow(by_tag)) {
+    tagged <- unique(scored$task[nzchar(scored$tags)])
+    named <- setdiff(unique(by_tag$tag), "untagged")
+    counts <- vapply(named, function(t) {
+      has <- vapply(strsplit(scored$tags, ";", fixed = TRUE), function(v) t %in% v, logical(1))
+      length(unique(scored$task[has]))
+    }, integer(1))
+    words <- c(words, sprintf("%d task(s) carry tags (%s) and are reported apart in `by_tag`.",
+                              length(tagged), paste(sprintf("%s: %d", named, counts),
+                                                    collapse = ", ")))
+    un <- by_tag[by_tag$tag == "untagged", , drop = FALSE]
+    for (i in seq_len(nrow(un))) {
+      words <- c(words, sprintf("Without the tagged tasks, arm %s passed %d of %d scored runs (%s).",
+                                un$arm[i], un$passed[i], un$scored[i], improve_pct(un$pass_rate[i])))
+    }
+  }
   structure(list(arms = arm_tab, unstable = unstable, failures = failures,
-                 all_failed = all_failed, findings = words), class = "hr_findings")
+                 all_failed = all_failed, by_tag = by_tag, findings = words),
+            class = "hr_findings")
+}
+
+#' Per arm and tag: tasks, scored runs, passes and the pass rate. Empty when
+#' no run carries a tag.
+#' @noRd
+improve_by_tag <- function(runs, scored, arms) {
+  empty <- data.frame(arm = character(0), tag = character(0), tasks = integer(0),
+                      scored = integer(0), passed = integer(0), pass_rate = numeric(0),
+                      stringsAsFactors = FALSE)
+  if (!any(nzchar(scored$tags))) return(empty)
+  split_tags <- function(v) if (nzchar(v)) strsplit(v, ";", fixed = TRUE)[[1]] else "untagged"
+  each <- lapply(seq_len(nrow(scored)), function(i) {
+    data.frame(arm = scored$arm[i], tag = split_tags(scored$tags[i]), task = scored$task[i],
+               correct = scored$correct[i], stringsAsFactors = FALSE)
+  })
+  e <- do.call(rbind, each)
+  tags <- c(sort(setdiff(unique(e$tag), "untagged"), method = "radix"), "untagged")
+  rows <- list()
+  for (a in arms) for (t in tags) {
+    r <- e[e$arm == a & e$tag == t, , drop = FALSE]
+    if (!nrow(r)) next
+    rows[[length(rows) + 1L]] <- data.frame(arm = a, tag = t, tasks = length(unique(r$task)),
+                                            scored = nrow(r), passed = sum(r$correct),
+                                            pass_rate = mean(r$correct), stringsAsFactors = FALSE)
+  }
+  do.call(rbind, rows)
 }
 
 #' The runs of an experiment, from its result, its table or its folder.
@@ -118,6 +168,7 @@ improve_runs <- function(x) {
   runs <- as.data.frame(runs, stringsAsFactors = FALSE)
   if (is.null(runs$status)) runs$status <- NA_character_
   if (is.null(runs$spent_usd)) runs$spent_usd <- NA_real_
+  runs$tags <- if (is.null(runs$tags)) "" else ifelse(is.na(runs$tags), "", as.character(runs$tags))
   runs$arm <- as.character(runs$arm)
   runs$task <- as.character(runs$task)
   runs

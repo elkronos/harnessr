@@ -41,12 +41,23 @@
 #' at the start; [ag_task_set_verify()] drops a task whose check needs them.
 #' Newer commits come first. The repository is only read.
 #'
+#' A commit message was written for people who already knew the change, so
+#' the hidden tests may call a function or pass an argument the commit added
+#' and the message never names; no model can know such a name. Each task is
+#' checked for those with the interface check of [ag_task_set_review()]
+#' (code is parsed, never run, and no model is called), and `interface` says
+#' what to do with one: `"tag"` (the default) tags it `"unstated_names"`,
+#' so [hr_findings()] reports it apart, `"state"` writes the names into its
+#' prompt, and `"none"` leaves it.
+#'
 #' @param repo A folder inside the git repository of an R package.
 #' @param name The task set's name.
 #' @param max_tasks The most tasks to return.
 #' @param max_r_files,max_r_lines,max_test_files The size limits above.
 #' @param prefix The start of each task's id; the rest is the commit's
 #'   short hash.
+#' @param interface What to do with a task whose hidden tests use a name its
+#'   prompt never states: `"tag"`, `"state"` or `"none"`, as above.
 #' @return An [ag_task_set()] of specifications with `repo = TRUE`, each
 #'   with `source` holding the commit and its subject. Run its tasks with
 #'   `ag_task_set_tasks(set, repo)`.
@@ -59,7 +70,9 @@
 #' kept <- ag_task_set_verify(set, ".", sandbox = "container")
 #' }
 ag_mine_tasks <- function(repo, name, max_tasks = 60L, max_r_files = 4L, max_r_lines = 300L,
-                          max_test_files = 3L, prefix = "c") {
+                          max_test_files = 3L, prefix = "c",
+                          interface = c("tag", "state", "none")) {
+  interface <- match.arg(interface)
   if (!ag_is_string(repo) || !dir.exists(repo)) {
     ag_abort("`repo` must be a folder inside a git repository.", "gr_bad_setting")
   }
@@ -91,7 +104,9 @@ ag_mine_tasks <- function(repo, name, max_tasks = 60L, max_r_files = 4L, max_r_l
   if (!length(specs)) {
     ag_abort("No commit in the history fits the limits: nothing to mine.", "ag_no_tasks")
   }
-  ag_task_set(specs, name)
+  set <- ag_task_set(specs, name)
+  if (identical(interface, "none")) return(set)
+  ag_task_set_review(set, top, apply = interface)$set
 }
 
 #' Check mined tasks against their own solutions

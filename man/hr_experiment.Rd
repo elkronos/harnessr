@@ -28,7 +28,9 @@ content).}
 
 \item{tasks}{A list of tasks, each passed to \code{runner} as it is. Their ids
 are the list's names or each task's \code{id}; a task's \code{cluster}, when it
-has one, groups related tasks for the report, and defaults to its id.}
+has one, groups related tasks for the report, and defaults to its id;
+its \code{tags}, a character vector, label it for \code{\link[=hr_findings]{hr_findings()}}, which
+reports tagged tasks apart.}
 
 \item{runner}{A function \verb{(arm, task, seed, run_dir)} that does one run
 and returns a list with at least \code{correct}.}
@@ -111,7 +113,8 @@ strings among \code{status}, \code{stop_reason}, \code{spent_usd}, \code{steps},
 \code{refusals} and \code{cap_hit} are kept, and so is any other single value. A
 runner that raises an error records the run as \code{status = "error"},
 \code{correct = FALSE}, with the message. Each line also holds the arm, its
-hash, the task, its cluster, the seed, the run folder and the times.
+hash, the task, its cluster, the seed, the run folder and the times,
+and the task's tags when it has any.
 
 \strong{Spend of a run that fails.} A run that raises an error, or whose
 worker dies, has no result to report its cost. A runner that writes its

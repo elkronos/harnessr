@@ -1,0 +1,107 @@
+# test-task-review.R: ag_task_set_review() finds what a task's hidden tests
+# need that its prompt never states. The model review uses a mock client;
+# no real model is called.
+
+review_spec <- function(prompt = "Let f() multiply its result.\n\nMake this change in the code under R/. Tests you cannot see check it when you finish.") {
+  repo <- harnessr:::ag_toy_repo(list("R/a.R" = "f <- function(x) x\n"))
+  sol <- paste(
+    "diff --git a/R/a.R b/R/a.R",
+    "--- a/R/a.R",
+    "+++ b/R/a.R",
+    "@@ -1 +1,2 @@",
+    "-f <- function(x) x",
+    "+f <- function(x, scale = 1) x * scale",
+    "+g <- function(y) y",
+    "", sep = "\n")
+  test <- paste("test_that('s', {",
+                "  expect_equal(f(2, scale = 3), 6)",
+                "  h <- pkg:::g",
+                "  expect_equal(g(1), 1)",
+                "})", sep = "\n")
+  list(repo = repo, spec = list(id = "scale", prompt = prompt, test = "testthat",
+                                ref = "HEAD", repo = TRUE,
+                                hidden = list("tests/testthat/test-s.R" = test),
+                                source = list(commit = "x", subject = "s", solution = sol)))
+}
+
+test_that("the interface check finds new names the prompt does not state", {
+  skip_if_not(nzchar(Sys.which("git")))
+  x <- review_spec()
+  set <- ag_task_set(list(x$spec), "rv")
+  r <- ag_task_set_review(set, x$repo)
+  expect_s3_class(r, "ag_task_review")
+  expect_identical(r$review$unstated, "g(); f(scale = )")
+  expect_true(is.na(r$review$model_findings))
+  expect_identical(r$review$tags, "unstated_names")
+  # Report only: the set is unchanged.
+  expect_identical(r$set$version, set$version)
+  expect_output(print(r), "1 with unstated names")
+  # A prompt that names them has nothing unstated.
+  y <- review_spec("Add g(), and an argument scale to f().")
+  r2 <- ag_task_set_review(ag_task_set(list(y$spec), "rv"), y$repo)
+  expect_identical(r2$review$unstated, "")
+  # A name counts as stated only as a whole word.
+  z <- review_spec("Change f() to grow.")
+  r3 <- ag_task_set_review(ag_task_set(list(z$spec), "rv"), z$repo)
+  expect_identical(r3$review$unstated, "g(); f(scale = )")
+})
+
+test_that("apply tags the task, or states the names in its prompt", {
+  skip_if_not(nzchar(Sys.which("git")))
+  x <- review_spec()
+  set <- ag_task_set(list(x$spec), "rv")
+  tagged <- ag_task_set_review(set, x$repo, apply = "tag")$set$specs[[1]]
+  expect_identical(tagged$tags, "unstated_names")
+  expect_identical(tagged$prompt, x$spec$prompt)
+  stated <- ag_task_set_review(set, x$repo, apply = "state")$set$specs[[1]]
+  expect_null(stated$tags)
+  expect_match(stated$prompt, paste0("use them exactly: the function `g()`; the argument ",
+                                     "`scale` of `f()`.\n\nMake this change"), fixed = TRUE)
+  # Stated once, the check finds nothing more to state.
+  again <- ag_task_set_review(ag_task_set(list(stated), "rv"), x$repo)
+  expect_identical(again$review$unstated, "")
+})
+
+test_that("the model review lists more, tags it, and never changes a prompt", {
+  skip_if_not(nzchar(Sys.which("git")))
+  x <- review_spec()
+  seen <- NULL
+  cl <- hr_mock_client(function(messages, params) {
+    seen <<- paste(vapply(messages, function(m) m$content, ""), collapse = "\n")
+    '{"items": [{"kind": "wording", "detail": "the warning must read exactly \\"scaled\\""}]}'
+  })
+  r <- ag_task_set_review(ag_task_set(list(x$spec), "rv"), x$repo, apply = "state",
+                          client = cl, model = "mock-model")
+  expect_match(seen, "Already found, do not list again: g(), f(scale = )", fixed = TRUE)
+  expect_match(seen, "expect_equal(g(1), 1)", fixed = TRUE)
+  expect_identical(r$review$model_findings,
+                   "wording: the warning must read exactly \"scaled\"")
+  expect_identical(r$set$specs[[1]]$tags, "exact_wording")
+  expect_false(grepl("scaled", r$set$specs[[1]]$prompt, fixed = TRUE))
+  # A reply of the wrong shape is no finding.
+  bad <- hr_mock_client(function(messages, params) '{"items": [{"kind": "other"}]}')
+  r2 <- ag_task_set_review(ag_task_set(list(x$spec), "rv"), x$repo, client = bad,
+                           model = "mock-model")
+  expect_identical(r2$review$model_findings, "")
+  expect_true(is.na(r2$review$review_error))
+  # A failed call is no review, said so, and never "nothing found".
+  down <- hr_mock_client(function(messages, params) stop("service unavailable"))
+  r3 <- ag_task_set_review(ag_task_set(list(x$spec), "rv"), x$repo, client = down,
+                           model = "mock-model")
+  expect_true(is.na(r3$review$model_findings))
+  expect_match(r3$review$review_error, "^the call failed")
+  expect_output(print(r3), "1 review call(s) failed", fixed = TRUE)
+})
+
+test_that("arguments are checked, and toy tasks are skipped", {
+  skip_if_not(nzchar(Sys.which("git")))
+  x <- review_spec()
+  set <- ag_task_set(list(x$spec), "rv")
+  expect_error(ag_task_set_review(set, x$repo, client = hr_mock_client(function(m, p) "{}")),
+               class = "gr_bad_setting")
+  expect_error(ag_task_set_review(set, x$repo, max_usd = 0), class = "gr_bad_setting")
+  expect_error(ag_task_set_review(list(), x$repo), class = "gr_bad_setting")
+  toy <- ag_task_set_read(system.file("agent-tasks", "toy.json", package = "harnessr"))
+  r <- ag_task_set_review(toy, x$repo)
+  expect_true(all(r$review$unstated == ""))
+})
