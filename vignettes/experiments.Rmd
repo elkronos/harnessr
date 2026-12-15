@@ -302,6 +302,10 @@ f$arms[, c("arm", "scored", "passed", "pass_rate", "mean_usd")]
 head(f$findings, 3)
 ```
 
+Findings count outcomes. To see why runs failed inside, read the same
+folder with `ag_diagnose()` (see `vignette("agent")`): tool errors, denied
+calls, test runs that found no tests, and where the time and tokens went.
+
 A finding describes the runs it read. The search that found it saw those
 tasks, so a gain there is usually larger than the gain on tasks the search
 never saw; the next step tests it elsewhere.

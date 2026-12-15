@@ -595,7 +595,7 @@ reference:
 - subtitle: Tasks and runs
   desc: >
     Say what to do and how to check it, run it to one of eight terminal
-    states, and read, report, resume or replay the run folder. Run a task
+    states, and read, report, diagnose, resume or replay the run folder. Run a task
     from a file or a script. See `vignette("agent")`.
   contents:
   - ag_task
@@ -603,6 +603,7 @@ reference:
   - ag_run_file
   - ag_result
   - ag_report
+  - ag_diagnose
   - ag_resume
   - ag_replay
 

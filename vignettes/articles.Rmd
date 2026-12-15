@@ -161,7 +161,7 @@ task (`ag_task()`) run to a terminal state (`ag_run()`): the sandbox
 (`ag_sandbox()`), the tools, the policy on every call (`ag_policy()`), the
 test gate and repair rounds, the caps, stopping a run with a STOP file,
 resuming it (`ag_resume()`), replaying it (`ag_replay()`), the report
-(`ag_report()`), and the container a real-model run needs
+(`ag_report()`), diagnosing finished runs (`ag_diagnose()`), and the container a real-model run needs
 (`ag_sandbox_image()`).
 
 **Run configuration: profiles, caps and who sets what**,

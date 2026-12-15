@@ -12,6 +12,10 @@
       "formals": [],
       "type": "function"
     },
+    "ag_diagnose": {
+      "formals": ["path"],
+      "type": "function"
+    },
     "ag_experiment_runner": {
       "formals": ["client", "model = NULL", "sandbox = NULL", "..."],
       "type": "function"
@@ -1371,6 +1375,11 @@
     },
     "print.ag_calibration": {
       "class": "ag_calibration",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_diagnosis": {
+      "class": "ag_diagnosis",
       "formals": ["x", "..."],
       "generic": "print"
     },

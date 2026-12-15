@@ -2,6 +2,12 @@
 
 ## Coding agent: test runs, paths and context
 
+* New `ag_diagnose()` reads finished run folders and reports what went
+  wrong inside them: tool errors, denied calls, protected files put back,
+  test runs that could not run the tests, prompt caches lost after
+  compaction, repeat views, and where the time and tokens went. It writes
+  nothing.
+
 * `run_tests` now runs the repository's visible tests when the task's own
   test command is aimed at hidden tests. Before, that command looked only
   for the hidden files, which are not in the workspace until the end, so

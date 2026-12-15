@@ -44,6 +44,7 @@ ag_audit("dev/agent-runs", canaries = c("PELICAN-7731", "HERON-2290"))
 Other agent: 
 \code{\link{ag_calibrate}()},
 \code{\link{ag_command_allowlist}()},
+\code{\link{ag_diagnose}()},
 \code{\link{ag_experiment_runner}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_policy}()},

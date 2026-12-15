@@ -1,0 +1,105 @@
+# test-agent-diagnose.R: ag_diagnose() reads run folders and finds the
+# faults inside them. Most runs are written by hand; one is a real offline
+# run, so the trace it reads is the one ag_run() writes. No model is called.
+
+diag_run <- function(root, name, steps, status = "failed", seconds = 10) {
+  d <- file.path(root, name)
+  dir.create(d, recursive = TRUE)
+  jsonlite::write_json(list(steps = steps), file.path(d, "trace.json"), auto_unbox = TRUE,
+                       null = "null")
+  jsonlite::write_json(list(task = basename(dirname(d)), status = status,
+                            stop_reason = if (status == "error") "timeout" else "hidden_tests",
+                            spent_usd = 0.5, denials = 1L, metrics = list(seconds = seconds)),
+                       file.path(d, "result.json"), auto_unbox = TRUE)
+  d
+}
+model_step <- function(step, cached, write, calls = list(), seconds = 2) {
+  list(step = step, model = "m", tokens = list(input = cached + write + 10, output = 5,
+                                               cached_input = cached, cache_write = write),
+       seconds = seconds, tool_calls = calls)
+}
+local_step <- function(step, ...) list(step = step, kind = "local", detail = list(...))
+call <- function(id, name, ...) {
+  list(id = id, name = name, arguments = as.character(jsonlite::toJSON(list(...),
+                                                                       auto_unbox = TRUE)))
+}
+
+test_that("each kind of problem becomes an issue, and nothing is written", {
+  root <- tempfile("runs-")
+  on.exit(unlink(root, recursive = TRUE))
+  steps <- list(
+    model_step(1, 0, 5000, list(call("c1", "run_tests"), call("c2", "view", path = "R/a.R"))),
+    local_step(2, event = "tool", name = "run_tests", call_id = "c1", status = "ok",
+               seconds = 3, observation = "Tests: error. No test files found"),
+    local_step(3, event = "tool", name = "view", call_id = "c2", status = "ok", seconds = 0.1,
+               observation = "1  f <- 1"),
+    model_step(4, 5000, 500, list(call("c3", "view", path = "R/a.R"),
+                                  call("c4", "edit", path = "/work/R/a.R"))),
+    local_step(5, event = "tool", name = "view", call_id = "c3", status = "ok", seconds = 0.1,
+               observation = "1  f <- 1"),
+    local_step(6, event = "tool", name = "edit", call_id = "c4", status = "path_escape",
+               seconds = 0, observation = "'/work/R/a.R' is not a path inside the workspace"),
+    local_step(7, event = "compaction", strategy = "clear_tool_outputs"),
+    model_step(8, 1000, 4000, list(call("c5", "bash", command = "echo x > DESCRIPTION"))),
+    local_step(9, event = "policy", action = "bash", decision = "deny", rule = "protected_write"),
+    local_step(10, event = "tool", name = "bash", call_id = "c5", status = "denied",
+               seconds = 0, observation = "Denied by the policy (rule protected_write): no"),
+    local_step(11, event = "guard", guard = "protected_diff", tool = "bash",
+               paths = list("tests/testthat/_snaps/a.md"), counted = FALSE))
+  d0 <- diag_run(root, "task-a/seed-1", steps, seconds = 20)
+  diag_run(root, "task-b/seed-1", list(model_step(1, 0, 100)), status = "error")
+  before <- tools::md5sum(list.files(root, recursive = TRUE, full.names = TRUE))
+  d <- ag_diagnose(root)
+  expect_identical(tools::md5sum(list.files(root, recursive = TRUE, full.names = TRUE)), before)
+  expect_s3_class(d, "ag_diagnosis")
+  r <- d$runs
+  expect_identical(nrow(r), 2L)
+  a <- r[r$task == "task-a", ]
+  expect_identical(a$steps, 3L)
+  expect_identical(a$tool_calls, 5L)
+  expect_identical(a$tool_errors, 1L)
+  expect_identical(a$test_runs, 1L)
+  expect_identical(a$tests_unrun, 1L)
+  expect_identical(a$repeat_views, 1L)
+  expect_identical(a$compactions, 1L)
+  expect_identical(a$cache_rewrites, 1L)
+  expect_identical(a$tokens_rewritten, 4500)
+  expect_identical(a$model_s, 6)
+  expect_identical(a$test_s, 3)
+  i <- d$issues
+  expect_setequal(i$kind, c("tests_unrun", "tool_error", "cache_rewrite", "denied", "put_back"))
+  expect_identical(i$what[i$kind == "tool_error"], "path_escape")
+  expect_identical(i$what[i$kind == "denied"], "protected_write")
+  expect_identical(i$what[i$kind == "cache_rewrite"], "after_compaction")
+  expect_identical(i$what[i$kind == "put_back"], "not_counted")
+  expect_identical(i$step[i$kind == "tool_error"], 6L)
+  expect_match(d$findings[1], "1 of 1 test runs could not run the tests", fixed = TRUE)
+  expect_true(any(grepl("ended other than passed or failed: timeout", d$findings, fixed = TRUE)))
+  expect_output(print(d), "2 run\\(s\\), 5 issue\\(s\\)")
+})
+
+test_that("a credential's value in a run's text is withheld from the issues", {
+  root <- tempfile("runs-")
+  on.exit(unlink(root, recursive = TRUE))
+  withr::local_envvar(HARNESSR_DIAG_TOKEN = "s3cr3t-value-0042")
+  steps <- list(model_step(1, 0, 10, list(call("c1", "bash", command = "env"))),
+                local_step(2, event = "tool", name = "bash", call_id = "c1", status = "error",
+                           seconds = 0, observation = "TOKEN=s3cr3t-value-0042"))
+  diag_run(root, "t/seed-1", steps)
+  d <- ag_diagnose(root)
+  expect_match(d$issues$detail, "withheld", fixed = TRUE)
+  expect_false(any(grepl("s3cr3t", unlist(d), fixed = TRUE)))
+})
+
+test_that("a real offline run is read, and a bad path is refused", {
+  skip_if_no_agent()
+  res <- ag_toy_run(ag_fix_script())
+  d <- ag_diagnose(res$run_dir)
+  expect_identical(nrow(d$runs), 1L)
+  expect_identical(d$runs$status, "passed")
+  expect_identical(d$runs$steps, 3L)
+  expect_identical(d$runs$tool_calls, 2L)
+  expect_error(ag_diagnose(file.path(tempdir(), "no-such-folder")), class = "gr_bad_setting")
+  empty <- withr::local_tempdir()
+  expect_identical(ag_diagnose(empty)$findings, "No runs found.")
+})

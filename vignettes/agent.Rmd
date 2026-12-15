@@ -125,6 +125,29 @@ reads a folder back, and `ag_report()` rebuilds its page.
 str(jsonlite::fromJSON(file.path(run_dir, "result.json"))[c("status", "stop_reason", "steps")])
 ```
 
+## Diagnosing runs
+
+A pass rate says how often runs passed, not why the others did not.
+`ag_diagnose()` reads the trace of each run under a folder, one run or many
+at any depth, and changes nothing. It returns a row per run (steps, cost,
+tokens, time on the model, on tools and on test runs, tool errors,
+denials, test runs that could not run the tests, compactions and lost
+prompt caches), a row per problem with its step, tool and the first line of
+what the run was told, and a few findings in words:
+
+```{r}
+d <- ag_diagnose(run_dir)
+d
+d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
+```
+
+Read over many runs, the findings point at faults no single run shows: a
+test command that never found its tests, a path the tools kept refusing,
+a rule that denied useful work, or compactions that keep throwing away the
+prompt cache. `d$issues` lists each one, so `table(d$issues$kind,
+d$issues$what)` shows which kinds come up most. A text that holds a
+credential's value is withheld.
+
 ## Tools and the policy
 
 The model is offered six tools: `bash` (a shell command in the copy),

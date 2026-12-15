@@ -168,7 +168,7 @@ build on them.
 
 ### Coding agent
 
-- [Coding agent: runs from task to patch](https://elkronos.github.io/harnessr/articles/agent.html) (`agent`): a task, the sandbox, the tools and the policy, the test gate and repair rounds, caps, stopping, resuming and replaying a run, the report, and what a real-model run needs.
+- [Coding agent: runs from task to patch](https://elkronos.github.io/harnessr/articles/agent.html) (`agent`): a task, the sandbox, the tools and the policy, the test gate and repair rounds, caps, stopping, resuming and replaying a run, the report, diagnosing finished runs, and what a real-model run needs.
 - [Run configuration: profiles, caps and who sets what](https://elkronos.github.io/harnessr/articles/configuration.html) (`configuration`): the run settings and their defaults, the three profiles, the caps and how to switch one off on purpose, settings that may only be tightened, and settings a model may set.
 - [Coding agent safety: policy, sandboxes and caps](https://elkronos.github.io/harnessr/articles/agent-safety.html) (`agent-safety`): the policy rules, the protected-path check, what each sandbox isolates, secrets kept from commands, auditing runs with canaries, and running the agent from a script.
 - [Experiments, calibration and proposals](https://elkronos.github.io/harnessr/articles/experiments.html) (`experiments`): comparing settings over tasks and seeds, task sets, calibration, and the path from runs to a change: findings, a proposal registered before scoring, a held-out gate, sign-off, a drafted patch, and monitoring.
