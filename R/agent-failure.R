@@ -14,7 +14,11 @@ ag_failure_kinds <- function() {
     `tests_failed:visible` = "The tests the model could run still failed at the end.",
     `tests_failed:hidden_only` = "The visible tests passed; the hidden tests failed.",
     `tests_failed:never_ran` = paste("The hidden tests failed, and no visible test ran",
-                                     "before the end: no run_tests call, no visible gate round."),
+                                     "before the end by any route: no run_tests call, no test",
+                                     "command through bash, no visible gate round."),
+    `tests_failed:bash_only` = paste("The hidden tests failed; the model ran tests only as",
+                                     "commands through bash, never with run_tests, and no",
+                                     "visible gate round ran."),
     tests_failed = "The tests failed, and none of the kinds above applies.",
     `cap:<limit>` = "A cap stopped the run, such as cap:max_usd or cap:max_steps.",
     `guard:<name>` = "A guard stopped the run, such as guard:repeat.",
@@ -46,7 +50,9 @@ ag_failure_kinds <- function() {
 #'    decide: the last result of a visible run, when there is one, gives
 #'    "tests_failed:hidden_only" (it passed, so only the hidden tests
 #'    failed) or "tests_failed:visible". With no visible result, a run in
-#'    which the model never called run_tests is "tests_failed:never_ran".
+#'    which the model ran no test by any route is "tests_failed:never_ran",
+#'    and one that ran tests only as bash commands (as ag_runs_tests() tells
+#'    them) is "tests_failed:bash_only".
 #' 5. Anything else: "tests_failed" for "failed", "other" for any status.
 #'
 #' `res` is the run's result (status, stop_reason, error_kind,
@@ -94,7 +100,31 @@ ag_failure_kind <- function(res, traces) {
     ran <- any(vapply(detail, function(d) {
       is_ev(d, "tool") && identical(as.character(d$name %ag||% ""), "run_tests")
     }, logical(1)))
-    if (!ran) return("tests_failed:never_ran")
+    if (!ran) {
+      return(if (ag_failure_bash_tests(steps, detail)) "tests_failed:bash_only" else
+        "tests_failed:never_ran")
+    }
   }
   "tests_failed"
+}
+
+#' Whether a run ran the tests as a command through bash: a bash call the
+#' policy let run (its tool event is not "denied") whose command
+#' ag_runs_tests() recognises. The call's arguments are on the request step
+#' that made it; the tool event names the call.
+#' @noRd
+ag_failure_bash_tests <- function(steps, detail) {
+  ran <- vapply(Filter(function(d) {
+    identical(as.character(d$event %ag||% ""), "tool") &&
+      identical(as.character(d$name %ag||% ""), "bash") &&
+      !identical(as.character(d$status %ag||% ""), "denied")
+  }, detail), function(d) as.character(d$call_id %ag||% ""), character(1))
+  if (!length(ran)) return(FALSE)
+  for (s in steps) {
+    if (!is.list(s)) next
+    for (call in s$tool_calls %ag||% list()) {
+      if (as.character(call$id %ag||% "") %in% ran && ag_runs_tests(call)) return(TRUE)
+    }
+  }
+  FALSE
 }

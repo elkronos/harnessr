@@ -56,6 +56,7 @@
 "ag_extra_tool_record","agent","function"
 "ag_extra_tools","agent","function"
 "ag_extra_tools_cue","agent","function"
+"ag_failure_bash_tests","agent","function"
 "ag_failure_kind","agent","function"
 "ag_failure_kinds","agent","function"
 "ag_filtered_test_argv","agent","function"

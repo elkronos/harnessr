@@ -29,8 +29,10 @@ passed or had no tests). \code{\link[=hr_experiment_bench]{hr_experiment_bench()
 \code{"no_patch"} (no change to the code); \code{"tests_failed:visible"} (the
 tests the model could run still failed); \code{"tests_failed:hidden_only"}
 (the visible tests passed, the hidden ones failed);
-\code{"tests_failed:never_ran"} (no visible test ran before the end: no
-run_tests call, no visible gate round); \code{"tests_failed"} (none of
+\code{"tests_failed:never_ran"} (no visible test ran before the end by any
+route: no run_tests call, no test command through bash, no visible
+gate round); \code{"tests_failed:bash_only"} (tests ran only as commands
+through bash); \code{"tests_failed"} (none of
 those); \code{"cap:<limit>"}, such as \code{"cap:max_usd"}; \code{"guard:<name>"},
 such as \code{"guard:repeat"}; \code{"denied"}; \code{"stopped"}; \code{"model_error"};
 \code{"oom"} (the test run ran out of memory); \code{"secret"} (the output

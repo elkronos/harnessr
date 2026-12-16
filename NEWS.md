@@ -30,6 +30,13 @@
   `"guard:repeat"`. `ag_experiment_runner()` passes it on, and
   `hr_experiment_bench()` uses a runner's `failure_kind` where it gives
   one, and the status as before where it does not.
+* Tests run as a command through `bash`, such as
+  `Rscript -e 'testthat::test_dir("tests/testthat")'`, now count as tests
+  run. `"tests_failed:never_ran"` means no test ran by any route, and a
+  run that tested only through `bash`, never with `run_tests`, is the new
+  `"tests_failed:bash_only"`. Before, both were `never_ran`, and every
+  failed run of a tool set without `run_tests` read as one that never
+  tested.
 
 ## Modules
 
