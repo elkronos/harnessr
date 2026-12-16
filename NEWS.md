@@ -129,6 +129,9 @@
   the files changed so far (from a workspace's git status when you give
   one), the last test result the model was shown, one line per test round,
   and the open questions. Hidden test output never goes in.
+* Fixed: `ag_replay()` and `ag_resume()` of a run started without `model`
+  ended in error, because the run's model was read from run.json by a
+  partial name. It is now read by its exact name.
 
 ## Coding agent: test runs, paths and context
 

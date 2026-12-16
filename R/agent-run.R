@@ -630,7 +630,7 @@ ag_run_failed_early <- function(run_dir, meta, task, stage, e) {
                  stop_reason = sprintf("%s failed: %s", stage, conditionMessage(e)),
                  error_kind = stage, failure_kind = "other", steps = 0L, calls = 0L, spent_usd = 0, rounds = list(),
                  verdict = NA, denials = 0L, patch_lines = 0L, applied = FALSE, resumes = 0L,
-                 config_hash = meta$config_hash, sandbox = meta$sandbox, model = meta$model,
+                 config_hash = meta$config_hash, sandbox = meta$sandbox, model = meta[["model"]],
                  finished = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"))
   ag_write_json(result, file.path(run_dir, "result.json"))
   structure(c(result, list(patch = "", run_dir = run_dir, trace = NULL)), class = "ag_result")
@@ -993,7 +993,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
                  applied = applied, resumes = segment,
                  failure_kind = failure_kind, metrics = metrics,
                  config_hash = meta$config_hash,
-                 sandbox = meta$sandbox, model = meta$model,
+                 sandbox = meta$sandbox, model = meta[["model"]],
                  finished = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
                  final_text = state$final_text, baseline = state$baseline,
                  error_kind = if (identical(state$status, "error")) {
@@ -1200,7 +1200,7 @@ ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ..
   segment <- (prior$resumes %ag||% 0L) + 1L
   tr <- hr_trace(run_id = meta$run_id, governor = governor, purpose = "agent run, resumed",
                  meta = list(task = task$id, config_hash = meta$config_hash, resume = segment))
-  ctx <- ag_run_ctx(task, client, config, meta$model %ag||% NULL, sb, tr, run_dir,
+  ctx <- ag_run_ctx(task, client, config, meta[["model"]] %ag||% NULL, sb, tr, run_dir,
                     prior = list(spent_usd = cp$spent_usd %ag||% 0, calls = cp$calls %ag||% 0,
                                  elapsed_s = cp$elapsed_s %ag||% 0, tokens = cp$tokens %ag||% 0))
   state <- ag_state_from_checkpoint(cp, ctx)
@@ -1223,7 +1223,7 @@ ag_read_run <- function(run_dir) {
     ag_abort(sprintf("'%s' is not a run folder with a checkpoint.", run_dir), "gr_bad_setting")
   }
   meta <- jsonlite::fromJSON(f, simplifyVector = FALSE)
-  if (is.null(meta$model) || identical(meta$model, NA)) meta$model <- NULL
+  if (is.null(meta[["model"]]) || identical(meta[["model"]], NA)) meta[["model"]] <- NULL
   meta
 }
 
@@ -1315,7 +1315,7 @@ ag_replay <- function(run_dir, ...) {
   scratch <- tempfile("ag-replay-")
   dir.create(file.path(scratch, "spill"), recursive = TRUE)
   on.exit(unlink(scratch, recursive = TRUE), add = TRUE)
-  ctx <- ag_run_ctx(task, client, config, meta$model %ag||% NULL, sb, tr, scratch)
+  ctx <- ag_run_ctx(task, client, config, meta[["model"]] %ag||% NULL, sb, tr, scratch)
   ctx$checkpoint <- NULL
   pos <- 0L
   ctx$tool_runner <- function(call, ctx) {
@@ -1329,7 +1329,7 @@ ag_replay <- function(run_dir, ...) {
     if (isTRUE(entry$mutates)) ag_tool_run(call, ctx)
     ag_observation(rec$observation, identical(rec$status, "ok"), rec$status)
   }
-  state <- ag_loop_state(ag_run_messages(task, sb, config$values, meta$model %ag||% NULL))
+  state <- ag_loop_state(ag_run_messages(task, sb, config$values, meta[["model"]] %ag||% NULL))
   ag_run_loop(state, ctx, config$values)
   pf <- file.path(run_dir, "patch.diff")
   want <- if (file.exists(pf)) rawToChar(readBin(pf, "raw", file.size(pf))) else ""

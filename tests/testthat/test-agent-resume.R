@@ -87,6 +87,18 @@ test_that("a recorded run replays to an identical patch with no model", {
   expect_identical(rp$patch, res$patch)
 })
 
+test_that("a run started without `model` replays to the same patch", {
+  skip_if_no_agent()
+  # run.json then has no model, and other fields whose names start with it.
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  res <- ag_run(task, hr_script_client(resume_script()), hr_config("automated"),
+                run_dir = tempfile("ag-run-"))
+  expect_identical(res$status, "passed")
+  rp <- ag_replay(res$run_dir)
+  expect_identical(rp$status, "passed")
+  expect_true(rp$same_patch)
+})
+
 test_that("a replay that strays from the recorded tools stops", {
   skip_if_no_agent()
   res <- ag_toy_run(ag_fix_script())
