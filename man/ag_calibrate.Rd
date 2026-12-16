@@ -19,7 +19,10 @@ ag_calibrate(
   sandbox = NULL,
   workers = 1L,
   repo = NULL,
-  worker_setup = NULL
+  worker_setup = NULL,
+  min_runs = 3L,
+  adjust = c("bonferroni", "none"),
+  tasks_changed = c("error", "warning", "ignore")
 )
 
 \method{print}{ag_calibration}(x, ...)
@@ -43,7 +46,8 @@ frame with one row per arm. Names are \code{\link[=hr_config]{hr_config()}} sett
 \item{base}{The configuration calibrated against; \code{\link[=ag_reference_config]{ag_reference_config()}}
 by default.}
 
-\item{seeds}{The seeds of the grid runs.}
+\item{seeds}{The seeds of the grid runs. Fewer than \code{min_runs} of them
+give estimates only, and no proposal to change anything.}
 
 \item{margin}{The equivalence margin for \code{\link[=hr_experiment_report]{hr_experiment_report()}}.}
 
@@ -60,6 +64,28 @@ by default.}
 \code{\link[=hr_experiment]{hr_experiment()}}: register the model there with \code{\link[=hr_register_model]{hr_register_model()}}
 when \code{workers} is above 1.}
 
+\item{min_runs}{The fewest seeds for intervals, passed to
+\code{\link[=hr_experiment_report]{hr_experiment_report()}}: a whole number, 2 or more. The default is 3,
+so that the default \code{seeds} can detect a difference;
+\code{\link[=hr_experiment_report]{hr_experiment_report()}}'s own default is 5, and no simulation backs
+either number. For the stricter reading give \code{seeds = 1:5} and
+\code{min_runs = 5}.}
+
+\item{adjust}{How the labels allow for the several arms of the grid,
+passed to \code{\link[=hr_experiment_report]{hr_experiment_report()}}: \code{"bonferroni"} (the default) or
+\code{"none"}, which reads each arm on its own and proposes more often by
+chance as the grid grows.}
+
+\item{tasks_changed}{What to do when the calibration is run again with
+the same \code{dir} and a task has other content than the one first run
+under its id, passed to both \code{\link[=hr_experiment]{hr_experiment()}} calls (the pairing check
+and the grid): \code{"error"} (the default) refuses, \code{"warning"} goes on
+with a warning of class \code{hr_experiment_task_changed}, which is shown
+although the calibration hides the experiments' other warnings, and
+\code{"ignore"} goes on silently. An \code{\link[=ag_task]{ag_task()}} is told apart by its
+content, not by where its repository sits, so a moved or newly cloned
+repository needs none of this.}
+
 \item{x}{An \code{ag_calibration}.}
 
 \item{...}{Ignored.}
@@ -70,10 +96,12 @@ runs), \code{experiment} (the \code{\link[=hr_experiment]{hr_experiment()}}), \c
 \code{\link[=hr_experiment_report]{hr_experiment_report()}}, or \code{NULL} when the budget left too little to
 compare), \code{proposals} (a data frame: \code{setting}, \code{current}, \code{proposed},
 \code{change}, \code{basis}, \code{label}, \code{estimate}, \code{lower}, \code{upper}, \code{arm},
-\code{n_tasks}, \code{seeds}, and \code{separable}: \code{TRUE} when a proposed change
+\code{n_tasks}, \code{seeds}, \code{separable}: \code{TRUE} when a proposed change
 rests on an arm that changes that setting alone, \code{FALSE} when it rests
 on an arm that changes other settings too, \code{NA} when the value is
-kept) and \code{spent_usd}.
+kept, and \code{selected_from}: how many compared arms change this setting,
+\code{NA} when none was compared) and
+\code{spent_usd}.
 }
 \description{
 Runs in three steps, all inside \code{dir}, all under \code{max_usd}:
@@ -93,7 +121,15 @@ the reference. There is one proposal per setting, and an arm is
 evidence about a setting only when the arm changes it away from the
 base value. A setting is proposed as \code{"detected: better"} when an
 arm that differs from the base in that setting alone was
-\code{"detected: better"}. When only an arm that changes several settings
+\code{"detected: better"} there and its estimate is above the size of the
+rerun's difference from the reference. The label allows for every
+arm of the grid (see \code{adjust}), so the chance that a grid of arms no
+better than the base yields any proposal stays at the report's
+level however many arms it has. An arm detected better whose
+estimate is no larger than the rerun's is noise by the report's own
+reading: the value is kept, with the label
+\code{"detected: better, but no larger than the rerun's difference: keep"}.
+When only an arm that changes several settings
 at once was better, each of them is proposed with the label
 \code{"detected: better together with ... (not separable)"} and
 \code{separable = FALSE}: the experiment supports the arm as a whole, not
@@ -109,6 +145,19 @@ the budget ran out before they had a run
 \code{arm} the arm it rests on, and has \code{NA} there and in the numbers
 only when no arm that changes the setting was compared.
 }
+The numbers of a proposal are those of one arm, the one with the highest
+estimate among the arms the row's label speaks of, chosen on the same
+tasks and seeds that measured it. \code{selected_from} counts the compared
+arms that change the setting, whether or not they were detected: above
+1, the estimate of a proposed change is therefore optimistic, so confirm
+it on other tasks or seeds before relying on its size. \code{lower} and \code{upper} are the family interval of
+\code{\link[=hr_experiment_report]{hr_experiment_report()}} (\code{lower_family}, \code{upper_family}), which allows
+for every arm of the grid and so still holds for the arm picked.
+}
+\details{
+A calibration with fewer seeds than \code{min_runs} can detect nothing: every
+comparison is \code{"descriptive only"} and every value is kept. It warns
+(class \code{ag_too_few_seeds}) before any run is made.
 The proposals are written to \code{proposals.json} in \code{dir} and returned.
 No default and no configuration is changed.
 }

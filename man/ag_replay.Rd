@@ -19,7 +19,9 @@ A list with \code{status}, the replay's terminal state; \code{patch}; and
 \code{ag_replay()} runs a recorded run again with no model: the model's replies
 come from the run's trace (\code{\link[=hr_replay_client]{hr_replay_client()}}), and the tools that
 change files (\code{bash}, \code{edit}, \code{create}) run again in a fresh sandbox,
-while the others hand back the observations recorded. It checks that the
+while the others hand back the observations recorded. A call the policy
+denied in the run is denied again and takes no recorded observation; a
+\code{set_parameter} call is applied again. It checks that the
 replay ends with the patch the run ended with, which is what makes a run
 reproducible.
 }

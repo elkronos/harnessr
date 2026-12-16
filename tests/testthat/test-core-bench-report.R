@@ -674,7 +674,7 @@ test_that("budget_stops = \"drop_items\" tests the items no arm was stopped on",
   # The same test on the 80 items alone, as a table of their own.
   sub <- cut[cut$item %in% ref$ids[1:80], ]
   attr(sub, "reference_hash") <- ref$hash
-  r_sub <- hr_report(sub, registration = reg, B = 200)
+  r_sub <- hr_report(sub, registration = reg, B = 200, registered_items = "note")
   cols <- c("estimate", "lower", "level", "accuracy_holds", "verdict", "mdd_achieved",
             "tango_lower", "tango_upper", "n_eff", "p_value")
   expect_equal(r$ni[cols], r_sub$ni[cols])
@@ -733,7 +733,8 @@ test_that("\"drop_items\" withholds when the stops depend on the item or the arm
   sub <- picky[!picky$item %in% ref$ids[worst], ]
   attr(sub, "reference_hash") <- ref$hash
   r_full <- hr_report(full, registration = reg, B = 200)
-  expect_gt(hr_report(sub, registration = reg, B = 200)$ni$estimate, r_full$ni$estimate + 0.05)
+  expect_gt(hr_report(sub, registration = reg, B = 200, registered_items = "note")$ni$estimate,
+            r_full$ni$estimate + 0.05)
 
   # The last 160 items, but stopped for one arm only: no budget ran out.
   set.seed(31)

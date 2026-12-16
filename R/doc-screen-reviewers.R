@@ -57,10 +57,10 @@ reviewer_decisions <- function(v, name) {
 #' @noRd
 reviewer_sheet <- function(ref) {
   if (length(reviewer_columns(ref)) >= 2L) return(ref)
-  if (is.null(ref$reviewer) || is.null(ref$human_decision)) return(NULL)
-  rv <- trimws(to_utf8(as.character(ref$reviewer)))
+  if (is.null(ref[["reviewer"]]) || is.null(ref[["human_decision"]])) return(NULL)
+  rv <- trimws(to_utf8(as.character(ref[["reviewer"]])))
   rv[is.na(rv)] <- ""
-  doc <- to_utf8(as.character(ref$document))
+  doc <- to_utf8(as.character(ref[["document"]]))
   per_doc <- tapply(rv[nzchar(rv)], doc[nzchar(rv)], function(r) length(unique(r)))
   if (!length(per_doc) || all(per_doc < 2L)) return(NULL)
   if (any(!nzchar(rv))) {
@@ -68,7 +68,7 @@ reviewer_sheet <- function(ref) {
                             "cannot be told apart from the others' on the same document."),
                      sum(!nzchar(rv))), class = "gr_bad_reference")
   }
-  dec <- reviewer_decisions(ref$human_decision, "human_decision")
+  dec <- reviewer_decisions(ref[["human_decision"]], "human_decision")
   ids <- unique(rv)
   # A reviewer id such as "notes" would give a column that reviewer_columns()
   # passes over, and that reviewer's decisions would be dropped unseen.
@@ -110,12 +110,12 @@ reviewer_sheet <- function(ref) {
     wide[[paste0("human_decision_", id)]] <- one_per_doc(dec, rows,
                                                          sprintf("decision from reviewer %s", id))
   }
-  if (!is.null(ref$consensus)) {
-    wide$consensus <- one_per_doc(reviewer_decisions(ref$consensus, "consensus"),
+  if (!is.null(ref[["consensus"]])) {
+    wide$consensus <- one_per_doc(reviewer_decisions(ref[["consensus"]], "consensus"),
                                   seq_along(doc), "`consensus` decision")
   }
-  if (!is.null(ref$human_note)) {
-    note <- trimws(to_utf8(as.character(ref$human_note)))
+  if (!is.null(ref[["human_note"]])) {
+    note <- trimws(to_utf8(as.character(ref[["human_note"]])))
     note[is.na(note)] <- ""
     wide$human_note <- vapply(seq_along(docs), function(i) {
       n <- unique(note[doc == docs[i] & nzchar(note)])
@@ -139,10 +139,22 @@ form_consensus <- function(wide, rule, calling = "gr_reference_consensus") {
   n_exc <- rowSums(D == "exclude", na.rm = TRUE)
   # The adjudicator's decision. A sheet that already has `human_decision`
   # filled and no `consensus` column is read as that decision, so a sheet
-  # reconciled by hand in the old column still counts.
-  adj <- reviewer_decisions(wide$consensus %||% wide$human_decision %||%
+  # reconciled by hand in the old column still counts. Columns are read by
+  # their exact names: `$` on a data frame takes a unique prefix, so a sheet
+  # with `consensus_from` and no `consensus` had its bookkeeping read as the
+  # adjudicator's decisions. A `human_decision` beside a `consensus_from` is a
+  # consensus this function formed, so only its rows marked "adjudicated" are
+  # a person's ruling: forming such a sheet again under another rule gives
+  # what forming the first sheet under that rule does.
+  by_hand <- wide[["human_decision"]]
+  formed <- wide[["consensus_from"]]
+  if (!is.null(by_hand) && !is.null(formed)) {
+    by_hand <- as.character(by_hand)
+    by_hand[!as.character(formed) %in% "adjudicated"] <- NA_character_
+  }
+  adj <- reviewer_decisions(wide[["consensus"]] %||% by_hand %||%
                               rep(NA_character_, nrow(wide)),
-                            if (is.null(wide$consensus)) "human_decision" else "consensus")
+                            if (is.null(wide[["consensus"]])) "human_decision" else "consensus")
   split_on <- n_inc > 0 & n_exc > 0
   out <- ifelse(n_inc > 0 & !split_on, "include", ifelse(n_exc > 0 & !split_on, "exclude",
                                                           NA_character_))
@@ -172,10 +184,15 @@ form_consensus <- function(wide, rule, calling = "gr_reference_consensus") {
                               "have no `consensus` decision, starting with '%s'. Fill `consensus` ",
                               "where they disagree, or form one with %s(rule = \"majority\") or ",
                               "rule = \"any_include\"."),
-                       sum(open), nrow(wide), wide$document[which(open)[1]], calling),
+                       sum(open), nrow(wide), wide[["document"]][which(open)[1]], calling),
                class = c("gr_reference_conflict", "gr_bad_reference"))
     }
   }
+  # Rulings read from `human_decision` are kept in `consensus` before that
+  # column is overwritten: a rule that did not use them (any_include, or a
+  # majority with no tie) would otherwise lose them, and forming the sheet
+  # again under a rule that does use them would decide without them.
+  if (is.null(wide[["consensus"]]) && any(!is.na(adj))) wide$consensus <- adj
   wide$human_decision <- out
   wide$consensus_from <- from
   attr(wide, "consensus_rule") <- rule
@@ -212,6 +229,15 @@ form_consensus <- function(wide, rule, calling = "gr_reference_consensus") {
 #' * `"adjudicated"`: the decision in `consensus`, which an adjudicator fills
 #'   in; a disagreement with none is an error. A filled `consensus` takes
 #'   precedence on every row, agreed or not.
+#'
+#' A sheet this function returned can be formed again under another rule, to
+#' compare the rules. Its `human_decision` is then the consensus formed
+#' before, not an adjudicator's ruling, so with no `consensus` column only the
+#' rows whose `consensus_from` is `"adjudicated"` are read as rulings. Rulings
+#' given in `human_decision` (a sheet with no `consensus` column) are copied
+#' to a `consensus` column of the result, so a rule that did not use them
+#' does not lose them and forming again under any rule gives what forming the
+#' first sheet under that rule does.
 #'
 #' [gr_calibrate()] given a multi-reviewer sheet without a consensus applies
 #' `"adjudicated"`, so it stops on a disagreement nobody settled and says how
@@ -262,11 +288,11 @@ gr_reference_consensus <- function(reference, rule = c("majority", "any_include"
 reviewer_panel <- function(ref) {
   wide <- reviewer_sheet(ref)
   if (is.null(wide)) return(NULL)
-  if (!is.null(wide$consensus_from) && !is.null(wide$human_decision)) {
+  if (!is.null(wide[["consensus_from"]]) && !is.null(wide[["human_decision"]])) {
     # Formed already, by gr_reference_consensus(), and perhaps read back from
     # a file: the rule is whatever the rows say it was.
     if (is.null(attr(wide, "consensus_rule"))) {
-      from <- as.character(wide$consensus_from)
+      from <- as.character(wide[["consensus_from"]])
       attr(wide, "consensus_rule") <- if (any(from %in% c("majority", "tie kept"))) "majority"
         else if (any(from %in% "any include")) "any_include"
         else if (any(from %in% "adjudicated")) "adjudicated" else NA_character_
@@ -397,7 +423,7 @@ reviewer_summary <- function(rows, eligible, kept, of, tab, positive, conf, rule
   }
   agreement <- if (length(out)) do.call(rbind, out) else NULL
   if (!is.null(agreement)) rownames(agreement) <- NULL
-  from <- as.character(rows$consensus_from %||% rep(NA_character_, nrow(rows)))
+  from <- as.character(rows[["consensus_from"]] %||% rep(NA_character_, nrow(rows)))
   list(reviewers = ids, n_reviewers = length(ids), rule = rule %||% NA_character_,
        conflicts = conflicts %||% NA_integer_,
        consensus = table(factor(from[!is.na(from)])),

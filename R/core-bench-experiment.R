@@ -32,6 +32,17 @@
 #' lists the runs not started. The runs themselves are held to their own
 #' caps by the runner.
 #'
+#' **A run that does not say what it cost.** A run whose `spent_usd` is `NA`
+#' or negative (an unpriced model, say) has an unknown cost. It is written
+#' with `spent_usd` `NA`, and the budget counts it as `run_usd`, the most it
+#' can have cost. With `max_usd` set and no `run_usd` there is no such bound,
+#' so the experiment stops there, as it does when the budget runs out, and
+#' starts no run until `run_usd` is given. Without `max_usd` it counts as 0.
+#' Each case warns (class `hr_experiment_unknown_spend`), the `spend_unknown`
+#' attribute counts such runs, and a restart counts the runs already written
+#' by the same rule. A run that returns no `spent_usd` at all is taken to
+#' have cost nothing.
+#'
 #' **Workers.** With `workers` above 1, runs go to that many worker R
 #' sessions at a time, and this process writes each finished batch. A batch
 #' is sent only when all of it fits the budget at `run_usd` each; otherwise
@@ -67,10 +78,23 @@
 #' do.
 #'
 #' **What may not change.** The first run writes `experiment.json` with
-#' each arm's hash and the tasks. A restart whose arm of the same name has
-#' another hash is refused (class `hr_experiment_changed`): its runs would
-#' mix two configurations under one name. Adding arms, tasks or seeds is
-#' allowed.
+#' each arm's hash, the tasks and each task's hash. A restart whose arm of
+#' the same name has another hash is refused (class
+#' `hr_experiment_changed`): its runs would mix two configurations under one
+#' name. A restart whose task of the same id has other content is refused
+#' the same way: arms run before and after the change would be paired as if
+#' they had done the same work. `tasks_changed` turns that refusal into a
+#' warning or switches the check off, for tasks that hold something that
+#' differs from one session to the next without changing the work, such as
+#' a temporary path. A task is hashed by its content, with a function in it
+#' as its code; a task that has a `hash`, one non-blank string, is recorded
+#' under that instead, so a task can say for itself what makes it the same
+#' task. Values a function in a task has captured, the contents of an
+#' environment, and attributes are not part of the hash; give the task a
+#' `hash` when those matter. The hash goes by R's types, so `1L` and `1`
+#' are different content. An experiment started before task hashes were kept has them
+#' recorded at its next call and checked from then on. Adding arms, tasks or
+#' seeds is allowed.
 #'
 #' **Arms that repeat another.** Two arms with the same hash run the same
 #' configuration, so a difference between them is rerun noise. That is
@@ -103,12 +127,18 @@
 #'   before its first run, or `NULL`. Used only when `workers` is above 1.
 #' @param reruns Names of arms meant to repeat an earlier arm with the same
 #'   hash, to measure rerun noise, or `NULL`.
+#' @param tasks_changed What to do when a task has other content than the
+#'   task of the same id had when the experiment first ran it: `"error"`
+#'   (the default) refuses with class `hr_experiment_changed`, `"warning"`
+#'   warns with class `hr_experiment_task_changed` and goes on, `"ignore"`
+#'   does not check. The hash first recorded is kept in each case.
 #' @param x An `hr_experiment`.
 #' @param ... Ignored.
 #' @return An object of class `hr_experiment`: the data frame
 #'   [hr_experiment_read()] returns, with the attributes `dir`, `stopped`
 #'   (`"done"` or `"budget"`), `not_started` (the runs the budget left out,
-#'   as `arm`, `task` and `seed`) and `spent_usd`.
+#'   as `arm`, `task` and `seed`), `spent_usd` (what the budget counted) and
+#'   `spend_unknown` (how many runs did not say what they cost).
 #' @seealso [hr_experiment_read()], [hr_experiment_bench()],
 #'   [hr_experiment_metrics()], [hr_experiment_report()]
 #' @family harness
@@ -127,7 +157,8 @@
 #' nrow(hr_experiment(arms, tasks, runner, dir, seeds = 1:2))
 hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                           run_usd = NULL, workers = 1L, worker_setup = NULL,
-                          reruns = NULL) {
+                          reruns = NULL, tasks_changed = c("error", "warning", "ignore")) {
+  tasks_changed <- match.arg(tasks_changed)
   if (!is.null(worker_setup) && !is.function(worker_setup)) {
     gr_abort("`worker_setup` must be a function with no arguments, or NULL.",
              class = "gr_bad_setting")
@@ -169,10 +200,19 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   exp_check_reruns(arm_hash, reruns)
 
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
-  manifest <- exp_manifest(dir, arm_hash, task_list, seeds)
+  manifest <- exp_manifest(dir, arm_hash, task_list, seeds, tasks_changed)
   done <- hr_experiment_read(dir)
   done_keys <- if (nrow(done)) paste(done$arm, done$arm_hash, done$task, done$seed) else character(0)
-  spent <- if (nrow(done)) sum(as.numeric(done$spent_usd), na.rm = TRUE) else 0
+  # The runs already written count toward the budget by the rule new runs
+  # are counted by, so a restart stands where the first call stopped.
+  spent <- 0
+  unknown <- 0L
+  count_spend <- function(x) {
+    k <- exp_spend(x, run_usd)
+    spent <<- spent + sum(k$usd)
+    unknown <<- unknown + sum(k$unknown)
+  }
+  if (nrow(done)) count_spend(done$spent_usd)
 
   # The queue, seed by seed, task by task, arm by arm, without what is written.
   grid <- expand.grid(arm = names(arms), task = names(task_list), seed = seeds,
@@ -194,6 +234,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   }
   fits <- function(n) {
     if (is.null(max_usd)) return(TRUE)
+    # A run of unknown cost and no `run_usd` to bound it: what is left of
+    # the budget is not known, so nothing more starts.
+    if (is.null(run_usd) && unknown > 0L) return(FALSE)
     if (is.null(run_usd)) return(n == 1L && spent < max_usd)
     spent + n * run_usd <= max_usd + 1e-12
   }
@@ -244,14 +287,30 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                                 Sys.time())
       }
       exp_append(results, rec)
-      spent <- spent + (as.numeric(rec$spent_usd %||% 0) %||% 0)
+      count_spend(if (is.null(rec$spent_usd)) 0 else rec$spent_usd)
     }
     i <- i + n
   }
   out <- hr_experiment_read(dir)
   not_started <- if (i <= nrow(grid)) grid[seq.int(i, nrow(grid)), , drop = FALSE] else grid[0, ]
   rownames(not_started) <- NULL
-  if (identical(stopped, "budget")) {
+  blind <- !is.null(max_usd) && is.null(run_usd) && unknown > 0L &&
+    identical(stopped, "budget")
+  if (unknown > 0L) {
+    gr_warn(sprintf(paste0(
+      "%d run(s) did not say what they cost (`spent_usd` NA or negative). %s"), unknown,
+      if (!is.null(run_usd)) {
+        sprintf("Each is counted as `run_usd`, %s US dollars.", format(run_usd))
+      } else if (blind) {
+        paste0("With `max_usd` set and no `run_usd`, what is left of the budget is not ",
+               "known, so no further run is started; ", nrow(not_started),
+               " run(s) were not started. Give `run_usd`, the most one run may cost, and ",
+               "run it again.")
+      } else {
+        "Each is counted as 0, so `spent_usd` is a lower bound."
+      }), class = "hr_experiment_unknown_spend")
+  }
+  if (identical(stopped, "budget") && !blind) {
     gr_warn(sprintf(paste0("The experiment's budget of %s US dollars stopped it after %s spent; ",
                            "%d run(s) were not started. Raise `max_usd` and run it again to ",
                            "finish."), format(max_usd), format(round(spent, 4)), nrow(not_started)),
@@ -260,7 +319,23 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   attr(out, "stopped") <- stopped
   attr(out, "not_started") <- not_started
   attr(out, "spent_usd") <- spent
+  attr(out, "spend_unknown") <- unknown
   out
+}
+
+#' What runs count toward the experiment's budget. `x` is their `spent_usd`.
+#' A cost that is missing, not finite or negative is unknown: it counts as
+#' `run_usd`, the most the run can have cost, when that is given, and as 0
+#' otherwise (hr_experiment() then starts no further run under a budget).
+#' Returns `usd`, what each run counts, and `unknown`, which were unknown.
+#' @noRd
+exp_spend <- function(x, run_usd = NULL) {
+  # A factor is read by its labels, not its level codes.
+  if (is.factor(x)) x <- as.character(x)
+  x <- suppressWarnings(as.numeric(x))
+  unknown <- !is.finite(x) | x < 0
+  x[unknown] <- if (is.null(run_usd)) 0 else run_usd
+  list(usd = x, unknown = unknown)
 }
 
 #' The worker sessions of an experiment: a socket cluster of `n` R sessions
@@ -327,7 +402,9 @@ hr_experiment_read <- function(dir) {
   rows <- list()
   if (file.exists(f)) {
     lines <- readLines(f, warn = FALSE, encoding = "UTF-8")
-    lines <- lines[nzchar(trimws(lines))]
+    # By bytes: a crash can cut the last line inside a multi-byte character,
+    # and trimws() stops on such a string before the line can be skipped.
+    lines <- lines[grepl("[^[:space:]]", lines, useBytes = TRUE)]
     bad <- 0L
     for (ln in lines) {
       r <- tryCatch(jsonlite::fromJSON(ln, simplifyVector = FALSE), error = function(e) NULL)
@@ -723,9 +800,25 @@ exp_tasks <- function(tasks) {
   tasks
 }
 
-#' Write experiment.json the first time; check the arms' hashes after.
+#' The hash a task is recorded under: its content, with a function in it
+#' as its code and an environment as a placeholder, so the hash is the same
+#' in another session. A task that carries its own `hash`, one non-blank
+#' string, is recorded under that, as an hr_arm is under its own: it is how
+#' a task that holds something that differs between sessions (a path) says
+#' what it is.
 #' @noRd
-exp_manifest <- function(dir, arm_hash, tasks, seeds) {
+exp_task_hash <- function(task) {
+  if (is.list(task) && is_nonblank(task[["hash"]])) return(as.character(task[["hash"]]))
+  hr_hash(fingerprint_value(task))
+}
+
+#' Write experiment.json the first time; check the arms' and the tasks'
+#' hashes after. `tasks_changed` is what a changed task does: "error",
+#' "warning" or "ignore". The hash first recorded for a task is kept. A
+#' manifest written before task hashes were kept gets them now, so its
+#' tasks are checked from this call on.
+#' @noRd
+exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error") {
   f <- file.path(dir, "experiment.json")
   old <- if (file.exists(f)) jsonlite::fromJSON(f, simplifyVector = FALSE) else NULL
   if (!is.null(old)) {
@@ -738,11 +831,30 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds) {
       }
     }
   }
+  task_hash <- vapply(tasks, exp_task_hash, character(1))
+  old_th <- if (is.list(old$task_hashes)) old$task_hashes else list()
+  if (!identical(tasks_changed, "ignore")) {
+    for (t in intersect(names(old_th), names(task_hash))) {
+      if (identical(old_th[[t]], task_hash[[t]])) next
+      msg <- sprintf(paste0("Task '%s' has changed since the experiment in '%s' first ran it ",
+                            "(hash %s, now %s), so runs before and after would be paired as ",
+                            "the same work. Give the changed task a new id, or use a new ",
+                            "folder; `tasks_changed` relaxes this check."), t, dir,
+                     substr(as.character(old_th[[t]]), 1, 12), substr(task_hash[[t]], 1, 12))
+      if (identical(tasks_changed, "warning")) {
+        gr_warn(msg, class = "hr_experiment_task_changed")
+      } else {
+        gr_abort(msg, class = "hr_experiment_changed")
+      }
+    }
+  }
+  task_hashes <- c(old_th, as.list(task_hash[setdiff(names(task_hash), names(old_th))]))
   arms <- c(old$arms, as.list(arm_hash[setdiff(names(arm_hash), names(old$arms))]))
   task_ids <- unique(c(unlist(old$tasks), names(tasks)))
   seeds <- sort(unique(c(unlist(old$seeds), seeds)))
   mf <- list(created = old$created %||% format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
-             arms = arms, tasks = as.list(task_ids), seeds = as.list(as.integer(seeds)))
+             arms = arms, tasks = as.list(task_ids), task_hashes = task_hashes,
+             seeds = as.list(as.integer(seeds)))
   writeLines(jsonlite::toJSON(mf, auto_unbox = TRUE, pretty = TRUE), f, useBytes = TRUE)
   invisible(mf)
 }
@@ -766,7 +878,10 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   rec$status <- if (!is.null(res$status)) as.character(res$status)[1] else {
     if (isTRUE(rec$correct)) "passed" else if (isFALSE(rec$correct)) "failed" else "submitted"
   }
-  rec$spent_usd <- as.numeric(res$spent_usd %||% 0)[1]
+  # A cost the runner does not know (NA, or a negative number) is written as
+  # NA, not as 0: exp_spend() decides what it counts toward the budget.
+  usd <- suppressWarnings(as.numeric(res$spent_usd %||% 0)[1])
+  rec$spent_usd <- if (is.finite(usd) && usd >= 0) usd else NA_real_
   extra <- keep[setdiff(names(keep), names(rec))]
   c(rec, extra)
 }
@@ -811,10 +926,22 @@ exp_spent_so_far <- function(run_dir) {
   if (length(x) == 1L && !is.na(x) && x >= 0) x else 0
 }
 
-#' Append one record as one JSON line.
+#' Append one record as one JSON line. A file whose last line was cut off
+#' by a crash does not end in a newline, and a record appended to it would
+#' be glued to the fragment and lost with it; the fragment is closed with a
+#' newline first, so it stays the one unreadable line.
 #' @noRd
 exp_append <- function(path, rec) {
   line <- jsonlite::toJSON(rec, auto_unbox = TRUE, null = "null", na = "null", digits = NA)
+  size <- file.size(path)
+  if (!is.na(size) && size > 0) {
+    rc <- file(path, open = "rb")
+    last <- tryCatch({
+      seek(rc, where = size - 1, origin = "start")
+      readBin(rc, what = "raw", n = 1L)
+    }, finally = close(rc))
+    if (!identical(last, as.raw(10L))) line <- paste0("\n", line)
+  }
   con <- file(path, open = "a", encoding = "UTF-8")
   on.exit(close(con), add = TRUE)
   writeLines(line, con, useBytes = TRUE)

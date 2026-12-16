@@ -193,7 +193,12 @@ of filler text and asks for it back, shortest length first, and stops after
 the first length that falls short. The effective window is the longest length
 up to which every length recalled the codes. The probe prices itself before
 it sends anything and refuses a model with no price or an estimate above
-`max_usd`.
+`max_usd`; for a model registered with `reasoning = TRUE` the estimate prices
+each reply at the larger output cap such a request is sent with
+(`hr_options("reasoning_floor")`). When `max_usd` or a session limit refuses
+a request part-way, the probe returns what it measured: `stop_reason` is
+`"budget"` or `"limit"`, `refused_at` is the length it interrupted, and the
+window is printed as "at least" the longest length that ran in full.
 
 This mock stands in for a model that loses track past about 6,000 tokens:
 
@@ -503,6 +508,10 @@ cache. Here 100,000 were read from it, 15,000 written to it, and the other
 5,000 sent plain:
 
 ```{r}
+# Illustrative prices for a stand-in model.
+hr_register_model("claude-example", context_window = 200000, max_output = 4096,
+                  input_usd = 3, output_usd = 15, cached_input_usd = 0.30,
+                  cache_write_usd = 3.75)
 hr_estimate_cost("claude-example", 120000, 4000, cached_input_tokens = 100000,
                  cache_write_tokens = 15000)
 ```

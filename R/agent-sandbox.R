@@ -212,6 +212,11 @@ sandbox_object <- function(prep, kind, isolates, runner) {
   # as relative to the root, since the model learns it from `pwd`.
   sb$aliases <- prep$root
   sb$path <- function(path) ag_sandbox_path(sb$root, path, sb$aliases)
+  # The name of a resolved path (from sb$path()) relative to the root: the
+  # one name a file is marked under, however the caller spelled it. A
+  # container checks a marked file by this name from its working folder, so
+  # an absolute or alias spelling ("/work/R/a.R") must not reach the marks.
+  sb$rel <- function(full) substring(full, nchar(sb$root) + 2L)
   sb$exists <- function(path) file.exists(sb$path(path))
   sb$read <- function(path) {
     p <- sb$path(path)
@@ -234,12 +239,17 @@ sandbox_object <- function(prep, kind, isolates, runner) {
       unlink(tmp)
       ag_abort(sprintf("Could not write '%s'.", path), "ag_sandbox_error")
     }
-    sb$mark(path)
+    sb$mark(sb$rel(p))
     invisible(path)
   }
   sb$remove <- function(paths) {
-    for (p in paths) unlink(sb$path(p))
-    sb$mark(paths)
+    for (path in paths) {
+      p <- sb$path(path)
+      unlink(p)
+      # A folder (the root itself, ".", included) is one unlink() leaves
+      # alone: it is still there, so it is not marked as removed.
+      if (nzchar(sb$rel(p)) && !dir.exists(p)) sb$mark(sb$rel(p))
+    }
     invisible(NULL)
   }
   # Run `code`, which changes the workspace on this machine some other way

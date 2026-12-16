@@ -136,6 +136,15 @@ config_schema_build <- function() hr_schema(
   hr_param("repair.keep_best", "boolean", default = TRUE,
            help = "Whether the best candidate is kept when repair runs out.",
            evidence = ev_config("cited", "common practice", "inferred")),
+  hr_param("repair.best_by", "enum", choices = c("passed", "fails"),
+           help = paste("How attempts are ranked when repair runs out: passed = most passed",
+                        "expectations, then fewest failed, the later attempt on a tie;",
+                        "fails = fewest failed alone, the earliest on a tie (the rule before",
+                        "the key existed)."),
+           evidence = ev_config("untested",
+                                paste("guess: passed expectations tell code that runs from",
+                                      "code that throws in every test"),
+                                "guess")),
   # Guards.
   hr_param("guards.repeat_threshold", "integer", default = 3L, min = 2, max = 20,
            help = paste("Identical tool calls in a row before the model is warned; twice",
@@ -739,7 +748,8 @@ hr_config_hash <- function(config) {
 #' @noRd
 config_late_defaults <- function() {
   list(improve.mode = "off", improve.propose_tools = FALSE, tools.view_unchanged = FALSE,
-       safety.new_tests = FALSE, oversight.self_confidence = FALSE)
+       safety.new_tests = FALSE, oversight.self_confidence = FALSE,
+       repair.best_by = "passed")
 }
 
 #' The governor a run configuration sets

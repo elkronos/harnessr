@@ -18,8 +18,12 @@ and figure filters that need digits to match.}
 \item{opts}{Named list passed to every step. Each step also finds in it
 \code{.blocks}, all the blocks as they stand before that step, for a step that
 decides by what the rest of the document says (as \code{hyphenation} and
-\code{headers_footers} do); and \code{.pages}, a page per block, where the caller
-gives one (\code{\link[=gr_ingest]{gr_ingest()}} does); and \code{.source_type}, the name of the
+\code{headers_footers} do); \code{.index}, for a step applied block by block, the
+position in \code{.blocks} of the block it was given; and \code{.pages}, a page per
+block, where the caller gives one (\code{\link[=gr_ingest]{gr_ingest()}} does: without it
+\code{page_numbers} keeps a line that is only a number and a full stop, and
+\code{headers_footers} takes fewer lines, see \code{\link[=gr_cleaners]{gr_cleaners()}}); and
+\code{.source_type}, the name of the
 extractor that read the file (\code{"md"}, \code{"pdf"}, \code{"txt"} ...), which
 \code{\link[=gr_ingest]{gr_ingest()}} gives for a file and which \code{references} reads (see
 \code{\link[=gr_cleaners]{gr_cleaners()}}). For a Markdown file \code{\link[=gr_ingest]{gr_ingest()}} also gives

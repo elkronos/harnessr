@@ -201,8 +201,8 @@ test_that("the gate reads run stamps with their UTC offsets", {
                   change = list(x = 1), hypothesis = "As good.", max_usd = 5)
   reg <- parse(p$registered_at)
   runs <- function(stamps) {
-    data.frame(arm = rep(c("new", "ref"), 3), task = rep(paste0("h", 1:3), each = 2),
-               correct = TRUE, spent_usd = rep(c(0.01, 0.02), 3), started = stamps,
+    data.frame(arm = rep(c("new", "ref"), 40), task = rep(paste0("h", 1:40), each = 2),
+               correct = TRUE, spent_usd = rep(c(0.01, 0.02), 40), started = stamps,
                stringsAsFactors = FALSE)
   }
   # West of UTC, runs a minute after registration are accepted.

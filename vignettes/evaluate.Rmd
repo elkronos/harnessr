@@ -1119,7 +1119,13 @@ out stops every arm at the same place.
 `hr_report()`, on the task and seed pairs every arm finished. It labels each
 comparison "detected: better", "detected: worse", "equivalent within margin",
 "not detected" or "descriptive only", and claims equivalence only when
-`margin` (0.10 by default) is at least the design's MDD from `hr_mdd()`. A
+`margin` (0.10 by default) is at least the design's MDD from `hr_mdd()`.
+With two or more arms besides the rerun, those comparisons are one family
+(`adjust = "bonferroni"`, the default): each label is read from a wider
+interval, at level 1 - (1 - `conf`) / k for k comparisons, and that family
+interval is the one `print()` shows. `lower` and `upper` in `$comparisons`
+stay each comparison's own interval at `conf`, beside `lower_family` and
+`upper_family`. A
 rerun arm, the reference run a second time, shows how often a result flips
 by chance. These defaults are provisional: a measurement study now under way
 will inform them, and any change will be announced in NEWS. See "Where
@@ -1184,8 +1190,15 @@ risk below `alpha` with confidence 1 - `delta`. It tests thresholds from strict
 to loose with a one-sided Clopper-Pearson bound and stops at the first that
 fails. Errors from one document go together, so the bound is taken on an
 effective number of items, `n / deff`, where the design effect `deff` is
-measured over the calibration half's clusters at each threshold. `alpha` has no
-default, since you set it for the task:
+measured over the calibration half's clusters at each threshold. A threshold
+with no error among its items has no spread to measure, so there the bound
+counts clusters, not items (`zero_errors = "clusters"`, the default): it can
+pass only with at least `n_min = ceiling(log(delta) / log(1 - alpha))`
+clusters, 29 here, and the sequence starts at the strictest threshold that
+acts on that many items from that many clusters when one exists.
+`zero_errors = "items"` keeps the plain bound on items, and the record's
+`notes` say when a passing threshold rests on it. `alpha` has no default,
+since you set it for the task:
 
 ```{r}
 cal <- hr_gate_threshold(cal, "stop", alpha = 0.1)
@@ -1200,7 +1213,8 @@ if the items were independent).
 
 A record becomes `"gating"` only when it has all four of these:
 
-- a passing threshold;
+- a passing threshold, whose items are not all in one cluster (the bound
+  would then take them as independent with nothing to check it against);
 - at least 100 wrong items in the graded set;
 - a map that rises with the signal;
 - a calibration error over at least 5 bins.

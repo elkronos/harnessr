@@ -160,6 +160,13 @@ test_that("document-run.svg shows the stages of a run, in order, and what each h
 # class, so the tests join the lines with ", " to compare the list.
 governor_stage_limits <- function() {
   src <- paste(deparse(body(harnessr:::governor_check), width.cutoff = 500L), collapse = "\n")
+  # The time limit is read by governor_late(), called from the call stage:
+  # count what that helper reads at the place it is called.
+  late <- paste(deparse(body(harnessr:::governor_late), width.cutoff = 500L), collapse = "\n")
+  call <- "governor_late(trace, gov)"
+  expect_true(grepl(call, src, fixed = TRUE))
+  src <- sub(call, paste(c(call, unique(regmatches(late, gregexpr("gov\\$[a-z_]+", late))[[1]])),
+                         collapse = " "), src, fixed = TRUE)
   parts <- strsplit(src, "if (stage %in% c(\"both\", \"send\"))", fixed = TRUE)[[1]]
   expect_length(parts, 2)
   lapply(parts, function(part) {

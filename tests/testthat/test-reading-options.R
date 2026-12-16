@@ -221,7 +221,10 @@ test_that("the default fusion keeps the 0.6.0 blend and rrf is rank based", {
   expect_equal(ns$fuse_scores(dense, texts, q, list(), lexical = TRUE),
                0.5 * dense + 0.5 * ns$scale01(bm))
   r <- ns$fuse_scores(dense, texts, q, list(fusion = "rrf"))
-  want <- 1 / (60 + rank(-dense, ties.method = "min")) + 1 / (60 + rank(-bm, ties.method = "min"))
+  # A chunk BM25 did not match (score 0) gets nothing from the BM25 list.
+  hit <- bm > 0
+  want <- 1 / (60 + rank(-dense, ties.method = "min"))
+  want[hit] <- want[hit] + 1 / (60 + rank(-bm[hit], ties.method = "min"))
   expect_equal(r, want)
   expect_equal(ns$rrf_scores(list(c(3, 2, 1)), k = 1), c(1 / 2, 1 / 3, 1 / 4))
   # A non-finite score ranks last.

@@ -368,10 +368,14 @@ the sandboxes, how credentials are kept out, and auditing runs.
 
 The tests run once the model finishes. If they fail, the failures go back
 to the model and the loop goes on, up to `repair.rounds` (3) more times. If
-the rounds run out, the run ends `"failed"` and the best attempt, the one
-with the fewest failures, is put back (`repair.keep_best`, on by default;
-off leaves the last attempt). Keeping the best attempt is recorded as a
-decision, so `hr_decisions()` and the report show it.
+the rounds run out, the run ends `"failed"` and the best attempt is put
+back: the one with the most passed expectations, then the fewest failed,
+the later one on a tie (`repair.keep_best`, on by default; off leaves the
+last attempt; `repair.best_by = "fails"` restores the earlier rule, the
+fewest failed alone and the earliest on a tie). Keeping the best attempt
+is recorded as a decision, so `hr_decisions()` and the report show it. In
+the run below both attempts fail the same test, so the last one is the
+best, nothing is put back, and the decisions hold only the two test runs.
 
 ```{r}
 stubborn <- hr_script_client(list(
@@ -507,8 +511,11 @@ To stop a run, write a file named `STOP` into its folder; the run stops
 before its next step, as `"stopped"`. `ag_resume()` starts it again from
 its checkpoint, with what is left of its caps. A run that ended
 `"stopped"` or `"error"`, or that was killed while running, can resume;
-one that ended in any other state is done. A configuration other than the
-one the run started with is an error of class `ag_config_mismatch`.
+one that ended in any other state is done. So is a run whose error is the
+harness's own verdict, stop reason `"task_invalid"` or
+`"secret_in_output"`: it is final, and `ag_resume()` refuses it with an
+error of class `ag_not_resumable`. A configuration other than the one the
+run started with is an error of class `ag_config_mismatch`.
 
 ```{r eval = FALSE}
 writeLines("stop", file.path(run_dir, "STOP"))

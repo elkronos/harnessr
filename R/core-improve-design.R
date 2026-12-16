@@ -93,8 +93,9 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
     list(role = "user", content = paste0(
       "Goal: ", goal, "\n\nSettings and their allowed values:\n",
       as.character(jsonlite::toJSON(settings, auto_unbox = TRUE)))))
-  res <- gr_call_json(client, msgs, schema = schema, schema_name = "study", model = model,
-                      trace = trace, label = "improve.design", temperature = 0)
+  res <- quiet_temperature_drop(
+    gr_call_json(client, msgs, schema = schema, schema_name = "study", model = model,
+                 trace = trace, label = "improve.design", temperature = 0))
   if (!isTRUE(res$ok)) {
     gr_abort(paste("The design could not be read:", as_chr1(res$problem, "the call failed")),
              class = "hr_design_failed")

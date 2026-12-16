@@ -436,8 +436,9 @@ content no longer matches its version (class `gr_reading_set_changed`).
 `gr_reading_tasks()` turns the set into tasks. `gr_experiment_runner()` runs
 one arm on one task under its own caps (0.5 US dollars and 50 calls by
 default), scores the answer with `gr_scorer_answer()`, and records in
-`evidence_verified` the share of the answer's evidence found word for word in
-the document. The third arm below is the reference run again under another
+`evidence_verified` the share of the quotations the answer cites that are
+found in the document (`NA` when it cites none that can be checked). The
+third arm below is the reference run again under another
 name. `reruns` declares it, and the report uses it to measure how often a
 rerun alone changes a result:
 

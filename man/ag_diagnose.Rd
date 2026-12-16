@@ -60,9 +60,22 @@ too old to say.}
 \item{\code{tests_unrun}}{A test run that could not run the tests, such as
 one that found no test files; the model saw no result.}
 \item{\code{cache_rewrite}}{A model request whose prompt cache was mostly
-lost, so the prompt was written to the cache again; \code{what} says
-whether a compaction came just before.}
+lost, so the prompt was written to the cache again; \code{what} is
+\code{after_compaction} when a compaction came since the request before
+it, and \code{other} when none did.}
 }
+
+The prompt cache is followed through the run's own requests only: those
+labelled \code{"agent.step.<n>"} when the trace has any, and otherwise every
+request but a summariser's. A request made on the side, such as the one
+a summary strategy makes (\code{"context.summary"}), has a different prompt,
+and a request that failed or recorded no cache figures says nothing
+about the cache, so none of these is read as a lost cache; all of them
+still count in \code{steps} and in the token totals. \code{tokens_rewritten} is
+what the requests with a lost cache wrote to it, each up to the amount
+that request lost. It is 0 for a request whose provider reports no cache
+writes; the lost cache is still counted in \code{cache_rewrites}, listed in
+\code{issues} and named in \code{findings}.
 
 A line of text from a run that holds the value of a credential this
 session knows (see \code{\link[=hr_secrets_found]{hr_secrets_found()}}) is withheld.

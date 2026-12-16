@@ -295,8 +295,13 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
         for (r in seq_len(runs)) {
           k <- k + 1L
           child <- hr_trace(run_id = sprintf("%s:%d", parent$run_id, k),
+                            # The split is recorded so that a report with a
+                            # registration can tell an item that is not
+                            # evidence from one removed after scoring
+                            # (report_registered_items()).
                             meta = list(recipe = arm$name, item = id,
-                                        cluster = reference$cluster[[i]], run = r),
+                                        cluster = reference$cluster[[i]],
+                                        split = reference$split[[i]], run = r),
                             governor = bench_governor(parent))
           # Every sampled request of the run is the arm's own draw, so a
           # replay answers it with the reply this arm got, not another arm's

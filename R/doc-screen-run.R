@@ -216,13 +216,15 @@ read_screen <- function(chunks, question, client, spec, trace) {
 #' `rule = "k_of_n"`: include when at least `k` draws included; exclude only
 #' when every draw was read and excluded; otherwise unclear. At `k = 1` it
 #' decides as include_if_any does.
-#' `rule = "majority"`: the decision most draws that were read gave, unclear
-#' on a tie. The reason, criterion and quote are those of the first draw that
-#' gave the decision kept; an unclear made from a split says so. With no
-#' draw read, the first draw is returned as it is (failed, or stopped at a
-#' limit). `draws` holds what the notes and the table record: the draws'
-#' decisions, the rule, `k` under k_of_n, and the share of draws read that
-#' included.
+#' `rule = "majority"`: the decision more than half of all the draws sent
+#' gave, a draw not read counting toward the total and toward no decision;
+#' otherwise unclear, for a person. So one readable exclusion among draws
+#' that failed is never an exclusion. The reason, criterion and quote are
+#' those of the first draw that gave the decision kept; an unclear made from
+#' a split says so. With no draw read, the first draw is returned as it is
+#' (failed, or stopped at a limit). `draws` holds what the notes and the
+#' table record: the draws' decisions, the rule, `k` under k_of_n, and the
+#' share of draws read that included.
 #' @noRd
 combine_draws <- function(js, rule = "include_if_any", k = 1L) {
   read <- Filter(function(j) isTRUE(j$ok), js)
@@ -237,8 +239,11 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
   # The includes it takes to include: k under k_of_n, one under include_if_any.
   need <- if (identical(rule, "k_of_n")) k else 1L
   pick <- if (identical(rule, "majority")) {
+    # A strict majority of every draw sent, not of the draws that happened to
+    # be read: a draw not read is a vote for nothing, and it still counts in
+    # the total, so one readable exclusion in three cannot exclude.
     tab <- table(factor(dec, levels = c("include", "exclude", "unclear")))
-    top <- names(tab)[tab == max(tab)]
+    top <- names(tab)[tab > length(js) / 2]
     if (length(top) == 1L) top else "unclear"
   } else if (sum(dec %in% "include") >= need) "include"
     else if (length(read) == length(js) && all(dec %in% "exclude")) "exclude"
@@ -307,8 +312,11 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #'   `"include_if_any"` (the default) includes a document any draw included,
 #'   excludes one only when every draw was read and excluded it, and sends
 #'   the rest to a person as `"unclear"`, so a study one draw would keep is
-#'   not lost to the others. `"majority"` takes the decision most draws gave,
-#'   `"unclear"` on a tie. `"k_of_n"` includes a document when at least
+#'   not lost to the others. `"majority"` takes the decision more than half of
+#'   all the draws sent gave, where a draw that was not read counts toward the
+#'   total and toward no decision, and sends the rest to a person as
+#'   `"unclear"`: a tie, a three-way split, or too few draws read to make a
+#'   majority. `"k_of_n"` includes a document when at least
 #'   `sample_k` draws included it, excludes one only when every draw was read
 #'   and excluded it, and sends the rest to a person as `"unclear"`. The
 #'   reason, criterion and quote are the first draw's that gave the decision

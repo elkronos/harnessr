@@ -78,7 +78,7 @@ test_that("a call that settled nothing names no pick", {
 
 test_that("the other resolve rules keep the table's columns as they were", {
   cols <- c("document", "document_id", "n", "design", "n_filled", "n_unverified",
-            "conflicts", "status", "duplicate_of", "error")
+            "unknown_fields", "conflicts", "status", "duplicate_of", "error")
   for (rule in c("first", "vote")) {
     x <- adv_extract(2, resolve = rule)
     expect_identical(names(x$table), cols, info = rule)

@@ -55,6 +55,15 @@ in; a disagreement with none is an error. A filled \code{consensus} takes
 precedence on every row, agreed or not.
 }
 
+A sheet this function returned can be formed again under another rule, to
+compare the rules. Its \code{human_decision} is then the consensus formed
+before, not an adjudicator's ruling, so with no \code{consensus} column only the
+rows whose \code{consensus_from} is \code{"adjudicated"} are read as rulings. Rulings
+given in \code{human_decision} (a sheet with no \code{consensus} column) are copied
+to a \code{consensus} column of the result, so a rule that did not use them
+does not lose them and forming again under any rule gives what forming the
+first sheet under that rule does.
+
 \code{\link[=gr_calibrate]{gr_calibrate()}} given a multi-reviewer sheet without a consensus applies
 \code{"adjudicated"}, so it stops on a disagreement nobody settled and says how
 many there were.

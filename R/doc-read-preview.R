@@ -101,6 +101,68 @@ preview_outline <- function(d, units, budget, trace = NULL, spec = list()) {
   cut_piece(body, budget, "preview.outline", trace, spec, "outline")$text
 }
 
+#' Where in a skimmed section the passages of one skim reply are.
+#'
+#' A skim is sent a whole section and replies with passages from it. Each is
+#' looked for in the section's chunks one at a time, in the text a quotation
+#' is checked against (reader_source_text()), with the matcher the evidence
+#' is verified with (span_match()). A reply one chunk holds whole is one
+#' piece, of that chunk. Otherwise the reply is taken passage by passage, as
+#' the matcher splits it; a passage several chunks hold goes to the chunk of
+#' the passage before it when that is one of them, and to the first otherwise,
+#' and neighbouring passages of one chunk are joined again. A passage no
+#' single chunk holds (a paraphrase, or a passage that runs across two
+#' chunks) is not given to a chunk it was not found in: its `row` is NA, and
+#' the caller labels it with the section's chunks.
+#' A line of the reply that is only a chunk header copied from the excerpt is
+#' dropped when the reply is split.
+#' @return A list of pieces, each `list(text, row)`, `row` an index into `d`
+#'   or NA.
+#' @noRd
+preview_locate <- function(text, d, rows) {
+  src <- reader_source_text(d)[rows]
+  holders <- function(x) which(vapply(src, function(s) isTRUE(span_match(x, s)$verified),
+                                      logical(1), USE.NAMES = FALSE))
+  h <- holders(text)
+  if (length(h)) return(list(list(text = text, row = rows[h[1]])))
+  items <- quote_passages(text)$items
+  # A chunk header the reply copied from the excerpt ("[chunk 4 p.2]") is the
+  # reader's own label, not a passage: it is no evidence, and is left out.
+  items <- items[has_content(items) &
+                   !grepl("^[[:space:]]*\\[chunks?[[:space:]]+[0-9][^]]*\\][[:space:]]*$", items)]
+  if (!length(items)) return(list(list(text = text, row = NA_integer_)))
+  at <- rep(NA_integer_, length(items))
+  for (i in seq_along(items)) {
+    h <- holders(items[i])
+    if (!length(h)) next
+    before <- if (i > 1L) match(at[i - 1L], rows) else NA_integer_
+    at[i] <- rows[if (!is.na(before) && before %in% h) before else h[1]]
+  }
+  if (all(is.na(at))) return(list(list(text = text, row = NA_integer_)))
+  key <- ifelse(is.na(at), -1L, at)
+  run <- cumsum(c(TRUE, key[-1L] != key[-length(key)]))
+  unname(lapply(split(seq_along(items), run), function(g)
+    list(text = paste(items[g], collapse = "\n"), row = at[g[1]])))
+}
+
+#' The header a skimmed passage is shown under in the answer prompt: its
+#' chunk, or the chunks of its section when no single chunk holds it, in the
+#' form a citation of several chunks is read in.
+#' @noRd
+preview_skim_header <- function(ids) {
+  sprintf("[chunk%s %s]", if (length(unique(ids)) == 1L) "" else "s", preview_skim_ids(ids))
+}
+
+#' The chunk ids of a skimmed passage as text, as the header and the evidence
+#' table's `chunks` column carry them: "4", "2-4", or "2, 3, 7".
+#' @noRd
+preview_skim_ids <- function(ids) {
+  ids <- sort(unique(as.integer(ids)))
+  if (length(ids) == 1L) return(as.character(ids))
+  if (all(diff(ids) == 1L)) return(sprintf("%d-%d", ids[1], ids[length(ids)]))
+  paste(ids, collapse = ", ")
+}
+
 #' @noRd
 read_preview <- function(chunks, question, client, spec, trace) {
   d <- chunks$chunks
@@ -232,14 +294,27 @@ read_preview <- function(chunks, question, client, spec, trace) {
   skim_units <- which(treat == "skim")
   ev_skim <- NULL
   ev_rows <- list()
+  ev_head <- character(0)
+  ev_unlocated <- logical(0)
   skim_sent <- integer(0)
   failed <- 0L
   not_sent <- 0L
   truncated <- 0L
   cut <- 0L
   if (length(skim_units)) {
-    cap <- max(64L, bud$input %/% 2L)
     skim_model <- spec$skim_model %||% spec$model
+    # A skimmed section is cut to half the answer request's room, and to the
+    # room of the model the skim is sent to, which may be a smaller one than
+    # the answering model's. Sized from the answering model alone, a section
+    # that fitted it and not the skim model was refused whole before it was
+    # sent, where it should have been cut to fit and the cut counted. Where
+    # the skim model has no room at all for this question, the cap stays as
+    # it was and the requests fail and are counted, as they did.
+    skim_room <- tryCatch(
+      hr_budget(skim_model, reserve_output = spec$max_chunk_tokens,
+                overhead = prompt_overhead(question, .gr_prompts$extract_system, "never"))$input,
+      gr_budget_error = function(e) NA_integer_)
+    cap <- max(64L, as.integer(min(bud$input %/% 2L, skim_room, na.rm = TRUE)))
     # The largest section as it is sent, rendered and cut to `cap`, with its
     # reply at the cap; see map_reduce.
     sent <- vapply(units[skim_units], function(rows)
@@ -284,15 +359,40 @@ read_preview <- function(chunks, question, client, spec, trace) {
     # Evidence cut off at the output cap; see skim.
     cut <- sum(keep & vapply(res, function(r) isTRUE(r$cut), logical(1)))
     if (any(keep)) {
-      rows1 <- vapply(res[keep], function(r) as.integer(r$rows[1]), integer(1))
-      # Model-written, so it carries its source and is verified, as `skim`
-      # evidence is. The source is the whole section the span was drawn from,
-      # which is what the model actually saw, less anything a segmenter wrote.
-      src <- vapply(res[keep], function(r) paste(reader_source_text(d)[r$rows], collapse = "\n\n"),
-                    character(1))
-      ev_skim <- evidence_table(d$chunk_id[rows1], txt[keep], d$page[rows1], d$section[rows1],
-                                source_text = src, kind = "extracted")
-      ev_rows <- lapply(res[keep], function(r) r$rows)
+      # Each passage goes to the chunk it is found in, not to the section's
+      # first: the answer prompt shows it under that chunk's id, so that is
+      # the chunk a citing answer cites and a person opens to check it. A
+      # passage no single chunk holds is shown under the section's chunks,
+      # all of which then count as used. The table has one id to a row, so
+      # that row's `chunk_id` is the section's first chunk, and the column
+      # `chunks` says where the passage is: the one chunk that holds it, or
+      # the section's chunks ("2-4") when no single chunk does.
+      pieces <- unlist(lapply(which(keep), function(k) {
+        lapply(preview_locate(txt[k], d, res[[k]]$rows), function(p) {
+          p$rows <- if (is.na(p$row)) as.integer(res[[k]]$rows) else as.integer(p$row)
+          p$section_rows <- res[[k]]$rows
+          p
+        })
+      }), recursive = FALSE)
+      pieces <- pieces[vapply(pieces, function(p) has_content(p$text), logical(1))]
+      if (length(pieces)) {
+        rows1 <- vapply(pieces, function(p) p$rows[1], integer(1))
+        # Model-written, so it carries its source and is verified, as `skim`
+        # evidence is. The source is the whole section the span was drawn
+        # from, which is what the model actually saw, less anything a
+        # segmenter wrote.
+        src <- vapply(pieces, function(p)
+          paste(reader_source_text(d)[p$section_rows], collapse = "\n\n"), character(1))
+        ev_skim <- evidence_table(d$chunk_id[rows1],
+                                  vapply(pieces, function(p) p$text, character(1)),
+                                  d$page[rows1], d$section[rows1],
+                                  source_text = src, kind = "extracted",
+                                  extra = list(chunks = vapply(pieces, function(p)
+                                    preview_skim_ids(d$chunk_id[p$rows]), character(1))))
+        ev_rows <- lapply(pieces, function(p) p$rows)
+        ev_head <- vapply(ev_rows, function(r) preview_skim_header(d$chunk_id[r]), character(1))
+        ev_unlocated <- vapply(pieces, function(p) is.na(p$row), logical(1))
+      }
     }
   }
 
@@ -306,13 +406,18 @@ read_preview <- function(chunks, question, client, spec, trace) {
   if (!is.null(ev_skim) && nrow(ev_skim)) {
     room <- bud$input -
       if (length(keep_rows)) hr_count_tokens(render_chunks(d[keep_rows, , drop = FALSE])) else 0L
-    need <- hr_count_tokens(sprintf("[chunk %d]\n%s", ev_skim$chunk_id, ev_skim$text))
+    need <- hr_count_tokens(sprintf("%s\n%s", ev_head, ev_skim$text))
     fits <- logical(length(need))
     for (i in seq_along(need)) {
       if (need[i] <= room) { fits[i] <- TRUE; room <- room - need[i] }
     }
-    ev_dropped <- length(unlist(ev_rows[!fits], use.names = FALSE))
+    # The chunks of the passages left out, each counted once: two passages
+    # of one section may share its chunks.
+    ev_dropped <- length(unique(unlist(ev_rows[!fits], use.names = FALSE)))
     ev_skim <- ev_skim[fits, , drop = FALSE]
+    ev_rows <- ev_rows[fits]
+    ev_head <- ev_head[fits]
+    ev_unlocated <- ev_unlocated[fits]
   }
 
   ev_read <- if (length(keep_rows)) {
@@ -341,7 +446,7 @@ read_preview <- function(chunks, question, client, spec, trace) {
   body <- paste(c(
     if (length(keep_rows)) render_chunks(d[keep_rows, , drop = FALSE]),
     if (!is.null(ev_skim) && nrow(ev_skim))
-      paste(sprintf("[chunk %d]\n%s", ev_skim$chunk_id, ev_skim$text), collapse = "\n\n")
+      paste(sprintf("%s\n%s", ev_head, ev_skim$text), collapse = "\n\n")
   ), collapse = "\n\n")
 
   # What some request was shown: the rows read and the sections a skim was sent
@@ -350,7 +455,11 @@ read_preview <- function(chunks, question, client, spec, trace) {
   sent <- unique(d$chunk_id[c(keep_rows, skim_sent)])
 
   reread_on <- as_chr1(spec$reread_on, "never")
-  extra <- c(if (unskip_k > 0L) list(unskipped = unskipped))
+  unlocated <- sum(ev_unlocated)
+  extra <- c(if (unskip_k > 0L) list(unskipped = unskipped),
+             # Skimmed passages no single chunk holds, shown under their
+             # section's chunks. Present only when there are some.
+             if (unlocated > 0L) list(skim_unlocated = unlocated))
   if (!nzchar(trimws(body))) {
     # Nothing was read, so with reread_on = "not_found" the sections that were
     # not read in full are read now, in one answer request.
@@ -390,7 +499,8 @@ read_preview <- function(chunks, question, client, spec, trace) {
                  document = reader_source_text(d), closing = TRUE)
   if (usable_text(res2) && reply_cut_off(res2)) cut <- cut + 1L
 
-  used <- unique(c(d$chunk_id[keep_rows], if (!is.null(ev_skim)) ev_skim$chunk_id))
+  used <- unique(c(d$chunk_id[keep_rows],
+                   if (!is.null(ev_skim)) d$chunk_id[as.integer(unlist(ev_rows, use.names = FALSE))]))
   out <- premise_reply(if (usable_text(res2)) res2$text else .NOT_FOUND, spec$premise)
   # reread_on = "not_found": an answer that came back and found nothing in what
   # was read sends the sections that were not read in full, skipped, skimmed

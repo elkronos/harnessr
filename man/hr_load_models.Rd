@@ -40,7 +40,11 @@ older month, since the prices it leaves out are as old as before. A cost compute
 \code{hr_options("price_max_age_days")} warns with class
 \code{hr_stale_price}, once per model per session.}
 \item{\code{context_window}, \code{max_output}}{Limits in tokens.}
-\item{\code{reasoning}, \code{supports_temperature}}{\code{TRUE} or \code{FALSE}.}
+\item{\code{reasoning}, \code{supports_temperature}}{\code{TRUE} or \code{FALSE}. A row that
+makes a model a reasoning model and leaves \code{supports_temperature}
+blank or out registers it as taking no temperature, as
+\code{\link[=hr_register_model]{hr_register_model()}} does; a model that already is a reasoning model
+keeps the flag it has.}
 \item{\code{kind}}{\code{chat} or \code{embedding}.}
 \item{\code{dimensions}}{Embedding dimensions, for an embedding model.}
 \item{\code{family}}{The model's family, such as \code{openai} or \code{anthropic};

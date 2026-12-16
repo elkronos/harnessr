@@ -100,6 +100,22 @@
   "^qwen" = "alibaba", "^deepseek" = "deepseek", "^grok" = "xai"
 )
 
+#' Whether a request to a model carries a temperature: its profile's
+#' `supports_temperature`, and nothing else.
+#'
+#' The rule was "a reasoning model, or one that takes none", which made the
+#' flag dead for every reasoning model: one registered with `reasoning = TRUE,
+#' supports_temperature = TRUE` was still sent no temperature, so whether such
+#' a model takes one could not be tested, and a comparison meant to run at
+#' temperature 0 ran at the provider's default. Refusing a temperature is a
+#' property of the OpenAI reasoning models, which the built-in rows and
+#' patterns record as `supports_temperature = FALSE`; it is not a property of
+#' reasoning models as such. A profile with no flag takes none.
+#' @noRd
+model_takes_temperature <- function(info) {
+  isTRUE(info[["supports_temperature", exact = TRUE]])
+}
+
 #' The family of a model: its registry entry's `family`, else one read from
 #' the id's prefix, else NA. Quiet: an id the registry does not know is not
 #' warned about here.
@@ -183,7 +199,17 @@ model_family <- function(model) {
 #'   model is sent a reasoning effort (`effort` in [hr_call()] and
 #'   [gr_read_spec()], `model.effort` in [hr_config()]); for any other model
 #'   the effort is left out of the request, since such a model refuses it.
-#' @param supports_temperature Whether the API accepts `temperature`.
+#' @param supports_temperature Whether the API accepts `temperature` for this
+#'   model. This flag alone decides whether a request carries one: a model
+#'   registered with `supports_temperature = FALSE` is sent none, whatever
+#'   the call asked for. `TRUE` by default, except for a reasoning model: a
+#'   call giving `reasoning = TRUE` and no `supports_temperature` registers
+#'   `FALSE`, since the OpenAI reasoning models refuse a temperature, unless
+#'   the model already is a reasoning model, which keeps the flag it has
+#'   whether or not the limits are given again. Give
+#'   `supports_temperature = TRUE` beside `reasoning = TRUE` for a reasoning
+#'   model that takes one (several served through OpenAI-compatible gateways
+#'   do).
 #' @param kind `"chat"` or `"embedding"`.
 #' @param dimensions Embedding dimensionality, for `kind = "embedding"`.
 #' @param cached_input_usd Price per 1M input tokens the provider served from
@@ -251,6 +277,9 @@ hr_register_model <- function(id, context_window, max_output,
   env <- environment()
   given <- stats::setNames(lapply(supplied, function(nm) get(nm, envir = env, inherits = FALSE)),
                            supplied)
+  # A model first made a reasoning model with no `supports_temperature`
+  # given is registered as taking none: model_entry() applies that, for
+  # this function and for a models file alike.
   # The error names this call, not the helper that found the problem.
   here <- sys.call()
   entry <- tryCatch(model_entry(id, given), gr_error = function(e) {

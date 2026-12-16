@@ -38,6 +38,23 @@
 #' run again with the same `dir`, stopped runs included, so calibrate again
 #' with a new `dir` after raising a cap.
 #'
+#' A bucket no document of the set falls in was not measured at all. When
+#' longer buckets were measured, the proposal does not step across it: the
+#' cut-off is the last bucket measured below the gap, `proposal$gap_at`
+#' names the empty bucket, and a warning of class `gr_route_bucket_gap`
+#' says so. When the shortest bucket is the empty one, nothing below it was
+#' measured and the cut-off is 0. Add documents of that length, or pass
+#' `buckets` the set fills.
+#' Empty buckets past the longest document are not a gap: the cut-off then
+#' is the longest document measured.
+#'
+#' What is compared are the readers named in `routes`, each at the default
+#' segmentation ([gr_segment()]). Automatic routing switches between
+#' recipes, which also set the segmentation, and above the cut-off it uses
+#' its own piecewise recipe, not necessarily the route `"stuff"` was
+#' compared against here (`proposal$above`). Read the proposal with that in
+#' mind, and pass in `routes` the reader your recipe above the cut-off uses.
+#'
 #' @param set A [gr_reading_set()].
 #' @param root The folder the set's documents are under.
 #' @param client The client to read with. Its model is the one calibrated
@@ -63,10 +80,19 @@
 #'   runs are then reported as stopped, not as wrong. `Inf` switches the
 #'   cap off, and the printed calibration then says so. The cap used is in
 #'   the result's `caps`.
+#' @param tasks_changed What to do when the calibration is run again with
+#'   the same `dir` and a question of the set has other content than the
+#'   one first run under its id, passed to [hr_experiment()]: `"error"`
+#'   (the default) refuses, `"warning"` goes on with a warning of class
+#'   `hr_experiment_task_changed`, `"ignore"` goes on silently. The tasks
+#'   of [gr_reading_tasks()] are told apart by their question, their set and
+#'   the content of their document, not by where `root` is, so a moved
+#'   document folder needs none of this.
 #' @return An object of class `gr_route_calibration`, a list with:
 #'   \describe{
 #'     \item{`table`}{One row per bucket and route: `bucket`, `route`,
-#'       `documents`, `runs` (scored runs, without those a cap stopped),
+#'       `documents` (the distinct documents in the bucket, however many
+#'       questions each has), `runs` (scored runs, without those a cap stopped),
 #'       `stopped` (runs a cap stopped), `accuracy` (of the scored runs, `NA`
 #'       with none), `mean_usd` (the mean cost in US dollars of the scored
 #'       runs, the same runs as `accuracy`, and `NA` with none: a run a cap
@@ -80,7 +106,9 @@
 #'       cut-off of 0 every bucket lies above it; `NA` when no bucket lies
 #'       above the cut-off or a cap stopped every route there),
 #'       `tolerance`, `stopped_at` (the bucket at which stopped runs ended
-#'       the proposal, or `NA`) and `apply`, the [hr_options()] call that
+#'       the proposal, or `NA`), `gap_at` (the bucket with no documents at
+#'       which the proposal ended although longer buckets were measured, or
+#'       `NA`) and `apply`, the [hr_options()] call that
 #'       would set it.}
 #'     \item{`caps`}{The caps the runs were held to: `max_usd`, `run_usd`
 #'       and `max_calls`.}
@@ -100,10 +128,17 @@ gr_route_calibrate <- function(set, root, client, dir,
                                routes = c("stuff", "retrieve", "map_reduce"),
                                buckets = c(0, 4000, 16000, 64000, Inf), seeds = 1L,
                                max_usd = 5, run_usd = 0.5, tolerance = 0.05, model = NULL,
-                               max_calls = NULL) {
+                               max_calls = NULL,
+                               tasks_changed = c("error", "warning", "ignore")) {
   if (!inherits(set, "gr_reading_set")) {
     gr_abort("`set` must be a gr_reading_set.", class = "gr_bad_setting")
   }
+  if (!is.character(tasks_changed) || !length(tasks_changed) || anyNA(tasks_changed) ||
+      !tasks_changed[1L] %in% c("error", "warning", "ignore")) {
+    gr_abort("`tasks_changed` must be \"error\", \"warning\" or \"ignore\".",
+             class = "gr_bad_setting")
+  }
+  tasks_changed <- tasks_changed[1L]
   if (!is.character(routes) || anyNA(routes) || !"stuff" %in% routes || length(routes) < 2L ||
       anyDuplicated(routes)) {
     gr_abort("`routes` must name distinct readers, `\"stuff\"` and at least one other.",
@@ -138,7 +173,9 @@ gr_route_calibrate <- function(set, root, client, dir,
   lengths <- vapply(docs, function(p) {
     as.numeric(quiet_ingest(p)$stats$tokens)
   }, numeric(1))
-  task_tokens <- unname(lengths[vapply(tasks, function(t) t$document, character(1))])
+  task_docs <- vapply(tasks, function(t) t$document, character(1))
+  names(task_docs) <- names(tasks)
+  task_tokens <- unname(lengths[task_docs])
   names(task_tokens) <- names(tasks)
 
   settings <- list(model = model)
@@ -147,9 +184,24 @@ gr_route_calibrate <- function(set, root, client, dir,
   max_calls <- max_calls %||% route_calls_default(docs)
   res <- hr_experiment(arms, tasks,
                        gr_experiment_runner(client, max_usd = run_usd, max_calls = max_calls),
-                       dir, seeds = seeds, max_usd = max_usd)
-  table <- route_calibration_table(as.data.frame(res), task_tokens, buckets)
-  proposal <- route_proposal(table, model, tolerance)
+                       dir, seeds = seeds, max_usd = max_usd, tasks_changed = tasks_changed)
+  table <- route_calibration_table(as.data.frame(res), task_tokens, buckets, task_docs)
+  proposal <- route_proposal(table, model, tolerance, route_bucket_levels(buckets))
+  if (!is.na(proposal$gap_at)) {
+    gr_warn(sprintf(paste0(
+      "No document of the set falls in %s, so that length range was not measured, though ",
+      "longer documents were. %s and says ",
+      "nothing of the buckets above. Add documents of that length, or pass `buckets` the ",
+      "set fills."), proposal$gap_at,
+      # Only the shortest bucket's label opens with a square bracket.
+      if (startsWith(proposal$gap_at, "[")) {
+        "It is the shortest bucket, so nothing below it was measured: the cut-off is 0"
+      } else {
+        sprintf("The proposal stops below it (cut-off %s tokens)",
+                format(proposal$cutoff, big.mark = ","))
+      }),
+      class = "gr_route_bucket_gap")
+  }
   halted <- table[table$stopped > 0L, , drop = FALSE]
   if (nrow(halted)) {
     gr_warn(sprintf(paste0(
@@ -201,17 +253,27 @@ route_calls_default <- function(docs) {
   max(least, 2 * max(chunks))
 }
 
+#' The labels of the length buckets, shortest first, as the table names them.
+#' @noRd
+route_bucket_levels <- function(buckets) {
+  levels(cut(numeric(0), buckets, right = TRUE, include.lowest = TRUE, dig.lab = 10))
+}
+
 #' The calibration table: per bucket and route, the scored runs and their
 #' accuracy and mean cost. A run a cap stopped (status "budget") gave no
 #' answer: it is counted in `stopped` and is not a scored run. The mean cost
 #' covers the scored runs only, the same runs as the accuracy: a run refused
 #' before its first request spent nothing and would understate the route.
+#' `task_docs` names each task's document, so `documents` counts documents
+#' and not questions; without it each task counts as its own document.
 #' @noRd
-route_calibration_table <- function(runs, task_tokens, buckets) {
+route_calibration_table <- function(runs, task_tokens, buckets, task_docs = NULL) {
+  runs$document <- if (is.null(task_docs)) as.character(runs$task) else
+    unname(task_docs[as.character(runs$task)])
   runs$tokens <- unname(task_tokens[as.character(runs$task)])
   runs$bucket <- as.character(cut(runs$tokens, buckets, right = TRUE, include.lowest = TRUE,
                                   dig.lab = 10))
-  levels <- levels(cut(numeric(0), buckets, right = TRUE, include.lowest = TRUE, dig.lab = 10))
+  levels <- route_bucket_levels(buckets)
   rows <- list()
   for (b in levels) for (r in unique(as.character(runs$arm))) {
     cell <- runs[runs$bucket %in% b & runs$arm == r, , drop = FALSE]
@@ -219,7 +281,7 @@ route_calibration_table <- function(runs, task_tokens, buckets) {
     capped <- as.character(cell$status) %in% "budget"
     scored <- cell[!capped & !is.na(cell$correct), , drop = FALSE]
     rows[[length(rows) + 1L]] <- data.frame(
-      bucket = b, route = r, documents = length(unique(cell$task)), runs = nrow(scored),
+      bucket = b, route = r, documents = length(unique(cell$document)), runs = nrow(scored),
       stopped = sum(capped),
       accuracy = if (nrow(scored)) mean(as.logical(scored$correct)) else NA_real_,
       mean_usd = if (nrow(scored)) mean(as.numeric(scored$spent_usd), na.rm = TRUE)
@@ -242,15 +304,24 @@ route_calibration_table <- function(runs, task_tokens, buckets) {
 #' other route, with no bucket before it failing. A bucket in which a cap
 #' stopped any run was not compared on the same questions, so the proposal
 #' stops before it and says where (`stopped_at`); a route a cap stopped
-#' above the cut-off is not offered as the route to use there.
+#' above the cut-off is not offered as the route to use there. `levels` is
+#' every bucket in order, those with no documents included: a bucket with no
+#' rows was not measured, so the walk ends at it, and when a longer bucket
+#' was measured the gap is named (`gap_at`) so the cut-off is not read as
+#' covering it. Without `levels` only the table's own buckets are walked.
 #' @noRd
-route_proposal <- function(table, model, tolerance) {
-  buckets <- unique(table$bucket)
+route_proposal <- function(table, model, tolerance, levels = unique(table$bucket)) {
+  buckets <- levels
   cutoff <- 0
   last_ok <- 0L
   stopped_at <- NA_character_
+  gap_at <- NA_character_
   for (i in seq_along(buckets)) {
     cell <- table[table$bucket == buckets[i], , drop = FALSE]
+    if (!nrow(cell)) {
+      if (any(table$bucket %in% buckets[seq_along(buckets) > i])) gap_at <- buckets[i]
+      break
+    }
     if (any(cell$stopped > 0L)) {
       stopped_at <- buckets[i]
       break
@@ -273,7 +344,7 @@ route_proposal <- function(table, model, tolerance) {
     names(acc)[which.max(acc)]
   } else NA_character_
   list(model = model, cutoff = cutoff, above = above, tolerance = tolerance,
-       stopped_at = stopped_at,
+       stopped_at = stopped_at, gap_at = gap_at,
        apply = sprintf("hr_options(auto_threshold = \"fixed\", auto_max_tokens = %dL)",
                        as.integer(cutoff)))
 }
@@ -293,6 +364,13 @@ print.gr_route_calibration <- function(x, ...) {
     cat(sprintf(paste0("The proposal stops before %s: a cap stopped %d run(s) there, so the ",
                        "routes were not compared in full.\n"), p$stopped_at,
                 sum(x$table$stopped[x$table$bucket == p$stopped_at])))
+  }
+  if (!is.null(p$gap_at) && !is.na(p$gap_at)) {
+    cat(sprintf(paste0("The proposal stops below %s: no document of the set falls in that ",
+                       "range, so it and the buckets above it are not covered.%s\n"), p$gap_at,
+                if (startsWith(p$gap_at, "[")) {
+                  " It is the shortest bucket, so nothing was measured below it: the cut-off is 0."
+                } else ""))
   }
   calls <- x$caps$max_calls
   if (is.numeric(calls) && length(calls) == 1L && is.infinite(calls)) {

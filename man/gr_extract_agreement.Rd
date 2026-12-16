@@ -86,6 +86,18 @@ every field, and an empty cell of an \code{"incomplete"} row is unknown rather
 than not reported. A row that duplicates another document is left out, so
 no document counts twice. A data frame with a \code{status} column is read the
 same way.
+
+A value \code{\link[=gr_extract]{gr_extract()}} was given but could not read leaves an empty cell in
+its table. \code{\link[=gr_extract]{gr_extract()}} names those cells in the \code{unknown_fields} column
+of its table (one row's field names, separated by commas), and in its
+answers when it is run with \code{keep_answers = TRUE}; either is enough for the
+cell to be left out as unknown. A plain data frame can carry an
+\code{unknown_fields} column too. A \code{\link[=gr_extract]{gr_extract()}} result with neither, such as
+one made by an earlier version or a table whose column was dropped, cannot
+tell such a cell from a field the document does not report, and it is
+counted as not reported; \code{notes} then says how many empty cells sit in rows
+where that can have happened: those whose \code{n_unverified} is above zero or
+is missing. Only an \code{n_unverified} of zero rules it out.
 }
 
 \section{Comparing values}{

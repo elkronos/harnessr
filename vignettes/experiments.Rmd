@@ -61,15 +61,33 @@ The rules the driver keeps:
 - **Order.** Runs go seed by seed, task by task, every arm in turn, so at
   any moment the arms have done the same work, give or take one run.
 - **Resuming.** Call it again with the same folder and it skips the runs
-  already written. An arm whose configuration changed under the same name
-  is refused (`hr_experiment_changed`); new arms, tasks and seeds are
-  allowed.
+  already written. The first call writes `experiment.json` with a hash of
+  each arm and of each task (`task_hashes`). An arm whose configuration
+  changed under the same name is refused (`hr_experiment_changed`), and so
+  is a task whose content changed under the same id, since arms run before
+  and after the change would be paired as if they had done the same work;
+  `tasks_changed = "warning"` or `"ignore"` relaxes the task check. New
+  arms, tasks and seeds are allowed.
+- **What makes an arm or a task the same.** A plain list is hashed by its
+  content and an `hr_config()` by its configuration. An `hr_arm()` is
+  hashed by its code and the values that code reads, in the environments
+  around it and through helper functions of yours, so an arm that reads a
+  global prompt has a new hash when the prompt changes. A task with a
+  `hash` field of its own is recorded under that: `ag_task()` sets one
+  that leaves out where the repository sits, so an experiment resumes
+  after the repository moved.
 - **Reruns.** Two arms with the same content run the same configuration,
   so `hr_experiment()` refuses the second (`hr_experiment_duplicate_arm`)
   unless `reruns` names it, as here.
 - **Budget.** `max_usd` caps the whole experiment. With `run_usd`, the
   most one run may cost, a run starts only while the spend so far plus
-  `run_usd` fits; the result then lists the runs not started.
+  `run_usd` fits; the result then lists the runs not started. A run whose
+  `spent_usd` is `NA`, not a finite number or negative has an unknown
+  cost: the budget counts it as `run_usd`, the most it can have cost, and
+  with `max_usd` and no `run_usd` the experiment stops there until you
+  give `run_usd`. Without `max_usd` it counts as 0. Each case warns
+  (`hr_experiment_unknown_spend`), and the result's `spend_unknown`
+  attribute counts such runs.
 - **Workers.** `workers` (1 to 4) runs that many at a time in new R
   sessions. `worker_setup` runs once in each to set up what a new session
   lacks, such as a model registered with `hr_register_model()`.
@@ -94,6 +112,14 @@ seeds). The rerun arm measures noise: the report gives the share of task
 and seed pairs whose outcome flipped between the reference and its rerun,
 and reads a difference no larger than that as noise. An experiment with no
 rerun arm warns (`hr_no_rerun`).
+
+With two or more arms besides the rerun, the "detected" and "equivalent"
+labels are read from a family interval that allows for every one of those
+arms (`adjust = "bonferroni"`, the default), which is the level the MDD
+beside them is computed at. `print()` shows that interval, the one each
+label was read from, and the comparisons keep it in `lower_family` and
+`upper_family`. `adjust = "none"` reads each arm on its own. Here one arm
+is compared besides the rerun, so the two intervals are the same.
 
 ```{r}
 rpt <- hr_experiment_report(ex, "reference", rerun = "reference_rerun", margin = 0.1,
@@ -280,17 +306,32 @@ model, under one budget:
    more.
 2. **Grid.** One arm per row of `grid`, with the base as the reference and
    again as its rerun, through `hr_experiment()`, so an interrupted
-   calibration resumes.
+   calibration resumes; `tasks_changed` is passed on to it.
 3. **Proposals.** One per setting, resting only on arms that change that
    setting away from the base value. A setting is proposed as
    "detected: better" when an arm that changes it alone was
-   "detected: better". When only an arm that changes several settings at
+   "detected: better" and its estimate is larger than the size of the
+   rerun's difference from the reference. The label allows for every arm
+   of the grid (`adjust`, passed to `hr_experiment_report()`), so a larger
+   grid does not propose more often by chance. An arm detected better
+   whose estimate is no larger than the rerun's difference is noise by the
+   report's own reading: the base value is kept, with the label "detected:
+   better, but no larger than the rerun's difference: keep". When only an
+   arm that changes several settings at
    once was better, each is proposed as "detected: better together with
    ... (not separable)", with `separable = FALSE`, unless the same arm
    without that setting's change was better too. Otherwise the base value
    is kept, and the label says why, including "not varied from the base"
    and "not compared (no runs)". The proposals go to `proposals.json` in
    its folder. Nothing is applied: no default and no configuration changes.
+
+The numbers of a proposal are those of one arm, and `lower` and `upper`
+are the family interval. `selected_from` counts the compared arms that
+change the setting: above 1, a proposed change rests on the best of
+several arms, its estimate is optimistic, and `print()` says so. Intervals
+need `min_runs` seeds, 3 by default, as many as the default `seeds`; a
+calibration with fewer warns (`ag_too_few_seeds`) before any run, since
+every comparison will be "descriptive only" and every value kept.
 
 Offline, with the scripted client from above and a small base budget so
 the runs fit `max_usd`:
@@ -303,10 +344,11 @@ cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
 cal
 ```
 
-Two seeds on two tasks are too few to tell, so the base value stays. When
-no arm is detected better, read `cap_hit` and `failure_kind` of the runs in
-the calibration's folder before you widen the grid: a base budget that is
-too small shows as `cap:max_usd` in every arm. With a real model:
+Two seeds are fewer than `min_runs`, so the calibration warns, as shown,
+and the base value stays: it can estimate but not propose. When no arm is
+detected better, read `cap_hit` and `failure_kind` of the runs in the
+calibration's folder before you widen the grid: a base budget that is too
+small shows as `cap:max_usd` in every arm. With a real model:
 
 ```{r eval = FALSE}
 set <- ag_task_set_read(system.file("agent-tasks", "toy.json", package = "harnessr"))
@@ -403,25 +445,62 @@ It refuses, each with its own error class:
 - an experiment with a run that started before the proposal was
   registered (`hr_registration_after_scoring`): runs from
   `hr_experiment()` record when each started, in local time with its UTC
-  offset, which the gate reads (a stamp with no offset is read as UTC),
-  and a table without `started` skips this check;
+  offset, which the gate reads (a stamp with no offset is read as UTC,
+  and a number as seconds since 1970). A stamp with no fraction of a
+  second says only which second the run started in, so it is compared
+  with the second of registration, and a run started in that same second
+  is accepted;
+- runs whose `started` is present but cannot be read
+  (`hr_gate_started_unreadable`), since the check cannot be made on them;
 - an experiment that uses a task the change was found on
   (`hr_gate_not_heldout`);
 - an experiment that spent more than the proposal allowed
   (`hr_gate_over_budget`).
 
-The held-out runs here are a table of 20 tasks the search never used:
+Runs with no start time, or a table without a `started` column, cannot be
+checked against the registration. The gate still decides, and says what
+it could not check: `registration_checked` is `FALSE`, `runs_unstamped`
+counts the runs, `print()` shows a note, and `hr_signoff()` carries
+`registration_checked` into the signature.
+
+A run whose `spent_usd` is missing, not a number or negative does not say
+what it cost: the gate still decides and notes it, with `budget_checked`
+`FALSE` and the count in `spend_unknown`. `hr_signoff()` carries
+`budget_checked` into the signature. The gate fails a contrast with
+`cost_test = TRUE` when either arm has such a run, since the arms' costs
+cannot then be compared. A `spent_usd` of `Inf` is refused as over budget.
+
+A few clusters cannot support a narrow interval, so the half-width of the
+t interval is never less than an exact bound that depends only on the
+confidence level and the number of clusters C,
+`1 - ((1 - conf) / 2)^(1 / C)` (`min_width = "exact"`, the default). When
+the difference between the arms does not vary between clusters, as when
+both pass every task, a t interval has no width and the gate uses that
+exact bound instead. At the default 95%, a result whose estimate is not
+above zero therefore needs 36 clusters for a margin of 0.10 and 72 for a
+margin of 0.05. `min_width = "none"` keeps the plain t interval and notes
+when the floor would have been wider. The result's `interval` says which
+was used: `"t"`, `"t, widened"` or `"exact"`.
+
+The held-out runs here are a table of 30 tasks the search never used:
 
 ```{r}
 set.seed(4)
-p_task <- stats::runif(20, 0.5, 0.95)
-held <- expand.grid(arm = c("reference", "cheaper"), task = paste0("h", 1:20), seed = 1:5,
+p_task <- stats::runif(30, 0.5, 0.95)
+held <- expand.grid(arm = c("reference", "cheaper"), task = paste0("h", 1:30), seed = 1:5,
                     stringsAsFactors = FALSE)
 held$correct <- stats::runif(nrow(held)) < p_task[as.integer(sub("h", "", held$task))]
 held$spent_usd <- ifelse(held$arm == "cheaper", 0.01, 0.02)
 g <- hr_gate(p, held)
 g
+g$interval
 ```
+
+The gate passes. The first note says the t interval was narrower than the
+exact bound for 30 clusters and was widened to it. With 20 tasks that
+bound is 0.168, wider than the margin of 0.15, so a table that small
+passes only when the new arm scores better than the reference. The second
+note is there because this hand-built table has no `started` column.
 
 Running the gate on the search experiment is refused: its runs started
 before the proposal was registered, and it uses the tasks the change was
@@ -444,6 +523,7 @@ gate, or one altered since it was decided, cannot be signed.
 ```{r}
 s <- hr_signoff(g, by = "A. Reviewer", note = "Read the held-out runs.")
 s$by
+s$registration_checked
 ```
 
 To adopt the change, you set it yourself in your configuration. A change

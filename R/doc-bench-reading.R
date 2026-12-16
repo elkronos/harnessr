@@ -10,7 +10,7 @@
 # answer must appear in its quote: gr_reading_set_verify() checks both
 # before a set is used. The primary score is deterministic (the answer
 # match of gr_scorer_answer()); the runner also records whether the
-# evidence an answer cites is found verbatim in the document.
+# quotations an answer cites are found in the document.
 
 #' Versioned reading sets
 #'
@@ -54,7 +54,12 @@
 #'   MD5), `quote_verified` (found verbatim in the document's text; `NA` for
 #'   an unanswerable question), `answer_in_quote` and `ok`; it warns (class
 #'   `gr_reading_set_unverified`) when a row is not `ok`. `gr_reading_tasks()`
-#'   returns a named list of tasks.
+#'   returns a named list of tasks. Each has a `hash` made of its question,
+#'   answers and quote, the set's name and version, and the content of its
+#'   document as it is under `root`, and not of where `root` is:
+#'   [hr_experiment()] records a task under it, so an experiment, or a
+#'   [gr_route_calibrate()], resumes after the document folder moved and
+#'   refuses a question or a document that changed.
 #' @seealso [gr_experiment_runner()], [hr_experiment()], [gr_qa_reference()]
 #' @family harness
 #' @export
@@ -271,12 +276,21 @@ gr_reading_tasks <- function(set, root) {
     gr_abort("`root` must be an existing folder.", class = "gr_bad_setting")
   }
   root <- normalizePath(root, winslash = "/")
+  # A task's identity for hr_experiment(): the question, the set and the
+  # document's content, without the folder the document sits in, so the
+  # same set under a moved `root` is the same work and an edited document
+  # is not. A document that is missing has no content hash (NA).
+  doc_names <- unique(vapply(set$specs, function(s) as.character(s$document), character(1)))
+  doc_md5 <- stats::setNames(unname(tools::md5sum(file.path(root, doc_names))), doc_names)
   out <- lapply(set$specs, function(s) {
-    structure(list(id = s$id, cluster = s$cluster, question = s$question,
-                   document = file.path(root, s$document), answers = s$answers,
-                   quote = s$quote, kind = s$kind, set = set$name,
-                   set_version = set$version),
-              class = "gr_reading_task")
+    task <- list(id = s$id, cluster = s$cluster, question = s$question,
+                 document = file.path(root, s$document), answers = s$answers,
+                 quote = s$quote, kind = s$kind, set = set$name,
+                 set_version = set$version)
+    task$hash <- hr_hash(c(task[setdiff(names(task), "document")],
+                           list(document_name = s$document,
+                                document_md5 = doc_md5[[s$document]])))
+    structure(task, class = "gr_reading_task")
   })
   names(out) <- vapply(set$specs, function(s) s$id, character(1))
   out
@@ -292,11 +306,25 @@ gr_reading_tasks <- function(set, root) {
 #' [gr_scorer_answer()] against the set's answers.
 #'
 #' Besides the score, a run records whether the evidence its answer cites
-#' is in the document verbatim (`evidence_verified`, the share of its
-#' evidence spans found; `NA` when it cites none), the tokens and calls it
-#' used, and its answer and trace in `run_dir` (`answer.json`,
-#' `trace.json`). It writes its running spend to `spent_usd.txt`, so a run
-#' that fails is still counted against the experiment's budget.
+#' is in the document: `evidence_spans` is how many spans it cites,
+#' `evidence_checked` how many of them are quotations that could be checked,
+#' and `evidence_verified` the share of the checked ones found. The kinds
+#' of span are those of [gr_verify_evidence()]: a span that is a chunk's own
+#' answer and not a quotation (what the `map_reduce`, `refine` and
+#' `hierarchical` readers cite) is not checked, so `evidence_verified` is
+#' `NA` for an answer that cites no quotation, as it is for one that cites
+#' nothing: compare the share between arms only where both have spans
+#' checked. A reader's own passage is compared whole, and a quotation its
+#' reader refused for an extracted value (found, but not stating the value)
+#' stays not found. Unlike [gr_verify_evidence()], which checks a span
+#' against the chunk it cites, a span here is checked against the text its
+#' reader recorded for it and otherwise against the whole document as
+#' [gr_ingest()] reads it by default: it counts as found when it is anywhere
+#' in that text, which for an arm with another cleaner may not be the text
+#' the arm read. A run also records the tokens and calls it used, and its
+#' answer and trace in `run_dir` (`answer.json`, `trace.json`). It writes
+#' its running spend to `spent_usd.txt`, so a run that fails is still
+#' counted against the experiment's budget.
 #'
 #' Caps are on by default. A person may raise one, or switch it off with
 #' `Inf`, on purpose.
@@ -308,7 +336,8 @@ gr_reading_tasks <- function(set, root) {
 #' @return A function `(arm, task, seed, run_dir)` returning the run's
 #'   record: `correct`, `status` (`"passed"`, `"failed"` or `"budget"`),
 #'   `failure_kind`, `spent_usd`, `calls`, `tokens_in`, `tokens_out`,
-#'   `tokens_cached`, `seconds`, `evidence_spans` and `evidence_verified`.
+#'   `tokens_cached`, `seconds`, `evidence_spans`, `evidence_checked` and
+#'   `evidence_verified`.
 #' @seealso [gr_reading_set()], [hr_experiment()], [gr_arm()]
 #' @family harness
 #' @export
@@ -359,7 +388,8 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
                      notes = list(limit_refused = conditionMessage(e))), class = "gr_answer")
     })
     score <- gr_scorer_answer()$fn(item, out, task$answers)
-    ev <- reading_evidence_check(out, task$document)
+    # The arm's own ingest specification, where the arm carries one.
+    ev <- reading_evidence_check(out, task$document, attr(arm, "gr_ingest", exact = TRUE))
     cost <- tryCatch(hr_trace_cost(tr), error = function(e) NULL)
     tok <- function(col) {
       if (is.null(cost) || !nrow(cost) || !col %in% names(cost)) 0L
@@ -370,6 +400,7 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
     answer_text <- tryCatch(as.character(output_text(out)), error = function(e) NA_character_)
     jsonlite::write_json(list(task = task$id, arm = arm$name, seed = seed, answer = answer_text,
                               correct = score$correct, failure_kind = score$failure_kind,
+                              evidence_spans = ev$n, evidence_checked = ev$checked,
                               evidence_verified = ev$share),
                          file.path(run_dir, "answer.json"), auto_unbox = TRUE, null = "null",
                          na = "null", pretty = TRUE)
@@ -381,20 +412,70 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
          tokens_in = tok("paid_in"), tokens_out = tok("paid_out"),
          tokens_cached = tok("paid_cached_in"),
          seconds = round(as.numeric(difftime(Sys.time(), started, units = "secs")), 2),
-         evidence_spans = ev$n, evidence_verified = ev$share)
+         evidence_spans = ev$n, evidence_checked = ev$checked, evidence_verified = ev$share)
   }
 }
 
-#' How many evidence spans an answer cites, and the share of them found
-#' verbatim in the document's text. NA share when it cites none.
+#' How many evidence spans an answer cites, how many of them are quotations
+#' that could be checked, and the share of those found in the text they were
+#' taken from.
+#'
+#' The kinds are gr_verify_evidence()'s. A row's kind is its own `kind`, or the
+#' reader's (.gr_evidence_kind) for a table without one, or "verbatim" for a
+#' reader nothing is known of. An "answer" row (a chunk's or a round's own
+#' answer, as map_reduce, refine and hierarchical cite) is not a quotation
+#' and is not checked: counted as a quotation that failed, it put those
+#' readers near 0 whatever they answered, and the share could not be
+#' compared between arms. A "verbatim" row is compared whole, as the chunk's
+#' own text is. An "extracted" row with a `field` that its reader stored as
+#' not verified stays not found, as it does in gr_verify_evidence(): the
+#' reader checked that the quotation states the value
+#' (quote_backs_value()), which a span check cannot, so found again from the
+#' span alone it would count as verified here and not on the answer.
+#'
+#' What is not gr_verify_evidence()'s: that checks a row against the chunk it
+#' cites, and a row with no `source_text` is checked here against the whole
+#' document, so a quotation counts as found when it is anywhere in it.
+#'
+#' A row is checked against its own `source_text` where the reader recorded
+#' one, the text the arm read, and otherwise against the document as
+#' `ingest` reads it (an ingest specification; NULL is gr_ingest()'s
+#' default).
+#' @return `list(n, checked, share)`: the spans cited, those checked, and the
+#'   share of the checked ones found. `share` is NA when none could be
+#'   checked: none cited, none a quotation, or no text to check against.
 #' @noRd
-reading_evidence_check <- function(out, document) {
+reading_evidence_check <- function(out, document, ingest = NULL) {
   ev <- if (is.list(out)) out$evidence else NULL
-  spans <- if (is.data.frame(ev) && "text" %in% names(ev)) as.character(ev$text) else character(0)
-  spans <- spans[!is.na(spans) & nzchar(trimws(spans))]
-  if (!length(spans)) return(list(n = 0L, share = NA_real_))
-  txt <- tryCatch(suppressMessages(gr_ingest(document))$text, error = function(e) NA_character_)
-  if (is.na(txt)) return(list(n = length(spans), share = NA_real_))
-  found <- vapply(spans, function(s) isTRUE(span_match(s, txt)$verified), logical(1))
-  list(n = length(spans), share = mean(found))
+  none <- list(n = 0L, checked = 0L, share = NA_real_)
+  if (!is.data.frame(ev) || !"text" %in% names(ev) || !nrow(ev)) return(none)
+  spans <- as.character(ev$text)
+  cited <- !is.na(spans) & nzchar(trimws(spans))
+  if (!any(cited)) return(none)
+  kind <- if (!is.null(ev$kind)) as.character(ev$kind) else {
+    k <- unname(.gr_evidence_kind[as_chr1(out$reader, "")])
+    rep(if (is.na(k)) "verbatim" else k, nrow(ev))
+  }
+  sources <- if (!is.null(ev$source_text)) as.character(ev$source_text)
+             else rep(NA_character_, nrow(ev))
+  check <- cited & !is.na(kind) & kind != "answer"
+  if (any(check & is.na(sources))) {
+    txt <- tryCatch(as_chr1(suppressMessages(gr_ingest(document, ingest))$text, NA_character_),
+                    error = function(e) NA_character_)
+    sources[is.na(sources)] <- txt
+  }
+  found <- vapply(which(check), function(i) {
+    span_match(spans[i], sources[i], whole = identical(kind[i], "verbatim"))$verified
+  }, logical(1))
+  # The reader's refusal of a quotation for an extracted value stands.
+  stored <- ev[["verified"]]
+  field <- ev[["field"]]
+  if (!is.null(stored) && !is.null(field)) {
+    refused <- kind %in% "extracted" & !is.na(field) & as.logical(stored) %in% FALSE
+    found[refused[check]] <- FALSE
+  }
+  # A span with no text to check against is not a quotation that failed.
+  found <- found[!is.na(found)]
+  list(n = sum(cited), checked = length(found),
+       share = if (length(found)) mean(found) else NA_real_)
 }

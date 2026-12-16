@@ -4,7 +4,7 @@
 \alias{hr_gate}
 \title{Decide a proposal on held-out tasks}
 \usage{
-hr_gate(proposal, experiment, conf = 0.95)
+hr_gate(proposal, experiment, conf = 0.95, min_width = c("exact", "none"))
 }
 \arguments{
 \item{proposal}{An \code{\link[=hr_propose]{hr_propose()}} proposal.}
@@ -13,12 +13,23 @@ hr_gate(proposal, experiment, conf = 0.95)
 folder, with both arms of the contrast.}
 
 \item{conf}{The confidence level of the interval.}
+
+\item{min_width}{The least half-width of the t interval: \code{"exact"} (the
+default), the half-width of the exact bound for no variation on the
+same clusters, or \code{"none"}. See "No variation between clusters". A
+result with no variation uses the exact bound whatever this is.}
 }
 \value{
 An object of class \code{hr_gate}: a list with \code{verdict} (\code{"pass"} or
-\code{"fail"}), \code{reasons} (why it failed), \code{estimate}, \code{lower}, \code{upper},
-\code{tasks}, \code{clusters}, \code{margin}, \code{cost} (mean cost per run of each arm),
-\code{proposal_hash} and \code{hash}.
+\code{"fail"}), \code{reasons} (why it failed), \code{estimate}, \code{lower}, \code{upper}, \code{min_width},
+\code{interval} (\code{"t"}, \code{"t, widened"} or \code{"exact"}), \code{tasks}, \code{clusters}, \code{margin}, \code{cost}
+(mean cost per run of each arm, over the runs that say what they cost;
+\code{NA} for an arm with none), \code{spent_usd} (the sum over the same runs),
+\code{budget_checked} (whether every run said what it cost, so the spend
+could be held against the proposal's \code{max_usd}), \code{spend_unknown} (how
+many did not), \code{registration_checked} (whether every
+run carried a start time that could be compared with the proposal's),
+\code{runs_unstamped}, \code{notes}, \code{proposal_hash} and \code{hash}.
 }
 \description{
 \code{hr_gate()} tests a \code{\link[=hr_propose]{hr_propose()}} proposal on an experiment run after it
@@ -30,21 +41,83 @@ none), with a t interval on C - 1 degrees of freedom. The proposal passes
 when the lower end of the interval is above minus the margin, and, when
 its contrast asks for it, when the new arm also cost less per run.
 }
-\details{
+\section{No variation between clusters}{
+
+When the standard error is zero, most often because both arms pass every
+task, a t interval has no width and would pass any margin from two tasks.
+The gate then uses an exact bound that depends on how many clusters there
+are (\code{interval} is \code{"exact"}, and \code{notes} says so). A task's difference is
+never below -1, so the mean difference is at least minus the share of
+clusters in which the new arm is worse; the lower end is minus the
+one-sided Clopper-Pearson upper bound on that share, at the level of one
+end of the interval, and the upper end is the same bound on the share in
+which it is better. With no cluster worse the lower end is
+\code{-(1 - ((1 - conf) / 2)^(1 / C))}: at \code{conf = 0.95} a margin of 0.10
+needs 36 clusters and a margin of 0.05 needs 72. Fewer fail, with a
+reason that says more tasks are needed.
+
+The same bound is a floor under the t interval (\code{min_width = "exact"},
+the default). A cluster-robust t interval that rests on one or two
+clusters that differ is narrower than the data can support, and without
+the floor a result with one task worse could pass on fewer clusters than
+a result with none worse (31 clusters with one task worse passed a margin
+of 0.10 where 35 all tied fail). So the half-width of the t interval is
+never less than \code{1 - ((1 - conf) / 2)^(1 / C)}, the half-width the gate
+gives to a result with no variation on the same \code{C} clusters. When the
+floor is the wider of the two, \code{interval} is \code{"t, widened"} and \code{notes}
+says so; the ends are kept within -1 and 1. The floor uses only \code{conf}
+and the number of clusters. With differences of -1, 0 and 1 it binds only
+when about three clusters or fewer differ; with several seeds a task the
+differences are smaller and it can bind on ordinary data too. In effect
+a proposal whose estimate is not above zero needs the same number of
+clusters for its margin as a result with no variation: 36 for 0.10 and
+72 for 0.05 at \code{conf = 0.95}. \code{min_width = "none"} keeps the plain t
+interval, to measure what the floor costs; \code{notes} then says when the
+floor would have been wider.
+}
+
+\section{What the gate refuses}{
+
 The gate refuses, with an error, a proposal whose content changed since
 it was made (\code{hr_proposal_changed}), an experiment with a run that started
-before the proposal was registered (\code{hr_registration_after_scoring};
-each run's \code{started} stamp is read with its UTC offset, such as \code{-0600},
-and one with no offset as UTC), one
+before the proposal was registered (\code{hr_registration_after_scoring}), one
 that uses a task the change was found on (\code{hr_gate_not_heldout}), and one
 that spent more than the proposal allowed (\code{hr_gate_over_budget}).
+
+A run whose \code{spent_usd} is missing, not a number or negative does not say
+what it cost, and a table with no \code{spent_usd} column, or one whose column
+is neither numbers nor text, says it for no run. A factor is read by its
+labels. A \code{spent_usd} of \code{Inf} is refused as over the budget.
+Such a run is never counted as free in silence: the known spend is still
+held against \code{max_usd}, the gate still decides, with \code{budget_checked}
+\code{FALSE}, the count in \code{spend_unknown} and a line in \code{notes}, and
+\code{\link[=hr_signoff]{hr_signoff()}} carries \code{budget_checked} into the signature. When the
+contrast asks that the new arm cost less (\code{cost_test = TRUE}) and either
+arm has such a run, the gate fails: the cost per run is not known for
+every run, so the arms' costs cannot be compared.
+
+Each run's \code{started} stamp is read as ISO 8601 with its UTC offset, such
+as \code{-0600} (one with no offset as UTC), as a date-time, or, when it is a
+number, as seconds since 1970 in UTC. A stamp with no fraction of a
+second, as \code{\link[=hr_experiment]{hr_experiment()}} writes them, says only which second the run
+started in, so it is compared with the second the proposal was registered
+in: a run in the same second is accepted. A number or date-time with no
+fractional part is likewise taken as cut to the second, while text with a
+written fraction, even \code{.000}, claims that precision and is compared
+exactly. A stamp that is present but
+cannot be read is refused (\code{hr_gate_started_unreadable}), since the check
+cannot be made on it. Runs with no stamp, or no \code{started} column, cannot
+be checked: the gate still decides, with \code{registration_checked} \code{FALSE},
+the count in \code{runs_unstamped} and a line in \code{notes}, and \code{\link[=hr_signoff]{hr_signoff()}}
+carries \code{registration_checked} into the signature.
 }
+
 \examples{
 p <- hr_propose("short", hr_contrast("short", "long", margin = 0.1),
                 change = list(prompt = "short"), hypothesis = "As good, and cheaper.",
                 search_tasks = "s1", max_usd = 5)
-runs <- data.frame(arm = rep(c("short", "long"), 6), task = rep(paste0("h", 1:6), each = 2),
-                   correct = TRUE, spent_usd = rep(c(0.01, 0.02), 6))
+runs <- data.frame(arm = rep(c("short", "long"), 40), task = rep(paste0("h", 1:40), each = 2),
+                   correct = TRUE, spent_usd = rep(c(0.01, 0.02), 40))
 g <- hr_gate(p, runs)
 g
 hr_signoff(g, by = "A. Person")

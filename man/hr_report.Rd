@@ -18,7 +18,8 @@ hr_report(
   registration = NULL,
   auto_bootstrap_at = c(items = 300, clusters = 30),
   min_runs = 5L,
-  budget_stops = c("withhold", "drop_items", "count_wrong")
+  budget_stops = c("withhold", "drop_items", "count_wrong"),
+  registered_items = c("require", "note")
 )
 
 \method{print}{hr_bench_report}(x, digits = 3, ...)
@@ -77,6 +78,12 @@ stop: \code{"withhold"} (the default, the test is not run), \code{"drop_items"}
 the stops look like the budget running out) or \code{"count_wrong"} (the
 stops count as wrong, as elsewhere in the report). See "Budget stops".
 Without a registration, or without such a stop, it changes nothing.}
+
+\item{registered_items}{What a report with a registration does when the
+table does not hold the items the registration was made for:
+\code{"require"} (the default) refuses it with \code{hr_registration_mismatch},
+\code{"note"} reports it and says so in a note. See "Registered items".
+Without a registration it changes nothing.}
 
 \item{x}{An \code{hr_bench_report}.}
 
@@ -403,6 +410,39 @@ and a registration changed after it was made is refused (class
 \code{hr_registration_changed}). A registration read back with
 \code{\link[=hr_store_get]{hr_store_get()}} has \code{origin = "file"} and is checked by the SHA-256 of
 its stored form, its \code{record_sha256}.
+
+\strong{Registered items.} A registration fixes the margin before the results are seen, and that
+holds only if the items are fixed too: a table cut down to chosen items
+after scoring can pass a margin the whole benchmark fails. So with a
+registration from \code{\link[=hr_register_contrasts]{hr_register_contrasts()}} the report checks two things.
+\itemize{
+\item An \code{\link[=hr_benchmark]{hr_benchmark()}} result keeps one trace for every run, and each
+names its item. Every item those traces name must still have rows in
+\code{bench}. Leaving out an arm keeps every item and is allowed. So is
+leaving out the rows of a split that is not evidence: a benchmark run
+on \code{split = c("dev", "test")} is reported from its test rows, and the
+items of the dev split are not counted as removed. This rests on the
+split each trace records; a trace that records none (a benchmark saved
+by an older version) is counted whatever its split was.
+\item The report must score at least as many items as the registered design,
+the \code{n_items} of the \code{\link[=hr_mdd]{hr_mdd()}} given to \code{\link[=hr_register_contrasts]{hr_register_contrasts()}}:
+the design MDD the margin was checked against assumes that many. A
+benchmark run on only part of the registered splits, or with unlabelled
+items left out, can fall short.
+}
+
+Under \code{registered_items = "require"}, the default, a table that fails
+either check is refused with an error of class
+\code{hr_registration_mismatch}. Under \code{"note"} the report is made and a note
+gives the counts and says the verdicts are not the registered test.
+
+The checks have limits. A table with no traces (a plain data frame given
+a reference hash, or a benchmark whose \code{traces} attribute was removed)
+has no record of the items it ran, so only the count is checked. A
+registration does not record which items it was made for, so a table
+with enough items, none of them known to be missing, passes. The post
+hoc registration \code{\link[=hr_effort_check]{hr_effort_check()}} makes has no design and is not
+checked.
 
 Below 5 runs (\code{min_runs}) the report is descriptive only: point estimates without
 intervals, resamples or rank intervals. Cost and pass^k intervals (BCa),

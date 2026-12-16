@@ -802,7 +802,10 @@ tag_ocr_blocks <- function(blocks, ocr_done) {
 #' A page whose OCR fails keeps the text layer it had. Replacing it with ""
 #' threw away good text: under `ocr = "always"` a born-digital PDF whose OCR
 #' failed lost every page. As when OCR is not installed, a page counts as
-#' unread only when nothing of it became text.
+#' unread only when nothing of it became text. A page OCR ran on and returned
+#' no text for is handled the same way: it keeps its text layer, is not in
+#' `ocr_done`, and is in `unread` when it has no text. It used to lose a
+#' short text layer to the empty result and count as read.
 #'
 #' `confidence` is tesseract's mean word confidence (0 to 100) for each page
 #' OCR read, from a second pass over the same image with ocr_data(); `NA` for
@@ -845,14 +848,19 @@ ocr_pdf_pages <- function(path, pages, needs, opts,
     })
   }, parallel = opts$parallel, workers = workers, label = "OCR page")
   failed <- vapply(res, function(r) isTRUE(r$failed), logical(1))
-  pages[idx[!failed]] <- vapply(res[!failed], function(r) as_chr1(r$text), character(1))
+  text <- vapply(res, function(r) as_chr1(r$text), character(1))
+  # OCR read a page only when it returned text. One it ran on and found
+  # nothing in is treated as one it failed on: the text layer stays, the page
+  # is not marked as read by OCR, and it is unread when it has no text.
+  read <- !failed & !is.na(text) & nzchar(trimws(text))
+  pages[idx[read]] <- text[read]
   ocr_done <- rep(FALSE, length(pages))
-  ocr_done[idx[!failed]] <- TRUE
+  ocr_done[idx[read]] <- TRUE
   conf <- rep(NA_real_, length(pages))
   conf[idx] <- vapply(res, function(r) as_num1(r$confidence, NA_real_), numeric(1))
   conf[!ocr_done] <- NA_real_
   list(pages = pages, ocr_done = ocr_done,
-       unread = idx[failed & !nzchar(trimws(pages[idx]))],
+       unread = idx[!read & !nzchar(trimws(pages[idx]))],
        confidence = if (want_conf) conf)
 }
 

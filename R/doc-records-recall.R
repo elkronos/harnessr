@@ -82,8 +82,11 @@
 #'   different tiers are refused.
 #' @param held_out `NULL`, or the seeds kept out of the search: a logical
 #'   vector with one value per seed, or their row numbers. Every other seed is
-#'   counted as used to build the search. A seed marked both `held_out` and
-#'   `used_to_build` is refused.
+#'   counted as used to build the search. A paper with copies in `known`
+#'   (`duplicate_of`) is held out when any of its rows is named, so a copy left
+#'   off the list does not turn the paper into one used to build the search. A
+#'   seed marked both `held_out` and `used_to_build`, in one row or across the
+#'   copies of one paper, is refused.
 #' @param conf Confidence level of the intervals.
 #' @return An object of class `gr_search_recall`:
 #'   \describe{
@@ -141,11 +144,11 @@ gr_search_recall <- function(records, known, tier = NULL, held_out = NULL, conf 
                     "figure: give the papers you already know are relevant."),
              class = "gr_bad_seeds")
   }
-  used <- seed_used(seeds_raw, held_out, n)
-  tiers <- seed_tiers(seeds_raw, tier, n)
   # Two exports of one paper are one seed: counted twice, both copies raised
   # `n` and, when found, `found`.
   copy_of <- seed_copies(seeds_raw)
+  used <- seed_used(seeds_raw, held_out, n, copy_of)
+  tiers <- seed_tiers(seeds_raw, tier, n)
   rows <- seq_len(n)
   copies <- data.frame(seed = which(!is.na(copy_of)), copy_of = copy_of[!is.na(copy_of)])
   for (c in copies$seed) {
@@ -277,7 +280,7 @@ recall_frame <- function(x, arg) {
 #' Which seeds were used to build the search: the `used_to_build` column,
 #' every seed not in `held_out`, or both, which must not contradict.
 #' @noRd
-seed_used <- function(seeds, held_out, n) {
+seed_used <- function(seeds, held_out, n, copy_of = rep(NA_integer_, n)) {
   col <- seeds[["used_to_build"]]
   used <- rep(FALSE, n)
   if (!is.null(col)) {
@@ -300,6 +303,13 @@ seed_used <- function(seeds, held_out, n) {
     gr_abort(sprintf("`held_out` must be NULL, one TRUE or FALSE per seed, or row numbers from 1 to %d.",
                      n), class = "gr_bad_seeds")
   }
+  # A paper is held out when any of its rows is named: a copy left off the
+  # list is not a seed of its own, and reading it as used to build the search
+  # dropped the held-out paper it is a copy of. The clash below is by paper
+  # for the same reason.
+  paper <- ifelse(is.na(copy_of), seq_len(n), copy_of)
+  keep <- as.logical(stats::ave(as.integer(keep), paper, FUN = max))
+  used <- as.logical(stats::ave(as.integer(used), paper, FUN = max))
   clash <- keep & used
   if (any(clash)) {
     gr_abort(sprintf(paste0("%d seed(s) are marked both held out and used to build the search, ",

@@ -256,6 +256,38 @@
 #' [hr_store_get()] has `origin = "file"` and is checked by the SHA-256 of
 #' its stored form, its `record_sha256`.
 #'
+#' **Registered items.** A registration fixes the margin before the results are seen, and that
+#' holds only if the items are fixed too: a table cut down to chosen items
+#' after scoring can pass a margin the whole benchmark fails. So with a
+#' registration from [hr_register_contrasts()] the report checks two things.
+#'
+#' * An [hr_benchmark()] result keeps one trace for every run, and each
+#'   names its item. Every item those traces name must still have rows in
+#'   `bench`. Leaving out an arm keeps every item and is allowed. So is
+#'   leaving out the rows of a split that is not evidence: a benchmark run
+#'   on `split = c("dev", "test")` is reported from its test rows, and the
+#'   items of the dev split are not counted as removed. This rests on the
+#'   split each trace records; a trace that records none (a benchmark saved
+#'   by an older version) is counted whatever its split was.
+#' * The report must score at least as many items as the registered design,
+#'   the `n_items` of the [hr_mdd()] given to [hr_register_contrasts()]:
+#'   the design MDD the margin was checked against assumes that many. A
+#'   benchmark run on only part of the registered splits, or with unlabelled
+#'   items left out, can fall short.
+#'
+#' Under `registered_items = "require"`, the default, a table that fails
+#' either check is refused with an error of class
+#' `hr_registration_mismatch`. Under `"note"` the report is made and a note
+#' gives the counts and says the verdicts are not the registered test.
+#'
+#' The checks have limits. A table with no traces (a plain data frame given
+#' a reference hash, or a benchmark whose `traces` attribute was removed)
+#' has no record of the items it ran, so only the count is checked. A
+#' registration does not record which items it was made for, so a table
+#' with enough items, none of them known to be missing, passes. The post
+#' hoc registration [hr_effort_check()] makes has no design and is not
+#' checked.
+#'
 #' Below 5 runs (`min_runs`) the report is descriptive only: point estimates without
 #' intervals, resamples or rank intervals. Cost and pass^k intervals (BCa),
 #' rank intervals and the frontier share come from the cluster bootstrap in
@@ -301,6 +333,11 @@
 #'   the stops look like the budget running out) or `"count_wrong"` (the
 #'   stops count as wrong, as elsewhere in the report). See "Budget stops".
 #'   Without a registration, or without such a stop, it changes nothing.
+#' @param registered_items What a report with a registration does when the
+#'   table does not hold the items the registration was made for:
+#'   `"require"` (the default) refuses it with `hr_registration_mismatch`,
+#'   `"note"` reports it and says so in a note. See "Registered items".
+#'   Without a registration it changes nothing.
 #' @param x An `hr_bench_report`.
 #' @param digits Digits to print.
 #' @param pretty `TRUE` to indent the JSON.
@@ -389,9 +426,11 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
                       seed = 1, method = c("auto", "bootstrap", "cluster_t", "bayes", "exact"),
                       confirmatory = FALSE, registration = NULL,
                       auto_bootstrap_at = c(items = 300, clusters = 30), min_runs = 5L,
-                      budget_stops = c("withhold", "drop_items", "count_wrong")) {
+                      budget_stops = c("withhold", "drop_items", "count_wrong"),
+                      registered_items = c("require", "note")) {
   method <- match.arg(method)
   budget_stops <- match.arg(budget_stops)
+  registered_items <- match.arg(registered_items)
   at <- auto_bootstrap_at
   if (!is.numeric(at) || length(at) != 2L || anyNA(at) || any(at < 1)) {
     gr_abort("`auto_bootstrap_at` must be two numbers, items and clusters, each 1 or more.",
@@ -426,6 +465,9 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
                     "registration does not apply to it."), class = "hr_registration_mismatch")
   }
   d <- report_design(bench)
+  if (!is.null(registration)) {
+    d$notes <- c(d$notes, report_registered_items(bench, d, registration, registered_items))
+  }
   arms <- d$arms
   A <- length(arms); I <- length(d$items); C <- length(d$n); R <- length(d$runs)
   pairs <- report_pairs(contrasts, arms)
@@ -1318,4 +1360,62 @@ as_json.hr_bench_report <- function(x, pretty = TRUE, ...) {
   out$arms <- I(out$arms)
   out$notes <- I(out$notes)
   as_json.default(out, pretty = pretty, ...)
+}
+
+#' With a registration: whether `bench` still holds the items the benchmark
+#' ran, and as many scored items as the registered design. Returns the notes
+#' to add (none when both hold), or stops with `hr_registration_mismatch`
+#' under `mode = "require"`. `d` is report_design()'s result.
+#'
+#' The items the benchmark ran come from its `traces` attribute, one trace
+#' per run with the item in its `meta`; row subsetting keeps that attribute
+#' whole, so an item it names with no row left was removed after scoring.
+#' A trace whose `meta` gives a split other than test or final is left out:
+#' its item is not evidence and its rows may be dropped. A
+#' table without traces has no such record and only its count is checked. A
+#' registration with no design (hr_effort_check()'s post hoc one) is not
+#' checked: it fixed nothing before scoring.
+#' @noRd
+report_registered_items <- function(bench, d, registration, mode) {
+  design <- registration[["mdd", exact = TRUE]]
+  if (is.null(design)) return(character(0))
+  problems <- character(0)
+  ran <- unique(unlist(lapply(attr(bench, "traces"), function(tr) {
+    if (!inherits(tr, "gr_trace")) return(NULL)
+    # Only the test and final splits are evidence (check_no_dev()), so an
+    # item run on another split is not one the registered test needs. A
+    # trace with no split in its meta is counted: it cannot be shown to be
+    # outside them.
+    split <- tr$meta[["split", exact = TRUE]]
+    if (length(split) == 1L && !is.na(split) && !split %in% c("test", "final")) return(NULL)
+    id <- tr$meta[["item", exact = TRUE]]
+    if (is.null(id) || length(id) != 1L || is.na(id)) NULL else as.character(id)
+  }), use.names = FALSE))
+  gone <- setdiff(ran, as.character(unclass(bench)$item))
+  if (length(gone)) {
+    problems <- c(problems, sprintf(paste0(
+      "%d of the %d item(s) the benchmark ran have no row left in the table (first: %s), ",
+      "so items were removed after scoring"), length(gone), length(ran), gone[[1L]]))
+  }
+  n_design <- as_num1(design[["n_items", exact = TRUE]], NA_real_)
+  n_scored <- length(d$items)
+  if (!is.na(n_design) && n_scored < n_design) {
+    problems <- c(problems, sprintf(paste0(
+      "the report scores %d item(s) and the registered design has %s, so the design MDD ",
+      "the margin was checked against does not hold for it"), n_scored, format(n_design)))
+  }
+  if (!length(problems)) return(character(0))
+  what <- paste(problems, collapse = "; and ")
+  if (identical(mode, "require")) {
+    gr_abort(sprintf(paste0(
+      "The table is not the benchmark the contrasts were registered for: %s. A margin ",
+      "registered before scoring holds for the registered items only. Report the whole ",
+      "benchmark, or pass registered_items = \"note\" to report this table with a note."),
+      what), class = "hr_registration_mismatch", items_removed = length(gone),
+      items_scored = n_scored, items_registered = n_design)
+  }
+  sprintf(paste0(
+    "registered_items = \"note\": %s. The non-inferiority verdicts below are not the ",
+    "registered test: they hold for the items in this table only, and the design MDD shown ",
+    "is the one registered for every item."), what)
 }

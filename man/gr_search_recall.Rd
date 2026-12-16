@@ -30,8 +30,11 @@ different tiers are refused.}
 
 \item{held_out}{\code{NULL}, or the seeds kept out of the search: a logical
 vector with one value per seed, or their row numbers. Every other seed is
-counted as used to build the search. A seed marked both \code{held_out} and
-\code{used_to_build} is refused.}
+counted as used to build the search. A paper with copies in \code{known}
+(\code{duplicate_of}) is held out when any of its rows is named, so a copy left
+off the list does not turn the paper into one used to build the search. A
+seed marked both \code{held_out} and \code{used_to_build}, in one row or across the
+copies of one paper, is refused.}
 
 \item{conf}{Confidence level of the intervals.}
 }

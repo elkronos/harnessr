@@ -177,8 +177,18 @@ message_content_text <- function(content) {
 build_request_body <- function(client, messages, model, max_output, temperature,
                                schema, schema_name, info, extra, effort = NULL, tools = NULL) {
   temperature <- temperature %||% hr_options("temperature")
-  # Reasoning models reject `temperature`; sending it is a hard 400.
-  if (isTRUE(info$reasoning) || !isTRUE(info$supports_temperature)) temperature <- NULL
+  # A model whose profile says it takes no temperature is sent none: for the
+  # OpenAI reasoning models sending one is a hard 400. The profile's
+  # `supports_temperature` decides alone (model_takes_temperature()); being a
+  # reasoning model does not, so a reasoning model registered as taking one
+  # can be run at a set temperature.
+  if (!model_takes_temperature(info)) temperature <- NULL
+  # Array keywords of a caller's JSON Schema as arrays, whatever their length.
+  schema <- schema_arrays(schema)
+  if (!is.null(tools)) tools <- lapply(tools, function(t) {
+    t["parameters"] <- list(schema_arrays(t[["parameters", exact = TRUE]]))
+    t
+  })
 
   if (identical(client$api, "messages")) {
     body <- messages_request_body(client, messages, model, max_output, schema, tools)
@@ -231,6 +241,51 @@ build_request_body <- function(client, messages, model, max_output, temperature,
   utils::modifyList(body, extra %||% list())
 }
 
+#' A JSON Schema with its array keywords as JSON arrays.
+#'
+#' Request bodies are written with `auto_unbox = TRUE`, which turns a vector
+#' of length one into a bare value. `required = "path"` and `enum = "yes"`,
+#' the natural R spellings, then went out as `"required":"path"` and
+#' `"enum":"yes"`, which JSON Schema does not allow, and the provider refused
+#' every such request with a 400, while the same schema with two names
+#' worked. Here an atomic `required` or `enum` of any length becomes a list,
+#' as does each value of `dependentRequired`, and so does a `type` naming
+#' more than one type; a single `type` stays a string. A schema already
+#' written with lists is returned as it was.
+#'
+#' Only schemas are walked. The children of `properties`, `patternProperties`,
+#' `$defs`, `definitions` and `dependentSchemas` are schemas under names of
+#' the caller's choosing, so a property called "required" or "enum" is not
+#' taken for the keyword. `enum`, `const`, `default` and `examples` hold data
+#' and are not walked.
+#' @noRd
+schema_arrays <- function(schema) {
+  if (!is.list(schema) || !length(schema)) return(schema)
+  nms <- names(schema)
+  # An unnamed list is a list of schemas (anyOf, oneOf, allOf, prefixItems).
+  if (is.null(nms)) return(lapply(schema, schema_arrays))
+  maps <- c("properties", "patternProperties", "$defs", "definitions", "dependentSchemas")
+  data <- c("enum", "const", "default", "examples")
+  for (i in seq_along(schema)) {
+    key <- nms[i]
+    v <- schema[[i]]
+    if (is.null(v)) next
+    if (key %in% c("required", "enum")) {
+      if (is.atomic(v)) schema[[i]] <- as.list(unname(v))
+    } else if (identical(key, "type")) {
+      if (is.atomic(v) && length(v) > 1L) schema[[i]] <- as.list(unname(v))
+    } else if (identical(key, "dependentRequired")) {
+      # A map from a property name to the names it requires: each an array.
+      if (is.list(v)) schema[[i]] <- lapply(v, function(x) if (is.atomic(x)) as.list(unname(x)) else x)
+    } else if (key %in% maps) {
+      if (is.list(v)) schema[[i]] <- lapply(v, schema_arrays)
+    } else if (!key %in% data && is.list(v)) {
+      schema[[i]] <- schema_arrays(v)
+    }
+  }
+  schema
+}
+
 # Status codes worth retrying. 400 is NOT here: a malformed request will be
 # malformed on every attempt, and retrying it four times was pure waste.
 .retryable_status <- c(408L, 409L, 425L, 429L, 500L, 502L, 503L, 504L)
@@ -261,14 +316,41 @@ http_call <- function(client, url, body) {
   hdr <- httr::add_headers(.headers = headers)
   timeout <- request_timeout(client$timeout, body)
   attempt <- 0L
+  # How many attempts ended in a transport error after the request may have
+  # reached the provider (see transport_error_unsent()). A count, not a flag:
+  # each such attempt is a request the provider may bill.
+  maybe_billed <- 0L
   # Every attempt is a request the provider may bill, so the result says how
   # many there were.
   # A failed request left with gr_result()'s default usage read nothing from
   # the provider, so its zero is decided here and is "counted", not
   # "reported". Usage marked unknown (NA) is left for hr_call() to settle.
+  # A failure after an attempt that may have been billed is not a zero: a
+  # timeout on a long reply is cut off on this side while the provider
+  # finishes and bills it. Its usage is marked unknown, so hr_call() charges
+  # the prompt (settle_usage()), as the handler path does when a backend
+  # raises. That keeps a spending limit from being passed with the trace
+  # showing no spend.
+  # The unknown usage stands for one prompt. Every result also says how many
+  # attempts may have been billed (`maybe_billed_attempts`) and how many of
+  # them its usage does not already stand for (`prompts_owed`): three
+  # timeouts are three possibly billed requests, of which the unknown usage
+  # covers one and two are owed; a timeout and then a good reply owes one,
+  # since the reply's reported usage is of the last request alone. The caller
+  # that knows the prompt's size (client_send.gr_client()) adds one prompt
+  # for each one owed.
   done <- function(r) {
     r$attempts <- attempt
+    r$maybe_billed_attempts <- maybe_billed
+    r$prompts_owed <- maybe_billed
     u <- r$usage
+    if (!isTRUE(r$ok) && maybe_billed > 0L && is.null(u$provenance) &&
+        identical(as_int1(u$input, NA_integer_), 0L) &&
+        identical(as_int1(u$output, NA_integer_), 0L)) {
+      r$usage <- list(input = NA_integer_, output = NA_integer_)
+      r$prompts_owed <- maybe_billed - 1L
+      return(r)
+    }
     if (!isTRUE(r$ok) && is.null(u$provenance) &&
         identical(as_int1(u$input, NA_integer_), 0L) &&
         identical(as_int1(u$output, NA_integer_), 0L)) {
@@ -292,6 +374,7 @@ http_call <- function(client, url, body) {
       error = function(e) e
     )
     if (inherits(resp, "condition")) {
+      if (!transport_error_unsent(conditionMessage(resp))) maybe_billed <- maybe_billed + 1L
       if (attempt > client$max_retries) {
         return(done(gr_result(FALSE, error = paste0("Transport error: ", conditionMessage(resp)),
                               status = 0L, retryable = TRUE)))
@@ -331,6 +414,38 @@ http_call <- function(client, url, body) {
     return(done(gr_result(FALSE, error = sprintf("HTTP %d: %s", status, detail),
                           status = status, retryable = status %in% .retryable_status)))
   }
+}
+
+#' Whether a transport error says the request never reached the provider.
+#'
+#' TRUE only for the errors that happen before a request is sent: the host
+#' name did not resolve, no connection was made, or the TLS handshake failed.
+#' Anything else (a timeout while waiting for the reply, a connection dropped
+#' part way, an error this does not recognise) may have been received and
+#' billed, so it is FALSE and the request is charged its prompt. The test is
+#' on the wording libcurl gives, which is all httr passes on; a wording it
+#' does not know errs towards charging.
+#'
+#' Wordings of the send and receive phases are ruled out first, because the
+#' system's own error text repeats across phases: "Recv failure: Connection
+#' timed out" and "OpenSSL SSL_read: Connection timed out, errno 110" are what
+#' Linux gives when a firewall drops an idle connection during a long reply,
+#' after the request was sent. For the same reason the timeout wording is tied
+#' to the connect phase ("Connection timed out after N milliseconds", which
+#' libcurl gives only while connecting), a refused connection is read from
+#' "Failed to connect", and a certificate failure from the wordings of the
+#' handshake, not from the bare words.
+#' @noRd
+transport_error_unsent <- function(msg) {
+  msg <- as_chr1(msg, "")
+  sent <- paste0("recv failure|send failure|ssl_read|ssl_write|bytes received|",
+                 "receiving data|sending data|empty reply")
+  if (grepl(sent, msg, ignore.case = TRUE)) return(FALSE)
+  grepl(paste0("resolve host|resolve proxy|resolving timed out|failed to connect|",
+               "couldn'?t connect|could not connect|connection timed out after|",
+               "ssl connect error|ssl certificate problem|certificate verify failed|",
+               "peer certificate cannot be authenticated"),
+        msg, ignore.case = TRUE)
 }
 
 #' Whether this is a refusal because the account has no quota left.
@@ -383,8 +498,13 @@ parse_response <- function(resp, api) {
                                    encoding = "UTF-8"),
                      error = function(e) NULL)
   if (is.null(parsed)) {
+    # A 200 was sent and may have been billed, and its body says nothing of
+    # tokens: usage unknown, not zero, so hr_call() settles it against the
+    # prompt. It was left at gr_result()'s 0 and 0, which http_call() then
+    # stamped "counted".
     return(gr_result(FALSE, error = "Could not parse API response as JSON.",
-                     status = httr::status_code(resp)))
+                     status = httr::status_code(resp),
+                     usage = list(input = NA_integer_, output = NA_integer_)))
   }
   fld <- function(x, nm) if (is.list(x)) x[[nm, exact = TRUE]] else NULL
   err <- fld(parsed, "error")

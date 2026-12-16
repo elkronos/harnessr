@@ -27,8 +27,18 @@ An \code{ag_result}, as \code{\link[=ag_run]{ag_run()}} returns.
 at the same commit with the checkpoint's patch applied, the conversation
 as it was, and the caps less what the run had used. A run that ended
 \code{"stopped"} or \code{"error"}, or that was killed while running, can resume;
-one that ended in another state is done. The configuration must be the
-one the run started with: its hash is checked.
+one that ended in another state is done, and so is one whose error is the
+harness's own verdict on the run: \code{stop_reason} \code{"task_invalid"} (the
+baseline found the hidden tests already pass) or \code{"secret_in_output"}.
+Those are refused with an error of class \code{ag_not_resumable}. The
+configuration must be the one the run started with: its hash is checked.
+}
+\details{
+A run stopped in the middle of a step (an interrupt, or an error inside
+a tool) has tool calls the model made and never got a result for. The
+resumed conversation answers each of them with a note that the call was
+interrupted and may or may not have taken effect, since a provider
+refuses a conversation with an unanswered tool call.
 }
 \examples{
 \dontrun{

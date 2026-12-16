@@ -15,7 +15,8 @@ hr_experiment(
   run_usd = NULL,
   workers = 1L,
   worker_setup = NULL,
-  reruns = NULL
+  reruns = NULL,
+  tasks_changed = c("error", "warning", "ignore")
 )
 
 \method{print}{hr_experiment}(x, ...)
@@ -56,6 +57,12 @@ before its first run, or \code{NULL}. Used only when \code{workers} is above 1.}
 \item{reruns}{Names of arms meant to repeat an earlier arm with the same
 hash, to measure rerun noise, or \code{NULL}.}
 
+\item{tasks_changed}{What to do when a task has other content than the
+task of the same id had when the experiment first ran it: \code{"error"}
+(the default) refuses with class \code{hr_experiment_changed}, \code{"warning"}
+warns with class \code{hr_experiment_task_changed} and goes on, \code{"ignore"}
+does not check. The hash first recorded is kept in each case.}
+
 \item{x}{An \code{hr_experiment}.}
 
 \item{...}{Ignored.}
@@ -64,7 +71,8 @@ hash, to measure rerun noise, or \code{NULL}.}
 An object of class \code{hr_experiment}: the data frame
 \code{\link[=hr_experiment_read]{hr_experiment_read()}} returns, with the attributes \code{dir}, \code{stopped}
 (\code{"done"} or \code{"budget"}), \code{not_started} (the runs the budget left out,
-as \code{arm}, \code{task} and \code{seed}) and \code{spent_usd}.
+as \code{arm}, \code{task} and \code{seed}), \code{spent_usd} (what the budget counted) and
+\code{spend_unknown} (how many runs did not say what they cost).
 }
 \description{
 Runs every arm on every task once per seed, through \code{runner}, and writes
@@ -87,6 +95,17 @@ stays within \code{max_usd}; without \code{run_usd} a run starts while anything 
 left. When the budget stops the experiment, the result says so and
 lists the runs not started. The runs themselves are held to their own
 caps by the runner.
+
+\strong{A run that does not say what it cost.} A run whose \code{spent_usd} is \code{NA}
+or negative (an unpriced model, say) has an unknown cost. It is written
+with \code{spent_usd} \code{NA}, and the budget counts it as \code{run_usd}, the most it
+can have cost. With \code{max_usd} set and no \code{run_usd} there is no such bound,
+so the experiment stops there, as it does when the budget runs out, and
+starts no run until \code{run_usd} is given. Without \code{max_usd} it counts as 0.
+Each case warns (class \code{hr_experiment_unknown_spend}), the \code{spend_unknown}
+attribute counts such runs, and a restart counts the runs already written
+by the same rule. A run that returns no \code{spent_usd} at all is taken to
+have cost nothing.
 
 \strong{Workers.} With \code{workers} above 1, runs go to that many worker R
 sessions at a time, and this process writes each finished batch. A batch
@@ -123,10 +142,23 @@ as it goes has that counted instead of 0; the coding agent's runs
 do.
 
 \strong{What may not change.} The first run writes \code{experiment.json} with
-each arm's hash and the tasks. A restart whose arm of the same name has
-another hash is refused (class \code{hr_experiment_changed}): its runs would
-mix two configurations under one name. Adding arms, tasks or seeds is
-allowed.
+each arm's hash, the tasks and each task's hash. A restart whose arm of
+the same name has another hash is refused (class
+\code{hr_experiment_changed}): its runs would mix two configurations under one
+name. A restart whose task of the same id has other content is refused
+the same way: arms run before and after the change would be paired as if
+they had done the same work. \code{tasks_changed} turns that refusal into a
+warning or switches the check off, for tasks that hold something that
+differs from one session to the next without changing the work, such as
+a temporary path. A task is hashed by its content, with a function in it
+as its code; a task that has a \code{hash}, one non-blank string, is recorded
+under that instead, so a task can say for itself what makes it the same
+task. Values a function in a task has captured, the contents of an
+environment, and attributes are not part of the hash; give the task a
+\code{hash} when those matter. The hash goes by R's types, so \code{1L} and \code{1}
+are different content. An experiment started before task hashes were kept has them
+recorded at its next call and checked from then on. Adding arms, tasks or
+seeds is allowed.
 
 \strong{Arms that repeat another.} Two arms with the same hash run the same
 configuration, so a difference between them is rerun noise. That is

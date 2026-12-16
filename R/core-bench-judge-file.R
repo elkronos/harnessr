@@ -712,6 +712,23 @@ print.hr_judge_validation_check <- function(x, ...) {
 #' A verdict that changes with the order counts as unresolved, as in
 #' [hr_scorer_judge()].
 #'
+#' Every item must be judged. When the governor refuses a request, or a
+#' request fails without a reply, the function stops at that item with an
+#' error of class `hr_judge_revalidate_incomplete` and makes no record: an
+#' item with no verdict counts as one the judge did not pass, so a record
+#' from a run cut short would report a specificity earned on items the judge
+#' never saw. The condition holds `reason` (`"refused"` or
+#' `"request_failed"`), `limit` (the governor's limit, or `NA`), `item` (the
+#' row it stopped at), `judged` (the rows judged before it), `n_items` and
+#' `trace`, the judge's `gr_trace` so far, with what the requests cost. Give
+#' the governor room for `nrow(items)` times `judge_config$orders` requests.
+#' An empty reply counts as a failed request, and so does a response too
+#' long for the model, for which no request is sent. If the same item fails
+#' every time, take it out of `items` and `human` and run again.
+#' A reply that arrives and is not a valid verdict is the judge's own
+#' failure: it does not stop the run, and the item counts as one the judge
+#' did not pass.
+#'
 #' A new record shows what your judge says on those items. It cannot show
 #' that people made the human labels. Compare its figures with the shared
 #' record's: a large gap means the judge, the items or the labels are not
@@ -830,7 +847,12 @@ hr_judge_revalidate <- function(record, judge_config, items, human, client, gove
   judge <- if (logical_human) rep(NA, nrow(items)) else rep(NA_character_, nrow(items))
   outcome <- character(nrow(items))
   for (i in seq_len(nrow(items))) {
+    n_refused <- length(jt$refusals)
+    n_errors <- length(jt$errors)
     j <- judge_run(cfg, response[i], reference[i], client, jt, draw_index = draw_index)
+    if (identical(j$outcome, "failed")) {
+      revalidate_check_sent(j, jt, n_refused, n_errors, i, nrow(items))
+    }
     outcome[i] <- j$outcome
     if (identical(j$outcome, "answered")) {
       judge[i] <- if (logical_human) judge_passes(cfg, j$value) else j$value
@@ -842,4 +864,52 @@ hr_judge_revalidate <- function(record, judge_config, items, human, client, gove
                            conf = record$conf, seed = seed, task = record$task)
   attr(rec, "trace") <- jt
   rec
+}
+
+#' Stop a revalidation when a judgement failed because a request never got a
+#' reply: the governor refused it, or it failed on the way. Such an item was
+#' not judged, and a validation counts an item without a verdict as one the
+#' judge did not pass, so a record made from it would credit the judge with
+#' rejecting items it never saw. A reply that came back and did not parse is
+#' the judge's own answer and is left to count as it does elsewhere.
+#' `n_refused` and `n_errors` are the lengths of the judge trace's refusals
+#' and errors before the judgement.
+#' @noRd
+revalidate_check_sent <- function(j, jt, n_refused, n_errors, i, n) {
+  # Repaired as the trace repairs its own copy, so the two compare equal and
+  # the condition message is valid text whatever bytes the error held.
+  bad <- repair_utf8(as.character(j$verdicts$error[!j$verdicts$ok]))
+  refusals <- jt$refusals[seq_along(jt$refusals) > n_refused]
+  errors <- jt$errors[seq_along(jt$errors) > n_errors]
+  # A request that failed and was then retried with success leaves an error
+  # on the trace and a verdict in the judgement: only an error text a failed
+  # verdict carries counts.
+  sent <- repair_utf8(vapply(errors, function(e) as_chr1(e$error, "request failed"),
+                             character(1)))
+  if (length(refusals)) {
+    last <- refusals[[length(refusals)]]
+    reason <- "refused"
+    limit <- as_chr1(last$limit, NA_character_)
+    why <- sprintf("the governor refused a request (%s)",
+                   repair_utf8(as_chr1(last$message, "limit reached")))
+    advice <- ""
+  } else if (length(errors) && any(bad %in% c(sent, "request failed"))) {
+    reason <- "request_failed"
+    limit <- NA_character_
+    why <- sprintf("a request failed (%s)", bad[bad %in% c(sent, "request failed")][[1L]])
+    advice <- paste0(" If the same item fails every time (a response too long for the ",
+                     "model, or an empty reply), take it out of `items` and `human` and ",
+                     "run again.")
+  } else {
+    return(invisible(NULL))
+  }
+  gr_abort(sprintf(paste0(
+    "The judge was not run on every item: at item %d of %d %s, after %d item(s) were ",
+    "judged. No record is made, because an item with no verdict counts as one the judge did ",
+    "not pass, which would credit the judge with rejecting items it never saw. Run it ",
+    "again with a governor sized for %d item(s) in %d order(s) each, or once requests go ",
+    "through; the judge's trace so far is in the condition's `trace`.%s"),
+    i, n, why, i - 1L, n, j$verdicts$order[[nrow(j$verdicts)]], advice),
+    class = "hr_judge_revalidate_incomplete", reason = reason, limit = limit, item = i,
+    judged = i - 1L, n_items = n, trace = jt)
 }

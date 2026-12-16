@@ -76,8 +76,12 @@
 #'   `tags` filter matches each tag a run was put with, not the joined
 #'   column: `tags = "nightly"` keeps a run tagged `c("nightly", "gpt")`, and
 #'   `tags = NA` keeps runs with no tags.
-#' @param since `NULL`, or a time (POSIXct, or a string such as
-#'   `"2026-11-30"` read in UTC): keep runs that started then or later.
+#' @param since `NULL`, or a time: keep runs that started then or later. A
+#'   POSIXct, a Date, or a string read in UTC: a date such as `"2026-11-30"`,
+#'   or a date and time such as `"2026-11-30 10:00"` or, in the form the
+#'   store writes, `"2026-11-30T10:00:00Z"`. A numeric offset such as
+#'   `+02:00` after the time is applied. A string that is not a time in full
+#'   is refused with `gr_bad_setting`.
 #' @param all `TRUE` to list every snapshot of a run, not only the latest.
 #' @param uid `NULL` for the steps of every run `hr_store_runs()` lists, or
 #'   the uids of runs.
@@ -426,7 +430,10 @@ store_tags <- function(x) {
   if (!length(t)) NA_character_ else paste(as.character(t), collapse = ", ")
 }
 
-#' A `since` time, or NULL.
+#' A `since` time, or NULL. Text is read in UTC and must be read in full: a
+#' date, optionally followed by a time of day after a space or a `T`, then
+#' optionally `Z` or a numeric offset such as `+02:00`, which is applied.
+#' Text with anything else in it is refused, not read as the date alone.
 #' @noRd
 store_since <- function(since) {
   if (is.null(since)) return(NULL)
@@ -435,11 +442,43 @@ store_since <- function(since) {
     return(as.POSIXct(format(since), tz = "UTC"))
   }
   if (is.character(since) && length(since) == 1L && !is.na(since)) {
-    t <- tryCatch(as.POSIXct(since, tz = "UTC"), error = function(e) NA)
+    t <- store_since_text(since)
     if (!is.na(t)) return(t)
   }
-  gr_abort("`since` must be NULL, one POSIXct or Date, or one time as text.",
+  gr_abort(paste0("`since` must be NULL, one POSIXct or Date, or one time as text, such as ",
+                  "\"2026-11-30\", \"2026-11-30 10:00\" or \"2026-11-30T10:00:00Z\"."),
            class = "gr_bad_setting")
+}
+
+#' One time as text, read in UTC, or NA when the text is not a time in full.
+#' @noRd
+store_since_text <- function(x) {
+  na <- as.POSIXct(NA_real_, origin = "1970-01-01", tz = "UTC")
+  rx <- paste0("^([0-9]{4})[-/]([0-9]{2})[-/]([0-9]{2})",
+               "(?:[T ]([0-9]{2}):([0-9]{2})(?::([0-9]{2}(?:\\.[0-9]+)?))?",
+               "(Z|[+-][0-9]{2}:?[0-9]{2})?)?$")
+  x <- trimws(x)
+  m <- regmatches(x, regexec(rx, x, perl = TRUE))[[1]]
+  if (!length(m)) return(na)
+  hms <- if (nzchar(m[5])) sprintf("%s:%s:%s", m[5], m[6], if (nzchar(m[7])) m[7] else "00")
+         else "00:00:00"
+  t <- as.POSIXct(sprintf("%s-%s-%s %s", m[2], m[3], m[4], hms), tz = "UTC",
+                  format = "%Y-%m-%d %H:%M:%OS")
+  if (is.na(t)) return(na)
+  # strptime() reads the 31st of a 30-day month as the next month's 1st on
+  # some platforms: the date must come back as it was given.
+  if (!identical(format(t, "%Y-%m-%d", tz = "UTC"), sprintf("%s-%s-%s", m[2], m[3], m[4]))) {
+    return(na)
+  }
+  zone <- m[8]
+  if (nzchar(zone) && zone != "Z") {
+    digits <- gsub("[^0-9]", "", zone)
+    hh <- as.integer(substr(digits, 1L, 2L)); mm <- as.integer(substr(digits, 3L, 4L))
+    if (hh > 23L || mm > 59L) return(na)
+    # A local time ahead of UTC (+) is that much earlier in UTC.
+    t <- t - (if (startsWith(zone, "-")) -1 else 1) * (hh * 3600 + mm * 60)
+  }
+  t
 }
 
 #' Keep rows whose `column` is among `value`, for each filter.

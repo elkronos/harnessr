@@ -89,6 +89,10 @@
   hr_report.budget_stops = ev_untested(paste0(
     "\"withhold\": a registered test is not run when a governor stopped a run of an arm ",
     "it names; a rule that fails closed, not a tuned value.")),
+  hr_report.registered_items = ev_untested(paste0(
+    "\"require\": a report with a registration is refused when the table lacks items the ",
+    "benchmark ran or scores fewer items than the registered design; a rule that fails ",
+    "closed, not a tuned value.")),
   hr_error_correlation.seed = ev_untested(paste0(
     "Any fixed seed makes the hand-check sample repeatable; the value itself is not tuned.")),
   hr_error_correlation.n_strata = ev_untested(paste0(

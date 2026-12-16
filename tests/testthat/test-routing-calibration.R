@@ -219,7 +219,7 @@ test_that("a run a cap stopped is not scored as wrong, and the proposal stops th
   on.exit(unlink(c(root, dir), recursive = TRUE))
   set <- gr_reading_set(cap_specs(), "cal-cap", root)
   got <- cal_quietly(set, root, oracle_reader(), dir, routes = c("stuff", "map_reduce"),
-                     max_usd = 1, model = "mock", max_calls = 50)
+                     buckets = c(0, 4000, Inf), max_usd = 1, model = "mock", max_calls = 50)
   cal <- got$cal
   expect_true("gr_route_cap_stopped" %in% got$warnings)
   expect_identical(cal$caps$max_calls, 50)

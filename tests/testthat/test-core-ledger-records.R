@@ -346,7 +346,7 @@ test_that("a failed request records a counted zero, not a reported one", {
   local_clean_cache()
   hr_options(verbose = FALSE)
   testthat::local_mocked_bindings(
-    POST = function(url, ..., body = NULL, encode = NULL) stop("connection refused"),
+    POST = function(url, ..., body = NULL, encode = NULL) stop("Could not resolve host: x.invalid"),
     .package = "httr")
   tr <- hr_trace()
   res <- quiet(hr_call(ledger_client("chat", "gpt-4o", max_retries = 2L), "hi", trace = tr))

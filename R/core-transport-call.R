@@ -165,10 +165,15 @@ print.gr_result <- function(x, ...) {
 #'   come back empty. The API then no longer holds the reply to the smaller
 #'   cap, and the provider bills the extra tokens if the model uses them.
 #' @param temperature Sampling temperature, or `NULL` (the default) for
-#'   `hr_options("temperature")`. `hr_call()` drops it for reasoning models
-#'   and other models that reject it (see [hr_model_info()]), and on the
-#'   Messages API (`api = "messages"` in [hr_client()]), which takes none: the
-#'   trace then records it as `unsent_temperature` in the step's `params`, and
+#'   `hr_options("temperature")`. `hr_call()` drops it for a model registered
+#'   with `supports_temperature = FALSE` (see [hr_register_model()] and
+#'   [hr_model_info()]): that flag alone decides, so a reasoning model
+#'   registered with `supports_temperature = TRUE` is sent the temperature.
+#'   A temperature given here and dropped for that reason is warned about
+#'   once per model in a session (class `hr_temperature_dropped`); the session
+#'   default is dropped without a warning. On the Messages API
+#'   (`api = "messages"` in [hr_client()]), which takes none, the
+#'   trace records it as `unsent_temperature` in the step's `params`, and
 #'   `params_sent` has no temperature. An [hr_mock_client()],
 #'   [hr_backend_client()] or [hr_ellmer_client()] handler finds in
 #'   `params$temperature` the temperature an HTTP request would carry, so
@@ -231,6 +236,12 @@ print.gr_result <- function(x, ...) {
 #'   said about its reply (`NA` where it said nothing; `$model` stays the model
 #'   asked for), and `$attempts` is how many requests were sent for it,
 #'   retries included, 0 for a reply from a cache or a recording.
+#'   From [hr_client()], `$maybe_billed_attempts` is how many of those
+#'   requests ended in a transport error after the request may have reached
+#'   the provider (a timeout, a dropped connection), and so may have been
+#'   billed with no usage reported. `$usage$input` holds one prompt, counted
+#'   locally, for each of them that no reported usage stands for, so a
+#'   spending limit sees them; the usage is then marked counted or estimated.
 #'   `hr_call()` does not send a request that would pass one of the run's
 #'   limits (see [hr_governor()]). It signals a condition of class
 #'   `hr_budget_refused` and returns `ok = FALSE`, `$refused = TRUE`, an
@@ -367,14 +378,24 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   }
   # The cap as asked, for a replay key worked out for another model.
   asked_cap <- max_output
-  max_output <- call_cap(max_output, info, prompt_tokens)
+  # The tool definitions are sent with the prompt and take room in the window
+  # as it does, so the cap is held to what is left after them too.
+  # `prompt_tokens` stays the count of the message text: it is what a handler
+  # is given and the trace keeps.
+  tool_tokens <- tool_definition_tokens(tools, model)
+  max_output <- call_cap(max_output, info, prompt_tokens + tool_tokens)
 
   if (max_output <= 0L) {
     res <- gr_result(FALSE, error = sprintf(
-      paste0("Prompt is %d tokens but '%s' has a %d-token context window, leaving no room for a ",
+      paste0("Prompt is %d tokens%s but '%s' has a %d-token context window, leaving no room for a ",
              "reply. Segment more aggressively (lower `max_tokens` on the segmenter) or use a ",
              "larger-context model."),
-      prompt_tokens, model, info$context_window), status = 0L, model = model,
+      prompt_tokens,
+      if (tool_tokens > 0) {
+        sprintf(" (and its tool definitions about %s more)",
+                format(tool_tokens, scientific = FALSE))
+      } else "",
+      model, info$context_window), status = 0L, model = model,
       usage = usage_record(0L, 0L, "counted"), attempts = 0L)
     trace_record(trace, label, messages, res, params = list(model = model), seconds = 0)
     return(res)
@@ -384,11 +405,18 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   # HTTP request would carry: the caller's, else the session's
   # hr_options(temperature), and none for a model that takes none. A handler
   # used to get the caller's value alone, so a session temperature never
-  # reached a mock, backend or ellmer handler, and a reasoning model's
-  # handler was given a temperature its request would not carry. The keys
+  # reached a mock, backend or ellmer handler, and the handler of a model
+  # that takes none was given a temperature its request would not carry. The keys
   # are worked out from `temperature` as asked, as before.
   # A Messages request carries none at all (see messages_request_body()).
   temperature_sent <- call_temperature(temperature, info)
+  # A temperature the caller gave and the model's profile drops is said so,
+  # once per model: a comparison meant to run at temperature 0 would
+  # otherwise run at the provider's default with nothing to show it but an
+  # empty `params_sent$temperature`.
+  if (!is.null(temperature) && is.null(temperature_sent)) {
+    temperature_dropped_warn(model, temperature)
+  }
   unsent_temperature <- if (identical(client$api, "messages")) temperature_sent
   if (!is.null(unsent_temperature)) temperature_sent <- NULL
   params <- list(model = model, max_output = max_output, temperature = temperature_sent,
@@ -429,7 +457,8 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
               temperature = temperature, schema = schema, schema_name = schema_name,
               info = info, params = params, label = label, extra = extra,
               accept = accept, effort_map = effort_map, draw_index = draw_index,
-              draw_scope = draw_scope, asked_cap = asked_cap, tools = tools)
+              draw_scope = draw_scope, asked_cap = asked_cap, tools = tools,
+              tool_tokens = tool_tokens)
   # The replay key of this call, recorded on its step so a replay of the trace
   # looks it up by the same key (see replay_lookup()).
   rkey <- request_replay_key(req, model, params$effort)
@@ -629,7 +658,7 @@ overflow_refit <- function(messages, label, model, overflow, res) {
 governor_request <- function(client, req, sent) {
   cap <- if (is.list(sent)) as_num1(sent$max_output, NA_real_) else NA_real_
   if (is.na(cap)) {
-    cap <- reasoning_output_cap(req$max_output, req$info, as_num1(req$params$prompt_tokens, 0))
+    cap <- reasoning_output_cap(req$max_output, req$info, request_window_tokens(req))
   }
   prompt <- governor_input_tokens(client, req)
   model <- req$model
@@ -652,22 +681,26 @@ governor_request <- function(client, req, sent) {
 #'
 #' The trace counts the text of the messages, but a provider bills for more:
 #' a few tokens of framing per message and for the reply, the JSON schema a
-#' structured call sends, and any extra body fields. The governor checked the
+#' structured call sends, the definitions of the tools it offers, and any
+#' extra body fields. The governor checked the
 #' message count alone while the spend was charged on the provider's figure,
 #' so a run whose replies reached their cap ended above its limit. So the
-#' schema and the extra fields are counted as JSON, each message is given
+#' schema, the tool definitions and the extra fields are counted as JSON, each
+#' message is given
 #' `.gr_message_overhead` tokens and the reply `.gr_reply_overhead`, and the
 #' sum is raised by `safety_margin`, the slack the context budget already
 #' leaves for tokenizer error. It is a bound on what a tokenizer can count,
 #' not a promise about what a provider reports.
+#'
+#' The tool definitions are counted for every client, a mock included: a
+#' handler is given them, and the bound is of the request, not of who answers.
 #' @noRd
 governor_input_tokens <- function(client, req) {
   counted <- as_num1(req$params$prompt_tokens, 0)
-  json_tokens <- function(x) {
-    if (is.null(x) || (is.list(x) && !length(x))) return(0)
-    json <- jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA, null = "null", na = "null")
-    sum(hr_count_tokens(as.character(json), model = req$model))
-  }
+  json_tokens <- function(x) json_token_count(x, req$model)
+  # Counted once in model_call(); worked out here for a request built by hand.
+  tool_tokens <- req[["tool_tokens", exact = TRUE]] %||%
+    tool_definition_tokens(req$tools, req$model)
   schema <- if (!is.null(req$schema)) list(name = req$schema_name, schema = req$schema)
   # Only an HTTP client puts the extra body fields on the request; a handler
   # is never given them.
@@ -676,7 +709,48 @@ governor_input_tokens <- function(client, req) {
   }
   framing <- .gr_message_overhead * length(req$messages) + .gr_reply_overhead
   margin <- as_num1(hr_options("safety_margin"), 0.1)
-  ceiling((counted + framing + json_tokens(schema) + json_tokens(extra)) * (1 + max(margin, 0)))
+  ceiling((counted + framing + json_tokens(schema) + as_num1(tool_tokens, 0) +
+             json_tokens(extra)) * (1 + max(margin, 0)))
+}
+
+#' The tokens of `x` written as JSON, as a request body carries it; 0 for
+#' NULL or an empty list.
+#' @noRd
+json_token_count <- function(x, model) {
+  if (is.null(x) || (is.list(x) && !length(x))) return(0L)
+  json <- jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA, null = "null", na = "null")
+  as.integer(sum(hr_count_tokens(as.character(json), model = model)))
+}
+
+#' The tokens of a request's tool definitions, which a provider bills as
+#' prompt and which take room in the context window: counted as the JSON a
+#' request body carries. 0 without tools.
+#'
+#' The form counted is the Chat Completions one, which wraps each definition
+#' the most, with the two things the Messages form can add to it: the empty
+#' schema it writes for a tool without `parameters`, and the prompt-cache mark
+#' messages_request_body() puts on the last tool when there is no system
+#' prompt, counted in its longer, one-hour spelling. So the count is not below
+#' the count of what any of the three bodies build_request_body() writes
+#' sends, whichever client and cache setting the request goes out with.
+#' @noRd
+tool_definition_tokens <- function(tools, model) {
+  if (!length(tools)) return(0L)
+  defs <- lapply(tools, function(t) {
+    schema <- t$parameters %||% list(type = "object",
+                                     properties = stats::setNames(list(), character(0)))
+    list(type = "function", `function` = list(name = t$name, description = t$description,
+                                            parameters = schema))
+  })
+  defs[[length(defs)]]$cache_control <- list(type = "ephemeral", ttl = "1h")
+  json_token_count(defs, model)
+}
+
+#' The prompt-side tokens of a prepared request that the output cap is held
+#' clear of in the context window: the message text and the tool definitions.
+#' @noRd
+request_window_tokens <- function(req) {
+  as_num1(req$params$prompt_tokens, 0) + as_num1(req[["tool_tokens", exact = TRUE]], 0)
 }
 
 # Tokens a chat provider adds to each message for its role and delimiters, and
@@ -687,7 +761,9 @@ governor_input_tokens <- function(client, req) {
 
 #' The output cap a call is made with: the one asked for, or the model's, held
 #' to the model's limit and to what the context window leaves after the prompt.
-#' Zero or less when the prompt leaves no room.
+#' Zero or less when the prompt leaves no room. `prompt_tokens` is everything
+#' the cap is held clear of: model_call() passes the message text plus the
+#' tool definitions (tool_definition_tokens()).
 #' @noRd
 call_cap <- function(max_output, info, prompt_tokens) {
   cap <- as.integer(clamp(max_output %||% info$max_output, 1, info$max_output))
@@ -701,7 +777,51 @@ call_cap <- function(max_output, info, prompt_tokens) {
 #' @noRd
 call_temperature <- function(temperature, info) {
   temperature <- temperature %||% hr_options("temperature")
-  if (isTRUE(info$reasoning) || !isTRUE(info$supports_temperature)) NULL else temperature
+  if (!model_takes_temperature(info)) NULL else temperature
+}
+
+#' Warn, once a session for each model, that a temperature the caller gave
+#' was not sent because the model is registered as taking none.
+#'
+#' Only for a temperature given in the call: the session default
+#' (`hr_options("temperature")`) is dropped quietly, as it always was, since
+#' it is set for every model at once. The condition has class
+#' `hr_temperature_dropped`, so a caller that asks for a temperature "where
+#' the model takes one" can muffle it.
+#' @noRd
+temperature_dropped_warn <- function(model, temperature) {
+  model <- as_chr1(model, "")
+  seen <- hr_state$temperature_dropped_warned %||% character(0)
+  if (model %in% seen) return(invisible(FALSE))
+  hr_state$temperature_dropped_warned <- c(seen, model)
+  msg <- sprintf(paste0(
+    "temperature = %s was not sent to model '%s': it is registered with ",
+    "supports_temperature = FALSE, so its requests carry no temperature and the reply is ",
+    "sampled at the provider's default. If the model does take one, register it with ",
+    "hr_register_model(\"%s\", supports_temperature = TRUE). Shown once per model this ",
+    "session."), format(as_num1(temperature, NA_real_)), model, model)
+  gr_warn(msg, class = "hr_temperature_dropped", model = model)
+  invisible(TRUE)
+}
+
+#' Evaluate a call of the package's own that asks for a temperature, without
+#' the warning about a temperature that was dropped.
+#'
+#' Steps of the package that fix `temperature = 0` (the entailment check, the
+#' study design step, the synthesis repair) ask for it "where the model takes
+#' one". The person never set that temperature, so a warning about it would
+#' tell them nothing they can act on. Only the class `hr_temperature_dropped`
+#' is muffled; every other warning passes. The once per model record is put
+#' back as it was for the model, so a later `hr_call()` in which the person
+#' gives a temperature for the same model still warns.
+#' @noRd
+quiet_temperature_drop <- function(expr) {
+  withCallingHandlers(expr, hr_temperature_dropped = function(w) {
+    model <- as_chr1(w$model, "")
+    hr_state$temperature_dropped_warned <-
+      setdiff(hr_state$temperature_dropped_warned %||% character(0), model)
+    invokeRestart("muffleWarning")
+  })
 }
 
 #' The harnessr-replay-v2 key of a prepared request, for `model` at `effort`.
@@ -880,6 +1000,18 @@ client_send.gr_client <- function(client, req) {
   # provider says answered is kept apart, in `served_model`.
   out$model <- req$model
   out$usage <- settle_usage(out$usage, req$params$prompt_tokens, out$text)
+  # http_call() says how many attempts may have been billed that the usage
+  # above does not stand for (a timeout before a good reply, each timeout
+  # after the first of a call that failed). Each is charged one prompt here,
+  # where the prompt's size is known, so a spending limit never sees less
+  # than was sent. Part of the figure is then a local count, and the record
+  # says so. Once charged nothing is owed, so the field is not passed on.
+  owed <- as_int1(out$prompts_owed, 0L)
+  if (!is.na(owed) && owed > 0L) {
+    out$usage$input <- out$usage$input + owed * as_int1(req$params$prompt_tokens, 0L)
+    out$usage$provenance <- weaker_provenance(out$usage$provenance, local_provenance())
+  }
+  out$prompts_owed <- NULL
   out
 }
 
@@ -891,7 +1023,7 @@ client_send.gr_client <- function(client, req) {
 request_body <- function(client, req) {
   info <- req$info
   build_request_body(client, req$messages, req$model,
-                     reasoning_output_cap(req$max_output, info, req$params$prompt_tokens),
+                     reasoning_output_cap(req$max_output, info, request_window_tokens(req)),
                      req$temperature, req$schema, req$schema_name, info, req$extra,
                      effort = req$params$effort, tools = req$tools)
 }

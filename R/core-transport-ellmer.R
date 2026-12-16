@@ -577,10 +577,12 @@ ellmer_split_messages <- function(messages) {
 #' Token usage from an ellmer chat, with a local fallback.
 #'
 #' `$get_tokens()` returns a data frame whose exact columns are ellmer's to
-#' change. Rather than depend on a shape, read whatever looks like input and
-#' output counts and otherwise count locally. A wrong usage figure would
-#' silently corrupt every cost estimate and budget decision downstream, and this
-#' package's own tokenizer is deliberately biased to over-count.
+#' change. Rather than depend on a shape, read whatever looks like input,
+#' cached input and output counts and otherwise count locally. The input
+#' returned holds its cached part, as every usage record in this package
+#' does. A wrong usage figure would silently corrupt every cost estimate and
+#' budget decision downstream, and this package's own tokenizer is
+#' deliberately biased to over-count.
 #' @noRd
 ellmer_usage <- function(chat, params, txt) {
   local <- usage_record(as_int1(params$prompt_tokens, 0L), sum(hr_count_tokens(as_chr1(txt))),
@@ -602,12 +604,35 @@ ellmer_usage <- function(chat, params, txt) {
   }
   inp <- pick("^input|prompt")
   out <- pick("^output|completion")
+  # ellmer reports the input tokens a provider served from its prompt cache
+  # in a column of their own, `cached_input`, and leaves them out of `input`
+  # (for OpenAI `input` is the prompt less its cached tokens; for Anthropic it
+  # is the uncached remainder plus the cache writes). Reading `input` alone
+  # recorded a 10,000-token prompt with 9,800 cached as 200 tokens, priced the
+  # rest at nothing and kept it from the spending limit. They are counted into
+  # the input here and kept as `cached_input`, the shape the built-in client
+  # records (parse_response()), so a cached price applies when one is set and
+  # the input price when none is. A column that is absent or unusable adds
+  # nothing, as before.
+  cached <- pick("^cached")
+  # A negative sum is no count: it adds nothing and is not recorded, so an
+  # unfamiliar shape cannot lower the input.
+  if (!is.na(cached) && cached < 0L) cached <- NA_integer_
+  if (!is.na(inp) && !is.na(cached)) inp <- inp + cached
   # Both from ellmer: plain counts, which settle_usage() records as reported.
   # Either one counted here says so, as the whole local record does above.
-  if (!is.na(inp) && !is.na(out)) return(list(input = inp, output = out))
+  if (!is.na(inp) && !is.na(out)) {
+    u <- list(input = inp, output = out)
+    if (!is.na(cached)) u$cached_input <- cached
+    return(u)
+  }
+  # An input counted locally is of the whole prompt, so it already holds the
+  # cached part; the count is kept beside it, held to the input it is part of.
   usage_record(input = if (is.na(inp)) local$input else inp,
                output = if (is.na(out)) local$output else out,
-               provenance = local$provenance)
+               provenance = local$provenance,
+               cached_input = if (is.na(cached)) NA_integer_
+                              else if (is.na(inp)) min(cached, local$input) else cached)
 }
 
 #' Convert a JSON Schema object to an ellmer type.

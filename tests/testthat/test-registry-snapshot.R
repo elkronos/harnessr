@@ -20,6 +20,24 @@ listings_now <- local({
 
 listings_was <- function() readRDS(listings_path())
 
+# Descriptions reworded on purpose since the recording, by listing and row
+# name. Only the text shown changed: the name, stage, scope, default and row
+# order of each row are still held to the recording. `page_numbers` now drops
+# a "12." line only at the top or bottom of a page the caller knows, and
+# `headers_footers` without pages takes edge lines only from blocks of two or
+# more lines (cleaner_opts$header_no_pages), so the old text described what
+# the steps no longer do. Empty this list when listings.rds is next recorded.
+listings_reworded <- list(
+  gr_cleaners = c(
+    page_numbers = paste0(
+      "Drop decorated page-number lines ('Page 4', '- 12 -', '[12]', and '12.' ",
+      "at the top or bottom of a known page unless the line before runs on ",
+      "into it); bare numbers are kept"),
+    headers_footers = paste0(
+      "Drop running heads and feet: short lines repeated at the top or bottom ",
+      "of many pages, or at the edge of blocks of two or more lines where ",
+      "pages are not known (cleaner_opts$header_no_pages)")))
+
 test_that("the snapshot covers every listing and every built-in cleaner and extractor", {
   was <- listings_was()
   expect_setequal(names(was$listing), listings_functions)
@@ -45,8 +63,16 @@ for (f in listings_functions) {
       expect_identical(now$types[lead], was$types[kept])
       expect_identical(unname(now$types[-lead]), c("character", "character"))
       expect_identical(now$rownames, was$rownames)
+      recorded <- was$data
+      for (row in names(listings_reworded[[f]])) {
+        at <- which(recorded$name == row)
+        expect_length(at, 1L)
+        # The recording must differ here, or the entry above is stale.
+        expect_false(identical(recorded$description[at], listings_reworded[[f]][[row]]))
+        recorded$description[at] <- listings_reworded[[f]][[row]]
+      }
       expect_identical(now$data[, was$names[was$names %in% names(now$data)], drop = FALSE],
-                       was$data)
+                       recorded)
     })
   })
 }

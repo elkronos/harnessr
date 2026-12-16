@@ -375,11 +375,18 @@ hr_context_compare(tr, c("none", "clear_tool_outputs", "state_snapshot"),
 `plant_survival` is the share of planted strings that every request kept
 once they had appeared. Here it is 1 for every strategy: the run viewed
 the notes twice, and each strategy kept a copy in every request.
+`summary_requests` counts the requests a strategy made of its own, such as
+one that asks for a summary, and `summary_tokens` the tokens of their
+prompts. `total_tokens` and `usd` include them, so a strategy that buys
+shorter prompts with extra calls is compared on equal terms. Here both are
+0: none of the three calls a model.
 
 Three limits. No model is called, so the replies are the recorded ones: the
 replay shows what each request would have carried, not what the model would
 have done with it. A strategy that writes summaries needs a model, so it is
-refused unless you pass `client = hr_mock_client()` to answer in its place.
+refused unless you pass `client = hr_mock_client()` to answer in its place;
+the mock's replies are then priced at their own length, unless
+`summary_output_tokens` gives the tokens to assume for each.
 And a message the run's own strategy dropped before any request sent it
 cannot be restored.
 

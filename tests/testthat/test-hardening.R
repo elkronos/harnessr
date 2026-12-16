@@ -161,7 +161,8 @@ test_that("document-scoped cleaners fire and keep the block count aligned", {
   hdr <- paste(unlist(lapply(1:12, function(i)
     c("ACME CONFIDENTIAL", sprintf("Body paragraph %d with real content here.", i)))),
     collapse = "\n\n")
-  scanned <- quiet(gr_ingest(hdr, "scan"))
+  scanned <- quiet(gr_ingest(hdr, gr_ingest_spec(clean = "scan",
+                                                 cleaner_opts = list(header_no_pages = "edges"))))
   expect_false(grepl("ACME CONFIDENTIAL", scanned$text, fixed = TRUE))
   expect_true(grepl("Body paragraph 7", scanned$text, fixed = TRUE))
 })

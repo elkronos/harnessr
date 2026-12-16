@@ -15,7 +15,8 @@ hr_context_replay(
   prices = NULL,
   client = NULL,
   labels = NULL,
-  ...
+  ...,
+  summary_output_tokens = NULL
 )
 }
 \arguments{
@@ -53,19 +54,32 @@ and those whose label ends \code{".summarise"}. A request that is history
 under such a label is replayed only when \code{labels} names it.}
 
 \item{...}{Passed to \code{\link[=hr_context_apply]{hr_context_apply()}}, such as \code{keep} or \code{recent}.}
+
+\item{summary_output_tokens}{\code{NULL} (the default) to count the tokens of
+each reply the mock client gave to a request the strategy made, or one
+number of 0 or more: the output tokens to assume for each such request.
+It comes after \code{...}, so it must be given by its full name.}
 }
 \value{
 A data frame with one row per request: \code{step}, \code{tokens} (the
 replayed prompt's tokens), \code{messages}, \code{compacted} (whether the strategy
-changed the messages at that step), and a logical column \verb{plant_<name>}
-for each planted string. Its attribute \code{summary} is a list with
-\code{strategy}, \code{total_tokens}, \code{compactions}, \code{skipped} (the recorded
+changed the messages at that step), \code{summary_requests} (the requests
+the strategy made of its own at that step), \code{summary_tokens} (the
+tokens of their prompts), \code{summary_output_tokens} (the tokens of their
+replies, see \code{summary_output_tokens}), and a logical column
+\verb{plant_<name>} for each planted string. Its attribute \code{summary} is a
+list with \code{strategy}, \code{total_tokens} (the prompts of the replayed
+requests and of the strategy's own), \code{request_tokens} (the replayed
+requests alone), \code{summary_requests}, \code{summary_tokens},
+\code{summary_output_tokens}, \code{compactions}, \code{skipped} (the recorded
 requests left out of the replay, see \code{labels}), \code{plants} (a data frame
 of each plant's \code{name}, \code{first_step} it appeared in the history,
 \code{survived}, whether every request from then on kept it, and \code{kept},
-the share of those requests that did) and \code{usd} (the cache simulation's
-total, \code{NA} without \code{prices}). With \code{prices}, the attribute \code{cache}
-holds the \code{\link[=hr_cache_sim]{hr_cache_sim()}} result.
+the share of those requests that did), \code{usd} (the cache simulation's
+total plus \code{summary_usd}, \code{NA} without \code{prices}) and \code{summary_usd}
+(what the strategy's own requests cost, \code{NA} without \code{prices}). With
+\code{prices}, the attribute \code{cache} holds the \code{\link[=hr_cache_sim]{hr_cache_sim()}} result for
+the replayed requests.
 }
 \description{
 \code{hr_context_replay()} rebuilds, step by step, the history a recorded run
@@ -98,6 +112,24 @@ held.
 Nothing here calls a model. A strategy whose card says it makes extra
 calls (one that writes summaries) is refused unless \code{client} is a mock
 client (\code{\link[=hr_mock_client]{hr_mock_client()}}), which answers in its place.
+
+The requests a strategy makes of its own during the replay are costed
+with the requests it shortens, so that a strategy that buys shorter
+prompts with extra model calls is compared on equal terms. Each request
+the strategy records on the trace it is given (the built-in
+\code{"clear_then_summary"} records its summary requests) is counted at the
+step that made it: its prompt's tokens are in \code{summary_tokens} and in
+\code{total_tokens}, and with \code{prices} it is priced as a request that reads
+nothing from the cache, its prompt at the input price and its reply at
+the output price. The reply's length is the mock client's, which is not
+what a model would write: give \code{summary_output_tokens} for the tokens to
+assume for each reply. A strategy that calls a model without recording
+the request on the trace cannot be counted.
+
+These requests count against the session caps of \code{\link[=hr_options]{hr_options()}}, such as
+\code{max_calls}, over the whole replay. When one of them is refused at a cap
+the replay stops with an error, since a replay that went on would show a
+strategy that no longer compacts: raise the cap for the replay.
 }
 \examples{
 tr <- hr_trace()

@@ -16,7 +16,8 @@ gr_route_calibrate(
   run_usd = 0.5,
   tolerance = 0.05,
   model = NULL,
-  max_calls = NULL
+  max_calls = NULL,
+  tasks_changed = c("error", "warning", "ignore")
 )
 }
 \arguments{
@@ -56,12 +57,22 @@ chunks. A route that segments more finely can still need more; its
 runs are then reported as stopped, not as wrong. \code{Inf} switches the
 cap off, and the printed calibration then says so. The cap used is in
 the result's \code{caps}.}
+
+\item{tasks_changed}{What to do when the calibration is run again with
+the same \code{dir} and a question of the set has other content than the
+one first run under its id, passed to \code{\link[=hr_experiment]{hr_experiment()}}: \code{"error"}
+(the default) refuses, \code{"warning"} goes on with a warning of class
+\code{hr_experiment_task_changed}, \code{"ignore"} goes on silently. The tasks
+of \code{\link[=gr_reading_tasks]{gr_reading_tasks()}} are told apart by their question, their set and
+the content of their document, not by where \code{root} is, so a moved
+document folder needs none of this.}
 }
 \value{
 An object of class \code{gr_route_calibration}, a list with:
 \describe{
 \item{\code{table}}{One row per bucket and route: \code{bucket}, \code{route},
-\code{documents}, \code{runs} (scored runs, without those a cap stopped),
+\code{documents} (the distinct documents in the bucket, however many
+questions each has), \code{runs} (scored runs, without those a cap stopped),
 \code{stopped} (runs a cap stopped), \code{accuracy} (of the scored runs, \code{NA}
 with none), \code{mean_usd} (the mean cost in US dollars of the scored
 runs, the same runs as \code{accuracy}, and \code{NA} with none: a run a cap
@@ -75,7 +86,9 @@ above the cut-off among the routes no cap stopped there; with a
 cut-off of 0 every bucket lies above it; \code{NA} when no bucket lies
 above the cut-off or a cap stopped every route there),
 \code{tolerance}, \code{stopped_at} (the bucket at which stopped runs ended
-the proposal, or \code{NA}) and \code{apply}, the \code{\link[=hr_options]{hr_options()}} call that
+the proposal, or \code{NA}), \code{gap_at} (the bucket with no documents at
+which the proposal ended although longer buckets were measured, or
+\code{NA}) and \code{apply}, the \code{\link[=hr_options]{hr_options()}} call that
 would set it.}
 \item{\code{caps}}{The caps the runs were held to: \code{max_usd}, \code{run_usd}
 and \code{max_calls}.}
@@ -111,6 +124,23 @@ names the bucket, and a warning of class \code{gr_route_cap_stopped} says
 which cap to raise. Runs already written are kept when a calibration is
 run again with the same \code{dir}, stopped runs included, so calibrate again
 with a new \code{dir} after raising a cap.
+
+A bucket no document of the set falls in was not measured at all. When
+longer buckets were measured, the proposal does not step across it: the
+cut-off is the last bucket measured below the gap, \code{proposal$gap_at}
+names the empty bucket, and a warning of class \code{gr_route_bucket_gap}
+says so. When the shortest bucket is the empty one, nothing below it was
+measured and the cut-off is 0. Add documents of that length, or pass
+\code{buckets} the set fills.
+Empty buckets past the longest document are not a gap: the cut-off then
+is the longest document measured.
+
+What is compared are the readers named in \code{routes}, each at the default
+segmentation (\code{\link[=gr_segment]{gr_segment()}}). Automatic routing switches between
+recipes, which also set the segmentation, and above the cut-off it uses
+its own piecewise recipe, not necessarily the route \code{"stuff"} was
+compared against here (\code{proposal$above}). Read the proposal with that in
+mind, and pass in \code{routes} the reader your recipe above the cut-off uses.
 }
 \examples{
 \dontshow{if (FALSE) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}

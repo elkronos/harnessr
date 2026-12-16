@@ -293,6 +293,24 @@ model_entry <- function(id, given, as_of = NULL) {
         class = "gr_bad_setting", column = miss)
     }
   }
+  # A model registered as a reasoning model with nothing said about its
+  # temperature takes none: `supports_temperature` alone decides whether a
+  # request carries one (model_takes_temperature()), and the OpenAI reasoning
+  # models refuse one with a 400. Here and not in hr_register_model(), so a
+  # row of a models file (hr_load_models() leaves a blank cell out of
+  # `given`) gets the same default. An entry that already is a reasoning
+  # model keeps the flag it has, TRUE or FALSE, so repeating
+  # `reasoning = TRUE` in a later change does not undo what was said before.
+  # The flag is written into `given` and not left to `base`, because a call
+  # that gives both limits again starts from no base and would otherwise
+  # take the general default, TRUE.
+  cur <- hr_state$models[[id]] %||% hr_state$seed_models[[id]]
+  # `reasoning` is read with isTRUE() alone, as the entry stores it below, so
+  # a value that is not TRUE (1, "TRUE") makes no reasoning model and takes
+  # no temperature away.
+  if (has("reasoning") && isTRUE(given[["reasoning"]]) && !has("supports_temperature")) {
+    given$supports_temperature <- isTRUE(cur$reasoning) && isTRUE(cur$supports_temperature)
+  }
   defaults <- list(input_usd = NA_real_, output_usd = NA_real_, reasoning = FALSE,
                    supports_temperature = TRUE, kind = "chat", dimensions = NA_integer_,
                    cached_input_usd = NA_real_, cache_write_usd = NA_real_,
@@ -462,7 +480,11 @@ model_family_check <- function(family) {
 #'     `hr_options("price_max_age_days")` warns with class
 #'     `hr_stale_price`, once per model per session.}
 #'   \item{`context_window`, `max_output`}{Limits in tokens.}
-#'   \item{`reasoning`, `supports_temperature`}{`TRUE` or `FALSE`.}
+#'   \item{`reasoning`, `supports_temperature`}{`TRUE` or `FALSE`. A row that
+#'     makes a model a reasoning model and leaves `supports_temperature`
+#'     blank or out registers it as taking no temperature, as
+#'     [hr_register_model()] does; a model that already is a reasoning model
+#'     keeps the flag it has.}
 #'   \item{`kind`}{`chat` or `embedding`.}
 #'   \item{`dimensions`}{Embedding dimensions, for an embedding model.}
 #'   \item{`family`}{The model's family, such as `openai` or `anthropic`;

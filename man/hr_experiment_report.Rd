@@ -15,7 +15,8 @@ hr_experiment_report(
   B = 2000,
   seed = 1,
   min_runs = 5L,
-  balance = c("seeds", "tasks")
+  balance = c("seeds", "tasks"),
+  adjust = c("bonferroni", "none")
 )
 
 \method{print}{hr_experiment_report}(x, ...)
@@ -47,6 +48,11 @@ leaves out the seeds some task lacks, \code{"tasks"} the tasks that lack
 some seed. Passed to \code{\link[=hr_experiment_bench]{hr_experiment_bench()}}; what was left out is in
 \code{notes}.}
 
+\item{adjust}{How the labels and the MDD allow for several arms:
+\code{"bonferroni"} (the default) takes the comparisons other than the rerun
+as one family, \code{"none"} takes each comparison on its own. See "The
+family" above.}
+
 \item{...}{Ignored.}
 }
 \value{
@@ -55,7 +61,9 @@ An object of class \code{hr_experiment_report}, a list with
 \item{\code{comparisons}}{One row per arm other than the reference: \code{arm},
 \code{reference}, \code{rerun} (whether it is the rerun arm), \code{estimate},
 \code{lower}, \code{upper}, \code{p_disc}, \code{mdd}, \code{margin}, \code{margin_below_mdd},
-\code{label}, and \code{usd_per_solved} of the arm and of the reference.}
+\code{label}, \code{usd_per_solved} of the arm and of the reference, and
+\code{lower_family}, \code{upper_family} (the interval the label is read
+from) and \code{family} (the number of comparisons it allows for).}
 \item{\code{rerun}}{\code{flip_rate} and \code{estimate} of the rerun against the
 reference, or \code{NULL}.}
 \item{\code{metrics}}{\code{\link[=hr_experiment_metrics]{hr_experiment_metrics()}} of the runs compared.}
@@ -68,9 +76,9 @@ Compares every arm of an \code{\link[=hr_experiment]{hr_experiment()}} with the 
 the tasks and seeds every arm finished, through \code{\link[=hr_report]{hr_report()}}, and labels
 each comparison:
 \describe{
-\item{\code{"detected: better"} / \code{"detected: worse"}}{The interval of the
-difference in solved share leaves out 0.}
-\item{\code{"equivalent within margin"}}{The interval lies inside
+\item{\code{"detected: better"} / \code{"detected: worse"}}{The family interval
+of the difference in solved share leaves out 0.}
+\item{\code{"equivalent within margin"}}{The family interval lies inside
 (-\code{margin}, \code{margin}) and \code{margin} is at least the design MDD.}
 \item{\code{"not detected"}}{Neither. When \code{margin} is below the design MDD
 the row says so: at this many tasks an equivalence claim at that
@@ -80,6 +88,22 @@ cluster: no interval.}
 }
 }
 \details{
+\strong{The family.} With \code{adjust = "bonferroni"} (the default) the
+comparisons other than the rerun are one family of k, and a label is read
+from the family interval: the interval of \code{\link[=hr_report]{hr_report()}} at level
+1 - (1 - \code{conf}) / k, in \code{lower_family} and \code{upper_family}. That is the
+Bonferroni level, the one Holm's procedure applies in the worst case and
+the one the design MDD below is computed at, so the chance that any of
+the k labels says detected when no arm differs from the reference is at
+most 1 - \code{conf}. \code{lower} and \code{upper} stay the interval of each comparison
+on its own, at \code{conf}; with one comparison, and for the rerun, the two
+intervals are the same. \code{print()} shows the family interval, the one the
+label beside it was read from. With \code{adjust = "none"} every label is read from
+the interval at \code{conf} and the MDD is that of one comparison: each label
+then holds for its own comparison only, a note says so, and with several
+arms the chance that some label says detected by chance alone is above
+1 - \code{conf}.
+
 The \code{rerun} arm is the reference's configuration run again under another
 name. Its comparison with the reference measures rerun noise: the report
 gives the share of task and seed pairs whose outcome flipped between the
@@ -90,7 +114,8 @@ arm whose hash differs from the reference's warns (class
 
 The design MDD comes from \code{\link[=hr_mdd]{hr_mdd()}} with the tasks as items, their
 clusters, the share of task and seed pairs on which the two arms'
-outcomes differ as \code{p_disc} (at least one pair's worth), one-sided alpha \code{(1 - conf) / 2}, power 0.8 and Holm over the comparisons other than the rerun.
+outcomes differ as \code{p_disc} (at least one pair's worth), one-sided alpha \code{(1 - conf) / 2}, power 0.8 and Holm over the comparisons other than the rerun (one
+comparison with \code{adjust = "none"}).
 Clustered tasks (more than one per cluster) need \code{icc}.
 }
 \examples{

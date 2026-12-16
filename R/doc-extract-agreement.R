@@ -12,7 +12,8 @@
 #' Bookkeeping columns of an extraction table, never compared as fields.
 #' @noRd
 .gr_extract_bookkeeping <- c("document", "document_id", "n_filled", "n_unverified",
-                             "conflicts", "status", "duplicate_of", "error", "model_picks")
+                             "conflicts", "status", "duplicate_of", "error", "model_picks",
+                             "unknown_fields")
 
 #' The columns gr_extract(agreement_columns = TRUE) adds beside a field:
 #' `<field>_agreement` and `<field>_conflict`, for each field whose two
@@ -98,6 +99,18 @@ agreement_pair_columns <- function(nms) {
 #' no document counts twice. A data frame with a `status` column is read the
 #' same way.
 #'
+#' A value [gr_extract()] was given but could not read leaves an empty cell in
+#' its table. [gr_extract()] names those cells in the `unknown_fields` column
+#' of its table (one row's field names, separated by commas), and in its
+#' answers when it is run with `keep_answers = TRUE`; either is enough for the
+#' cell to be left out as unknown. A plain data frame can carry an
+#' `unknown_fields` column too. A [gr_extract()] result with neither, such as
+#' one made by an earlier version or a table whose column was dropped, cannot
+#' tell such a cell from a field the document does not report, and it is
+#' counted as not reported; `notes` then says how many empty cells sit in rows
+#' where that can have happened: those whose `n_unverified` is above zero or
+#' is missing. Only an `n_unverified` of zero rules it out.
+#'
 #' @section Comparing values:
 #' A `string` value is compared after folding case, quote marks, spaces and a
 #' trailing full stop, as [gr_extract()] does when two parts of one document
@@ -178,6 +191,7 @@ gr_extract_agreement <- function(x, y, fields = NULL, levels = NULL, by = "docum
   unmatched <- list(x = setdiff(tx$key, keys), y = setdiff(ty$key, keys))
 
   rows <- list(); pairs <- list(); notes <- character(0)
+  blind_x <- list(); blind_y <- list()
   for (nm in nms) {
     field <- agreement_field(nm, schema, tx$table[[nm]], ty$table[[nm]])
     level <- if (!is.na(lv[[nm]])) lv[[nm]] else
@@ -202,6 +216,8 @@ gr_extract_agreement <- function(x, y, fields = NULL, levels = NULL, by = "docum
     pairs[[nm]] <- data.frame(document = keys, field = nm, x = cx$label, y = cy$label,
                               x_state = cx$state, y_state = cy$state,
                               stringsAsFactors = FALSE)
+    blind_x[[nm]] <- keys[tx$blind[ix] & cx$state == "not reported"]
+    blind_y[[nm]] <- keys[ty$blind[iy] & cy$state == "not reported"]
     known <- cx$state != "unknown" & cy$state != "unknown"
     nr_x <- sum(known & cx$state == "not reported")
     nr_y <- sum(known & cy$state == "not reported")
@@ -241,6 +257,18 @@ gr_extract_agreement <- function(x, y, fields = NULL, levels = NULL, by = "docum
                                      "compared; see $unmatched."),
                               length(unmatched$x), length(unmatched$y)))
   }
+  for (side in list(list(arg = "x", cells = blind_x), list(arg = "y", cells = blind_y))) {
+    n_cells <- sum(lengths(side$cells))
+    if (!n_cells) next
+    docs <- unique(unlist(side$cells, use.names = FALSE))
+    notes <- c(notes, sprintf(paste0(
+      "`%s` is a gr_extract() result without its answers, and %d empty cell(s) in %d ",
+      "document(s) whose `n_unverified` is not zero (starting with '%s') were counted as not ",
+      "reported. Some may hold a value that could not be read as the field's type, which ",
+      "is unknown and should be left out: the table cannot tell the two apart. Run ",
+      "gr_extract(keep_answers = TRUE), or give an `unknown_fields` column, to count ",
+      "them correctly."), side$arg, n_cells, length(docs), docs[1]))
+  }
   dropped <- tx$duplicates + ty$duplicates
   if (dropped) {
     notes <- c(notes, sprintf(paste0("%d row(s) repeating another document's text were left ",
@@ -257,10 +285,16 @@ gr_extract_agreement <- function(x, y, fields = NULL, levels = NULL, by = "docum
 #' `unknown` marks rows whose every cell is unknown (the document was not
 #' read), `partial` rows where an empty cell is unknown rather than not
 #' reported (some requests failed), and `unknown_fields` the fields each
-#' row's answer recorded as given but unreadable.
+#' row's answer recorded as given but unreadable, or the row's `unknown_fields`
+#' column names (field names separated by commas or semicolons). `blind`
+#' marks the rows of a gr_extract() result that kept no answers and has no
+#' such column, where `n_unverified` is not a known zero (above zero, missing,
+#' or no such column): one of that row's empty cells may be a value that could
+#' not be read, and nothing in the table says which.
 #' @noRd
 agreement_rows <- function(t, arg, by) {
-  answers <- if (inherits(t, "gr_extraction")) t$answers else NULL
+  is_extraction <- inherits(t, "gr_extraction")
+  answers <- if (is_extraction) t$answers else NULL
   if (inherits(t, "gr_extraction")) t <- t$table
   if (!is.data.frame(t)) {
     gr_abort(sprintf("`%s` must be a gr_extract() result or a data frame.", arg),
@@ -288,12 +322,25 @@ agreement_rows <- function(t, arg, by) {
   status <- if ("status" %in% names(t)) as.character(t$status) else rep(NA_character_, nrow(t))
   # gr_extract() names its answers by document, whatever column rows match on.
   doc <- if ("document" %in% names(t)) as.character(t$document) else key
-  unknown_fields <- lapply(doc, function(k) {
-    a <- if (length(answers)) answers[[k]] else NULL
-    if (is.null(a)) character(0) else as.character(unlist(a$notes$unknown))
+  listed <- if ("unknown_fields" %in% names(t)) as.character(t[["unknown_fields"]]) else NULL
+  unknown_fields <- lapply(seq_along(doc), function(i) {
+    a <- if (length(answers)) answers[[doc[i]]] else NULL
+    from_answer <- if (is.null(a)) character(0) else as.character(unlist(a$notes$unknown))
+    from_column <- if (is.null(listed) || is.na(listed[i])) character(0)
+                   else trimws(strsplit(listed[i], "[,;]")[[1]])
+    union(from_answer, from_column[nzchar(from_column)])
   })
+  # n_unverified counts the unreadable cells among others, so only a known
+  # zero rules them out: a count above zero, a missing or unreadable count,
+  # and a table with no such column all leave them possible. Rows that failed
+  # or were skipped are unknown throughout, so they add nothing to the note.
+  unverified <- if (is_extraction && "n_unverified" %in% names(t)) {
+    suppressWarnings(as.numeric(as.character(t[["n_unverified"]])))
+  } else rep(if (is_extraction) NA_real_ else 0, nrow(t))
+  blind <- is_extraction && !length(answers) && is.null(listed)
   list(table = t, key = key, arg = arg, unknown = status %in% c("failed", "skipped"),
        partial = status %in% "incomplete", unknown_fields = unknown_fields,
+       blind = blind & (is.na(unverified) | unverified > 0),
        duplicates = sum(dup))
 }
 

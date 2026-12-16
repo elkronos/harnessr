@@ -30,9 +30,22 @@
 #'   \item{`tests_unrun`}{A test run that could not run the tests, such as
 #'     one that found no test files; the model saw no result.}
 #'   \item{`cache_rewrite`}{A model request whose prompt cache was mostly
-#'     lost, so the prompt was written to the cache again; `what` says
-#'     whether a compaction came just before.}
+#'     lost, so the prompt was written to the cache again; `what` is
+#'     `after_compaction` when a compaction came since the request before
+#'     it, and `other` when none did.}
 #' }
+#'
+#' The prompt cache is followed through the run's own requests only: those
+#' labelled `"agent.step.<n>"` when the trace has any, and otherwise every
+#' request but a summariser's. A request made on the side, such as the one
+#' a summary strategy makes (`"context.summary"`), has a different prompt,
+#' and a request that failed or recorded no cache figures says nothing
+#' about the cache, so none of these is read as a lost cache; all of them
+#' still count in `steps` and in the token totals. `tokens_rewritten` is
+#' what the requests with a lost cache wrote to it, each up to the amount
+#' that request lost. It is 0 for a request whose provider reports no cache
+#' writes; the lost cache is still counted in `cache_rewrites`, listed in
+#' `issues` and named in `findings`.
 #'
 #' A line of text from a run that holds the value of a credential this
 #' session knows (see [hr_secrets_found()]) is withheld.
@@ -251,6 +264,22 @@ ag_diag_unrun <- function(obs) {
   grepl("^Tests: error", obs) || grepl("No test files found", obs, fixed = TRUE)
 }
 
+#' Which steps are the run's own model requests, the ones its prompt cache
+#' is followed through: those labelled `"agent.step.<n>"` when the trace has
+#' any, and otherwise every request but a summariser's (`"context.summary"`
+#' or `"<label>.summarise"`), the rule hr_context_replay() uses.
+#' @noRd
+ag_diag_own_requests <- function(steps) {
+  model <- vapply(steps, function(s) !identical(s$kind %ag||% "model", "local"), logical(1))
+  label <- vapply(steps, function(s) {
+    l <- as.character(s$label %ag||% "")
+    if (length(l) && !is.na(l[1])) l[1] else ""
+  }, character(1))
+  agent <- model & startsWith(label, "agent.step.")
+  if (any(agent)) return(agent)
+  model & label != "context.summary" & !endsWith(label, ".summarise")
+}
+
 #' Read one run folder: its row of `runs` and its rows of `issues`.
 #' @noRd
 ag_diag_run <- function(dir) {
@@ -273,7 +302,9 @@ ag_diag_run <- function(dir) {
   prev <- NULL
   compacted <- FALSE
   views <- list()
-  for (s in steps) {
+  own <- ag_diag_own_requests(steps)
+  for (i in seq_along(steps)) {
+    s <- steps[[i]]
     d <- s$detail %ag||% list()
     if (!identical(s$kind %ag||% "model", "local")) {
       n_model <- n_model + 1L
@@ -285,14 +316,23 @@ ag_diag_run <- function(dir) {
       tcache <- tcache + cin
       twrite <- twrite + w
       model_s <- model_s + num(s$seconds)
-      if (!is.null(prev) && prev > 4000 && cin < 0.9 * prev) {
-        n_drop <- n_drop + 1L
-        rewritten <- rewritten + (prev - cin)
-        add(s$step, "", "cache_rewrite", if (compacted) "after_compaction" else "other",
-            sprintf("%d cached tokens of %d were lost.", as.integer(prev - cin), as.integer(prev)))
+      # The cache is followed through the agent's own requests that came
+      # back with a cache record. A request on the side (a summary) has
+      # another prompt and a failed one has no record: neither says the
+      # cache was lost, so neither moves `prev` nor clears `compacted`.
+      if (own[i] && !isFALSE(s$ok) &&
+          !(is.null(tk$cached_input) && is.null(tk$cache_write))) {
+        if (!is.null(prev) && prev > 4000 && cin < 0.9 * prev) {
+          n_drop <- n_drop + 1L
+          # Written again: what this request wrote, up to what was lost.
+          rewritten <- rewritten + min(w, prev - cin)
+          add(s$step, "", "cache_rewrite", if (compacted) "after_compaction" else "other",
+              sprintf("%d cached tokens of %d were lost; %d were written.",
+                      as.integer(prev - cin), as.integer(prev), as.integer(w)))
+        }
+        prev <- cin + w
+        compacted <- FALSE
       }
-      prev <- cin + w
-      compacted <- FALSE
       for (cl in s$tool_calls %ag||% list()) calls[[as.character(cl$id %ag||% "")]] <- cl
       next
     }
@@ -402,9 +442,15 @@ ag_diag_findings <- function(runs, issues) {
               nrow(put))
     })
   }
-  if (sum(runs$tokens_rewritten)) {
+  if (sum(runs$cache_rewrites)) {
     after <- issues$kind == "cache_rewrite" & issues$what == "after_compaction"
-    out <- c(out, sprintf(paste0("%s tokens were written to the prompt cache again after %d ",
+    # A provider may report cache reads and no cache writes: the lost cache
+    # is still a finding, and the sentence then claims no write.
+    out <- c(out, if (!sum(runs$tokens_rewritten)) {
+      sprintf(paste0("%d request(s) lost most of the prompt cache, %d of them just after a ",
+                     "compaction; these traces record no cache writes for them."),
+              sum(runs$cache_rewrites), sum(after))
+    } else sprintf(paste0("%s tokens were written to the prompt cache again after %d ",
                                  "lost cache(s), %d of them just after a compaction; normal ",
                                  "cache writes were %s."),
                           format(sum(runs$tokens_rewritten), big.mark = ","),

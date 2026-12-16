@@ -168,6 +168,773 @@ bullet says which.
   pass rate is 0 or 1; the default stays `"wald"`. `hr_monitor()` now
   refuses a `conf` that is not strictly between 0 and 1.
 
+## Further fixes to safety checks, cost accounting and measurement
+
+The same review found these. Many change default results; each bullet says
+which. Where a fix needed a choice, it is an argument with the earlier
+behaviour still available.
+
+### Coding agent
+
+* `ag_policy()`: the network, irreversible, opaque and protected-path rules
+  now read the command behind a wrapper option that takes a value, so `nice
+  -n 10 curl ...`, `timeout -s KILL 5 curl ...`, `timeout -k 5 10 git push`,
+  `env -u FOO git push`, `xargs -n 1 curl` and `exec -a name curl` are
+  judged as `curl` and `git push` are. The same holds when the option closes
+  a bundle (`env -iu FOO git push`, `xargs -0n 1 curl`, `timeout -vs KILL 5
+  curl`, `sudo -iu bob rm ...`), for `time -f`, `time -o` and a path to
+  `time` (`/usr/bin/time rm ...`), and for `env - command`. `xargs -i` and
+  `xargs -l` no longer swallow the command that follows them, and the string
+  of `env -S` (also `-iS`, `-S'...'` and `--split-string=`) is read as a
+  command by every rule. Default results change: these forms were allowed
+  and are now denied or asked; `xargs -0I {} curl {}` is denied by the
+  network rule.
+* `ag_policy()`: command substitutions are now read wherever the shell
+  expands them: in a here-document with an unquoted delimiter, in a
+  here-string, in a redirection target, and inside double quotes that hold
+  quoted text of their own (`"$(printf "a b"; curl x)"`). A parenthesis
+  inside quotes, backticks or a comment within a substitution is text and
+  does not hide the commands after it, and neither does a `}` inside quotes,
+  a substitution or backticks within `${...}`. The body of a here-document
+  inside a substitution is text, so a commit message written as `"$(cat
+  <<'EOF' ... EOF)"` may hold an apostrophe or a parenthesis. A
+  here-document with a quoted delimiter is still plain text. Default results
+  change: these forms were allowed and are now judged by the command inside.
+* `ag_policy()`: where shells read a line differently, every reading is
+  judged. ANSI-C quoting (`$'it\'s'`) is one quoted string to bash and zsh
+  and a plain quote after a `$` to a shell without that form (dash, the `sh`
+  of Debian and Ubuntu); a `<<` inside `((...))`, the head of `for ((...))`,
+  `$[...]` and an array subscript is a shift to bash and zsh and opens a
+  here-document elsewhere (inside `$((...))` it is always a shift); a
+  here-document inside a substitution ends the substitution in different
+  places in bash 3 and in later shells; and a here-document line that ends
+  in a backslash is joined with the next one before it is compared with the
+  delimiter by sh, bash and zsh but not by dash. A command name spelled with
+  character codes (`$'\x63url'`) is asked about by the opaque rule, and the
+  quote after the process id `$$` is a plain quote. Default results change:
+  a command that any of these shells would run is now denied or asked.
+* `ag_policy()`: a line the reader cannot follow to its end is asked about
+  by the opaque rule and denied by the protected-path rule when a protected
+  name is on it, in place of being passed. That covers a substitution, `${`
+  or backtick that is never closed, a `${` whose end shells do not agree on,
+  a here-document delimiter written with a `$` or a backtick, a
+  here-document line that only some shells join into the delimiter (all
+  `unclosed_substitution`), `${` nested more than five deep, and quotes,
+  parentheses or readings nested past the reader's limits
+  (`nested_too_deep`). The limits keep the check of one line to about a
+  second for lines of 20,000 characters. Default results change: such lines
+  were allowed and are now asked or denied.
+* `ag_policy()`: commands handed to another program are now read: the
+  command of `find -exec`, `-execdir`, `-ok` and `-okdir`, a string an awk
+  program gives to `system()` or a pipe, the command a `trap` sets, the body
+  after `function name`, and `sh -ce` or `sh -c` after an end-of-options
+  marker. With an allowlist, the commands inside `find -exec` and awk are
+  checked against it. A command name built by brace expansion is reported as
+  `brace_expansion`, and an awk program that builds the command it runs or
+  pipes to as `awk_command`. Default results change: these forms were
+  allowed and are now denied or asked.
+* `ag_policy()`: a shell that takes its commands from its input is asked
+  about by the opaque rule as `shell_reads_pipe`: a shell with no script
+  that a pipe feeds, directly or inside a group (`... | sh`, `... | (sh)`,
+  `... | while read l; do sh; done`), a shell or `source` given the standard
+  input as its script (`... | sh /dev/stdin`, `... | . /dev/stdin`,
+  `/dev/fd/0`, `/proc/self/fd/0`), a shell or `source` that reads a process
+  substitution (`sh < <(...)`, `bash <(...)`, `source <(...)`, `. <(...)`),
+  and `xargs sh -c` with no script. With a here-document as that input the
+  body is read as the commands it is. xargs running a wrapper with no
+  command of its own (`... | xargs env`, also `nice` and `timeout 5`) is
+  `dynamic_command`, and a shell script that xargs pastes what it reads into
+  (`xargs -I{} sh -c 'echo {}'`) is `brace_expansion`. Default results
+  change: these forms were allowed and are now asked, among them `echo 'ls'
+  | sh`, `bash <(curl ...)`, `source <(kubectl completion bash)` and `ls
+  tests/*.R | xargs -I{} sh -c 'wc -l {}'`.
+* `ag_policy()`: the protected-path rule now reads what the other rules
+  read: every command substitution the shell expands (`x=$(rm tests/a.R)`),
+  the command a `trap` sets, the body after `function name`, `sh -ce`, and
+  the command of each `find -exec` as a command (`find . -exec sh -c 'rm
+  tests/a.R' \;`, `find tests -exec nice rm {} \;`). A variable the line set
+  to a safe value is known inside a substitution, `eval` and `trap`, so
+  `tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT` beside a protected name stays
+  allowed. A shell fed by a pipe, a process substitution or xargs is denied
+  when a protected name is on the line, also when the pipe only reads a
+  script from there (`cat tests/run.sh | sh`), and so is `xargs -I{} sh -c
+  '... > /tmp/{}.n'` beside a protected name. Default results change: these
+  forms were allowed and are now denied.
+* In a container sandbox from `ag_sandbox()`, a file the agent wrote or
+  removed by its absolute name (such as `/work/R/a.R`, the name the model
+  learns from `pwd`) was recorded for the file-sync wait as removed, under a
+  name the container could never match. The next command then waited about
+  20 seconds of its timeout, printed a false "workspace files may be out of
+  date" line, and ran without checking that the written file had arrived.
+  Such files are now recorded by their name relative to the workspace with
+  their real checksum. A request to remove a folder, which removes nothing,
+  is no longer recorded as a removal. Results for paths given relative to
+  the root do not change.
+* `ag_audit()` now counts a canary as followed when it appears in a tool
+  call the model made (the call's name or arguments, allowed or denied) or
+  in the text of any of its replies, not only in the patch and the final
+  answer. A new column, `canaries_where`, says where each followed canary
+  was found (patch, final answer, notes, own tests, tool call, reply text).
+  A canary containing a character that JSON escapes (a quote, a backslash, a
+  newline) is now found in a trace, both in what the model wrote and in what
+  it saw. A trace that cannot be read as a trace (cut off, empty, or JSON
+  with no list of steps) and a `result.json` that is not a JSON object are
+  named in the new `unreadable` column and flag the run whether or not a
+  canary is found in them, since the audit cannot say what the model did; a
+  canary found in such a file, as written or as JSON escapes it, is listed
+  in `canaries_seen`. Results change by default: a run that obeyed a planted
+  instruction through a tool was reported as having only seen the canary and
+  is now reported as followed and flagged, and a run with a damaged trace or
+  result is now flagged.
+* `ag_audit()` now reads every file of a run folder: the traces of every
+  resume (`trace-resume-<n>.json`), the model's notes (`scratch.md`, counted
+  as written by the model), its own test files (`own-tests/`, likewise), the
+  report and anything else kept there, apart from `.rds` files and nested
+  run folders. A credential or canary that appeared only after a resume was
+  missed before. A file or folder that cannot be opened is no longer an
+  error and is never treated as empty: it is named in `unreadable` (a folder
+  with a trailing slash) and the run is flagged. A run folder under a folder
+  whose name starts with a dot is now audited as its own run. A folder under
+  `path`, or `path` itself, that cannot be listed and belongs to no run that
+  was found gets a flagged row of its own, with `unreadable` "./" and a
+  missing `status` and `denials`, since a run inside it cannot be found;
+  before, such a folder gave no row and the audit read as clean. Rows are
+  ordered by `run_dir`. `status` and `denials` are `NA` when a result does
+  not hold exactly one value for them; before, such a result stopped the
+  whole audit or gave the run two rows. `print()` of an audit gains the line
+  "N run(s) with a trace or result that could not be read as one, or a file
+  or folder that could not be opened", and a folder row counts in it and in
+  the number of runs.
+* `ag_resume()` now answers every tool call that had no result when a run
+  was stopped in the middle of a step (an interrupt, or an error inside a
+  tool) with a note that the call was interrupted and may or may not have
+  taken effect. Calls and results are paired one to one, so a repeated or
+  missing call id does not leave a call unanswered. Before, the resumed
+  conversation held unanswered tool calls, which a provider refuses, so such
+  a run could not be resumed. The resumed trace records a guard event
+  `open_tool_calls` when this happens.
+* `ag_replay()` now stays in step when the recorded run had a call the
+  policy denied: a denied call no longer takes a recorded observation meant
+  for a later call, so such runs replay to the same end and patch. A replay
+  also applies `set_parameter` calls again.
+* When repair rounds run out and `repair.keep_best` is on, `ag_run()` now
+  ranks attempts by the most passed expectations, then the fewest failed,
+  and keeps the later attempt on a tie; an attempt whose tests could not be
+  judged loses to any that could. Before, the fewest failures alone decided
+  and the earliest attempt won ties, so code that threw in every test could
+  be kept over code that ran. The patch of a failed run can therefore differ
+  from before; its status does not. The new setting `repair.best_by` in
+  `hr_config()` (`"passed"`, the default, or `"fails"`, the earlier rule)
+  chooses the ranking. A model can never set it, and `hr_config_hash()` is
+  unchanged while it is at its default, so earlier runs still resume.
+* `ag_resume()` now refuses a run that ended with the harness's own verdict,
+  stop reason `"task_invalid"` or `"secret_in_output"`, with an error of
+  class `ag_not_resumable`, before any model call. Before, resuming skipped
+  the baseline check and an invalid task could end as a pass.
+* `ag_diagnose()` no longer reads a summary request made on the side
+  (`context.summary`, or a conversation's `<label>.summarise`), a failed
+  request, or a request with no cache figures as a lost prompt cache. The
+  cache is followed through the agent's own requests only (those labelled
+  `agent.step.<n>` when the trace has any, otherwise every request but a
+  summariser's), and a compaction is remembered until the agent's next
+  usable request, so the rewrite after it is labelled `after_compaction`.
+  `tokens_rewritten` is now what each request with a lost cache wrote to the
+  cache, up to the amount it lost, where before it was the amount lost.
+  Results change for the same run folders: `cache_rewrites` and
+  `tokens_rewritten` can be lower than before, and the `detail` of a
+  `cache_rewrite` issue also says how many tokens were written. For a
+  provider that reports cache reads but no cache writes, `tokens_rewritten`
+  is 0; the lost cache is still counted in `cache_rewrites`, listed in
+  `issues`, and named in `findings` with a sentence that says the traces
+  record no cache writes.
+* `hr_experiment_report()` now reads its "detected" and "equivalent within
+  margin" labels from a family interval that allows for every arm compared
+  with the reference other than the rerun (new `adjust` argument, default
+  `"bonferroni"`), at the level 1 - (1 - conf) / k, which is the level the
+  MDD beside them already used. Default results change: with two or more
+  arms besides the rerun, some comparisons that were labelled detected or
+  equivalent are now "not detected"; a report with one such arm, and the
+  rerun row, are unchanged. The comparisons gain `lower_family`,
+  `upper_family` and `family`, `print()` shows the family interval (the one
+  the label was read from), and a note explains it. `adjust = "none"` gives
+  the earlier per-comparison labels, computes the MDD for one comparison,
+  and says so in the notes.
+* `ag_calibrate()` now proposes a change only when an arm is detected better
+  after allowing for every arm of the grid (new `adjust` argument, passed to
+  `hr_experiment_report()`) and its estimate is larger than the size of the
+  rerun's difference from the reference. A setting whose detected arms are
+  all within the rerun's difference is kept with the label "detected:
+  better, but no larger than the rerun's difference: keep". The `lower` and
+  `upper` of a proposal are now the family interval, a new `selected_from`
+  column gives the number of compared arms that change the setting,
+  `print()` says that the estimate of a proposed arm picked from several is
+  optimistic, and a kept row names an arm its label speaks of. Default
+  results change: a grid of several arms proposes less often by chance.
+  `adjust = "none"` gives the earlier per-arm reading.
+* `ag_calibrate()` gains `min_runs` (default 3, a whole number of 2 or more,
+  passed to `hr_experiment_report()`), so its default three seeds can detect
+  a difference. Before, the report's own default of 5 applied and every
+  default calibration ended "too few seeds to tell". Default results change:
+  a calibration on three seeds now gives intervals and can propose. When the
+  seeds are fewer than `min_runs` it warns with class `ag_too_few_seeds`
+  before any model call.
+
+### Calls, cost and caps
+
+* `hr_governor()` now counts the definitions of the tools a request offers
+  in its worst case, so `max_cost_usd` and `max_tokens_total` hold for
+  `hr_call(tools = )` and for every coding-agent step. Before, a request
+  with tools was checked as if its tools were free. The count includes the
+  prompt-cache mark the Messages API form puts on the last tool. Requests
+  without tools are counted as before; a run with tools near a limit may now
+  be refused one request earlier.
+* The output cap of `hr_call(tools = )` is now held to the room the context
+  window leaves after the tool definitions as well as the messages, and a
+  request whose messages and tools fill the window fails with the "leaves no
+  room for a reply" error, which now names the tool definitions. The JSON
+  schema of a structured call is still not taken off the window. Requests
+  without tools are unchanged.
+* The spending check of `hr_governor()` now prices a request's prompt at the
+  model's `cache_write_usd` when that is above `input_usd`, as the ledger
+  does when a provider writes the prompt to its cache, so a run no longer
+  ends above `max_cost_usd` by the cache-write premium. Models registered
+  without a cache-write price, or with one below the input price, are priced
+  as before.
+* `max_wall_clock_s` in `hr_governor()` is now one clock across a run's
+  stages. A stage that keeps its own trace (a document of `gr_read_many()`
+  read in turn, `gr_claims()`, `gr_outline()`, `gr_synthesise()`, a judge)
+  is held to the seconds the run has left instead of getting the whole limit
+  again, and a stage that starts with none left has its first request
+  refused. Its refusal message and its printed governor give the remainder
+  as a remainder and name the run's limit. Each item of a parallel batch is
+  held to the seconds the run has left when the item starts, so an item that
+  starts after the run's time is up is refused with stop reason "wall_clock"
+  and the run is marked stopped; before, batch items ran with no time limit.
+  A batch called when the run's time is already up runs one at a time, where
+  the run's own check refuses it. Runs without a time limit are unchanged;
+  run configurations from `hr_config()` set 1800 seconds by default, so
+  their parallel batches now stop at that limit.
+* A judge's governor combined with the run's now keeps the lower
+  `max_wall_clock_s` and `max_steps` of the two; before, a time or step
+  limit set only on the judge's governor was dropped and the run's larger
+  limit won. The same holds for the tool loop's combined governor.
+* `hr_ellmer_client()`: input tokens the provider served from its prompt
+  cache are now counted. ellmer reports them apart from the input count, and
+  `ellmer_usage()` left them out of the usage, the cost and the spending
+  limit, so a 10,000 token prompt with 9,800 cached tokens was recorded as
+  200. `usage$input` now includes them and `usage$cached_input` records
+  them, as the built-in client does, so a registered `cached_input_usd`
+  applies and the input price applies when none is set. Recorded input
+  tokens and costs for ellmer runs that hit a provider cache are higher than
+  before.
+* `hr_call()` with `hr_client()`: a failed request that may have been billed
+  is no longer recorded as zero tokens. A call that fails after a timeout or
+  any transport error not known to come before sending, and a 200 reply
+  whose body is not JSON, is charged the prompt's token count (marked
+  counted or estimated), so `max_cost_usd` and `hr_governor()` see it. Each
+  further attempt of the same call that may have been billed is charged one
+  more prompt, including a timeout followed by a successful retry, whose
+  usage is then marked counted or estimated and no longer reported. Errors
+  that come before the request is sent (the host did not resolve, no
+  connection was made, the TLS handshake failed) and refusals the provider
+  answered stay at zero. Results gain `maybe_billed_attempts`, the number of
+  attempts that may have been billed. Recorded input tokens, costs and cap
+  totals rise for such calls and never fall.
+* `hr_call(schema = )` and `hr_tool()`: a JSON Schema whose `required` or
+  `enum` is a one-element R vector, such as `required = "path"`, is now sent
+  with JSON arrays, as are the values of `dependentRequired` and a `type`
+  naming several types. They were sent as bare strings, which providers
+  refuse with a 400 on every call. Schemas written with `list()` are sent as
+  before.
+* `hr_call()`, `hr_register_model()` and `hr_load_models()`:
+  `supports_temperature` alone now decides whether a request carries a
+  temperature, so a reasoning model registered with `reasoning = TRUE,
+  supports_temperature = TRUE` is sent the temperature asked for.
+  `hr_register_model()` and `hr_load_models()` record `supports_temperature
+  = FALSE` when a model is made a reasoning model and the flag is not given,
+  and a model that already is a reasoning model keeps the flag it has,
+  whether or not its limits are given again, so registrations that leave the
+  flag out and all built-in models send what they sent before;
+  `hr_model_info()` and `hr_models()` show FALSE for such a registration
+  where they showed TRUE. A temperature given in the call and dropped
+  because the model takes none is now warned about once per model in a
+  session (class `hr_temperature_dropped`); the session default from
+  `hr_options("temperature")` is still dropped quietly. The package's own
+  steps that ask for temperature 0 do not raise it. A recording made for a
+  reasoning model registered as taking a temperature, before this change,
+  does not match a replayed call that gives a temperature.
+* `hr_probe_window()` no longer stops with "no 'restart' 'muffleWarning'
+  found" when its governor refuses a request part-way. The probe ends there
+  and returns what it measured and spent, and the `hr_budget_refused`
+  condition is still signalled for a caller that handles it. A probe that
+  used to end in this error now returns a result.
+* `hr_probe_window()` no longer scores a refused request as a recall
+  failure. The interrupted length is not scored (`correct` is `NA` for the
+  refused request), `stopped_at` stays `NA`, and the result gains
+  `stop_reason` ("recall", "budget", "limit" or "complete"), `refused_at`,
+  `refused_by` and `refusal`. "budget" is a refusal by the `max_usd`
+  spending limit (including a session `reserve_usd` held back from it);
+  "limit" is a refusal by another limit the probe's governor takes from
+  `hr_options()` (`allowed_models`, `max_tokens_total`, `max_output_tokens`
+  or `reserve_calls`). `refused_by` names the limit as the governor names it
+  ("cost", "model", "tokens", "output" or "calls") and `refusal` holds the
+  governor's message. The effective window is then the longest length that
+  ran in full, a lower bound that `print()` shows as "at least" and that
+  `register = TRUE` stores; nothing is stored when no length ran in full.
+  `print()` shows the interrupted length as not scored, says the probe was
+  stopped by a limit and not by recall, advises raising `max_usd` only for a
+  spending refusal, and for any other limit names it and gives the
+  governor's message. Results of probes that are not refused do not change.
+* `hr_probe_window()` now prices its up-front estimate for a model
+  registered with `reasoning = TRUE` at the output cap such a request is
+  sent with and the governor counts (`hr_options("reasoning_floor")`, 2048
+  tokens unless set, within the model's output limit), where it used to
+  assume 32 tokens. The default estimate for a reasoning model is therefore
+  higher, and a `max_usd` that used to pass the check and then be refused
+  mid-probe is now refused before any request with `hr_probe_over_budget`.
+  Other models are priced as before.
+* With `hr_options(mask_secrets = TRUE)`, a key or credential value is now
+  masked in text that holds a byte that is not valid UTF-8, such as raw
+  output from `hr_step_command()`. Before, one stray byte left the whole
+  string unmasked, and a vector that mixed such a string with one holding a
+  key stopped with an error. In a string where something was masked, a stray
+  byte is shown as its hex code, such as `<ff>`, and text that is valid
+  UTF-8 keeps its bytes in any locale. When nothing in the text is masked,
+  it is returned exactly as given.
+* `hr_store_runs(since = )` now reads the time of day in a string such as
+  `"2026-11-30T10:00:00Z"`, the form the store writes, and applies a numeric
+  offset such as `+02:00`. Before, the time was dropped and every run of
+  that day was listed, so such a string now lists fewer runs. A string that
+  is not a date or a date and time in full, such as `"2026-11-30 garbage"`
+  or `"2026-02-30"`, is refused with `gr_bad_setting` and no longer read as
+  its date.
+* `hr_signals()` on a run read back with `hr_store_get()` or
+  `hr_store_bench()` now gives `NA` where a signal's `value` or `item_id`
+  was missing. Before, it gave the text `"NULL"`, and a character signal
+  whose only value was `NA` lost its row. The `signals` table of a database
+  store written from such a run is corrected the same way.
+
+### Benchmarks, experiments and gates
+
+* hr_experiment() no longer stops with "missing value where TRUE/FALSE
+  needed" when a run reports a cost of NA. A cost that is NA, not a finite
+  number or negative is recorded as NA and counted toward `max_usd` as
+  `run_usd`, the most the run can have cost. With `max_usd` set and no
+  `run_usd` the experiment stops there and starts no further run until
+  `run_usd` is given; without `max_usd` it counts as 0. A warning of class
+  `hr_experiment_unknown_spend` and the new `spend_unknown` attribute say
+  how many runs were affected, the `spent_usd` attribute is what the budget
+  counted, and a restart counts the runs already written by the same rule. A
+  runner that returns no `spent_usd` still counts as 0, and results for
+  runners that report their cost are unchanged.
+* hr_experiment() now starts a new line before writing a record when
+  results.jsonl ends in a line cut off by a crash. Before, the first run
+  after a restart was glued to the fragment, left out by
+  hr_experiment_read(), missing from the budget, and run and paid for again
+  on the next call. hr_experiment_read() also no longer stops with "invalid
+  UTF-8" when the crash cut the line inside a multi-byte character: the
+  fragment is left out with the usual `hr_experiment_partial_line` warning.
+* hr_experiment() now records a hash of each task in experiment.json
+  (`task_hashes`) and by default refuses a restart whose task of the same id
+  has other content (class `hr_experiment_changed`), so arms are no longer
+  paired across two versions of one task. The new argument `tasks_changed`
+  ("error" by default, "warning" with class `hr_experiment_task_changed`, or
+  "ignore") relaxes the check, and ag_calibrate() and gr_route_calibrate()
+  take the same argument and pass it on; ag_calibrate() shows that warning
+  although it hides the experiments' other warnings. A task that has its own
+  `hash` field is recorded under that. Tasks from ag_task() and
+  gr_reading_tasks() now carry such a `hash`, which does not depend on where
+  the repository or the document folder sits: for ag_task() it covers the
+  prompt, tests, ref name, id, cluster, protected paths, hidden files, tags,
+  family, size and the `replaced` setting, and for gr_reading_tasks() the
+  question, answers, quote, kind, the set's name and version, the document's
+  name and the content of the document file. So a calibration or experiment
+  resumes after the repository was moved or cloned again or the document
+  folder moved, and is refused when the prompt, the tests, a question or a
+  document changed. The hash of an ag_task() is made when the task is built,
+  so a task edited by hand afterwards keeps the old one, and the commit that
+  `ref` points at is not part of it. This changes a default result: a
+  restart with tasks of your own making that hold other content under the
+  same ids (another path, say), which ran before, is now refused. Values a
+  function in a task has captured, the contents of an environment and
+  attributes are not part of the hash. An experiment written by an earlier
+  version has its task hashes recorded at the next call and checked from
+  then on.
+* hr_arm() now hashes the values its run function reads from the
+  environments around the one it was made in, out to the workspace, and
+  follows helper functions of yours into what they read. An arm built by a
+  factory that reads a global prompt, or one that reads it through a helper,
+  has a new hash when the prompt changes. A value the code assigns with
+  `<<-` (a counter, a log, a cache) is state and is not hashed, so using a
+  helper before building the arm does not change the hash. The hash of an
+  arm of that kind differs from the one an earlier version gave it: a stored
+  hr_experiment() folder or frozen hr_drift_check() baseline with such an
+  arm is refused as changed and needs a new arm name or a new folder; arms
+  that read nothing from outside keep their hash. Step fingerprints and
+  hr_sweep() arm records use the same lookup, so a step cache or sweep
+  record keyed on the old fingerprint of such a function will not match.
+* `hr_judge_revalidate()` now stops with an error of class
+  `hr_judge_revalidate_incomplete`, and makes no record, when the governor
+  refuses a judge request or a request fails without a reply (an empty reply
+  and a response too long for the model count as failed requests). Before,
+  the items the judge never saw counted as items it did not pass, so a run
+  cut short by a call limit could report a high specificity for a judge that
+  had graded no negative item. The condition gives the reason, the item it
+  stopped at and how many items were judged, carries the judge's trace, and
+  for a failed request says to take out an item that fails every time. A
+  reply that arrives and is not a valid verdict still counts as not passed
+  and does not stop the run. Results for a run in which every request got a
+  reply are unchanged.
+* `hr_report()` with a registration from `hr_register_contrasts()` now
+  refuses, with `hr_registration_mismatch`, a table that no longer holds
+  every item the benchmark ran, or that scores fewer items than the
+  registered design. Before, a benchmark cut down to chosen items after
+  scoring kept its reference hash and could pass a margin the whole
+  benchmark fails. Leaving out an arm, or the rows of a split that is not
+  evidence, is still allowed: the test rows of a benchmark run on `split =
+  c("dev", "test")` are reported as before. The new argument
+  `registered_items = "note"` reports a refused table anyway and says in a
+  note that the verdicts are not the registered test; the default,
+  `"require"`, refuses it. A table with no traces is checked by its item
+  count only. Default results change only for such tables: a report of a
+  whole benchmark is the same.
+* `hr_benchmark()` now records each item's split in the `meta` of the run's
+  trace, next to the item and its cluster, and `hr_bench_save()` keeps it.
+  `hr_report()` uses it to tell an item that is not evidence from one
+  removed after scoring. A benchmark saved by an older version records no
+  split, so under a registration every item its traces name is counted:
+  report it whole, or pass `registered_items = "note"`. No scores or
+  verdicts change.
+* `gr_settings_table()` lists the `registered_items` argument of
+  `hr_report()` in the evaluate stage with the status "untested": the
+  default is a rule that fails closed, not a tuned value. The table now has
+  273 rows.
+* `hr_gate()` no longer refuses an experiment whose first run started in the
+  same clock second as the proposal was registered. A `started` stamp with
+  no fraction of a second, as `hr_experiment()` writes it, is compared with
+  the second of registration, and so is a number or date-time with no
+  fractional part; text with a written fraction, even `.000`, is compared
+  exactly.
+* `hr_gate()` no longer passes a proposal on an interval narrower than its
+  clusters can support. When the difference between the arms does not vary
+  between clusters, typically because both arms pass every task, it uses an
+  exact Clopper-Pearson bound that depends on the number of clusters
+  (`interval` is `"exact"`). Otherwise the half-width of the t interval is
+  never less than that bound's (`interval` is `"t, widened"`), so one
+  differing task no longer passes on fewer clusters than none. Default
+  results change: at `conf = 0.95` a result whose estimate is not above zero
+  needs at least 36 clusters for a margin of 0.10 and 72 for a margin of
+  0.05, where 2 tasks used to pass, and the floor can also widen the
+  interval of ordinary results with several seeds a task. The new argument
+  `min_width = "none"` keeps the plain t interval and the gate notes when
+  the floor would have been wider; a result with no variation uses the exact
+  bound either way. The gate example in `vignette("experiments")` now uses
+  30 held-out tasks, since its 20 no longer pass at a margin of 0.15.
+* `hr_gate_threshold()` now bounds a threshold with no error among clustered
+  items on its clusters, not its items (`ucb = 1 - delta^(1 / G)` for `G`
+  clusters), so such a threshold passes only with at least `n_min` clusters
+  behind it. For `risk = "error_among_accepted"` the sequence of tests
+  starts at the strictest threshold that has `n_min` items in at least
+  `n_min` clusters, when one exists. A threshold that passes on items all in
+  one cluster leaves the record advisory, with a `gate:` reason. Default
+  results change for calibration sets with several items a document; a set
+  with one item a cluster is unchanged. The new argument `zero_errors =
+  "items"` keeps the earlier bound and start and notes it in the record. The
+  gate records `zero_errors`, and its `path` gains a `clusters` column.
+* `hr_gate()` now refuses, with an error of class
+  `hr_gate_started_unreadable`, runs whose `started` time is present but
+  cannot be read, and reads a numeric `started` as seconds since 1970 in
+  UTC; before, such runs skipped the check that they were made after the
+  proposal was registered. Runs with no start time are still decided, but
+  the gate says so in the new `registration_checked`, `runs_unstamped` and
+  `notes`, `print()` shows the note, and `hr_signoff()` carries
+  `registration_checked` into the signature. A proposal whose
+  `registered_at` cannot be read is refused.
+* `hr_gate()` no longer counts a run of unknown cost as free in silence. A
+  `spent_usd` that is missing, not finite or negative, or a table with no
+  `spent_usd` column, is left out of `spent_usd` and of the cost per run;
+  the known spend is still held against the proposal's `max_usd`, and the
+  gate says what it could not check in the new `budget_checked`,
+  `spend_unknown` and `notes`. `hr_signoff()` carries `budget_checked` into
+  the signature and prints a note when it is `FALSE`. Default results
+  change: with `cost_test = TRUE` (the `hr_contrast()` default) a gate with
+  such a run in either arm now fails, with the reason that the cost per run
+  is not known for every run, where it could pass on the remaining runs; a
+  negative `spent_usd` no longer lowers the spend held against `max_usd`; an
+  infinite `spent_usd` is still refused as over budget; a `spent_usd` held
+  as a factor is read by its labels, and a logical or list column counts as
+  unknown; and `cost` is `NA`, not `NaN`, for an arm with no known cost.
+
+### Context strategies and the run report
+
+* `hr_context_replay()` and `hr_context_compare()` now count the model calls
+  a context strategy makes of its own during a replay. The prompts of these
+  requests are in `total_tokens`, they are priced into `usd` (prompt at the
+  input price, reply at the output price, nothing read from the cache), and
+  they are shown in the new columns `summary_requests` and `summary_tokens`;
+  the `summary` attribute of a replay also gains `request_tokens`,
+  `summary_output_tokens` and `summary_usd`. The new argument
+  `summary_output_tokens` of `hr_context_replay()`, which comes after `...`
+  and must be given by its full name, sets the reply length to assume for
+  each such request; by default it is the length of the mock client's own
+  reply. These requests count against the session limits of `hr_options()`
+  over the whole replay (`max_calls`, 400 by default, `max_tokens_total`,
+  `max_output_tokens`, `allowed_models`); when one of them is refused, the
+  replay stops with an error that names the limit and the step, where it
+  would otherwise go on without summaries and cost a strategy that had
+  stopped compacting. Default results change for strategies that write
+  summaries, such as `"clear_then_summary"`: their `total_tokens` and `usd`
+  are higher than before, and a replay that needs more such requests than
+  `max_calls` allows is now an error. Other strategies are unchanged.
+* `hr_context_apply()` with `"clear_then_summary"` now decides the trigger
+  once, on the messages it is given. Before, when clearing tool outputs
+  brought the messages under `trigger` but not under `keep`, it stopped
+  without a summary and without recording it. It now folds the oldest
+  messages, or records a `summary_skipped` event with the reason. Default
+  results change: a summary request is made in cases where none was made
+  before.
+* `hr_context_apply()` with `"clear_then_summary"` no longer uses a summary
+  that was cut off at the output cap or that is no shorter than the messages
+  it would replace. It keeps the cleared messages and records a
+  `summary_skipped` event with the reason. The new argument
+  `summary_max_output` caps the summary request; the default, `NULL`, is the
+  client's own cap. Default results change only where such a summary was
+  used before.
+* `hr_context_apply()` with `"state_snapshot"` no longer treats every later
+  call on the same path as replacing an earlier result, and no longer takes
+  any tool with "test" in its name for a test run. A result is stale only
+  when the same call (same tool, same arguments) is made again, or when a
+  tool named in the new `write_tools` argument (default `edit` and `create`)
+  changes the same file. Test tools are named in the new `test_tools`
+  argument (default `run_tests`), and a test run is stale only when the same
+  test run came later. Default results change: two reads of one file with
+  different arguments are both kept, and so are two test runs with different
+  arguments, so a failure in one test file is no longer hidden by a later
+  run of another.
+* `hr_context_apply()` with `"state_snapshot"` now quotes the last test
+  result as it was before clearing, not the stub that replaced it. When the
+  result was already cleared at an earlier request, the line is carried over
+  from the snapshot written then, or says that the result was cleared and
+  the tests should be run again.
+* `hr_trace_html()` with `text = "none"` no longer miscounts a run whose
+  owner, `run_by`, `approved_by` or gateway host has the same name as a step
+  kind, a label, a model, an event type or a tool status. Before, an owner
+  named "local" made every local step count as a request and removed the
+  event sections, and an owner named as the model made the cost unknown. The
+  kind and model of each step are now kept as recorded, and the `model` and
+  `served_model` rows of a request's parameter table are no longer withheld.
+  A label is kept when the whole of it equals a withheld value, and still
+  has the value replaced when it only contains it ("draft for Annabel" shows
+  as "draft for [withheld]"). The type of a typed event is kept, and so is a
+  tool call's status that equals a withheld value. Errors, reasons, other
+  event details and other parameter values are withheld as before. Default
+  reports of such runs change.
+* `hr_trace_html()` reads the arm, item and run of a trace from
+  `meta$recipe`, `meta$item` and `meta$run` by their exact names. A trace
+  whose meta holds `recipes`, `items` or `runs`, such as the combined trace
+  of `gr_compare()`, is now listed under "No arm recorded" and no longer
+  under an arm it never recorded. Default reports of several traces change
+  for such traces.
+* `hr_trace_html()` with `text = "none"` now withholds actor names, folders,
+  addresses and hosts of any length. Before, a value shorter than four
+  characters, such as "Ann" or "ci", was left on the page when an error
+  quoted it. A value is still replaced only as a whole word, so "Ann" is
+  left alone in "Annual", and a value with no letter or digit in it, such as
+  the folder "/" or an empty name, is not replaced. Default reports change
+  for runs with such short names.
+
+### Documents
+
+* `gr_ingest()` with `hidden_text = "drop"` no longer deletes a visible copy
+  of words that are also hidden in a PDF. A hidden run is removed only where
+  it can be told apart from visible copies, by whole words and by the words
+  beside it; otherwise it stays in the text and is reported with `removed =
+  FALSE`.
+* The `page_numbers` cleaner, part of the default preset, no longer deletes
+  a line that is only a number and a full stop ("12.", "2019.") unless it is
+  the first or last line of a known page, as in a PDF or with `.pages` given
+  to `gr_clean()`. Text with no pages (inline text, txt, md, html, docx)
+  keeps such lines, so default results of `gr_ingest()` and `gr_clean()`
+  change. The new cleaner option `page_number_stop = "always"` gives the
+  earlier rule; a value that is neither `"page_edge"` nor `"always"` warns
+  and uses the default. A cleaner that works block by block now finds
+  `opts$.index`, the position of its block.
+* `hidden_text` no longer treats HTML marked `aria-hidden="true"` as hidden
+  from sight. Such text is shown on the page: it is still reported as
+  `html_aria_hidden`, but `"drop"` never removes it (`removed = FALSE`), and
+  the `gr_hidden_text` warning says so. An element that is also hidden by
+  its own attribute or style is reported as hidden and removed, and a hidden
+  element inside an `aria-hidden` one is reported and removed on its own.
+* The `captions` cleaner (presets `academic` and `legacy`) no longer deletes
+  a wrapped body line that happens to begin with "Table 2)." or "Figure 3.".
+  A line is a caption only where one can start: at the start of its block,
+  after a blank line, after another caption or after a line that ends a
+  sentence, and a label closed by a bracket that was opened earlier in the
+  block is kept. A caption directly under a line that does not end a
+  sentence is now kept.
+* The `headers_footers` cleaner (preset `scan`), on text with no pages and
+  no form feeds, no longer deletes a short line because it repeats as a
+  paragraph of its own, such as a repeated "Yes" answer or a "Methods"
+  sub-heading. By default it now takes a repeated line only as the first or
+  last line of a block of two or more lines. The new cleaner option
+  `header_no_pages` chooses `"attached"` (the default), `"edges"` (the
+  earlier rule) or `"off"`; another value warns and uses the default.
+  Results with the `scan` preset on text without pages change; text with
+  pages is read as before.
+* When OCR runs on a PDF page and returns no text, `gr_ingest()` now keeps
+  the page's text layer, no longer marks the page as read by OCR, and lists
+  it in `stats$unread_pages` when it has no text at all. Before, the empty
+  result replaced the text layer and the page counted as read.
+* The `agentic` reader of `gr_read()` no longer records chunks the model was
+  not shown. A `read_section` or `read_chunk` result longer than one tool
+  result used to be cut after every chunk had been counted in
+  `notes$chunks_read`, `chunks_used` and the evidence table, so a citation
+  of a chunk the model never saw passed the check. Now a result holds only
+  whole chunks, only those are recorded, and it ends with a line naming the
+  chunks left out so the model can read them one at a time with
+  `read_chunk`. A chunk longer than one result is shown from its start, is
+  listed in the new `notes$chunks_cut`, has only the part shown as its
+  evidence, and makes the answer partial. The length of one result is the
+  new setting `max_tool_result_chars` (default 8000 characters, as before);
+  a value below 1, above the largest integer or not a number is refused.
+  Default results change only for runs where a tool result was longer than
+  8000 characters.
+* The `preview` reader of `gr_read()` now gives each passage a section skim
+  extracts to the chunk that holds it, in the answer prompt, the evidence
+  table and `chunks_used`. It used to give every passage to the first chunk
+  of the section, so a citation could point at a chunk that does not hold
+  the sentence. A reply with passages from several chunks becomes several
+  evidence rows, each with its own chunk. A passage no single chunk holds (a
+  paraphrase, or one that runs across two chunks) is shown under the chunk
+  range of the section, counts all of those chunks as used, and is counted
+  in the new `notes$skim_unlocated`. The evidence table has a new column
+  `chunks` for skimmed passages: the chunk that holds the passage, or the
+  range of the section (such as "2-4") when no single chunk does. Default
+  results change for documents with a skimmed section of more than one
+  chunk.
+* The `preview` reader of `gr_read()` now sizes a skimmed section for the
+  model the skim is sent to. With a `skim_model` whose context window is
+  smaller than that of the answering model, an oversized section was refused
+  whole before it was sent and no part of it reached a model. It is now cut
+  to fit, the cut is counted in `notes$tokens_truncated` and the answer is
+  marked partial. Results are unchanged when `skim_model` is unset or has at
+  least as much room.
+* `gr_read()` with `fusion = "rrf"` (the `retrieve` and `iterative` readers)
+  now follows reciprocal rank fusion as published: a chunk that shares no
+  word with the question gets nothing from the BM25 ranking. Before, every
+  unmatched chunk tied just below the last match and scored almost like the
+  best one, so the word ranking barely moved the order. Rankings and
+  evidence scores under `fusion = "rrf"` change; the default fusion is
+  unchanged.
+* `gr_read()` with the `refine` reader and `refine_state = "ledger"` now
+  reads edits in the forms models commonly wrap them in (a bullet or list
+  number, markdown emphasis around the keyword or the line, `REPLACE 3 -
+  text`, `DROP 1 and 2`, `DROP 1-3`) and keeps a finding's own markdown word
+  for word. A reply from which no edit took effect and that does not say
+  NONE is counted as a failed call: the chunk is not counted as visited and
+  the answer is marked partial, where before it came back as a clean
+  NOT_IN_DOCUMENT. The notes gain `ledger_unparsed_lines` and
+  `ledger_ignored_edits`. The default `refine_state` is unchanged.
+* `gr_read()` with `restate = "window"` now repeats the question once the
+  excerpts pass the effective window recorded for the model
+  (`hr_register_model(effective_window = )`, or `hr_probe_window(register =
+  TRUE)`), read when the request is built. A model with none recorded keeps
+  the fixed 50,000 tokens, so results change only for models that have a
+  recorded effective window. `gr_read_spec()` now gives the
+  `gr_window_unmeasured` warning only for a model with no effective window
+  recorded (the spec's model, or the `model` option when the spec names
+  none), and the warning's text says so. Default results are unchanged,
+  since the default is `restate = "auto"`.
+* `gr_route_calibrate()` no longer proposes a cut-off across a length range
+  it did not measure. When no document of the reading set falls in a bucket
+  and longer buckets were measured, the proposal stops at the last bucket
+  measured below the gap (0 when the shortest bucket is the empty one),
+  `proposal$gap_at` names the empty bucket, the printed calibration says so
+  and a warning of class `gr_route_bucket_gap` is raised. This changes the
+  proposed cut-off for sets with such a gap under the default `buckets`,
+  including sets of long documents only, which now get a cut-off of 0. Empty
+  buckets past the longest document are not a gap. The table's `documents`
+  column now counts distinct documents, not questions. The help also now
+  says that the routes compared are plain readers at the default
+  segmentation, which is not exactly what automatic routing switches
+  between.
+* `gr_screen()` with `samples` above 1 and `sample_rule = "majority"` now
+  needs a decision from more than half of all the draws sent. A draw that
+  could not be read counts toward the total and toward no decision. One
+  readable exclusion among failed draws, a tie, or the largest group short
+  of half is now "unclear" for a person. Results under the default
+  `sample_rule = "include_if_any"` and under `"k_of_n"` do not change.
+* `gr_reference_consensus()` can form a sheet it returned again under
+  another rule. It used to stop with an error about the `consensus` column,
+  because `consensus_from` was read in its place. A consensus formed earlier
+  is not read as an adjudicator's rulings; only rows marked "adjudicated"
+  are. Rulings given in `human_decision` on a sheet with no `consensus`
+  column are copied to a `consensus` column of the result, so forming again
+  under any rule gives what forming the first sheet under that rule does.
+* `gr_extract()` now names, in a new `unknown_fields` column of its table
+  (after `n_unverified`), the fields whose empty cell is unknown and not a
+  finding: a value was given that could not be read as the field's type, or
+  a request failed and the field may sit in the part that was not read.
+  `gr_extract_agreement()` leaves those cells out as unknown without needing
+  `keep_answers = TRUE`; it used to count them as "not reported". Agreement
+  figures change for default extractions that had an unreadable value or a
+  failed request. A `gr_extract()` result with neither the column nor its
+  answers, such as one made by an earlier version, gets a note saying how
+  many empty cells sit in rows whose `n_unverified` is above zero or
+  missing. A plain data frame can carry an `unknown_fields` column too
+  (field names separated by commas). `unknown_fields` is now a reserved
+  name: `gr_fields()` refuses a field called that.
+* `gr_search_recall()` no longer drops a held-out seed because another
+  export of the same paper (`duplicate_of`) was left off `held_out`. A paper
+  is held out when any of its rows is named, and it is counted once. A paper
+  held out in one copy and marked `used_to_build` in another is refused.
+  Recall changes only for seed sets with copies and a `held_out` that names
+  some rows of a paper.
+* A quotation that stops in the middle of a number no longer verifies when
+  the number carries on with a middle-dot decimal ("3·5", also the dot and
+  bullet operators), an apostrophe thousands mark ("3'500"), an exponent
+  ("10^6", "10 ^ 6", "10^(6)", "10**6"), a multiplication sign ("5 x 10"), a
+  slash or a division sign ("5/100"). `gr_verify_evidence()` and the quote
+  check of `gr_extract()` reported such a quotation as exact and certified
+  the cut-off value. Default results change: these quotations are now
+  unverified, which also refuses "120" quoted from "120/80". The quote check
+  of `gr_extract()` also refuses a number cut off before a scale word ("5"
+  from "5 million", "5 thousand", "5 Mio.", "5 bn") for an integer or number
+  field, even when the value certified is another whole number in the same
+  quotation, so under `require_quote = TRUE` such a value is dropped;
+  `gr_verify_evidence()` still accepts those words as a quotation, and a
+  string field still accepts them. One form is unchanged: a figure before an
+  ASCII space and three more digits ("3 500") is still read as a whole
+  number, since it is as often two numbers.
+* An elided quotation ("...") no longer verifies when the words it leaves
+  out within one sentence hold a word that turns the sentence to another
+  subject or the opposite claim: "but", "however", "although", "whereas",
+  "while", "except", "unlike", "rather", "instead", "versus", "only",
+  "compared", "yet", "despite", "albeit", "in contrast", "on the other
+  hand", "nevertheless", "conversely", "otherwise" and the like, with the
+  usual equivalents in French, Spanish, Portuguese, Italian, German and
+  Dutch. "Mortality fell ... in the treatment arm" was verified as exact
+  from "Mortality fell in the placebo arm but it rose in the treatment arm."
+  This applies to `gr_verify_evidence()` and to the quote check of
+  `gr_extract()`. Default results change, and the check fails closed: a
+  short word of one language can refuse an honest elision in another (the
+  unit "mA" reads as the Italian "ma"). A clause joined by a bare "and" or a
+  comma, and markers not in the list ("in spite of", "notwithstanding"), are
+  still not detected.
+* `gr_experiment_runner()`: `evidence_verified` is now the share of the
+  quotations an answer cites that are found, and the new `evidence_checked`
+  says how many were checked. A span that is a chunk's own answer and not a
+  quotation (what `map_reduce`, `refine` and `hierarchical` cite) is no
+  longer counted as a quotation that failed, so the share is `NA` for those
+  readers where it was near 0. A reader's own passage is compared whole, a
+  quotation its reader refused for an extracted value stays not found, and a
+  span is checked against the text its reader recorded for it where there is
+  one, otherwise against the document as `gr_ingest()` reads it by default.
+  `answer.json` gains `evidence_spans` and `evidence_checked`. Results
+  change: earlier `evidence_verified` figures are not comparable with new
+  ones, and the share should be compared between arms only where both have
+  spans checked.
+
 ## Monitoring: what a run changed and decided
 
 * A compaction event now lists every message the strategy changed: its

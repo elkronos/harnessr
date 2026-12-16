@@ -386,7 +386,12 @@ extract_item_usd <- function(client, model, input_tokens, max_output) {
 pieces_back_value <- function(value, passages, src, field) {
   pieces <- unlist(passages, use.names = FALSE)
   if (!length(pieces)) return(FALSE)
-  if (!all(vapply(pieces, found_whole, logical(1), src = src))) return(FALSE)
+  # For a number the value itself is certified, so a piece that ends on a
+  # figure a scale word follows ("cost was 5" from "The cost was 5 million
+  # dollars.") is not the document's number: found_whole() refuses it with
+  # `scale`. A string field quotes the words, and they are the document's.
+  numeric <- isTRUE(field$type %in% c("integer", "number"))
+  if (!all(vapply(pieces, found_whole, logical(1), src = src, scale = numeric))) return(FALSE)
   if (!passage_gaps_ok(passages, src)) return(FALSE)
   passage <- any(vapply(pieces, function(p) {
     length(regmatches(p, gregexpr("[\\p{L}\\p{N}]+", p, perl = TRUE))[[1]]) >= 2L ||

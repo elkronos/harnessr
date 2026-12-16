@@ -106,7 +106,7 @@ test_that("hr_context_compare() puts strategies side by side", {
   cmp <- hr_context_compare(tr, c("none", "clear_tool_outputs"), budget = 3000,
                             plant = c(key = "KEY-7", first = "result 1"))
   expect_identical(names(cmp), c("strategy", "total_tokens", "compactions", "plant_survival",
-                                 "usd"))
+                                 "usd", "summary_requests", "summary_tokens"))
   expect_identical(cmp$strategy, c("none", "clear_tool_outputs"))
   expect_identical(cmp$plant_survival, c(1, 0.5))
   expect_lt(cmp$total_tokens[2], cmp$total_tokens[1])

@@ -41,10 +41,15 @@ come back empty. The API then no longer holds the reply to the smaller
 cap, and the provider bills the extra tokens if the model uses them.}
 
 \item{temperature}{Sampling temperature, or \code{NULL} (the default) for
-\code{hr_options("temperature")}. \code{hr_call()} drops it for reasoning models
-and other models that reject it (see \code{\link[=hr_model_info]{hr_model_info()}}), and on the
-Messages API (\code{api = "messages"} in \code{\link[=hr_client]{hr_client()}}), which takes none: the
-trace then records it as \code{unsent_temperature} in the step's \code{params}, and
+\code{hr_options("temperature")}. \code{hr_call()} drops it for a model registered
+with \code{supports_temperature = FALSE} (see \code{\link[=hr_register_model]{hr_register_model()}} and
+\code{\link[=hr_model_info]{hr_model_info()}}): that flag alone decides, so a reasoning model
+registered with \code{supports_temperature = TRUE} is sent the temperature.
+A temperature given here and dropped for that reason is warned about
+once per model in a session (class \code{hr_temperature_dropped}); the session
+default is dropped without a warning. On the Messages API
+(\code{api = "messages"} in \code{\link[=hr_client]{hr_client()}}), which takes none, the
+trace records it as \code{unsent_temperature} in the step's \code{params}, and
 \code{params_sent} has no temperature. An \code{\link[=hr_mock_client]{hr_mock_client()}},
 \code{\link[=hr_backend_client]{hr_backend_client()}} or \code{\link[=hr_ellmer_client]{hr_ellmer_client()}} handler finds in
 \code{params$temperature} the temperature an HTTP request would carry, so
@@ -117,6 +122,12 @@ reply is not written to an \code{\link[=hr_cache]{hr_cache()}}.
 said about its reply (\code{NA} where it said nothing; \verb{$model} stays the model
 asked for), and \verb{$attempts} is how many requests were sent for it,
 retries included, 0 for a reply from a cache or a recording.
+From \code{\link[=hr_client]{hr_client()}}, \verb{$maybe_billed_attempts} is how many of those
+requests ended in a transport error after the request may have reached
+the provider (a timeout, a dropped connection), and so may have been
+billed with no usage reported. \verb{$usage$input} holds one prompt, counted
+locally, for each of them that no reported usage stands for, so a
+spending limit sees them; the usage is then marked counted or estimated.
 \code{hr_call()} does not send a request that would pass one of the run's
 limits (see \code{\link[=hr_governor]{hr_governor()}}). It signals a condition of class
 \code{hr_budget_refused} and returns \code{ok = FALSE}, \verb{$refused = TRUE}, an

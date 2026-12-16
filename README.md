@@ -120,6 +120,8 @@ res  <- ag_run(task, hr_client(model = "gpt-5.6-terra", api = "chat"),
                sandbox = "container", run_dir = "runs/add-one")
 res              # how the run ended, its steps, calls and spend
 cat(res$patch)   # the change, as a patch
+hr_module_indicators(res$trace)  # how often each module fired, and at which steps
+ag_diagnose("runs")              # a row per agent run, a row per problem, findings in words
 ```
 
 The run works in a fresh copy of the repository at a commit, and your
@@ -134,16 +136,18 @@ the same task offline, with `hr_script_client()` standing in for the model.
 
 ## What a run did
 
-Every call above left a record: `tr`, `ans$trace` and `res$trace` are
-traces, and an agent run also writes a folder (`run_dir`) with the trace,
-the patch, the result and a `report.html` page.
+Every call above left a record: a trace you passed in, `ans$trace` and
+`res$trace` are traces, and an agent run also writes a folder (`run_dir`)
+with the trace, the patch, the result and a `report.html` page. The last two
+lines of the agent example read such a run back; these read the others:
 
 ```r
-hr_trace_html(tr, "run.html", timeline = TRUE)  # one page: requests, events, cost, a timeline
-hr_trace_events(ans$trace)       # a row for each step that was not a request
-hr_module_indicators(res$trace)  # how often each module fired, and at which steps
-ag_diagnose("runs")              # a row per agent run, a row per problem, findings in words
-hr_config("automated")           # its "Modules on:" line names the modules it switches on
+tr <- hr_trace()
+hr_call(cl, "What was revenue in fiscal 2024?", trace = tr, label = "ask")
+page <- file.path(tempdir(), "run.html")
+hr_trace_html(tr, page, timeline = TRUE)  # one page: requests, events, cost, a timeline
+hr_trace_events(ans$trace)   # a row for each step that was not a request
+hr_config("automated")       # its "Modules on:" line names the modules it switches on
 ```
 
 `hr_trace_save()` writes a trace to a file, and `hr_replay_client()` answers

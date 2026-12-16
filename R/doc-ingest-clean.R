@@ -35,6 +35,8 @@
 #' @param name Step name.
 #' @param fn Function of `(text, opts)` returning cleaned text. `opts` holds
 #'   what [gr_clean()] was given, and `.blocks`, the whole document's blocks.
+#'   A `"block"` step also finds `.index`, the position in `.blocks` of the
+#'   block it was given.
 #' @param stage `"early"` (structure-preserving, e.g. boilerplate removal) or
 #'   `"late"` (destructive normalisation, e.g. digit stripping). Early steps
 #'   always run before late steps, whatever order you list them in.
@@ -82,9 +84,22 @@ gr_register_cleaner <- function(name, fn, stage = c("early", "late"), descriptio
 #' hyphen ("placebo-" / "controlled"); it keeps the hyphen when the document
 #' writes the compound whole somewhere, and otherwise joins the two halves.
 #' `headers_footers` finds running heads by where they stand on their pages
-#' (a PDF's, form feeds in text, or `.pages` given to [gr_clean()]); without
-#' pages it takes a short line with a letter in it repeated at the edge of its
-#' block, so a label that is a block of its own and recurs can go with them.
+#' (a PDF's, form feeds in text, or `.pages` given to [gr_clean()]). Without
+#' pages there is no position to go by, and what it does is set by
+#' `cleaner_opts$header_no_pages`: `"attached"` (the default) takes a short
+#' line with a letter in it repeated as the first or last line of blocks of
+#' two or more lines, and never a line that is the whole of its block, since
+#' a repeated answer ("Yes"), sub-heading ("Methods") or list item looks the
+#' same; `"edges"` takes those too, as every release before this did; `"off"`
+#' takes nothing.
+#'
+#' `page_numbers` drops a line that is only a number and a full stop ("12.")
+#' when the line is the first or last on a page the caller knows (a PDF's, or
+#' `.pages` given to [gr_clean()]) and the line before it does not run on
+#' into it. Text with no pages (inline text, txt, md, html, docx) keeps such
+#' a line: it is as likely an answer, a year or a list value.
+#' `cleaner_opts$page_number_stop = "always"` drops it without a page, as
+#' every release before this did.
 #'
 #' `references` cuts at a References, Bibliography or Works cited heading on
 #' its own line, indented or not, since PDF and plain text indent headings. In
@@ -132,8 +147,12 @@ gr_cleaners <- function() {
 #' @param opts Named list passed to every step. Each step also finds in it
 #'   `.blocks`, all the blocks as they stand before that step, for a step that
 #'   decides by what the rest of the document says (as `hyphenation` and
-#'   `headers_footers` do); and `.pages`, a page per block, where the caller
-#'   gives one ([gr_ingest()] does); and `.source_type`, the name of the
+#'   `headers_footers` do); `.index`, for a step applied block by block, the
+#'   position in `.blocks` of the block it was given; and `.pages`, a page per
+#'   block, where the caller gives one ([gr_ingest()] does: without it
+#'   `page_numbers` keeps a line that is only a number and a full stop, and
+#'   `headers_footers` takes fewer lines, see [gr_cleaners()]); and
+#'   `.source_type`, the name of the
 #'   extractor that read the file (`"md"`, `"pdf"`, `"txt"` ...), which
 #'   [gr_ingest()] gives for a file and which `references` reads (see
 #'   [gr_cleaners()]). For a Markdown file [gr_ingest()] also gives
@@ -220,8 +239,12 @@ gr_clean <- function(text, steps = NULL, opts = list()) {
       text <- mapped
     } else {
       step_opts[[".memo"]] <- new.env(parent = emptyenv())
-      text <- vapply(text, function(tx) as_chr1(reg[[s]]$fn(tx, step_opts)), character(1),
-                     USE.NAMES = FALSE)
+      # `.index`: which of `.blocks` the step is on, so it can look up the
+      # block's page in `.pages` and its neighbours (page_numbers does).
+      text <- vapply(seq_along(text), function(b) {
+        step_opts[[".index"]] <- b
+        as_chr1(reg[[s]]$fn(text[b], step_opts))
+      }, character(1), USE.NAMES = FALSE)
     }
     log[[s]] <- list(step = s, stage = reg[[s]]$stage, scope = reg[[s]]$scope %||% "block",
                      chars_removed = before - sum(nchar(text)))
@@ -340,7 +363,8 @@ register_builtin_cleaners <- function() {
 
   gr_register_cleaner("page_numbers", stage = "early", default_on = TRUE,
     description = paste0("Drop decorated page-number lines ('Page 4', '- 12 -', '[12]', and '12.' ",
-                         "unless the line before runs on into it); bare numbers are kept"),
+                         "at the top or bottom of a known page unless the line before runs on ",
+                         "into it); bare numbers are kept"),
     fn = function(x, o) {
       x <- gsub("(?mi)^[ \t]*(page|p\\.)[ \t]*\\d+[ \t]*(of[ \t]*\\d+)?[ \t]*$", "", x, perl = TRUE)
       # A bare number on its own line is only treated as a page number when it
@@ -349,7 +373,7 @@ register_builtin_cleaners <- function() {
       # under the default preset.
       x <- gsub("(?m)^[ \t]*(?:[-\u2013\u2014][ \t]*\\d{1,4}[ \t]*[-\u2013\u2014]|\\[[ \t]*\\d{1,4}[ \t]*\\])[ \t]*$",
                 "", x, perl = TRUE)
-      drop_numbered_lines(x)
+      drop_numbered_lines(x, o)
     })
 
   gr_register_cleaner("captions", stage = "early", default_on = FALSE,
@@ -361,9 +385,8 @@ register_builtin_cleaners <- function() {
       # nothing. "Table 2 shows that mortality fell ..." is a result stated in
       # the body, and matching any line that started with the label deleted
       # it: a whole paragraph of a DOCX, the first line of one in a PDF.
-      gsub(paste0("(?m)^[ \t]*(?i:figure|fig\\.|table|tbl\\.|exhibit|chart)[ \t]*S?\\d+[A-Za-z]?",
-                  "(?:[ \t]*$|[ \t]*[.:|)\u2013\u2014].*$|[ \t]+-[ \t].*$|[ \t]+\\p{Lu}.*$)"),
-           "", x, perl = TRUE)
+      # drop_caption_lines() also leaves a label the line before runs on into.
+      drop_caption_lines(x)
     })
 
   gr_register_cleaner("urls", stage = "early", default_on = FALSE,
@@ -429,7 +452,8 @@ register_builtin_cleaners <- function() {
 
   gr_register_cleaner("headers_footers", stage = "early", default_on = FALSE, scope = "document",
     description = paste0("Drop running heads and feet: short lines repeated at the top or bottom ",
-                         "of many pages, or at the edge of blocks where pages are not known"),
+                         "of many pages, or at the edge of blocks of two or more lines where ",
+                         "pages are not known (cleaner_opts$header_no_pages)"),
     fn = function(x, o) drop_running_heads(x, o))
 
   gr_register_cleaner("collapse_whitespace", stage = "late", default_on = TRUE,
@@ -497,26 +521,113 @@ register_builtin_cleaners <- function() {
   invisible(NULL)
 }
 
+#' Which of `lines` end a sentence: a full stop, question or exclamation
+#' mark, with any closing quotes or brackets after it, at the end of the line.
+#' @noRd
+line_ends_sentence <- function(lines) {
+  grepl("[.!?\u3002\uff01\uff1f][\"'\u201d\u2019)\\]]*[ \t]*$", mark_utf8(lines), perl = TRUE)
+}
+
+#' One of `choices` from a cleaner's options, the first when it is not set.
+#' A value that is not one of them warns and uses the first, as a number that
+#' cannot be read does (na_default()).
+#' @noRd
+cleaner_choice <- function(o, name, choices) {
+  v <- o[[name, exact = TRUE]]
+  if (is.null(v)) return(choices[1L])
+  if (is.character(v) && length(v) == 1L && v %in% choices) return(v)
+  gr_warn(sprintf("`%s` must be one of %s; using the default (\"%s\").", name,
+                  paste0("\"", choices, "\"", collapse = ", "), choices[1L]),
+          class = "gr_bad_setting")
+  choices[1L]
+}
+
 #' Drop lines that are a number and a full stop ("12."), as a page number is
 #' set, but not where the line before runs on into it.
 #'
 #' Hard-wrapped text puts the number a sentence ends on alone on its last line
 #' ("the total enrolled was" / "1200.", "shown in Table" / "3."), and dropping
-#' every such line took the value out of the sentence. The line goes when it
+#' every such line took the value out of the sentence. The line can go when it
 #' opens the block or follows a blank line, or when the line before it ends a
 #' sentence; one that ends mid-sentence (a word, a comma, a colon) is being
 #' continued, and keeps its number.
+#'
+#' That alone is not evidence of a page number: cleaning runs block by block,
+#' so a block that is only "12." or "2019." always opens its block, and the
+#' answers, years and list values written that way all went, under the
+#' default preset and in text that has no pages at all. So the line must also
+#' stand where a page number stands: the first or last line of a page the
+#' caller knows (`o$.pages`, with the block's place in `o$.index` and the
+#' other blocks in `o$.blocks`). Without a known page it is kept.
+#' `o$page_number_stop = "always"` (`cleaner_opts`) asks for no page, which is
+#' what this did before; the default is `"page_edge"`.
 #' @noRd
-drop_numbered_lines <- function(x) {
+drop_numbered_lines <- function(x, o = list()) {
   if (!grepl("(?m)^[ \t]*\\d{1,4}[ \t]*\\.[ \t]*$", x, perl = TRUE)) return(x)
+  when <- cleaner_choice(o, "page_number_stop", c("page_edge", "always"))
   # A trailing "\n" makes strsplit() keep a final empty line, so pasting the
   # lines back with "\n" gives `x` again exactly.
   lines <- strsplit(paste0(x, "\n"), "\n", fixed = TRUE)[[1]]
   hit <- which(grepl("^[ \t]*\\d{1,4}[ \t]*\\.[ \t]*$", lines, perl = TRUE))
   prev <- c("", lines)[hit]
-  ends <- "[.!?\u3002\uff01\uff1f][\"'\u201d\u2019)\\]]*[ \t]*$"
-  alone <- !has_visible(prev) | grepl(ends, mark_utf8(prev), perl = TRUE)
+  alone <- !has_visible(prev) | line_ends_sentence(prev)
+  if (identical(when, "page_edge")) alone <- alone & hit %in% page_edge_lines(lines, o)
   lines[hit[alone]] <- ""
+  paste(lines, collapse = "\n")
+}
+
+#' Which of a block's `lines` are the first or the last line with text on the
+#' block's page: the first of the first block on that page, the last of the
+#' last. None when the block's page is not known, that is without `o$.pages`
+#' (a page per block of `o$.blocks`), `o$.index` (the block's place among
+#' them) or a page for this block.
+#' @noRd
+page_edge_lines <- function(lines, o) {
+  blocks <- o[[".blocks", exact = TRUE]]
+  pages <- o[[".pages", exact = TRUE]]
+  b <- o[[".index", exact = TRUE]]
+  if (is.null(blocks) || is.null(b) || length(b) != 1L || is.na(b) ||
+      length(pages) != length(blocks) || b < 1L || b > length(blocks)) {
+    return(integer(0))
+  }
+  pages <- suppressWarnings(as.integer(pages))
+  if (is.na(pages[b])) return(integer(0))
+  shown <- which(has_visible(lines))
+  if (!length(shown)) return(integer(0))
+  same <- which(!is.na(pages) & pages == pages[b] & has_visible(blocks))
+  same <- union(same, b)
+  c(if (b == min(same)) shown[1L], if (b == max(same)) shown[length(shown)])
+}
+
+#' Drop a block's caption lines: what the `captions` cleaner does.
+#'
+#' A caption starts with its label ("Table 2.", "Figure 3:", "Fig. 3 |",
+#' "Table 2 Baseline ...", or the label alone). So does a line of a
+#' hard-wrapped paragraph when the label happens to fall at the wrap:
+#' "... we followed (see" / "Table 2). Mortality fell by 40% ...". Every such
+#' line was deleted to its end, mid-paragraph, with the result it stated. A
+#' line is now a caption only where one can start: it opens the block, or
+#' follows a blank line, another caption, or a line that ends a sentence. And
+#' a label closed by ")" is no caption while a "(" before it in the block is
+#' still open: that bracket is a reference to the table.
+#' @noRd
+drop_caption_lines <- function(x) {
+  label <- "^[ \t]*(?i:figure|fig\\.|table|tbl\\.|exhibit|chart)[ \t]*S?\\d+[A-Za-z]?"
+  pat <- paste0(label, "(?:[ \t]*$|[ \t]*[.:|)\u2013\u2014].*$|[ \t]+-[ \t].*$|[ \t]+\\p{Lu}.*$)")
+  if (!grepl(paste0("(?m)", pat), x, perl = TRUE)) return(x)
+  lines <- mark_utf8(strsplit(paste0(x, "\n"), "\n", fixed = TRUE)[[1]])
+  hit <- grepl(pat, lines, perl = TRUE)
+  closes <- grepl(paste0(label, "[ \t]*\\)"), lines, perl = TRUE)
+  count <- function(ch) lengths(regmatches(lines, gregexpr(ch, lines, fixed = TRUE)))
+  # Brackets opened and not yet closed before each line.
+  open_before <- c(0L, cumsum(count("(") - count(")")))[seq_along(lines)]
+  starts <- c(TRUE, !has_visible(lines[-length(lines)]) | line_ends_sentence(lines[-length(lines)]))
+  drop <- logical(length(lines))
+  for (i in which(hit)) {
+    can_start <- starts[i] || (i > 1L && drop[i - 1L])
+    if (can_start && !(closes[i] && open_before[i] > 0L)) drop[i] <- TRUE
+  }
+  lines[drop] <- ""
   paste(lines, collapse = "\n")
 }
 
@@ -612,11 +723,18 @@ references_after <- function(o) {
 #' where it stands, so the lines are put back on their pages, from `.pages`
 #' (the blocks' pages, which gr_ingest() gives) or form feeds. Then the PDF
 #' reader's own test, drop_running_lines(), picks the lines repeated at the
-#' top or bottom of many pages. Where no pages are known, a line is taken only
-#' when it has a letter in it and stands at the edge of its block (its first
-#' or last line, or the whole block), as a head does in text where pages ran
-#' together. That is a guess: a label repeated as a block of its own is still
-#' taken for one.
+#' top or bottom of many pages. Where no pages are known there is no position
+#' to go by, and `o$header_no_pages` (`cleaner_opts`) says what is done:
+#'
+#' - `"attached"`, the default: a line is taken only when it has a letter in
+#'   it and is the first or last line of a block of two or more lines, as a
+#'   head is in text where pages ran together. A line that is the whole of
+#'   its block is kept: the blocks are joined by blank lines, so every
+#'   one-line block stood at an "edge", and every repeated answer ("Yes"),
+#'   sub-heading ("Methods") and list item went.
+#' - `"edges"`: a line that is the whole of its block is taken too, as
+#'   before. That is a guess, and takes a repeated label for a running head.
+#' - `"off"`: nothing is taken without pages.
 #' @noRd
 drop_running_heads <- function(x, o) {
   lines <- strsplit(paste0(x, "\n"), "\n", fixed = TRUE)[[1]]
@@ -624,8 +742,13 @@ drop_running_heads <- function(x, o) {
   max_chars <- as.integer(o[["header_max_chars", exact = TRUE]] %||% 80L)
   times <- max(3L, as.integer(o[["header_min_repeats", exact = TRUE]] %||% 3L))
   page <- line_pages(x, lines, o)
-  drop <- if (!is.null(page)) running_on_pages(lines, page, max_chars, times)
-          else running_at_edges(lines, max_chars, times)
+  drop <- if (!is.null(page)) {
+    running_on_pages(lines, page, max_chars, times)
+  } else {
+    how <- cleaner_choice(o, "header_no_pages", c("attached", "edges", "off"))
+    if (identical(how, "off")) return(x)
+    running_at_edges(lines, max_chars, times, whole = identical(how, "edges"))
+  }
   if (!any(drop)) return(x)
   paste(lines[!drop], collapse = "\n")
 }
@@ -679,14 +802,18 @@ running_on_pages <- function(lines, page, max_chars, times) {
 }
 
 #' Short lines with a letter in them, repeated `times` times or more, each
-#' time at the edge of its block (the first or last line of it, or the whole
-#' of it): the running heads of text whose pages are not known.
+#' time at the edge of its block (the first or last line of a block of two or
+#' more lines; with `whole = TRUE` also a line that is the whole of its
+#' block): the running heads of text whose pages are not known.
 #' @noRd
-running_at_edges <- function(lines, max_chars, times) {
+running_at_edges <- function(lines, max_chars, times, whole = FALSE) {
   trimmed <- mark_utf8(trimws(lines))
   text <- has_visible(trimmed)
   n <- length(lines)
-  edge <- text & (!c(FALSE, text[-n]) | !c(text[-1L], FALSE))
+  above <- c(FALSE, text[-n])
+  below <- c(text[-1L], FALSE)
+  edge <- text & (!above | !below)
+  if (!whole) edge <- edge & (above | below)
   cand <- edge & nchar(trimmed) <= max_chars & grepl("\\p{L}", trimmed, perl = TRUE)
   drop <- logical(n)
   if (!any(cand)) return(drop)

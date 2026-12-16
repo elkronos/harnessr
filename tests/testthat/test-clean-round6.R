@@ -24,7 +24,8 @@ test_that("a sentence's last number on its own line is not taken for a page numb
 
   # A number and a full stop standing alone, or after a finished sentence, is
   # still a page number.
-  pn <- function(x) as.character(gr_clean(x, steps = "page_numbers"))
+  pn <- function(x) as.character(gr_clean(x, steps = "page_numbers",
+                                          opts = list(page_number_stop = "always")))
   expect_identical(pn("12."), "")
   expect_identical(pn("The body ends here.\n12."), "The body ends here.\n")
   expect_identical(pn("12.\nThe next page begins."), "\nThe next page begins.")

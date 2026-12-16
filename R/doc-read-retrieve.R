@@ -125,9 +125,16 @@ read_retrieve <- function(chunks, question, client, spec, trace) {
 #' embeddings are not lexical.
 #'
 #' `"rrf"` is reciprocal rank fusion:
-#' each chunk scores the sum of `1 / (rrf_k + rank)` over the cosine ranking
-#' and the BM25 ranking, with ties sharing the better rank. Both readers fuse
-#' the same way under it, whatever the embeddings, so they rank alike.
+#' each chunk scores the sum of `1 / (rrf_k + rank)` over the rankings it
+#' appears in, the cosine ranking and the BM25 ranking, with ties sharing the
+#' better rank. Every chunk is in the cosine ranking. A chunk is in the BM25
+#' ranking only when it shares a word with the query (a BM25 score above 0):
+#' a chunk with no match gets nothing from that list, as in the published
+#' method, where the sum runs over the lists a document was retrieved in.
+#' Ranking the unmatched chunks too would tie them all just below the last
+#' match, and give them almost the lexical score of the best one. Both
+#' readers fuse the same way under it, whatever the embeddings, so they rank
+#' alike.
 #' @return Numeric scores, one per text, higher is better.
 #' @noRd
 fuse_scores <- function(dense, texts, query, spec, lexical = FALSE) {
@@ -136,7 +143,9 @@ fuse_scores <- function(dense, texts, query, spec, lexical = FALSE) {
                                  b = as_num1(spec$bm25_b, 0.75))
   if (identical(fusion, "rrf")) {
     if (!length(dense)) return(dense)
-    return(rrf_scores(list(dense, bm25()), as_num1(spec$rrf_k, 60)))
+    lex <- bm25()
+    return(rrf_scores(list(dense, lex), as_num1(spec$rrf_k, 60),
+                      retrieved = list(NULL, is.finite(lex) & lex > 0)))
   }
   if (!isTRUE(lexical)) return(dense)
   w <- as_num1(spec$lexical_blend, 0.5)
@@ -163,13 +172,26 @@ mmr_relevance <- function(rel, spec, lambda = as_num1(spec$mmr, 1)) {
 #' Reciprocal rank fusion of several score vectors over the same items:
 #' `sum(1 / (k + rank))`, rank 1 the highest score, ties at the lowest rank
 #' they share. A non-finite score ranks last.
+#'
+#' `retrieved`: NULL, or a list with one entry per score vector, each NULL
+#' (every item is in that list) or a logical vector marking the items that
+#' list retrieved. An item a list did not retrieve gets nothing from it and
+#' takes no rank in it, which is the published definition: the sum runs over
+#' the lists an item appears in. With NULL every item is ranked in every
+#' list.
 #' @noRd
-rrf_scores <- function(scores, k = 60) {
+rrf_scores <- function(scores, k = 60, retrieved = NULL) {
   out <- numeric(length(scores[[1]]))
-  for (s in scores) {
-    s <- as.numeric(s)
+  for (j in seq_along(scores)) {
+    s <- as.numeric(scores[[j]])
     s[!is.finite(s)] <- -Inf
-    out <- out + 1 / (k + rank(-s, ties.method = "min"))
+    inn <- if (j <= length(retrieved)) retrieved[[j]] else NULL
+    if (is.null(inn)) {
+      out <- out + 1 / (k + rank(-s, ties.method = "min"))
+      next
+    }
+    inn <- !is.na(inn) & as.logical(inn)
+    if (any(inn)) out[inn] <- out[inn] + 1 / (k + rank(-s[inn], ties.method = "min"))
   }
   out
 }
