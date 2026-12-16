@@ -15,8 +15,15 @@ hr_monitor(
 )
 }
 \arguments{
-\item{runs}{A data frame of runs, oldest first, with \code{passed} (logical)
-or \code{correct}, and optionally \code{spent_usd} and \code{denials}.}
+\item{runs}{A data frame of runs, oldest first, with \code{passed} or
+\code{correct} (\code{passed} is used when both are there), and optionally
+\code{spent_usd} and \code{denials}. Columns are found by their exact name. The
+outcome column is logical, or the numbers 0 and 1, or the text \code{TRUE}
+and \code{FALSE}; \code{NA} is a run with no known outcome. Anything else, such
+as \code{"pass"} and \code{"fail"} or a partial score between 0 and 1, is refused
+(class \code{gr_bad_setting}): turn it into \code{TRUE} and \code{FALSE} first.
+\code{spent_usd} and \code{denials} are numbers; a value that is not a number is
+refused the same way.}
 
 \item{window}{How many runs each window holds.}
 

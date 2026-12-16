@@ -20,10 +20,15 @@ that returns one, for arms that differ in model.}
 }
 \value{
 A function \verb{(arm, task, seed, run_dir)} returning the run's
-record: \code{correct}, \code{status}, \code{stop_reason}, \code{spent_usd}, \code{steps},
+record: \code{correct}, \code{status}, \code{stop_reason}, \code{spent_usd} (\code{NA} when the
+run asked a model with no registered price, so its cost is unknown and
+\code{\link[=hr_experiment]{hr_experiment()}} counts it as \code{run_usd}), \code{steps},
 \code{calls}, \code{rounds} (test rounds), \code{denials}, \code{patch_lines}, and the
 metrics of \code{result.json} (tokens, seconds, compactions, refusals),
-with \code{cap_hit} naming the cap that stopped a \code{"budget"} run, and
+with \code{cap_hit} naming the cap that stopped a \code{"budget"} run,
+\code{ignored_files} and \code{ignored_included} (how many new files a
+\code{.gitignore} covers the patch leaves out, and how many it holds; with
+the first above 0 a pass may not follow from the patch alone), and
 \code{failure_kind}, why a run that did not pass failed (\code{NA} for one that
 passed or had no tests). \code{\link[=hr_experiment_bench]{hr_experiment_bench()}} uses it. The kinds:
 \code{"no_patch"} (no change to the code); \code{"tests_failed:visible"} (the

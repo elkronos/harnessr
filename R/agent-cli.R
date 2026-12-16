@@ -12,6 +12,26 @@
 .ag_run_file_fields <- c("repo", "prompt", "test", "ref", "id", "profile", "settings",
                          "client", "offline", "sandbox", "run_dir")
 
+#' The `test` field of a run file, as ag_task() takes it. JSON has no
+#' character vector: a command is an array of strings, which is read as a
+#' list. One string stays one string.
+#' @noRd
+ag_run_file_test <- function(test) {
+  if (is.null(test)) return(NULL)
+  ok <- if (is.list(test)) {
+    length(test) > 0L && is.null(names(test)) &&
+      all(vapply(test, function(v) is.character(v) && length(v) == 1L && !is.na(v), logical(1)))
+  } else {
+    is.character(test) && length(test) > 0L && !anyNA(test)
+  }
+  if (!ok) {
+    ag_abort(paste0("The run file's `test` must be \"testthat\" or a command: one string, or ",
+                    "an array of strings such as [\"Rscript\", \"run-tests.R\"]."),
+             "gr_bad_setting")
+  }
+  as.character(unlist(test, use.names = FALSE))
+}
+
 #' Run a coding-agent task from a run file
 #'
 #' `ag_run_file()` reads a run file, a JSON object that describes one task
@@ -25,7 +45,9 @@
 #' \describe{
 #'   \item{`repo`}{The repository, relative to the run file's folder.}
 #'   \item{`prompt`}{The task, in words.}
-#'   \item{`test`, `ref`, `id`}{As in [ag_task()]. Optional.}
+#'   \item{`test`, `ref`, `id`}{As in [ag_task()]. Optional. A test
+#'     command is an array of strings, such as
+#'     `["Rscript", "run-tests.R"]`.}
 #'   \item{`profile`}{The run configuration's profile: `"laptop"`,
 #'     `"automated"` (the default) or `"scale"`.}
 #'   \item{`settings`}{An object of run configuration settings, such as
@@ -106,7 +128,11 @@ ag_run_file <- function(path) {
                             "hr_config() and ag_run(allow_uncapped = TRUE)."),
                      paste(config$caps_off, collapse = ", ")), "gr_bad_setting")
   }
-  task <- ag_task(here(spec$repo), spec$prompt, test = spec$test, ref = spec$ref %ag||% "HEAD",
+  test <- ag_run_file_test(spec$test)
+  if (!is.null(spec$run_dir) && !ag_is_string(spec$run_dir)) {
+    ag_abort("The run file's `run_dir` must be one folder path.", "gr_bad_setting")
+  }
+  task <- ag_task(here(spec$repo), spec$prompt, test = test, ref = spec$ref %ag||% "HEAD",
                   id = spec$id)
   client <- if (offline) {
     hr_mock_client(function(messages, params) "The task needs no change I can make here.")

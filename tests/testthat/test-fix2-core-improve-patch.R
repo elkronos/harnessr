@@ -1,0 +1,242 @@
+# hr_draft_patch(): the patch applies whatever the person's git settings and
+# file names are, and holds the text given.
+
+fix2_patch_repo <- function(files) {
+  repo <- tempfile("repo-")
+  dir.create(file.path(repo, "R"), recursive = TRUE)
+  for (p in names(files)) writeLines(files[[p]], file.path(repo, p))
+  repo
+}
+
+# Whether `git apply` takes the patch in a copy of the repository, and what
+# the files hold after it.
+fix2_patch_apply <- function(repo, patch) {
+  copy <- tempfile("copy-")
+  dir.create(copy)
+  on.exit(unlink(copy, recursive = TRUE))
+  file.copy(list.files(repo, full.names = TRUE), copy, recursive = TRUE)
+  res <- suppressWarnings(system2("git", c("-C", shQuote(copy), "apply",
+                                           shQuote(normalizePath(patch))),
+                                  stdout = TRUE, stderr = TRUE))
+  files <- list.files(copy, recursive = TRUE)
+  list(ok = is.null(attr(res, "status")), said = res,
+       files = stats::setNames(lapply(file.path(copy, files), readLines, warn = FALSE,
+                                      encoding = "UTF-8"), files))
+}
+
+fix2_with_git_config <- function(lines, code) {
+  cfg <- tempfile("gitconfig-")
+  writeLines(lines, cfg)
+  old <- Sys.getenv("GIT_CONFIG_GLOBAL", unset = NA)
+  Sys.setenv(GIT_CONFIG_GLOBAL = cfg)
+  on.exit({
+    if (is.na(old)) Sys.unsetenv("GIT_CONFIG_GLOBAL") else Sys.setenv(GIT_CONFIG_GLOBAL = old)
+    unlink(cfg)
+  })
+  force(code)
+}
+
+test_that("the person's git prefix settings do not reach the patch", {
+  skip_if(!nzchar(Sys.which("git")))
+  repo <- fix2_patch_repo(list("R/x.R" = "f <- function() 1"))
+  drafts <- tempfile("drafts-")
+  on.exit(unlink(c(repo, drafts), recursive = TRUE))
+  files <- list("R/x.R" = "f <- function() 2\n", "R/y.R" = "g <- function() 1\n")
+  plain <- readLines(hr_draft_patch(files, repo, drafts, "plain", "why"))
+  settings <- list(noprefix = c("[diff]", "\tnoprefix = true"),
+                   mnemonic = c("[diff]", "\tmnemonicPrefix = true"),
+                   prefixes = c("[diff]", "\tsrcPrefix = x/", "\tdstPrefix = y/"),
+                   quoted = c("[core]", "\tquotePath = true", "[color]", "\tdiff = always"))
+  for (s in names(settings)) {
+    path <- fix2_with_git_config(settings[[s]], hr_draft_patch(files, repo, drafts, s, "why"))
+    patch <- readLines(path)
+    expect_identical(patch, plain, info = s)
+    expect_true("diff --git a/R/x.R b/R/x.R" %in% patch, info = s)
+    expect_true("--- a/R/x.R" %in% patch, info = s)
+    expect_true("+++ b/R/x.R" %in% patch, info = s)
+    expect_true("+++ b/R/y.R" %in% patch, info = s)
+    expect_false(any(grepl("old/|new/", grep("^(diff|---|\\+\\+\\+) ", patch, value = TRUE))),
+                 info = s)
+    expect_true(fix2_patch_apply(repo, path)$ok, info = s)
+  }
+})
+
+test_that("a file name that is not ASCII, or has a space or a quote, gives a patch that applies", {
+  skip_if(!nzchar(Sys.which("git")))
+  skip_on_os("windows")
+  skip_if(!l10n_info()[["UTF-8"]])
+  odd <- c("R/café file.R", "R/it\"s.R", "R/a b/new/x.R")
+  repo <- fix2_patch_repo(list())
+  dir.create(file.path(repo, "R", "a b", "new"), recursive = TRUE)
+  for (p in odd) writeLines("f <- function() 1", file.path(repo, p))
+  skip_if(!all(file.exists(file.path(repo, odd))))
+  drafts <- tempfile("drafts-")
+  on.exit(unlink(c(repo, drafts), recursive = TRUE))
+  files <- stats::setNames(rep(list("f <- function() 2\n"), length(odd)), odd)
+  path <- hr_draft_patch(files, repo, drafts, "odd", "why")
+  patch <- readLines(path, encoding = "UTF-8")
+  expect_true("diff --git a/R/café file.R b/R/café file.R" %in% patch)
+  expect_true("--- a/R/café file.R\t" %in% patch)
+  expect_true("diff --git a/R/a b/new/x.R b/R/a b/new/x.R" %in% patch)
+  expect_true("--- \"a/R/it\\\"s.R\"" %in% patch)
+  expect_true("+++ \"b/R/it\\\"s.R\"" %in% patch)
+  expect_false(any(grepl("\\\\303", patch)))
+  res <- fix2_patch_apply(repo, path)
+  expect_true(res$ok, info = paste(res$said, collapse = "\n"))
+  expect_identical(unique(unname(unlist(res$files))), "f <- function() 2")
+})
+
+test_that("content that looks like a header line is kept as given", {
+  skip_if(!nzchar(Sys.which("git")))
+  old <- c("f <- function() 1", "-- a/old/R/x.R is a comment", "++ b/new/drop this",
+           "diff --git a/old/R/x.R b/new/R/x.R")
+  new <- c("f <- function() 2", "++ b/new/keep this", "-- a/old/add this",
+           "diff --git a/new/R/q.R b/new/R/q.R", "@@ not a hunk", "--- a/old/context")
+  repo <- fix2_patch_repo(list("R/x.R" = old, "R/gone.R" = c("-- a/old/R/gone.R", "@@ x")))
+  drafts <- tempfile("drafts-")
+  on.exit(unlink(c(repo, drafts), recursive = TRUE))
+  path <- hr_draft_patch(list("R/x.R" = paste0(paste(new, collapse = "\n"), "\n"),
+                              "R/new.R" = "++ b/new/R/new.R\n-- a/old/R/new.R\n",
+                              "R/gone.R" = NULL),
+                         repo, drafts, "body", "why")
+  patch <- readLines(path)
+  expect_true("--- a/old/R/x.R is a comment" %in% patch)
+  expect_true("+++ b/new/keep this" %in% patch)
+  expect_true("+++ b/new/R/new.R" %in% patch)
+  expect_true("--- a/old/R/gone.R" %in% patch)
+  expect_true("-diff --git a/old/R/x.R b/new/R/x.R" %in% patch)
+  expect_true("+diff --git a/new/R/q.R b/new/R/q.R" %in% patch)
+  # Each file has one header, with the scratch folders taken out.
+  expect_identical(sum(startsWith(patch, "diff --git ")), 3L)
+  expect_true(all(c("diff --git a/R/x.R b/R/x.R", "diff --git a/R/new.R b/R/new.R",
+                    "diff --git a/R/gone.R b/R/gone.R", "--- a/R/x.R", "+++ b/R/x.R",
+                    "+++ b/R/new.R", "--- a/R/gone.R") %in% patch))
+  res <- fix2_patch_apply(repo, path)
+  expect_true(res$ok, info = paste(res$said, collapse = "\n"))
+  expect_identical(res$files[["R/x.R"]], new)
+  expect_identical(res$files[["R/new.R"]], c("++ b/new/R/new.R", "-- a/old/R/new.R"))
+  expect_false("R/gone.R" %in% names(res$files))
+})
+
+test_that("a path that names a folder, or lies under a file, is refused", {
+  skip_if(!nzchar(Sys.which("git")))
+  repo <- fix2_patch_repo(list("R/x.R" = "f <- function() 1"))
+  drafts <- tempfile("drafts-")
+  on.exit(unlink(c(repo, drafts), recursive = TRUE))
+  expect_error(hr_draft_patch(list("R" = "x\n"), repo, drafts, "d1", "why"),
+               "not a folder: R", class = "gr_bad_setting")
+  expect_error(hr_draft_patch(list("R" = NULL), repo, drafts, "d2", "why"),
+               "not a folder", class = "gr_bad_setting")
+  expect_error(hr_draft_patch(list("fresh/" = "x\n"), repo, drafts, "d3", "why"),
+               "not a folder", class = "gr_bad_setting")
+  expect_error(hr_draft_patch(list("R/x.R/y.R" = "x\n"), repo, drafts, "d4", "why"),
+               "under a file", class = "gr_bad_setting")
+  expect_false(dir.exists(drafts))
+  # A new file in a new folder is still fine.
+  path <- hr_draft_patch(list("fresh/deep/y.R" = "x\n"), repo, drafts, "d5", "why")
+  expect_true("+++ b/fresh/deep/y.R" %in% readLines(path))
+})
+
+test_that("line ending settings and what git says on stderr stay out of the patch", {
+  skip_if(!nzchar(Sys.which("git")))
+  repo <- fix2_patch_repo(list("R/x.R" = "f <- function() 1"))
+  drafts <- tempfile("drafts-")
+  on.exit(unlink(c(repo, drafts), recursive = TRUE))
+  files <- list("R/x.R" = "f <- function() 2\r\n")
+  plain <- readLines(hr_draft_patch(files, repo, drafts, "plain", "why"))
+  # These settings made git warn about line endings on stderr, and the
+  # warning was written into the patch.
+  path <- fix2_with_git_config(c("[core]", "\tautocrlf = input", "\tsafecrlf = warn"),
+                               hr_draft_patch(files, repo, drafts, "crlf", "why"))
+  patch <- readLines(path)
+  expect_false(any(grepl("^warning", patch)))
+  expect_true(startsWith(patch[[1]], "diff --git "))
+  expect_identical(patch, plain)
+  # The carriage return of the proposed line is in the patch.
+  bytes <- readBin(path, "raw", file.size(path))
+  expect_true(any(bytes == as.raw(13L)))
+})
+
+test_that("a drafted patch is the same as before for plain names and content", {
+  skip_if(!nzchar(Sys.which("git")))
+  repo <- fix2_patch_repo(list("R/x.R" = c("f <- function() 1", "g <- 2")))
+  drafts <- tempfile("drafts-")
+  on.exit(unlink(c(repo, drafts), recursive = TRUE))
+  path <- hr_draft_patch(list("R/x.R" = "f <- function() 2\ng <- 2\n"), repo, drafts, "p", "why")
+  patch <- readLines(path)
+  expect_identical(patch[-2], c("diff --git a/R/x.R b/R/x.R", "--- a/R/x.R", "+++ b/R/x.R",
+                                "@@ -1,2 +1,2 @@", "-f <- function() 1", "+f <- function() 2",
+                                " g <- 2"))
+  expect_match(patch[[2]], "^index [0-9a-f]+\\.\\.[0-9a-f]+ 100644$")
+})
+
+test_that("the person's hunk settings do not reach the patch", {
+  skip_if(!nzchar(Sys.which("git")))
+  old <- c("a", "", "b", "c", "d", "e", letters, "", "z")
+  new <- old
+  new[c(4L, 19L)] <- c("C", "MM")
+  repo <- fix2_patch_repo(list("R/x.R" = old))
+  drafts <- tempfile("drafts-")
+  on.exit(unlink(c(repo, drafts), recursive = TRUE))
+  files <- list("R/x.R" = paste0(paste(new, collapse = "\n"), "\n"))
+  plain <- readLines(hr_draft_patch(files, repo, drafts, "plain", "why"))
+  # Three lines of context around each change, as git gives by default.
+  expect_true(all(c("@@ -1,7 +1,7 @@", " b", "-c", "+C", " d") %in% plain))
+  settings <- list(context0 = c("[diff]", "\tcontext = 0"),
+                   context9 = c("[diff]", "\tcontext = 9"),
+                   joined = c("[diff]", "\tinterHunkContext = 20"),
+                   algorithm = c("[diff]", "\talgorithm = patience"),
+                   abbrev = c("[core]", "\tabbrev = 20"),
+                   blank = c("[diff]", "\tsuppressBlankEmpty = true"),
+                   indent = c("[diff]", "\tindentHeuristic = false"))
+  for (s in names(settings)) {
+    path <- fix2_with_git_config(settings[[s]], hr_draft_patch(files, repo, drafts, s, "why"))
+    expect_identical(readLines(path), plain, info = s)
+    res <- fix2_patch_apply(repo, path)
+    expect_true(res$ok, info = paste(c(s, res$said), collapse = "\n"))
+    expect_identical(res$files[["R/x.R"]], new, info = s)
+  }
+  # GIT_DIFF_OPTS in the environment asks for the same thing as diff.context.
+  was <- Sys.getenv("GIT_DIFF_OPTS", unset = NA)
+  Sys.setenv(GIT_DIFF_OPTS = "--unified=0")
+  on.exit(if (is.na(was)) Sys.unsetenv("GIT_DIFF_OPTS") else Sys.setenv(GIT_DIFF_OPTS = was),
+          add = TRUE)
+  path <- hr_draft_patch(files, repo, drafts, "env", "why")
+  expect_identical(readLines(path), plain)
+  expect_true(fix2_patch_apply(repo, path)$ok)
+  expect_identical(Sys.getenv("GIT_DIFF_OPTS"), "--unified=0")
+})
+
+test_that("a file may take the place of a folder, and a folder of a file, in one patch", {
+  skip_if(!nzchar(Sys.which("git")))
+  repo <- fix2_patch_repo(list("R/x.R" = "f <- function() 1"))
+  dir.create(file.path(repo, "empty"))
+  drafts <- tempfile("drafts-")
+  on.exit(unlink(c(repo, drafts), recursive = TRUE))
+  # A deleted file becomes a folder.
+  path <- hr_draft_patch(list("R/x.R" = NULL, "R/x.R/y.R" = "x\n"), repo, drafts, "r1", "why")
+  res <- fix2_patch_apply(repo, path)
+  expect_true(res$ok, info = paste(res$said, collapse = "\n"))
+  expect_identical(res$files, list("R/x.R/y.R" = "x"))
+  # The order of the entries does not matter.
+  path <- hr_draft_patch(list("R/x.R/y.R" = "x\n", "R/x.R" = NULL), repo, drafts, "r2", "why")
+  expect_true(fix2_patch_apply(repo, path)$ok)
+  # A folder whose files are all deleted becomes a file.
+  path <- hr_draft_patch(list("R/x.R" = NULL, "R" = "x\n"), repo, drafts, "r3", "why")
+  res <- fix2_patch_apply(repo, path)
+  expect_true(res$ok, info = paste(res$said, collapse = "\n"))
+  expect_identical(res$files, list("R" = "x"))
+  # So does a folder that holds no file.
+  path <- hr_draft_patch(list("empty" = "x\n"), repo, drafts, "r4", "why")
+  res <- fix2_patch_apply(repo, path)
+  expect_true(res$ok, info = paste(res$said, collapse = "\n"))
+  expect_identical(res$files[["empty"]], "x")
+  # A folder with a file left in it, or a file that stays, is still in the way.
+  writeLines("g <- 1", file.path(repo, "R", ".hidden.R"))
+  expect_error(hr_draft_patch(list("R/x.R" = NULL, "R" = "x\n"), repo, drafts, "r5", "why"),
+               "not a folder: R", class = "gr_bad_setting")
+  expect_error(hr_draft_patch(list("R/x.R" = "f <- function() 2\n", "R/x.R/y.R" = "x\n"),
+                              repo, drafts, "r6", "why"),
+               "under a file", class = "gr_bad_setting")
+  expect_false(any(file.exists(file.path(drafts, c("r5.patch", "r6.patch")))))
+})

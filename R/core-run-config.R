@@ -54,8 +54,21 @@ config_schema_build <- function() hr_schema(
            help = "The control loop: one model-directed tool loop.",
            evidence = ev_config("cited", "common practice: a minimal tool loop", "inferred")),
   hr_param("loop.max_tool_retries", "integer", default = 3L, min = 0, max = 10,
-           help = "Malformed tool calls in a row before the run stops.",
+           help = paste("Malformed tool calls in a row before the run stops. 0 stops at the",
+                        "first, as 1 does; a well-formed call never stops the run this way."),
            evidence = ev_config("cited", "common practice", "inferred")),
+  hr_param("loop.trace_save", "enum", choices = c("throttled", "every_step", "end"),
+           help = paste("When the trace is written to the run folder: throttled = with the",
+                        "checkpoint after a step, unless the last write took more than 0.05",
+                        "seconds and more than 2% of the time since it, and at the end;",
+                        "every_step = with every checkpoint, which rewrites the whole trace",
+                        "each step; end = at the end only, so a run that is killed leaves no",
+                        "trace (the rule before the key existed). The time a write takes is",
+                        "not counted in the run's seconds."),
+           evidence = ev_config("untested",
+                                paste("guess: a killed run should leave its trace, at a cost",
+                                      "that stays a small share of the run's time"),
+                                "guess")),
   # Tools.
   hr_param("tools.catalog", "enum", choices = c("bash_plus_atomic", "bash_only"),
            help = "The tools the model may call.",
@@ -220,6 +233,19 @@ config_schema_build <- function() hr_schema(
                         "protected whole."),
            evidence = ev_config("untested",
                                 "guess: off until an experiment arm shows it helps",
+                                "guess")),
+  hr_param("safety.ignored_files", "enum", choices = c("include", "flag", "fail"),
+           help = paste("What a run does with new text files that the repository's .gitignore",
+                        "covers, which git leaves out of a patch: include = they are put in",
+                        "the patch, up to 20 files and 256 KB together, so a run that passed",
+                        "with them can be rebuilt from its patch; flag = they are left out",
+                        "and listed as ignored_files (the rule before the key existed); fail",
+                        "= a run that would end \"passed\" with such a file ends \"failed\".",
+                        "Files past the limits, binary files and what a test run leaves",
+                        "behind are never put in the patch; ignored_files lists them."),
+           evidence = ev_config("untested",
+                                paste("guess: a pass should follow from the patch alone; the",
+                                      "limits keep build output out of it"),
                                 "guess")),
   hr_param("safety.unattended", "boolean", default = FALSE, tighten_only = "higher",
            help = paste("Whether no person is there to ask: every action the policy would",
@@ -749,7 +775,8 @@ hr_config_hash <- function(config) {
 config_late_defaults <- function() {
   list(improve.mode = "off", improve.propose_tools = FALSE, tools.view_unchanged = FALSE,
        safety.new_tests = FALSE, oversight.self_confidence = FALSE,
-       repair.best_by = "passed")
+       repair.best_by = "passed", loop.trace_save = "throttled",
+       safety.ignored_files = "include")
 }
 
 #' The governor a run configuration sets

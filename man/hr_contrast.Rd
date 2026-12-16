@@ -68,8 +68,11 @@ Registering it with \code{confirmatory = FALSE} labels it exploratory instead;
 it is then tested at the unadjusted alpha and stays out of the Holm
 family. The MDD checked is \code{mdd} recomputed with \code{n_contrasts} raised to
 the number of confirmatory contrasts when it was lower, \code{holm = TRUE},
-\code{power} raised to 0.8 when it was lower, and \code{alpha} lowered to 0.025
-when it was higher; \code{\link[=hr_report]{hr_report()}} tests at that alpha. The design may not
+\code{power} raised to 0.8 when it was lower, \code{alpha} lowered to 0.025
+when it was higher, and \code{zero_floor = TRUE}; \code{\link[=hr_report]{hr_report()}} tests at that
+alpha. So where a run with no discordant item is likely, a margin inside
+the bound the report gives such a run is refused too, and the error says
+so: the design could not pass it with arms that agree. The design may not
 hold more items or clusters than the reference has on the test and final
 splits (an error of class \code{gr_bad_setting}).
 

@@ -196,8 +196,14 @@ trace_slice <- function(trace, idx) {
   tout <- vapply(req, function(s) as_int1(s$tokens$output, 0L), integer(1))
   usd <- vapply(seq_along(req), function(i) {
     if (cached[i]) return(0)
+    # Cached input and cache writes at their own rates, as trace_record() and
+    # hr_trace_cost() price them. Priced at the input rate alone, one answer's
+    # slice could cost more than the whole trace it was cut from.
     v <- tryCatch(suppressWarnings(as.numeric(hr_estimate_cost(
-      as_chr1(req[[i]]$model, "unknown"), tin[i], tout[i])), classes = "gr_unknown_model"),
+      as_chr1(req[[i]]$model, "unknown"), tin[i], tout[i],
+      cached_input_tokens = as_int1(req[[i]]$tokens$cached_input, 0L),
+      cache_write_tokens = as_int1(req[[i]]$tokens$cache_write, 0L))),
+      classes = "gr_unknown_model"),
       error = function(e) NA_real_)
     if (length(v) == 1L && !is.na(v)) v else 0
   }, numeric(1))

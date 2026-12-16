@@ -62,7 +62,8 @@
 #'   by call stem.
 #' @param to The raised effort, one level.
 #' @param on The triggers that raise the next stage.
-#' @param max_escalations The most raises in one run.
+#' @param max_escalations The most raises in one run: a whole number, 0 or
+#'   more, or `Inf` for no limit.
 #' @param replies `NULL`, or a named character vector from trigger name to
 #'   the text a reply that signals it starts with.
 #' @param x An `hr_effort_escalate`.
@@ -113,7 +114,10 @@ hr_effort_escalate <- function(base = "low", to = "high", on = .hr_escalate_trig
                class = "gr_bad_setting")
     }
   }
-  structure(list(base = base, to = to, on = unique(on), max_escalations = as.integer(max_escalations),
+  # Inf means no limit, and a count above the integer range cannot be an
+  # integer: both stay doubles, so the count is never NA.
+  if (max_escalations <= .Machine$integer.max) max_escalations <- as.integer(max_escalations)
+  structure(list(base = base, to = to, on = unique(on), max_escalations = max_escalations,
                  replies = replies), class = "hr_effort_escalate")
 }
 
@@ -123,8 +127,13 @@ print.hr_effort_escalate <- function(x, ...) {
   kn <- names(x$base) %||% rep("", length(x$base))
   base <- ifelse(nzchar(kn), paste0(kn, " = ", x$base), unname(x$base))
   cat("<hr_effort_escalate>\n")
-  cat(sprintf("  base: %s; raised to %s for the next stage, at most %d time(s) a run\n",
-              paste(base, collapse = ", "), x$to, x$max_escalations))
+  most <- if (is.finite(x$max_escalations)) {
+    sprintf("at most %s time(s) a run", format(x$max_escalations, scientific = FALSE))
+  } else {
+    "with no limit on raises in a run"
+  }
+  cat(sprintf("  base: %s; raised to %s for the next stage, %s\n",
+              paste(base, collapse = ", "), x$to, most))
   cat(sprintf("  on:   %s\n", paste(x$on, collapse = ", ")))
   invisible(x)
 }

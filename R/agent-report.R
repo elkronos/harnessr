@@ -18,10 +18,23 @@
 #' The page has no timeline. For one, write the trace's own report:
 #' `hr_trace_html(file.path(run_dir, "trace.json"), timeline = TRUE)`.
 #'
+#' The page masks key-shaped strings, such as an API key the model read
+#' from a file and repeated, whatever `hr_options("mask_secrets")` and
+#' `safety.mask_secrets` say, as [hr_trace_html()] does: in the run's own
+#' section (the final message, the patch as shown, the task, the test
+#' rounds and the other text) as well as in the trace's. The run's section
+#' says how many it masked. Only the page is masked. `patch.diff` and
+#' `result.json` in the run folder hold the text as the run wrote it, since
+#' a masked patch would not apply, so look at them before you share the
+#' folder. `mask = FALSE` shows the run's section as it is; the trace's
+#' section is masked either way.
+#'
 #' @param result An `ag_result` from [ag_run()] or [ag_result()], or a run
 #'   folder.
 #' @param path Where to write the page; `report.html` in the run folder
 #'   when `NULL`.
+#' @param mask Whether the run's own section masks key-shaped strings.
+#'   `TRUE` by default.
 #' @return `path`, invisibly.
 #' @seealso [ag_run()], [ag_result()], [ag_diagnose()] for what went wrong
 #'   across runs, [ag_trace_mine()], [hr_trace_html()], and
@@ -37,10 +50,13 @@
 #' # The same trace with a timeline of its steps.
 #' browseURL(hr_trace_html(file.path(res$run_dir, "trace.json"), timeline = TRUE))
 #' }
-ag_report <- function(result, path = NULL) {
+ag_report <- function(result, path = NULL, mask = TRUE) {
   if (ag_is_string(result)) result <- ag_result(result)
   if (!inherits(result, "ag_result")) {
     ag_abort("`result` must be an ag_result or a run folder.", "gr_bad_setting")
+  }
+  if (!is.logical(mask) || length(mask) != 1L || is.na(mask)) {
+    ag_abort("`mask` must be TRUE or FALSE.", "gr_bad_setting")
   }
   path <- path %ag||% file.path(result$run_dir, "report.html")
   tr <- result$trace
@@ -56,7 +72,7 @@ ag_report <- function(result, path = NULL) {
     paste0("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Run</title></head>",
            "<body><main><p>The run left no trace.</p></main></body></html>")
   }
-  summary <- ag_report_summary(result)
+  summary <- ag_report_summary(result, mask = mask)
   html <- sub("<main>", paste0("<main>\n", summary), body, fixed = TRUE)
   if (identical(html, body)) html <- sub("<body>", paste0("<body>\n", summary), body, fixed = TRUE)
   writeLines(enc2utf8(html), path, useBytes = TRUE)
@@ -114,9 +130,101 @@ ag_report_tokens <- function(m) {
           n(m$tokens_in), n(m$tokens_cached), n(m$tokens_cache_write), n(m$tokens_out))
 }
 
-#' The run's own section of the report, above the trace's.
+#' What a text is shown as when it could not be masked.
 #' @noRd
-ag_report_summary <- function(r) {
+.ag_report_unmasked <- "<not shown: this text could not be masked>"
+
+#' Mask key-shaped strings in a character vector, as the core does under
+#' hr_options(mask_secrets = TRUE). Returns the text and how many strings
+#' were replaced.
+#'
+#' The core exports no function that masks text, so the strings ride in the
+#' `meta` of an empty trace: hr_trace_save() masks the copy it writes and
+#' counts, and hr_trace_read() gives the strings back. The key shapes are
+#' then the core's own and cannot drift from the trace's section of the
+#' page. A text that cannot make the trip is not shown: the page never
+#' falls back to the unmasked text.
+#' @noRd
+ag_report_mask <- function(text) {
+  text <- as.character(text)
+  todo <- which(!is.na(text) & nzchar(text))
+  if (!length(todo)) return(list(text = text, n = 0L))
+  f <- tempfile("ag-mask-", fileext = ".json")
+  on.exit(unlink(f), add = TRUE)
+  old <- hr_options(mask_secrets = TRUE)
+  on.exit(hr_options(old), add = TRUE)
+  back <- tryCatch({
+    hr_trace_save(hr_trace(meta = list(text = as.list(unname(text[todo])))), f)
+    hr_trace_read(f)
+  }, error = function(e) NULL)
+  got <- if (is.null(back)) NULL else back$meta$text
+  ok <- length(got) == length(todo) &&
+    all(vapply(got, function(g) is.character(g) && length(g) == 1L && !is.na(g), logical(1)))
+  if (!ok) {
+    text[todo] <- .ag_report_unmasked
+    return(list(text = text, n = NA_integer_))
+  }
+  text[todo] <- unlist(got, use.names = FALSE)
+  n <- suppressWarnings(as.integer(back$masked_at_save %ag||% NA))
+  list(text = text, n = if (length(n) == 1L) n else NA_integer_)
+}
+
+#' Mask every string of a result the run's section shows. The trace and the
+#' run folder are left alone: the trace has its own section, masked by
+#' hr_trace_html(), and the folder is not shown. Returns the result and the
+#' count.
+#' @noRd
+ag_report_mask_result <- function(r) {
+  keep <- names(r) %in% c("trace", "run_dir")
+  strings <- character(0)
+  # Two passes over the same walk: the first collects the strings in order,
+  # the second puts the masked ones back in that order.
+  walk <- function(v, put = NULL) {
+    if (is.character(v)) {
+      if (is.null(put)) {
+        strings <<- c(strings, as.vector(v))
+        return(v)
+      }
+      at <- attributes(v)
+      out <- put(length(v))
+      attributes(out) <- at
+      return(out)
+    }
+    if (is.list(v)) {
+      at <- attributes(v)
+      out <- lapply(v, walk, put = put)
+      attributes(out) <- at
+      return(out)
+    }
+    v
+  }
+  walk(unclass(r)[!keep])
+  m <- ag_report_mask(strings)
+  at <- 0L
+  put <- function(k) {
+    out <- m$text[at + seq_len(k)]
+    at <<- at + k
+    out
+  }
+  r[!keep] <- walk(unclass(r)[!keep], put = put)
+  list(result = r, n = m$n)
+}
+
+#' The run's own section of the report, above the trace's. With `mask` the
+#' text is masked before it is escaped for HTML, as hr_trace_html() does.
+#' @noRd
+ag_report_summary <- function(r, mask = TRUE) {
+  # The decisions come from the trace, so they are read before the masking
+  # and masked with the rest.
+  if (is.null(r$decisions) && !is.null(r$trace)) {
+    r$decisions <- tryCatch(hr_decisions(r$trace), error = function(e) NULL)
+  }
+  masked <- NULL
+  if (isTRUE(mask)) {
+    m <- ag_report_mask_result(r)
+    r <- m$result
+    masked <- m$n
+  }
   row <- function(k, v) sprintf("<tr><th>%s</th><td>%s</td></tr>", ag_html(k), ag_html(v))
   rounds <- if (length(r$rounds)) {
     paste0("<h2>Test rounds</h2>\n<table>\n<tr><th>Round</th><th>Verdict</th><th>Failures</th>",
@@ -129,13 +237,17 @@ ag_report_summary <- function(r) {
            }, ""), collapse = "\n"), "\n</table>")
   } else ""
   patch <- r$patch %ag||% ""
-  if (is.null(r$decisions) && !is.null(r$trace)) {
-    r$decisions <- tryCatch(hr_decisions(r$trace), error = function(e) NULL)
-  }
   paste0(
     "<section id=\"agent-run\">\n",
     sprintf("<h1>Agent run %s: %s</h1>\n", ag_html(r$run_id %ag||% ""), ag_html(r$status)),
     sprintf("<p>%s</p>\n", ag_html(r$meaning %ag||% "")),
+    if (isTRUE(mask)) {
+      sprintf(paste0("<p class=\"masking\">Key-shaped strings masked in this section: %s. ",
+                     "The files patch.diff and result.json in the run folder are not ",
+                     "masked.</p>\n"),
+              if (is.na(masked)) "not counted, the text could not be masked and is not shown"
+              else as.character(masked))
+    },
     if (length(r$caps_off)) {
       sprintf(paste0("<p class=\"caps-off\"><strong>Caps switched off:</strong> %s. ",
                      "This run had no limit on them.</p>\n"),

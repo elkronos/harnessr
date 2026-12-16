@@ -173,16 +173,30 @@ label_text <- function(label) {
         if (is.na(v)) NA_character_ else format(v, scientific = FALSE, trim = TRUE, digits = 15)
       }, character(1), USE.NAMES = FALSE))
     }
-    as.character(unname(a))
+    answer_utf8(as.character(unname(a)))
   }
   out <- one(label)
   if (is.null(out)) character(0) else out
 }
 
+#' Text as valid UTF-8, so no regex or case fold stops on it.
+#'
+#' A tool or a file can hand an arm bytes that are not UTF-8 (Latin-1, say),
+#' and gsub(perl = TRUE), trimws() and tolower() all stop on them with an
+#' error that names nothing. A string declared Latin-1 is converted. Bytes
+#' with no declared encoding that are not UTF-8 are replaced with U+FFFD
+#' (repair_utf8()), not read as some guessed encoding: the answer is then
+#' scored as the damaged text it is, and the outcome shows where. NA stays NA.
+#' @noRd
+answer_utf8 <- function(x) {
+  if (!is.character(x) || !length(x)) return(x)
+  repair_utf8(enc2utf8(mark_utf8(x)))
+}
+
 #' Fold case and white space.
 #' @noRd
 normalise_answer <- function(x) {
-  x <- gsub("[[:space:]]+", " ", enc2utf8(as.character(x)), perl = TRUE)
+  x <- gsub("[[:space:]]+", " ", answer_utf8(as.character(x)), perl = TRUE)
   tolower(trimws(x))
 }
 
@@ -198,10 +212,11 @@ output_failure <- function(output) {
 }
 
 #' The text of an output: itself when it is one string, else its answer or
-#' text element. NA when there is none.
+#' text element. NA when there is none. The text is valid UTF-8
+#' (answer_utf8()), so every scorer that reads it can trim and match it.
 #' @noRd
 output_text <- function(output) {
-  pick <- function(x) if (is.character(x) && length(x) == 1L) x else NA_character_
+  pick <- function(x) if (is.character(x) && length(x) == 1L) answer_utf8(x) else NA_character_
   if (is.character(output)) return(pick(output))
   if (is.list(output)) {
     a <- pick(output[["answer", exact = TRUE]])
@@ -212,11 +227,30 @@ output_text <- function(output) {
 }
 
 #' Call a scorer and hold what it returns to the contract.
+#'
+#' A scorer that stops is the scorer's fault, not the arm's, and by then every
+#' earlier run has been made. An error of the package's own (a `gr_error`)
+#' already says what went wrong and passes unchanged. Any other error is
+#' raised again as `hr_bad_scorer`, naming the scorer and the item, arm and
+#' run, with the first error as its `parent`.
 #' @noRd
 score_output <- function(scorer, item, output, label, where, labelled = TRUE) {
-  res <- scorer$fn(item, output, label)
+  # An item id, an arm name or a scorer's own message can hold the same bad
+  # bytes as the output. They are repaired before any message is built, so
+  # the report of a fault never stops on that fault.
+  name <- answer_utf8(as.character(scorer$name))
+  where <- answer_utf8(as.character(where))
+  res <- tryCatch(scorer$fn(item, output, label), error = function(e) {
+    if (inherits(e, "gr_error")) stop(e)
+    msg <- sub("[.[:space:]]+$", "", answer_utf8(conditionMessage(e)))
+    gr_abort(sprintf(paste0("Scorer '%s' stopped on %s: %s. A scorer must return a result for ",
+                            "any output an arm can give; return `failure_kind = \"parse_failure\"` ",
+                            "for one it cannot read."),
+                     name, where, msg),
+             class = "hr_bad_scorer", parent = e)
+  })
   bad <- function(why) {
-    gr_abort(sprintf("Scorer '%s' broke its contract on %s: %s.", scorer$name, where, why),
+    gr_abort(sprintf("Scorer '%s' broke its contract on %s: %s.", name, where, why),
              class = "hr_bad_scorer")
   }
   if (!is.list(res) || !"correct" %in% names(res)) bad("it must return a list with `correct`")
@@ -232,7 +266,8 @@ score_output <- function(scorer, item, output, label, where, labelled = TRUE) {
   if (!is.null(outcome) && !(is.atomic(outcome) && length(outcome) == 1L)) {
     bad("`outcome` must be one value or NA")
   }
-  outcome <- if (is.null(outcome)) NA_character_ else as.character(outcome)
+  # A scorer of the caller's may echo the arm's bytes; the record is UTF-8.
+  outcome <- if (is.null(outcome)) NA_character_ else answer_utf8(as.character(outcome))
   if (isTRUE(correct) && !is.na(kind)) bad("a correct output cannot have a `failure_kind`")
   # An unlabelled item cannot be scored either way, failure or not.
   if (!labelled) {

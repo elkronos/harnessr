@@ -77,6 +77,14 @@ gr_read <- function(chunks, question, client, spec = NULL, trace = NULL) {
     gr_abort(sprintf("Reader '%s' did not return a gr_answer object.", spec$reader))
   }
   gr_validate_answer(out)
+  # A read of no chunks looked at nothing: not a clean "not found", whatever
+  # the reader said.
+  if (is.data.frame(chunks$chunks) && nrow(chunks$chunks) == 0L) {
+    if (!isTRUE(out$partial) || !nzchar(as_chr1(out$notes$reason, ""))) {
+      out$notes$reason <- "there are no chunks to read"
+    }
+    out$partial <- TRUE
+  }
   # That the premise was checked, and what came of it, on the answer and in the
   # trace (read-premise.R). Before `trace_steps` is set, so the step is this
   # run's. Nothing at all when the spec did not ask.

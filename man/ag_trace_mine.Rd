@@ -4,18 +4,24 @@
 \alias{ag_trace_mine}
 \title{What a recorded agent run did}
 \usage{
-ag_trace_mine(trace)
+ag_trace_mine(trace, cut_actions = c("stubbed", "removed", "summarised"))
 }
 \arguments{
 \item{trace}{A trace from \code{\link[=hr_trace]{hr_trace()}} or \code{\link[=hr_trace_read]{hr_trace_read()}}, as
 \code{\link[=ag_run]{ag_run()}} writes it.}
+
+\item{cut_actions}{Which recorded actions of \code{\link[=hr_context_removed]{hr_context_removed()}} count
+as a tool result cut from the context: any of \code{"stubbed"}, \code{"removed"}
+and \code{"summarised"} (folded into a summary). The default is all three.
+\code{c("stubbed", "removed")} leaves out results folded into a summary, as
+earlier versions did.}
 }
 \value{
 A list:
 \describe{
 \item{\code{compactions}}{\code{count}, and \code{steps}, the steps they happened at.}
-\item{\code{recall_need}}{\code{cut}, the tool results compaction stubbed or
-removed, \code{needed}, those whose paths or identifiers a later reply or
+\item{\code{recall_need}}{\code{cut}, the tool results compaction stubbed,
+removed or folded into a summary, \code{needed}, those whose paths or identifiers a later reply or
 call mentioned, and \code{share}, \code{needed} over \code{cut} (\code{NA} when nothing
 was cut).}
 \item{\code{duplicates}}{A data frame with a row for \code{view} and one for
@@ -57,6 +63,10 @@ file path or identifier in it (a word of 6 or more characters with an
 underscore or an inner capital letter) appears in a later reply or tool
 call. Mentioning a name is not proof the cut text was needed: the model
 may have known it from elsewhere.
+
+A result counts as cut once, at the first compaction that took it out,
+however many later compactions touched it again. The summary a compaction
+writes is not a later reply: a name in it does not make a result needed.
 }
 \examples{
 tr <- hr_trace()

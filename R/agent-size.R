@@ -30,14 +30,19 @@
 #' @param cpus The CPU limit to measure under, or `NULL` for none.
 #' @param repeats How many times to run each task's tests.
 #' @param sandbox The sandbox kind.
-#' @param timeout Seconds each test run may take.
+#' @param timeout Seconds each test run may take. It is set well above the
+#'   limit of a run (`tools.timeout_s`, 300 seconds by default) on purpose,
+#'   so a slow test run is measured, not cut short; when the slowest one
+#'   took longer than that limit, the note says so, since [ag_run()] would
+#'   stop it.
 #' @param repo The repository of an [ag_task_set()].
 #' @param ... Passed to the sandbox, such as `image`.
 #' @return An object of class `ag_sandbox_size`: `runs`, a data frame with
 #'   one row per test run (`task`, `repeat_n`, `status`, `seconds`,
 #'   `memory_mb`, `oom`); `resources`, the sandbox's limits and its
 #'   machine's CPUs and memory; and `suggest`, a list of `memory` (such as
-#'   `"2g"`), `workers` and `note`.
+#'   `"2g"`), `workers`, `note` and `slow_tasks` (the tasks whose test run
+#'   took longer than the reference `tools.timeout_s`).
 #' @seealso [ag_sandbox()], [ag_run()]
 #' @family agent
 #' @export
@@ -94,7 +99,11 @@ ag_sandbox_size <- function(tasks, memory = "8g", cpus = NULL, repeats = 1L,
 #' The memory limit and the number of runs at once that `runs` suggest.
 #' @noRd
 ag_sandbox_size_suggest <- function(runs, resources, measured_under) {
-  none <- function(note) list(memory = NA_character_, workers = NA_integer_, note = note)
+  none <- function(note) {
+    over <- ag_sandbox_size_slow(runs)
+    list(memory = NA_character_, workers = NA_integer_, note = paste0(note, over$note),
+         slow_tasks = over$tasks)
+  }
   if (any(runs$oom)) {
     return(none(sprintf(paste(
       "%d test run(s) ran out of memory under %s; measure again with a larger `memory`."),
@@ -121,7 +130,26 @@ ag_sandbox_size_suggest <- function(runs, resources, measured_under) {
     else sprintf("The machine (%s CPUs, %.1f GB) fits %d at once.",
                  format(host_cpus), host_mem / 2^30, workers),
     if (is.finite(slow)) slow else NA_real_)
-  list(memory = limit, workers = workers, note = note)
+  over <- ag_sandbox_size_slow(runs)
+  list(memory = limit, workers = workers, note = paste0(note, over$note), slow_tasks = over$tasks)
+}
+
+#' The tasks whose test run took longer than a run allows its tests under
+#' the reference configuration (tools.timeout_s), and a sentence saying so
+#' ("" when there is none): in ag_run() such a test run times out, whatever
+#' the change.
+#' @noRd
+ag_sandbox_size_slow <- function(runs) {
+  limit <- ag_run_test_timeout()
+  s <- suppressWarnings(as.numeric(runs$seconds))
+  tasks <- unique(as.character(runs$task[!is.na(s) & s > limit]))
+  note <- if (length(tasks)) {
+    sprintf(paste0(" %d task(s) took longer than the %s seconds a run allows its tests ",
+                   "(tools.timeout_s): %s. Raise tools.timeout_s for the runs, or their ",
+                   "test gate times out."),
+            length(tasks), format(limit), paste(utils::head(tasks, 5L), collapse = ", "))
+  } else ""
+  list(tasks = tasks, note = note)
 }
 
 #' @export

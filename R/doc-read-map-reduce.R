@@ -7,6 +7,14 @@
 # ---------------------------------------------------------------------------
 #' @noRd
 read_map_reduce <- function(chunks, question, client, spec, trace) {
+  # With no chunks nothing was read, which is not a read that found nothing.
+  # Decided here, before either map step, so both kinds of findings agree.
+  if (!nrow(chunks$chunks)) {
+    return(new_answer(.NOT_FOUND, "map_reduce", question, integer(0), trace,
+                      chunks_sent = integer(0), partial = TRUE,
+                      notes = list(chunks = 0L, failed_calls = 0L,
+                                   reason = "there are no chunks to read")))
+  }
   # findings = "structured": the map step returns checked findings
   # (doc-read-findings.R).
   if (identical(spec$findings, "structured")) {
@@ -93,7 +101,9 @@ read_map_reduce <- function(chunks, question, client, spec, trace) {
            else "every request failed"
     return(new_answer(.NOT_FOUND, "map_reduce", question, integer(0), trace,
                       chunks_sent = d$chunk_id[!capped],
-                      partial = n_failed > 0 || any(capped),
+                      # With no chunks nothing was read, which is not a read
+                      # that found nothing.
+                      partial = n_failed > 0 || any(capped) || !nrow(d),
                       notes = c(list(chunks = nrow(d), failed_calls = n_failed, reason = why),
                                 premise_structured_notes(premise_dropped, FALSE))))
   }

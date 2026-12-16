@@ -255,11 +255,174 @@ html_encoding <- function(bytes, declared = NULL) {
   list(enc = "windows-1252", n = 0L)
 }
 
+#' A setting an extractor reads: an entry of the spec, or of its
+#' `cleaner_opts`, the named list a caller can put any entry in. The first of
+#' `choices` is the default; a value that is none of them warns and uses it.
+#' @noRd
+extract_opt <- function(opts, name, choices) {
+  v <- opts[[name, exact = TRUE]]
+  if (is.null(v)) {
+    more <- opts[["cleaner_opts", exact = TRUE]]
+    if (is.list(more)) v <- more[[name, exact = TRUE]]
+  }
+  if (is.null(v)) return(choices[1])
+  v <- as_chr1(v, "")
+  if (v %in% choices) return(v)
+  gr_warn(sprintf("`%s` must be one of %s; using \"%s\".", name,
+                  paste0("\"", choices, "\"", collapse = ", "), choices[1]),
+          class = "gr_bad_setting")
+  choices[1]
+}
+
+#' Plain text as blocks, one per paragraph.
+#'
+#' A tab separated file (`.tsv`) is a table, and its tabs are the edges of the
+#' cells. Read as running text, the default cleaning made every run of tabs one
+#' space: a cell of two words ran into the next, and an empty cell vanished, so
+#' the values after it moved one column to the left and nothing said so. Its
+#' rows are read as table rows instead (see `tab_table_blocks()`).
+#'
+#' `tab_cells`, an entry of the spec's `cleaner_opts`, says which files are
+#' read that way: "tsv" (the default) only a file whose name ends in .tsv,
+#' "always" any plain text file with tabs inside its lines, and "never" none,
+#' as before.
 #' @noRd
 extract_txt <- function(path, opts) {
   lines <- read_text_lines(path)
+  mode <- extract_opt(opts, "tab_cells", c("tsv", "always", "never"))
+  tsv <- identical(tolower(tools::file_ext(as_chr1(path, ""))), "tsv")
+  if ((identical(mode, "always") || (identical(mode, "tsv") && tsv)) &&
+      any(grepl("\t", lines, fixed = TRUE, useBytes = TRUE))) {
+    return(as_blocks(tab_table_blocks(lines, indent = !tsv)))
+  }
   as_blocks(data.frame(text = paragraphs_of(paste(lines, collapse = "\n")),
                        stringsAsFactors = FALSE))
+}
+
+#' The lines of a tab separated text as blocks.
+#'
+#' A line with a tab is a row: its cells are joined with " | ", the form the
+#' rows of an HTML or Word table take, and an empty cell stays as an empty
+#' field between two dividers. Each row is its own block of kind `table`, as
+#' the rows of an HTML or Word table are, so a long table is cut between rows
+#' and each chunk names the rows it holds. Rows in an unbroken run of table
+#' blocks are numbered as one table. Lines without a tab (a title above the
+#' table, a note under it) are `body` and are grouped into paragraphs: a blank
+#' line, or a line of nothing but tabs and spaces, ends a paragraph.
+#'
+#' With `indent` (a text file that is not a .tsv), tabs at the start of a line
+#' are its indentation and those at its end are stray, so only the tabs
+#' between two pieces of text divide cells.
+#' @noRd
+tab_table_blocks <- function(lines, indent = FALSE) {
+  empty <- data.frame(text = character(0), kind = character(0), stringsAsFactors = FALSE)
+  if (!length(lines)) return(empty)
+  lines <- mark_utf8(strsplit(normalise_newlines(paste(lines, collapse = "\n")), "\n",
+                              fixed = TRUE)[[1]])
+  blank <- !has_visible(lines)
+  if (indent) lines <- sub("[ \t]+$", "", lines, perl = TRUE)
+  row <- !blank & grepl(if (indent) "[^ \t][ \t]*\t" else "\t", lines, perl = TRUE)
+  if (indent) {
+    lead <- regmatches(lines[row], regexpr("^[ \t]*", lines[row], perl = TRUE))
+    rest <- substring(lines[row], nchar(lead) + 1L)
+    lines[row] <- paste0(lead, gsub(" *\t *", " | ", rest, perl = TRUE))
+  } else {
+    lines[row] <- sub(" +$", "", gsub(" *\t *", " | ", lines[row], perl = TRUE), perl = TRUE)
+  }
+  n <- length(lines)
+  what <- ifelse(blank, 0L, ifelse(row, 2L, 1L))
+  # A row always starts a block; a body line starts one after a blank line
+  # or a row.
+  starts <- !blank & (row | what != c(0L, what[-n]))
+  if (!any(starts)) return(empty)
+  id <- cumsum(starts)[!blank]
+  text <- vapply(split(lines[!blank], id), paste, character(1), collapse = "\n",
+                 USE.NAMES = FALSE)
+  data.frame(text = mark_utf8(sub("[ \t]+$", "", text, perl = TRUE)),
+             kind = ifelse(row[starts], "table", "body"), stringsAsFactors = FALSE)
+}
+
+#' Marks put round the text of a superscript or a subscript while a paragraph
+#' is put together, and taken out again by `resolve_scripts()`. Private use
+#' characters, which no text is written in.
+#' @noRd
+.gr_script_marks <- c(sup_open = "\uf8f0", sup_close = "\uf8f1",
+                      sub_open = "\uf8f2", sub_close = "\uf8f3")
+
+#' Superscripts and subscripts as text that still says what they are.
+#'
+#' Word and HTML set a superscript by markup, and the text alone loses it:
+#' "5 x 10" and a superscript 6 read "5 x 106", "2" and a superscript 10 read
+#' "210", and a footnote mark after "482" reads "4821". Each is a number the
+#' document never gave, and the quote check then found it in the text. So the
+#' text between the marks the extractors leave (`.gr_script_marks`) is written
+#' as follows.
+#'
+#' A superscript with a digit in it:
+#'   - a whole number, signed or not, or a list or range of them (footnote
+#'     marks "1,2", "3-5"): the Unicode superscript digits and signs, which is
+#'     what the page shows, and which the number readers and the quote check
+#'     already read as an exponent after "10" and a footnote mark elsewhere;
+#'   - anything else that starts with a letter, a digit or a sign ("2n",
+#'     "n+1", "0.5"): "^" and the text, in brackets when it is more than
+#'     letters and digits, as `docx_math_text()` writes an equation's;
+#'   - text already in brackets ("[1]", "(2)") is left as it is.
+#' A superscript with no digit (the "st" of "1st", a trade mark, a dagger) is
+#' left as it is too: it cannot make a number.
+#'
+#' A subscript is written the same way, with Unicode subscripts and "_", but
+#' only where it touches a digit before or after it, where joining the two
+#' makes a different number. Elsewhere it is joined as before ("H2O", "CO2",
+#' "FEV1", "IC50"), which is how such names are written in plain text and
+#' searched for.
+#' @noRd
+resolve_scripts <- function(s) {
+  m <- .gr_script_marks
+  any_mark <- paste0("[", m[["sup_open"]], "-", m[["sub_close"]], "]")
+  hit <- grepl(any_mark, s, perl = TRUE)
+  if (!any(hit)) return(s)
+  x <- s[hit]
+  # Runs of one kind next to each other are one script: Word cuts a run
+  # wherever the formatting or the editing history changes.
+  x <- gsub(paste0(m[["sup_close"]], m[["sup_open"]], "|", m[["sub_close"]], m[["sub_open"]]),
+            "", x, perl = TRUE)
+  inner <- paste0("[^", m[["sup_open"]], "-", m[["sub_close"]], "]*")
+  digits <- "0123456789+\u2212-"
+  rewrite <- function(x, pattern, to, caret) {
+    at <- gregexpr(pattern, x, perl = TRUE)
+    regmatches(x, at) <- lapply(regmatches(x, at), function(found) {
+      if (!length(found)) return(found)
+      body <- substr(found, 2L, nchar(found) - 1L)
+      core <- trimws(body)
+      out <- body
+      whole <- grepl("^[-+\u2212]?[0-9]+(?:\\s*[,;\u2013-]\\s*[0-9]+)*$", core, perl = TRUE)
+      # The sign in front is the script's own; a hyphen between two numbers
+      # of a list is a range and stays a hyphen.
+      sign <- ifelse(whole & grepl("^[-+\u2212]", core, perl = TRUE), substr(core, 1L, 1L), "")
+      tail <- substring(core, nchar(sign) + 1L)
+      out[whole] <- paste0(chartr(digits, to, sign[whole]),
+                           chartr("0123456789", substr(to, 1L, 10L), tail[whole]))
+      other <- !whole & grepl("[0-9]", core, perl = TRUE) &
+        grepl("^[\\p{L}\\p{N}+\u2212-]", core, perl = TRUE)
+      bare <- grepl("^[\\p{L}\\p{N}.]+$", core, perl = TRUE)
+      out[other] <- paste0(caret, ifelse(bare[other], core[other], paste0("(", core[other], ")")))
+      # The spaces the markup held round the script are kept.
+      changed <- whole | other
+      out[changed] <- paste0(sub("(?s)[^ \n].*$", "", body[changed], perl = TRUE), out[changed],
+                             sub("(?s)^.*[^ \n]", "", body[changed], perl = TRUE))
+      out
+    })
+    x
+  }
+  x <- rewrite(x, paste0(m[["sup_open"]], inner, m[["sup_close"]]),
+               "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079\u207a\u207b\u207b", "^")
+  sub_run <- paste0(m[["sub_open"]], inner, m[["sub_close"]])
+  x <- rewrite(x, paste0("(?<=\\p{Nd})", sub_run, "|", sub_run, "(?=\\p{Nd})"),
+               "\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089\u208a\u208b\u208b", "_")
+  # What is left is a subscript away from any digit, read as plain text, and
+  # a mark whose pair fell in another block.
+  s[hit] <- gsub(any_mark, "", x, perl = TRUE)
+  s
 }
 
 #' Markdown (and R Markdown, Quarto) as blocks, read line by line.
@@ -357,7 +520,7 @@ extract_html <- function(path, opts) {
     "//script|//style|//nav|//footer|//noscript|//template|//svg|//select")))
   mode <- as_chr1(opts[["hidden_text", exact = TRUE]], "off")
   hidden <- if (!identical(mode, "off")) html_hidden_nodes(doc, mode)
-  out <- as_blocks(html_blocks(doc))
+  out <- as_blocks(html_blocks(doc, scripts = extract_opt(opts, "scripts", c("mark", "plain"))))
   if (!is.null(hidden)) attr(out, "gr_hidden") <- hidden
   out
 }
@@ -389,9 +552,27 @@ extract_html <- function(path, opts) {
 #' as rows of its own after the row that holds it, as the Word extractor does.
 #' A table that lays out the page rather than holding data is read as the rest
 #' of the page is; see `is_layout` below.
+#'
+#' The text of a <sup> or a <sub> is read as a superscript or a subscript, see
+#' `resolve_scripts()`: read as plain text, "5 x 10<sup>6</sup>" was "5 x 106".
+#' `scripts = "plain"` reads it as plain text, as before.
 #' @noRd
-html_blocks <- function(doc) {
+html_blocks <- function(doc, scripts = "mark") {
   blocks <- .gr_html_block_tags
+  scripts <- !identical(scripts, "plain")
+  # Whether any script was met, and whether the walk is inside one: a script
+  # inside another is part of the outer one.
+  scripted <- FALSE; in_script <- FALSE
+  is_script <- function(nm) {
+    scripts && !in_script && (identical(nm, "sup") || identical(nm, "sub"))
+  }
+  script <- function(nm, pieces, read) {
+    scripted <<- TRUE; in_script <<- TRUE
+    pieces$add(.gr_script_marks[[paste0(nm, "_open")]])
+    read()
+    pieces$add(.gr_script_marks[[paste0(nm, "_close")]])
+    in_script <<- FALSE
+  }
   # Looked up once: xml_find_all() otherwise collects the namespaces by walking
   # the whole page on every call, once per table row.
   ns <- xml2::xml_ns(doc)
@@ -402,6 +583,9 @@ html_blocks <- function(doc) {
   text <- character(size); section <- character(size); kind <- character(size)
   current <- NA_character_
   emit <- function(t, k) {
+    # Read first: reading the text is what finds the scripts in it.
+    force(t)
+    if (scripted) t <- trimws(resolve_scripts(t))
     if (!nzchar(t)) return(invisible(NULL))
     if (n == size) {
       size <<- size * 2L
@@ -445,7 +629,7 @@ html_blocks <- function(doc) {
             next
           }
           if (identical(nm, "br") || nm %in% blocks) run$add(" ")
-          rec(ch)
+          if (is_script(nm)) script(nm, run, function() rec(ch)) else rec(ch)
           if (nm %in% blocks) run$add(" ")
         }
       }
@@ -596,7 +780,8 @@ html_blocks <- function(doc) {
       if (identical(nm, "br")) {
         run$add("\n")
       } else if (!nm %in% blocks) {
-        walk(ch)                                       # inline: part of the run
+        # inline: part of the run
+        if (is_script(nm)) script(nm, run, function() walk(ch)) else walk(ch)
       } else {
         flush()
         if (grepl("^h[1-6]$", nm)) emit(flat_text(ch), "heading")
@@ -884,7 +1069,8 @@ extract_docx <- function(path, opts) {
   if (file.exists(doc_xml)) {
     # Tables row by row, notes beside what cites them, headings by style name;
     # see ingest-docx.R.
-    blocks <- docx_blocks(dir, hidden = as_chr1(opts[["hidden_text", exact = TRUE]], "off"))
+    blocks <- docx_blocks(dir, hidden = as_chr1(opts[["hidden_text", exact = TRUE]], "off"),
+                          scripts = extract_opt(opts, "scripts", c("mark", "plain")))
     hidden <- attr(blocks, "gr_hidden", exact = TRUE)
   } else if (requireNamespace("readtext", quietly = TRUE)) {
     blocks <- data.frame(text = paragraphs_of(as_chr1(readtext::readtext(path)$text)),
@@ -986,7 +1172,8 @@ register_builtin_extractors <- function() {
   # csv and tsv are here because gr_inventory() documents counting their tokens
   # and gr_read_many() dropped them: a folder of exported tables surveyed as
   # readable and then read as nothing. They are plain text with separators, and
-  # extract_txt() is what plain text gets.
+  # extract_txt() is what plain text gets; it reads the tabs of a .tsv as the
+  # edges of cells, which the cleaning would otherwise make spaces.
   gr_register_extractor("txt",   c("txt", "text", "log", "csv", "tsv"), extract_txt,
                         "Plain text, including delimited files")
   gr_register_extractor("md",    c("md", "markdown", "rmd", "qmd"), extract_md,

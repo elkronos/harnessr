@@ -125,15 +125,30 @@ ag_mine_tasks <- function(repo, name, max_tasks = 60L, max_r_files = 4L, max_r_l
 #' @param repo The repository it was mined from.
 #' @param sandbox The sandbox kind: `"container"` (the default) runs the
 #'   tests where the agent runs would.
-#' @param timeout Seconds each test run may take.
+#' @param timeout Seconds each test run may take, at most; `run_timeout`
+#'   usually sets a lower limit.
 #' @param name The name of the set of kept tasks.
 #' @param progress Whether to print one line per task.
 #' @param workers Candidates checked at a time, 1 to 4. Above 1 they go to
 #'   that many forked R processes (on Unix; elsewhere one at a time), each
 #'   with its own sandbox. The kept tasks and the rows keep the set's order.
+#' @param ... Passed to each sandbox, as [ag_run()] passes them: `image`,
+#'   `memory` or `cpus` for `"container"`, so the tests are checked in the
+#'   sandbox the runs will have.
+#' @param run_timeout The seconds the runs will allow these tests: the
+#'   `tools.timeout_s` of their configuration. `NULL`, the default, is the
+#'   reference configuration's, 300 seconds. Each test run here gets the
+#'   lower of this and `timeout`, as [ag_run()] would give it, so a task
+#'   whose tests need longer, and could never pass in such a run, is dropped
+#'   with the reason that the run timed out. To keep slower tasks give the
+#'   limit your runs will have, and set `tools.timeout_s` to it in their
+#'   configuration; `Inf` leaves `timeout` as the only limit.
 #' @return An [ag_task_set()] of the tasks kept, with the attribute
 #'   `verification`: a data frame with one row per task, `id`, `before` and
-#'   `after` (the verdicts), `kept`, `seconds` and `reason`. `reason` is
+#'   `after` (the verdicts), `kept`, `seconds` (the whole check) and
+#'   `reason`; and the attribute `test_seconds`: for each task, by id, the
+#'   seconds its slower test run took, to compare with the `tools.timeout_s`
+#'   of the runs. `reason` is
 #'   `NA` for a kept task and otherwise says why the task was dropped: the
 #'   tests passed before the change, the change did not apply, the tests
 #'   still failed with it, or they could not run. A run that could not
@@ -151,9 +166,24 @@ ag_mine_tasks <- function(repo, name, max_tasks = 60L, max_r_files = 4L, max_r_l
 #' ag_task_set_write(kept, "dev/agent-tasks")
 #' }
 ag_task_set_verify <- function(set, repo, sandbox = "container", timeout = 900,
-                               name = set$name, progress = interactive(), workers = 1L) {
+                               name = set$name, progress = interactive(), workers = 1L, ...,
+                               run_timeout = NULL) {
   if (!inherits(set, "ag_task_set")) ag_abort("`set` must come from ag_task_set().",
                                                "gr_bad_setting")
+  run_timeout <- run_timeout %ag||% ag_run_test_timeout()
+  for (nm in c("timeout", "run_timeout")) {
+    v <- get(nm)
+    if (!is.numeric(v) || length(v) != 1L || is.na(v) || v <= 0) {
+      ag_abort(sprintf("`%s` must be a positive number of seconds.", nm), "gr_bad_setting")
+    }
+  }
+  if (!is.finite(timeout) && !is.finite(run_timeout)) {
+    ag_abort("`timeout` and `run_timeout` cannot both be Inf.", "gr_bad_setting")
+  }
+  # A test run gets what a run would give it: no task is kept that a run
+  # with that limit could never pass.
+  timeout <- min(timeout, run_timeout)
+  sandbox_args <- list(...)
   if (!is.numeric(workers) || length(workers) != 1L || is.na(workers) || workers < 1 ||
       workers > 4 || workers != round(workers)) {
     ag_abort("`workers` must be one whole number from 1 to 4: each check may start its own container.",
@@ -162,7 +192,7 @@ ag_task_set_verify <- function(set, repo, sandbox = "container", timeout = 900,
   workers <- if (.Platform$OS.type == "unix") as.integer(workers) else 1L
   one <- function(s) {
     t0 <- Sys.time()
-    v <- tryCatch(ag_verify_one(s, repo, sandbox, timeout),
+    v <- tryCatch(ag_verify_one(s, repo, sandbox, timeout, sandbox_args),
                   error = function(e) list(before = "error", after = paste("error:",
                                                                          conditionMessage(e)),
                                            reason = paste("Verification stopped:",
@@ -173,6 +203,8 @@ ag_task_set_verify <- function(set, repo, sandbox = "container", timeout = 900,
   specs <- set$specs
   rows <- vector("list", length(specs))
   keep <- logical(length(specs))
+  test_seconds <- stats::setNames(rep(NA_real_, length(specs)),
+                                  vapply(specs, function(s) s$id, character(1)))
   for (start in seq.int(1L, length(specs), by = workers)) {
     idx <- seq.int(start, min(start + workers - 1L, length(specs)))
     vs <- if (length(idx) > 1L) {
@@ -186,10 +218,12 @@ ag_task_set_verify <- function(set, repo, sandbox = "container", timeout = 900,
       if (!is.list(v)) {
         # A forked worker that died returns an error object, not a verdict.
         v <- list(before = "error", after = "error", seconds = NA_real_,
+                  test_seconds = NA_real_,
                   reason = paste("The worker failed:", paste(format(v), collapse = " ")))
       }
       ok <- v$before %in% c("failed", "error") && identical(v$after, "passed")
       keep[idx[k]] <- ok
+      test_seconds[idx[k]] <- as.numeric(v$test_seconds %ag||% NA_real_)
       rows[[idx[k]]] <- data.frame(
         id = s$id, before = v$before, after = v$after, kept = ok, seconds = v$seconds,
         reason = if (ok) NA_character_ else v$reason %ag||% NA_character_,
@@ -208,6 +242,7 @@ ag_task_set_verify <- function(set, repo, sandbox = "container", timeout = 900,
   }
   out <- ag_task_set(kept, name)
   attr(out, "verification") <- ver
+  attr(out, "test_seconds") <- test_seconds
   out
 }
 
@@ -312,24 +347,27 @@ ag_mine_test_command <- function(tests) {
 
 #' Run a mined task's hidden tests before and after its own solution.
 #' @noRd
-ag_verify_one <- function(s, repo, sandbox, timeout) {
-  sb <- ag_sandbox(repo, ref = s$ref, kind = sandbox)
+ag_verify_one <- function(s, repo, sandbox, timeout, sandbox_args = list()) {
+  sb <- do.call(ag_sandbox, c(list(repo, ref = s$ref, kind = sandbox), sandbox_args))
   on.exit(sb$dispose(), add = TRUE)
+  slowest <- NA_real_
   run <- function() {
     res <- ag_exec_tidy(sb, ag_with_hidden(sb, s$hidden,
                                            sb$exec(s$test, timeout = timeout, parse = "testthat")))
+    sec <- as.numeric(res$seconds %ag||% NA_real_)
+    if (length(sec) == 1L && !is.na(sec) && (is.na(slowest) || sec > slowest)) slowest <<- sec
     list(status = hr_tests_verdict(res)$status, cause = ag_verify_cause(res))
   }
   before <- run()
   if (identical(before$status, "passed")) {
     # The after run cannot make the task usable, so it is not spent.
-    return(list(before = "passed", after = "not run",
+    return(list(before = "passed", after = "not run", test_seconds = slowest,
                 reason = paste("The hidden tests pass without the change, so they cannot tell",
                                "a good patch from a bad one.")))
   }
   sol <- s$source$solution %ag||% ""
   if (!nzchar(trimws(sol))) {
-    return(list(before = before$status, after = "no solution",
+    return(list(before = before$status, after = "no solution", test_seconds = slowest,
                 reason = "The task carries no solution to check against."))
   }
   f <- tempfile("ag-sol-", fileext = ".diff")
@@ -341,6 +379,7 @@ ag_verify_one <- function(s, repo, sandbox, timeout) {
   }, error = function(e) FALSE)
   if (!applied) {
     return(list(before = before$status, after = "solution does not apply",
+                test_seconds = slowest,
                 reason = "The commit's own change does not apply at the task's start."))
   }
   after <- run()
@@ -350,7 +389,15 @@ ag_verify_one <- function(s, repo, sandbox, timeout) {
                     if (!is.na(after$cause)) paste0(": ", after$cause) else "", "."),
     paste0("The hidden tests could not run with the commit's own change",
            if (!is.na(after$cause)) paste0(": ", after$cause) else "", "."))
-  list(before = before$status, after = after$status, reason = reason)
+  list(before = before$status, after = after$status, reason = reason, test_seconds = slowest)
+}
+
+#' The seconds ag_run() allows the tests that decide a run, under the
+#' reference configuration: its tools.timeout_s. The default of the
+#' verifier's `run_timeout`, so a task it keeps is one a run can pass.
+#' @noRd
+ag_run_test_timeout <- function() {
+  as.numeric(hr_config("automated")$values[["tools.timeout_s"]] %ag||% 300)
 }
 
 #' Why a test run could not give a verdict, read from its output: a

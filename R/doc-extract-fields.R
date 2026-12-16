@@ -366,10 +366,25 @@ unreadable_value <- function(raw) {
 #'   ("1,5", "12,50") could be either, and is a miss rather than 15 or 1250;
 #' * a number followed by a scale word or suffix ("3 million", "12k", "2.5
 #'   bn", 3 followed by U+4E07) is a miss: 3 is not the value, and which unit
-#'   the field wants (millions, or people) is not something this can know.
+#'   the field wants (millions, or people) is not something this can know;
+#' * a hyphen or dash joined to a letter, a digit or a combining mark on its
+#'   left ("COVID-19", "Week-12", "pre-2010") is a miss: it is as often part of
+#'   a name as a minus, and read as a sign it made -19 participants, which the
+#'   quote check passed because that check drops signs. A sign after a space, a
+#'   bracket or "=" is still a sign ("about -3 points"), and so is a true minus
+#'   sign (U+2212) joined to a word, which is never a hyphen. A minus sign
+#'   that opens an exponent ("1.2e" U+2212 "3") belongs to its number.
 #' @noRd
 numeric_token <- function(x, exponent = FALSE) {
-  x <- fold_number_marks(as_chr1(x, ""))
+  x <- as_chr1(x, "")
+  if (grepl("[^\\x01-\\x7f]", x, perl = TRUE, useBytes = TRUE)) {
+    if (!identical(Encoding(x), "UTF-8")) x <- to_utf8(x)
+    # A true minus sign stands apart from the word before it, so the test for
+    # a joined hyphen below does not take it for one once both are "-". One
+    # that opens an exponent ("1.2e" U+2212 "3") stays inside its number.
+    x <- gsub("(?<=[\\p{L}\\p{N}\\p{M}])(?<![\\p{N}.][eE])\u2212", " \u2212", x, perl = TRUE)
+  }
+  x <- fold_number_marks(x)
   # Every run of digits and the marks that sit inside a number, taken whole,
   # so the grammar below judges the run as written: a pattern that stopped
   # where the grammar did cut "1,5" into a plausible 1 and 5, or glued it into
@@ -378,6 +393,10 @@ numeric_token <- function(x, exponent = FALSE) {
   m <- gregexpr(pat, x, perl = TRUE)[[1]]
   if (m[1] < 0L || length(m) != 1L) return(NULL)
   body <- substr(x, m, m + attr(m, "match.length") - 1L)
+  # A hyphen joined to the word before it is not known to be a minus. A word
+  # may end in a combining mark (a decomposed accent, a vowel sign).
+  if (startsWith(body, "-") && m > 1L &&
+      grepl("^[\\p{L}\\p{N}\\p{M}]$", substr(x, m - 1L, m - 1L), perl = TRUE)) return(NULL)
   # A full stop or comma after the number ends the sentence or the clause.
   while (endsWith(body, ".") || endsWith(body, ",")) body <- substr(body, 1L, nchar(body) - 1L)
   end <- m + nchar(body) - 1L

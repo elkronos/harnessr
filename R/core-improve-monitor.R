@@ -43,8 +43,15 @@
 #' `mode = "off"` it does nothing. There is no mode that applies a change;
 #' `"apply"` is refused.
 #'
-#' @param runs A data frame of runs, oldest first, with `passed` (logical)
-#'   or `correct`, and optionally `spent_usd` and `denials`.
+#' @param runs A data frame of runs, oldest first, with `passed` or
+#'   `correct` (`passed` is used when both are there), and optionally
+#'   `spent_usd` and `denials`. Columns are found by their exact name. The
+#'   outcome column is logical, or the numbers 0 and 1, or the text `TRUE`
+#'   and `FALSE`; `NA` is a run with no known outcome. Anything else, such
+#'   as `"pass"` and `"fail"` or a partial score between 0 and 1, is refused
+#'   (class `gr_bad_setting`): turn it into `TRUE` and `FALSE` first.
+#'   `spent_usd` and `denials` are numbers; a value that is not a number is
+#'   refused the same way.
 #' @param window How many runs each window holds.
 #' @param mode `"report"`, `"propose"` or `"off"`. When not given, the
 #'   `improve.mode` of `config`, or `"report"` without one.
@@ -102,8 +109,14 @@ hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"),
   mode <- match.arg(mode)
   if (mode == "off") return(invisible(NULL))
   if (!is.data.frame(runs)) gr_abort("`runs` must be a data frame of runs.", class = "gr_bad_setting")
-  pass <- if (!is.null(runs$passed)) runs$passed else runs$correct
-  if (is.null(pass)) gr_abort("`runs` needs a `passed` or `correct` column.", class = "gr_bad_setting")
+  # Columns are read by their exact name: `$` matches the start of a name,
+  # so `passed_tests` would be taken for a missing `passed`.
+  pass_col <- intersect(c("passed", "correct"), names(runs))
+  if (!length(pass_col)) {
+    gr_abort("`runs` needs a `passed` or `correct` column.", class = "gr_bad_setting")
+  }
+  pass_col <- pass_col[[1]]
+  p <- monitor_outcome(runs[[pass_col]], pass_col)
   if (!is.numeric(window) || length(window) != 1L || is.na(window) || window < 2 ||
       window != round(window)) {
     gr_abort("`window` must be a whole number of at least 2.", class = "gr_bad_setting")
@@ -129,7 +142,6 @@ hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"),
   before <- seq.int(n - 2L * window + 1L, n - window)
   z <- stats::qnorm(1 - (1 - conf) / 2)
   rows <- list()
-  p <- as.logical(pass)
   pb <- mean(p[before], na.rm = TRUE)
   pr <- mean(p[recent], na.rm = TRUE)
   nb <- sum(!is.na(p[before]))
@@ -146,8 +158,8 @@ hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"),
     rows[[1]] <- monitor_row("pass_rate", pb, pr, (pr - pb) - z * se, (pr - pb) + z * se,
                              known = min(nb, nr), min_known = min_known)
   }
-  welch <- function(nm, v) {
-    v <- suppressWarnings(as.numeric(v))
+  welch <- function(nm, col) {
+    v <- monitor_number(runs[[col]], col)
     a <- v[before][!is.na(v[before])]
     b <- v[recent][!is.na(v[recent])]
     if (length(a) < 2L || length(b) < 2L) return(NULL)
@@ -158,8 +170,8 @@ hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"),
     monitor_row(nm, mean(a), mean(b), (mean(b) - mean(a)) - q * se, (mean(b) - mean(a)) + q * se,
                 known = min(length(a), length(b)), min_known = min_known)
   }
-  if (!is.null(runs$spent_usd)) rows[[length(rows) + 1L]] <- welch("usd_per_run", runs$spent_usd)
-  if (!is.null(runs$denials)) rows[[length(rows) + 1L]] <- welch("denials_per_run", runs$denials)
+  if ("spent_usd" %in% names(runs)) rows[[length(rows) + 1L]] <- welch("usd_per_run", "spent_usd")
+  if ("denials" %in% names(runs)) rows[[length(rows) + 1L]] <- welch("denials_per_run", "denials")
   tab <- do.call(rbind, Filter(Negate(is.null), rows))
   drifted <- tab$metric[tab$drifted]
   undecided <- tab$metric[tab$undecided]
@@ -180,6 +192,56 @@ hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"),
   structure(list(table = tab, drifted = drifted, proposals = proposals, mode = mode,
                  window = window, undecided = undecided, min_known = min_known),
             class = "hr_monitor")
+}
+
+#' The outcome column as TRUE, FALSE and NA.
+#'
+#' A logical column is taken as it is. Numbers must be 0 or 1, and text must
+#' read as TRUE or FALSE. Anything else is refused: as.logical() would turn
+#' "pass" and "fail" into NA, a window with no known outcome, and a partial
+#' score of 0.4 into TRUE, and the monitor would then report no drift for
+#' runs that did drift.
+#' @noRd
+monitor_outcome <- function(v, col) {
+  refuse <- function(why) {
+    gr_abort(sprintf(paste("The `%s` column of `runs` must be logical, or 0 and 1, or the text",
+                           "TRUE and FALSE; %s. Turn it into TRUE and FALSE first."), col, why),
+             class = "gr_bad_setting")
+  }
+  if (is.factor(v)) v <- as.character(v)
+  if (is.logical(v)) return(as.vector(v))
+  if (is.numeric(v)) {
+    if (any(!is.na(v) & !v %in% c(0, 1))) {
+      refuse(sprintf("it is %s with values other than 0 and 1", class(v)[1]))
+    }
+    return(as.logical(v))
+  }
+  if (is.character(v)) {
+    out <- as.logical(trimws(v))
+    odd <- unique(v[!is.na(v) & is.na(out)])
+    if (length(odd)) {
+      refuse(sprintf("it is text with value(s) such as %s",
+                     paste(sprintf("\"%s\"", utils::head(odd, 3L)), collapse = ", ")))
+    }
+    return(out)
+  }
+  refuse(sprintf("it is of class %s", class(v)[1]))
+}
+
+#' A cost or count column as numbers. Text that reads as a number is
+#' taken as that number, and a factor by its labels, not its codes. A value
+#' that is not a number is refused: dropped in silence, it would leave the
+#' metric out of the report as if the column were not there.
+#' @noRd
+monitor_number <- function(v, col) {
+  if (is.factor(v)) v <- as.character(v)
+  if (is.numeric(v) || is.logical(v)) return(as.numeric(v))
+  out <- if (is.character(v)) suppressWarnings(as.numeric(v)) else NULL
+  if (is.null(out) || any(!is.na(v) & !trimws(v) %in% c("", "NA") & is.na(out))) {
+    gr_abort(sprintf("The `%s` column of `runs` must hold numbers; it is of class %s.",
+                     col, class(v)[1]), class = "gr_bad_setting")
+  }
+  out
 }
 
 #' One metric's row: the two means, the change and its interval.

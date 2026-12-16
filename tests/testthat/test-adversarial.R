@@ -577,7 +577,7 @@ test_that("iterative does not answer from an empty excerpt block", {
   hr_register_model("micro-ctx", context_window = 600L, max_output = 400L,
                     input_usd = 0, output_usd = 0)
   doc <- gr_ingest(paste(vapply(1:6, function(i)
-    paste(rep(sprintf("paragraph %d content words here", i), 60), collapse = " "),
+    paste(rep(sprintf("paragraph %d content words here", i), 40), collapse = " "),
     character(1)), collapse = "\n\n"))
   ch <- quiet(gr_segment(doc, list(method = "paragraph", max_tokens = 300)))
   cl <- hr_mock_client(function(messages, params)

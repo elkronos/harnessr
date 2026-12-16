@@ -39,7 +39,16 @@ built with \verb{git add -A}, so a new file that a \code{.gitignore} in the
 workspace covers is in the workspace but not in the diff, and
 \code{reset()} leaves it where it is: \code{ignored()} lists those files (all of
 them, or those under \code{paths}), so a caller can tell when the patch and
-the workspace differ. The user's own git ignore file
+the workspace differ (\code{\link[=ag_run]{ag_run()}} records them as \code{ignored_files}). A
+folder in the workspace that is a git repository of its own (a command
+ran \verb{git init} there) is taken as plain files: its files are in the
+diff and under the protected-path check like any others, and its
+\code{.git} folder is left out. \code{read()} returns a file's bytes as they
+are, and \code{write()} takes text or a raw vector, so a file that is not
+UTF-8 comes back from a read and a write unchanged. A file with a NUL
+byte cannot be one string: \code{read()} stops with an error of class
+\code{ag_not_text}, and \code{read_raw(path)} returns any file's bytes as a raw
+vector. The user's own git ignore file
 (\code{core.excludesFile}, by default \verb{~/.config/git/ignore}) is never
 read, so it hides nothing. With \code{leftovers = TRUE} \code{ignored()} also
 lists what the harness itself keeps out of a patch: the files a test

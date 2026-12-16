@@ -75,7 +75,8 @@ as_json.default <- function(x, pretty = TRUE, ..., digits = NA) {
 #' API key) becomes `null`, since none of them is data. `x` itself is left to
 #' the method that was called.
 #'
-#' Every string is labelled UTF-8 on the way (label_utf8()). jsonlite reads an
+#' Every string is labelled UTF-8 on the way (json_utf8()), and a byte that is
+#' not UTF-8 is written as its hex code, so the JSON always parses. jsonlite reads an
 #' unlabelled string as the session's encoding, so under a non-UTF-8 locale
 #' (LC_ALL=C in cron or a container) a question typed in a script, or read with
 #' readLines(), was written as "caf<c3><a9>": in a saved trace's meta, in the
@@ -98,9 +99,9 @@ json_ready <- function(x, ...) {
     # A client is not data either, and it carries the API key: written out, a
     # list that held one put the key in the JSON.
     if (is.function(v) || inherits(v, "gr_client")) return(NULL)
-    if (is.character(v)) return(label_utf8(v))
+    if (is.character(v)) return(json_utf8(v))
     if (is.factor(v)) {
-      attr(v, "levels") <- label_utf8(attr(v, "levels", exact = TRUE))
+      attr(v, "levels") <- json_utf8(attr(v, "levels", exact = TRUE))
       return(v)
     }
     if (!is.list(v) || !length(v)) return(v)
@@ -117,10 +118,44 @@ json_ready <- function(x, ...) {
     attributes(out) <- attributes(v)
     # The names are keys in the JSON: a list of answers is keyed by document.
     nm <- attr(out, "names", exact = TRUE)
-    if (!is.null(nm)) attr(out, "names") <- label_utf8(nm)
+    if (!is.null(nm)) attr(out, "names") <- json_utf8(nm)
     out
   }
   walk(x, 0L)
+}
+
+#' `x`, a character vector, as text jsonlite writes as valid JSON: labelled
+#' as label_utf8() labels it, and with each byte that is not UTF-8 written as
+#' its hex code in angle brackets, such as `<e9>` (mask_valid_utf8()).
+#'
+#' jsonlite copies the bytes of a string as they are, so one byte of Latin-1
+#' in raw command output, kept in a trace's meta or in a step, gave a file
+#' that hr_trace_save() wrote without a word and hr_trace_read() could not
+#' parse, and hr_store_put() and hr_trace_html() stopped on it. A string
+#' declared as bytes stopped as_json() itself. A string labelled latin1 is
+#' left to jsonlite, which converts it, and valid text is not touched. The
+#' names of `x` are treated the same way.
+#' @noRd
+json_utf8 <- function(x) {
+  fix <- function(s) {
+    s <- label_utf8(s)
+    enc <- Encoding(s)
+    odd <- !is.na(s) & (enc == "bytes" | (enc != "latin1" & !validUTF8(s)))
+    if (!any(odd)) return(s)
+    tmp <- s[odd]
+    # The bytes label off first: a string that carries it cannot be converted,
+    # and one that is valid UTF-8 under it only needs its label.
+    Encoding(tmp) <- "unknown"
+    s[odd] <- label_utf8(mask_valid_utf8(label_utf8(tmp)))
+    s
+  }
+  if (!is.character(x) || !length(x)) return(x)
+  at <- attributes(x)
+  x <- fix(x)
+  attributes(x) <- at
+  nm <- attr(x, "names", exact = TRUE)
+  if (!is.null(nm)) attr(x, "names") <- fix(nm)
+  x
 }
 
 #' `x`, a character vector, with each string that is valid UTF-8 but carries

@@ -31,6 +31,18 @@ ag_mine_is_request <- function(s) {
   is.list(s$prompt) && length(s$prompt) && is.null(s$kind)
 }
 
+#' Whether a step is the request a compaction made for its summary. The
+#' summary is the harness's text, not a reply of the agent.
+#' @noRd
+ag_mine_is_summary <- function(s) {
+  identical(as.character(s$label %ag||% ""), "context.summary")
+}
+
+#' The actions a compaction records for a message that left the context, as
+#' hr_context_removed() names them.
+#' @noRd
+.ag_cut_actions <- c("stubbed", "removed", "summarised")
+
 #' Path-like tokens and identifiers in a text: what a later step could need
 #' from a result that was cut.
 #' @noRd
@@ -80,13 +92,22 @@ ag_mine_streaks <- function(x) {
 #' call. Mentioning a name is not proof the cut text was needed: the model
 #' may have known it from elsewhere.
 #'
+#' A result counts as cut once, at the first compaction that took it out,
+#' however many later compactions touched it again. The summary a compaction
+#' writes is not a later reply: a name in it does not make a result needed.
+#'
 #' @param trace A trace from [hr_trace()] or [hr_trace_read()], as
 #'   [ag_run()] writes it.
+#' @param cut_actions Which recorded actions of [hr_context_removed()] count
+#'   as a tool result cut from the context: any of `"stubbed"`, `"removed"`
+#'   and `"summarised"` (folded into a summary). The default is all three.
+#'   `c("stubbed", "removed")` leaves out results folded into a summary, as
+#'   earlier versions did.
 #' @return A list:
 #' \describe{
 #'   \item{`compactions`}{`count`, and `steps`, the steps they happened at.}
-#'   \item{`recall_need`}{`cut`, the tool results compaction stubbed or
-#'     removed, `needed`, those whose paths or identifiers a later reply or
+#'   \item{`recall_need`}{`cut`, the tool results compaction stubbed,
+#'     removed or folded into a summary, `needed`, those whose paths or identifiers a later reply or
 #'     call mentioned, and `share`, `needed` over `cut` (`NA` when nothing
 #'     was cut).}
 #'   \item{`duplicates`}{A data frame with a row for `view` and one for
@@ -126,9 +147,14 @@ ag_mine_streaks <- function(x) {
 #' m <- ag_trace_mine(tr)
 #' m$failure_streaks
 #' m$has_visible_tests
-ag_trace_mine <- function(trace) {
+ag_trace_mine <- function(trace, cut_actions = c("stubbed", "removed", "summarised")) {
   if (!inherits(trace, "gr_trace")) {
     ag_abort("`trace` must be a trace from hr_trace() or hr_trace_read().", "gr_bad_setting")
+  }
+  if (!is.character(cut_actions) || !length(cut_actions) || anyNA(cut_actions) ||
+      !all(cut_actions %in% .ag_cut_actions)) {
+    ag_abort(paste0("`cut_actions` must be one or more of: ",
+                    paste0('"', .ag_cut_actions, '"', collapse = ", "), "."), "gr_bad_setting")
   }
   steps <- ag_mine_steps(trace)
   step_no <- function(s) as.integer(s$step %ag||% NA_integer_)
@@ -151,8 +177,12 @@ ag_trace_mine <- function(trace) {
 
   # What compaction cut, and when each call's result was first cut.
   removed <- hr_context_removed(trace)
-  cut <- removed[removed$role %in% "tool" & removed$action %in% c("stubbed", "removed"), ,
-                 drop = FALSE]
+  cut <- removed[removed$role %in% "tool" & removed$action %in% cut_actions, , drop = FALSE]
+  # One row per result: a result stubbed at one compaction and folded into a
+  # summary at a later one is recorded twice, the second time with the
+  # stub's text. The first row has the text the model lost.
+  ids <- as.character(cut$call_id)
+  cut <- cut[is.na(ids) | !nzchar(ids) | !duplicated(ids), , drop = FALSE]
   cut_at <- list()
   for (i in seq_len(nrow(cut))) {
     id <- as.character(cut$call_id[i])
@@ -160,7 +190,7 @@ ag_trace_mine <- function(trace) {
   }
   # Later mentions: replies and tool-call arguments, by step.
   said <- lapply(steps, function(s) {
-    if (!ag_mine_is_request(s)) return(NULL)
+    if (!ag_mine_is_request(s) || ag_mine_is_summary(s)) return(NULL)
     args <- vapply(s$tool_calls %ag||% list(),
                    function(cl) as.character(cl$arguments %ag||% ""), character(1))
     list(step = step_no(s), text = paste(c(as.character(s$response %ag||% ""), args),

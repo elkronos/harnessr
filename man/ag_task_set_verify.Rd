@@ -11,7 +11,9 @@ ag_task_set_verify(
   timeout = 900,
   name = set$name,
   progress = interactive(),
-  workers = 1L
+  workers = 1L,
+  ...,
+  run_timeout = NULL
 )
 }
 \arguments{
@@ -22,7 +24,8 @@ ag_task_set_verify(
 \item{sandbox}{The sandbox kind: \code{"container"} (the default) runs the
 tests where the agent runs would.}
 
-\item{timeout}{Seconds each test run may take.}
+\item{timeout}{Seconds each test run may take, at most; \code{run_timeout}
+usually sets a lower limit.}
 
 \item{name}{The name of the set of kept tasks.}
 
@@ -31,11 +34,27 @@ tests where the agent runs would.}
 \item{workers}{Candidates checked at a time, 1 to 4. Above 1 they go to
 that many forked R processes (on Unix; elsewhere one at a time), each
 with its own sandbox. The kept tasks and the rows keep the set's order.}
+
+\item{...}{Passed to each sandbox, as \code{\link[=ag_run]{ag_run()}} passes them: \code{image},
+\code{memory} or \code{cpus} for \code{"container"}, so the tests are checked in the
+sandbox the runs will have.}
+
+\item{run_timeout}{The seconds the runs will allow these tests: the
+\code{tools.timeout_s} of their configuration. \code{NULL}, the default, is the
+reference configuration's, 300 seconds. Each test run here gets the
+lower of this and \code{timeout}, as \code{\link[=ag_run]{ag_run()}} would give it, so a task
+whose tests need longer, and could never pass in such a run, is dropped
+with the reason that the run timed out. To keep slower tasks give the
+limit your runs will have, and set \code{tools.timeout_s} to it in their
+configuration; \code{Inf} leaves \code{timeout} as the only limit.}
 }
 \value{
 An \code{\link[=ag_task_set]{ag_task_set()}} of the tasks kept, with the attribute
 \code{verification}: a data frame with one row per task, \code{id}, \code{before} and
-\code{after} (the verdicts), \code{kept}, \code{seconds} and \code{reason}. \code{reason} is
+\code{after} (the verdicts), \code{kept}, \code{seconds} (the whole check) and
+\code{reason}; and the attribute \code{test_seconds}: for each task, by id, the
+seconds its slower test run took, to compare with the \code{tools.timeout_s}
+of the runs. \code{reason} is
 \code{NA} for a kept task and otherwise says why the task was dropped: the
 tests passed before the change, the change did not apply, the tests
 still failed with it, or they could not run. A run that could not

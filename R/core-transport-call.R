@@ -479,6 +479,7 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   refusal <- governor_check(trace, gate, "call")
   if (is.null(refusal)) {
     req$admit <- function() governor_check(trace, gate, "send")
+    req$admit_retry <- function(owed = 0L, wait = 0) retry_check(trace, gate, req, owed, wait)
     started <- Sys.time()
     res <- client_dispatch(client, req)
     ended <- Sys.time()
@@ -530,6 +531,12 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
     res$overflow <- overflow
   }
   if (isTRUE(overflow_retry)) res$overflow_retry <- TRUE
+  # A retry the governor refused inside the transport (see retry_check()).
+  # The step is recorded first, with what its attempts are charged, and the
+  # refusal after it, so the refusal's record of the spend includes them.
+  retry_refusal <- res[["retry_refusal", exact = TRUE]]
+  res$retry_refusal <- NULL
+  if (!is.null(retry_refusal)) res$retry_refused <- as_chr1(retry_refusal$limit, NA_character_)
   # A replayed refusal says whether the recorded run retried it (see
   # replay_lookup()). Kept off the result and the trace.
   replayed_retry <- res[["overflow_retried", exact = TRUE]]
@@ -539,6 +546,7 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
                sent = sent, started = started, ended = ended, replay_key = rkey,
                draw_scope = draw_scope, overflow = overflow,
                overflow_retry = overflow_retry)
+  if (!is.null(retry_refusal)) governor_refuse(trace, retry_refusal)
   if (is.null(overflow)) return(res)
   signalCondition(structure(class = c("hr_context_overflow", "condition"), list(
     message = as_chr1(res$error, "context overflow"), call = NULL, label = label, model = model,
@@ -675,6 +683,45 @@ governor_request <- function(client, req, sent) {
     out$worst_usd <- if (is.na(worst)) 0 else worst
   }
   out
+}
+
+#' Check a retry of a request already sent against the governor.
+#'
+#' A request is admitted once, for one prompt and its reply. An attempt that
+#' ends in a timeout may still have been received and billed, and each one is
+#' charged a prompt when the call returns (client_send.gr_client()), so a
+#' retry is a new request on top of spend the trace does not show yet. `owed`
+#' is how many attempts so far may have been billed; their prompts are added
+#' to what the next attempt can cost, and the sum is held to the spending
+#' limit and the token ceiling. The limits of the "call" stage are asked
+#' again too, the time limit among them, and a retry whose pause (`wait`, in
+#' seconds) would end past the time limit is refused before the pause, not
+#' after it. Returns NULL when the retry may go, or the refusal condition.
+#' @noRd
+retry_check <- function(trace, gate, req, owed = 0L, wait = 0) {
+  owed <- max(as_num1(owed, 0), 0)
+  gate$input_tokens <- as_num1(gate$input_tokens, 0) +
+    owed * max(as_num1(req$params$prompt_tokens, 0), 0)
+  refusal <- governor_check(trace, gate, "both")
+  if (!is.null(refusal)) return(refusal)
+  wait <- as_num1(wait, 0)
+  gov <- trace_governor(trace)
+  lim <- finite_limit(gov$max_wall_clock_s)
+  if (wait <= 0 || is.null(lim) || !inherits(trace, "gr_trace") ||
+      !inherits(trace$started, "POSIXct")) {
+    return(NULL)
+  }
+  took <- as.numeric(difftime(Sys.time(), trace$started, units = "secs"))
+  if (took + wait < lim) return(NULL)
+  label <- as_chr1(gate$label, "call")
+  num <- function(v) format(round(v, 1), scientific = FALSE)
+  structure(class = c("hr_budget_refused", "condition"), list(
+    message = sprintf(paste0(
+      "time limit reached: the pause of %s seconds before retrying the '%s' request would ",
+      "end past the time the run may last (it has lasted %s seconds), so it was not ",
+      "retried; raise max_wall_clock_s"), num(wait), label, num(max(took, 0))),
+    call = NULL, limit = "wall_clock", label = label,
+    model = as_chr1(gate$model, "unknown"), worst_usd = NA_real_))
 }
 
 #' The most prompt tokens a request can be billed for.
@@ -995,6 +1042,14 @@ offline_refuse <- function(client, model = NULL) {
 #' @noRd
 client_send.gr_client <- function(client, req) {
   offline_refuse(client, req$model)
+  # Retries are checked against the run's limits (retry_check()). A client
+  # whose `gate_retries` field was set to FALSE by hand retries as before,
+  # unchecked, so the earlier behaviour can be measured again.
+  # The check rides on this copy of the client, not in a new argument, so
+  # the call of http_call() keeps its three arguments.
+  if (!identical(client[["gate_retries", exact = TRUE]], FALSE)) {
+    client[[".admit_retry"]] <- req$admit_retry
+  }
   out <- http_call(client, request_url(client), request_body(client, req))
   # The model asked for, which pricing and the trace key on. The one the
   # provider says answered is kept apart, in `served_model`.

@@ -24,7 +24,9 @@ The fields:
 \describe{
 \item{\code{repo}}{The repository, relative to the run file's folder.}
 \item{\code{prompt}}{The task, in words.}
-\item{\code{test}, \code{ref}, \code{id}}{As in \code{\link[=ag_task]{ag_task()}}. Optional.}
+\item{\code{test}, \code{ref}, \code{id}}{As in \code{\link[=ag_task]{ag_task()}}. Optional. A test
+command is an array of strings, such as
+\verb{["Rscript", "run-tests.R"]}.}
 \item{\code{profile}}{The run configuration's profile: \code{"laptop"},
 \code{"automated"} (the default) or \code{"scale"}.}
 \item{\code{settings}}{An object of run configuration settings, such as

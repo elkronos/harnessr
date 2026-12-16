@@ -61,16 +61,21 @@ print.hr_tool_fn <- function(x, ...) {
 #' A call to a tool that was not offered, a call whose arguments are not a
 #' JSON object, and a tool that raises an error each get their error as the
 #' call's result, so the model can correct itself; none of them stops the
-#' loop. A result longer than `max_result_chars` is cut, and says so.
+#' loop. A result longer than `max_result_chars` is cut, and says so. A
+#' result with bytes that are not valid UTF-8 is converted before it is
+#' handed back.
 #'
 #' Three caps stop the loop, each on by default: `max_steps` model requests,
 #' `max_usd` US dollars and `max_tokens` tokens, counted from when the loop
 #' starts. The dollar and token caps are added to the trace's governor while
 #' the loop runs, so a request that would pass them is refused before it is
 #' sent, and the trace records the refusal as for any request; the loop then
-#' stops. On a trace without a governor of its own the caps are the only
-#' ones. Each tool call is recorded as a `"tool"` event and a cap reached as
-#' a `"cap"` event (see [hr_trace_event()]).
+#' stops. The trace's other limits hold as well: those of its governor, or
+#' on a trace without one the session's, from [hr_options()], as they are
+#' when the loop starts. For a loop held only by its own caps, give it a
+#' trace whose governor sets the others to `Inf`. Each tool call is recorded
+#' as a `"tool"` event and a cap reached as a `"cap"` event (see
+#' [hr_trace_event()]).
 #'
 #' @param client A client.
 #' @param messages The conversation to start from: a list of messages with
@@ -164,10 +169,11 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
   label <- as_chr1(label, "tool_loop")
 
   # The loop's own dollar and token caps, counted from now, held to with the
-  # trace's own limits while the loop runs.
+  # trace's own limits while the loop runs. A trace without a governor is
+  # held to the session's limits, so those are the base here too: a base
+  # without limits switched the session's caps off for the loop.
   old_gov <- trace[["governor"]]
-  base <- if (inherits(old_gov, "hr_governor")) old_gov
-          else hr_governor(max_calls = Inf, max_cost_usd = Inf, max_tokens_total = Inf)
+  base <- trace_governor(trace)
   local <- base
   local$max_cost_usd <- budget_spent(trace) + max_usd
   local$max_tokens_total <- tokens_used(trace) + max_tokens
@@ -238,11 +244,31 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
 
 #' Run one tool call: the result text and whether it ran. An unknown tool,
 #' arguments that are not a JSON object, and an error in the tool come back
-#' as text for the model.
+#' as text for the model. So does a result that cannot be made into text.
+#' The text is valid UTF-8 whatever the tool or the model wrote, since the
+#' loop counts its characters and sends it on.
 #' @noRd
 tool_loop_run <- function(call, handlers, max_chars) {
-  name <- as_chr1(call$name, "")
-  fn <- handlers[[name]]
+  out <- tryCatch(tool_loop_run1(call, handlers, max_chars), error = function(e) {
+    list(ok = FALSE, text = paste("Error: the tool's result could not be read as text:",
+                                  tool_loop_text(conditionMessage(e))))
+  })
+  out$text <- tool_loop_text(out$text)
+  out
+}
+
+#' One string of valid UTF-8. Valid text is returned as it is; other bytes
+#' are converted by to_utf8().
+#' @noRd
+tool_loop_text <- function(x) {
+  x <- paste(as.character(x), collapse = "\n")
+  if (is.na(x) || !validUTF8(x)) to_utf8(x) else mark_utf8(x)
+}
+
+#' @noRd
+tool_loop_run1 <- function(call, handlers, max_chars) {
+  name <- tool_loop_text(as_chr1(call$name, ""))
+  fn <- if (nzchar(name)) handlers[[name]]
   if (is.null(fn)) {
     return(list(ok = FALSE, text = sprintf("Error: there is no tool named '%s'. The tools are: %s.",
                                            name, paste(names(handlers), collapse = ", "))))
@@ -254,9 +280,9 @@ tool_loop_run <- function(call, handlers, max_chars) {
   }
   out <- tryCatch(fn(args), error = function(e) structure(conditionMessage(e), class = "tool_error"))
   if (inherits(out, "tool_error")) {
-    return(list(ok = FALSE, text = paste("Error:", unclass(out))))
+    return(list(ok = FALSE, text = paste("Error:", tool_loop_text(unclass(out)))))
   }
-  text <- paste(as.character(out), collapse = "\n")
+  text <- tool_loop_text(out)
   if (nchar(text) > max_chars) {
     text <- paste0(substr(text, 1L, max_chars),
                    sprintf("\n[cut: the result had %d characters; %d are shown]", nchar(text), max_chars))

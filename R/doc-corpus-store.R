@@ -59,7 +59,72 @@ corpus_key <- function(src, question, rec, client) {
   late <- nondefault_options(c("reasoning_floor", "output_reserve_share", "near_verbatim_sim",
                                "near_verbatim_sim_short", "near_verbatim_short_chars"))
   if (length(late)) parts <- c(parts, list(late))
+  # The rest of what decides how much of a document fits in a request, and the
+  # session temperature a spec without one is sent at. hr_budget() reads the
+  # margin and the output floor as it reads output_reserve_share above. Left
+  # out, a rerun after hr_options(safety_margin = 0.5) restored the answer
+  # read at 0.1, made no call, and compared the old run with itself. A part of
+  # its own, after `late`, so a key made with only the options above set is
+  # the key it was.
+  room <- nondefault_options(c("safety_margin", "min_output_tokens", "temperature"))
+  if (length(room)) parts <- c(parts, list(list("room", room)))
+  # And the model's limits, which hr_budget() starts from.
+  limits <- corpus_model_limits(rec, client)
+  if (length(limits)) parts <- c(parts, list(list("limits", limits)))
   gr_hash(parts)
+}
+
+#' The limits of the models a recipe reads with, where the session set them.
+#'
+#' A window corrected with hr_register_model() or hr_load_models(), or one
+#' measured by hr_probe_window(), changes how much of a document a request
+#' carries, so an answer read under the old limits is not this run's answer.
+#' Only the limits: a price does not change a reply. A model whose limits are
+#' the ones the package ships (a built-in entry, a family pattern, the
+#' conservative fallback, or a built-in model registered only to give it a
+#' price) adds nothing, so a store written with such a model keeps its keys.
+#' An alias is included because its target may be registered, and nothing in
+#' the entry says whether it is.
+#' @noRd
+corpus_model_limits <- function(rec, client) {
+  read <- unclass(rec$read)
+  ids <- c(read[["model", exact = TRUE]] %||% client[["model", exact = TRUE]],
+           read[["skim_model", exact = TRUE]], read[["summary_model", exact = TRUE]])
+  ids <- ids[vapply(ids, function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x),
+                    logical(1))]
+  out <- list()
+  shipped <- NULL
+  for (id in sort(unique(as.character(ids)))) {
+    # An id the registry refuses is an error for the run to raise, not the key.
+    info <- tryCatch(suppressWarnings(hr_model_info(id)), error = function(e) NULL)
+    if (is.null(info) || !as_chr1(info$source, "") %in% c("registered", "alias")) next
+    lim <- c(as_num1(info$context_window), as_num1(info$max_output),
+             as_num1(info[["effective_window", exact = TRUE]]))
+    if (identical(info$source, "registered")) {
+      shipped <- shipped %||% corpus_shipped_limits()
+      was <- shipped[[as_chr1(info$lookup_id, id), exact = TRUE]]
+      if (!is.null(was) && is.na(lim[[3L]]) && isTRUE(all.equal(lim[1:2], was))) next
+    }
+    out[[id]] <- lim
+  }
+  out
+}
+
+#' The context window and output limit of each built-in model, by id, read
+#' from the file the package ships them in. Empty when it cannot be read: every
+#' registered model's limits then join the key, which costs one read again
+#' and never restores a stale answer.
+#' @noRd
+corpus_shipped_limits <- function() {
+  tryCatch({
+    file <- system.file("extdata", "models.csv", package = "harnessr")
+    df <- utils::read.csv(file, stringsAsFactors = FALSE, strip.white = TRUE)
+    out <- lapply(seq_len(nrow(df)), function(i) {
+      c(as.numeric(df$context_window[[i]]), as.numeric(df$max_output[[i]]))
+    })
+    names(out) <- as.character(df$id)
+    out[!vapply(out, anyNA, logical(1))]
+  }, error = function(e) list(), warning = function(w) list())
 }
 
 #' The `duplicate_of` a store entry without a hash was saved with, when it

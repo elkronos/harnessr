@@ -22,6 +22,12 @@ Vectorised over \code{text}. Always returns a non-negative integer vector of the
 same length; blank and \code{NA} entries count as 0.
 }
 \details{
+A tokenizer registered with \code{\link[=hr_set_tokenizer]{hr_set_tokenizer()}} must return one whole
+number from 0 up for each text. A count that is \code{NA} for text with content,
+negative, past the integer range or not a number stops the call with an
+error of class \code{hr_tokenizer_failed}: it is never read as 0, because 0
+passes every budget check. A fraction is rounded up.
+
 The default \code{"heuristic"} tokenizer over-estimates on purpose: it classifies
 each word, sums the per-script contributions, and
 adds a small per-message framing allowance. For numbers, tables, code and

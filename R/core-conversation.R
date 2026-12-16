@@ -447,7 +447,8 @@ hr_conversation <- function(client, system = NULL, model = NULL, governor = NULL
 #' Whether `x` is one non-empty string.
 #' @noRd
 is_one_text <- function(x) {
-  is.character(x) && length(x) == 1L && !is.na(x) && nzchar(trimws(x))
+  # repair_utf8() first: trimws() stops on a byte that is not UTF-8.
+  is.character(x) && length(x) == 1L && !is.na(x) && nzchar(trimws(repair_utf8(x)))
 }
 
 #' A turn tag, checked.

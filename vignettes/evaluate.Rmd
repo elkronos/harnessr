@@ -619,7 +619,11 @@ hr_n_needed(0.08, m = 6, icc = 0.2, p_disc = 0.2, n_contrasts = 9)
 Both use t quantiles on C - 1 degrees of freedom, the ones the report tests
 with. Normal quantiles would understate the MDD when clusters are few; the
 power simulation `dev/sim-power.R` checks the formula, and `?hr_mdd` gives its
-figures.
+figures. When the arms mostly agree, a run may well have no item on which they
+differ, and the report then gives a bound that no formula narrows. Both
+functions hold their result to that bound (`zero_floor = TRUE`, the default)
+and say so in `set_by` and `note`; `zero_floor = FALSE` gives the closed form
+alone. The designs here expect many discordant items and are not affected.
 
 `hr_contrast()` states a contrast: the new arm, the reference arm, the margin
 and whether the new arm must also be cheaper. `hr_register_contrasts()` fixes
@@ -629,7 +633,8 @@ M1 the reference arm's advantage over a minimal baseline in a pilot.
 
 `hr_register_contrasts()` refuses a confirmatory margin below the design's MDD
 after Holm, with class `hr_margin_below_mdd`, since such a margin claims more
-than the items can show. `confirmatory = FALSE` registers it as exploratory
+than the items can show. It takes the MDD with `zero_floor = TRUE`, whatever
+the design was computed with. `confirmatory = FALSE` registers it as exploratory
 instead. It also refuses a reference a benchmark has already begun to score,
 with class `hr_registration_after_scoring`.
 
@@ -1083,19 +1088,26 @@ answers <- function(table) {
 
 frozen <- hr_benchmark(capital, six, runs = 5, client = answers(then))
 drift <- hr_drift_check(frozen, capital, client = answers(now), reference = six,
-                        alert = 0.1, B = 500)
+                        alert = 0.1)
 drift
 ```
 
-Test (a) is the change in accuracy, live minus frozen, by a cluster bootstrap
-over documents, with the clustered McNemar test beside it. Test (b) checks
+Test (a) is the change in accuracy, live minus frozen, with the cluster-robust
+t interval on C - 1 degrees of freedom that `hr_report()` gives a paired
+difference, and the clustered McNemar test beside it. Test (b) checks
 whether frozen and live runs disagree more than replicate runs disagree among
 themselves. Per item it estimates the squared change, so it also catches
 losses and gains that cancel in accuracy.
 
-Here (a) finds the two lost items: a change of -0.333 with an interval that
-lies wholly beyond the alert of 0.1. Test (b) does not reject, since with three
-clusters its one-sided bound reaches 0. The live rerun is in `drift$live`, an
+Here the change is -0.333 and the item table names the two lost items, but
+six items in three documents cannot show drift: on 2 degrees of freedom the
+interval of (a) runs from -1 to 0.384, so it includes 0. It also reaches
+beyond the alert of 0.1, so the check prints "not crossed, but cannot be ruled
+out": the frozen sample is too small to vouch for the arm either way. Test (b)
+does not reject either, since with three clusters its one-sided bound reaches
+0. A real frozen sample needs many more documents; size it with
+`hr_n_needed()`. `method = "bca"` gives the cluster bootstrap of earlier
+versions, which rejects too often with few clusters. The live rerun is in `drift$live`, an
 `hr_bench` you can report, or save with `hr_bench_save()` as the next frozen
 sample. A frozen benchmark read back with `hr_bench_read()` gives the same
 check as the one in your session.
@@ -1134,7 +1146,12 @@ defaults come from" in `vignette("settings")`.
 An experiment's runs also feed the path a proposed change takes:
 `hr_findings()` says what the runs show, `hr_propose()` registers a change
 before it is tested, and `hr_gate()` decides it on held-out tasks within a
-fixed budget. `hr_design_study()` sizes such a study with `hr_n_needed()`.
+fixed budget. By default the gate fails when a run of either arm has no
+score, ended in an error or a budget stop, or was never started.
+`hr_design_study()` sizes such a study by the gate's own rule: it starts at
+the larger of the `hr_n_needed()` closed form and the tasks the gate needs
+when no task differs, and adds tasks until the gate passes equal arms with
+probability `power` (`size_by = "formula"` keeps the closed form alone).
 `vignette("experiments")` covers all of these, and `vignette("agent")` the
 runner for coding-agent runs.
 
@@ -1196,6 +1213,9 @@ counts clusters, not items (`zero_errors = "clusters"`, the default): it can
 pass only with at least `n_min = ceiling(log(delta) / log(1 - alpha))`
 clusters, 29 here, and the sequence starts at the strictest threshold that
 acts on that many items from that many clusters when one exists.
+With that default a threshold with errors is also held to the bound its
+clusters get with none, so it needs `n_min` clusters whatever its errors;
+`cluster_floor = FALSE` turns that off, to measure what it costs.
 `zero_errors = "items"` keeps the plain bound on items, and the record's
 `notes` say when a passing threshold rests on it. `alpha` has no default,
 since you set it for the task:

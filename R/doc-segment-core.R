@@ -110,10 +110,14 @@ new_chunks <- function(text, method, spec, page = NA_integer_, section = NA_char
 #' chunk came from in terms the provenance columns cannot hold. The provenance
 #' itself does count the overlap: a chunk that opens with a sentence carried
 #' from page 3 is not wholly from page 4.
+#'
+#' `overlap_room` says whether a unit over the cap is cut into pieces that
+#' leave room for the overlap tail (the default) or into pieces that fill the
+#' cap, which leaves no overlap between them.
 #' @noRd
 pack_units <- function(units, max_tokens, overlap_tokens = 0L, min_tokens = 0L,
                        joiner = "\n\n", meta = NULL, can_split = TRUE, balanced = FALSE,
-                       runt_forward = FALSE) {
+                       runt_forward = FALSE, overlap_room = TRUE) {
   if (isTRUE(balanced)) {
     return(pack_units_balanced(units, max_tokens, overlap_tokens, min_tokens, joiner, meta,
                                can_split, runt_forward))
@@ -144,7 +148,15 @@ pack_units <- function(units, max_tokens, overlap_tokens = 0L, min_tokens = 0L,
       emeta[[length(emeta) + 1L]] <- if (is.null(meta)) NULL else meta[i, , drop = FALSE]
       eorigin <- c(eorigin, origin[i])
     } else {
-      parts <- hard_split(units[i], max_tokens)
+      # hard_split() fills each piece to the cap, and the overlap tail is
+      # trimmed to what still fits beside the next unit, so full pieces left
+      # no room and the overlap asked for was dropped between them. Cut the
+      # pieces short by the overlap, but never under half the cap. With no
+      # overlap this is the cap itself. `overlap_room = FALSE` cuts at the cap
+      # as before.
+      room <- max_tokens
+      if (isTRUE(overlap_room)) room <- max(max_tokens - overlap_tokens, max_tokens %/% 2L)
+      parts <- hard_split(units[i], room)
       for (p in parts) {
         exploded[[length(exploded) + 1L]] <- p
         emeta[[length(emeta) + 1L]] <- if (is.null(meta)) NULL else meta[i, , drop = FALSE]
@@ -483,8 +495,16 @@ combine_meta <- function(a, b) {
 #' the joined count only for a tokenizer that never counts two texts joined as
 #' more than the two apart, and 'chars' counts the joining spaces. Either way
 #' gr_segment() ran this once and passed what came back, over the cap.
+#'
+#' Pieces are packed on the count of the joined text (`pack = "joined"`).
+#' Packing on the sum of the parts' counts filled a piece of words to under a
+#' third of the cap with the default tokenizer, which rounds every word up: a
+#' page of list lines or table rows with no sentence ends became about three
+#' times as many chunks as it needed. `pack = "sum"` keeps that earlier
+#' packing so the two can be compared.
 #' @noRd
-hard_split <- function(text, max_tokens) {
+hard_split <- function(text, max_tokens, pack = c("joined", "sum")) {
+  pack <- match.arg(pack)
   text <- as_chr1(text)
   max_tokens <- as.integer(clamp(max_tokens, 16, Inf))
   if (hr_count_tokens(text) <= max_tokens) return(text)
@@ -504,7 +524,25 @@ hard_split <- function(text, max_tokens) {
     unlist(lapply(seq_along(pieces), function(k) if (big[k]) split_one(pieces[k]) else pieces[k]),
            use.names = FALSE)
   }
-  emit <- function(units, joiner) {
+  # The longest run of units that fits the cap as joined, then the next. A
+  # unit over the cap on its own goes to split_one().
+  emit_joined <- function(units, joiner) {
+    out <- list(); pos <- 1L; n <- length(units)
+    while (pos <= n) {
+      k <- longest_fit(n - pos + 1L, function(m)
+        hr_count_tokens(paste(units[pos:(pos + m - 1L)], collapse = joiner)) <= max_tokens)
+      if (k < 1L) {
+        out[[length(out) + 1L]] <- split_one(units[pos])
+        pos <- pos + 1L
+        next
+      }
+      out[[length(out) + 1L]] <- paste(units[pos:(pos + k - 1L)], collapse = joiner)
+      pos <- pos + k
+    }
+    out <- unlist(out, use.names = FALSE)
+    out[has_content(out)]
+  }
+  emit_sum <- function(units, joiner) {
     ut <- hr_count_tokens(units)
     out <- list(); buf <- integer(0); tks <- 0L
     joined <- function(ix) paste(units[ix], collapse = joiner)
@@ -533,6 +571,7 @@ hard_split <- function(text, max_tokens) {
     out[has_content(out)]
   }
 
+  emit <- if (identical(pack, "sum")) emit_sum else emit_joined
   s <- sentences_of(text)
   if (length(s) > 1L) return(emit(s, " "))
   emit(words_of(text), " ")

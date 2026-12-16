@@ -171,11 +171,11 @@ messages_request_body <- function(client, messages, model, max_output, schema, t
 
 #' A Messages request body as JSON text. httr's own encoder turns a JSON
 #' null inside a tool's input into an empty object, so the body is written
-#' here with nulls kept.
+#' here with nulls kept, and with every number exact (wire_json()), so a tool
+#' call's arguments go back as the model sent them.
 #' @noRd
 messages_json <- function(body) {
-  as.character(jsonlite::toJSON(body, auto_unbox = TRUE, null = "null", na = "null",
-                                digits = NA))
+  wire_json(body)
 }
 
 #' The text of a Messages reply: its text blocks, joined.
@@ -199,9 +199,7 @@ messages_reply_calls <- function(parsed) {
   for (b in cont) {
     if (!is.list(b) || !identical(as_chr1(b[["type", exact = TRUE]], ""), "tool_use")) next
     input <- b[["input", exact = TRUE]]
-    args <- if (is.list(input) && length(input)) {
-      as.character(jsonlite::toJSON(input, auto_unbox = TRUE, null = "null", digits = NA))
-    } else "{}"
+    args <- if (is.list(input)) tool_args_json(input) else "{}"
     calls[[length(calls) + 1L]] <- list(id = b[["id", exact = TRUE]],
                                         name = b[["name", exact = TRUE]], arguments = args)
   }

@@ -4,7 +4,14 @@
 \alias{hr_gate}
 \title{Decide a proposal on held-out tasks}
 \usage{
-hr_gate(proposal, experiment, conf = 0.95, min_width = c("exact", "none"))
+hr_gate(
+  proposal,
+  experiment,
+  conf = 0.95,
+  min_width = c("exact", "none"),
+  unscored = c("fail", "drop", "unmatched"),
+  errors = c("fail", "drop", "count_wrong")
+)
 }
 \arguments{
 \item{proposal}{An \code{\link[=hr_propose]{hr_propose()}} proposal.}
@@ -18,6 +25,18 @@ folder, with both arms of the contrast.}
 default), the half-width of the exact bound for no variation on the
 same clusters, or \code{"none"}. See "No variation between clusters". A
 result with no variation uses the exact bound whatever this is.}
+
+\item{unscored}{What the gate does when a run of either arm has no score,
+a run the experiment was meant to make was not started, or a task or
+task and seed pair is not scored under both arms: \code{"fail"}
+(the default) fails the gate, \code{"drop"} decides on the matched pairs,
+\code{"unmatched"} counts every scored run without matching seeds. See "Runs
+with no score, and runs that ended in an error".}
+
+\item{errors}{What the gate does with a run of either arm whose \code{status}
+is \code{"error"} or \code{"budget"}: \code{"fail"} (the default) fails the gate,
+\code{"drop"} leaves its task and seed pair out, \code{"count_wrong"} counts it
+as wrong.}
 }
 \value{
 An object of class \code{hr_gate}: a list with \code{verdict} (\code{"pass"} or
@@ -29,7 +48,16 @@ An object of class \code{hr_gate}: a list with \code{verdict} (\code{"pass"} or
 could be held against the proposal's \code{max_usd}), \code{spend_unknown} (how
 many did not), \code{registration_checked} (whether every
 run carried a start time that could be compared with the proposal's),
-\code{runs_unstamped}, \code{notes}, \code{proposal_hash} and \code{hash}.
+\code{runs_unstamped}, \code{coverage_checked} (whether every run of both arms
+was made, scored and used), \code{runs_unscored} (runs with no score, apart from
+the next), \code{runs_errored} (runs that ended in an error or a budget
+stop), \code{runs_not_started} (runs the experiment was meant to make for
+the two arms that have no row), \code{pairs_dropped} (task and seed pairs,
+or tasks when the runs
+record no seed, left out), \code{tasks_dropped} (tasks left out),
+\code{tasks_uneven} (tasks whose arms were scored on different runs, when
+pairs are not matched), \code{unscored} and \code{errors} (the arguments),
+\code{notes}, \code{proposal_hash} and \code{hash}.
 }
 \description{
 \code{hr_gate()} tests a \code{\link[=hr_propose]{hr_propose()}} proposal on an experiment run after it
@@ -110,6 +138,56 @@ cannot be made on it. Runs with no stamp, or no \code{started} column, cannot
 be checked: the gate still decides, with \code{registration_checked} \code{FALSE},
 the count in \code{runs_unstamped} and a line in \code{notes}, and \code{\link[=hr_signoff]{hr_signoff()}}
 carries \code{registration_checked} into the signature.
+}
+
+\section{Runs with no score, and runs that ended in an error}{
+
+The arms are compared on the same work. A task and seed pair counts only
+when both arms have a score on it (\code{correct} is not \code{NA}); without a
+\code{seed} column the pair is the task. Each task's difference is taken over
+its matched pairs. A score on part of the held-out tasks is not a score
+on them, since the tasks an arm was not scored on are seldom a random
+part, so by default (\code{unscored = "fail"}) the gate fails when any run of
+the two arms has no score or any pair or task is left out. The estimate
+and interval are still given, on the matched pairs. \code{unscored = "drop"}
+decides on the matched pairs. \code{unscored = "unmatched"} is the behaviour
+before these checks: every scored run counts, and an arm's task mean is
+over the seeds that arm was scored on.
+
+A run whose \code{status} is \code{"error"} or \code{"budget"} was not scored on what
+the arm can do: \code{\link[=hr_experiment]{hr_experiment()}} records a runner that raised an error
+as \code{correct = FALSE}. Counted as wrong, a task that errored under both
+arms adds a difference of exactly 0, which pulls the estimate toward 0
+and narrows the interval. By default (\code{errors = "fail"}) the gate fails
+when the two arms have any such run; the estimate and interval are given
+without those runs' pairs. \code{errors = "drop"} leaves those pairs out and
+decides on the rest, whatever \code{unscored} is. \code{errors = "count_wrong"}
+counts them as wrong, as the gate did before.
+
+A run that was never started has no row, so the rows alone cannot show
+that it is missing. \code{\link[=hr_experiment]{hr_experiment()}} queues its runs seed by seed and
+task by task, so a budget that stops it leaves whole tasks out of both
+arms, and the tasks that did run would be matched and complete. The gate
+therefore reads what the experiment was meant to run: the \code{not_started}
+attribute of an \code{\link[=hr_experiment]{hr_experiment()}} result, and the tasks and seeds in the
+folder's \code{experiment.json} (the \code{manifest} attribute of
+\code{\link[=hr_experiment_read]{hr_experiment_read()}}), each expected under both arms, apart from the
+proposal's \code{search_tasks}. A run that was expected and has no row is
+counted in \code{runs_not_started}, and its pair and task are left out and
+fall under \code{unscored} like any other pair with no score: \code{"fail"} fails
+the gate, \code{"drop"} and \code{"unmatched"} decide on the rest with a note. A
+folder lists every task and seed any of its calls ran, so a folder that
+also holds other tasks for other arms fails by default; give the gate the
+rows as a plain data frame, which has no such record and is judged on its
+rows alone, or use \code{unscored = "drop"}.
+
+Whatever the choice, the result counts what was left out
+(\code{runs_unscored}, \code{runs_errored}, \code{runs_not_started}, \code{pairs_dropped},
+\code{tasks_dropped},
+\code{tasks_uneven}), \code{notes} says it, and \code{coverage_checked} is \code{FALSE}
+unless every run of both arms was made, scored and used; \code{\link[=hr_signoff]{hr_signoff()}}
+carries \code{coverage_checked} into the signature. When fewer than two tasks
+are left the gate stops with an error.
 }
 
 \examples{

@@ -30,7 +30,13 @@ disk, whose text parts would unpack to more than 512 MB is refused
 extension some extractor claims is taken as a path, and is an error
 (\code{gr_file_not_found}) when no such file exists. Any other string is read as
 text; one that looks like a path (a directory separator and an extension no
-extractor claims) also raises a \code{gr_path_as_text} warning.}
+extractor claims) also raises a \code{gr_path_as_text} warning. \code{gr_ingest()}
+reads one document: a vector of two or more strings that are all files,
+addresses or path-like names is an error (\code{gr_many_sources}) that points
+to \code{\link[=gr_read_many]{gr_read_many()}}, and a vector of text in which some lines are existing
+files is read as text with a \code{gr_path_as_text} warning. To have such a
+vector read as text, paste it into one string. A directory is an error
+(\code{gr_is_directory}) unless the spec names an extractor.}
 
 \item{spec}{A \code{gr_ingest_spec}, a bare preset name, or \code{NULL} for defaults.}
 

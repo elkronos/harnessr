@@ -25,10 +25,15 @@
 #' @param ... Passed to every run's sandbox, such as `memory` and `cpus` for
 #'   `"container"` (see [ag_sandbox()] and [ag_sandbox_size()]).
 #' @return A function `(arm, task, seed, run_dir)` returning the run's
-#'   record: `correct`, `status`, `stop_reason`, `spent_usd`, `steps`,
+#'   record: `correct`, `status`, `stop_reason`, `spent_usd` (`NA` when the
+#'   run asked a model with no registered price, so its cost is unknown and
+#'   [hr_experiment()] counts it as `run_usd`), `steps`,
 #'   `calls`, `rounds` (test rounds), `denials`, `patch_lines`, and the
 #'   metrics of `result.json` (tokens, seconds, compactions, refusals),
-#'   with `cap_hit` naming the cap that stopped a `"budget"` run, and
+#'   with `cap_hit` naming the cap that stopped a `"budget"` run,
+#'   `ignored_files` and `ignored_included` (how many new files a
+#'   `.gitignore` covers the patch leaves out, and how many it holds; with
+#'   the first above 0 a pass may not follow from the patch alone), and
 #'   `failure_kind`, why a run that did not pass failed (`NA` for one that
 #'   passed or had no tests). [hr_experiment_bench()] uses it. The kinds:
 #'   `"no_patch"` (no change to the code); `"tests_failed:visible"` (the
@@ -75,10 +80,15 @@ ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
     cap <- if (identical(res$status, "budget")) as.character(res$stop_reason %ag||% NA) else NA
     c(list(correct = switch(res$status, passed = TRUE, submitted = NA, FALSE),
            status = res$status, stop_reason = res$stop_reason %ag||% NA,
+           # NA, a cost that is not known, is passed on as it is.
            spent_usd = res$spent_usd %ag||% 0, steps = res$steps %ag||% NA,
            calls = res$calls %ag||% NA, rounds = length(res$rounds),
            denials = res$denials %ag||% 0L, patch_lines = res$patch_lines %ag||% 0L,
-           cap_hit = cap, run_id = res$run_id %ag||% NA),
+           cap_hit = cap, run_id = res$run_id %ag||% NA,
+           # New files a .gitignore covers: those the patch leaves out, so a
+           # pass may not follow from the patch alone, and those it holds.
+           ignored_files = length(res$ignored_files),
+           ignored_included = length(res$ignored_included)),
       m[vapply(m, function(v) is.atomic(v) && length(v) == 1L, logical(1))])
   }
 }
@@ -104,6 +114,13 @@ ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
 #' whose `ref` is the commit it starts from). The toy set shipped with the
 #' package is `system.file("agent-tasks", "toy.json", package =
 #' "harnessr")`.
+#'
+#' The names in `files` and `hidden` are paths inside the repository:
+#' relative, with no `..` or `.git` step, each given once. Any other name is
+#' refused with an error of class `gr_bad_setting`. The version is the same
+#' in every locale. A set written by an earlier version of harnessr, whose
+#' `protected` paths were ordered by the locale it was written in, still
+#' reads: it keeps the version in its file.
 #'
 #' `ag_task_set_write()` writes plain ASCII JSON: other characters, and the
 #' second hyphen of a double hyphen, are `\u` escapes, so the file reads
@@ -134,13 +151,20 @@ ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
 #' f <- ag_task_set_write(set, tempdir())
 #' identical(ag_task_set_read(f)$version, set$version)
 ag_task_set <- function(specs, name) {
+  ag_task_set_build(specs, name)
+}
+
+#' ag_task_set(), with `protected_as_given` for a set read from a file: the
+#' `protected` paths of each task are then kept in the file's order.
+#' @noRd
+ag_task_set_build <- function(specs, name, protected_as_given = FALSE) {
   if (!ag_is_string(name) || !grepl("^[A-Za-z0-9_.-]+$", name)) {
     ag_abort("`name` must use only letters, digits, '.', '_' and '-'.", "gr_bad_setting")
   }
   if (!is.list(specs) || !length(specs)) {
     ag_abort("`specs` must be a non-empty list of task specifications.", "gr_bad_setting")
   }
-  specs <- lapply(specs, ag_task_spec_check)
+  specs <- lapply(specs, ag_task_spec_check, protected_as_given = protected_as_given)
   ids <- vapply(specs, function(s) s$id, character(1))
   if (anyDuplicated(ids)) ag_abort("Task ids in a set must be unique.", "gr_bad_setting")
   names(specs) <- NULL
@@ -206,6 +230,14 @@ ag_task_set_read <- function(path) {
   x <- jsonlite::fromJSON(path, simplifyVector = FALSE)
   specs <- lapply(x$specs, ag_task_spec_restore)
   set <- ag_task_set(specs, x$name)
+  if (!identical(set$version, x$version)) {
+    # Before the order of `protected` was fixed, it was the order of the
+    # locale the set was written in. Such a file holds its paths in that
+    # order: hashed as it holds them, an unchanged file gives its version,
+    # and the set keeps it, so results recorded under it still match.
+    as_written <- ag_task_set_build(specs, x$name, protected_as_given = TRUE)
+    if (identical(as_written$version, x$version)) return(as_written)
+  }
   if (!identical(set$version, x$version)) {
     ag_abort(sprintf(paste0("The task set in '%s' says version %s, but its content hashes to %s: ",
                             "it was changed after it was written. Give the changed set a new ",
@@ -283,7 +315,7 @@ ag_reference_config <- function(...) {
 #' Check one task specification and return it in a fixed form, so the same
 #' content always hashes the same.
 #' @noRd
-ag_task_spec_check <- function(s) {
+ag_task_spec_check <- function(s, protected_as_given = FALSE) {
   if (inherits(s, "ag_task")) {
     ag_abort("Give task specifications to ag_task_set(), not ag_task()s.", "gr_bad_setting")
   }
@@ -311,13 +343,28 @@ ag_task_spec_check <- function(s) {
       ag_abort(sprintf("Task '%s': `%s` must be a named list of file contents.", s$id, what),
                "gr_bad_setting")
     }
+    # Each name is a path inside the repository: one that leaves it (a ".."
+    # step, an absolute path) would be written outside the folder the
+    # repository is made in, and a name given twice has no one content.
+    bad <- ag_bad_file_names(names(v))
+    if (length(bad)) {
+      ag_abort(sprintf(paste0("Task '%s': each name in `%s` must be a relative path inside the ",
+                              "repository, given once; not %s."), s$id, what,
+                       paste0("'", bad, "'", collapse = ", ")), "gr_bad_setting")
+    }
     v <- lapply(v, function(x) paste(x, collapse = "\n"))
     v[order(names(v), method = "radix")]
+  }
+  # Ordered by bytes, as every other part of a specification is, so the
+  # set's version does not depend on the locale.
+  protected <- if (length(s$protected)) {
+    p <- as.character(unlist(s$protected))
+    if (isTRUE(protected_as_given)) p else sort(p, method = "radix")
   }
   out <- list(id = s$id, prompt = s$prompt,
               test = if (is.null(s$test)) NULL else as.character(unlist(s$test)),
               ref = s$ref %ag||% "HEAD",
-              protected = if (length(s$protected)) sort(as.character(unlist(s$protected))),
+              protected = protected,
               hidden = named_text(s$hidden, "hidden"), cluster = s$cluster %ag||% s$id,
               files = named_text(s$files, "files"), repo = isTRUE(s$repo),
               source = s$source, family = s$family, size = s$size, tags = ag_task_tags(s$tags),

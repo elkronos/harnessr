@@ -42,6 +42,95 @@ ag_valid_utf8 <- function(text) {
   out
 }
 
+#' A file's text for showing and matching. `x` is the file's bytes: a raw
+#' vector (sb$read_raw()) or one string (sb$read()). Valid UTF-8 is returned
+#' as it is. Bytes that are not are read as Windows-1252, else Latin-1
+#' (older R packages declare `Encoding: latin1`), when turning the result
+#' back gives the same bytes. A file with a NUL byte is not text (UTF-16
+#' text has them too), nor is one that is not UTF-8 and holds control bytes
+#' no text file has: a string cannot hold the first, and the second is a
+#' binary file that Latin-1 would take as text, since it takes any byte.
+#' Returns `text` (valid UTF-8, or NULL when the bytes are not text),
+#' `encoding` ("UTF-8", "CP1252" or "latin1"; NA with no text) and, with no
+#' text, `why` ("nul", "control" or "encoding").
+#' @noRd
+ag_file_text <- function(x) {
+  raw <- if (is.raw(x)) x else charToRaw(x)
+  none <- function(why) list(text = NULL, encoding = NA_character_, why = why)
+  if (any(raw == as.raw(0L))) return(none("nul"))
+  txt <- ag_bytes_text(raw)
+  if (validUTF8(txt)) return(list(text = txt, encoding = "UTF-8"))
+  # Tab, line feed, form feed, carriage return and escape are the control
+  # bytes text files hold.
+  if (any(raw < as.raw(0x20L) & !raw %in% as.raw(c(0x09L, 0x0aL, 0x0cL, 0x0dL, 0x1bL)))) {
+    return(none("control"))
+  }
+  for (enc in c("CP1252", "latin1")) {
+    out <- tryCatch(suppressWarnings(iconv(list(raw), enc, "UTF-8")),
+                    error = function(e) NA_character_)
+    if (length(out) != 1L || is.na(out) || !validUTF8(out)) next
+    if (identical(ag_file_bytes(out, enc), raw)) {
+      Encoding(out) <- "UTF-8"
+      return(list(text = out, encoding = enc))
+    }
+  }
+  none("encoding")
+}
+
+#' The line a tool answers with for a file ag_file_text() does not take as
+#' text. `cannot` ends the sentence: what the tool cannot do, and what to do.
+#' @noRd
+ag_not_text_note <- function(path, dec, cannot) {
+  what <- switch(dec$why %ag||% "encoding",
+                 nul = "holds NUL bytes, so it is not a text file (UTF-16 text holds them too)",
+                 control = "is not UTF-8 and holds control bytes, so it is not a text file",
+                 "is not text in UTF-8, Windows-1252 or Latin-1")
+  sprintf("%s %s, and %s", path, what, cannot)
+}
+
+#' A file's bytes for a tool: from the sandbox's read_raw(), or from read()
+#' for a sandbox that has none.
+#' @noRd
+ag_tool_read <- function(sb, path) {
+  if (is.function(sb$read_raw)) sb$read_raw(path) else charToRaw(sb$read(path))
+}
+
+#' UTF-8 `text` as the bytes of a file in `encoding`, or NULL when it holds a
+#' character that encoding has no byte for.
+#' @noRd
+ag_file_bytes <- function(text, encoding) {
+  out <- tryCatch(suppressWarnings(iconv(enc2utf8(text), "UTF-8", encoding, toRaw = TRUE))[[1]],
+                  error = function(e) NULL)
+  if (is.raw(out)) out else NULL
+}
+
+#' The name of an encoding from ag_file_text(), for a message.
+#' @noRd
+ag_encoding_label <- function(encoding) {
+  switch(encoding, CP1252 = "Windows-1252", latin1 = "Latin-1", encoding)
+}
+
+#' A text file's lines as valid UTF-8. A line that is not valid UTF-8 is
+#' read as ag_file_text() reads a file (Windows-1252, else Latin-1), so a
+#' search matches it and shows it; left as it was, grepl() skips it with a
+#' warning and the search says there is no match.
+#' @noRd
+ag_read_lines <- function(path) {
+  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  bad <- !validUTF8(lines)
+  if (!any(bad)) return(lines)
+  for (enc in c("CP1252", "latin1")) {
+    out <- tryCatch(suppressWarnings(iconv(lines[bad], enc, "UTF-8")),
+                    error = function(e) NA_character_)
+    if (length(out) == sum(bad) && !anyNA(out) && all(validUTF8(out))) {
+      lines[bad] <- out
+      return(lines)
+    }
+  }
+  lines[bad] <- vapply(lines[bad], ag_valid_utf8, "", USE.NAMES = FALSE)
+  lines
+}
+
 #' The tool definitions of a profile, for hr_call(tools =). With
 #' `test_filter`, run_tests is offered with its optional `filter`.
 #' @noRd
@@ -91,6 +180,24 @@ ag_extra_tools <- function(extra, catalog) {
 ag_builtin_tool_names <- function() {
   c(unique(unlist(ag_tool_profiles(), use.names = FALSE)), "set_parameter",
     "search_knowledge", "read_knowledge")
+}
+
+#' The functions of the tools this layer registers itself, by name.
+#' @noRd
+ag_builtin_tool_fns <- function() {
+  list(bash = tool_bash, search = tool_search, view = tool_view, edit = tool_edit,
+       create = tool_create, run_tests = tool_run_tests, set_parameter = tool_set_parameter,
+       search_knowledge = tool_search_knowledge, read_knowledge = tool_read_knowledge)
+}
+
+#' Whether a registered tool is this layer's own: its name is a built-in's
+#' and its function is the one this layer registered under it. A function
+#' someone else registered under a built-in's name is not, so it runs as any
+#' tool from outside does: with the workspace only, and read-only.
+#' @noRd
+ag_is_builtin_tool <- function(entry) {
+  fn <- ag_builtin_tool_fns()[[entry$name %ag||% ""]]
+  !is.null(fn) && identical(entry$fn, fn)
 }
 
 #' The reference set of a run: each text file under `sources`, by the name
@@ -171,7 +278,7 @@ tool_search_knowledge <- function(args, ctx) {
   limit <- ctx$search_max_hits %ag||% 100L
   hits <- character(0)
   for (nm in names(files)) {
-    lines <- readLines(files[[nm]], warn = FALSE, encoding = "UTF-8")
+    lines <- ag_read_lines(files[[nm]])
     m <- which(grepl(args$pattern, lines, fixed = TRUE))
     if (length(m)) hits <- c(hits, sprintf("%s:%d: %s", nm, m, trimws(substr(lines[m], 1L, 200L))))
     if (length(hits) > limit) break
@@ -191,7 +298,7 @@ tool_read_knowledge <- function(args, ctx) {
     return(ag_observation(sprintf("No reference file '%s'. Use search_knowledge to find names.",
                                   args$path %ag||% ""), FALSE, "no_file"))
   }
-  lines <- readLines(p, warn = FALSE, encoding = "UTF-8")
+  lines <- ag_read_lines(p)
   n <- length(lines)
   if (!n) return(ag_observation("(empty file)"))
   from <- max(1L, as.integer(args$start %ag||% 1L))
@@ -316,7 +423,9 @@ ag_tool_run <- function(call, ctx) {
   offered <- ctx$tools[[match(call$name, vapply(ctx$tools, function(t) t$name, ""))]]
   args <- ag_parse_args(call$arguments, offered)
   if (inherits(args, "ag_observation")) return(args)
-  builtin <- call$name %in% ag_builtin_tool_names()
+  # Decided by the function registered, not by the name: a function someone
+  # registered under a built-in's name does not get a built-in's context.
+  builtin <- ag_is_builtin_tool(entry)
   # A tool another layer registered sees only the workspace, never the
   # client, the policy or the sandbox, and must leave the workspace as it was.
   tool_ctx <- if (builtin) ctx else ag_extra_tool_ctx(ctx)
@@ -375,6 +484,12 @@ ag_cap_observation <- function(obs, ctx) {
       if (!file.exists(kept)) file.copy(spill, kept)
       spill <- kept
     }
+  }
+  # A command whose output was already cut to its last 64 KB has no full
+  # copy anywhere: the file holds what was kept, and the note says so.
+  if (isTRUE(obs$data$head_dropped)) {
+    obs$text <- sub("The full output is in ", "What was kept of the output is in ", obs$text,
+                    fixed = TRUE)
   }
   obs$spill <- spill
   obs
@@ -454,13 +569,14 @@ ag_guards <- function(max_bad = 3L, max_repeat = 3L) {
 
 #' Count one tool call's outcome on the guards. Returns NULL to go on, or the
 #' name of the guard that stops the run: "malformed_calls" after `max_bad`
-#' bad calls in a row, "repeat" when the same call comes `max_repeat` times
+#' bad calls in a row (the first one when `max_bad` is 0 or 1; a well-formed
+#' call never stops the run this way), "repeat" when the same call comes `max_repeat` times
 #' in a row after a nudge, or "nudge_repeat" the first time, for the loop to
 #' warn the model once.
 #' @noRd
 ag_guard_count <- function(g, call, obs) {
   if (obs$kind %in% c("bad_args", "unknown_tool")) g$bad <- g$bad + 1L else g$bad <- 0L
-  if (g$bad >= g$max_bad) return("malformed_calls")
+  if (g$bad > 0L && g$bad >= max(1L, g$max_bad)) return("malformed_calls")
   key <- paste(call$name, call$arguments, sep = "\u0001")
   g$recent <- utils::tail(c(g$recent, key), g$max_repeat)
   if (length(g$recent) == g$max_repeat && length(unique(g$recent)) == 1L) {
@@ -481,15 +597,45 @@ ag_guard_count <- function(g, call, obs) {
 tool_bash <- function(args, ctx) {
   sh <- if (isTRUE(ctx$sandbox$isolates)) "sh" else Sys.which("sh")
   res <- ctx$sandbox$exec(c(sh, "-c", args$command), timeout = ctx$timeout %ag||% 300)
+  out <- ag_stream_kept(res$stdout, "stdout")
+  err <- ag_stream_kept(res$stderr, "stderr")
+  cut <- out$cut || err$cut
   if (identical(res$status, "timeout")) {
     return(ag_observation(c(sprintf("The command timed out after %s seconds and was stopped.",
-                                    ctx$timeout %ag||% 300), res$stdout, res$stderr),
-                          FALSE, "timeout", data = list(status = res$status)))
+                                    ctx$timeout %ag||% 300), out$note, out$text, err$note, err$text),
+                          FALSE, "timeout",
+                          data = c(list(status = res$status), if (cut) list(head_dropped = TRUE))))
   }
   ag_observation(c(sprintf("exit code %s", res$exit),
-                   if (nzchar(res$stdout)) c("stdout:", res$stdout),
-                   if (nzchar(res$stderr)) c("stderr:", res$stderr)),
-                 ok = TRUE, data = list(exit = res$exit, status = res$status))
+                   if (nzchar(out$text) || out$cut) c("stdout:", out$note, out$text),
+                   if (nzchar(err$text) || err$cut) c("stderr:", err$note, err$text)),
+                 ok = TRUE, data = c(list(exit = res$exit, status = res$status),
+                                     if (cut) list(head_dropped = TRUE)))
+}
+
+#' The bytes of a command's output stream that a command result keeps: its
+#' last 64 KB (see hr_step_command()).
+#' @noRd
+.ag_stream_bytes <- 65536L
+
+#' One stream of a command's result, for the model. A stream that was cut to
+#' its last 64 KB starts in the middle of a line: that partial line is
+#' dropped (a number or a secret may be split there), and `note` is a line
+#' that says the start is gone and how to read all of it. Returns `text`,
+#' `note` (NULL when nothing was cut) and `cut`.
+#' @noRd
+ag_stream_kept <- function(x, name) {
+  if (!is.character(x) || length(x) != 1L || is.na(x)) x <- ""
+  # A cut that fell inside a character loses up to 3 more bytes.
+  if (nchar(x, type = "bytes") < .ag_stream_bytes - 3L) {
+    return(list(text = x, note = NULL, cut = FALSE))
+  }
+  nl <- regexpr("\n", x, fixed = TRUE)
+  list(text = if (nl > 0L) substring(x, nl + 1L) else "",
+       note = sprintf(paste0("[The start of %s was dropped: only its last 64 KB is kept. To read ",
+                             "all of it, send the output to a file and view the file in parts.]"),
+                      name),
+       cut = TRUE)
 }
 
 #' The workspace's text files under `path`: no binary file, nothing over 1 MB,
@@ -589,7 +735,8 @@ tool_search <- function(args, ctx) {
   for (i in seq_along(files)) {
     f <- files[[i]]
     # The resolved path is read, the one that was checked.
-    lines <- readLines(real[[i]], warn = FALSE, encoding = "UTF-8")
+    # A file that is not UTF-8 is read as view reads it, so its lines match.
+    lines <- ag_read_lines(real[[i]])
     m <- which(grepl(args$pattern, lines, fixed = !regex, perl = regex, useBytes = FALSE))
     if (length(m)) hits <- c(hits, sprintf("%s:%d: %s", f, m, trimws(substr(lines[m], 1L, 200L))))
     if (length(hits) > limit) break
@@ -616,18 +763,29 @@ tool_view <- function(args, ctx) {
     marks <- ifelse(dir.exists(file.path(p, entries)), paste0(entries, "/"), entries)
     return(ag_observation(if (length(marks)) sort(marks, method = "radix") else "(empty folder)"))
   }
-  txt <- sb$read(args$path)
+  txt <- ag_tool_read(sb, args$path)
   if (isTRUE(ctx$view_unchanged)) {
     note <- ag_view_unchanged(sb, args, txt)
     if (!is.null(note)) return(ag_observation(note))
   }
-  lines <- strsplit(txt, "\n", fixed = TRUE)[[1]]
+  # A file that is not UTF-8 (a Latin-1 source file, say) is shown as
+  # Windows-1252 or Latin-1, with a line that says so; never as NA.
+  dec <- ag_file_text(txt)
+  if (is.null(dec$text)) {
+    return(ag_observation(ag_not_text_note(args$path, dec, paste(
+      "view cannot show it. Read it with a shell command.")), FALSE, "not_text"))
+  }
+  note <- if (!identical(dec$encoding, "UTF-8")) {
+    sprintf(paste0("[%s is not UTF-8; it is shown as %s. edit works on it and keeps its ",
+                   "encoding.]"), args$path, ag_encoding_label(dec$encoding))
+  }
+  lines <- strsplit(dec$text, "\n", fixed = TRUE)[[1]]
   n <- length(lines)
   from <- max(1L, as.integer(args$start %ag||% 1L))
   to <- min(n, as.integer(args$end %ag||% n))
   if (!n) return(ag_observation("(empty file)"))
   if (from > to) return(ag_observation(sprintf("The file has %d lines.", n), FALSE, "bad_args"))
-  ag_observation(sprintf("%6d  %s", from:to, lines[from:to]))
+  ag_observation(c(note, sprintf("%6d  %s", from:to, lines[from:to])))
 }
 
 #' With tools.view_unchanged: the one-line note for a view of the same
@@ -655,11 +813,19 @@ ag_view_unchanged <- function(sb, args, txt) {
 #' @noRd
 tool_edit <- function(args, ctx) {
   sb <- ctx$sandbox
-  txt <- sb$read(args$path)
+  raw_txt <- ag_tool_read(sb, args$path)
   if (!nzchar(args$old_text)) {
     return(ag_observation("`old_text` is empty; give the exact text to replace.", FALSE,
                           "bad_args"))
   }
+  # A file that is not UTF-8 is matched as view shows it, and written back
+  # in its own encoding, so the rest of the file keeps its bytes.
+  dec <- ag_file_text(raw_txt)
+  if (is.null(dec$text)) {
+    return(ag_observation(ag_not_text_note(args$path, dec, paste(
+      "edit cannot change it. Change it with a shell command.")), FALSE, "not_text"))
+  }
+  txt <- dec$text
   hits <- gregexpr(args$old_text, txt, fixed = TRUE)[[1]]
   n <- sum(hits > 0L)
   if (n == 0L) {
@@ -676,7 +842,19 @@ tool_edit <- function(args, ctx) {
   at <- hits[1]
   new <- paste0(substr(txt, 1L, at - 1L), args$new_text,
                 substr(txt, at + attr(hits, "match.length")[1], nchar(txt)))
-  sb$write(args$path, new)
+  if (identical(dec$encoding, "UTF-8")) {
+    sb$write(args$path, new)
+  } else {
+    bytes <- ag_file_bytes(new, dec$encoding)
+    if (is.null(bytes)) {
+      return(ag_observation(sprintf(paste0("%s is a %s file, and `new_text` holds a character ",
+                                           "that encoding has no byte for. Use other characters, ",
+                                           "or convert the file with a shell command first."),
+                                    args$path, ag_encoding_label(dec$encoding)), FALSE,
+                            "bad_args"))
+    }
+    sb$write(args$path, bytes)
+  }
   ag_observation(sprintf("Edited %s.", args$path))
 }
 

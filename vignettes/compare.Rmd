@@ -180,7 +180,11 @@ hr_n_needed(0.05, m = 4, icc = 0.1, p_disc = 0.15)
 No comparison below is designed to detect a difference smaller than about
 25.5 points. A 5 point difference would need about 624 questions in 156
 reports. At this size, a difference the report calls uncertain is not evidence
-that the arms are the same.
+that the arms are the same. The note under the first figure says it is rough:
+the two arms are expected to disagree on fewer than 5 questions, too few for
+the formula to be reliable. When the arms agree on nearly every question,
+both functions are also held to the bound the report gives when no question
+differs, and the print says so; `zero_floor = FALSE` gives the formula alone.
 
 ## Readers on the same questions
 
@@ -390,8 +394,8 @@ The difference is far below the 25.5-point minimum detectable difference
 above, and the interval still excludes 0. The two figures do not contradict
 each other. The 25.5 points is the true difference this design would detect
 80% of the time, on an assumed disagreement of 15% and a correlation of 0.1.
-It is a planning figure: this design detects a smaller true difference less
-often, and here it detected one. The interval rests
+It is a planning figure, and a rough one, as its note said: this design
+detects a smaller true difference less often, and here it detected one. The interval rests
 on what these two arms did. Plan with values measured in a pilot on dev, and
 read the result from the report.
 

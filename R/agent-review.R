@@ -34,6 +34,13 @@
 #'
 #' A task without `source$solution` (a toy task) is not checked.
 #'
+#' The model review sends a task's hidden tests whole when they fit the
+#' model's context window, after the prompt and `max_output` tokens for the
+#' reply. Tests that do not fit are cut, and the row says so: `tests_cut` is
+#' `TRUE`, and `tests_chars_sent` of `tests_chars` characters were read. A
+#' review of cut tests that found nothing is not a clean review: the part
+#' the model never saw was not checked. `print()` counts those reviews.
+#'
 #' @param set An [ag_task_set()], usually from [ag_mine_tasks()].
 #' @param repo The repository its tasks run on.
 #' @param apply `"none"` (the default) to report only, `"tag"` or `"state"`.
@@ -42,13 +49,25 @@
 #' @param model The model for the review.
 #' @param max_usd The most the review may spend, in US dollars.
 #' @param name The name of the returned set.
+#' @param max_test_tokens The most tokens of a task's hidden tests the model
+#'   review sends, counted with [hr_count_tokens()]. `NULL` (the default)
+#'   sends what the model's window leaves, from [hr_budget()]. A number
+#'   sends at most that many, and never more than the window leaves.
+#'   Earlier versions cut at 40,000 characters, about 10,000 tokens.
+#' @param max_output The most tokens a review's reply may have. The default
+#'   is 4000.
 #' @return A list of class `ag_task_review` with `review`, a data frame with
 #'   one row per task (`id`, `unstated`, the names the interface check found
 #'   unstated, joined with `"; "`, `model_findings`, the model's items as
 #'   `kind: detail` joined with `"; "`, `""` when the review found nothing,
 #'   and `NA` when there was no review; `review_error`, `NA` or why a review
-#'   is missing, such as a failed call; and `tags`, the tags given), `set`, the set with `apply` applied, `spent_usd` and
-#'   `stopped`, `TRUE` when the cap stopped the review early.
+#'   is missing, such as a failed call; `tags`, the tags given; `tests_cut`,
+#'   `TRUE` when the model read only part of the hidden tests, `FALSE` when
+#'   it read them all and `NA` when no review was read; and `tests_chars`
+#'   and `tests_chars_sent`, the characters of hidden tests the task has and
+#'   the model was sent, `NA` when nothing was sent), `set`, the set with
+#'   `apply` applied, `spent_usd` and `stopped`, `TRUE` when the cap stopped
+#'   the review early.
 #' @seealso [ag_mine_tasks()], [hr_findings()]
 #' @family agent
 #' @export
@@ -60,7 +79,8 @@
 #' fixed <- ag_task_set_review(set, ".", apply = "state")$set
 #' }
 ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), client = NULL,
-                               model = NULL, max_usd = 1, name = set$name) {
+                               model = NULL, max_usd = 1, name = set$name,
+                               max_test_tokens = NULL, max_output = 4000L) {
   if (!inherits(set, "ag_task_set")) ag_abort("`set` must come from ag_task_set().",
                                                "gr_bad_setting")
   apply <- match.arg(apply)
@@ -73,6 +93,15 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
   if (!is.null(client) && !ag_is_string(model)) {
     ag_abort("Give `model` for the model review.", "gr_bad_setting")
   }
+  whole <- function(x) is.numeric(x) && length(x) == 1L && !is.na(x) && is.finite(x) &&
+    x >= 1 && x == floor(x)
+  if (!is.null(max_test_tokens) && !whole(max_test_tokens)) {
+    ag_abort("`max_test_tokens` must be NULL or a whole number of tokens, 1 or more.",
+             "gr_bad_setting")
+  }
+  if (!whole(max_output)) {
+    ag_abort("`max_output` must be a whole number of tokens, 1 or more.", "gr_bad_setting")
+  }
   trace <- if (!is.null(client)) hr_trace(governor = hr_governor(max_cost_usd = max_usd),
                                           purpose = "task prompt review")
   rows <- list()
@@ -84,14 +113,17 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
     unstated <- ag_interface_unstated(found, s$prompt)
     items <- NULL
     error <- NA_character_
+    chars <- c(NA_integer_, NA_integer_)
     if (!is.null(client) && !stopped) {
-      got <- ag_review_call(client, model, s, found, trace)
+      got <- ag_review_call(client, model, s, found, trace, max_test_tokens, max_output)
       items <- got$items
       error <- got$error
+      chars <- got$chars
       if (isTRUE(trace$budget_stop)) {
         stopped <- TRUE
         items <- NULL
         error <- "not sent: the cap was reached"
+        chars <- c(NA_integer_, NA_integer_)
       }
     }
     tags <- character(0)
@@ -119,7 +151,11 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
       # cap stopped it. "" is a review that found nothing.
       model_findings = if (is.null(client) || !is.na(error)) NA_character_ else
         paste(vapply(items, function(x) paste0(x$kind, ": ", x$detail), ""), collapse = "; "),
-      review_error = error, tags = paste(tags, collapse = ";"), stringsAsFactors = FALSE)
+      review_error = error, tags = paste(tags, collapse = ";"),
+      # A review of part of the tests is not a review of the tests: the row
+      # says how much the model read. NA when no review was read.
+      tests_cut = if (is.null(client) || !is.na(error)) NA else chars[2] < chars[1],
+      tests_chars = chars[1], tests_chars_sent = chars[2], stringsAsFactors = FALSE)
   }
   spent <- if (!is.null(trace)) sum(hr_trace_cost(trace)$usd, na.rm = TRUE) else 0
   structure(list(review = do.call(rbind, rows), set = ag_task_set(specs, name),
@@ -142,6 +178,16 @@ print.ag_task_review <- function(x, ...) {
   if (any(failed)) {
     cat(sprintf("%d review call(s) failed, so those tasks were not reviewed. The first: %s\n",
                 sum(failed), substr(r$review_error[failed][1], 1L, 200L)))
+  }
+  cut <- r$tests_cut %in% TRUE
+  if (any(cut)) {
+    clean <- cut & !nzchar(r$model_findings)
+    cat(sprintf(paste0("%d review(s) read only part of the hidden tests (`tests_cut`), %d of ",
+                       "them with no findings: the rest was not checked. Raise ",
+                       "`max_test_tokens` or use a model with a larger window. The first: ",
+                       "%s, %d of %d characters.\n"),
+                sum(cut), sum(clean), r$id[cut][1], r$tests_chars_sent[cut][1],
+                r$tests_chars[cut][1]))
   }
   show <- r[nzchar(r$unstated) | (nzchar(r$model_findings) & !is.na(r$model_findings)), ,
             drop = FALSE]
@@ -284,15 +330,34 @@ ag_interface_state <- function(prompt, unstated) {
   } else paste0(prompt, "\n\n", sentence)
 }
 
-#' One model review of a task: list(items, error). `items` are what the
-#' model lists, each a list with `kind` ("name", "wording" or "behaviour")
-#' and `detail`; `error` is NA, or says why there is no review (the call
-#' failed, or its reply was not the shape asked for).
+#' The longest start of `text` that counts at most `limit` tokens, cut at a
+#' character: list(text, total, sent), the last two in characters. The count
+#' is hr_count_tokens(), so it follows the session's tokenizer.
 #' @noRd
-ag_review_call <- function(client, model, s, found, trace) {
+ag_review_fit <- function(text, limit, model) {
+  total <- nchar(text)
+  if (hr_count_tokens(text, model) <= limit) return(list(text = text, total = total, sent = total))
+  lo <- 0L
+  hi <- total
+  while (hi - lo > 1L) {
+    mid <- (lo + hi) %/% 2L
+    if (hr_count_tokens(substr(text, 1L, mid), model) <= limit) lo <- mid else hi <- mid
+  }
+  list(text = substr(text, 1L, lo), total = total, sent = lo)
+}
+
+#' One model review of a task: list(items, error, chars). `items` are what
+#' the model lists, each a list with `kind` ("name", "wording" or
+#' "behaviour") and `detail`; `error` is NA, or says why there is no review
+#' (the call failed, its reply was not the shape asked for, or the prompt
+#' left the tests no room); `chars` is the characters of hidden tests the
+#' task has and the characters sent. The tests are sent whole when they fit
+#' `max_test_tokens`, or what the model's window leaves when that is NULL.
+#' @noRd
+ag_review_call <- function(client, model, s, found, trace, max_test_tokens = NULL,
+                           max_output = 4000L) {
   tests <- s$hidden[grepl("^tests/testthat/.*[.][Rr]$", names(s$hidden))]
   text <- paste(sprintf("--- %s\n%s", names(tests), unlist(tests)), collapse = "\n\n")
-  if (nchar(text) > 40000L) text <- paste0(substr(text, 1L, 40000L), "\n[cut]")
   known <- ag_interface_unstated(found, "")$all
   schema <- list(type = "object", additionalProperties = FALSE, required = list("items"),
                  properties = list(items = list(type = "array", items = list(
@@ -301,31 +366,56 @@ ag_review_call <- function(client, model, s, found, trace) {
                    properties = list(kind = list(type = "string",
                                                  enum = list("name", "wording", "behaviour")),
                                      detail = list(type = "string"))))))
+  sys <- paste(
+    "You check coding tasks before they are used to measure a coding agent. The agent",
+    "sees only the task's prompt and the repository; hidden tests then decide whether it",
+    "passed. List each thing the tests require that a careful developer could not tell",
+    "from the prompt and the repository: a name to define or pass (kind \"name\"), exact",
+    "wording a message or output must have (kind \"wording\"), or behaviour the prompt",
+    "does not ask for (kind \"behaviour\"). Leave out what the prompt states or clearly",
+    "implies, and what is ordinary good practice. An empty list is a good answer.")
+  head <- paste0(
+    "Prompt:\n", s$prompt, "\n\n",
+    if (length(known)) paste0("Already found, do not list again: ",
+                              paste(known, collapse = ", "), "\n\n"),
+    "Hidden tests:\n")
+  # What the window leaves the tests: the window less the reply, the two
+  # messages around the tests, the schema and the cut note.
+  note <- "\n[cut: the tests go on, but only the first %d of %d characters are shown]"
+  around <- sum(hr_count_tokens(c(sys, head, sprintf(note, nchar(text), nchar(text)),
+                                  as.character(jsonlite::toJSON(schema, auto_unbox = TRUE))),
+                                model)) + 64L
+  room <- tryCatch(hr_budget(model, reserve_output = max_output, overhead = around)$input,
+                   error = function(e) conditionMessage(e))
+  if (is.character(room)) {
+    return(list(items = NULL, chars = c(nchar(text), NA_integer_),
+                error = paste("the prompt leaves the tests no room:", room)))
+  }
+  fit <- ag_review_fit(text, min(room, max_test_tokens %ag||% room), model)
+  chars <- c(fit$total, fit$sent)
+  text <- fit$text
+  if (fit$sent < fit$total) text <- paste0(text, sprintf(note, fit$sent, fit$total))
   res <- hr_call(client, list(
-    list(role = "system", content = paste(
-      "You check coding tasks before they are used to measure a coding agent. The agent",
-      "sees only the task's prompt and the repository; hidden tests then decide whether it",
-      "passed. List each thing the tests require that a careful developer could not tell",
-      "from the prompt and the repository: a name to define or pass (kind \"name\"), exact",
-      "wording a message or output must have (kind \"wording\"), or behaviour the prompt",
-      "does not ask for (kind \"behaviour\"). Leave out what the prompt states or clearly",
-      "implies, and what is ordinary good practice. An empty list is a good answer.")),
-    list(role = "user", content = paste0(
-      "Prompt:\n", s$prompt, "\n\n",
-      if (length(known)) paste0("Already found, do not list again: ",
-                                paste(known, collapse = ", "), "\n\n"),
-      "Hidden tests:\n", text))),
-    model = model, schema = schema, schema_name = "review", max_output = 4000L,
+    list(role = "system", content = sys),
+    list(role = "user", content = paste0(head, text))),
+    model = model, schema = schema, schema_name = "review", max_output = max_output,
     trace = trace, label = paste0("task.review.", s$id))
   if (!isTRUE(res$ok)) {
-    return(list(items = NULL, error = paste("the call failed:", res$error %ag||% "no reason given")))
+    return(list(items = NULL, chars = chars,
+                error = paste("the call failed:", res$error %ag||% "no reason given")))
   }
   v <- tryCatch(jsonlite::fromJSON(res$text %ag||% "", simplifyVector = FALSE),
                 error = function(e) NULL)
   items <- v$items
-  if (!is.list(items)) return(list(items = NULL, error = "the reply was not the list asked for"))
+  if (!is.list(items)) {
+    # A reply that ran out of `max_output` is cut JSON; say which limit to raise.
+    return(list(items = NULL, chars = chars, error = if (identical(res$finish_reason, "length")) {
+      sprintf("the reply was cut at `max_output` (%d tokens) and could not be read",
+              as.integer(max_output))
+    } else "the reply was not the list asked for"))
+  }
   # An item of another shape is dropped; the rest of the reply still counts.
   list(items = Filter(function(x) is.list(x) && ag_is_string(x$kind) &&
                         x$kind %in% c("name", "wording", "behaviour") && ag_is_string(x$detail),
-                      items), error = NA_character_)
+                      items), error = NA_character_, chars = chars)
 }

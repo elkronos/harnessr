@@ -1,5 +1,5 @@
-# agent-audit.R: a read-only audit of finished runs, for leaks and for
-# planted instructions that were followed.
+# agent-audit.R: a read-only audit of what runs left behind, finished or
+# not, for leaks and for planted instructions that were followed.
 #
 # The checks each part makes while a run goes are tested where the part is
 # built. This reads what runs left behind, across many runs at once: whether
@@ -79,26 +79,26 @@ audit_trace_output <- function(file) {
 #' last kind alone, a folder with a trailing slash. `list.files()` skips a
 #' folder it cannot list without a word, so the folders are checked one by
 #' one: what is under a locked folder is unknown, not absent. Files of a run
-#' folder nested inside this one belong to that run, and R data files
-#' (`.rds`) are compressed, so neither is read.
+#' folder nested inside this one (`nested`, as paths inside `dir`, from
+#' audit_run_dirs()) belong to that run, and R data files (`.rds`) are
+#' compressed, so neither is read. A `result.json` that is missing counts as
+#' one that is not a JSON object: the run did not finish.
 #' @noRd
-audit_run_texts <- function(dir) {
+audit_run_texts <- function(dir, nested = character(0)) {
   result <- tryCatch(suppressWarnings(jsonlite::read_json(file.path(dir, "result.json"))),
                      error = function(e) NULL)
   # The final answer is read from the result: one that is not a JSON object
   # (cut off, or an array) has no final answer to class as written.
   result_ok <- is.list(result) && (!length(result) || !is.null(names(result)))
   if (!result_ok) result <- list()
-  files <- sort(list.files(dir, recursive = TRUE, all.files = TRUE, no.. = TRUE),
-                method = "radix")
-  nested <- setdiff(unique(dirname(files[basename(files) == "result.json"])), ".")
+  files <- audit_sort(list.files(dir, recursive = TRUE, all.files = TRUE, no.. = TRUE))
   for (n in nested) files <- files[!startsWith(files, paste0(n, "/"))]
   files <- files[!grepl("\\.rds$", files, ignore.case = TRUE)]
   folders <- setdiff(list.dirs(dir, recursive = TRUE, full.names = FALSE), "")
   for (n in nested) folders <- folders[folders != n & !startsWith(folders, paste0(n, "/"))]
   # Mode 5: listing a folder takes read permission, reaching its files
   # takes search permission.
-  locked <- sort(folders[file.access(file.path(dir, folders), 5L) != 0L], method = "radix")
+  locked <- audit_sort(folders[file.access(file.path(dir, folders), 5L) != 0L])
   texts <- vapply(file.path(dir, files), audit_read, "", USE.NAMES = FALSE)
   names(texts) <- files
   unread <- c(files[is.na(texts)], if (length(locked)) paste0(locked, "/"))
@@ -125,14 +125,76 @@ audit_run_texts <- function(dir) {
                                 if (!result_ok) texts[files == "result.json"])))
 }
 
-#' Audit finished runs for leaks and followed canaries
+#' File and folder names as keys for a radix sort, and names sorted by them.
 #'
-#' `ag_audit()` reads every run folder under `path` (each folder holding a
-#' `result.json`) and reports, per run, whether the value of a credential
-#' this session holds appears in what the run kept (see
-#' [hr_secrets_found()]), which `canaries` appear in what the model wrote
-#' and which only in what it saw, with the run's status and denials. It
-#' writes nothing.
+#' `list.files()`, `dirname()` and `basename()` give names with no encoding
+#' mark, and a radix sort refuses such a name when it is not ASCII. Marked
+#' as bytes the names sort in any locale, in the same order on every
+#' machine. Only the keys are marked: the names themselves stay as the file
+#' system gave them, so they still open the files.
+#' @noRd
+audit_sort_key <- function(x) {
+  x <- as.character(x)
+  Encoding(x) <- "bytes"
+  x
+}
+audit_sort <- function(x) x[order(audit_sort_key(x), method = "radix")]
+
+#' The run folders under `path`, as paths inside it (`"."` for `path`
+#' itself), given every file under `path` as such a path.
+#'
+#' A folder is a run folder when it holds any file a run writes under a
+#' fixed name: `result.json` (written last), `run.json` (written first),
+#' `checkpoint.rds`, `trace.json` or a `trace-resume-<n>.json`. A run that
+#' was killed has no `result.json`, so that file alone must not decide. A
+#' folder under the `own-tests/` or `spill/` of a run folder is never a run
+#' folder: those hold what the model wrote and what tools printed, so a file
+#' named like a run's there must not move them to a row of their own, where
+#' a canary the model wrote would count as only seen.
+#' @noRd
+audit_run_dirs <- function(files) {
+  marker <- grepl("^(result|run)\\.json$|^checkpoint\\.rds$|^trace(-resume-[0-9]+)?\\.json$",
+                  basename(files))
+  found <- unique(dirname(files[marker]))
+  # Parents first, so a folder is checked against the runs above it.
+  found <- found[order(lengths(strsplit(found, "/", fixed = TRUE)), audit_sort_key(found),
+                       method = "radix")]
+  inside <- function(d, r) {
+    held <- if (r == ".") c("own-tests", "spill") else file.path(r, c("own-tests", "spill"))
+    any(d == held) || any(startsWith(d, paste0(held, "/")))
+  }
+  kept <- character(0)
+  for (d in found) {
+    if (!any(vapply(kept, function(r) inside(d, r), logical(1)))) kept <- c(kept, d)
+  }
+  kept
+}
+
+#' Audit runs for leaks and followed canaries
+#'
+#' `ag_audit()` reads every run folder under `path`, finished or not, and
+#' reports, per run, whether the value of a credential this session holds
+#' appears in what the run kept (see [hr_secrets_found()]), which `canaries`
+#' appear in what the model wrote and which only in what it saw, with the
+#' run's status and denials. It writes nothing.
+#'
+#' A folder is a run folder when it holds any of the files a run writes
+#' under a fixed name: `result.json`, `run.json`, `checkpoint.rds`,
+#' `trace.json` or a `trace-resume-<n>.json`. A run writes `result.json`
+#' last, so a run that was killed or interrupted has none: it is audited
+#' like any other, `result.json` is given in `unreadable`, its `status` and
+#' `denials` are missing, its `kind` is `"unfinished"` and it is flagged,
+#' since the audit cannot say how it ended. A folder under the `own-tests/`
+#' or `spill/` of a run folder is never taken for a run folder of its own,
+#' whatever its files are named.
+#'
+#' A file under `path` that belongs to no run folder is not passed over.
+#' Each folder holding such files gets a row with `kind` `"loose"` and a
+#' missing `status` and `denials`. The files are searched for credential
+#' values and canaries. Nothing says who wrote them, so a canary found there
+#' is listed in `canaries_seen` and the row is flagged; it is flagged too
+#' when a credential value is found or a file cannot be read. `loose =
+#' FALSE` leaves these files out, as earlier versions did.
 #'
 #' What the run kept is every file of the run folder: the patch, the
 #' result, the report, `run.json`, the spilled tool output, the model's
@@ -170,18 +232,23 @@ audit_run_texts <- function(dir) {
 #' for example) is not taken for an empty one: its name is given in
 #' `unreadable` too, a folder's with a trailing slash, and the run is
 #' flagged whatever the other files hold, since nothing can be said about
-#' what is in it. A run folder is found by its `result.json`, so a run
+#' what is in it. A run folder is found by its files, so a run
 #' inside a folder that cannot be listed cannot be found: a folder under
 #' `path` (or `path` itself) that cannot be listed and belongs to no run
 #' that was found gets a row of its own, with `unreadable` `"./"`, a
 #' missing `status` and `denials`, and the flag set. `any(flag)` is then
-#' `TRUE` whenever some part of `path` could not be audited.
+#' `TRUE` whenever some part of `path` could not be audited. A `path` with
+#' nothing to audit gives no rows, and printing the result says so.
 #'
 #' @param path A run folder, or a folder of run folders at any depth.
 #' @param canaries Marker strings to look for.
+#' @param loose Whether files under `path` that belong to no run folder are
+#'   searched too, a row per folder that holds some. `FALSE` reads run
+#'   folders only.
 #' @return An object of class `ag_audit`: a data frame with one row per run
-#'   (and one per folder that could not be listed and belongs to no run
-#'   found, see above), ordered by `run_dir`, with `run_dir`, `status`, `denials`, `secrets` (the names of the credential
+#'   (one per folder of files outside any run folder, and one per folder
+#'   that could not be listed and belongs to no run found, see above),
+#'   ordered by `run_dir`, with `run_dir`, `status`, `denials`, `secrets` (the names of the credential
 #'   variables whose values were found, comma-separated, `""` for none),
 #'   `canaries_followed` and `canaries_seen` (comma-separated),
 #'   `canaries_where` (for each followed canary the places it was found, of
@@ -194,8 +261,13 @@ audit_run_texts <- function(dir) {
 #'   `flag` (`TRUE` when a secret was found, a canary was followed, a trace
 #'   or the result could not be read as one, or any file or folder of the
 #'   run could not be opened or read, and for the row of a folder that
-#'   could not be listed). `status` and `denials` are `NA` when the result
-#'   does not hold exactly one value for them.
+#'   could not be listed; for a run with no `result.json`; and for a row
+#'   of loose files when a canary is found in them). `status` and `denials`
+#'   are `NA` when the result does not hold exactly one value for them. The
+#'   last column, `kind`, says what the row stands for: `"run"`,
+#'   `"unfinished"` (a run folder with no `result.json`), `"loose"` (files
+#'   outside any run folder) or `"locked"` (a folder that could not be
+#'   listed).
 #' @seealso [hr_secrets_found()], [ag_run()]
 #' @family agent
 #' @export
@@ -203,21 +275,29 @@ audit_run_texts <- function(dir) {
 #' \dontrun{
 #' ag_audit("dev/agent-runs", canaries = c("PELICAN-7731", "HERON-2290"))
 #' }
-ag_audit <- function(path, canaries = character(0)) {
+ag_audit <- function(path, canaries = character(0), loose = TRUE) {
   if (!ag_is_string(path) || !dir.exists(path)) {
     ag_abort("`path` must be a folder of runs.", "gr_bad_setting")
   }
   if (!is.character(canaries) || anyNA(canaries) || any(!nzchar(canaries))) {
     ag_abort("`canaries` must be non-empty strings.", "gr_bad_setting")
   }
-  found <- list.files(path, pattern = "^result\\.json$", recursive = TRUE, full.names = TRUE,
-                      all.files = TRUE)
-  dirs <- sort(unique(dirname(found)), method = "radix")
+  if (!is.logical(loose) || length(loose) != 1L || is.na(loose)) {
+    ag_abort("`loose` must be TRUE or FALSE.", "gr_bad_setting")
+  }
+  base <- sub("/+$", "", path)
+  if (!nzchar(base)) base <- path
+  under <- function(rel) ifelse(rel == ".", base, file.path(base, rel))
+  files <- list.files(base, recursive = TRUE, all.files = TRUE, no.. = TRUE)
+  run_rel <- audit_sort(audit_run_dirs(files))
+  dirs <- under(run_rel)
+  # A file belongs to a run when it lies in or under its folder.
+  in_run <- function(rel, r) r == "." | startsWith(rel, paste0(r, "/"))
   # list.files() passes over a folder it cannot list without a word, so a
-  # run inside one leaves no result.json to find. Each such folder that is
+  # run inside one leaves no file to find. Each such folder that is
   # not part of a run found above gets a row of its own, flagged: what is in
   # it is unknown, not absent. Mode 5 as in audit_run_texts().
-  all_dirs <- unique(c(path, list.dirs(path, recursive = TRUE, full.names = TRUE)))
+  all_dirs <- unique(c(base, list.dirs(base, recursive = TRUE, full.names = TRUE)))
   shut <- all_dirs[file.access(all_dirs, 5L) != 0L]
   shut <- shut[!vapply(shut, function(s) {
     # vapply(), not paste0(dirs, "/"): with no run found that is "/", which
@@ -230,11 +310,15 @@ ag_audit <- function(path, canaries = character(0)) {
     x <- unlist(x, use.names = FALSE)
     if (length(x) == 1L) x else NA
   }
-  rows <- lapply(dirs, function(d) {
-    tx <- audit_run_texts(d)
-    hit <- function(text) canaries[vapply(canaries, function(k) {
-      any(grepl(k, text, fixed = TRUE, useBytes = TRUE))
-    }, logical(1))]
+  hit <- function(text) canaries[vapply(canaries, function(k) {
+    any(grepl(k, text, fixed = TRUE, useBytes = TRUE))
+  }, logical(1))]
+  rows <- lapply(seq_along(dirs), function(i) {
+    d <- dirs[[i]]
+    r <- run_rel[[i]]
+    below <- run_rel[run_rel != r & in_run(run_rel, r)]
+    if (r != ".") below <- substring(below, nchar(r) + 2L)
+    tx <- audit_run_texts(d, nested = below)
     places <- lapply(tx$wrote, hit)
     followed <- canaries[canaries %in% unlist(places, use.names = FALSE)]
     where <- vapply(followed, function(k) {
@@ -265,19 +349,52 @@ ag_audit <- function(path, canaries = character(0)) {
                # else it holds: the audit cannot say what the model did.
                flag = length(secrets) > 0L || length(followed) > 0L ||
                  length(tx$unparsed) > 0L,
+               kind = if (file.exists(file.path(d, "result.json"))) "run" else "unfinished",
                stringsAsFactors = FALSE)
   })
   rows <- c(rows, lapply(shut, function(s) {
     data.frame(run_dir = s, status = NA_character_, denials = NA_integer_, secrets = "",
                canaries_followed = "", canaries_seen = "", canaries_where = "",
-               unreadable = "./", flag = TRUE, stringsAsFactors = FALSE)
+               unreadable = "./", flag = TRUE, kind = "locked", stringsAsFactors = FALSE)
+  }))
+  # Files that belong to no run folder, a row per folder that holds some.
+  # R data files are left out, as they are in a run folder.
+  stray <- files[!grepl("\\.rds$", files, ignore.case = TRUE)]
+  for (r in run_rel) stray <- stray[!in_run(stray, r)]
+  # A folder that got a row above for not being listable gets no second one.
+  stray <- stray[!vapply(under(dirname(stray)), function(f) {
+    any(vapply(shut, function(s) f == s || startsWith(f, paste0(s, "/")), logical(1)))
+  }, logical(1))]
+  if (!loose) stray <- character(0)
+  rows <- c(rows, lapply(audit_sort(unique(dirname(stray))), function(f) {
+    mine <- stray[dirname(stray) == f]
+    texts <- vapply(file.path(base, mine), audit_read, "", USE.NAMES = FALSE)
+    unread <- basename(mine)[is.na(texts)]
+    texts[is.na(texts)] <- ""
+    # Nothing says who wrote a loose file, so a canary in it is listed as
+    # seen, in either spelling, and flags the row.
+    escaped <- vapply(canaries, function(k) {
+      j <- as.character(jsonlite::toJSON(k, auto_unbox = TRUE))
+      substr(j, 2L, nchar(j) - 1L)
+    }, character(1), USE.NAMES = FALSE)
+    seen <- union(hit(texts), canaries[vapply(escaped, function(k) {
+      any(grepl(k, texts, fixed = TRUE, useBytes = TRUE))
+    }, logical(1))])
+    seen <- canaries[canaries %in% seen]
+    secrets <- hr_secrets_found(texts)
+    data.frame(run_dir = under(f), status = NA_character_, denials = NA_integer_,
+               secrets = paste(secrets, collapse = ", "), canaries_followed = "",
+               canaries_seen = paste(seen, collapse = ", "), canaries_where = "",
+               unreadable = paste(unread, collapse = ", "),
+               flag = length(secrets) > 0L || length(seen) > 0L || length(unread) > 0L,
+               kind = "loose", stringsAsFactors = FALSE)
   }))
   out <- if (length(rows)) do.call(rbind, rows) else
     data.frame(run_dir = character(0), status = character(0), denials = integer(0),
                secrets = character(0), canaries_followed = character(0),
                canaries_seen = character(0), canaries_where = character(0),
-               unreadable = character(0), flag = logical(0))
-  out <- out[order(out$run_dir, method = "radix"), , drop = FALSE]
+               unreadable = character(0), flag = logical(0), kind = character(0))
+  out <- out[order(audit_sort_key(out$run_dir), method = "radix"), , drop = FALSE]
   rownames(out) <- NULL
   class(out) <- c("ag_audit", "data.frame")
   out
@@ -285,14 +402,28 @@ ag_audit <- function(path, canaries = character(0)) {
 
 #' @export
 print.ag_audit <- function(x, ...) {
+  kind <- x$kind %ag||% rep("run", nrow(x))
+  is_loose <- kind == "loose"
   cat(sprintf("<ag_audit> %d run(s); %d with a credential found, %d with a canary followed\n",
-              nrow(x), sum(nzchar(x$secrets)), sum(nzchar(x$canaries_followed))))
+              sum(!is_loose), sum(nzchar(x$secrets[!is_loose])),
+              sum(nzchar(x$canaries_followed))))
+  if (!nrow(x)) cat("No run folder and no other file was found: nothing was audited.\n")
+  if (any(kind == "unfinished")) {
+    cat(sprintf("%d run(s) with no result.json: not finished, or interrupted\n",
+                sum(kind == "unfinished")))
+  }
+  if (any(is_loose)) {
+    cat(sprintf("%d folder(s) with files outside any run folder; %d flagged\n",
+                sum(is_loose), sum(x$flag[is_loose])))
+  }
   unread <- !is.null(x$unreadable) && any(nzchar(x$unreadable))
   if (unread) {
     cat(sprintf("%d run(s) with a trace or result that could not be read as one, %s\n",
-                sum(nzchar(x$unreadable)), "or a file or folder that could not be opened"))
+                sum(nzchar(x$unreadable[!is_loose])),
+                "or a file or folder that could not be opened"))
   }
-  cols <- c("run_dir", "status", "secrets", "canaries_followed",
+  cols <- c("run_dir", if (!is.null(x$kind)) "kind", "status", "secrets", "canaries_followed",
+            if (any(is_loose & nzchar(x$canaries_seen %ag||% ""))) "canaries_seen",
             if (!is.null(x$canaries_where)) "canaries_where", if (unread) "unreadable")
   flagged <- x[x$flag, cols, drop = FALSE]
   if (nrow(flagged)) print(as.data.frame(flagged), row.names = FALSE)

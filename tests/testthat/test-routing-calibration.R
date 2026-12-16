@@ -29,13 +29,13 @@ cal_specs <- function() {
 }
 
 # A model that reads well only in short prompts: it finds the fact when the
-# request holds under 30,000 characters, and answers NOT_IN_DOCUMENT in a long
+# request holds under 35,000 characters, and answers NOT_IN_DOCUMENT in a long
 # one. So whole-document reading is right on the short documents and wrong
 # on the long ones, and retrieval is right on both.
 short_reader <- function() {
   hr_mock_client(function(messages, params) {
     txt <- paste(vapply(messages, function(m) m$content, character(1)), collapse = "\n")
-    if (nchar(txt) > 30000) return("NOT_IN_DOCUMENT")
+    if (nchar(txt) > 35000) return("NOT_IN_DOCUMENT")
     m <- regmatches(txt, regexpr("(produced [0-9]+ units|stored [0-9]+ crates)", txt))
     if (!length(m)) return("NOT_IN_DOCUMENT")
     gsub("[^0-9]", "", m)

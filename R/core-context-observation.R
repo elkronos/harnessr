@@ -52,10 +52,16 @@ hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"),
     structure(out, truncated = truncated, tokens = full, spill = spill)
   }
   if (is.infinite(n) || full <= n) return(done(text, FALSE))
+  # The cut below splits the text into lines, and strsplit() gives NA for a
+  # string with a byte that is not valid UTF-8, such as a Latin-1 file or raw
+  # program output. Such a text is repaired first, as hr_truncate() does; the
+  # spill file and its name still come from the bytes as they arrived.
+  raw_text <- text
+  if (!validUTF8(text)) text <- to_utf8(text)
   spill <- NA_character_
   if (!is.null(dir)) {
     dir.create(dir, recursive = TRUE, showWarnings = FALSE)
-    spill <- file.path(dir, paste0("observation-", substr(hr_hash(text), 1L, 16L), ".txt"))
+    spill <- file.path(dir, paste0("observation-", substr(hr_hash(raw_text), 1L, 16L), ".txt"))
     # A link at the file's name is removed, not written through or read: the
     # file is this function's own, and the folder may be one a model can
     # write to.
@@ -63,7 +69,7 @@ hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"),
     if (!is.na(link) && nzchar(link)) unlink(spill)
     if (!file.exists(spill)) {
       con <- file(spill, open = "wb")
-      writeBin(charToRaw(enc2utf8(text)), con)
+      writeBin(charToRaw(enc2utf8(raw_text)), con)
       close(con)
     }
   }

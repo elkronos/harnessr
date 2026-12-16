@@ -80,8 +80,33 @@ check_tools <- function(tools) {
   unname(tools)
 }
 
+#' A value as the JSON text that goes on the wire or into a stored tool call,
+#' with every number exact. jsonlite's `digits = NA` keeps 15 significant
+#' digits, which changed a 16-digit id or a microsecond timestamp in a tool
+#' call's arguments (1734307200123456 came out as 1.73430720012346e+15), so
+#' the tool ran with a value the model did not send. Here a number that needs
+#' 16 or 17 digits gets them and every other number is written as before.
+#' @noRd
+wire_json <- function(x) {
+  out <- jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", na = "null", digits = NA)
+  if (needs_more_digits(x)) {
+    out <- shortest_numbers(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", na = "null",
+                                             digits = I(17)))
+  }
+  mark_utf8(as.character(out))
+}
+
+#' A tool call's arguments, given as a list, as JSON text. Arguments are a
+#' JSON object, so an empty list is "{}", not the "[]" jsonlite writes for it.
+#' @noRd
+tool_args_json <- function(args) {
+  if (!length(args)) return("{}")
+  wire_json(args)
+}
+
 #' One tool call as stored: `id`, `name` and `arguments`, the arguments as the
-#' JSON text the model wrote. Arguments given as a list are written as JSON.
+#' JSON text the model wrote. Arguments given as a list are written as JSON,
+#' numbers exact and an empty list as an empty object (tool_args_json()).
 #' The text is kept as it is, not parsed: a model can write arguments that are
 #' not valid JSON, and the caller has to see that, not a repaired version.
 #' @noRd
@@ -95,8 +120,7 @@ tool_call_record <- function(call) {
   args <- call[["arguments", exact = TRUE]]
   args <- if (is.null(args)) "{}"
           else if (is.character(args) && length(args) == 1L && !is.na(args)) args
-          else if (is.list(args)) as.character(jsonlite::toJSON(args, auto_unbox = TRUE,
-                                                                 null = "null", digits = NA))
+          else if (is.list(args)) tool_args_json(args)
           else gr_abort("A tool call's `arguments` must be JSON text or a list.",
                         class = "gr_bad_setting")
   list(id = mark_utf8(id), name = mark_utf8(name), arguments = mark_utf8(args))
@@ -241,8 +265,7 @@ responses_input <- function(messages) {
 reply_tool_calls <- function(parsed) {
   fld <- function(x, nm) if (is.list(x)) x[[nm, exact = TRUE]] else NULL
   args_text <- function(a) {
-    if (is.list(a)) as.character(jsonlite::toJSON(a, auto_unbox = TRUE, null = "null", digits = NA))
-    else a
+    if (is.list(a)) tool_args_json(a) else a
   }
   out <- fld(parsed, "output")
   calls <- list()

@@ -4,7 +4,15 @@
 \alias{ag_resume}
 \title{Resume a stopped run}
 \usage{
-ag_resume(run_dir, client, config = NULL, allow_uncapped = FALSE, ...)
+ag_resume(
+  run_dir,
+  client,
+  config = NULL,
+  allow_uncapped = FALSE,
+  ...,
+  approve = NULL,
+  keep_sandbox = FALSE
+)
 }
 \arguments{
 \item{run_dir}{The run folder.}
@@ -17,7 +25,16 @@ ag_resume(run_dir, client, config = NULL, allow_uncapped = FALSE, ...)
 
 \item{allow_uncapped}{As in \code{\link[=ag_run]{ag_run()}}, asked for again on every resume.}
 
-\item{...}{Passed to the sandbox.}
+\item{...}{Passed to the sandbox. An argument the sandbox does not take
+is refused (class \code{gr_bad_setting}) before anything in the run folder
+changes.}
+
+\item{approve}{As in \code{\link[=ag_run]{ag_run()}}: the function that asks a person about a
+call the policy wants approved. It is not kept in the run folder, so
+give it again; a resume without it denies every call the policy would
+ask about, and each counts toward \code{safety.max_denials}.}
+
+\item{keep_sandbox}{Whether to keep the sandbox's folder after the run.}
 }
 \value{
 An \code{ag_result}, as \code{\link[=ag_run]{ag_run()}} returns.

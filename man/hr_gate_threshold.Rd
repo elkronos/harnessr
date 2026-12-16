@@ -11,7 +11,8 @@ hr_gate_threshold(
   alpha,
   delta = 0.05,
   grid = NULL,
-  zero_errors = c("clusters", "items")
+  zero_errors = c("clusters", "items"),
+  cluster_floor = TRUE
 )
 }
 \arguments{
@@ -35,16 +36,23 @@ half (\code{cal$grid}).}
 \item{zero_errors}{What the bound counts at a threshold with no error
 among its units: \code{"clusters"} (the default; see "Clustered items") or
 \code{"items"}, the plain Clopper-Pearson bound on items.}
+
+\item{cluster_floor}{With \code{zero_errors = "clusters"}, whether the bound
+at a threshold with errors is kept at or above the bound its clusters
+get with none (\code{TRUE}, the default; see "Clustered items"). \code{FALSE}
+takes the bound on the estimated design effect alone. It has no effect
+with \code{zero_errors = "items"}.}
 }
 \value{
 \code{cal} with \verb{$gate} set: a list of \code{action}, \code{risk}, \code{alpha},
 \code{delta}, \code{n_min}, \code{threshold} (\code{NA} when none passed), \code{n}, \code{k},
 \code{deff} (the design effect), \code{n_eff} (\code{n / deff}), \code{ucb} and \code{coverage}
 (the share of the calibration half acted on) at that threshold, \code{status}
-(\code{"passed"}, \code{"none passed"} or \code{"too few items"}), \code{zero_errors} and
-\code{path}, a data
+(\code{"passed"}, \code{"none passed"} or \code{"too few items"}), \code{zero_errors},
+\code{cluster_floor} and \code{path}, a data
 frame of every threshold with its \code{n}, \code{k}, \code{clusters} (those holding
-units), \code{deff}, \code{ucb}, whether it was \code{tested} and whether it \code{passed}.
+units), \code{deff}, \code{ucb}, whether it was \code{tested}, whether it \code{passed} and
+whether its \code{ucb} is the cluster floor (\code{floored}).
 \verb{$status}, \verb{$reasons} and \verb{$notes} are updated.
 }
 \description{
@@ -108,9 +116,25 @@ with every item its own cluster it is the Clopper-Pearson bound
 unchanged. \code{zero_errors = "items"} keeps the bound on items
 (\code{deff = 1}), for a set whose errors are known not to cluster or to
 measure what the choice costs; the record's \code{notes} then say when the
-threshold that passed rests on it. The clustered bound is the stricter of
-the two, so a threshold with one error may pass where one with none does
-not.
+threshold that passed rests on it.
+
+One error must not make a threshold easier to pass than none. A single
+error, or a few in different clusters, has an estimated \code{deff} near 1,
+so its bound on all \code{n} items can be far below the bound the same
+clusters get with no error. With 9 documents of 30 items and 10 of one
+item, each wholly wrong with probability 0.12, a gate at \code{alpha = 0.10}
+and \code{delta = 0.05} then passed in about 24 percent of draws: never with no
+error, always with one or two. So with \code{zero_errors = "clusters"} and
+\code{cluster_floor = TRUE}, the default, the bound at a threshold whose
+units are in two or more clusters is never below \code{1 - delta^(1 / G)},
+whatever \code{k}: evidence with errors cannot beat the same evidence
+without them. A threshold then needs \code{G >= n_min} clusters to pass at
+any \code{k}. With every item its own cluster the floor is the
+Clopper-Pearson bound at \code{k = 0} and changes nothing. \code{path$floored}
+marks the thresholds whose \code{ucb} is the floor; their \code{deff} is still
+the estimate. \code{cluster_floor = FALSE} gives the bound without the
+floor, where a threshold with one error may pass where one with none
+does not, to measure what the floor costs.
 
 A single cluster gives no spread between clusters to measure: \code{deff = 1}
 whatever \code{k}, and the bound is only as good as the assumption that the
@@ -129,7 +153,8 @@ and 299 at \code{alpha = 0.01}, with \code{delta = 0.05}. For
 threshold that acts on at least \code{n_min} items and, with
 \code{zero_errors = "clusters"}, on items from at least \code{n_min} clusters (or
 from a single cluster), since with no error a bound that counts clusters
-cannot pass on fewer and the sequence would stop at its first test. When
+cannot pass on fewer (nor, with \code{cluster_floor = TRUE}, can one with
+errors) and the sequence would stop at its first test. When
 no threshold has that many clusters it starts at the strictest with
 \code{n_min} items, as \code{zero_errors = "items"} always does. Both counts use
 only the scores and the clusters, not the labels, so starting there keeps

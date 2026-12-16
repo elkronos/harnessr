@@ -55,8 +55,10 @@ limit of the governor did, \code{"complete"} when every length ran),
 \code{refused_at} (the length at which a limit refused a request, or \code{NA}),
 \code{refused_by} (the limit that refused it, as the governor names it:
 \code{"cost"} for the spending limit, or \code{"model"}, \code{"tokens"}, \code{"output"},
-\code{"calls"}; \code{NA} when no request was refused) and \code{refusal} (the
-governor's message for that request, or \code{NA}).
+\code{"calls"}; \code{NA} when no request was refused), \code{refusal} (the
+governor's message for that request, or \code{NA}) and \code{registered_as} (the
+id of the registry entry the effective window was stored in, or \code{NA}
+when it was not stored).
 }
 \description{
 Asks the model, at each length in \code{lengths} (tokens) and each depth in
@@ -119,7 +121,15 @@ from \code{max_usd}; a refusal it causes is a spending refusal, \code{"budget"}.
 With \code{register = TRUE} the effective window is stored in the model's
 registry entry (\code{\link[=hr_register_model]{hr_register_model()}} with \code{effective_window}), where
 \code{\link[=hr_model_info]{hr_model_info()}} and \code{\link[=hr_models]{hr_models()}} report it for this session. Save
-it in a models file (\code{\link[=hr_load_models]{hr_load_models()}}) to keep it.
+it in a models file (\code{\link[=hr_load_models]{hr_load_models()}}) to keep it. The entry is the one
+the model's limits and prices were read from: for a gateway's spelling of
+a registered model (\code{"openrouter/my-model"} with \code{"my-model"} registered)
+that is the entry of the bare id, and for an alias the entry of the model
+it names. \code{registered_as} in the result is the id of that entry, and the
+printed result names it when it is not \code{model}. A model with no entry
+that can take the figure is refused before any request (class
+\code{gr_bad_setting}). Should storing fail after the requests, the probe warns
+(class \code{hr_probe_not_registered}) and still returns what it measured.
 }
 \examples{
 hr_register_model("probe-demo", context_window = 64000, max_output = 1000,

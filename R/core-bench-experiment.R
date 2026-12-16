@@ -287,7 +287,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                                 Sys.time())
       }
       exp_append(results, rec)
-      count_spend(if (is.null(rec$spent_usd)) 0 else rec$spent_usd)
+      count_spend(if (is.null(rec[["spent_usd"]])) 0 else rec[["spent_usd"]])
     }
     i <- i + n
   }
@@ -408,7 +408,9 @@ hr_experiment_read <- function(dir) {
     bad <- 0L
     for (ln in lines) {
       r <- tryCatch(jsonlite::fromJSON(ln, simplifyVector = FALSE), error = function(e) NULL)
-      if (is.null(r) || !is.list(r) || is.null(r$arm)) {
+      # By exact name: `$` would take a line with `arm_hash` alone for one
+      # with an `arm`.
+      if (is.null(r) || !is.list(r) || is.null(r[["arm"]])) {
         bad <- bad + 1L
         next
       }
@@ -453,13 +455,19 @@ print.hr_experiment <- function(x, ...) {
   df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
   cat(sprintf("<hr_experiment> %d run(s) in %s\n", nrow(df), attr(x, "dir") %||% "?"))
   if (nrow(df)) {
-    arms <- unique(df$arm)
+    arms <- unique(df[["arm"]])
     for (a in arms) {
-      d <- df[df$arm == a, , drop = FALSE]
-      sc <- d$correct[!is.na(d$correct)]
-      cat(sprintf("  %-20s %3d run(s), %s solved, %s US dollars\n", a, nrow(d),
+      d <- df[df[["arm"]] == a, , drop = FALSE]
+      ok <- as.logical(d[["correct"]])
+      sc <- ok[!is.na(ok)]
+      # A run of unknown cost is not in the total, and the line says so.
+      cost <- exp_known_usd(d)
+      n_unknown <- sum(!cost$known)
+      cat(sprintf("  %-20s %3d run(s), %s solved, %s US dollars%s\n", a, nrow(d),
                   if (length(sc)) sprintf("%.0f%%", 100 * mean(sc)) else "-",
-                  format(round(sum(as.numeric(d$spent_usd), na.rm = TRUE), 4))))
+                  format(round(sum(cost$usd[cost$known]), 4)),
+                  if (n_unknown) sprintf(", %d run(s) of unknown cost not counted", n_unknown)
+                  else ""))
     }
   }
   if (identical(attr(x, "stopped"), "budget")) {
@@ -662,8 +670,22 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
 #' savings one for one (cached and reasoning tokens are priced apart), so
 #' tokens and dollars are both given.
 #'
+#' **Runs of unknown cost.** A run can have no known cost: `spent_usd` is
+#' `NA` for a model without a price, or for a run whose runner did not know
+#' it. Such a run is not a free run. `usd_unknown` counts them per group,
+#' and with `unknown_usd = "leave_out"` (the default) the three cost columns
+#' are taken over the runs of known cost only: `usd` is their total,
+#' `usd_per_run` divides it by their count, and `usd_per_solved` divides it
+#' by the solved runs among them. A group with no run of known cost has
+#' `NA` in all three. `unknown_usd = "zero"` counts a run of unknown cost
+#' as a run that cost nothing, as earlier versions did: `usd_per_run`
+#' divides by every run and `usd_per_solved` by every solved run, so both
+#' read lower than the truth; `usd_unknown` is still given.
+#'
 #' @param x An [hr_experiment()] or [hr_experiment_read()] result.
 #' @param by The columns to group by; `"arm"` by default.
+#' @param unknown_usd How a run of unknown cost enters the cost columns:
+#'   `"leave_out"` (the default) or `"zero"`. See above.
 #' @return A data frame with one row per group and the columns `runs`,
 #'   `solved` (the share of scored runs that are correct), `scored`, the
 #'   count of each terminal state as `status_<state>`, the means of
@@ -672,8 +694,9 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
 #'   `compactions` and `denials` (`NA` when no run recorded one),
 #'   `refusal_rate` (the share of runs with at least one refusal),
 #'   `cap_hit_rate` (the share of runs a cap stopped, as `status =
-#'   "budget"`), `usd` (total), `usd_per_run` and `usd_per_solved` (total
-#'   over the runs solved; `NA` when none was).
+#'   "budget"`), `usd` (total), `usd_per_run`, `usd_per_solved` (total
+#'   over the runs solved; `NA` when none was) and `usd_unknown` (the count
+#'   of runs of unknown cost). See above for how those runs are counted.
 #' @seealso [hr_experiment()], [hr_experiment_report()]
 #' @family harness
 #' @export
@@ -685,10 +708,15 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
 #' }
 #' ex <- hr_experiment(list(a = list()), tasks, runner, tempfile("exp-"), seeds = 1:3)
 #' hr_experiment_metrics(ex)
-hr_experiment_metrics <- function(x, by = "arm") {
+hr_experiment_metrics <- function(x, by = "arm", unknown_usd = c("leave_out", "zero")) {
   if (!is.data.frame(x) || !all(c("arm", "correct") %in% names(x))) {
     gr_abort("`x` must be an hr_experiment() result.", class = "gr_bad_setting")
   }
+  if (!is.character(unknown_usd) || !length(unknown_usd) || anyNA(unknown_usd) ||
+      !all(unknown_usd %in% c("leave_out", "zero"))) {
+    gr_abort("`unknown_usd` must be \"leave_out\" or \"zero\".", class = "gr_bad_setting")
+  }
+  unknown_usd <- unknown_usd[[1]]
   df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
   if (!all(by %in% names(df))) {
     gr_abort(sprintf("`by` names column(s) the results lack: %s.",
@@ -696,7 +724,9 @@ hr_experiment_metrics <- function(x, by = "arm") {
   }
   key <- do.call(paste, c(unname(as.list(df[by])), sep = "\r"))
   groups <- unique(key)
-  states <- sort(unique(stats::na.omit(as.character(df$status %||% character(0)))))
+  # Columns are read by their exact name: `$` would take `status_code` for a
+  # missing `status`.
+  states <- sort(unique(stats::na.omit(as.character(df[["status"]] %||% character(0)))))
   num_mean <- function(d, col) {
     if (!col %in% names(d)) return(NA_real_)
     v <- as.numeric(d[[col]])
@@ -704,10 +734,10 @@ hr_experiment_metrics <- function(x, by = "arm") {
   }
   rows <- lapply(groups, function(g) {
     d <- df[key == g, , drop = FALSE]
-    sc <- d$correct[!is.na(d$correct)]
-    usd <- if ("spent_usd" %in% names(d)) sum(as.numeric(d$spent_usd), na.rm = TRUE) else NA_real_
-    solved_n <- sum(sc)
-    st <- as.character(d$status)
+    ok <- d[["correct"]]
+    sc <- ok[!is.na(ok)]
+    cost <- exp_known_usd(d)
+    st <- as.character(d[["status"]])
     row <- d[1L, by, drop = FALSE]
     row$runs <- nrow(d)
     row$scored <- length(sc)
@@ -717,18 +747,39 @@ hr_experiment_metrics <- function(x, by = "arm") {
                   "tokens_reasoning", "patch_lines", "rounds", "compactions", "denials")) {
       row[[col]] <- num_mean(d, col)
     }
-    row$refusal_rate <- if ("refusals" %in% names(d) && any(!is.na(d$refusals))) {
-      mean(as.numeric(d$refusals) > 0, na.rm = TRUE)
+    row$refusal_rate <- if ("refusals" %in% names(d) && any(!is.na(d[["refusals"]]))) {
+      mean(as.numeric(d[["refusals"]]) > 0, na.rm = TRUE)
     } else NA_real_
     row$cap_hit_rate <- mean(st %in% "budget")
+    # A run of unknown cost is not a free run. It is left out of the total
+    # and of both denominators, and counted in `usd_unknown`; "zero" keeps
+    # it in the denominators, as earlier versions did.
+    known <- cost$known
+    counted <- if (unknown_usd == "zero") rep(TRUE, nrow(d)) else known
+    has_usd <- "spent_usd" %in% names(d) && any(counted)
+    usd <- if (has_usd) sum(cost$usd[known]) else NA_real_
+    solved_n <- sum(ok[counted] %in% TRUE)
     row$usd <- usd
-    row$usd_per_run <- usd / nrow(d)
-    row$usd_per_solved <- if (solved_n > 0) usd / solved_n else NA_real_
+    row$usd_per_run <- if (has_usd) usd / sum(counted) else NA_real_
+    row$usd_per_solved <- if (has_usd && solved_n > 0) usd / solved_n else NA_real_
+    row$usd_unknown <- sum(!known)
     row
   })
   out <- do.call(rbind, rows)
   rownames(out) <- NULL
   out
+}
+
+#' The cost of each run of `d`, and which runs have a known one. A cost is
+#' known when `spent_usd` is a finite number that is not negative; the
+#' column is read by its exact name, and a frame without it has no known
+#' cost.
+#' @noRd
+exp_known_usd <- function(d) {
+  v <- if ("spent_usd" %in% names(d)) d[["spent_usd"]] else rep(NA_real_, nrow(d))
+  if (is.factor(v)) v <- as.character(v)
+  usd <- suppressWarnings(as.numeric(v))
+  list(usd = usd, known = is.finite(usd) & usd >= 0)
 }
 
 #' The hash an arm is recorded under: its configuration hash for an
@@ -738,7 +789,7 @@ hr_experiment_metrics <- function(x, by = "arm") {
 #' @noRd
 exp_arm_hash <- function(arm) {
   if (inherits(arm, "hr_config")) return(hr_config_hash(arm))
-  if (inherits(arm, "hr_arm") && is_nonblank(arm$hash)) return(arm$hash)
+  if (inherits(arm, "hr_arm") && is_nonblank(arm[["hash"]])) return(arm[["hash"]])
   hr_hash(arm)
 }
 
@@ -786,7 +837,8 @@ exp_tasks <- function(tasks) {
   ids <- names(tasks)
   if (is.null(ids) || any(!nzchar(ids))) {
     ids <- vapply(tasks, function(t) {
-      id <- if (is.list(t)) t$id else NULL
+      # By exact name: `$` would take `idx` for a missing `id`.
+      id <- if (is.list(t)) t[["id"]] else NULL
       if (is.character(id) && length(id) == 1L && !is.na(id)) id else NA_character_
     }, character(1))
     if (anyNA(ids)) {
@@ -822,17 +874,17 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error") {
   f <- file.path(dir, "experiment.json")
   old <- if (file.exists(f)) jsonlite::fromJSON(f, simplifyVector = FALSE) else NULL
   if (!is.null(old)) {
-    for (a in intersect(names(old$arms), names(arm_hash))) {
-      if (!identical(old$arms[[a]], arm_hash[[a]])) {
+    for (a in intersect(names(old[["arms"]]), names(arm_hash))) {
+      if (!identical(old[["arms"]][[a]], arm_hash[[a]])) {
         gr_abort(sprintf(paste0("Arm '%s' has changed since the experiment in '%s' started ",
                                 "(hash %s, now %s). Give the changed arm a new name, or use a ",
-                                "new folder."), a, dir, substr(old$arms[[a]], 1, 12),
+                                "new folder."), a, dir, substr(old[["arms"]][[a]], 1, 12),
                          substr(arm_hash[[a]], 1, 12)), class = "hr_experiment_changed")
       }
     }
   }
   task_hash <- vapply(tasks, exp_task_hash, character(1))
-  old_th <- if (is.list(old$task_hashes)) old$task_hashes else list()
+  old_th <- if (is.list(old[["task_hashes"]])) old[["task_hashes"]] else list()
   if (!identical(tasks_changed, "ignore")) {
     for (t in intersect(names(old_th), names(task_hash))) {
       if (identical(old_th[[t]], task_hash[[t]])) next
@@ -849,10 +901,10 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error") {
     }
   }
   task_hashes <- c(old_th, as.list(task_hash[setdiff(names(task_hash), names(old_th))]))
-  arms <- c(old$arms, as.list(arm_hash[setdiff(names(arm_hash), names(old$arms))]))
-  task_ids <- unique(c(unlist(old$tasks), names(tasks)))
-  seeds <- sort(unique(c(unlist(old$seeds), seeds)))
-  mf <- list(created = old$created %||% format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
+  arms <- c(old[["arms"]], as.list(arm_hash[setdiff(names(arm_hash), names(old[["arms"]]))]))
+  task_ids <- unique(c(unlist(old[["tasks"]]), names(tasks)))
+  seeds <- sort(unique(c(unlist(old[["seeds"]]), seeds)))
+  mf <- list(created = old[["created"]] %||% format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
              arms = arms, tasks = as.list(task_ids), task_hashes = task_hashes,
              seeds = as.list(as.integer(seeds)))
   writeLines(jsonlite::toJSON(mf, auto_unbox = TRUE, pretty = TRUE), f, useBytes = TRUE)
@@ -874,13 +926,16 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   keep <- Filter(function(v) (is.atomic(v) && length(v) == 1L) || is.null(v), res)
   keep <- keep[!vapply(keep, is.null, logical(1))]
   rec <- exp_base_record(g, hash, task, run_dir, started)
-  rec$correct <- as.logical(res$correct)[1]
-  rec$status <- if (!is.null(res$status)) as.character(res$status)[1] else {
+  # The runner's fields are read by their exact name: `$` matches the start
+  # of a name, so `status_code` would be taken for a missing `status` and
+  # `spent_usd_cap` for a missing `spent_usd`.
+  rec$correct <- as.logical(res[["correct"]])[1]
+  rec$status <- if (!is.null(res[["status"]])) as.character(res[["status"]])[1] else {
     if (isTRUE(rec$correct)) "passed" else if (isFALSE(rec$correct)) "failed" else "submitted"
   }
   # A cost the runner does not know (NA, or a negative number) is written as
   # NA, not as 0: exp_spend() decides what it counts toward the budget.
-  usd <- suppressWarnings(as.numeric(res$spent_usd %||% 0)[1])
+  usd <- suppressWarnings(as.numeric(res[["spent_usd"]] %||% 0)[1])
   rec$spent_usd <- if (is.finite(usd) && usd >= 0) usd else NA_real_
   extra <- keep[setdiff(names(keep), names(rec))]
   c(rec, extra)
@@ -889,9 +944,9 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
 #' The fields every record has.
 #' @noRd
 exp_base_record <- function(g, hash, task, run_dir, started) {
-  cl <- if (is.list(task) && is.character(task$cluster) && length(task$cluster) == 1L) {
-    task$cluster
-  } else g$task
+  # By exact name: `$` would take `cluster_id` for a missing `cluster`.
+  cluster <- if (is.list(task)) task[["cluster"]] else NULL
+  cl <- if (is.character(cluster) && length(cluster) == 1L) cluster else g$task
   now <- Sys.time()
   rec <- list(arm = g$arm, arm_hash = hash, task = g$task, cluster = cl,
               seed = as.integer(g$seed), run_dir = run_dir,
@@ -899,7 +954,7 @@ exp_base_record <- function(g, hash, task, run_dir, started) {
               finished = format(now, "%Y-%m-%dT%H:%M:%S%z"),
               seconds = round(as.numeric(difftime(now, started, units = "secs")), 3))
   # A task's tags, when it has any, as one string: "a;b".
-  tags <- if (is.list(task)) task$tags
+  tags <- if (is.list(task)) task[["tags"]]
   if (is.character(tags) && length(tags) && !anyNA(tags)) {
     rec$tags <- paste(sort(unique(tags), method = "radix"), collapse = ";")
   }

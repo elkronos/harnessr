@@ -218,7 +218,9 @@ hr_model_info("probe-mock")$effective_window
 ```
 
 `register = TRUE` stores the result in the model's entry for the session;
-put it in a models file to keep it. `hr_options(auto_threshold =
+put it in a models file to keep it. For a gateway id or an alias, that is the
+entry its limits and prices were read from, and `registered_as` in the result
+names it. `hr_options(auto_threshold =
 "effective_window")` routes a document by it (`?hr_options`), and the coding
 agent plans its conversation for no more than it (`context.max_tokens` in
 `vignette("configuration")`). A real probe sends one request per length and depth,
@@ -719,9 +721,12 @@ hr_count_tokens(txt)
 
 `hr_set_tokenizer()` registers the function under the name and makes it the
 active counter; from then on, `hr_set_tokenizer("three_chars")` switches back to
-it by name. The counter gets the text alone, not the model. harnessr sets a
-negative or `NA` count to 0, and stops if the function returns the wrong number
-of counts. A counter you register is copied to the workers of a parallel run,
+it by name. The counter gets the text alone, not the model. A count must be a
+whole number from 0 up: harnessr rounds a fraction up, and stops with an error
+of class `hr_tokenizer_failed` on a count that is negative, not a number, or
+`NA` for text that is not blank, since a count read as 0 would pass every
+budget check. It also stops if the function returns the wrong number of
+counts. A counter you register is copied to the workers of a parallel run,
 with the models you registered.
 
 Switch back to the counter in use before, the default heuristic, for the rest
@@ -898,7 +903,9 @@ The coding agent reads the same entry. It plans its conversation for the
 model's `context_window` less its `max_output`, for no more than its
 `effective_window` when the entry has one, and for no more than
 `context.max_tokens`. Its cap in US dollars, `budget.max_usd`, counts with
-these prices (`vignette("configuration")`).
+these prices, so `ag_run()` refuses a real model with no price under that cap,
+with class `ag_unsafe`, unless you pass `allow_uncapped = TRUE`
+(`vignette("configuration")`).
 
 ```{r include = FALSE}
 hr_options(old)

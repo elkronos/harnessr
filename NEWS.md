@@ -4,6 +4,8 @@
 
 A second review, by class of error and by edge case, found these.
 
+### High findings
+
 * A tool output over the cap is no longer written through a symbolic link.
   The full text goes to `.harnessr/spill` in the workspace, written by the
   harness itself; a model that made `.harnessr` or `.harnessr/spill` a link
@@ -28,6 +30,729 @@ A second review, by class of error and by edge case, found these.
   with U+FFFD. Kept as they were, a coding-agent run ended `passed` with a
   `trace.json` nothing could read: no report, no replay, and a diagnosis of
   nothing. `hr_step_command()` returns valid text for the same reason.
+
+### Medium findings
+
+The same review confirmed these. Many change default results; each bullet
+says which, and where a fix needed a choice the earlier behaviour is still
+an argument or setting away.
+
+#### Coding agent
+
+* `ag_run()` now withholds the patch and the report when the saved trace
+  holds a credential value that contains a quote, a backslash, a tab or a
+  line break. The end-of-run check read the lines of `trace.json`, where
+  such a value is written with escapes, so it was never found. It now reads
+  the strings as they read back.
+* A folder in the workspace that is a git repository of its own (a command
+  ran `git init` there) is now taken as plain files by the sandbox's
+  `diff()`, `changed()` and `ignored()`. Before, a run could end `"passed"`
+  with a patch that held one line naming a commit and none of the folder's
+  files, and a nested repository with no commit stopped `ag_run()` with an R
+  error. No link in the workspace is followed to find such a folder.
+* `ag_run()` and `ag_resume()` refuse a real model with no registered price
+  under a dollar cap (class `ag_unsafe`), since the cap cannot hold what
+  cannot be priced. With `allow_uncapped = TRUE` the run goes on, `run.json`
+  says `uncapped` and `usd_cap_unenforced`, and the result's `spent_usd` is
+  `NA` with `spent_known_usd` beside it, where it used to say 0.
+  `ag_experiment_runner()` passes the `NA` on, so `hr_experiment()` counts
+  the run as `run_usd`. Default results change: such a run was sent before
+  and is refused now unless `allow_uncapped = TRUE`.
+* `metrics$seconds` of a resumed run is the time the run was running, summed
+  over its segments. It used to be the time since the first start, so it
+  included the time the run sat stopped, and `ag_diagnose()` took its shares
+  from that. The time since the first start is kept as `seconds_since_start`
+  in the result. Default results change: `seconds` of a resumed run is
+  smaller.
+* The version of an `ag_task_set()` no longer depends on the locale. A
+  task's `protected` paths were sorted in the session's collation order
+  before hashing, so a set written under `en_US.UTF-8` was refused under the
+  C locale as changed. They are now sorted by bytes. A set written before,
+  with its paths in a locale's order, still reads and keeps its version.
+  Default results change: a set with `protected` paths that collate
+  differently by locale gets another version when built under a locale other
+  than C.
+* The agent's `view`, `edit` and `search` tools work on a file that is not
+  UTF-8, such as a Latin-1 source file. `view` showed the whole file as the
+  one line "NA", `edit` failed with "input string 1 is invalid", and
+  `search` skipped the lines and said there was no match. The file is now
+  read as Windows-1252 or Latin-1, `view` says so in a note, and `edit`
+  writes it back in its own encoding. A file with a NUL byte (UTF-16 text
+  has them), or one that is not UTF-8 and holds control bytes, is not text:
+  `view` and `edit` say so (kind `not_text`), tell the model to use a shell
+  command, and leave the file as it is, where they used to stop with an R
+  error. The sandbox gains `read_raw()`, and its `read()` stops with class
+  `ag_not_text` on a file with a NUL byte.
+* A run that is killed leaves its trace. `ag_run()` wrote `trace.json` only
+  at the end, so after `ag_resume()` the token counts, `ag_audit()` and
+  `ag_diagnose()` covered the resumed segment alone while calls and steps
+  covered the whole run. The trace is now saved with the checkpoint after a
+  step. Each save rewrites the whole file, so once a save takes more than
+  0.05 seconds the trace is saved only as often as keeps that near 2% of the
+  run's time, and the time the saves take is left out of the run's
+  `seconds`. The new setting `loop.trace_save` chooses: `"throttled"` (the
+  default), `"every_step"`, or `"end"` (the earlier behaviour). The step a
+  saved trace holds is written beside it as `trace.json.step`. A resume
+  never writes over the trace of a resume that was killed. A run folder with
+  a missing earlier trace gets `traces_missing`, one whose earlier trace
+  stops short of its checkpoint gets `traces_partial`, and both get `NA`
+  token counts.
+* `ag_run()` and `ag_resume()` no longer switch `hr_options(offline_only =
+  TRUE)` off for the length of a run with a real client. Such a run is now
+  refused before it starts, with an error of class `hr_offline_only`.
+* `ag_task_set_verify()` gains `run_timeout`, the seconds the runs will
+  allow the tests (the reference `tools.timeout_s`, 300, when `NULL`), and
+  gives each test run the lower of it and `timeout`. It allowed 900 seconds
+  where `ag_run()` allows 300, so a task whose tests took between the two
+  was kept and then could never pass. It also gains `...` for the sandbox
+  and the attribute `test_seconds`. `ag_sandbox_size()` names the tasks
+  whose test run is slower than a run allows. Default results change: a task
+  whose test run needs more than 300 seconds is dropped; `run_timeout = Inf`
+  keeps it.
+* `ag_resume()` gains `approve` and `keep_sandbox`. A resumed attended run
+  could not ask a person, so every call the policy would ask about was
+  denied, and `approve =` fell through to the sandbox and failed after the
+  STOP file was removed. Arguments for the sandbox are now checked before
+  the run folder changes.
+* `loop.max_tool_retries = 0` no longer stops a run at its first tool call.
+  The guard fired on a well-formed call and named the stop
+  `malformed_calls`. It now fires only on a malformed call, and 0 stops at
+  the first one, as 1 does.
+* The `bash` tool says when the start of a command's output was dropped.
+  Output over 64 KB was shown from the middle of a line with no note, and
+  the note for the cut copy called it the full output. The partial first
+  line is now dropped, a line says the start is gone, and the note says the
+  file holds what was kept.
+* A patch that holds bytes that are not UTF-8 is handled as bytes.
+  `patch_lines` was 1, the report was not written, and putting back the best
+  attempt failed, so a run that should end `"failed"` ended `"error"`. The
+  sandbox's `diff()` now also keeps carriage returns and very long lines as
+  they are.
+* A run's patch now holds the new text files that the repository's
+  `.gitignore` covers. git leaves such files out of a diff, so a run could
+  end `"passed"` on code its patch did not hold, with nothing to show it.
+  The new setting `safety.ignored_files` chooses: `"include"` (the default)
+  puts them in the patch, up to 20 files and 256 KB together, and names them
+  in `ignored_included`; `"flag"` leaves them out; `"fail"` ends a run
+  `"failed"`, with the stop reason `"ignored_files"`, when its tests passed
+  with such a file. Binary files, files past the limits and what a test run
+  leaves behind are never put in the patch. The files left out are listed as
+  `ignored_files` in the result, `result.json` and the trace, `print()` says
+  so, and `ag_experiment_runner()` records both counts. A file the commit
+  tracks although an ignore rule covers it is now part of the sandbox's
+  base, so a change to it is in the patch. Default results change: a patch
+  may hold files it left out before.
+* `ag_tool()` refuses the name of a built-in tool (`bash`, `search`, `view`,
+  `edit`, `create`, `run_tests` and the others). It used to replace the
+  built-in for the rest of the session, and the replacement ran with the
+  built-in's context and without the read-only check. A function registered
+  under such a name another way now runs as any outside tool does. Default
+  results change: `ag_tool()` with a built-in's name is an error.
+* `ag_task_set()` refuses a name in `files` or `hidden` that is not a
+  relative path inside the repository, or that is given twice. A name such
+  as "../x" was written outside the folder the toy repository is made in
+  when the set was turned into tasks. Default results change: such a set is
+  refused with an error of class `gr_bad_setting`.
+* `ag_run_file()` now accepts a test command given as a JSON array of
+  strings in the `test` field, such as `["Rscript", "run-tests.R"]`. Before,
+  the array was read as a list and refused by `ag_task()`, so only
+  "testthat" or a one-word command could be given in a run file. A `test`
+  that is neither a string nor an array of strings is refused with a message
+  that names the run file field. Default results change: a run file with an
+  array in `test` now runs where it stopped before.
+* `ag_run_file()` now refuses a `run_dir` that is not one string, with a
+  `gr_bad_setting` error that names the field. Before, an array or a number
+  was coerced into a path. Default results change: such a run file stops
+  before the run starts.
+* `ag_audit()` now audits a run folder that has no `result.json`, such as a
+  run that was killed or interrupted. Before, run folders were found only by
+  `result.json`, so such a folder got no row and a credential value or a
+  followed canary in its files was not reported. A folder is now a run
+  folder when it holds `result.json`, `run.json`, `checkpoint.rds`,
+  `trace.json` or a `trace-resume-<n>.json`; one without `result.json` is
+  flagged, with `result.json` in `unreadable`. Files under `path` that
+  belong to no run folder are searched too, a row per folder, flagged when a
+  credential value or a canary is found or a file cannot be read; the new
+  argument `loose = FALSE` reads run folders only, as before. The result has
+  a new last column `kind` (`"run"`, `"unfinished"`, `"loose"` or
+  `"locked"`), and printing says when nothing was found to audit. Default
+  results change: unfinished run folders and folders of loose files now get
+  rows, and the result has the `kind` column.
+* `ag_audit()` no longer takes a folder under a run's `own-tests/` or
+  `spill/` for a run folder of its own. Before, a `result.json` among the
+  model's own test files moved those files to a separate row, where a canary
+  the model wrote counted only as seen and was not flagged. Default results
+  change: such files are read as part of the run, and a canary in them
+  counts as followed.
+* `ag_audit()` no longer stops on a file or folder name that is not ASCII.
+  Before, such a file inside a run folder stopped the audit with "Character
+  encoding must be UTF-8, Latin-1 or bytes". Names are now sorted by their
+  bytes, in any locale, and are used unchanged to open the files. Rows are
+  ordered by the bytes of `run_dir`.
+* `ag_report()` now masks key-shaped strings in the run's own section of
+  `report.html` (the final message, the patch as shown, the task, the test
+  rounds, the settings and decisions tables, the assumptions and the
+  questions), as `hr_trace_html()` already did for the trace's section below
+  it. Before, a key the model read from a file and repeated was masked in
+  the trace's section and shown in full above it, even with
+  `safety.mask_secrets` on. The section says how many strings it masked, and
+  that `patch.diff` and `result.json` in the run folder are not masked,
+  since a masked patch would not apply. A new argument `mask = FALSE` shows
+  the run's section as before. A text that cannot be masked is left out of
+  the page, never shown as it is. Default results change: `report.html`
+  shows `<masked>` in place of key-shaped strings in the run's section and
+  has one new line with the count; `patch.diff`, `result.json` and
+  `trace.json` are unchanged.
+* `ag_trace_mine()` now counts a tool result that compaction folded into a
+  summary as cut. Before, only results recorded as stubbed or removed
+  counted, so under `context.strategy = "clear_then_summary"` or any other
+  summarising strategy `recall_need` reported nothing cut however much had
+  left the context, and a repeated call whose first result had been
+  summarised away was reported with `visible = TRUE`. A result cut at more
+  than one compaction is now counted once, at the first, and the summary a
+  compaction writes is no longer read as a later reply that mentions a cut
+  result. The new argument `cut_actions` chooses which recorded actions
+  count; `cut_actions = c("stubbed", "removed")` gives the earlier counting.
+  Default results change: for runs compacted by a summarising strategy,
+  `recall_need$cut`, `needed` and `share` now include the folded results and
+  `repeated_steps$visible` is `FALSE` where the first result was folded
+  away; for runs with several compactions, `cut` no longer counts one result
+  twice and `needed` no longer counts names that only a summary mentioned.
+* `ag_task_set_review()` cut a task's hidden tests at a fixed 40,000
+  characters before the model review, whatever the model's window, and
+  reported a review of cut tests exactly like a full one. It now has
+  `max_test_tokens` (default `NULL`: what the model's context window leaves
+  after the prompt and the reply, from `hr_budget()`) and `max_output`
+  (default 4000, as before), and each review row has `tests_cut`,
+  `tests_chars` and `tests_chars_sent`; `print()` counts the reviews that
+  read only part of the tests. A prompt that leaves the tests no room is not
+  sent and is reported in `review_error`, and a reply cut at `max_output`
+  says so there. Default results change: hidden tests longer than 40,000
+  characters are sent whole when the window has room, so the review may find
+  more and that call reads more input tokens; the review data frame has
+  three more columns. `max_test_tokens = 10000` is close to the earlier cut.
+
+#### Calls, cost and caps
+
+* `hr_call()` with a client from `hr_client()` now asks the run's governor
+  before every retry of a request, not only before the first attempt. A
+  request was admitted once for one prompt and its reply, but each attempt
+  that timed out after it may have been received was then charged one more
+  prompt, so one call could end far above `max_cost_usd` or
+  `max_tokens_total`, and the pauses between attempts could run past
+  `max_wall_clock_s`. A retry is now refused when the prompts already owed
+  plus the next attempt would pass the spending limit or the token ceiling,
+  when the run's time is up, or when the pause before it would end past the
+  time limit. The call then returns the failure of the last attempt with the
+  attempts made charged, `retry_refused` names the limit, and the trace
+  records the refusal. Default results change: under a limit, a request that
+  keeps timing out makes fewer attempts than `max_retries` allows and its
+  error says it was not retried. A client whose `gate_retries` field is set
+  to FALSE retries unchecked as before.
+* `hr_call()` no longer stops with the base error "input string 1 is invalid
+  UTF-8" when the prompt is a string holding bytes that are not valid UTF-8,
+  such as text read from a Latin-1 or CP1252 file with no encoding given.
+  The emptiness check no longer runs a regular expression over the bytes,
+  and message text that is not valid UTF-8 is converted to UTF-8 before it
+  is counted, keyed, recorded and sent. The conversion is made piece by
+  piece and line by line: each element of a character vector, each content
+  part and each line is checked on its own, so valid UTF-8 text that shares
+  a message with a Latin-1 piece keeps its bytes. Default results change:
+  the same text given as a message list used to be passed on with its raw
+  bytes and is now converted too, so the two forms agree. Text that is valid
+  UTF-8 is unchanged. `hr_say()`, `hr_chat_turn()` and `hr_ledger_add()`
+  still stop on such text. The same holds for `hr_say()`, `hr_chat_turn()`
+  and `hr_ledger_add()`.
+* `hr_tool_loop()` now keeps the session's limits from `hr_options()`
+  (`max_calls`, `max_cost_usd`, `max_tokens_total`) when its trace has no
+  governor of its own. Before, those limits were switched off for the length
+  of the loop and only the loop's own `max_usd` and `max_tokens` held, so
+  the agentic reader could spend many times a lowered session limit. The
+  limits are read when the loop starts. A loop held only by its own caps is
+  still available by giving it a trace whose governor sets the other limits
+  to `Inf`. Default results change: a tool loop or an agentic read on a
+  trace without a governor now stops at the session's limits, with stop
+  reason "calls", "cost" or "tokens".
+* `hr_tool_loop()` no longer stops with "invalid multibyte string" when a
+  tool returns text that is not valid UTF-8. The result is converted to
+  UTF-8 and handed back to the model, and the same holds for a tool's error
+  message and for a tool name the model wrote with bad bytes. A result that
+  cannot be turned into text comes back as a failed tool call and no longer
+  ends the loop. Default results change: none for valid text.
+* `gr_read()` with the agentic reader now marks an answer as partial when
+  the model replied without any tool call that ran, with `notes$reason` "the
+  model answered without reading the document", and when it gave an answer
+  after searches that showed it nothing. Before, such a reply came back as a
+  complete answer or a clean not-found. Default results change: these reads
+  are now partial.
+* `gr_read()` with the map_reduce reader (with either kind of findings) or
+  the agentic reader over a chunks object with no rows now returns `partial
+  = TRUE` with `notes$reason` "there are no chunks to read", as stuff,
+  retrieve and hierarchical already did. No request is made, and the outcome
+  stays "not_found". Default results change: these reads are now partial.
+  The refine, skim and rerank readers still return a complete not-found in
+  this case. The refine, skim, rerank and iterative readers now do the same.
+* `hr_count_tokens()` no longer reads an unusable count from a tokenizer
+  registered with `hr_set_tokenizer()` as 0 tokens. A count that was `NA`
+  for text with content, negative, past the integer range or not a number
+  became 0, so a prompt several times the context window passed every fit
+  and budget check and was sent. Such a count now stops the call with an
+  error of class `hr_tokenizer_failed` that names the tokenizer and the
+  first text it failed on. `NA` for an entry that is empty, only white space
+  or `NA` still counts as 0, including when the tokenizer returns nothing
+  but `NA` for such input; `TRUE` and `FALSE` are refused. A fractional
+  count is now rounded up instead of cut down. Default results change: none
+  for the built-in tokenizers or for a custom tokenizer that returns whole,
+  non-negative counts; a custom tokenizer that returns an unusable count now
+  gets an error where it got 0, and one that returns fractions gets counts
+  up to one token higher.
+* Tool call arguments keep every digit of their numbers. On the Messages
+  API, and wherever a tool call's arguments are given as a list
+  (`hr_script_client()` tool calls, replies that send arguments as an
+  object), the arguments were written back to JSON with 15 significant
+  digits, so a 16-digit id or a microsecond timestamp such as
+  1734307200123456 reached the tool, the record and the next request as
+  1.73430720012346e+15. They are now written exactly, and the Messages
+  request body is written the same way. An empty argument list given as an R
+  list was stored as "[]" and is now stored as "{}". Default results change:
+  tool call arguments holding numbers that need 16 or 17 significant digits
+  are now exact, and an empty list of arguments is recorded as "{}" instead
+  of "[]"; arguments without such numbers are written as before.
+* `hr_probe_window()` with `register = TRUE` no longer loses a measurement
+  it has paid for. For a gateway's spelling of a registered model (such as
+  `"openrouter/my-model"` with `"my-model"` registered) or an alias, it sent
+  every request and then stopped with an error from `hr_register_model()`,
+  returning nothing. The effective window is now stored in the entry the
+  model's limits and prices were read from (the bare id's entry, or the
+  alias's target), the result names that entry in a new `registered_as`
+  field, and the printed result says so when it is not the id probed. A
+  model with no entry that can take the figure is refused before any request
+  (class `gr_bad_setting`), and a registration that fails after the requests
+  is a warning (class `hr_probe_not_registered`) with the result still
+  returned. Default results change: none with `register = FALSE` beyond the
+  added `registered_as` field, which is `NA`; with `register = TRUE` a
+  gateway or alias id now returns a result where it used to stop with an
+  error.
+* `hr_effort_escalate()` now accepts `max_escalations = Inf` as no limit on
+  raises, and keeps a whole number above the integer range as it is. Before,
+  such a value was accepted, stored as a missing value with only a coercion
+  warning, and the run then stopped with "missing value where TRUE/FALSE
+  needed" at the first stage boundary after a trigger, once the earlier
+  stage's requests had been paid for. Printing such a policy now says it has
+  no limit. Default results do not change.
+* `hr_observation_cap()` no longer loses a tool output that is over the cap
+  and holds a byte that is not valid UTF-8, such as a Latin-1 file or raw
+  program output. The whole output was replaced by the text "NA" and the
+  note said about 0 tokens were cut, so the coding agent sent the model "NA"
+  in place of the tool result. The output is now repaired to valid UTF-8
+  before it is cut, as `hr_truncate()` already did, so the start and end
+  lines are kept and the note gives the true count of lines and tokens. The
+  spill file still holds the bytes as they arrived, and an output within the
+  cap is still returned unchanged. Default results change: only for an
+  output over the cap with invalid bytes, which now comes back as its capped
+  lines and not as "NA".
+* `as_json()`, and with it `hr_trace_save()`, `hr_store_put()` and
+  `hr_trace_html()`, no longer write a byte that is not valid UTF-8 straight
+  into the JSON. A trace that held one such byte outside a recorded message,
+  for example raw command output kept in its `meta` or in a step's detail,
+  was saved without an error as a file that `hr_trace_read()` could not
+  parse, and `hr_store_put()` and `hr_trace_html()` stopped with "lexical
+  error: invalid bytes in UTF8 string". A string declared as bytes stopped
+  `as_json()` itself. Each such byte is now written as its hex code in angle
+  brackets, such as `<e9>`, in values, in names and in factor levels, so the
+  JSON always parses; the objects in memory, and so replay keys, are left as
+  recorded. Default results change: in a UTF-8 session, JSON that held such
+  a byte now holds its hex code and can be read back, and `as_json()` on a
+  string declared as bytes returns JSON where it stopped with an error.
+  Valid text and text labelled latin1 are written as before.
+* `hr_command_digest()` and the testthat parser behind
+  `hr_step_command(parse = "testthat")` no longer stop on text that holds a
+  byte that is not UTF-8. A step already repaired such bytes when it
+  captured output, but a command result saved by an earlier version or built
+  by hand still stopped the digest with "input string 1 is invalid" and the
+  count and failure parsers with "input string 1 is invalid UTF-8". Text
+  whose declared encoding is latin1 is converted to UTF-8, so its characters
+  are kept; any other byte that is not UTF-8 is replaced with U+FFFD. This
+  applies to the stream text, the status and the failure lines, before
+  anything is parsed or cut. Default results change: none for a result from
+  a step run with this version; for a result that holds such bytes, the
+  digest is returned instead of an error, a bad byte in the status or a
+  failure line shows as U+FFFD where it was dropped before, and a latin1
+  character in the status or a failure line is kept where it was dropped
+  before.
+
+#### Benchmarks, experiments and gates
+
+* `hr_experiment_metrics()` no longer counts a run of unknown cost as free.
+  Such a run (`spent_usd` is `NA`) was summed as 0 and still counted in the
+  denominators of `usd_per_run` and `usd_per_solved`, so an arm with unknown
+  costs read cheaper than it was. The cost columns are now taken over the
+  runs of known cost, a new column `usd_unknown` counts the others, and
+  `print()` of an experiment adds "N run(s) of unknown cost not counted" to
+  the arm's line. The new argument `unknown_usd = "zero"` gives the earlier
+  figures. Default results change: an arm with runs of unknown cost has a
+  higher `usd_per_run` and `usd_per_solved`, an arm with no run of known
+  cost has `NA` for `usd` instead of 0, and every result has the
+  `usd_unknown` column.
+* `hr_monitor()` checks its outcome column instead of coercing it. A
+  `passed` or `correct` column of text such as "pass" and "fail" became all
+  missing, and a partial score became `TRUE` for every value above 0, so the
+  monitor reported no drift for runs that drifted. The column must now be
+  logical, the numbers 0 and 1, or the text TRUE and FALSE; anything else is
+  refused with class `gr_bad_setting`. A `spent_usd` or `denials` column
+  that is not numbers is refused the same way, and a factor is read by its
+  labels, not its codes. Default results change: these inputs raise an error
+  where they gave a silent "no drift".
+* `hr_experiment()`, `hr_experiment_read()`, `hr_experiment_metrics()` and
+  `hr_monitor()` read fields by their exact name. A longer name was taken
+  for a missing one: a runner's `status_code` became the run's `status`,
+  `spent_usd_cap` its spend, a task's `cluster_id` its cluster and `idx` its
+  id, and a `passed_tests` or `spent_usd_cap` column was read by the monitor
+  as `passed` or `spent_usd`. Default results change: only for inputs that
+  had such a longer name without the exact one; an unnamed task with `idx`
+  and no `id` is now refused, and a results line with `arm_hash` and no
+  `arm` is skipped with the partial-line warning.
+* `hr_gate()` no longer decides in silence on part of the held-out tasks. It
+  used to drop every run with no score and every task not scored under both
+  arms, and took each arm's task mean over whatever seeds that arm was
+  scored on, so a new arm scored on 40 of 100 tasks could pass on those 40.
+  It now compares the arms on matched task and seed pairs and, with the new
+  argument `unscored = "fail"` (the default), fails with the reason that the
+  arms were not scored on the same tasks. `unscored = "drop"` decides on the
+  matched pairs and `unscored = "unmatched"` keeps the earlier calculation.
+  The result counts what was left out in `runs_unscored`, `pairs_dropped`,
+  `tasks_dropped` and `tasks_uneven`, `notes` says it, and the new
+  `coverage_checked` field is carried into the signature by `hr_signoff()`.
+  Default results change: a gate with an unscored run, or a task or seed
+  scored under one arm only, now fails where it could pass, and estimates on
+  runs with seeds are taken over matched seeds only.
+* `hr_gate()` now counts the runs an experiment was meant to make and never
+  started. `hr_experiment()` queues runs seed by seed and task by task, so a
+  budget stop leaves whole tasks out of both arms, and the gate passed on
+  the tasks that were reached with nothing missing among its rows. Given an
+  `hr_experiment()` result or an experiment folder, the gate reads the
+  `not_started` attribute and the tasks and seeds in `experiment.json`,
+  expects each under both arms (apart from the proposal's `search_tasks`),
+  and counts every expected run with no row in the new field
+  `runs_not_started`, and its pair and task in `pairs_dropped` and
+  `tasks_dropped`. These fall under `unscored`: the default fails the gate,
+  `"drop"` and `"unmatched"` decide on the rest with a note, and
+  `coverage_checked` is `FALSE`. A plain data frame carries no such record
+  and is judged on its rows, as before. Default results change: a gate on a
+  result or folder whose two arms lack a run the experiment was meant to
+  make now fails where it could pass. This includes a folder whose
+  `experiment.json` lists tasks or seeds that only other arms ran.
+* `hr_gate()` no longer counts a run that ended in an error or a budget stop
+  as a scored failure. Such a run under both arms added a paired difference
+  of exactly 0, which pulled the estimate toward 0 and narrowed the
+  interval, so a worse arm could pass when the provider failed on most
+  tasks. With the new argument `errors = "fail"` (the default) the gate
+  leaves those runs' task and seed pairs out of the estimate and fails with
+  a reason that gives their number. `errors = "drop"` leaves them out and
+  decides on the rest, and `errors = "count_wrong"` keeps the earlier
+  calculation with a note. The count is in `runs_errored`. Default results
+  change: a gate whose arms have a run with status "error" or "budget" now
+  fails, and its estimate and interval no longer include those runs.
+* `hr_gate_threshold()` no longer lets a threshold with one error pass where
+  the same threshold with no error fails. With `zero_errors = "clusters"`
+  the bound at no error counted clusters, but with one or a few errors it
+  fell back to an estimated design effect near 1 and was taken on every
+  item, so the gate accepted worse evidence than it rejected (in a
+  simulation with 19 clusters and a true risk above the tolerance it passed
+  in about 24 percent of draws, not at most 5 percent). The bound at a
+  threshold whose units are in two or more clusters is now never below `1 -
+  delta^(1 / G)`, the bound its `G` clusters get with no error, for both
+  risks. The new argument `cluster_floor = FALSE` gives the earlier bound,
+  the gate records `cluster_floor`, `path` gains a `floored` column, and a
+  gate that fails on the floor says so in `reasons`. Default results change:
+  with clustered items a threshold with errors now needs at least `n_min`
+  clusters to pass, its `ucb` can be higher than before, and some gates that
+  passed now report "none passed" and leave the record advisory; sets with
+  every item its own cluster, a single cluster, or `zero_errors = "items"`
+  are unchanged.
+* `hr_design_study()` sized a study with the closed form of `hr_n_needed()`
+  alone and called it runnable, although `hr_gate()` never gives an interval
+  narrower than its bound for no variation (36 tasks for a margin of 0.10,
+  72 for 0.05) and the closed form does not hold when few tasks are expected
+  to differ. At a margin of 0.10 and `p_disc = 0.02` it asked for 18 tasks,
+  with which the gate passes equal arms about 1% of the time. It now starts
+  at the larger of the closed form and the gate's floor and adds tasks until
+  the gate's exact power for equal arms reaches the new `power` argument
+  (0.8). The result gains `size_by`, `set_by`, `n_formula`, `n_floor`,
+  `power`, `power_target`, `expected_discordant` and `note`, and `print()`
+  says which bound set the size. `size_by = "formula"` keeps the earlier
+  sizing. A design too large to enumerate keeps the closed form and says so
+  in `note`, and a margin so small that the tasks cannot be counted is
+  refused at once with a `gr_bad_setting` error. Default results change:
+  designs for arms that mostly agree need more tasks (46 in place of 18 at a
+  margin of 0.10 and `p_disc = 0.02`, 93 in place of 65 at 0.05 and 0.02),
+  and designs just under 80% power gain a few (83 in place of 81 at 0.10 and
+  0.10); designs where the closed form already reaches the power are
+  unchanged.
+* `hr_mdd()` and `hr_n_needed()` used a normal closed form that ignores the
+  bound `hr_report()` applies when no item is discordant, so a design whose
+  arms mostly agree reported an MDD it could not reach: 18 items at `p_disc
+  = 0.02` gave 9.9 points, yet 70% of such runs have no discordant item and
+  a bound of 19.8 points. With the new argument `zero_floor = TRUE`, the
+  default, `hr_mdd()` is at least that bound whenever a run with no
+  discordant item is more likely than 1 minus the power, and `hr_n_needed()`
+  asks for enough items that the bound is within `delta` or such a run is
+  that rare. Both results gain `set_by`, `expected_discordant`, `note`
+  (which says when fewer than 5 discordant items are expected) and the
+  closed form beside the result (`mdd_formula`, `n_formula`). `zero_floor =
+  FALSE` gives the closed form alone. Default results change: only for
+  designs where a run with no discordant item is likely, for example
+  `hr_mdd(18, p_disc = 0.02)` is now 19.8 points and `hr_n_needed(0.10,
+  p_disc = 0.02)` is now 38 items in place of 18.
+* `hr_register_contrasts()` accepted a confirmatory margin that the design
+  could not pass when no item is discordant. It now holds the margin to the
+  MDD with `zero_floor = TRUE`, whatever the design was computed with, and
+  the `hr_margin_below_mdd` error says when that bound set the MDD. Default
+  results change: such a margin is refused as confirmatory and can still be
+  registered with `confirmatory = FALSE`.
+* `hr_drift_check()` now tests the accuracy change (test a) and the excess
+  instability (test b) with cluster-robust t bounds on C - 1 degrees of
+  freedom, the interval `hr_report()` gives a paired difference. The BCa
+  cluster bootstrap it used before rejected far more often than `alpha` with
+  few clusters when nothing had changed (about 1 time in 5 for test (a) at 5
+  clusters of 10 items and `alpha` 0.05, about 1 time in 2 at 2 clusters).
+  The new argument `method = "bca"` keeps the bootstrap for comparison.
+  Default results change: intervals are wider with few clusters, p-values
+  come from the t distribution, and a check on a small frozen sample that
+  reported drift before may now report none.
+* `hr_drift_check()` no longer reads a change that every cluster shares as a
+  certain one. Such a change has cluster variance 0, and the bootstrap gave
+  a zero-width interval, a p-value of 1 / (B + 1) and "Drift: yes" from as
+  little as one run of one item in each of 2 documents. Test (a) now uses
+  Tango's score interval with items as pairs, the item count scaled for C -
+  1 degrees of freedom, as `hr_report()` does; test (b) uses the spread over
+  items, and is not judged when every item has the same excess. A note says
+  which was used, and `accuracy$method` and `instability$method` record it.
+  Default results change: identical frozen and live runs give an interval
+  around 0 instead of the point 0, so a small sample now says an alert
+  cannot be ruled out.
+* The clustered McNemar test in `hr_drift_check()` is now referred to F(1, K
+  - 1) instead of chi-squared on 1 degree of freedom, which rejected too
+  often with few clusters, and returns `NA` instead of a statistic of `Inf`
+  with p-value 0 when the clusters show no spread. The new argument
+  `mcnemar_reference = "chisq"` gives the earlier reference, and
+  `mcnemar$df2` holds K - 1. Default results change: its p-values are larger
+  with few clusters.
+* `hr_arm()` ordered the names its function reads with the session's locale
+  before hashing them, so an arm that read two names which collate
+  differently by locale (for example `K` and `alpha`) had one hash under
+  en_US.UTF-8 and another under C, and `hr_experiment()` refused to resume
+  the same folder from the other locale with "Arm has changed". The names
+  are now ordered by their bytes, so an arm whose function reads ASCII names
+  has the same hash in every locale; the same holds for sweep configurations
+  and composed step fingerprints, which use the same fingerprint. Default
+  results change: an arm built outside the C locale whose function reads
+  names that collate differently there than by bytes gets a new hash, so an
+  experiment folder started with such an arm by an earlier version needs a
+  new folder or a new arm name once. Hashes made under the C locale are
+  unchanged, and so are hashes of arms whose names sort the same both ways.
+  An arm that reads a name that is not ASCII can still hash differently in a
+  C session and a UTF-8 session, because R writes the code of such a name
+  differently in the two.
+* `hr_scorer_exact()` and `hr_benchmark()` no longer stop when an arm's
+  output or a label holds bytes that are not valid UTF-8. One such output
+  used to end the whole benchmark with the bare error "input string 1 is
+  invalid UTF-8" after every earlier run had been made. The text is now
+  repaired first (a string declared Latin-1 is converted, other invalid
+  bytes become U+FFFD), so the answer is scored as the damaged text it is,
+  and the outcome recorded for a run is always valid UTF-8. A scorer of your
+  own that stops with an error now ends the benchmark with an error of class
+  `hr_bad_scorer` that names the scorer, the item, the arm and the run, and
+  keeps the first error as its `parent`; this holds also when the scorer's
+  error message, the scorer's name or an item or arm name holds such bytes,
+  and the message of the new error is always valid UTF-8. Errors of the
+  package's own classes pass through unchanged. Default results change: an
+  output with invalid bytes is scored wrong with `failure_kind = "wrong"`
+  where the benchmark used to stop; scores of valid text are unchanged.
+* `hr_scores()` turned numeric item and rater ids of 16 digits or more into
+  text with 15 significant digits, so different ids such as 1e15 and 1e15 +
+  1 became one item, agreement and consensus were computed on items that did
+  not exist, and with one rater the call stopped with a false "second score
+  from this rater" problem. Whole-number ids below 2^53 are now written
+  digit for digit, other numeric ids are written so that two different
+  numbers never share a text, and the `item_id` column of the `adjudication`
+  of `hr_scores_consensus()` and of the `judged` data frame of
+  `hr_scores_judge()` is read the same way. A numeric id of 2^53 or more,
+  where a double can no longer hold every whole number, is refused with a
+  message asking for the ids as text. Default results change: numeric ids
+  from 1e15 up are now distinct digit strings where they were "1e+15",
+  numeric ids of 2^53 or more are refused where they were accepted,
+  fractional numeric ids that 15 digits cannot tell apart get 17 digits, and
+  whole-number values from 1e15 up are written as digits.
+* `hr_agreement()` with coders no longer stores one block of K by K numbers
+  per item for Krippendorff's alpha, where K is the number of distinct
+  values. Continuous scores at the interval or ratio level made that block
+  grow with the square of the number of items, so 300 items took many
+  seconds and 3000 items stopped on a memory limit. Each item is now kept as
+  its few value and pair rows, the ordinal metric is computed from
+  cumulative midpoints, and bootstrap replicates run in bounded blocks, so
+  3000 items of continuous scores at the interval level with 200 replicates
+  take well under a second. At the interval level the values are shifted by
+  one of the categories before the expected disagreement is summed, so close
+  scores on a large offset (for example 1e9 plus steps of 1e-6) keep their
+  digits. Alpha, its interval and the coincidence table are the same numbers
+  as before. Default results change: none.
+* `hr_draft_patch()` now writes a patch that applies under the git settings
+  a person is likely to have and for any file name, and that holds exactly
+  the text given. Before, the patch kept the scratch folders `old/` and
+  `new/` in its headers when git had `diff.noprefix` or
+  `diff.mnemonicPrefix` set or when a file name was not ASCII, and had no
+  context lines when `diff.context` was 0 or `GIT_DIFF_OPTS` asked for none,
+  so `git apply` refused it; a content line that looked like a header (for
+  example one starting `-- a/old/`) was rewritten; and warnings git printed
+  could end up as lines of the patch. Git is now called with fixed prefixes,
+  unquoted names, line endings taken as they are, three lines of context,
+  the default diff algorithm and hash length, and no outside diff program,
+  so these settings change neither the patch nor its recorded hash; only
+  real header lines are rewritten, and git's messages stay out of the patch.
+  Two things still follow the person's git setup: `diff.orderFile` (the
+  order of files in the patch) and a global attributes file. A path that
+  ends in `/`, that names a folder which still holds a file after the
+  change, or that lies under a file the change does not delete is now
+  refused, as is a git failure, each with a `gr_bad_setting` error. A file
+  may still take the place of a folder whose files are all deleted in the
+  same call, and a folder the place of a deleted file. Default results
+  change: patches drafted under those git settings, for file names that are
+  not ASCII, or for content with header-like lines differ from before (they
+  now apply), and the folder paths named above give an error instead of a
+  patch that could not apply; patches for plain names and content under
+  default git settings are unchanged.
+
+#### Documents
+
+* `gr_ingest()` now reads superscripts and subscripts in Word files
+  (`w:vertAlign`, on a run or through its character style) and in HTML
+  (`<sup>`, `<sub>`) as what they are. They were joined to the text before
+  them, so "5 x 10" with a superscript 6 was ingested as "5 x 106", a
+  footnote mark after "482" as "4821", and the quote check then verified a
+  number the document never gave. A superscript whole number is now written
+  with Unicode superscript digits ("10⁶", "m²", "482¹"), which the number
+  readers already read as an exponent after 10 and as a footnote mark
+  elsewhere; any other superscript holding a digit is written with a caret
+  ("x^2n"); a subscript is marked only where it touches a digit ("101₂") and
+  is otherwise joined as before ("H2O"). Default results change: the text of
+  Word and HTML documents with such superscripts or subscripts differs, and
+  a quote of the joined form no longer verifies.
+  `gr_ingest_spec(cleaner_opts = list(scripts = "plain"))` gives the earlier
+  reading.
+* `gr_ingest()` now reads the rows of a `.tsv` file as table rows: each row
+  is its own block of kind `table`, with the cells joined by " | ", as the
+  rows of HTML and Word tables are. The default cleaning turned every run of
+  tabs into one space, so cells of several words ran together and an empty
+  cell vanished, moving the values after it into the wrong column without a
+  warning. An empty cell now stays as an empty field between two dividers.
+  Because each row is a block, `gr_segment()` cuts a long file between rows
+  and each chunk reports the rows it holds in `table_rows`. Default results
+  change: a `.tsv` file with tabs gives one `table` block per row, with " |
+  " between cells and a blank line between rows in the document text,
+  instead of `body` text with spaces. `cleaner_opts = list(tab_cells =
+  "never")` gives the earlier reading, and `tab_cells = "always"` reads the
+  tabs of any plain text file the same way.
+* `gr_ingest()` with `hidden_text = "flag"` or `"drop"` read an inline style
+  by looking for "visibility:hidden" or "display:none" anywhere in it, so
+  the visible CSS `backface-visibility: hidden` (and
+  `-webkit-backface-visibility: hidden`, or a custom property such as
+  `--display: none`) was reported as hidden text, and under `"drop"` the
+  visible text of that element was deleted from the document. The style is
+  now read as declarations and the property name is compared whole.
+  Comments, quoted strings and `url()` are taken out first in one pass, as a
+  browser reads them, so a separator inside one starts no declaration, and a
+  real `display:none` after a comment with a line break, after a `/*` inside
+  a string or a `url()`, or after a string with an escaped quote is still
+  found. Form feed counts as white space. `visibility: collapse` is now
+  reported as `html_visibility_collapse`, `content-visibility: hidden` as
+  `html_content_visibility_hidden` (it was reported as
+  `html_visibility_hidden`), and a zero font size is read in any unit.
+  Default results change: none, because `hidden_text` is off by default;
+  with it on, elements styled only with `backface-visibility: hidden`, a
+  custom property, or a hiding phrase inside a string, a `url()` or a
+  comment are no longer reported or dropped, and elements with `visibility:
+  collapse` or a zero font size in a unit such as `vw` now are.
+* `gr_ingest()` read a character vector of two or more file paths as inline
+  text, so the document was the file names, with no warning, and a read of
+  it came back answered with `partial = FALSE`. A vector whose elements are
+  all existing files, web addresses or path-like names is now an error of
+  class `gr_many_sources` that points to `gr_read_many()`, raised before any
+  model call. The message names the first three and counts the rest; an
+  address is shown without its query, and a name that is not valid UTF-8 is
+  shown with its odd bytes as `<xx>`. A vector of text in which some
+  elements are existing files is still read as text, with a
+  `gr_path_as_text` warning recorded on the document. A vector of text that
+  is not valid UTF-8, or is marked as bytes, is read as text as before; a
+  name marked as bytes cannot be looked up and counts as not existing. A
+  directory is now refused with class `gr_is_directory` and a message naming
+  `gr_read_many()`, where it used to fail with "No extractor for '.'"; a
+  spec that names an extractor is still given the directory. Default results
+  change: a vector of paths passed to `gr_ingest()`, `gr_read()` or
+  `answer_document()` now stops with an error where it used to return a
+  document of file names, and a directory fails as `gr_is_directory`, not
+  `gr_unsupported_format`. To have such a vector read as text, paste it into
+  one string.
+* `gr_segment()` cut text with no sentence ends (list lines, table rows,
+  form fields) into about three times as many chunks as needed when a page
+  or block was over `max_tokens`. The internal `hard_split()` packed words
+  on the sum of each word's token count, and the default tokenizer rounds
+  every word up, so pieces came out at about 30 percent of the cap and every
+  per-chunk reader made about three times the calls. Pieces are now packed
+  on the count of the joined text and fill the cap; text with sentence ends
+  is packed the same way and may gain a sentence per piece. Default results
+  change: documents with a page or block over the cap now give fewer, larger
+  chunks (never over the cap), so chunk counts, boundaries and ids for those
+  documents differ from earlier versions.
+* With `overlap_tokens` above 0, a block over `max_tokens` is cut into
+  pieces of `max_tokens - overlap_tokens` tokens (never under half the cap),
+  so each chunk after the first still opens with the end of the chunk before
+  it and stays at or under the cap. Pieces that fill the cap would leave no
+  room for the overlap. The default `overlap_tokens = 0` is not affected.
+* The record of one answer cut from a shared trace (`as_json()` of a
+  `gr_answer`, and the audit report's figures for one answer) priced its
+  requests at the plain input rate, ignoring the cached input and cache
+  write token counts that `hr_trace_cost()` and the live trace use. One
+  answer's `spent_usd` could then be more than the whole shared trace spent,
+  and `print()` and `as_json()` of the same answer disagreed. The slice now
+  prices cached input and cache writes at their own rates, so its
+  `spent_usd` equals `hr_trace_cost()` of the same steps and the answers on
+  one trace add up to the trace. Default results change: `spent_usd` in the
+  JSON of an answer that shared its trace with other runs changes where the
+  provider reported cached input or cache write tokens (lower where cached
+  input is cheaper than input, higher where cache writes cost more).
+* `gr_read_many()` no longer restores a stored answer after
+  `hr_options(safety_margin = )`, `hr_options(min_output_tokens = )` or
+  `hr_options(temperature = )` changes. The store key left these out, so a
+  rerun on the same store made no call, reported status "restored" and
+  compared the old run with itself, although the new setting sends a
+  different request. The key now holds each of them when it is not its
+  default. Default results change: none at the default options; a store
+  written with one of these options set is read again once.
+* `gr_read_many()` no longer restores a stored answer after the limits of a
+  model it reads with change. A context window or output limit corrected
+  with `hr_register_model()` or `hr_load_models()`, or an effective window
+  recorded by `hr_probe_window()`, changes how much of a document fits in a
+  request, and the store key held no model limits. The key now holds the
+  context window, output limit and effective window of the read, skim and
+  summary models when they are registered at other values than the built-in
+  ones. A price does not change the key. Default results change: a store
+  written with a built-in model, or with a built-in model registered only to
+  give it a price, keeps its keys; a store written with another registered
+  model or with an alias is read again once.
+* `gr_extract()` no longer reads a hyphen joined to a word as a minus sign
+  in an integer or number field. A value such as "COVID-19", "Week-12" or
+  "pre-2010" became -19, -12 or -2010, and the quote check, which ignores
+  signs, marked it verified. Such a value is now left empty and the field is
+  listed in `unknown_fields`. This holds for an en dash or a Unicode hyphen
+  too, and for a word in any script, including one that ends in a combining
+  mark (a decomposed accent, a Thai or Devanagari vowel sign). A sign that
+  stands apart from a word ("about -3 points", "d = -0.35"), a true minus
+  sign (U+2212), and the sign of an exponent in a number field ("1.2e-3",
+  with a hyphen or a true minus sign) are read as before. Default results
+  change: a field that held one of these made-up negative numbers is now NA
+  and reported as unreadable, and a sample size column holding such a value
+  is treated as not reported when studies are weighted.
 
 ## Coding agent: more command forms read by the policy
 

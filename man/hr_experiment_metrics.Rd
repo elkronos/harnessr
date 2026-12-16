@@ -4,12 +4,15 @@
 \alias{hr_experiment_metrics}
 \title{Metrics of an experiment's runs, per arm}
 \usage{
-hr_experiment_metrics(x, by = "arm")
+hr_experiment_metrics(x, by = "arm", unknown_usd = c("leave_out", "zero"))
 }
 \arguments{
 \item{x}{An \code{\link[=hr_experiment]{hr_experiment()}} or \code{\link[=hr_experiment_read]{hr_experiment_read()}} result.}
 
 \item{by}{The columns to group by; \code{"arm"} by default.}
+
+\item{unknown_usd}{How a run of unknown cost enters the cost columns:
+\code{"leave_out"} (the default) or \code{"zero"}. See above.}
 }
 \value{
 A data frame with one row per group and the columns \code{runs},
@@ -19,14 +22,28 @@ count of each terminal state as \verb{status_<state>}, the means of
 \code{tokens_cached}, \code{tokens_reasoning}, \code{patch_lines}, \code{rounds},
 \code{compactions} and \code{denials} (\code{NA} when no run recorded one),
 \code{refusal_rate} (the share of runs with at least one refusal),
-\code{cap_hit_rate} (the share of runs a cap stopped, as \code{status = "budget"}), \code{usd} (total), \code{usd_per_run} and \code{usd_per_solved} (total
-over the runs solved; \code{NA} when none was).
+\code{cap_hit_rate} (the share of runs a cap stopped, as \code{status = "budget"}), \code{usd} (total), \code{usd_per_run}, \code{usd_per_solved} (total
+over the runs solved; \code{NA} when none was) and \code{usd_unknown} (the count
+of runs of unknown cost). See above for how those runs are counted.
 }
 \description{
 Sums up an \code{\link[=hr_experiment]{hr_experiment()}} per arm: how often runs succeeded and how
 they ended, and what they used. Token savings do not turn into cost
 savings one for one (cached and reasoning tokens are priced apart), so
 tokens and dollars are both given.
+}
+\details{
+\strong{Runs of unknown cost.} A run can have no known cost: \code{spent_usd} is
+\code{NA} for a model without a price, or for a run whose runner did not know
+it. Such a run is not a free run. \code{usd_unknown} counts them per group,
+and with \code{unknown_usd = "leave_out"} (the default) the three cost columns
+are taken over the runs of known cost only: \code{usd} is their total,
+\code{usd_per_run} divides it by their count, and \code{usd_per_solved} divides it
+by the solved runs among them. A group with no run of known cost has
+\code{NA} in all three. \code{unknown_usd = "zero"} counts a run of unknown cost
+as a run that cost nothing, as earlier versions did: \code{usd_per_run}
+divides by every run and \code{usd_per_solved} by every solved run, so both
+read lower than the truth; \code{usd_unknown} is still given.
 }
 \examples{
 tasks <- list(t1 = list(), t2 = list())

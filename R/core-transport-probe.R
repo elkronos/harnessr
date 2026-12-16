@@ -70,7 +70,15 @@
 #' With `register = TRUE` the effective window is stored in the model's
 #' registry entry ([hr_register_model()] with `effective_window`), where
 #' [hr_model_info()] and [hr_models()] report it for this session. Save
-#' it in a models file ([hr_load_models()]) to keep it.
+#' it in a models file ([hr_load_models()]) to keep it. The entry is the one
+#' the model's limits and prices were read from: for a gateway's spelling of
+#' a registered model (`"openrouter/my-model"` with `"my-model"` registered)
+#' that is the entry of the bare id, and for an alias the entry of the model
+#' it names. `registered_as` in the result is the id of that entry, and the
+#' printed result names it when it is not `model`. A model with no entry
+#' that can take the figure is refused before any request (class
+#' `gr_bad_setting`). Should storing fail after the requests, the probe warns
+#' (class `hr_probe_not_registered`) and still returns what it measured.
 #'
 #' @param client The client to ask.
 #' @param model The model, which must be in the registry with prices.
@@ -99,8 +107,10 @@
 #'   `refused_at` (the length at which a limit refused a request, or `NA`),
 #'   `refused_by` (the limit that refused it, as the governor names it:
 #'   `"cost"` for the spending limit, or `"model"`, `"tokens"`, `"output"`,
-#'   `"calls"`; `NA` when no request was refused) and `refusal` (the
-#'   governor's message for that request, or `NA`).
+#'   `"calls"`; `NA` when no request was refused), `refusal` (the
+#'   governor's message for that request, or `NA`) and `registered_as` (the
+#'   id of the registry entry the effective window was stored in, or `NA`
+#'   when it was not stored).
 #' @seealso [hr_model_info()], [hr_register_model()]
 #' @family cost and token functions
 #' @export
@@ -178,6 +188,15 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
                      model), class = "hr_probe_unpriced")
   }
   if (est > max_usd) over_budget(est)
+  # Where the result will be stored is settled before anything is spent: a
+  # probe that paid for every request and then could not store its figure
+  # stopped at the last line and returned nothing.
+  entry_id <- if (isTRUE(register)) probe_entry_id(model, info) else NA_character_
+  if (isTRUE(register) && is.na(entry_id)) {
+    gr_abort(sprintf(paste0("Model '%s' has no registry entry to store the effective window in. ",
+                            "Register it with hr_register_model(), or probe with ",
+                            "`register = FALSE`."), model), class = "gr_bad_setting")
+  }
   filler <- probe_filler(model)
   prompts <- list()
   k <- 0L
@@ -257,14 +276,29 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
     told <- told[!is.na(told) & told > 0L]
     if (length(told)) eff <- min(eff, min(told))
   }
-  if (isTRUE(register) && !is.na(eff)) hr_register_model(model, effective_window = eff)
+  registered_as <- NA_character_
+  if (isTRUE(register) && !is.na(eff)) {
+    # The requests are paid for by now, so a registry that will not take the
+    # figure is a warning: the measurement is still returned.
+    stored <- tryCatch({
+      hr_register_model(entry_id, effective_window = eff)
+      TRUE
+    }, error = function(e) {
+      gr_warn(sprintf(paste0("The effective window of '%s' (%s tokens) was measured but not ",
+                             "stored in the registry: %s"), model, format(eff),
+                      conditionMessage(e)), class = "hr_probe_not_registered")
+      FALSE
+    })
+    if (stored) registered_as <- entry_id
+  }
   structure(list(model = model, context_window = window, effective_window = eff,
                  results = results, estimate_usd = est,
                  spent_usd = tr$spent_usd %||% 0, stopped_at = stopped_at,
                  stop_reason = if (!is.na(refused_at)) {
                    if (identical(refused_by, "cost")) "budget" else "limit"
                  } else if (!is.na(stopped_at)) "recall" else "complete",
-                 refused_at = refused_at, refused_by = refused_by, refusal = refusal),
+                 refused_at = refused_at, refused_by = refused_by, refusal = refusal,
+                 registered_as = registered_as),
             class = "hr_window_probe")
 }
 
@@ -342,9 +376,36 @@ print.hr_window_probe <- function(x, ...) {
                                                        format(refused_at, big.mark = ",")),
                 if (nzchar(why)) paste0(": ", substr(why, 1L, 300L)) else "."))
   }
+  # Stored under another id than the one probed: a gateway's spelling or an
+  # alias, whose entry is that of the model behind it.
+  stored_as <- as_chr1(x[["registered_as", exact = TRUE]], NA_character_)
+  if (!is.na(stored_as) && !identical(stored_as, x$model)) {
+    cat(sprintf("  Stored as the effective window of '%s', the entry this model uses.\n",
+                stored_as))
+  }
   cat(sprintf("  Spent %s US dollars (estimate %s).\n", format(round(x$spent_usd, 4)),
               format(signif(x$estimate_usd, 3))))
   invisible(x)
+}
+
+#' The id of the registry entry a probe of `model` can store its figure in,
+#' or `NA` when there is none.
+#'
+#' hr_register_model() changes one field only of an id that has an entry of
+#' its own, registered or built in. hr_model_info() also finds a model
+#' through its id without a gateway's prefix and through an alias, and such
+#' an id has no entry of its own: its figure belongs in the entry the lookup
+#' used, which is where hr_model_info() reads it back for that id. A new
+#' entry is not made under the id as given, since that would copy the bare
+#' id's prices to a gateway's id and mark them as confirmed.
+#' @noRd
+probe_entry_id <- function(model, info) {
+  own <- function(id) !is.null(hr_state$models[[id]]) || !is.null(hr_state$seed_models[[id]])
+  id <- as_chr1(info$lookup_id, model)
+  if (own(id)) return(id)
+  alias <- as_chr1(.gr_aliases[[id]], NA_character_)
+  if (!is.na(alias) && own(alias)) return(alias)
+  NA_character_
 }
 
 #' The provider's own count of a probe request's input, or `NA` when the

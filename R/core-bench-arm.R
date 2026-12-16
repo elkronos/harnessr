@@ -155,11 +155,22 @@ hr_arm <- function(name, run, params = list(), derived_from = NULL, version = "0
 #' factory is part of the hash too. With `values = FALSE` those values are
 #' left out: that is the arm's shape, which check_arms() compares.
 #' @noRd
-arm_parts <- function(arm, values = TRUE) {
+arm_parts <- function(arm, values = TRUE, locale_order = FALSE) {
   arm <- unclass(arm)[c("name", "run", "params", "derived_from", "version")]
-  arm$run <- fn_fingerprint(arm$run, values, follow = values)
+  arm$run <- fn_fingerprint(arm$run, values, follow = values, locale_order = locale_order)
   arm$params <- fingerprint_value(arm$params)
   arm
+}
+
+#' The hash hr_arm() gave an arm before the names its function reads were
+#' put in byte order: the same parts, with those names in the order of the
+#' session's locale. It differs from the arm's hash only when the names
+#' collate differently in the locale than by bytes ("K" and "alpha" under
+#' en_US.UTF-8). It is for a caller that compares a stored hash and wants
+#' to accept one recorded by an earlier version in the same locale.
+#' @noRd
+arm_hash_locale <- function(arm) {
+  hr_hash(arm_parts(arm, values = TRUE, locale_order = TRUE))
 }
 
 #' A function as code plus where it runs, without any address.
@@ -178,9 +189,13 @@ arm_parts <- function(arm, values = TRUE) {
 #' another helper, is given by its code alone, so helpers that call each
 #' other cost one visit each and not one per path. Names are visited in
 #' sorted order, so which meeting is the first is the same every time.
+#' The order is by bytes (fp_sort()), not the locale's, so the order is the
+#' same under C and under en_US.UTF-8. `locale_order = TRUE` gives the
+#' earlier, locale-ordered result (see arm_hash_locale()).
 #' `depth` stops a chain longer than eight.
 #' @noRd
-fn_fingerprint <- function(f, values = FALSE, follow = FALSE, visited = NULL, depth = 0L) {
+fn_fingerprint <- function(f, values = FALSE, follow = FALSE, visited = NULL, depth = 0L,
+                           locale_order = FALSE) {
   code <- deparse(f)
   env <- environment(f)
   if (is.null(env)) return(list(code = code, env = "<primitive>"))
@@ -201,7 +216,8 @@ fn_fingerprint <- function(f, values = FALSE, follow = FALSE, visited = NULL, de
   # A name the code writes with `<<-` is its state, not a setting.
   used <- setdiff(used, fp_written(f))
   used <- used[nzchar(used)]
-  found <- lapply(stats::setNames(sort(used), sort(used)), fp_lookup, env = env)
+  used <- fp_sort(used, locale_order)
+  found <- lapply(stats::setNames(used, used), fp_lookup, env = env)
   found <- found[!vapply(found, is.null, logical(1))]
   used <- names(found)
   if (is.null(visited)) visited <- new.env(parent = emptyenv())
@@ -214,11 +230,34 @@ fn_fingerprint <- function(f, values = FALSE, follow = FALSE, visited = NULL, de
         return(fn_fingerprint(x, values = FALSE))
       }
       return(fn_fingerprint(x, values = TRUE, follow = TRUE, visited = visited,
-                            depth = depth + 1L))
+                            depth = depth + 1L, locale_order = locale_order))
     }
     fingerprint_value(x)
   })
   list(code = code, env = stats::setNames(vals, used))
+}
+
+#' Names in an order that does not depend on the session's locale: by the
+#' bytes of their UTF-8 form. For names the C locale can sort, this is the
+#' order sort() gives there. Plain sort() follows LC_COLLATE, which puts
+#' "alpha" before "K" under en_US.UTF-8 and after it under C.
+#' The key is the bytes themselves, written as hex. enc2utf8() alone is not
+#' enough: under C it turns the bytes of a name that is not ASCII and has no
+#' encoding mark into the text "<c3><a9>", which sorts before every letter.
+#' So a name that is already valid UTF-8 and not marked latin1 is taken as
+#' it is, and only the others are converted. `locale_order = TRUE` is the
+#' plain sort, kept so the earlier hash can still be computed.
+#' @noRd
+fp_sort <- function(x, locale_order = FALSE) {
+  x <- as.character(x)
+  if (isTRUE(locale_order)) return(sort(x))
+  if (!length(x)) return(x)
+  u <- enc2utf8(x)
+  keep <- validUTF8(x) & Encoding(x) != "latin1"
+  u[keep] <- x[keep]
+  key <- vapply(u, function(s) paste(sprintf("%02x", as.integer(charToRaw(s))), collapse = ""),
+                character(1), USE.NAMES = FALSE)
+  x[order(key, method = "radix")]
 }
 
 #' Where a function's code finds a name: the first of its own environment

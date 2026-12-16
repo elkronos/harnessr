@@ -34,8 +34,11 @@ test_that("nothing changes: no drift, no excess flips, alert not crossed", {
   expect_s3_class(d, "hr_drift_check")
   expect_false(d$drift)
   expect_identical(d$accuracy$change, 0)
-  expect_identical(d$accuracy$lower, 0)
-  expect_identical(d$accuracy$upper, 0)
+  # No cluster variance: the interval comes from the items (Tango), not a
+  # point at 0.
+  expect_identical(d$accuracy$method, "tango_items")
+  expect_lt(d$accuracy$lower, 0)
+  expect_gt(d$accuracy$upper, 0)
   expect_false(d$accuracy$detected)
   expect_identical(d$accuracy$p_value, 1)
   expect_identical(d$mcnemar$statistic, 0)
@@ -44,12 +47,13 @@ test_that("nothing changes: no drift, no excess flips, alert not crossed", {
   expect_identical(d$instability$excess, 0)
   expect_false(d$instability$detected)
   expect_false(d$alert_crossed)
-  expect_false(d$alert_not_ruled_out)
+  # 24 items cannot rule out a change of 0.05.
+  expect_true(d$alert_not_ruled_out)
   expect_true(all(d$items$change == "same"))
   expect_identical(nrow(d$replicate_pairs), 10L)
   expect_identical(nrow(d$cross_pairs), 25L)
   expect_s3_class(d$live, "hr_bench")
-  expect_output(print(d), "Drift: no; alert at 0.050: not crossed, ruled out")
+  expect_output(print(d), "Drift: no; alert at 0.050: not crossed, but cannot be ruled out")
 })
 
 test_that("a noisy arm rerun with fresh draws shows no drift", {
@@ -167,7 +171,11 @@ test_that("the clustered McNemar test matches a hand computation", {
   # is 4 / 3 / 100 * 1.36 and X^2 = 0.4^2 / that = 150 / 17.
   ob <- harnessr:::obuchowski_test(c(3, 2, 2, 2), c(1, 2, 1, 1), c(3, 2, 3, 2))
   expect_equal(ob$statistic, 150 / 17)
-  expect_equal(ob$p_value, 0.00297370943580994)
+  # Referred to F(1, 3) by default; chi-squared on 1 df is the large-sample form.
+  expect_equal(ob$p_value, stats::pf(150 / 17, 1, 3, lower.tail = FALSE))
+  obc <- harnessr:::obuchowski_test(c(3, 2, 2, 2), c(1, 2, 1, 1), c(3, 2, 3, 2),
+                                    reference = "chisq")
+  expect_equal(obc$p_value, 0.00297370943580994)
 
   ref <- hr_reference(sprintf("q%02d", 1:10), labels = rep("yes", 10),
                       cluster = rep(c("A", "B", "C", "D"), c(3, 2, 3, 2)), split = "test")
@@ -176,16 +184,16 @@ test_that("the clustered McNemar test matches a hand computation", {
   d <- hr_drift_check(frozen, arm, client = drift_client(c("q02", "q03", "q06", "q07", "q10")),
                       reference = ref, B = 500)
   expect_equal(d$mcnemar$statistic, 150 / 17)
-  expect_equal(d$mcnemar$p_value, 0.00297370943580994)
-  expect_true(d$mcnemar$detected)
+  expect_equal(d$mcnemar$p_value, stats::pf(150 / 17, 1, 3, lower.tail = FALSE))
+  expect_false(d$mcnemar$detected)
   expect_equal(d$accuracy$frozen, 0.9)
   expect_equal(d$accuracy$live, 0.5)
   # q07 was wrong before and is wrong now: no flip there.
   expect_identical(d$items$change[d$items$item == "q07"], "same")
 
-  # A shared difference with no spread between clusters is conclusive, and
-  # no difference is none.
-  expect_identical(harnessr:::obuchowski_test(c(2, 2), c(1, 1), c(2, 2))$p_value, 0)
+  # A shared difference with no spread between clusters leaves the variance
+  # unknown and is not judged, and no difference is no evidence.
+  expect_true(is.na(harnessr:::obuchowski_test(c(2, 2), c(1, 1), c(2, 2))$p_value))
   expect_identical(harnessr:::obuchowski_test(c(2, 1), c(2, 1), c(2, 2))$p_value, 1)
   expect_true(is.na(harnessr:::obuchowski_test(3, 1, 3)$statistic))
 })

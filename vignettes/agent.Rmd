@@ -106,6 +106,10 @@ cat(res$patch)
 
 The run passed: after the model finished, the tests ran in the copy and
 passed. The patch is the change against the commit the run started from.
+It also holds the new text files a `.gitignore` covers, which git would
+leave out (`safety.ignored_files`, `"include"` by default, with `"flag"`
+and `"fail"` as the other choices); those it leaves out all the same, such
+as binary files, are listed in the result as `ignored_files`.
 Nothing was written to `repo`; with `safety.apply_patch = TRUE` (not
 allowed in the `"automated"` profile) the patch of a run that ends
 `"passed"` is applied to your working tree, and no other status applies
@@ -121,7 +125,10 @@ list.files(run_dir)
 
 `run.json` holds the task, the hash of the configuration and what the run
 ran with; `config.rds` the configuration itself; `checkpoint.rds` the state
-after the latest step; `trace.json` every request and event; `spill/` the
+after the latest step; `trace.json` every request and event, written with
+the checkpoint so that a run that is killed leaves its trace
+(`loop.trace_save` says how often), and `trace.json.step` the step that
+file reaches; `spill/` the
 full output of tool calls too long to show the model whole;
 `spent_usd.txt` the running spend; `patch.diff` the change; `result.json`
 the terminal state and the numbers; and `report.html` a page for reading
@@ -162,7 +169,10 @@ configuration, the decisions, the context at the end, any assumptions or
 questions the model listed, the final message and the patch. Below that
 comes the trace: cost, every request, and the typed events (run setup,
 tool calls, policy decisions, guards, checkpoints and repair rounds).
-`ag_report(res)` builds the page again, at another path if you give one.
+The page masks key-shaped strings, such as an API key the model read and
+repeated, and says how many it masked; `patch.diff` and `result.json` in
+the folder are not masked. `ag_report(res)` builds the page again, at
+another path if you give one.
 "A report of a run" in `vignette("sharing")` covers the trace part and its
 options.
 
@@ -330,7 +340,8 @@ workspace, and `run.json` keeps each extra tool's name and version.
 To hand the agent a function of your own, `ag_tool()` registers it as
 such a tool. Its arguments and their defaults become the tool's
 arguments, its code's hash its version, and what it returns the text the
-model reads; an argument named `.ctx` receives the workspace. The function
+model reads; an argument named `.ctx` receives the workspace. The name of
+a built-in tool, such as `view`, is refused. The function
 runs in your R session, so the agent can call it but never edit it:
 
 ```{r}
@@ -509,7 +520,9 @@ you trust it; `vignette("evaluate")` covers signals.
 
 To stop a run, write a file named `STOP` into its folder; the run stops
 before its next step, as `"stopped"`. `ag_resume()` starts it again from
-its checkpoint, with what is left of its caps. A run that ended
+its checkpoint, with what is left of its caps. A run that asks a person
+to approve calls needs its `approve` function given again; without it a
+resume denies every call the policy would ask about. A run that ended
 `"stopped"` or `"error"`, or that was killed while running, can resume;
 one that ended in any other state is done. So is a run whose error is the
 harness's own verdict, stop reason `"task_invalid"` or
@@ -539,11 +552,16 @@ strategy, offline" in `vignette("observe")` shows them.
 
 ## Running with a real model
 
-A run with a real model needs two things, and `ag_run()` refuses to start
-without them (an error of class `ag_unsafe`):
+A run with a real model needs three things, and `ag_run()` refuses to
+start without them (an error of class `ag_unsafe`):
 
 - A dollar cap, `budget.max_usd`, which is 3 US dollars unless you switch
   it off and pass `allow_uncapped = TRUE`.
+- A price for the model, since the cap cannot hold what cannot be priced.
+  harnessr ships no prices: set yours with `hr_register_model()` (see
+  `vignette("models")`). `allow_uncapped = TRUE` runs a model with no
+  price all the same; the result's `spent_usd` is then `NA`, and
+  `run.json` says `usd_cap_unenforced`.
 - The container sandbox. The copy sandbox used above runs commands on your
   machine with your credentials hidden, but it cannot stop network use or
   reads outside the copy, so it runs offline clients only. The container
@@ -563,6 +581,8 @@ itself and is refused for tool calls.
 
 ```{r eval = FALSE}
 ag_sandbox_image()
+# Illustrative prices, in US dollars per million tokens: use your provider's.
+hr_register_model("claude-sonnet-5-5", input_usd = 2, output_usd = 10)
 client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 res <- ag_run(task, client, hr_config("automated"),
               model = "claude-sonnet-5-5", sandbox = "container")
