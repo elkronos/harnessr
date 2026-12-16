@@ -48,6 +48,22 @@ test_that("a strategy that clears old tool output drops early results, keeps the
   expect_lt(attr(rp, "summary")$total_tokens, attr(none, "summary")$total_tokens)
 })
 
+test_that("after a compaction each request grows the one before, as the loop sends it", {
+  tr <- replay_run(8L)
+  prices <- list(input_usd = 3, output_usd = 15, cached_input_usd = 0.3, cache_write_usd = 3.75)
+  rp <- hr_context_replay(tr, "clear_tool_outputs", budget = 4000, recent = 2,
+                          constraints = hr_constraints("Change the code, never the tests."),
+                          prices = prices)
+  sent <- attr(rp, "cache")
+  first <- which(rp$compacted)[1]
+  expect_false(is.na(first))
+  # A request with no compaction of its own reads all of the one before it,
+  # the restated constraints included.
+  quiet <- which(!rp$compacted & seq_len(nrow(rp)) > first)
+  expect_true(length(quiet) > 0)
+  for (i in quiet) expect_identical(sent$hit_tokens[i], sent$prompt_tokens[i - 1L])
+})
+
 test_that("the run's own compaction is undone before the replay", {
   tr <- replay_run(3L)
   # A recorded request whose old result the run stubbed and whose summary it wrote.

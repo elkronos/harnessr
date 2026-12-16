@@ -59,8 +59,10 @@ holds the \code{\link[=hr_cache_sim]{hr_cache_sim()}} result.
 \code{hr_context_replay()} rebuilds, step by step, the history a recorded run
 grew, and runs a context strategy over it as the agent loop does: at each
 request the new messages are added to what the strategy kept at the step
-before, the strategy is applied with \code{\link[=hr_context_apply]{hr_context_apply()}}, and what it
-keeps is what that request would have sent. The run's own compaction is
+before, the strategy is applied with \code{\link[=hr_context_apply]{hr_context_apply()}}, and when it
+changes the messages, what it keeps is what that request and the later
+ones grow from. A request sends the kept messages, so a restatement of
+the constraints stays where the compaction that wrote it put it. The run's own compaction is
 undone first: a stubbed tool result is restored from the earlier prompt
 that held it, and the restatements, summaries and snapshots a strategy
 wrote are left out. A message the run's own strategy dropped before any

@@ -57,8 +57,10 @@ ctx_replay_new_messages <- function(prompts) {
 #' `hr_context_replay()` rebuilds, step by step, the history a recorded run
 #' grew, and runs a context strategy over it as the agent loop does: at each
 #' request the new messages are added to what the strategy kept at the step
-#' before, the strategy is applied with [hr_context_apply()], and what it
-#' keeps is what that request would have sent. The run's own compaction is
+#' before, the strategy is applied with [hr_context_apply()], and when it
+#' changes the messages, what it keeps is what that request and the later
+#' ones grow from. A request sends the kept messages, so a restatement of
+#' the constraints stays where the compaction that wrote it put it. The run's own compaction is
 #' undone first: a stubbed tool result is restored from the earlier prompt
 #' that held it, and the restatements, summaries and snapshots a strategy
 #' wrote are left out. A message the run's own strategy dropped before any
@@ -150,12 +152,15 @@ hr_context_replay <- function(trace, strategy, budget, trigger = 0.7, constraint
     packed <- hr_context_apply(strategy, msgs, budget = budget, trigger = trigger,
                                constraints = constraints, client = client,
                                model = if (is.na(model)) NULL else model, ...)
+    # As the agent loop does: the kept history changes only when the
+    # strategy changed it, and the request sends the kept history. A
+    # restatement of the constraints stays where the last compaction put it.
     if (isTRUE(packed$changed)) msgs <- packed$messages
-    sent <- packed$messages
+    sent <- msgs
     prompts[[r]] <- sent
     text <- vapply(sent, function(m) message_count_text(m), character(1))
-    row <- data.frame(step = req$step[r], tokens = as.numeric(packed$tokens_after %||%
-                                                                 context_tokens(sent, model)),
+    row <- data.frame(step = req$step[r],
+                      tokens = as.numeric(context_tokens(sent, if (is.na(model)) NULL else model)),
                       messages = length(sent), compacted = isTRUE(packed$changed))
     for (nm in names(plant)) {
       row[[paste0("plant_", nm)]] <- any(grepl(plant[[nm]], text, fixed = TRUE))
