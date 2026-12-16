@@ -83,6 +83,11 @@
   earlier one, the same call failing twice in a row, and a final reply that
   claims success when the last visible test run did not pass. It reads only
   visible test results and calls no model.
+* New `ag_restart_brief_from_trace()` builds, from a run's trace, the brief
+  a fresh start could begin from: the task and constraints word for word,
+  the files changed so far (from a workspace's git status when you give
+  one), the last test result the model was shown, one line per test round,
+  and the open questions. Hidden test output never goes in.
 
 ## Coding agent: test runs, paths and context
 

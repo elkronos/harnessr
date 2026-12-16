@@ -269,6 +269,7 @@ the test above checks only `hr_` names.
 | `ag_audit()` | a person, after runs | test-agent-audit.R |
 | `ag_diagnose()` | a person, after runs | test-agent-diagnose.R |
 | `ag_trace_mine()` | a person, after runs | test-agent-trace-mine.R |
+| `ag_restart_brief_from_trace()` | a person, after runs | test-agent-restart-brief.R |
 | `ag_result()` | a person, reading a run folder | test-agent-lifecycle.R |
 | `ag_report()` | `ag_run()` at the end of every run | test-agent-report.R, test-agent-e2e.R |
 | `ag_resume()` | a person, after a STOP file or an error | test-agent-resume.R |

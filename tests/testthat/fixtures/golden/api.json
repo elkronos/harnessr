@@ -44,6 +44,10 @@
       "formals": ["result", "path = NULL"],
       "type": "function"
     },
+    "ag_restart_brief_from_trace": {
+      "formals": ["trace", "workspace = NULL", "constraints = NULL"],
+      "type": "function"
+    },
     "ag_result": {
       "formals": ["run_dir"],
       "type": "function"
@@ -1418,6 +1422,11 @@
     },
     "print.ag_audit": {
       "class": "ag_audit",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_brief": {
+      "class": "ag_brief",
       "formals": ["x", "..."],
       "generic": "print"
     },

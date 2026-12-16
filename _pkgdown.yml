@@ -615,6 +615,7 @@ reference:
   - ag_report
   - ag_diagnose
   - ag_trace_mine
+  - ag_restart_brief_from_trace
   - ag_resume
   - ag_replay
 
