@@ -87,8 +87,72 @@ ag_run(
 
 ## Value
 
-An object of class `ag_result`: `status`, `stop_reason`, `patch`,
-`run_dir`, `steps`, `spent_usd`, `rounds`, `applied` and `trace`.
+An object of class `ag_result`, a list. Printing it gives the terminal
+state, why the run stopped, the numbers and the folder. Its main fields:
+
+- `status`, `meaning`:
+
+  The terminal state, and one sentence saying what that state means.
+
+- `stop_reason`:
+
+  Why the run stopped, such as `"tests_pass"`.
+
+- `failure_kind`:
+
+  Why a run that did not pass failed, finer than `status`; `NA` for a
+  run that passed or was submitted. See "Failure kinds".
+
+- `steps`, `calls`, `spent_usd`:
+
+  The steps taken, the model calls made and the US dollars spent, summed
+  over a resumed run's segments.
+
+- `rounds`:
+
+  The test rounds, each with its verdict.
+
+- `denials`:
+
+  How many tool calls the policy denied.
+
+- `metrics`:
+
+  The token counts, seconds, compactions and refusals listed above.
+
+- `patch`, `patch_lines`, `applied`:
+
+  The change as a diff against the starting commit, its length in lines,
+  and whether it was applied to your repository (`safety.apply_patch`).
+
+- `caps_off`:
+
+  The caps the run had switched off, if any.
+
+- `secrets_found`:
+
+  The names of credentials whose values turned up in the patch, the last
+  reply or the trace. Such a run ends `"error"` and its patch is
+  withheld.
+
+- `final_text`:
+
+  The model's last reply.
+
+- `run_dir`:
+
+  The run folder.
+
+- `trace`:
+
+  The run's trace, an
+  [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md);
+  read it with
+  [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
+  or
+  [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md).
+
+The other fields are those of `result.json`.
 
 ## Details
 
@@ -106,7 +170,8 @@ needs a sandbox that isolates (`"container"`) and a dollar cap; the copy
 sandbox is for offline clients only. The caps and safety settings come
 from `config` (see
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)):
-100 steps, 3 US dollars, 1800 seconds and 120 calls by default.
+100 steps, 120 calls, 3 US dollars, 1800 seconds and 2 million tokens by
+default.
 
 A run with no `model` and no `model.actor` sizes its context and
 replies, and chooses its profile, for the client's own model. Some
@@ -120,9 +185,12 @@ the Messages API (a `"thinking"` guard event; warning class
 
 The run folder holds `run.json` (with `extra_tools`, the name, version
 and description of each tool offered through `tools.extra`),
-`checkpoint.rds` (the state after the latest step), `trace.json`,
-`patch.diff`, `result.json` and `report.html`. Write a file named `STOP`
-into it to stop the run before its next step;
+`config.rds` (the run configuration), `checkpoint.rds` (the state after
+the latest step), `trace.json`, `spill/` (the full text of tool output
+too long to show the model), `spent_usd.txt` (the running spend),
+`patch.diff`, `result.json` and `report.html` (see
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)).
+Write a file named `STOP` into it to stop the run before its next step;
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
 starts it again. `result.json` holds the terminal state and the run's
 `metrics`, summed over a resumed run's segments: `tokens_in`,
@@ -131,15 +199,92 @@ reported them), `seconds`, `compactions`, `refusals` (replies the
 provider marked as refusals) and `governor_refusals`.
 
 The terminal states: `"passed"`, `"failed"` (repair rounds spent, the
-best attempt kept), `"submitted"` (no tests to run), `"budget"`,
+best attempt kept), `"submitted"` (no tests to run, or the model stopped
+to ask questions under `oversight.on_underspecified`), `"budget"`,
 `"guard"`, `"denied"`, `"stopped"` and `"error"`.
+
+## Failure kinds
+
+`status` says how the run ended and `failure_kind` why: whether the
+tests that failed were the visible ones or only the hidden ones, whether
+they ever ran, and which cap or guard stopped the run. It is `NA` for a
+run that passed or was submitted, and otherwise one of:
+
+- `"no_patch"`:
+
+  The run ended with no change to the code.
+
+- `"tests_failed:visible"`:
+
+  The tests the model could run still failed at the end.
+
+- `"tests_failed:hidden_only"`:
+
+  The visible tests passed; the hidden tests failed.
+
+- `"tests_failed:never_ran"`:
+
+  The hidden tests failed, and no visible test ran before the end by any
+  route: no `run_tests` call, no test command through `bash`, no visible
+  gate round.
+
+- `"tests_failed:bash_only"`:
+
+  The hidden tests failed; the model ran tests only as commands through
+  `bash`, never with `run_tests`, and no visible gate round ran.
+
+- `"tests_failed"`:
+
+  The tests failed, and none of the kinds above applies.
+
+- `"cap:<limit>"`:
+
+  A cap stopped the run, such as `"cap:max_usd"` or `"cap:max_steps"`.
+
+- `"guard:<name>"`:
+
+  A guard stopped the run, such as `"guard:repeat"`.
+
+- `"denied"`:
+
+  Too many tool calls were denied by the policy.
+
+- `"stopped"`:
+
+  The STOP file, or an interrupt, stopped the run.
+
+- `"model_error"`:
+
+  A model call failed.
+
+- `"oom"`:
+
+  The test run ran out of memory.
+
+- `"secret"`:
+
+  The output carried a credential's value and was withheld.
+
+- `"task_invalid"`:
+
+  The task's hidden tests already passed before the run.
+
+- `"other"`:
+
+  Anything else: a harness error, or a status not listed here.
 
 ## See also
 
 [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md),
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
-[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
-[`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md)
+[`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md);
+[`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md)
+to read a finished run back from its folder,
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)
+for its page,
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
+for what went wrong across runs, and
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md).
 
 Other agent:
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
@@ -153,6 +298,7 @@ Other agent:
 [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
 [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
 [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_restart_brief_from_trace()`](https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.md),
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
@@ -164,15 +310,77 @@ Other agent:
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
-[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md),
+[`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
 
 ## Examples
 
 ``` r
+# An offline run: a scripted client plays the model. It needs git and
+# testthat.
+if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
+  # A repository with one function and a test that fails.
+  repo <- tempfile("repo-")
+  dir.create(file.path(repo, "R"), recursive = TRUE)
+  dir.create(file.path(repo, "tests", "testthat"), recursive = TRUE)
+  writeLines("f <- function(x) x + 0", file.path(repo, "R", "a.R"))
+  writeLines("for (f in list.files('../../R', full.names = TRUE)) source(f)",
+             file.path(repo, "tests", "testthat", "helper-load.R"))
+  writeLines("test_that('f adds one', expect_equal(f(1), 2))",
+             file.path(repo, "tests", "testthat", "test-a.R"))
+  git <- function(...) system2("git", c("-C", repo, ...), stdout = FALSE, stderr = FALSE)
+  git("init", "--quiet")
+  git("add", "-A")
+  git("-c", "user.name=you", "-c", "user.email=you@example.org",
+      "-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify",
+      "-m", "start")
+
+  # The script: view the file, edit it, then reply with no tool call.
+  call <- function(id, name, ...) {
+    list(id = id, name = name,
+         arguments = jsonlite::toJSON(list(...), auto_unbox = TRUE))
+  }
+  model <- hr_script_client(list(
+    list(reply = "", tool_calls = list(call("c1", "view", path = "R/a.R"))),
+    list(reply = "", tool_calls = list(call("c2", "edit", path = "R/a.R",
+                                            old_text = "x + 0", new_text = "x + 1"))),
+    "I changed f() to add one."))
+
+  task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat",
+                  id = "add-one")
+  res <- ag_run(task, model, hr_config("automated"), model = "mock-model",
+                run_dir = tempfile("run-"))
+  print(res)
+  # NA: the run passed, so it has no failure kind.
+  print(res$failure_kind)
+  cat(res$patch)
+  print(list.files(res$run_dir))
+}
+#> <ag_result> passed: The tests pass.
+#>   stopped because: tests_pass
+#>   3 steps, 3 model calls, 0.00 US dollars spent
+#>   test rounds: passed
+#>   patch: 7 lines
+#>   folder: /tmp/RtmpOj9VTt/run-1f29475321ed
+#> [1] NA
+#> diff --git a/R/a.R b/R/a.R
+#> index a2a3ff6..93a350e 100644
+#> --- a/R/a.R
+#> +++ b/R/a.R
+#> @@ -1 +1 @@
+#> -f <- function(x) x + 0
+#> +f <- function(x) x + 1
+#> [1] "checkpoint.rds" "config.rds"     "patch.diff"     "report.html"   
+#> [5] "result.json"    "run.json"       "spent_usd.txt"  "spill"         
+#> [9] "trace.json"    
+
 if (FALSE) { # \dontrun{
+# Not run: a real model costs money, and needs a key and a container.
 task <- ag_task(".", "Fix the failing test in tests/testthat/test-add.R.",
                 test = "testthat")
-res <- ag_run(task, hr_ellmer_client(), hr_config("automated"), sandbox = "container")
+client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
+res <- ag_run(task, client, hr_config("automated"), model = "claude-sonnet-5-5",
+              sandbox = "container")
 res
 } # }
 ```

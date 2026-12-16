@@ -24,6 +24,7 @@ document in human_decision, beside each reviewer's own."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -31,6 +32,7 @@ document in human_decision, beside each reviewer's own."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -130,7 +132,15 @@ reviewers exclude it.</p></li>
 <li><p><code>"adjudicated"</code>: the decision in <code>consensus</code>, which an adjudicator fills
 in; a disagreement with none is an error. A filled <code>consensus</code> takes
 precedence on every row, agreed or not.</p></li>
-</ul><p><code><a href="gr_calibrate.html">gr_calibrate()</a></code> given a multi-reviewer sheet without a consensus applies
+</ul><p>A sheet this function returned can be formed again under another rule, to
+compare the rules. Its <code>human_decision</code> is then the consensus formed
+before, not an adjudicator's ruling, so with no <code>consensus</code> column only the
+rows whose <code>consensus_from</code> is <code>"adjudicated"</code> are read as rulings. Rulings
+given in <code>human_decision</code> (a sheet with no <code>consensus</code> column) are copied
+to a <code>consensus</code> column of the result, so a rule that did not use them
+does not lose them and forming again under any rule gives what forming the
+first sheet under that rule does.</p>
+<p><code><a href="gr_calibrate.html">gr_calibrate()</a></code> given a multi-reviewer sheet without a consensus applies
 <code>"adjudicated"</code>, so it stops on a disagreement nobody settled and says how
 many there were.</p>
     </div>

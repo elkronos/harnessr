@@ -16,9 +16,9 @@ layers:
   change as a patch with a record of every step.
 
 The document and agent layers are built on the core and use only its
-exported functions. Most of this guide covers the core and the document
-layer; “The coding-agent layer” near the end points to the guides for
-the third. You need no experience with language models.
+exported functions. This guide gives each layer one worked example, then
+shows how to read the record of a run. You need no experience with
+language models.
 
 The examples below that run use a stand-in model offline, so they need
 no account and cost nothing.
@@ -275,15 +275,45 @@ as.data.frame(tr)[, c("stage", "model", "tokens_in", "tokens_out", "usd")]
 #> 1   ask mock-model        14         13   0
 ```
 
+A trace also records events: things that happened in a run and were not
+requests, such as a request refused at a limit or a tool call of a
+coding agent.
+[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
+returns one row per event. One plain call that succeeded has none, so
+this shows only the columns; “What a run did” below reads the events of
+an agent run:
+
+``` r
+
+hr_trace_events(tr)
+#> [1] step   at     at_utc kind   label  detail note  
+#> <0 rows> (or 0-length row.names)
+```
+
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+writes a trace as one HTML page you can open in a browser or send to
+someone. `timeline = TRUE` adds a drawing of the run’s steps from left
+to right, with a bar for each request and the cost so far as a line. It
+returns the path of the file:
+
+``` r
+
+page <- hr_trace_html(tr, tempfile(fileext = ".html"), timeline = TRUE)
+file.exists(page)
+#> [1] TRUE
+```
+
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
 writes a trace to a file, and
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
 answers the same calls from that file later, with no model and no key.
 “The trace” in
 [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
-covers what it records, and
+covers what it records,
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
-covers replay.
+covers replay, and
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
+reads a run back for what it did, what it cost and why it failed.
 
 ### Prices and limits
 
@@ -767,7 +797,7 @@ table(factor(settings$stage, unique(settings$stage)))
 #>       ingest      segment         read       screen      extract   synthesise 
 #>           22           20           52           34           10           31 
 #>     evaluate conversation      options 
-#>           31           25           46
+#>           33           25           46
 ```
 
 | stage | settings | where you set it | guide |
@@ -778,7 +808,7 @@ table(factor(settings$stage, unique(settings$stage)))
 | screen | 34 | the arguments of [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) and the functions beside it | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
 | extract | 10 | the arguments of [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
 | synthesise | 31 | the arguments of [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) and the functions beside it | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
-| evaluate | 31 | the arguments of [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md), [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md) and [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md) | [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md), [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md), [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md) |
+| evaluate | 33 | the arguments of [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md), [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md) and [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md) | [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md), [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md), [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md) |
 | conversation | 25 | the arguments of [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md), [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md) and [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md) | [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md) |
 | options | 46 | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md), for the whole session | [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md), [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md), [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md), [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md), [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md) |
 
@@ -820,7 +850,7 @@ The spending limits are the exception: they are safety rules and stay
 on.
 
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
-lists all 271 with their defaults and where each default came from, and
+lists all 273 with their defaults and where each default came from, and
 [`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
 returns them in R. The settings page links each setting that has a
 walkthrough to it; the walkthroughs sit at the end of ten guides. Each
@@ -848,7 +878,7 @@ from.
 [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
 covers each of these.
 
-## The coding-agent layer
+## A coding-agent run
 
 The `ag_` functions point a model at a git repository.
 [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
@@ -863,94 +893,183 @@ such as `"passed"` or `"budget"`, and returns its change as a patch.
 Your working tree changes only when you turn on applying patches and the
 tests pass.
 
-A run is set up by a run configuration from
+The example needs git. Where git is not installed, the chunks in this
+section and the next are shown and not run. Here is a small repository:
+a function `f()` that should add one, and a test that says so.
+
+``` r
+
+make_repo <- function(files) {
+  dir <- tempfile("toy-")
+  for (f in names(files)) {
+    dir.create(dirname(file.path(dir, f)), recursive = TRUE, showWarnings = FALSE)
+    writeLines(files[[f]], file.path(dir, f))
+  }
+  git <- function(...) system2("git", c("-C", dir, ...), stdout = FALSE, stderr = FALSE)
+  git("init", "--quiet")
+  git("add", "-A")
+  git("-c", "user.name=you", "-c", "user.email=you@example.org", "commit", "--quiet",
+      "-m", "start")
+  dir
+}
+repo <- make_repo(list(
+  "R/a.R" = "f <- function(x) x + 0",
+  "tests/testthat/helper-load.R" =
+    "for (f in list.files('../../R', full.names = TRUE)) source(f)",
+  "tests/testthat/test-a.R" = "test_that('f adds one', expect_equal(f(1), 2))"))
+task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
+```
+
+A real model decides which tools to call. Here
+[`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md)
+plays the part with replies written in advance: it views the file, edits
+it, then replies with no tool call, which means it thinks it is done.
+
+``` r
+
+tool_call <- function(id, name, ...) {
+  list(id = id, name = name, arguments = jsonlite::toJSON(list(...), auto_unbox = TRUE))
+}
+model <- hr_script_client(list(
+  list(reply = "", tool_calls = list(tool_call("c1", "view", path = "R/a.R"))),
+  list(reply = "", tool_calls = list(tool_call("c2", "edit", path = "R/a.R",
+                                               old_text = "x + 0", new_text = "x + 1"))),
+  "I changed f() to add one."))
+```
+
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+runs the task under a run configuration from
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md).
 Its money, step, time, call and token caps are on by default. You can
 switch a cap off with an explicit argument, and the run then says so in
-its record and its report.
+its record and its report. The `"automated"` profile is the one for runs
+nobody watches.
 
-- [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md):
-  tasks, sandboxes, tools and what a run returns.
-- [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md):
-  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
-  its profiles, its caps and who may change each setting.
-- [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md):
-  running arms over a task set, reading what the runs show, and testing
-  a proposed change on held-out tasks before anyone adopts it.
-- [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md):
-  the sandbox, the policy and what keeps credentials out of a run.
+``` r
+
+run_dir <- tempfile("run-")
+run <- ag_run(task, model, hr_config("automated"), model = "mock-model", run_dir = run_dir)
+run
+#> <ag_result> passed: The tests pass.
+#>   stopped because: tests_pass
+#>   3 steps, 3 model calls, 0.00 US dollars spent
+#>   test rounds: passed
+#>   patch: 7 lines
+#>   folder: /tmp/RtmpGF0Qri/run-5c9543e420fd
+cat(run$patch)
+#> diff --git a/R/a.R b/R/a.R
+#> index a2a3ff6..93a350e 100644
+#> --- a/R/a.R
+#> +++ b/R/a.R
+#> @@ -1 +1 @@
+#> -f <- function(x) x + 0
+#> +f <- function(x) x + 1
+```
+
+The run passed: after the model finished, the tests ran in the sandbox
+and passed. The patch is the change against the commit the run started
+from, and nothing was written to `repo`. Every run also writes one
+folder, the *run folder*:
+
+``` r
+
+list.files(run_dir)
+#> [1] "checkpoint.rds" "config.rds"     "patch.diff"     "report.html"   
+#> [5] "result.json"    "run.json"       "spent_usd.txt"  "spill"         
+#> [9] "trace.json"
+```
+
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
+covers tasks, sandboxes, tools and each file of the run folder.
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
+covers
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+its profiles, its caps and who may change each setting.
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)
+covers the sandbox, the policy and what keeps credentials out of a run.
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
+covers running arms over a task set and testing a proposed change on
+held-out tasks before anyone adopts it.
+
+## What a run did
+
+The run folder and the trace answer what a run did after it has ended,
+with no model and no key.
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
+reads the trace of each run under a folder and changes nothing. Its
+`runs` data frame has one row per run:
+
+``` r
+
+d <- ag_diagnose(run_dir)
+d$runs[, c("status", "steps", "tool_calls", "tool_errors", "denials", "usd")]
+#>   status steps tool_calls tool_errors denials usd
+#> 1 passed     3          2           0       0   0
+```
+
+The result carries the run’s trace in `run$trace`. Its events say what
+happened between the requests. Here they include the steps of the run’s
+setup, a policy check and a tool call for each of the two calls the
+model made, and a checkpoint after each step.
+
+``` r
+
+table(hr_trace_events(run$trace)$label)
+#> 
+#> event.checkpoint      event.guard     event.policy     event.repair 
+#>                3                1                2                1 
+#>      event.setup       event.tool 
+#>               18                2
+```
+
+A run configuration switches modules on: the tools, the loop, the way
+context is kept in bounds and the check on the result. Printing a
+configuration names them in its “Modules on:” line, above the table of
+settings:
+
+``` r
+
+out <- capture.output(print(hr_config("automated")))
+writeLines(strwrap(grep("^Modules on:", out, value = TRUE), exdent = 2))
+#> Modules on: tests (verifier); clear_tool_outputs (context_strategy);
+#>   bash, create, edit, run_tests, search, view (tool); react_min (loop)
+```
+
+`report.html` in the run folder is a page for reading the run, and
+`ag_replay(run_dir)` runs it again from its recording, with no model,
+and checks that the patch comes out the same.
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
+answers the questions in turn: what did it do, what did it cost, what
+did each module change, and why did it fail.
 
 ## Next
 
+Pick the row that matches what you want to do:
+
+| I want to | Start with | Then |
+|----|----|----|
+| call a model with limits and a record | [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md) | [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md), [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md) |
+| ask a question of one document | this guide (Get started) | [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md) |
+| review a folder of documents | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) | [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md) |
+| run a coding agent on a repository | [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) | [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md), [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md) |
+| see what a run did, what it cost and why it failed | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md), [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
+| see which modules a configuration switches on, and whether they fired | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md), [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md) |
+| replay a recorded run offline | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md), [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
+| compare settings before changing one | [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md) | [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md), [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md) |
+| add a reader, tool or step of my own | [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md) | [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md) |
+
 [`vignette("articles")`](https://elkronos.github.io/harnessr/articles/articles.md)
 gives one paragraph per guide, with the functions each one shows.
-
-The core guides:
-
-- [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
-  the calls underneath every guide here: clients, what a call returns,
-  the trace, structured replies and errors by class.
-- [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md):
-  what harnessr knows about a model, the prices you set, cost estimates
-  and token counts.
-- [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md):
-  how a prompt is kept inside a model’s context window, and what is cut
-  when it does not fit.
-- [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md):
-  how hard a reasoning model reasons, by stage or raised only when a
-  stage goes wrong, and what that costs.
-- [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md):
-  limits and the governor, caching a run so you pay for it once, and
-  replaying it.
-- [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md):
-  trace and benchmark files, an HTML page of a run, and a store that
-  keeps many runs and copies them into a database.
-- [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md):
-  building a run of your own from steps, and comparing it with the
-  recipes.
-- [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
-  and
-  [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md):
-  benchmarks and comparisons of configurations, with intervals.
-- [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):
-  a model judge, its rubric, and the human review that validates it.
-- [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md):
-  every setting of every stage, with its default and where the default
-  came from.
-- [`?hr_options`](https://elkronos.github.io/harnessr/reference/hr_options.md):
-  every option, with its default.
-
-The document guides:
-
-- [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md):
-  getting text out of PDFs, Word files, web pages and scans, and
-  cleaning it.
-- [`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md):
-  cutting documents into chunks, and comparing chunkings before you
-  spend anything.
-- [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md):
-  the reading strategies and recipes, what each costs, and how to
-  choose.
-- [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md):
-  many documents and literature reviews, from a search export to a
-  written review.
-- [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md):
-  adding your own extractors, cleaners, segmenters, readers and
-  embedders.
-
-The coding-agent guides are
-[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md),
-[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md),
-[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
-and
-[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md),
-listed in “The coding-agent layer” above.
-
-`browseVignettes("harnessr")` lists all the guides.
+`browseVignettes("harnessr")` lists all the guides, and
+[`?hr_options`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+lists every option with its default.
 
 ## Glossary
 
 **API key**: a password identifying your account to a provider.
+
+**Cap**: a limit on money, steps, time, calls or tokens that ends a run
+when it is reached.
 
 **Chunk**: a piece of a document small enough to send to the model.
 
@@ -958,6 +1077,11 @@ listed in “The coding-agent layer” above.
 
 **Embedding**: a list of numbers standing for a piece of text, used to
 find chunks similar to a question.
+
+**Event**: something a trace records that is not a request, such as a
+tool call, a policy decision or a refused request.
+[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
+lists them.
 
 **Evidence**: the text an answer rests on, in `ans$evidence`.
 
@@ -971,6 +1095,9 @@ not fit and were left out, the run stopped early, a reading strategy
 fell back to a simpler method, or pages of the document never became
 text. Printing the answer says which.
 
+**Patch**: the change a coding-agent run returns, as a diff against the
+commit it started from.
+
 **Prompt**: the text sent to a model in one request.
 
 **Provider**: the company or program that runs the model.
@@ -980,9 +1107,18 @@ text. Printing the answer says which.
 **Recipe**: a named combination of an ingest, a segmentation and a
 reader.
 
+**Run folder**: the files one coding-agent run writes, among them
+`run.json`, `trace.json`, `patch.diff`, `result.json` and `report.html`.
+
+**Sandbox**: the fresh copy of the repository a coding-agent run works
+in.
+
 **Segmenter**: a method of cutting text into chunks.
+
+**Terminal state**: how a coding-agent run ended, one of eight, such as
+`"passed"` or `"budget"`.
 
 **Token**: the unit models read and providers charge by, roughly four
 characters of English.
 
-**Trace**: the record of every request and reply in a run.
+**Trace**: the record of every request, reply and event in a run.

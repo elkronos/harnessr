@@ -856,11 +856,11 @@ trace leaves them out, since it lists requests only:
 ``` r
 
 tr
-#> <gr_trace run_20261216050746.011_ff40e1>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261216132038.920_5ae546>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   steps: truncate x1 
 #>   cost: no cost recorded
 #>   time: 0.00 s (requests 0%, local 0%, overhead 100%)
-#>   started: 2026-12-16T05:07:46.011Z
+#>   started: 2026-12-16T13:20:38.920Z
 ```
 
 Two other parts of the core read or write these steps.
@@ -1928,22 +1928,32 @@ results and the model’s replies.
 runs a context strategy on such a list and returns what the next request
 should carry. It leaves the list you give it unchanged, so keep the full
 history and apply the strategy again before each request. Four
-strategies are built in:
+strategies for a message list are built in:
 
 - `"none"` sends every message as it is.
 - `"clear_tool_outputs"` replaces the oldest tool results with a stub
   that keeps the call’s id, so the model can call the tool again.
 - `"clear_then_summary"` clears first, and if the messages are still
   over `keep`, folds the oldest into one summary written by `client` (by
-  `summary_model` when you give one). Without a client, or when the
-  summary request fails, it stops after clearing and says so in its
-  events.
-- `"state_snapshot"` first clears the results a later call made stale:
-  an earlier read of a file that was read or changed again, or an
-  earlier test run. If the messages are still over `keep`, the oldest
-  results go too. Then one message states where the work stands: each
-  file the calls touched, with the last call on it, and the start of the
-  last test run’s result. A new snapshot replaces the one before.
+  `summary_model` when you give one). It decides the trigger once, on
+  the messages you give it, so clearing that brings them under `trigger`
+  but not under `keep` does not stop the fold. Without a client, or when
+  the summary request fails, is cut off at its output cap
+  (`summary_max_output`, or the client’s own) or comes back no shorter
+  than what it would replace, it stops after clearing and says so in an
+  event with choice `"summary_skipped"`.
+- `"state_snapshot"` first clears the results a later call made stale,
+  by three rules. A result is stale when a later call is the same call
+  again (the same tool with the same arguments), or when its call named
+  a file in `path` and a later call of a write tool (`write_tools`,
+  `"edit"` and `"create"` by default) names the same file. A test run
+  (`test_tools`, `"run_tests"` by default) is stale only when the same
+  test run came later: a run of other tests does not replace it, and two
+  reads of different line ranges of one file both stay. If the messages
+  are still over `keep`, the oldest results go too. Then one message
+  states where the work stands: each file the calls touched, with the
+  last call on it, and the start of the last test run’s result. A new
+  snapshot replaces the one before.
 
 A strategy acts only once the messages pass `trigger` (0.7) of `budget`
 tokens, and cuts until they are at or under `keep` (0.5). The system
@@ -2019,6 +2029,8 @@ attributes(capped)[c("truncated", "tokens")]
 A conversation’s condense modes run through the same kind of module,
 each as a strategy’s conversation method, and send the requests
 described in [Conversations](#conversation).
+`hr_modules("context_strategy")` therefore lists a fifth, `"summary"`, a
+conversation’s summary mode.
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
 adds a strategy of your own (see
 [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)).
@@ -2034,6 +2046,18 @@ window), the most tokens the agent plans its conversation for.
 covers them, and
 [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
 the agent.
+
+To see what another strategy would have sent on a run you already
+recorded, without calling a model, see “Another context strategy,
+offline” in
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md):
+it covers
+[`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md)
+and
+[`hr_context_compare()`](https://elkronos.github.io/harnessr/reference/hr_context_compare.md).
+[`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md),
+which reads back the text a compaction took out of a run, is in “What
+did each module change?” there.
 
 > These defaults are provisional: a measurement study now under way will
 > inform them, and any change will be announced in NEWS. See “Where

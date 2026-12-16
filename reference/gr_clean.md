@@ -34,11 +34,15 @@ gr_clean(text, steps = NULL, opts = list())
   Named list passed to every step. Each step also finds in it `.blocks`,
   all the blocks as they stand before that step, for a step that decides
   by what the rest of the document says (as `hyphenation` and
-  `headers_footers` do); and `.pages`, a page per block, where the
-  caller gives one
+  `headers_footers` do); `.index`, for a step applied block by block,
+  the position in `.blocks` of the block it was given; and `.pages`, a
+  page per block, where the caller gives one
   ([`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
-  does); and `.source_type`, the name of the extractor that read the
-  file (`"md"`, `"pdf"`, `"txt"` ...), which
+  does: without it `page_numbers` keeps a line that is only a number and
+  a full stop, and `headers_footers` takes fewer lines, see
+  [`gr_cleaners()`](https://elkronos.github.io/harnessr/reference/gr_cleaners.md));
+  and `.source_type`, the name of the extractor that read the file
+  (`"md"`, `"pdf"`, `"txt"` ...), which
   [`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
   gives for a file and which `references` reads (see
   [`gr_cleaners()`](https://elkronos.github.io/harnessr/reference/gr_cleaners.md)).

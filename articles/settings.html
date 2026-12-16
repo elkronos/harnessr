@@ -34,6 +34,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -41,6 +42,7 @@
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -100,10 +102,13 @@ and last the building blocks the document settings choose between.
 harnessr builds the tables from <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code>,
 <code><a href="../reference/hr_config.html">hr_config()</a></code> and the registries at knit time, so they match
 the installed code.</p>
-<p>A setting with a walkthrough links to it. The walkthrough is a
-section of a guide that covers what the setting trades off, the signs
-that you should change it, where its default came from and how to test a
-change.</p>
+<p>A core or document setting has a row with a description. A run
+setting of the coding agent is listed with its name, default and
+evidence label, and the guides linked beside its group describe it.</p>
+<p>A core or document setting with a walkthrough links to it. The
+walkthrough is a section of a guide that covers what the setting trades
+off, the signs that you should change it, where its default came from
+and how to test a change.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/elkronos/harnessr" class="external-link">harnessr</a></span><span class="op">)</span></span>
 <span><span class="va">old</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">FALSE</span>, embedder <span class="op">=</span> <span class="st">"lexical"</span><span class="op">)</span></span>
@@ -115,7 +120,7 @@ change.</p>
 <span><span class="co">#&gt;               </span></span>
 <span><span class="co">#&gt;                advanced basic</span></span>
 <span><span class="co">#&gt;   options            41     5</span></span>
-<span><span class="co">#&gt;   evaluate           21    10</span></span>
+<span><span class="co">#&gt;   evaluate           23    10</span></span>
 <span><span class="co">#&gt;   conversation       24     1</span></span>
 <span><span class="co">#&gt;   ingest             19     3</span></span>
 <span><span class="co">#&gt;   segment            17     3</span></span>
@@ -152,19 +157,33 @@ behind each status. For the full help, see <code><a href="../reference/gr_read_s
 <div class="section level2">
 <h2 id="where-defaults-come-from">Where defaults come from<a class="anchor" aria-label="anchor" href="#where-defaults-come-from"></a>
 </h2>
-<p>Every default on this page is the value the installed code uses. The
-<code>status</code> column, and the evidence label in the run settings
-below, say how firm each one is:</p>
+<p>Every default on this page is the value the installed code uses. Two
+sets of labels say how firm each one is.</p>
+<p>The <code>status</code> column of the core and document tables has
+three values: <code>measured</code> (a comparison of the options backs
+the default), <code>cited</code> (a published source or a design rule
+gives it) and <code>untested</code> (a starting value nobody has
+compared with the alternatives yet).</p>
+<p>The run settings of the coding agent print with one of four evidence
+labels:</p>
 <ul>
-<li>A <code>measured</code> (or <code>tested</code>) default rests on a
-comparison of the options.</li>
-<li>A <code>cited</code> default follows common practice or a design
-rule. The safety settings belong here: caps on, network off, a person
-asked before anything leaves the workspace. These are choices, and
-harnessr keeps them whatever a measurement shows.</li>
-<li>An <code>untested</code> (or <code>guess</code>) default is a
-starting value nobody has compared with the alternatives yet. Caps,
-thresholds and token limits mostly sit here.</li>
+<li>
+<code>tested</code>: a comparison of the options backs the
+default.</li>
+<li>
+<code>practice</code>: the default follows common practice in coding
+agents.</li>
+<li>
+<code>inferred</code>: the default is reasoned from published work
+or a design rule, and is not measured here. Most safety settings belong
+here: network off, a person asked before anything leaves the workspace.
+These are choices, and harnessr keeps them whatever a measurement
+shows.</li>
+<li>
+<code>guess</code>: a starting value to calibrate. Caps, thresholds
+and token limits mostly sit here, and so do
+<code>safety.max_denials</code>, <code>safety.new_tests</code> and
+<code>safety.data_framing</code>.</li>
 </ul>
 <p>The untested defaults, and the defaults that depend on the model, are
 provisional. A measurement study now under way will inform them, on more
@@ -683,12 +702,12 @@ benchmark is held to. <code><a href="../reference/gr_compare.html">gr_compare()<
 layer, and this table lists it with the other comparisons.</p>
 <table class="table">
 <colgroup>
+<col width="4%">
+<col width="5%">
 <col width="7%">
-<col width="9%">
-<col width="12%">
-<col width="3%">
-<col width="3%">
-<col width="64%">
+<col width="1%">
+<col width="1%">
+<col width="79%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
@@ -820,6 +839,30 @@ bootstrap: c(items = , clusters = ), both reached.</td>
 <td align="left"></td>
 <td align="left">The fewest runs for which the report gives intervals;
 below it the report is descriptive only.</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>budget_stops</code></td>
+<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
+<td align="left"><code>withhold</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">What the registered non-inferiority test does when a
+reportable run of an arm the registration names ended in a budget stop:
+“withhold” (the default, the test is not run), “drop_items” (it runs on
+the items none of those arms was stopped on, and only when the stops
+look like the budget running out) or “count_wrong” (the stops count as
+wrong, as elsewhere in the report).</td>
+</tr>
+<tr class="even">
+<td align="left"><code>registered_items</code></td>
+<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
+<td align="left"><code>require</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">What a report with a registration does when the table
+does not hold the items the registration was made for: “require” (the
+default) refuses it with hr_registration_mismatch, “note” reports it and
+says so in a note.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>mode</code></td>
@@ -2972,6 +3015,7 @@ under “guesses, to calibrate”.</p>
 <span><span class="co">#&gt;   tools.timeout_s                300                    guess</span></span>
 <span><span class="co">#&gt;   context.trigger_fraction       0.7                    guess</span></span>
 <span><span class="co">#&gt;   context.max_tokens             240000                 guess</span></span>
+<span><span class="co">#&gt;   repair.best_by                 passed                 guess</span></span>
 <span><span class="co">#&gt;   guards.repeat_threshold        3                      guess</span></span>
 <span><span class="co">#&gt;   budget.max_steps               100                    guess</span></span>
 <span><span class="co">#&gt;   budget.max_usd                 3                      guess</span></span>
@@ -2988,6 +3032,143 @@ under “guesses, to calibrate”.</p>
 <span><span class="co">#&gt;   improve.propose_tools          FALSE                  guess</span></span>
 <span><span class="co">#&gt;   instructions.max_tokens        4000                   guess</span></span>
 <span><span class="co">#&gt;   params.model_bounds                                   guess</span></span></code></pre></div>
+<p>The print gives no description. The part of a name before the dot is
+its group, and each group has a guide section that explains it:</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th>Group</th>
+<th>What it sets</th>
+<th>Explained in</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>model.*</code></td>
+<td>The model that runs the loop, the model that writes summaries,
+reasoning effort and thinking.</td>
+<td>“Running with a real model” in <code><a href="../articles/agent.html">vignette("agent")</a></code>;
+<code><a href="../articles/effort.html">vignette("effort")</a></code>
+</td>
+</tr>
+<tr class="even">
+<td><code>loop.*</code></td>
+<td>The control loop, and how many malformed tool calls in a row stop a
+run.</td>
+<td>“Guards and caps” in <code><a href="../articles/agent.html">vignette("agent")</a></code>
+</td>
+</tr>
+<tr class="odd">
+<td><code>tools.*</code></td>
+<td>The tools the model may call, extra registered tools, how much of a
+tool’s output stays inline, and the time one call may take.</td>
+<td>“Tools and the policy” and “The run folder” in
+<code><a href="../articles/agent.html">vignette("agent")</a></code>; <a href="agent-safety.html#sandboxes">“Sandboxes”</a> in
+<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>
+</td>
+</tr>
+<tr class="even">
+<td><code>context.*</code></td>
+<td>How old context is cut when the window fills, when, and whether
+constraints are restated afterwards.</td>
+<td>
+<a href="context.html#strategies">“Context strategies”</a> in
+<code><a href="../articles/context.html">vignette("context")</a></code>; “Another context strategy, offline” in
+<code><a href="../articles/observe.html">vignette("observe")</a></code>
+</td>
+</tr>
+<tr class="odd">
+<td>
+<code>verifier.*</code>, <code>repair.*</code>
+</td>
+<td>What accepts a result, whether the deciding tests run once before
+the model starts, and the repair rounds after a failed test run.</td>
+<td>“The test gate and repair rounds” in
+<code><a href="../articles/agent.html">vignette("agent")</a></code>
+</td>
+</tr>
+<tr class="even">
+<td><code>guards.*</code></td>
+<td>Warnings and stops for repeated calls, a nearly spent cap, a reply
+cut at the output cap and a finish with no change.</td>
+<td>“Guards and caps” in <code><a href="../articles/agent.html">vignette("agent")</a></code>
+</td>
+</tr>
+<tr class="odd">
+<td><code>budget.*</code></td>
+<td>The caps on one run: steps, US dollars, seconds, model calls and
+tokens.</td>
+<td>
+<a href="configuration.html#caps">“Caps”</a> in
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code>
+</td>
+</tr>
+<tr class="even">
+<td><code>safety.*</code></td>
+<td>The sandbox, the command policy, the network, secrets, denials,
+tests the model may add, and whether a passed patch is applied to your
+tree.</td>
+<td>
+<a href="agent-safety.html#policy">“The policy”</a>, <a href="agent-safety.html#sandboxes">“Sandboxes”</a> and <a href="agent-safety.html#secrets">“Secrets”</a> in
+<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>; <a href="configuration.html#who-sets-what">“Who may change a setting”</a>
+in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>
+</td>
+</tr>
+<tr class="odd">
+<td>
+<code>objective.*</code>, <code>controller.*</code>
+</td>
+<td>What a run optimises, and rules that pick a registered profile by
+task family.</td>
+<td>
+<a href="configuration.html#objectives">“Objectives and measured
+profiles”</a> in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>
+</td>
+</tr>
+<tr class="even">
+<td><code>oversight.*</code></td>
+<td>What the model is told to do with a task that leaves things open,
+and whether it states its confidence.</td>
+<td>“Assumptions, questions and stated confidence” in
+<code><a href="../articles/agent.html">vignette("agent")</a></code>
+</td>
+</tr>
+<tr class="odd">
+<td>
+<code>instructions.*</code>, <code>knowledge.*</code>,
+<code>scratch.file</code>
+</td>
+<td>The instruction files read from the repository, curated reference
+material offered read-only, and a notes file.</td>
+<td>
+<code><a href="../reference/hr_instructions.html">?hr_instructions</a></code> for the instruction files</td>
+</tr>
+<tr class="even">
+<td><code>improve.*</code></td>
+<td>What the drift monitor does with a run log, and whether a tool may
+be drafted for review.</td>
+<td>
+<a href="configuration.html#improve">“Self-improvement settings”</a>
+in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>
+</td>
+</tr>
+<tr class="odd">
+<td><code>params.*</code></td>
+<td>Whether a model may change a setting during a run, and within which
+bounds.</td>
+<td>
+<a href="configuration.html#model-set">“Settings a model may
+change”</a> in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>
+</td>
+</tr>
+</tbody>
+</table>
+<p>To see which modules a configuration switches on, read the “Modules
+on” line of the print; “What did each module change?” in
+<code><a href="../articles/observe.html">vignette("observe")</a></code> shows whether they fired in a run.</p>
 <p>The caps above apply under every profile. <code>"laptop"</code> and
 <code>"automated"</code> use the values as listed;
 <code>"automated"</code> marks the run as one nobody watches, so no
@@ -3125,8 +3306,8 @@ result)</td>
 <td align="left">early</td>
 <td align="left">FALSE</td>
 <td align="left">Drop running heads and feet: short lines repeated at
-the top or bottom of many pages, or at the edge of blocks where pages
-are not known</td>
+the top or bottom of many pages, or at the edge of blocks of two or more
+lines where pages are not known (cleaner_opts$header_no_pages)</td>
 </tr>
 <tr class="even">
 <td align="left">hyphenation</td>
@@ -3142,8 +3323,8 @@ compounds (‘Anglo-’) are left alone</td>
 <td align="left">early</td>
 <td align="left">TRUE</td>
 <td align="left">Drop decorated page-number lines (‘Page 4’, ‘- 12 -’,
-‘[12]’, and ‘12.’ unless the line before runs on into it); bare numbers
-are kept</td>
+‘[12]’, and ‘12.’ at the top or bottom of a known page unless the line
+before runs on into it); bare numbers are kept</td>
 </tr>
 <tr class="even">
 <td align="left">references</td>
@@ -3647,6 +3828,9 @@ intervals.</li>
 <li>
 <code><a href="../articles/configuration.html">vignette("configuration")</a></code>: the coding agent’s run
 settings, profiles and caps.</li>
+<li>
+<code><a href="../articles/observe.html">vignette("observe")</a></code>: what a run did with its settings,
+what it cost and why it failed.</li>
 <li>
 <code><a href="../reference/gr_settings_table.html">?gr_settings_table</a></code>: how the table is built, and its
 columns.</li>

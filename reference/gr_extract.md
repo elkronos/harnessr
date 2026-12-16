@@ -138,17 +138,23 @@ An object of class `gr_extraction`:
 
   One row per document: `document`, one column per field in the schema
   and of that field's type, then `n_filled`, `n_unverified`,
-  `conflicts`, `status`, `duplicate_of`, `error` (with
+  `unknown_fields`, `conflicts`, `status`, `duplicate_of`, `error` (with
   `agreement_columns = TRUE`, a `<field>_agreement` and a
   `<field>_conflict` column for each field after the field columns; with
   `resolve = "model"`, a `model_picks` column after `error`: the fields
   whose value a model call chose, comma-separated, or `NA` when none
-  was). `status` is the run status from `summary`, except that a
-  document some of whose extraction requests failed is `"incomplete"`
-  (or `"failed"` if all did), and one whose extraction requests all
-  succeeded is not `"failed"` for another request's failure; see the
-  section on `NA` below. A document whose cleaned text repeats one
-  already read is not read again (see
+  was). `unknown_fields` names the fields whose empty cell in that row
+  is unknown and not a finding, comma-separated, or `NA` when there is
+  none: a value was given that could not be read as the field's type
+  ("120 (60 per arm)" in an integer field), or a request failed and the
+  field may sit in the part that was not read.
+  [`gr_extract_agreement()`](https://elkronos.github.io/harnessr/reference/gr_extract_agreement.md)
+  leaves those cells out. `status` is the run status from `summary`,
+  except that a document some of whose extraction requests failed is
+  `"incomplete"` (or `"failed"` if all did), and one whose extraction
+  requests all succeeded is not `"failed"` for another request's
+  failure; see the section on `NA` below. A document whose cleaned text
+  repeats one already read is not read again (see
   [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)),
   so `subset(x$table, is.na(duplicate_of))` is the set of distinct
   documents.
@@ -313,14 +319,14 @@ f <- tempfile(fileext = ".txt")
 writeLines("We ran a randomised controlled trial. We enrolled 120 participants.", f)
 
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file20e97191a007.txt
-#> Extracting 'file20e97191a007.txt' with the 'txt' extractor.
+#> [1/1] file1f2923f33804.txt
+#> Extracting 'file1f2923f33804.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~22 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).
 x$table[, c("document", "design", "n", "n_unverified", "status")]
 #>               document                      design   n n_unverified status
-#> 1 file20e97191a007.txt randomised controlled trial 120            0     ok
+#> 1 file1f2923f33804.txt randomised controlled trial 120            0     ok
 x$evidence[, c("field", "quote", "verified")]
 #>    field                                 quote verified
 #> 1 design We ran a randomised controlled trial.     TRUE

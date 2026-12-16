@@ -38,6 +38,17 @@ for a module of any kind.
 [`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md)
 introduces the package.
 
+Which section you need:
+
+- A document module: “Getting text in: extractors and cleaners” to
+  “Using what you registered”.
+- A core or coding-agent module: “Registering any kind with
+  hr_register()”, then [a tool](#tool), [a verifier](#verifier), [a
+  sandbox or a loop](#sandbox-loop), or [a kind of object in the run
+  store](#store-kind).
+- What a module may do, and whether it fired in a run: [Module
+  cards](#cards) and [the contract](#contract).
+
 ## Setting up
 
 The examples run offline.
@@ -1064,7 +1075,7 @@ hr_check_module(in_range, function() {
 #>   ok    fails_control
 ```
 
-### Module cards
+## Module cards
 
 A card says, in a fixed form, what a module is for and what it may do:
 when it acts, whether it changes the requests a run sends or makes extra
@@ -1093,6 +1104,12 @@ hr_module_card("verifier", "in_range")
 #>   egress:    none; untrusted input: no; hidden tests: no
 #>   optimiser: none; measure again on a new model: yes
 ```
+
+[`hr_set_module_card()`](https://elkronos.github.io/harnessr/reference/hr_set_module_card.md)
+gives a card to a module that is already registered, or takes it away
+with `card = NULL`. It is for a module a layer registers through a
+function of its own, such as the coding agent’s built-in tools.
+Registering the module again drops the card.
 
 With a card, the conformance check adds three rules that read it:
 `card_events_known` (each event is a type
@@ -1131,7 +1148,8 @@ hr_check_card_events("context_strategy", "clear_tool_outputs",
 [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
 reads a trace by the cards: how often each carded module fired, and at
 which steps. A module that never fired has a row with 0, so one switched
-on that did nothing shows.
+on that did nothing shows. It reads any trace, a saved coding-agent run
+included.
 
 ``` r
 
@@ -1175,7 +1193,15 @@ substr(svg, 1, 4)
 #> [1] "<svg"
 ```
 
-### Module contract 0.4
+A printed
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+names the modules it switches on in its “Modules on:” line
+([`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)).
+“What did each module change?” in
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
+reads a coding-agent run by its cards.
+
+## Module contract 0.4
 
 The module contract is what the core requires of a module and what a
 conformance report says about it. Its version is 0.4, and it covers five
@@ -1243,3 +1269,6 @@ version.
   the sandbox and policy around them.
 - [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md):
   the run store your stored kinds go into.
+- [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md):
+  reading a run by its module cards: which modules a configuration
+  switched on, and whether they fired.

@@ -638,13 +638,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261216050758.205_989a6f>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261216132050.767_8fead7>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-12
-#>   time: 0.01 s (requests 36%, local 0%, overhead 64%)
+#>   time: 0.01 s (requests 27%, local 0%, overhead 73%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-12-16T05:07:58.205Z
+#>   started: 2026-12-16T13:20:50.767Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -726,7 +726,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1      0.01         0       0          0        0.3573         0.6427
+#> 1      0.01         0       0       0.01        0.2732         0.7268
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,
@@ -888,8 +888,9 @@ reads.
 [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
 records a typed event of an agent loop on a trace: a tool call and what
 it returned, a policy decision, a compaction, a cap reached, a guard
-that fired, a checkpoint, a setting a model changed or a profile chosen.
-Each type needs a few fields by name
+that fired, a checkpoint, a setting a model changed, a profile chosen, a
+setting the run started with (`"setup"`) or a round of the test gate
+(`"repair"`). Each type needs a few fields by name
 ([`?hr_trace_event`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
 lists them), and each is a local step labelled `"event.<type>"`, so
 [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
@@ -911,6 +912,13 @@ gives each type of event a section of its own, and
 reads back the events that are choices. The coding agent records every
 tool call, policy decision and checkpoint this way
 ([`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)).
+
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
+reads a whole run back from these events: what it did, what it cost,
+which modules fired and why it failed. With `timeline = TRUE`,
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+draws the steps in order (“A report of a run” in
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)).
 
 ## Structured replies
 
@@ -1910,7 +1918,7 @@ hr_trace()$actor[c("system", "owner", "run_by")]
 hr_options(prev)
 ```
 
-## Where the document layer builds on this
+## Where the layers build on this
 
 Every reading function in the document layer makes its chat requests
 with
@@ -1924,6 +1932,20 @@ takes the same clients and returns the trace of its run in `$trace`;
 [`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md)
 starts there.
 
+The coding agent builds on the same calls.
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+sends each request of its loop with
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
+on a trace whose governor
+[`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md)
+built from the run’s configuration. It records the settings the run
+started with, its tool calls, policy decisions, guards, checkpoints and
+repair rounds with
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md),
+and returns the trace in `$trace`;
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
+starts there.
+
 ## Next
 
 - [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md):
@@ -1935,9 +1957,12 @@ starts there.
 - [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md):
   limits, the governor, caching across sessions, and replaying a whole
   run.
+- [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md):
+  reading a run back from its trace: what it did, what it cost, which
+  modules fired and why it failed.
 - [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md):
-  trace files, the HTML report of a run, and a store that keeps many
-  runs.
+  trace files, the HTML report of a run with its timeline, and a store
+  that keeps many runs.
 - [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md):
   steps and chains built from calls like these, and a draft, check and
   revise chain for code a model writes.
@@ -1946,7 +1971,8 @@ starts there.
 - [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):
   a model judge, its rubric, and the people who check it.
 - [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md):
-  registering your own modules and checking them against the contract.
+  registering your own modules, the cards that say what each may do, and
+  checking them against the contract.
 - [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md):
   the coding agent, which runs its loop on these calls.
 - [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md):

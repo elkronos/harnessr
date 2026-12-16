@@ -34,6 +34,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -41,6 +42,7 @@
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -144,7 +146,7 @@ also give any command as a character vector.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>, id <span class="op">=</span> <span class="st">"add-one"</span><span class="op">)</span></span>
 <span><span class="va">task</span></span>
-<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmpCSaAic/toy-36051b12ece0 (HEAD)</span></span>
+<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/Rtmpkrp7Iw/toy-3c6b4b2e0574 (HEAD)</span></span>
 <span><span class="co">#&gt;   test: testthat</span></span>
 <span><span class="co">#&gt;   prompt: Make f() add one to its argument.</span></span></code></pre></div>
 </div>
@@ -179,7 +181,7 @@ profiles and settings.</p>
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpCSaAic/run-36051f679250</span></span>
+<span><span class="co">#&gt;   folder: /tmp/Rtmpkrp7Iw/run-3c6b9507125</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>
@@ -213,18 +215,194 @@ full output of tool calls too long to show the model whole;
 <code>spent_usd.txt</code> the running spend; <code>patch.diff</code>
 the change; <code>result.json</code> the terminal state and the numbers;
 and <code>report.html</code> a page for reading the run.
-<code><a href="../reference/ag_result.html">ag_result()</a></code> reads a folder back, and
-<code><a href="../reference/ag_report.html">ag_report()</a></code> rebuilds its page.</p>
+<code><a href="../reference/ag_result.html">ag_result()</a></code> reads a folder back as the object
+<code><a href="../reference/ag_run.html">ag_run()</a></code> returned. The next section says how to read what
+is in it.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="fu">jsonlite</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/jsonlite/man/fromJSON.html" class="external-link">fromJSON</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">run_dir</span>, <span class="st">"result.json"</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"stop_reason"</span>, <span class="st">"steps"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt; List of 3</span></span>
 <span><span class="co">#&gt;  $ status     : chr "passed"</span></span>
 <span><span class="co">#&gt;  $ stop_reason: chr "tests_pass"</span></span>
 <span><span class="co">#&gt;  $ steps      : int 3</span></span></code></pre></div>
+<p><a id="diagnosing-runs"></a></p>
 </div>
 <div class="section level2">
-<h2 id="diagnosing-runs">Diagnosing runs<a class="anchor" aria-label="anchor" href="#diagnosing-runs"></a>
+<h2 id="what-a-run-did">What a run did<a class="anchor" aria-label="anchor" href="#what-a-run-did"></a>
 </h2>
+<p>A run leaves four things to read, from the shortest to the fullest.
+All of them read the record; none calls a model.</p>
+<ol style="list-style-type: decimal">
+<li>The result, <code>res</code> or <code>ag_result(run_dir)</code>: how
+the run ended and why.</li>
+<li>
+<code>report.html</code> in the run folder: one page for a
+person.</li>
+<li>
+<code>hr_decisions(res$trace)</code>: who chose what, as a data
+frame.</li>
+<li>
+<code>hr_trace_html(res$trace, timeline = TRUE)</code>: a page with
+the run drawn step by step.</li>
+</ol>
+<p>For many runs at once there is <code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code>, and for
+one run in detail <code><a href="../reference/ag_trace_mine.html">ag_trace_mine()</a></code>; both are below.
+<code><a href="../articles/observe.html">vignette("observe")</a></code> walks through all of this on one run,
+with what it cost and what each module changed.</p>
+<p>The result says how the run ended, in which state and for what
+reason, and how much it used:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">res</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"stop_reason"</span>, <span class="st">"failure_kind"</span>, <span class="st">"steps"</span>, <span class="st">"calls"</span>, <span class="st">"denials"</span>, <span class="st">"spent_usd"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt; $status</span></span>
+<span><span class="co">#&gt; [1] "passed"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $stop_reason</span></span>
+<span><span class="co">#&gt; [1] "tests_pass"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $failure_kind</span></span>
+<span><span class="co">#&gt; [1] NA</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $steps</span></span>
+<span><span class="co">#&gt; [1] 3</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $calls</span></span>
+<span><span class="co">#&gt; [1] 3</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $denials</span></span>
+<span><span class="co">#&gt; [1] 0</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $spent_usd</span></span>
+<span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
+<p><code>report.html</code> holds the state and what it means, a table
+of the run’s numbers, the test rounds, the settings that differ from the
+reference configuration, the decisions, the context at the end, any
+assumptions or questions the model listed, the final message and the
+patch. Below that comes the trace: cost, every request, and the typed
+events (run setup, tool calls, policy decisions, guards, checkpoints and
+repair rounds). <code>ag_report(res)</code> builds the page again, at
+another path if you give one. “A report of a run” in
+<code><a href="../articles/sharing.html">vignette("sharing")</a></code> covers the trace part and its
+options.</p>
+<p><code><a href="../reference/hr_decisions.html">hr_decisions()</a></code> lists each choice on the trace with its
+reason and who made it. Every run starts with one row for each of its
+main settings (the model, the loop, the tools, the context strategy, the
+verifier, the repair rounds, the sandbox and the caps), from the
+default, the profile, the configuration or an argument. The rows after
+that are the choices made while it ran: a test round’s outcome, a cap
+that stopped it, a best attempt that was kept.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">dec</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_decisions.html">hr_decisions</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span>
+<span><span class="va">dec</span><span class="op">[</span><span class="va">dec</span><span class="op">$</span><span class="va">actor</span> <span class="op">==</span> <span class="st">"user"</span> <span class="op">|</span> <span class="va">dec</span><span class="op">$</span><span class="va">point</span> <span class="op">!=</span> <span class="st">"setup"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"point"</span>, <span class="st">"choice"</span>, <span class="st">"reason"</span>, <span class="st">"actor"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;    step            point                   choice            reason   actor</span></span>
+<span><span class="co">#&gt; 1     1            setup model.actor = mock-model from the argument    user</span></span>
+<span><span class="co">#&gt; 19   28 guard: test_gate                   passed         1 passed. harness</span></span></code></pre></div>
+<p>The report has no timeline. <code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code> with
+<code>timeline = TRUE</code> writes a separate page that draws the steps
+from left to right: a bar for each request, taller for more tokens, a
+row of marks for the tool calls, compactions, guards and repair rounds,
+and the cost so far. It returns the path of the page.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">page</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace_html.html">hr_trace_html</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">trace</span>, <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".html"</span><span class="op">)</span>, timeline <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.exists</a></span><span class="op">(</span><span class="va">page</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
+<div class="section level3">
+<h3 id="why-a-run-did-not-pass">Why a run did not pass<a class="anchor" aria-label="anchor" href="#why-a-run-did-not-pass"></a>
+</h3>
+<p>The status says how a run ended. The failure kind,
+<code>res$failure_kind</code>, says why, finely enough to group runs by
+it. It is <code>NA</code> for a run that ended <code>"passed"</code> or
+<code>"submitted"</code>, and it is also in <code>result.json</code>. It
+is worked out from the result and the events on the trace, so it needs
+nothing the run did not record.</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Failure kind</th>
+<th>What it means</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>no_patch</code></td>
+<td>The run ended <code>"failed"</code> with no change to the code.</td>
+</tr>
+<tr class="even">
+<td><code>tests_failed:visible</code></td>
+<td>The tests the model could run still failed at the end.</td>
+</tr>
+<tr class="odd">
+<td><code>tests_failed:hidden_only</code></td>
+<td>The visible tests passed; the hidden tests failed.</td>
+</tr>
+<tr class="even">
+<td><code>tests_failed:never_ran</code></td>
+<td>The hidden tests failed, and no visible test ran before the end by
+any route: no <code>run_tests</code> call, no test command through
+<code>bash</code>, no visible gate round.</td>
+</tr>
+<tr class="odd">
+<td><code>tests_failed:bash_only</code></td>
+<td>The hidden tests failed; the model ran tests only as commands
+through <code>bash</code>, never with <code>run_tests</code>, and no
+visible gate round ran.</td>
+</tr>
+<tr class="even">
+<td><code>tests_failed</code></td>
+<td>The tests failed, and none of the kinds above applies.</td>
+</tr>
+<tr class="odd">
+<td><code>cap:&lt;limit&gt;</code></td>
+<td>A cap stopped the run, such as <code>cap:max_usd</code> or
+<code>cap:max_steps</code>.</td>
+</tr>
+<tr class="even">
+<td><code>guard:&lt;name&gt;</code></td>
+<td>A guard stopped the run, such as <code>guard:repeat</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>denied</code></td>
+<td>Too many tool calls were denied by the policy.</td>
+</tr>
+<tr class="even">
+<td><code>stopped</code></td>
+<td>The <code>STOP</code> file, or an interrupt, stopped the run.</td>
+</tr>
+<tr class="odd">
+<td><code>model_error</code></td>
+<td>A model call failed.</td>
+</tr>
+<tr class="even">
+<td><code>oom</code></td>
+<td>The test run ran out of memory.</td>
+</tr>
+<tr class="odd">
+<td><code>secret</code></td>
+<td>The output carried a credential’s value and was withheld.</td>
+</tr>
+<tr class="even">
+<td><code>task_invalid</code></td>
+<td>The task’s hidden tests already passed before the run.</td>
+</tr>
+<tr class="odd">
+<td><code>other</code></td>
+<td>Anything else: a harness error, or a status not listed here.</td>
+</tr>
+</tbody>
+</table>
+<p>The three kinds that name hidden tests separate failures that look
+alike. <code>tests_failed:hidden_only</code> is a change that satisfied
+every test the model could see and still was not right.
+<code>tests_failed:never_ran</code> is a model that finished without
+checking its work at all, and <code>tests_failed:bash_only</code> one
+that checked it only with its own commands, which is what to expect
+under <code>tools.catalog = "bash_only"</code>. “The test gate and
+repair rounds” below shows a <code>tests_failed:visible</code> run and a
+<code>tests_failed:hidden_only</code> one.</p>
+</div>
+<div class="section level3">
+<h3 id="a-folder-of-runs">A folder of runs<a class="anchor" aria-label="anchor" href="#a-folder-of-runs"></a>
+</h3>
 <p>A pass rate says how often runs passed, not why the others did not.
 <code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code> reads the trace of each run under a folder,
 one run or many at any depth, and changes nothing. It returns a row per
@@ -233,25 +411,114 @@ tool errors, denials, test runs that could not run the tests,
 compactions and lost prompt caches), a row per problem with its step,
 tool and the first line of what the run was told, and a few findings in
 words:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_diagnose.html">ag_diagnose</a></span><span class="op">(</span><span class="va">run_dir</span><span class="op">)</span></span>
 <span><span class="va">d</span></span>
 <span><span class="co">#&gt; &lt;ag_diagnosis&gt; 1 run(s), 0 issue(s)</span></span>
 <span><span class="co">#&gt;   status: passed 1</span></span>
-<span><span class="co">#&gt; - Of 1 second(s) in all, 0% went waiting on the model, 0% on tools (0% on test runs).</span></span>
+<span><span class="co">#&gt; - Of 2 second(s) in all, 0% went waiting on the model, 0% on tools (0% on test runs).</span></span>
 <span><span class="va">d</span><span class="op">$</span><span class="va">runs</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"steps"</span>, <span class="st">"tool_calls"</span>, <span class="st">"tool_errors"</span>, <span class="st">"tests_unrun"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   status steps tool_calls tool_errors tests_unrun</span></span>
 <span><span class="co">#&gt; 1 passed     3          2           0           0</span></span></code></pre></div>
-<p>For one run, <code>hr_trace_html(trace, timeline = TRUE)</code> draws
-its steps from left to right: a bar for each request, taller for more
-tokens, a row of marks for the tool calls, compactions, guards and
-repair rounds, and the cost so far.</p>
 <p>Read over many runs, the findings point at faults no single run
 shows: a test command that never found its tests, a path the tools kept
 refusing, a rule that denied useful work, or compactions that keep
 throwing away the prompt cache. <code>d$issues</code> lists each one, so
 <code>table(d$issues$kind, d$issues$what)</code> shows which kinds come
 up most. A text that holds a credential’s value is withheld.</p>
+<p>Three more tables say what the parts of the harness did in each
+run:</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">d</span><span class="op">$</span><span class="va">modules</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">modules</span><span class="op">$</span><span class="va">fires</span> <span class="op">&gt;</span> <span class="fl">0</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kind"</span>, <span class="st">"name"</span>, <span class="st">"fires"</span>, <span class="st">"first_step"</span>, <span class="st">"last_step"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;    kind      name fires first_step last_step</span></span>
+<span><span class="co">#&gt; 11 tool      edit     1         25        25</span></span>
+<span><span class="co">#&gt; 19 tool      view     1         21        21</span></span>
+<span><span class="co">#&gt; 20 loop react_min     6         20        30</span></span>
+<span><span class="va">d</span><span class="op">$</span><span class="va">fill</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"requests"</span>, <span class="st">"max_tokens"</span>, <span class="st">"fill_max"</span>, <span class="st">"share_over_half"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   requests max_tokens     fill_max share_over_half</span></span>
+<span><span class="co">#&gt; 1        3     240000 0.0007458333               0</span></span>
+<span><span class="va">d</span><span class="op">$</span><span class="va">duplicate_share</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"results"</span>, <span class="st">"tokens"</span>, <span class="st">"duplicate_tokens"</span>, <span class="st">"duplicate_share"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   results tokens duplicate_tokens duplicate_share</span></span>
+<span><span class="co">#&gt; 1       2     28                0               0</span></span></code></pre></div>
+<p><code>d$modules</code> is <code><a href="../reference/hr_module_indicators.html">hr_module_indicators()</a></code> for
+each run: one row per module that has a card, with how often it fired
+and at which steps. It shows a context strategy that never fired, or a
+tool the model never called. A module with no fires is in the table with
+<code>fires</code> 0. “Module cards” in
+<code><a href="../articles/extending.html">vignette("extending")</a></code> says what a card holds, and a printed
+configuration lists the modules it switches on (see
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code>). <code>d$fill</code> says how
+close the prompts came to <code>context.max_tokens</code>:
+<code>fill_max</code> is the largest share one request filled, and
+<code>share_over_half</code> the share of requests past half.
+<code>d$duplicate_share</code> says how much of the tool output repeated
+an earlier result word for word, which is what
+<code>tools.view_unchanged</code> saves.</p>
+</div>
+<div class="section level3">
+<h3 id="one-run-in-detail">One run in detail<a class="anchor" aria-label="anchor" href="#one-run-in-detail"></a>
+</h3>
+<p><code><a href="../reference/ag_trace_mine.html">ag_trace_mine()</a></code> reads one run’s trace and reports where
+it went wrong: compactions, repeated tool results and calls, the largest
+turns, whether the near-budget guard fired, streaks of failures, and
+three surprises.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_trace_mine.html">ag_trace_mine</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "compactions"       "recall_need"       "duplicates"       </span></span>
+<span><span class="co">#&gt; [4] "repeated_steps"    "largest_turn"      "near_budget"      </span></span>
+<span><span class="co">#&gt; [7] "failure_streaks"   "has_visible_tests" "surprises"</span></span>
+<span><span class="va">m</span><span class="op">$</span><span class="va">duplicates</span></span>
+<span><span class="co">#&gt;   tools results duplicates tokens duplicate_tokens share</span></span>
+<span><span class="co">#&gt; 1  view       1          0     18                0     0</span></span>
+<span><span class="co">#&gt; 2 other       1          0     10                0     0</span></span>
+<span><span class="va">m</span><span class="op">$</span><span class="va">surprises</span></span>
+<span><span class="co">#&gt; [1] kind   step   detail</span></span>
+<span><span class="co">#&gt; &lt;0 rows&gt; (or 0-length row.names)</span></span></code></pre></div>
+<p>This run was short and clean: no tool result repeated an earlier one,
+and there are no surprises. In a longer one,
+<code>m$failure_streaks</code> lists two or more failed tool calls or
+visible test runs in a row. <code>m$surprises</code> has three kinds:
+<code>regression</code>, a visible repair round that passed fewer tests
+than an earlier one; <code>repeat_failure</code>, the same call failing
+twice in a row; and <code>claimed_success</code>, a final reply that
+claims success when the last visible test result did not pass. Only test
+results the model was shown are read, never hidden ones.
+<code>m$recall_need</code> counts the tool results a compaction cut
+whose file paths or identifiers came up again later. It is an upper
+bound: a name mentioned again is not proof that the cut text was
+needed.</p>
+<p><code><a href="../reference/ag_restart_brief_from_trace.html">ag_restart_brief_from_trace()</a></code> writes what a fresh start
+would need to know as Markdown: the task, its constraints, the files
+changed so far, the last visible test result, what was tried and the
+open questions. It is not <code><a href="../reference/ag_resume.html">ag_resume()</a></code>, which goes on from
+the checkpoint with the whole conversation.</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="../reference/ag_restart_brief_from_trace.html">ag_restart_brief_from_trace</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; ## Task</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Make f() add one to its argument.</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ## Constraints</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; None stated.</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ## Files changed so far</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; - R/a.R</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ## Last visible test result</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; No test output is available.</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ## What was tried</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; - Round 1: passed (0 visible tests failed).</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ## Open questions</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; None.</span></span></code></pre></div>
+</div>
 </div>
 <div class="section level2">
 <h2 id="tools-and-the-policy">Tools and the policy<a class="anchor" aria-label="anchor" href="#tools-and-the-policy"></a>
@@ -290,7 +557,7 @@ tool’s arguments, its code’s hash its version, and what it returns the
 text the model reads; an argument named <code>.ctx</code> receives the
 workspace. The function runs in your R session, so the agent can call it
 but never edit it:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">count_lines</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">path</span>, <span class="va">.ctx</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"%s has %d lines."</span>, <span class="va">path</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">.ctx</span><span class="op">$</span><span class="fu">path</span><span class="op">(</span><span class="va">path</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
@@ -303,7 +570,7 @@ says what to fix.</p>
 whose rules are checked in order. A run may not change its tests or the
 files that say how it is graded, push, reach the network, or run
 commands that cannot be undone:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pol</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_policy.html">ag_policy</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/ag_policy_check.html">ag_policy_check</a></span><span class="op">(</span><span class="va">pol</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>name <span class="op">=</span> <span class="st">"bash"</span>, arguments <span class="op">=</span> <span class="st">'{"command": "git push"}'</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">rule</span></span>
 <span><span class="co">#&gt; [1] "irreversible"</span></span>
@@ -324,9 +591,16 @@ runs.</p>
 <p>The tests run once the model finishes. If they fail, the failures go
 back to the model and the loop goes on, up to <code>repair.rounds</code>
 (3) more times. If the rounds run out, the run ends
-<code>"failed"</code> and the best attempt, the one with the fewest
-failures, is put back.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code>"failed"</code> and the best attempt is put back: the one with the
+most passed expectations, then the fewest failed, the later one on a tie
+(<code>repair.keep_best</code>, on by default; off leaves the last
+attempt; <code>repair.best_by = "fails"</code> restores the earlier
+rule, the fewest failed alone and the earliest on a tie). Keeping the
+best attempt is recorded as a decision, so <code><a href="../reference/hr_decisions.html">hr_decisions()</a></code>
+and the report show it. In the run below both attempts fail the same
+test, so the last one is the best, nothing is put back, and the
+decisions hold only the two test runs.</p>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">stubborn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/call.html" class="external-link">call</a></span><span class="op">(</span><span class="st">"e1"</span>, <span class="st">"edit"</span>, path <span class="op">=</span> <span class="st">"R/a.R"</span>,</span>
 <span>                                          old_text <span class="op">=</span> <span class="st">"x + 0"</span>, new_text <span class="op">=</span> <span class="st">"x + 3"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -336,29 +610,91 @@ failures, is put back.</p>
 <span><span class="va">failed</span><span class="op">$</span><span class="va">status</span></span>
 <span><span class="co">#&gt; [1] "failed"</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">failed</span><span class="op">$</span><span class="va">rounds</span>, <span class="kw">function</span><span class="op">(</span><span class="va">r</span><span class="op">)</span> <span class="va">r</span><span class="op">$</span><span class="va">detail</span>, <span class="st">""</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "1 failed, 0 passed." "1 failed, 0 passed."</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "1 failed, 0 passed." "1 failed, 0 passed."</span></span>
+<span><span class="va">failed</span><span class="op">$</span><span class="va">failure_kind</span></span>
+<span><span class="co">#&gt; [1] "tests_failed:visible"</span></span>
+<span><span class="va">dec</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_decisions.html">hr_decisions</a></span><span class="op">(</span><span class="va">failed</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span>
+<span><span class="va">dec</span><span class="op">[</span><span class="va">dec</span><span class="op">$</span><span class="va">point</span> <span class="op">!=</span> <span class="st">"setup"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"point"</span>, <span class="st">"choice"</span>, <span class="st">"reason"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;    step            point choice              reason</span></span>
+<span><span class="co">#&gt; 19   24 guard: test_gate failed 1 failed, 0 passed.</span></span>
+<span><span class="co">#&gt; 20   29 guard: test_gate failed 1 failed, 0 passed.</span></span></code></pre></div>
+<div class="section level3">
+<h3 id="hidden-tests">Hidden tests<a class="anchor" aria-label="anchor" href="#hidden-tests"></a>
+</h3>
+<p>A task can carry tests the model never sees.
+<code>ag_task(hidden = )</code> takes a named list of file contents,
+each name a path inside the repository. The files are written into the
+copy only while the gate runs, and their output is never sent to the
+model. Repair rounds use the visible tests. Once those pass, or the
+rounds run out, the hidden tests run once and decide
+<code>"passed"</code> or <code>"failed"</code>.</p>
+<p>Here the visible test checks one value and the hidden one checks two.
+The scripted model makes <code>f()</code> return 2 whatever it is given,
+which is enough for the test it can see:</p>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">held</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>, id <span class="op">=</span> <span class="st">"add-one-held"</span>,</span>
+<span>  hidden <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"tests/testthat/test-hidden.R"</span> <span class="op">=</span></span>
+<span>    <span class="st">"test_that('f adds one to each', expect_equal(f(c(1, 2)), c(2, 3)))"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">shortcut</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/call.html" class="external-link">call</a></span><span class="op">(</span><span class="st">"h1"</span>, <span class="st">"edit"</span>, path <span class="op">=</span> <span class="st">"R/a.R"</span>,</span>
+<span>                                          old_text <span class="op">=</span> <span class="st">"x + 0"</span>, new_text <span class="op">=</span> <span class="st">"2"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  <span class="st">"Done."</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">hid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="va">held</span>, <span class="va">shortcut</span>, <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span>, model <span class="op">=</span> <span class="st">"mock-model"</span>,</span>
+<span>              run_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"run-"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">hid</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"stop_reason"</span>, <span class="st">"failure_kind"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt; $status</span></span>
+<span><span class="co">#&gt; [1] "failed"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $stop_reason</span></span>
+<span><span class="co">#&gt; [1] "hidden_tests"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $failure_kind</span></span>
+<span><span class="co">#&gt; [1] "tests_failed:hidden_only"</span></span></code></pre></div>
+<p>A hidden file may replace a test file the repository already has.
+That file is taken out of the copy before the model starts, unless the
+task says <code>replaced = "keep"</code>, and is put back after the
+gate, so the patch holds only the model’s changes.
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code> covers tasks mined from a package’s
+history, which use hidden tests this way.</p>
+<p>Two more settings bear on hidden tests, and both are off by default.
+<code>verifier.baseline = TRUE</code> runs the deciding tests once on
+the untouched copy before the model starts; hidden tests that already
+pass mark the task invalid, and the run ends <code>"error"</code> with
+the failure kind <code>task_invalid</code>.
+<code>safety.new_tests = TRUE</code> lets the model create new files
+named <code>tests/testthat/test-*.R</code>. They run in the visible
+rounds, are taken out before the hidden tests run, and are left out of
+the patch; the existing tests stay protected. The
+<code>"automated"</code> profile refuses it.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="guards-and-caps">Guards and caps<a class="anchor" aria-label="anchor" href="#guards-and-caps"></a>
 </h2>
 <p>The loop watches for a model that is stuck. The same call three times
 in a row gets one warning, and three more in a row stop the run
-(<code>"guard"</code>); three malformed calls in a row stop it too. A
-reply cut off at the output limit is continued; one cut off before
-anything in it could be kept, such as a tool call too large for the cap,
-is asked again with a larger cap, up to the model’s limit, and then the
-model is asked to take smaller steps.
-<code>guards.max_continuations</code> (2) bounds how many times in a
-row, and <code>guards.continue_truncated = FALSE</code> turns both off:
-a cut text reply is taken as the final reply, and a cut request that
-kept nothing ends the run as <code>"error"</code>. A model that finishes
-without changing anything is asked once whether it meant to. Near its
-budget the model is told to finish.</p>
+(<code>"guard"</code>). <code>guards.repeat_threshold</code> (3) sets
+the count: the warning comes at the threshold and the stop at twice it.
+Three malformed calls in a row stop the run too. A reply cut off at the
+output limit is continued; one cut off before anything in it could be
+kept, such as a tool call too large for the cap, is asked again with a
+larger cap, up to the model’s limit, and then the model is asked to take
+smaller steps. <code>guards.max_continuations</code> (2) bounds how many
+times in a row, and <code>guards.continue_truncated = FALSE</code> turns
+both off: a cut text reply is taken as the final reply, and a cut
+request that kept nothing ends the run as <code>"error"</code>. A model
+that finishes without changing anything is asked once whether it meant
+to (<code>guards.empty_patch</code>, on by default). At
+<code>guards.near_budget_fraction</code> (0.9) of any cap the model is
+told, once, to finish now; that one request may use the governor’s
+reserve. The trace records it as a guard event named
+<code>near_budget</code>, and <code>ag_trace_mine()$near_budget</code>
+says whether it fired.</p>
 <p>The governor counts every step, so whichever cap comes first stops
 the run cleanly, as <code>"budget"</code>. “Caps” in
 <code><a href="../articles/configuration.html">vignette("configuration")</a></code> says how to switch one off on
 purpose and how a run records it.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">searching</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">10</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/call.html" class="external-link">call</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"s"</span>, <span class="va">i</span><span class="op">)</span>, <span class="st">"search"</span>, pattern <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"x"</span>, <span class="va">i</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
@@ -374,10 +710,54 @@ purpose and how a run records it.</p>
 <span><span class="co">#&gt; $steps</span></span>
 <span><span class="co">#&gt; [1] 3</span></span></code></pre></div>
 <p>The eight terminal states are <code>"passed"</code>,
-<code>"failed"</code>, <code>"submitted"</code> (the task has no tests),
+<code>"failed"</code>, <code>"submitted"</code> (the task has no tests,
+or the model was told to stop with its questions and did),
 <code>"budget"</code>, <code>"guard"</code>, <code>"denied"</code>,
 <code>"stopped"</code> and <code>"error"</code>. Each writes its folder
-and its report.</p>
+and its report. For a run that did not pass, <code>failure_kind</code>
+says why (see “Why a run did not pass” above):</p>
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">capped</span><span class="op">$</span><span class="va">failure_kind</span></span>
+<span><span class="co">#&gt; [1] "cap:max_steps"</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="assumptions-questions-and-stated-confidence">Assumptions, questions and stated confidence<a class="anchor" aria-label="anchor" href="#assumptions-questions-and-stated-confidence"></a>
+</h2>
+<p>Two settings ask the model to say more about its own work. Both are
+off by default, and switching either on changes the requests.</p>
+<p><code>oversight.on_underspecified</code> says what the model is told
+to do with a task that leaves things open. <code>"none"</code>, the
+default, adds nothing. <code>"proceed_with_assumptions"</code> asks it
+to list its assumptions when it finishes.
+<code>"stop_with_questions"</code> asks it to stop with its questions
+instead of guessing; a run whose model does so ends
+<code>"submitted"</code> with the stop reason <code>"questions"</code>.
+The result and the report carry either list.</p>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">asking</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="st">"I changed nothing yet.\n\nQuestions:\n- Should f() accept character input?"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">asked</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="va">task</span>, <span class="va">asking</span>,</span>
+<span>                <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, oversight.on_underspecified <span class="op">=</span> <span class="st">"stop_with_questions"</span><span class="op">)</span>,</span>
+<span>                model <span class="op">=</span> <span class="st">"mock-model"</span>, run_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"run-"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">asked</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"status"</span>, <span class="st">"stop_reason"</span>, <span class="st">"questions"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt; $status</span></span>
+<span><span class="co">#&gt; [1] "submitted"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $stop_reason</span></span>
+<span><span class="co">#&gt; [1] "questions"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $questions</span></span>
+<span><span class="co">#&gt; [1] "Should f() accept character input?"</span></span></code></pre></div>
+<p><code>oversight.self_confidence = TRUE</code> asks the model to end
+its final message with a line such as <code>Confidence: 4/5</code>, how
+likely it thinks its change is to pass the tests. The run stores it as
+<code>self_confidence</code>, a share of 1, in the result and
+<code>result.json</code>, and as the signal
+<code>ag.self_confidence</code> on the trace
+(<code>ag.self_confidence_missing</code> when the line is absent).
+Nothing acts on it. Check it against outcomes with
+<code><a href="../reference/hr_calibrate_signal.html">hr_calibrate_signal()</a></code> before you trust it;
+<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> covers signals.</p>
 </div>
 <div class="section level2">
 <h2 id="stopping-resuming-and-replaying">Stopping, resuming and replaying<a class="anchor" aria-label="anchor" href="#stopping-resuming-and-replaying"></a>
@@ -385,17 +765,31 @@ and its report.</p>
 <p>To stop a run, write a file named <code>STOP</code> into its folder;
 the run stops before its next step, as <code>"stopped"</code>.
 <code><a href="../reference/ag_resume.html">ag_resume()</a></code> starts it again from its checkpoint, with what
-is left of its caps. It refuses a configuration other than the one the
-run started with.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+is left of its caps. A run that ended <code>"stopped"</code> or
+<code>"error"</code>, or that was killed while running, can resume; one
+that ended in any other state is done. So is a run whose error is the
+harness’s own verdict, stop reason <code>"task_invalid"</code> or
+<code>"secret_in_output"</code>: it is final, and
+<code><a href="../reference/ag_resume.html">ag_resume()</a></code> refuses it with an error of class
+<code>ag_not_resumable</code>. A configuration other than the one the
+run started with is an error of class
+<code>ag_config_mismatch</code>.</p>
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"stop"</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">run_dir</span>, <span class="st">"STOP"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_resume.html">ag_resume</a></span><span class="op">(</span><span class="va">run_dir</span>, <span class="va">model</span><span class="op">)</span></span></code></pre></div>
 <p><code><a href="../reference/ag_replay.html">ag_replay()</a></code> runs a recorded run again with no model: the
 replies come from the trace, the tools that change files run again, and
 the result says whether the replay ended with the same patch.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ag_replay.html">ag_replay</a></span><span class="op">(</span><span class="va">run_dir</span><span class="op">)</span><span class="op">$</span><span class="va">same_patch</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
+<p><code><a href="../reference/ag_replay.html">ag_replay()</a></code> checks that a recording reproduces its
+patch. A recorded trace also answers other questions with no model:
+<code><a href="../reference/hr_context_replay.html">hr_context_replay()</a></code> says what another context strategy
+would have sent on the same run, <code><a href="../reference/hr_context_removed.html">hr_context_removed()</a></code> what
+a compaction cut, and <code><a href="../reference/hr_cache_sim.html">hr_cache_sim()</a></code> what the prompt cache
+would have cost under other assumptions. “Another context strategy,
+offline” in <code><a href="../articles/observe.html">vignette("observe")</a></code> shows them.</p>
 </div>
 <div class="section level2">
 <h2 id="running-with-a-real-model">Running with a real model<a class="anchor" aria-label="anchor" href="#running-with-a-real-model"></a>
@@ -424,7 +818,7 @@ caches it only on its own Messages API, which
 <code>api = "messages"</code> speaks; cached input costs a tenth of the
 full price or less. An <code><a href="../reference/hr_ellmer_client.html">hr_ellmer_client()</a></code> runs tools itself
 and is refused for tool calls.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ag_sandbox_image.html">ag_sandbox_image</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">client</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, api <span class="op">=</span> <span class="st">"messages"</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="va">task</span>, <span class="va">client</span>, <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span>,</span>
@@ -449,7 +843,7 @@ reference and a rerun of the reference with
 <code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code>. <code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code> does
 this for a grid of settings on your model and writes what it found as
 proposals; it changes nothing.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_reference_config.html">ag_reference_config</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reference <span class="op">=</span> <span class="va">ref</span>, reference_rerun <span class="op">=</span> <span class="va">ref</span>,</span>
 <span>             `repair-0` <span class="op">=</span> <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, repair.rounds <span class="op">=</span> <span class="fl">0</span><span class="op">)</span><span class="op">)</span></span>

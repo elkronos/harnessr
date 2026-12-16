@@ -2,8 +2,9 @@
 
 ## Core
 
-The harness for model calls, with or without a document: calls and
-clients, models and prices, context, effort, limits, caching and replay,
+The harness both layers are built on: calls and clients, the trace of a
+run and the reports that read it, models and prices, context, effort,
+limits, caching and replay, run configuration, modules and their cards,
 composition and measurement. The groups follow the core guides in order,
 starting with
 [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md).
@@ -18,7 +19,8 @@ that check settings. See
 [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
 and
 [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
-for trace files and the HTML report.
+for trace files. The functions that read a trace back are in the next
+group, “What a run did”.
 
 - [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
   : Call a model
@@ -45,24 +47,10 @@ for trace files and the HTML report.
 - [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)
   [`as.data.frame(`*`<gr_trace>`*`)`](https://elkronos.github.io/harnessr/reference/hr_trace.md)
   : Create a run trace
-- [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md)
-  : Summarise a trace
-- [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
-  : The cost of a run, priced per step
-- [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md)
-  : The requests a trace recorded, in order
-- [`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md)
-  : What prompt caching would have cost a run
-- [`hr_cache_sim_check()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim_check.md)
-  : A cache simulation beside what the provider reported
 - [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
   : Save a trace to a file
 - [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
   : Read a saved trace
-- [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
-  : The events of a trace
-- [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
-  : Write traces as an HTML report
 - [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
   : Serialise an object to JSON
 - [`hr_signal()`](https://elkronos.github.io/harnessr/reference/hr_signal.md)
@@ -75,6 +63,50 @@ for trace files and the HTML report.
   : Collect parameters into a schema
 - [`hr_validate()`](https://elkronos.github.io/harnessr/reference/hr_validate.md)
   : Validate and resolve settings against a schema
+
+### What a run did
+
+Read a recorded run back: its events and decisions, an HTML report with
+a timeline, which modules fired, and what another context strategy or a
+prompt cache would have cost.
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
+records the typed events the others read. None of these calls a model.
+For a coding-agent run see also
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
+and
+[`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md).
+See
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md).
+
+- [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md)
+  : Summarise a trace
+- [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
+  : The cost of a run, priced per step
+- [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md)
+  : The requests a trace recorded, in order
+- [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
+  : The events of a trace
+- [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
+  : Record a typed event of a run
+- [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+  : The decisions of a run
+- [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+  : Write traces as an HTML report
+- [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
+  : What each carded module did in a run
+- [`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md)
+  : Draw the registered modules and which of them are on
+- [`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md)
+  : What compaction took out of a run's messages, with its text
+- [`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md)
+  : A recorded run's history under a context strategy
+- [`hr_context_compare()`](https://elkronos.github.io/harnessr/reference/hr_context_compare.md)
+  : Context strategies compared on a recorded run
+- [`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md)
+  : What prompt caching would have cost a run
+- [`hr_cache_sim_check()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim_check.md)
+  : A cache simulation beside what the provider reported
 
 ### Models, prices and tokens
 
@@ -276,12 +308,6 @@ and turn that program’s result into text for a prompt. See
   : The verdict on a test run's result
 - [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)
   : Apply a context strategy to the messages of a request
-- [`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md)
-  : What compaction took out of a run's messages, with its text
-- [`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md)
-  : A recorded run's history under a context strategy
-- [`hr_context_compare()`](https://elkronos.github.io/harnessr/reference/hr_context_compare.md)
-  : Context strategies compared on a recorded run
 - [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md)
   : Constraints a run must keep
 - [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md)
@@ -293,8 +319,6 @@ and turn that program’s result into text for a prompt. See
   : Credentials found in text
 - [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md)
   : Read a repository's instruction files
-- [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
-  : Record a typed event of a run
 - [`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md)
   : Read a skill folder
 
@@ -302,12 +326,15 @@ and turn that program’s result into text for a prompt. See
 
 Hold every setting of a harness run in one validated object, with the
 evidence for each default and who may change it; start from a profile,
-compare two configurations and hash one for the record. Read back the
-choices a run made, with their reasons. See
+compare two configurations and hash one for the record. Printing a
+configuration names the modules it switches on. See
 [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md),
 and “Coding-agent run settings” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
 for every default.
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
+under “What a run did”, reads back the choices a run made, with their
+reasons.
 
 - [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
   : A run configuration
@@ -330,20 +357,24 @@ for every default.
   : The governor a run configuration sets
 - [`hr_config_options()`](https://elkronos.github.io/harnessr/reference/hr_config_options.md)
   : The options a run configuration sets
-- [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
-  : The decisions of a run
 
 ### Modules and the registry
 
 Register and list modules of any kind, check a module against rules of
-your own, and declare what a module’s run costs. See “Registering a
-step” in
-[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md).
-“Declaring cost” in
-[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
-a document guide, covers
-[`hr_cost()`](https://elkronos.github.io/harnessr/reference/hr_cost.md)
-with a reader.
+your own, and give each a card: what it is for, when it acts, the
+setting that switches it and the typed events it records.
+[`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md)
+checks a card against what the module records. Declare what a module’s
+run costs with
+[`hr_cost()`](https://elkronos.github.io/harnessr/reference/hr_cost.md).
+See “Registering a step” in
+[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md),
+and “Module cards” and “Declaring cost” in
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md).
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
+and
+[`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md),
+under “What a run did”, read a run and a configuration by these cards.
 
 - [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
   : Register a module of any kind
@@ -359,12 +390,8 @@ with a reader.
   : The card of a registered module
 - [`hr_set_module_card()`](https://elkronos.github.io/harnessr/reference/hr_set_module_card.md)
   : Give a registered module a card
-- [`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md)
-  : Draw the registered modules and which of them are on
 - [`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md)
   : Check that a module records the events its card declares
-- [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
-  : What each carded module did in a run
 - [`hr_cost()`](https://elkronos.github.io/harnessr/reference/hr_cost.md)
   : The cost of one run of a module
 

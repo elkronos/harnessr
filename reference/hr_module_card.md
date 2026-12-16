@@ -1,6 +1,9 @@
 # The card of a registered module
 
-The card of a registered module
+Reads back the card a module was registered with: what it is for, when
+it acts, the setting that switches it and the typed events it records.
+[`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md)
+holds the same cards in its `card` column.
 
 ## Usage
 
@@ -29,7 +32,9 @@ of class `gr_bad_setting`.
 ## See also
 
 [`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
-[`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md)
+[`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
+[`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md),
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -127,4 +132,16 @@ hr_module_card("context_strategy", "clear_tool_outputs")
 #>   egress:    none; untrusted input: no; hidden tests: no
 #>   optimiser: none; measure again on a new model: no
 #>   evidence:  The default context strategy of the coding agent.
+
+# The setting that switches it, its default and the events it records.
+hr_module_card("context_strategy", "clear_tool_outputs")[c("switch", "default", "events")]
+#> $switch
+#> [1] "context.strategy"
+#> 
+#> $default
+#> [1] "on"
+#> 
+#> $events
+#> [1] "compaction"
+#> 
 ```

@@ -20,6 +20,7 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="articles/core.html">The core: calls, clients and results</a></li>
@@ -27,6 +28,7 @@
     <li><a class="dropdown-item" href="articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -82,7 +84,7 @@
 <td>test-core-stats.R, test-screen-reviewers.R</td>
 </tr><tr><td><code><a href="reference/hr_arm.html">hr_arm()</a></code></td>
 <td><code><a href="reference/gr_arm.html">gr_arm()</a></code></td>
-<td>test-core-bench.R, test-core-bench-report.R</td>
+<td>test-core-bench.R, test-core-bench-report.R, test-fix-experiment-arm.R</td>
 </tr><tr><td><code><a href="reference/hr_budget.html">hr_budget()</a></code></td>
 <td>
 <code>cost_stuff()</code>, <code><a href="reference/gr_claims.html">gr_claims()</a></code>, <code><a href="reference/gr_synthesise.html">gr_synthesise()</a></code> and 14 more</td>
@@ -90,7 +92,7 @@
 </tr><tr><td><code><a href="reference/hr_call.html">hr_call()</a></code></td>
 <td>
 <code>answer_request()</code>, <code>ledger_answer()</code>, <code>read_ensemble()</code> and 8 more</td>
-<td>test-adversarial.R, test-backend.R and 39 more</td>
+<td>test-adversarial.R, test-backend.R and 43 more</td>
 </tr><tr><td><code><a href="reference/hr_check_module.html">hr_check_module()</a></code></td>
 <td>
 <code><a href="reference/gr_check_reader.html">gr_check_reader()</a></code>, <code><a href="reference/gr_check_segmenter.html">gr_check_segmenter()</a></code>
@@ -99,7 +101,7 @@
 </tr><tr><td><code><a href="reference/hr_client.html">hr_client()</a></code></td>
 <td>
 <code><a href="reference/answer_document.html">answer_document()</a></code>, <code>doc_arm_run()</code>, <code><a href="reference/gr_claims.html">gr_claims()</a></code> and 4 more</td>
-<td>test-adversarial.R, test-cache-replay.R and 26 more</td>
+<td>test-adversarial.R, test-cache-replay.R and 27 more</td>
 </tr><tr><td><code><a href="reference/hr_context_fit.html">hr_context_fit()</a></code></td>
 <td>
 <code>read_refine()</code>, under a read’s <code>context_policy</code>; <code>fit_gap_lines()</code>, under <code><a href="reference/gr_synthesise.html">gr_synthesise()</a></code>’s</td>
@@ -115,7 +117,7 @@
 </tr><tr><td><code><a href="reference/hr_count_tokens.html">hr_count_tokens()</a></code></td>
 <td>
 <code><a href="reference/answer_document.html">answer_document()</a></code>, <code>call_failure()</code>, <code>cap_gap_lines()</code> and 36 more</td>
-<td>test-adversarial.R, test-claims.R and 20 more</td>
+<td>test-adversarial.R, test-claims.R and 24 more</td>
 </tr><tr><td><code><a href="reference/hr_effort_escalate.html">hr_effort_escalate()</a></code></td>
 <td>
 <code>read_escalation()</code>, under a read’s <code>effort_mode = "escalate"</code>
@@ -132,21 +134,21 @@
 </tr><tr><td><code><a href="reference/hr_estimate_cost.html">hr_estimate_cost()</a></code></td>
 <td>
 <code>batch_item_usd()</code>, <code>extract_item_usd()</code>, <code><a href="reference/gr_inventory.html">gr_inventory()</a></code> and 3 more</td>
-<td>test-compare-cost.R, test-core-ledger-records.R and 13 more</td>
+<td>test-compare-cost.R, test-core-ledger-records.R and 15 more</td>
 </tr><tr><td><code><a href="reference/hr_ht_estimate.html">hr_ht_estimate()</a></code></td>
 <td><code>screening_recall()</code></td>
 <td>test-core-stats.R</td>
 </tr><tr><td><code><a href="reference/hr_mock_client.html">hr_mock_client()</a></code></td>
 <td><code>check_client()</code></td>
-<td>test-adversarial.R, test-audit-header.R and 110 more</td>
+<td>test-adversarial.R, test-audit-header.R and 124 more</td>
 </tr><tr><td><code><a href="reference/hr_model_info.html">hr_model_info()</a></code></td>
 <td>
 <code>batch_item_usd()</code>, <code>call_failure()</code>, <code>extract_item_usd()</code> and 5 more</td>
-<td>test-cache-replay.R, test-context.R and 8 more</td>
+<td>test-cache-replay.R, test-context.R and 10 more</td>
 </tr><tr><td><code><a href="reference/hr_options.html">hr_options()</a></code></td>
 <td>
 <code>check_embedder()</code>, <code>corpus_key()</code>, <code>embed_counter()</code> and 14 more</td>
-<td>test-adversarial.R, test-backend.R and 65 more</td>
+<td>test-adversarial.R, test-backend.R and 71 more</td>
 </tr><tr><td><code><a href="reference/hr_param.html">hr_param()</a></code></td>
 <td>the read, segment and ingest schemas (<code>.gr_read_schema</code> and the others)</td>
 <td>test-core-schema.R, test-settings.R</td>
@@ -185,7 +187,7 @@
 <td>
 <code>read_ensemble()</code>, <code>read_iterative()</code>, <code>read_preview()</code>
 </td>
-<td>test-core-signals.R</td>
+<td>test-core-signals.R, test-fix-util-store.R</td>
 </tr><tr><td><code><a href="reference/hr_step.html">hr_step()</a></code></td>
 <td>
 <code><a href="reference/gr_step.html">gr_step()</a></code>, <code><a href="reference/gr_step.html">gr_step_retrieve()</a></code>
@@ -197,11 +199,11 @@
 </tr><tr><td><code><a href="reference/hr_trace.html">hr_trace()</a></code></td>
 <td>
 <code><a href="reference/answer_document.html">answer_document()</a></code>, <code>check_reader_governor()</code>, <code>claims_cost_stage()</code> and 10 more</td>
-<td>test-adversarial.R, test-backend.R and 66 more</td>
+<td>test-adversarial.R, test-backend.R and 71 more</td>
 </tr><tr><td><code><a href="reference/hr_trace_cost.html">hr_trace_cost()</a></code></td>
 <td>
 <code>audit_cost()</code>, <code>corpus_cost()</code>, <code><a href="reference/gr_compare.html">gr_compare()</a></code> and 4 more</td>
-<td>test-bench-ctx.R, test-compare-cost.R and 19 more</td>
+<td>test-bench-ctx.R, test-compare-cost.R and 20 more</td>
 </tr><tr><td><code><a href="reference/hr_trace_summary.html">hr_trace_summary()</a></code></td>
 <td>
 <code>corpus_row()</code>, <code><a href="reference/gr_read_many.html">gr_read_many()</a></code> and <code>print.gr_answer()</code>
@@ -232,7 +234,7 @@
 <td>test-headers.R and test-client-round6.R</td>
 <td>Reads the API key a client sends, for any provider.</td>
 </tr><tr><td><code><a href="reference/hr_backend_client.html">hr_backend_client()</a></code></td>
-<td>test-backend.R, test-cache-replay.R and 19 more</td>
+<td>test-backend.R, test-cache-replay.R and 20 more</td>
 <td>Wraps any R function as a client.</td>
 </tr><tr><td><code><a href="reference/hr_cache.html">hr_cache()</a></code></td>
 <td>test-adversarial.R, test-backend.R and 34 more</td>
@@ -250,7 +252,7 @@
 <td>test-backend.R, test-effort.R and 7 more</td>
 <td>Wraps an ellmer chat as a client.</td>
 </tr><tr><td><code><a href="reference/hr_load_models.html">hr_load_models()</a></code></td>
-<td>test-core-models-file.R</td>
+<td>test-core-models-file.R, test-fix-transport.R</td>
 <td>Registers models and their prices from a CSV file, for any provider.</td>
 </tr><tr><td><code><a href="reference/hr_model_limits.html">hr_model_limits()</a></code></td>
 <td>test-core-names.R</td>
@@ -259,7 +261,7 @@
 <td>test-hardening.R</td>
 <td>Lists the model registry.</td>
 </tr><tr><td><code><a href="reference/hr_register_model.html">hr_register_model()</a></code></td>
-<td>test-adversarial.R, test-backend.R and 51 more</td>
+<td>test-adversarial.R, test-backend.R and 57 more</td>
 <td>Adds or corrects a model in the registry the budgets and costs read.</td>
 </tr><tr><td><code><a href="reference/hr_replay_client.html">hr_replay_client()</a></code></td>
 <td>test-adversarial.R, test-backend.R and 22 more</td>
@@ -271,13 +273,13 @@
 <td>test-core-trace-events.R</td>
 <td>Lists the events of any trace, its local steps under whatever label they carry, its errors, refusals and budget stop.</td>
 </tr><tr><td><code><a href="reference/hr_trace_html.html">hr_trace_html()</a></code></td>
-<td>test-core-trace-html.R</td>
+<td>test-core-trace-html.R, test-fix-ui-report.R</td>
 <td>Writes one trace, several traces, a benchmark or a conversation as a single HTML page with no script, for a reader without R.</td>
 </tr><tr><td><code><a href="reference/hr_trace_read.html">hr_trace_read()</a></code></td>
 <td>test-core-trace-read.R</td>
 <td>Reads any trace file back as a trace that takes no new requests.</td>
 </tr><tr><td><code><a href="reference/hr_trace_save.html">hr_trace_save()</a></code></td>
-<td>test-cache-replay.R, test-core-bench.R and 15 more</td>
+<td>test-cache-replay.R, test-core-bench.R and 16 more</td>
 <td>Writes any trace to a file that hr_replay_client() reads.</td>
 </tr></tbody></table></div>
 <div class="section level2">
@@ -314,7 +316,7 @@
 <td>test-core-bench.R, the other test-core-bench files, test-scorer-provenance.R</td>
 <td>Runs any arms against a reference set and records the scorer’s provenance.</td>
 </tr><tr><td><code><a href="reference/hr_experiment.html">hr_experiment()</a></code></td>
-<td>test-experiment.R, test-run-metrics.R, test-calibrate.R</td>
+<td>test-experiment.R, test-run-metrics.R, test-calibrate.R, test-fix-experiment-arm.R</td>
 <td>Runs any arms on any tasks and seeds through a runner function, one line per finished run, resumable and under one budget; the agent layer gives it a runner.</td>
 </tr><tr><td><code><a href="reference/hr_experiment_bench.html">hr_experiment_bench()</a></code></td>
 <td>test-experiment.R, test-experiment-report.R</td>
@@ -323,16 +325,16 @@
 <td>test-experiment.R</td>
 <td>Sums any experiment’s runs per arm: success, terminal states, steps, tokens, dollars, cost per solved task.</td>
 </tr><tr><td><code><a href="reference/hr_experiment_read.html">hr_experiment_read()</a></code></td>
-<td>test-experiment.R</td>
+<td>test-experiment.R, test-fix-experiment-arm.R</td>
 <td>Reads any experiment’s results file, leaving out a line a crash cut off.</td>
 </tr><tr><td><code><a href="reference/hr_experiment_report.html">hr_experiment_report()</a></code></td>
-<td>test-experiment-report.R, test-calibrate.R</td>
-<td>Labels each arm of any experiment against a reference and its rerun: detected, equivalent within a margin, or not detected.</td>
+<td>test-experiment-report.R, test-calibrate.R, test-fix-calibrate-intervals.R</td>
+<td>Labels each arm of any experiment against a reference and its rerun, from an interval that allows for the number of arms compared unless <code>adjust = "none"</code>: detected, equivalent within a margin, or not detected.</td>
 </tr><tr><td><code><a href="reference/hr_hash.html">hr_hash()</a></code></td>
 <td>test-command.R, test-task-sets.R; the agent layer’s <code><a href="reference/ag_task_set.html">ag_task_set()</a></code> versions task sets with it</td>
 <td>A stable SHA-256 hash of any R value, the one the core’s cache keys use.</td>
 </tr><tr><td><code><a href="reference/hr_probe_window.html">hr_probe_window()</a></code></td>
-<td>test-window-probe.R</td>
+<td>test-window-probe.R, test-fix-probe.R</td>
 <td>Measures how much of any model’s window it uses well, priced and capped before any request.</td>
 </tr><tr><td><code><a href="reference/hr_calibrate_signal.html">hr_calibrate_signal()</a></code></td>
 <td>test-core-signals.R, test-labels.R</td>
@@ -347,7 +349,7 @@
 <td>test-command.R, test-hardening-secrets.R</td>
 <td>Turns any command step’s result into masked text of a set length for a prompt.</td>
 </tr><tr><td><code><a href="reference/hr_config.html">hr_config()</a></code></td>
-<td>test-config.R</td>
+<td>test-config.R, test-fix-run-loop.R</td>
 <td>One validated run configuration with the evidence and permissions of every setting, for the agent layer and the experiment runner.</td>
 </tr><tr><td><code><a href="reference/hr_config_diff.html">hr_config_diff()</a></code></td>
 <td>test-config.R</td>
@@ -359,7 +361,7 @@
 <td>test-secret-canary.R</td>
 <td>The session options a run configuration sets: secret masking and the outbound secret guard.</td>
 </tr><tr><td><code><a href="reference/hr_config_hash.html">hr_config_hash()</a></code></td>
-<td>test-config.R</td>
+<td>test-config.R, test-fix-run-loop.R</td>
 <td>A stable hash of a run configuration, recorded with each run so a result traces to its settings.</td>
 </tr><tr><td><code><a href="reference/hr_config_profile.html">hr_config_profile()</a></code></td>
 <td>test-config.R</td>
@@ -398,17 +400,17 @@
 <td>test-card.R</td>
 <td>Checks that a module of any kind records the events its card declares, from traces alone.</td>
 </tr><tr><td><code><a href="reference/hr_context_apply.html">hr_context_apply()</a></code></td>
-<td>test-context-strategy.R</td>
+<td>test-context-strategy.R, test-fix-context.R</td>
 <td>Runs a context strategy on any list of messages before a request; the history given is not changed.</td>
 </tr><tr><td><code><a href="reference/hr_context_removed.html">hr_context_removed()</a></code></td>
 <td>test-context-strategy.R</td>
 <td>Reads back the text a context strategy removed, from the prompts a trace stored; any layer that compacts a history needs it to audit what was cut.</td>
 </tr><tr><td><code><a href="reference/hr_context_replay.html">hr_context_replay()</a></code></td>
-<td>test-context-replay.R</td>
+<td>test-context-replay.R, test-fix-context.R</td>
 <td>Replays any recorded run under any registered context strategy, offline, and shows which planted strings each request kept.</td>
 </tr><tr><td><code><a href="reference/hr_context_compare.html">hr_context_compare()</a></code></td>
-<td>test-context-replay.R</td>
-<td>Puts several context strategies side by side on one recorded run: tokens, compactions, planted strings kept and cache cost.</td>
+<td>test-context-replay.R, test-fix-context.R</td>
+<td>Puts several context strategies side by side on one recorded run: tokens, compactions, planted strings kept and cost, with the requests a strategy makes of its own counted in the tokens and the cost.</td>
 </tr><tr><td><code><a href="reference/hr_contrast.html">hr_contrast()</a></code></td>
 <td>test-core-bench-ni.R, test-core-bench-sim.R</td>
 <td>A non-inferiority contrast between arms, registered before scoring.</td>
@@ -431,10 +433,10 @@
 <td>test-propose-gate.R</td>
 <td>Registers a proposed change as a contrast, hashed before it is tested, with its search tasks and budget.</td>
 </tr><tr><td><code><a href="reference/hr_gate.html">hr_gate()</a></code></td>
-<td>test-propose-gate.R</td>
+<td>test-propose-gate.R, test-fix-gates.R</td>
 <td>Decides a proposal on held-out tasks run after it was registered, within its budget.</td>
 </tr><tr><td><code><a href="reference/hr_signoff.html">hr_signoff()</a></code></td>
-<td>test-propose-gate.R</td>
+<td>test-propose-gate.R, test-fix-gates.R</td>
 <td>Records the person who accepts a passed gate; changes nothing.</td>
 </tr><tr><td><code><a href="reference/hr_monitor.html">hr_monitor()</a></code></td>
 <td>test-monitor.R</td>
@@ -455,13 +457,13 @@
 <td>test-pipeline-options.R</td>
 <td>Says how far any benchmark’s arms fail on the same items.</td>
 </tr><tr><td><code><a href="reference/hr_gate_threshold.html">hr_gate_threshold()</a></code></td>
-<td>test-core-signals.R</td>
+<td>test-core-signals.R, test-fix-gates.R</td>
 <td>Chooses a gate threshold by Learn-then-Test.</td>
 </tr><tr><td><code><a href="reference/hr_governor.html">hr_governor()</a></code></td>
-<td>test-core-bench.R, test-claims.R</td>
+<td>test-core-bench.R, test-claims.R, test-fix-governor-cost.R</td>
 <td>Limits on what a run may send, which a benchmark shares across its arms.</td>
 </tr><tr><td><code><a href="reference/hr_governor_tick.html">hr_governor_tick()</a></code></td>
-<td>test-governor-loop.R</td>
+<td>test-governor-loop.R, test-fix-governor-cost.R</td>
 <td>Counts a loop step against any run’s step and time limits, and records the refusal past them.</td>
 </tr><tr><td><code><a href="reference/hr_instructions.html">hr_instructions()</a></code></td>
 <td>test-instructions.R</td>
@@ -494,7 +496,7 @@
 <td>test-core-judge.R, test-labels.R, test-judge-rubric.R, test-judge-admission.R</td>
 <td>Validates a judge against blind human labels.</td>
 </tr><tr><td><code><a href="reference/hr_judge_revalidate.html">hr_judge_revalidate()</a></code></td>
-<td>test-judge-validation-file.R</td>
+<td>test-judge-validation-file.R, test-fix-judge-report.R</td>
 <td>Runs a judge again on shared items to make a shared validation record a session record.</td>
 </tr><tr><td><code><a href="reference/hr_judge_validation_check.html">hr_judge_validation_check()</a></code></td>
 <td>test-judge-validation-file.R</td>
@@ -542,7 +544,7 @@
 <td>test-core-bench-ni.R, test-core-bench-sim.R</td>
 <td>Registers contrasts with a reference before scoring.</td>
 </tr><tr><td><code><a href="reference/hr_report.html">hr_report()</a></code></td>
-<td>test-core-bench-report.R and the other test-core-bench files</td>
+<td>test-core-bench-report.R and the other test-core-bench files, test-fix-judge-report.R</td>
 <td>Reports a benchmark with intervals.</td>
 </tr><tr><td><code><a href="reference/hr_review_sample.html">hr_review_sample()</a></code></td>
 <td>test-core-bench-review.R</td>
@@ -590,7 +592,7 @@
 <td>test-core-signals.R</td>
 <td>What a signal may do, and what happens when it may not.</td>
 </tr><tr><td><code><a href="reference/hr_signal.html">hr_signals()</a></code></td>
-<td>test-core-signals.R</td>
+<td>test-core-signals.R, test-fix-util-store.R</td>
 <td>The self-signals a run recorded.</td>
 </tr><tr><td><code><a href="reference/hr_step_command.html">hr_step_command()</a></code></td>
 <td>test-command.R, test-settings-table.R</td>
@@ -614,7 +616,7 @@
 <td>test-tool-loop.R</td>
 <td>Lets a model call read-only tools until it answers, under caps on steps, dollars and tokens, for any reader or check.</td>
 </tr><tr><td><code><a href="reference/hr_trace_event.html">hr_trace_event()</a></code></td>
-<td>test-trace-events.R</td>
+<td>test-trace-events.R, test-fix-ui-report.R</td>
 <td>Records a typed event of any run on a trace: a tool call, policy decision, compaction, cap, guard or checkpoint.</td>
 </tr><tr><td><code><a href="reference/hr_verdict.html">hr_verdict()</a></code></td>
 <td>test-verifier-kind.R</td>
@@ -706,7 +708,7 @@
 <td>test-core-store.R, test-core-store-kinds.R, test-doc-store-kinds.R</td>
 <td>Writes any trace, benchmark, core record or registered kind to a store, refusing calls from inside a module or step.</td>
 </tr><tr><td><code><a href="reference/hr_store_runs.html">hr_store_runs()</a></code></td>
-<td>test-core-store.R</td>
+<td>test-core-store.R, test-fix-util-store.R</td>
 <td>Lists any stored runs, one row each, with their own costs.</td>
 </tr><tr><td><code><a href="reference/hr_store_runs.html">hr_store_scores()</a></code></td>
 <td>test-core-store.R</td>
@@ -731,16 +733,16 @@
 </tr><tr><td><code><a href="reference/ag_run.html">ag_run()</a></code></td>
 <td>a person, <code>dev/agent-smoke.R</code>
 </td>
-<td>test-agent-lifecycle.R, test-agent-e2e.R</td>
+<td>test-agent-lifecycle.R, test-agent-e2e.R, test-fix-run-loop.R</td>
 </tr><tr><td><code><a href="reference/ag_run_file.html">ag_run_file()</a></code></td>
 <td>a person, the <code>harnessr-agent</code> script</td>
 <td>test-agent-cli.R</td>
 </tr><tr><td><code><a href="reference/ag_audit.html">ag_audit()</a></code></td>
 <td>a person, after runs</td>
-<td>test-agent-audit.R</td>
+<td>test-agent-audit.R, test-fix-audit.R</td>
 </tr><tr><td><code><a href="reference/ag_diagnose.html">ag_diagnose()</a></code></td>
 <td>a person, after runs</td>
-<td>test-agent-diagnose.R</td>
+<td>test-agent-diagnose.R, test-fix-diagnose-cache.R</td>
 </tr><tr><td><code><a href="reference/ag_trace_mine.html">ag_trace_mine()</a></code></td>
 <td>a person, after runs</td>
 <td>test-agent-trace-mine.R</td>
@@ -756,15 +758,15 @@
 <td>test-agent-report.R, test-agent-e2e.R</td>
 </tr><tr><td><code><a href="reference/ag_resume.html">ag_resume()</a></code></td>
 <td>a person, after a STOP file or an error</td>
-<td>test-agent-resume.R</td>
+<td>test-agent-resume.R, test-fix-run-loop.R</td>
 </tr><tr><td><code><a href="reference/ag_replay.html">ag_replay()</a></code></td>
 <td>a person, to check a run reproduces</td>
-<td>test-agent-resume.R</td>
+<td>test-agent-resume.R, test-fix-run-loop.R</td>
 </tr><tr><td><code><a href="reference/ag_sandbox.html">ag_sandbox()</a></code></td>
 <td>
 <code><a href="reference/ag_run.html">ag_run()</a></code>, <code><a href="reference/ag_resume.html">ag_resume()</a></code>, <code><a href="reference/ag_replay.html">ag_replay()</a></code>
 </td>
-<td>test-agent-sandbox.R, test-agent-sandbox-container.R</td>
+<td>test-agent-sandbox.R, test-agent-sandbox-container.R, test-fix-sandbox-alias.R</td>
 </tr><tr><td><code><a href="reference/ag_sandbox_image.html">ag_sandbox_image()</a></code></td>
 <td>a person, once, before a container run</td>
 <td>test-agent-sandbox-container.R</td>
@@ -780,10 +782,10 @@
 <td>test-agent-tool-function.R</td>
 </tr><tr><td><code><a href="reference/ag_policy.html">ag_policy()</a></code></td>
 <td><code><a href="reference/ag_run.html">ag_run()</a></code></td>
-<td>test-agent-policy.R</td>
+<td>test-agent-policy.R, test-fix-shell-scan.R</td>
 </tr><tr><td><code><a href="reference/ag_policy_check.html">ag_policy_check()</a></code></td>
 <td>the loop, before every tool call</td>
-<td>test-agent-policy.R</td>
+<td>test-agent-policy.R, test-fix-shell-scan.R</td>
 </tr><tr><td><code><a href="reference/ag_command_allowlist.html">ag_command_allowlist()</a></code></td>
 <td>
 <code><a href="reference/ag_run.html">ag_run()</a></code> when <code>safety.command_allowlist</code> is on</td>
@@ -824,7 +826,7 @@
 <td>test-task-review.R, test-mine-tasks.R</td>
 </tr><tr><td><code><a href="reference/ag_calibrate.html">ag_calibrate()</a></code></td>
 <td>a person, with a budget</td>
-<td>test-calibrate.R</td>
+<td>test-calibrate.R, test-fix-calibrate-intervals.R</td>
 </tr></tbody></table></div>
 <div class="section level2">
 <h2 id="without-a-caller">Without a caller<a class="anchor" aria-label="anchor" href="#without-a-caller"></a></h2>
@@ -836,7 +838,7 @@
 <code>tests/testthat/fixtures/boundary/allowed.csv</code> holds only its header: the core makes no call into the document layer. The last three calls went with the module registry. <code><a href="reference/hr_embed.html">hr_embed()</a></code> reads embedders through the embedder kind’s accessor instead of calling <code>resolve_embedder()</code> and <code>lexical_embed()</code>, and <code>segment_effort()</code> (<code>R/core-effort-static.R</code>) reads a segmenter’s <code>effort_label</code> through the segmenter kind’s accessor instead of calling <code>segment_effort_label()</code>, which is deleted.</li>
 <li>
 <code>tests/testthat/fixtures/boundary/doc-uses-internal.csv</code> lists the core functions that are not exported and that the document layer still uses. The list may only shrink.</li>
-<li>The refactor plan also named an effective-window probe. No function in <code>R/</code> probes a model’s context window: the core reads it from the model table (<code><a href="reference/hr_model_info.html">hr_model_info()</a></code>, filled by <code><a href="reference/hr_register_model.html">hr_register_model()</a></code>), so there is nothing to review.</li>
+<li>The refactor plan also named an effective-window probe. It is <code><a href="reference/hr_probe_window.html">hr_probe_window()</a></code> (<code>R/core-transport-probe.R</code>), listed above. Everything else in the core reads a model’s context window from the model table (<code><a href="reference/hr_model_info.html">hr_model_info()</a></code>, filled by <code><a href="reference/hr_register_model.html">hr_register_model()</a></code>); the probe changes that table only when called with <code>register = TRUE</code>.</li>
 </ul></div>
 </div>
 

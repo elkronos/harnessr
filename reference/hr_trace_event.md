@@ -1,9 +1,10 @@
 # Record a typed event of a run
 
-`hr_trace_event()` records one event of an agent run on a trace: a tool
+`hr_trace_event()` records one typed event of a run on a trace: a tool
 call, a policy decision, a compaction, a cap reached, a guard that
-fired, a checkpoint, a profile chosen, or a setting a model changed. It
-is kept as a step labelled `"event.<type>"`, so
+fired, a checkpoint, a profile chosen, a setting a model changed, a
+setting the run started with, or a round of the test gate. It is kept as
+a step labelled `"event.<type>"`, so
 [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
 lists it in order with the rest,
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
@@ -109,7 +110,10 @@ Each type needs some fields; any other named field is kept too.
 
 [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md),
 [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md),
-[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
+to count the events by module, and
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

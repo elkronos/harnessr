@@ -59,6 +59,12 @@ the registry, one request through
 and the coding-agent loop. Rerun it after changing a stage, a kind of
 module, a composition verb, a contract version, a step of a request, or
 a step or terminal state of the agent loop, and commit the new SVGs.
+
+`vignettes/articles/map.Rmd` is a page of the website only: the main
+functions of each layer, each opening a panel built from its help page.
+`vignettes/articles/map.csv` says which functions it shows and the guide
+section each links to; add a row when a function becomes one a newcomer
+should meet. `tests/testthat/test-map.R` checks every row.
 `tests/testthat/test-diagrams.R` fails until you do.
 
 `Rscript dev/ci/pr-checks.R <mode> origin/main HEAD` runs a pull request

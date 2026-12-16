@@ -34,6 +34,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -41,6 +42,7 @@
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -690,13 +692,13 @@ names what the call was for:</p>
 <span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"Check the draft against the report."</span>, model <span class="op">=</span> <span class="st">"priced-mock"</span>,</span>
 <span>             trace <span class="op">=</span> <span class="va">tr</span>, label <span class="op">=</span> <span class="st">"check"</span><span class="op">)</span></span>
 <span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261216050758.205_989a6f&gt;  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261216132050.767_8fead7&gt;  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   steps: check x1, draft x1 </span></span>
 <span><span class="co">#&gt;   cost: $0.0003 across priced-mock, prices as of 2026-12</span></span>
-<span><span class="co">#&gt;   time: 0.01 s (requests 36%, local 0%, overhead 64%)</span></span>
+<span><span class="co">#&gt;   time: 0.01 s (requests 27%, local 0%, overhead 73%)</span></span>
 <span><span class="co">#&gt;   usage: estimated locally for 100% of requests (the provider reported none)</span></span>
 <span><span class="co">#&gt;   actor: purpose = core guide </span></span>
-<span><span class="co">#&gt;   started: 2026-12-16T05:07:58.205Z</span></span></code></pre></div>
+<span><span class="co">#&gt;   started: 2026-12-16T13:20:50.767Z</span></span></code></pre></div>
 <p>The trace is an environment, so every call that is passed it records
 into the same object, and you need not collect it from each result.
 Printing it gives the number of steps and calls, the tokens, the errors,
@@ -759,7 +761,7 @@ went:</p>
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_trace_summary.html">hr_trace_summary</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"elapsed_s"</span>, <span class="st">"request_s"</span>, <span class="st">"local_s"</span>, <span class="st">"overhead_s"</span>,</span>
 <span>                         <span class="st">"request_share"</span>, <span class="st">"overhead_share"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   elapsed_s request_s local_s overhead_s request_share overhead_share</span></span>
-<span><span class="co">#&gt; 1      0.01         0       0          0        0.3573         0.6427</span></span></code></pre></div>
+<span><span class="co">#&gt; 1      0.01         0       0       0.01        0.2732         0.7268</span></span></code></pre></div>
 <p><code>elapsed_s</code> runs from the trace’s start to the end of its
 last step, read from the steps, so a summary taken tomorrow, or of a
 trace saved with <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS()</a></code> and read back in another time
@@ -891,7 +893,9 @@ a saved file, or anything else <code><a href="../reference/hr_trace_read.html">h
 <p><code><a href="../reference/hr_trace_event.html">hr_trace_event()</a></code> records a typed event of an agent loop
 on a trace: a tool call and what it returned, a policy decision, a
 compaction, a cap reached, a guard that fired, a checkpoint, a setting a
-model changed or a profile chosen. Each type needs a few fields by name
+model changed, a profile chosen, a setting the run started with
+(<code>"setup"</code>) or a round of the test gate
+(<code>"repair"</code>). Each type needs a few fields by name
 (<code><a href="../reference/hr_trace_event.html">?hr_trace_event</a></code> lists them), and each is a local step
 labelled <code>"event.&lt;type&gt;"</code>, so
 <code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code> lists it with the rest:</p>
@@ -906,6 +910,11 @@ labelled <code>"event.&lt;type&gt;"</code>, so
 its own, and <code><a href="../reference/hr_decisions.html">hr_decisions()</a></code> reads back the events that are
 choices. The coding agent records every tool call, policy decision and
 checkpoint this way (<code><a href="../articles/agent.html">vignette("agent")</a></code>).</p>
+<p><code><a href="../articles/observe.html">vignette("observe")</a></code> reads a whole run back from these
+events: what it did, what it cost, which modules fired and why it
+failed. With <code>timeline = TRUE</code>, <code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code>
+draws the steps in order (“A report of a run” in
+<code><a href="../articles/sharing.html">vignette("sharing")</a></code>).</p>
 </div>
 </div>
 <div class="section level2">
@@ -1821,7 +1830,7 @@ trace:</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="where-the-document-layer-builds-on-this">Where the document layer builds on this<a class="anchor" aria-label="anchor" href="#where-the-document-layer-builds-on-this"></a>
+<h2 id="where-the-document-layer-builds-on-this">Where the layers build on this<a class="anchor" aria-label="anchor" href="#where-the-document-layer-builds-on-this"></a>
 </h2>
 <p>Every reading function in the document layer makes its chat requests
 with <code><a href="../reference/hr_call.html">hr_call()</a></code> and its embedding requests with
@@ -1829,6 +1838,13 @@ with <code><a href="../reference/hr_call.html">hr_call()</a></code> and its embe
 above applies to a whole document. <code><a href="../reference/answer_document.html">answer_document()</a></code> takes
 the same clients and returns the trace of its run in
 <code>$trace</code>; <code><a href="../articles/harnessr.html">vignette("harnessr")</a></code> starts there.</p>
+<p>The coding agent builds on the same calls. <code><a href="../reference/ag_run.html">ag_run()</a></code>
+sends each request of its loop with <code><a href="../reference/hr_call.html">hr_call()</a></code>, on a trace
+whose governor <code><a href="../reference/hr_config_governor.html">hr_config_governor()</a></code> built from the run’s
+configuration. It records the settings the run started with, its tool
+calls, policy decisions, guards, checkpoints and repair rounds with
+<code><a href="../reference/hr_trace_event.html">hr_trace_event()</a></code>, and returns the trace in
+<code>$trace</code>; <code><a href="../articles/agent.html">vignette("agent")</a></code> starts there.</p>
 </div>
 <div class="section level2">
 <h2 id="next">Next<a class="anchor" aria-label="anchor" href="#next"></a>
@@ -1847,8 +1863,11 @@ call by call or stage by stage.</li>
 <code><a href="../articles/runs.html">vignette("runs")</a></code>: limits, the governor, caching across
 sessions, and replaying a whole run.</li>
 <li>
+<code><a href="../articles/observe.html">vignette("observe")</a></code>: reading a run back from its trace:
+what it did, what it cost, which modules fired and why it failed.</li>
+<li>
 <code><a href="../articles/sharing.html">vignette("sharing")</a></code>: trace files, the HTML report of a
-run, and a store that keeps many runs.</li>
+run with its timeline, and a store that keeps many runs.</li>
 <li>
 <code><a href="../articles/compose.html">vignette("compose")</a></code>: steps and chains built from calls
 like these, and a draft, check and revise chain for code a model
@@ -1860,8 +1879,9 @@ program, and calibrating signals.</li>
 <code><a href="../articles/judges.html">vignette("judges")</a></code>: a model judge, its rubric, and the
 people who check it.</li>
 <li>
-<code><a href="../articles/extending.html">vignette("extending")</a></code>: registering your own modules and
-checking them against the contract.</li>
+<code><a href="../articles/extending.html">vignette("extending")</a></code>: registering your own modules,
+the cards that say what each may do, and checking them against the
+contract.</li>
 <li>
 <code><a href="../articles/agent.html">vignette("agent")</a></code>: the coding agent, which runs its
 loop on these calls.</li>

@@ -30,6 +30,7 @@ run counted when it ran, whatever prices are registered now."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -37,6 +38,7 @@ run counted when it ran, whatever prices are registered now."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -114,8 +116,12 @@ column: <code>tags = "nightly"</code> keeps a run tagged <code>c("nightly", "gpt
 
 
 <dt id="arg-since">since<a class="anchor" aria-label="anchor" href="#arg-since"></a></dt>
-<dd><p><code>NULL</code>, or a time (POSIXct, or a string such as
-<code>"2026-11-30"</code> read in UTC): keep runs that started then or later.</p></dd>
+<dd><p><code>NULL</code>, or a time: keep runs that started then or later. A
+POSIXct, a Date, or a string read in UTC: a date such as <code>"2026-11-30"</code>,
+or a date and time such as <code>"2026-11-30 10:00"</code> or, in the form the
+store writes, <code>"2026-11-30T10:00:00Z"</code>. A numeric offset such as
+<code>+02:00</code> after the time is applied. A string that is not a time in full
+is refused with <code>gr_bad_setting</code>.</p></dd>
 
 
 <dt id="arg-all">all<a class="anchor" aria-label="anchor" href="#arg-all"></a></dt>

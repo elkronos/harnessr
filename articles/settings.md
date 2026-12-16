@@ -8,9 +8,14 @@ harnessr builds the tables from
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
 and the registries at knit time, so they match the installed code.
 
-A setting with a walkthrough links to it. The walkthrough is a section
-of a guide that covers what the setting trades off, the signs that you
-should change it, where its default came from and how to test a change.
+A core or document setting has a row with a description. A run setting
+of the coding agent is listed with its name, default and evidence label,
+and the guides linked beside its group describe it.
+
+A core or document setting with a walkthrough links to it. The
+walkthrough is a section of a guide that covers what the setting trades
+off, the signs that you should change it, where its default came from
+and how to test a change.
 
 ``` r
 
@@ -24,7 +29,7 @@ table(settings$stage, settings$tier)[stages, ]
 #>               
 #>                advanced basic
 #>   options            41     5
-#>   evaluate           21    10
+#>   evaluate           23    10
 #>   conversation       24     1
 #>   ingest             19     3
 #>   segment            17     3
@@ -60,19 +65,27 @@ and
 
 ## Where defaults come from
 
-Every default on this page is the value the installed code uses. The
-`status` column, and the evidence label in the run settings below, say
-how firm each one is:
+Every default on this page is the value the installed code uses. Two
+sets of labels say how firm each one is.
 
-- A `measured` (or `tested`) default rests on a comparison of the
-  options.
-- A `cited` default follows common practice or a design rule. The safety
-  settings belong here: caps on, network off, a person asked before
-  anything leaves the workspace. These are choices, and harnessr keeps
-  them whatever a measurement shows.
-- An `untested` (or `guess`) default is a starting value nobody has
-  compared with the alternatives yet. Caps, thresholds and token limits
-  mostly sit here.
+The `status` column of the core and document tables has three values:
+`measured` (a comparison of the options backs the default), `cited` (a
+published source or a design rule gives it) and `untested` (a starting
+value nobody has compared with the alternatives yet).
+
+The run settings of the coding agent print with one of four evidence
+labels:
+
+- `tested`: a comparison of the options backs the default.
+- `practice`: the default follows common practice in coding agents.
+- `inferred`: the default is reasoned from published work or a design
+  rule, and is not measured here. Most safety settings belong here:
+  network off, a person asked before anything leaves the workspace.
+  These are choices, and harnessr keeps them whatever a measurement
+  shows.
+- `guess`: a starting value to calibrate. Caps, thresholds and token
+  limits mostly sit here, and so do `safety.max_denials`,
+  `safety.new_tests` and `safety.data_framing`.
 
 The untested defaults, and the defaults that depend on the model, are
 provisional. A measurement study now under way will inform them, on more
@@ -241,6 +254,8 @@ comparisons.
 | `confirmatory` | [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md) | `FALSE` | advanced |  | TRUE for a confirmatory report, which raises the default B to 5000 and refuses dev-split rows. |
 | `auto_bootstrap_at` | [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md) | `c(items = 300, clusters = 30)` | advanced |  | Under method = “auto”, the size at which the report switches from the cluster-robust t interval to the studentised cluster bootstrap: c(items = , clusters = ), both reached. |
 | `min_runs` | [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md) | `5` | advanced |  | The fewest runs for which the report gives intervals; below it the report is descriptive only. |
+| `budget_stops` | [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md) | `withhold` | advanced | untested | What the registered non-inferiority test does when a reportable run of an arm the registration names ended in a budget stop: “withhold” (the default, the test is not run), “drop_items” (it runs on the items none of those arms was stopped on, and only when the stops look like the budget running out) or “count_wrong” (the stops count as wrong, as elsewhere in the report). |
+| `registered_items` | [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md) | `require` | advanced | untested | What a report with a registration does when the table does not hold the items the registration was made for: “require” (the default) refuses it with hr_registration_mismatch, “note” reports it and says so in a note. |
 | `mode` | [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md) | `select` | basic |  | “select”, “grade” or “pairwise”. |
 | `model` | [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md) | `NULL` | basic |  | The judge’s model; the client’s model when NULL. |
 | `orders` | [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md) | `2` | basic |  | Presentation orders. |
@@ -613,6 +628,7 @@ hr_config()
 #>   tools.timeout_s                300                    guess
 #>   context.trigger_fraction       0.7                    guess
 #>   context.max_tokens             240000                 guess
+#>   repair.best_by                 passed                 guess
 #>   guards.repeat_threshold        3                      guess
 #>   budget.max_steps               100                    guess
 #>   budget.max_usd                 3                      guess
@@ -630,6 +646,30 @@ hr_config()
 #>   instructions.max_tokens        4000                   guess
 #>   params.model_bounds                                   guess
 ```
+
+The print gives no description. The part of a name before the dot is its
+group, and each group has a guide section that explains it:
+
+| Group | What it sets | Explained in |
+|----|----|----|
+| `model.*` | The model that runs the loop, the model that writes summaries, reasoning effort and thinking. | “Running with a real model” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md); [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md) |
+| `loop.*` | The control loop, and how many malformed tool calls in a row stop a run. | “Guards and caps” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
+| `tools.*` | The tools the model may call, extra registered tools, how much of a tool’s output stays inline, and the time one call may take. | “Tools and the policy” and “The run folder” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md); [“Sandboxes”](https://elkronos.github.io/harnessr/articles/agent-safety.html#sandboxes) in [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md) |
+| `context.*` | How old context is cut when the window fills, when, and whether constraints are restated afterwards. | [“Context strategies”](https://elkronos.github.io/harnessr/articles/context.html#strategies) in [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md); “Another context strategy, offline” in [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) |
+| `verifier.*`, `repair.*` | What accepts a result, whether the deciding tests run once before the model starts, and the repair rounds after a failed test run. | “The test gate and repair rounds” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
+| `guards.*` | Warnings and stops for repeated calls, a nearly spent cap, a reply cut at the output cap and a finish with no change. | “Guards and caps” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
+| `budget.*` | The caps on one run: steps, US dollars, seconds, model calls and tokens. | [“Caps”](https://elkronos.github.io/harnessr/articles/configuration.html#caps) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
+| `safety.*` | The sandbox, the command policy, the network, secrets, denials, tests the model may add, and whether a passed patch is applied to your tree. | [“The policy”](https://elkronos.github.io/harnessr/articles/agent-safety.html#policy), [“Sandboxes”](https://elkronos.github.io/harnessr/articles/agent-safety.html#sandboxes) and [“Secrets”](https://elkronos.github.io/harnessr/articles/agent-safety.html#secrets) in [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md); [“Who may change a setting”](https://elkronos.github.io/harnessr/articles/configuration.html#who-sets-what) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
+| `objective.*`, `controller.*` | What a run optimises, and rules that pick a registered profile by task family. | [“Objectives and measured profiles”](https://elkronos.github.io/harnessr/articles/configuration.html#objectives) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
+| `oversight.*` | What the model is told to do with a task that leaves things open, and whether it states its confidence. | “Assumptions, questions and stated confidence” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
+| `instructions.*`, `knowledge.*`, `scratch.file` | The instruction files read from the repository, curated reference material offered read-only, and a notes file. | [`?hr_instructions`](https://elkronos.github.io/harnessr/reference/hr_instructions.md) for the instruction files |
+| `improve.*` | What the drift monitor does with a run log, and whether a tool may be drafted for review. | [“Self-improvement settings”](https://elkronos.github.io/harnessr/articles/configuration.html#improve) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
+| `params.*` | Whether a model may change a setting during a run, and within which bounds. | [“Settings a model may change”](https://elkronos.github.io/harnessr/articles/configuration.html#model-set) in [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md) |
+
+To see which modules a configuration switches on, read the “Modules on”
+line of the print; “What did each module change?” in
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
+shows whether they fired in a run.
 
 The caps above apply under every profile. `"laptop"` and `"automated"`
 use the values as listed; `"automated"` marks the run as one nobody
@@ -697,9 +737,9 @@ knitr::kable(gr_cleaners()[, c("name", "stage", "default_on", "description")])
 |:---|:---|:---|:---|
 | captions | early | FALSE | Drop figure/table caption lines: ‘Table 2.’, ‘Figure 3:’, ‘Fig. 3 \|’, ‘Table 2 Baseline …’ or the label alone, not ‘Table 2 shows …’ (OFF by default: a caption can be the only statement of a result) |
 | emails | early | FALSE | Remove email addresses |
-| headers_footers | early | FALSE | Drop running heads and feet: short lines repeated at the top or bottom of many pages, or at the edge of blocks where pages are not known |
+| headers_footers | early | FALSE | Drop running heads and feet: short lines repeated at the top or bottom of many pages, or at the edge of blocks of two or more lines where pages are not known (cleaner_opts\$header_no_pages) |
 | hyphenation | early | TRUE | Rejoin words split across line breaks by PDF layout (‘mito-’, ‘LIA-’ in capitals); a compound the document writes with its hyphen elsewhere (‘follow-up’) keeps it; number ranges (‘18-’) and compounds (‘Anglo-’) are left alone |
-| page_numbers | early | TRUE | Drop decorated page-number lines (‘Page 4’, ‘- 12 -’, ‘\[12\]’, and ‘12.’ unless the line before runs on into it); bare numbers are kept |
+| page_numbers | early | TRUE | Drop decorated page-number lines (‘Page 4’, ‘- 12 -’, ‘\[12\]’, and ‘12.’ at the top or bottom of a known page unless the line before runs on into it); bare numbers are kept |
 | references | early | FALSE | Drop a trailing bibliography, from a References/Bibliography heading to the end; in a Markdown file a line indented 4 or more spaces is code, not a heading |
 | urls | early | FALSE | Remove URLs (OFF by default: URLs are often the answer) |
 | ascii_only | late | FALSE | Transliterate to ASCII (drops accents and non-Latin scripts) |
@@ -837,5 +877,7 @@ knitr::kable(do.call(rbind, lapply(names(gr_recipes()), function(n) {
   read the result with intervals.
 - [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md):
   the coding agent’s run settings, profiles and caps.
+- [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md):
+  what a run did with its settings, what it cost and why it failed.
 - [`?gr_settings_table`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md):
   how the table is built, and its columns.

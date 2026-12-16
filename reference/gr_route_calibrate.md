@@ -23,7 +23,9 @@ gr_route_calibrate(
   max_usd = 5,
   run_usd = 0.5,
   tolerance = 0.05,
-  model = NULL
+  model = NULL,
+  max_calls = NULL,
+  tasks_changed = c("error", "warning", "ignore")
 )
 ```
 
@@ -78,24 +80,66 @@ gr_route_calibrate(
 
   The model to read with, or `NULL` for the client's.
 
+- max_calls:
+
+  The most model requests one run may make, or `NULL` (the default) to
+  size it from the set: twice the chunk count of the document with the
+  most chunks at the default segmentation
+  ([`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md)),
+  and never under the default of
+  [`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md).
+  A reader that asks every chunk and merges the replies makes fewer than
+  twice as many requests as there are chunks. A route that segments more
+  finely can still need more; its runs are then reported as stopped, not
+  as wrong. `Inf` switches the cap off, and the printed calibration then
+  says so. The cap used is in the result's `caps`.
+
+- tasks_changed:
+
+  What to do when the calibration is run again with the same `dir` and a
+  question of the set has other content than the one first run under its
+  id, passed to
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md):
+  `"error"` (the default) refuses, `"warning"` goes on with a warning of
+  class `hr_experiment_task_changed`, `"ignore"` goes on silently. The
+  tasks of
+  [`gr_reading_tasks()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
+  are told apart by their question, their set and the content of their
+  document, not by where `root` is, so a moved document folder needs
+  none of this.
+
 ## Value
 
 An object of class `gr_route_calibration`, a list with:
 
 - `table`:
 
-  One row per bucket and route: `bucket`, `route`, `documents`, `runs`
-  (scored runs), `accuracy`, `mean_usd` and `max_tokens` (the longest
-  document in the bucket).
+  One row per bucket and route: `bucket`, `route`, `documents` (the
+  distinct documents in the bucket, however many questions each has),
+  `runs` (scored runs, without those a cap stopped), `stopped` (runs a
+  cap stopped), `accuracy` (of the scored runs, `NA` with none),
+  `mean_usd` (the mean cost in US dollars of the scored runs, the same
+  runs as `accuracy`, and `NA` with none: a run a cap stopped is not in
+  it, so a run refused before its first request does not lower it) and
+  `max_tokens` (the longest document in the bucket).
 
 - `proposal`:
 
   A list with `model`, `cutoff` (tokens; 0 when whole-document reading
-  was not good enough in the shortest bucket), `above` (the most
-  accurate route above the cut-off, or `NA` when no bucket lies above
-  it), `tolerance` and `apply`, the
+  was not good enough in the shortest bucket, or could not be compared
+  there), `above` (the most accurate route above the cut-off among the
+  routes no cap stopped there; with a cut-off of 0 every bucket lies
+  above it; `NA` when no bucket lies above the cut-off or a cap stopped
+  every route there), `tolerance`, `stopped_at` (the bucket at which
+  stopped runs ended the proposal, or `NA`), `gap_at` (the bucket with
+  no documents at which the proposal ended although longer buckets were
+  measured, or `NA`) and `apply`, the
   [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
   call that would set it.
+
+- `caps`:
+
+  The caps the runs were held to: `max_usd`, `run_usd` and `max_calls`.
 
 - `experiment`:
 
@@ -110,13 +154,44 @@ An object of class `gr_route_calibration`, a list with:
 ## Details
 
 The runs are paid model requests, so the run is capped: `max_usd` for
-the whole calibration and `run_usd` for each run. Each cell of the table
-is one route on one length bucket, and a bucket with few questions says
-little: a warning of class `gr_route_small_sample` names any cell with
-fewer than 10 scored runs. The answers are scored with
+the whole calibration, and `run_usd` and `max_calls` for each run. Each
+cell of the table is one route on one length bucket, and a bucket with
+few questions says little: a warning of class `gr_route_small_sample`
+names any cell with fewer than 10 scored runs. The answers are scored
+with
 [`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md)
 by
 [`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md).
+
+A run that a cap stopped (`status = "budget"`: refused for its request
+count under `max_calls`, or stopped by `run_usd`) gave no answer, so it
+is not an answer the route got wrong. Such runs are left out of `runs`
+and `accuracy` and counted in the table's `stopped` column. A bucket in
+which a cap stopped any run of any route does not compare the routes on
+the same questions, so the proposal stops before it: the cut-off is the
+last bucket below it that was measured in full, `proposal$stopped_at`
+names the bucket, and a warning of class `gr_route_cap_stopped` says
+which cap to raise. Runs already written are kept when a calibration is
+run again with the same `dir`, stopped runs included, so calibrate again
+with a new `dir` after raising a cap.
+
+A bucket no document of the set falls in was not measured at all. When
+longer buckets were measured, the proposal does not step across it: the
+cut-off is the last bucket measured below the gap, `proposal$gap_at`
+names the empty bucket, and a warning of class `gr_route_bucket_gap`
+says so. When the shortest bucket is the empty one, nothing below it was
+measured and the cut-off is 0. Add documents of that length, or pass
+`buckets` the set fills. Empty buckets past the longest document are not
+a gap: the cut-off then is the longest document measured.
+
+What is compared are the readers named in `routes`, each at the default
+segmentation
+([`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md)).
+Automatic routing switches between recipes, which also set the
+segmentation, and above the cut-off it uses its own piecewise recipe,
+not necessarily the route `"stuff"` was compared against here
+(`proposal$above`). Read the proposal with that in mind, and pass in
+`routes` the reader your recipe above the cut-off uses.
 
 ## See also
 

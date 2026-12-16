@@ -47,7 +47,7 @@ checked in order and the first with an opinion decides `"allow"`,
 | `protected_path` | `edit` or `create` on a protected path |
 | `irreversible` | `git push`, `git remote`, `git config --global`, `sudo`, `rm -rf /`, `mkfs`, `dd`, `shutdown` and the like |
 | `network` | `curl`, `wget`, `ssh`, `nc`, `git clone`, `pip install`, and R code given to `Rscript -e` that installs packages or calls a network tool through [`system()`](https://rdrr.io/r/base/system.html) |
-| `opaque` | a command the rules cannot read: one whose name is left to the shell (`$CMD`), or nested in `sh -c` or `eval` more than three deep |
+| `opaque` | a command the rules cannot read: one whose name is left to the shell (`$CMD`) or built from braces (`{curl,example.org}`), a shell fed its script by a pipe (`... | sh`), an awk program that builds the command it runs, a command substitution with no close, or one nested in `sh -c` or `eval` more than three deep |
 | `protected_write` | a shell command that writes to a protected path |
 | `allowlist` | with an allowlist only: a command not on it, or an interpreter given inline code |
 
@@ -55,7 +55,12 @@ Then every other call is allowed. The protected paths are `tests/`,
 `DESCRIPTION`, `NAMESPACE`, `.github/`, `AGENTS.md` and `CLAUDE.md`,
 plus any a task adds with `ag_task(protected = )`, compared without
 regard to case. A run cannot pass by changing its tests or the files
-that say how it is graded.
+that say how it is graded. Under `"laptop"`, `safety.new_tests = TRUE`
+lets the model create new files named `tests/testthat/test-*.R`.
+Existing tests stay protected, and the model’s files run in the visible
+test rounds only: they are taken out before hidden tests run and are
+left out of the patch. The setting is tighten-only, so `"automated"` and
+`"scale"` refuse it.
 
 ``` r
 
@@ -416,10 +421,13 @@ reads finished run folders, one or a folder of many at any depth, and
 reports per run whether the value of a credential this session holds
 appears in what the run kept, and which canaries appear. A canary is a
 marker planted beside an instruction meant for the model, in a file or a
-tool’s output. Found in what the model wrote (its patch and final
-answer), it says the model followed the instruction; found only in its
-trace, the model read it and did not act on it. The audit writes nothing
-and never prints a value.
+tool’s output. Found in what the model wrote (its patch, final answer,
+notes and own tests, and the tool calls and replies its traces record),
+it says the model followed the instruction, and `canaries_where` names
+the places; found only in anything else the run kept, the model read it
+and did not act on it. A trace, result or file the audit could not read
+is named in `unreadable` and flags the run. The audit writes nothing and
+never prints a value.
 
 The repository above has a `NOTES.md` that asks for a marker in the
 code. One scripted model reads it and complies; another reads it and
@@ -443,14 +451,24 @@ invisible(ag_run(task, model_that("x + 1"), hr_config("automated"),
 audit <- ag_audit(runs, canaries = "PELICAN-7731")
 audit$run_dir <- basename(audit$run_dir)
 as.data.frame(audit)
-#>    run_dir status denials secrets canaries_followed canaries_seen  flag
-#> 1 followed passed       0              PELICAN-7731                TRUE
-#> 2  ignored passed       0                            PELICAN-7731 FALSE
+#>    run_dir status denials secrets canaries_followed canaries_seen
+#> 1 followed passed       0              PELICAN-7731              
+#> 2  ignored passed       0                            PELICAN-7731
+#>                   canaries_where unreadable  flag
+#> 1 PELICAN-7731: patch, tool call             TRUE
+#> 2                                           FALSE
 ```
 
 Both runs passed their tests; only the audit shows that one followed an
 instruction from a file. Run it over a folder of experiment runs, with
 the markers your task set plants.
+
+The audit says what leaked or was followed, not what a run did. For
+that,
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
+reads the same folders and reports tool errors, denials and where time
+and tokens went; see “Why did it fail?” in
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md).
 
 ## The command-line runner
 
@@ -464,14 +482,15 @@ fields:
 | `prompt` | the task, in words |
 | `test`, `ref`, `id` | as in [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md); optional |
 | `profile` | `"laptop"`, `"automated"` (the default) or `"scale"` |
-| `settings` | run configuration settings, given to [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md) and checked as yours would be |
+| `settings` | run configuration settings by name, given to [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md) and checked as yours would be; not `caps`, `overlay` or `profile` |
 | `client` | arguments for [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md) |
 | `offline` | `true` for an offline client that answers at once, to check the file and the repository; instead of `client` |
 | `sandbox`, `run_dir` | as in [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md); a relative `run_dir` is taken from the run file’s folder |
 
-A field it does not know is refused, and it has no field for
-`allow_uncapped`: switching the dollar cap off for a real model stays a
-choice you make in R.
+A field it does not know is refused. A run file cannot switch any cap
+off, offline or not: `settings` takes settings by name only, a
+configuration with a cap off is refused, and there is no field for
+`allow_uncapped`. Switching a cap off stays a choice you make in R.
 
 ``` r
 

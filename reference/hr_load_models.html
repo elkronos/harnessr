@@ -26,6 +26,7 @@ often than the package is released."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -33,6 +34,7 @@ often than the package is released."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -132,7 +134,11 @@ older month, since the prices it leaves out are as old as before. A cost compute
 <dd><p>Limits in tokens.</p></dd>
 
 <dt><code>reasoning</code>, <code>supports_temperature</code></dt>
-<dd><p><code>TRUE</code> or <code>FALSE</code>.</p></dd>
+<dd><p><code>TRUE</code> or <code>FALSE</code>. A row that
+makes a model a reasoning model and leaves <code>supports_temperature</code>
+blank or out registers it as taking no temperature, as
+<code><a href="hr_register_model.html">hr_register_model()</a></code> does; a model that already is a reasoning model
+keeps the flag it has.</p></dd>
 
 <dt><code>kind</code></dt>
 <dd><p><code>chat</code> or <code>embedding</code>.</p></dd>
@@ -212,7 +218,7 @@ result, <code><a href="hr_estimate_cost.html">hr_estimate_cost()</a></code></p>
 <span class="r-in"><span><span class="co"># A malformed file names the row and column, and registers nothing.</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id,input_usd,output_usd"</span>, <span class="st">"gpt-4o,two,10"</span><span class="op">)</span>, <span class="va">prices</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu">hr_load_models</span><span class="op">(</span><span class="va">prices</span><span class="op">)</span>, hr_bad_models_file <span class="op">=</span> <span class="va">conditionMessage</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Models file '/tmp/Rtmp0iUjk8/file20e91f37302f.csv', row 1, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Models file '/tmp/RtmpOj9VTt/file1f2916e09fda.csv', row 1, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">prices</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>

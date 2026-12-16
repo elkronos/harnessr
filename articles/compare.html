@@ -34,6 +34,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -41,6 +42,7 @@
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -101,6 +103,9 @@ how much of each record the screener sees. You settle each one the same
 way. Build one arm per configuration, run all the arms on the same
 labelled questions several times, and read the report with its
 intervals.</p>
+<p>The comparisons here are of document-layer choices;
+<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> has the same method for any arm, and
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code> for coding-agent runs.</p>
 <p><code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> explains the parts: references and
 splits, arms, scorers, benchmarks and reports.
 <code><a href="../articles/judges.html">vignette("judges")</a></code> covers judges and the human review
@@ -636,10 +641,11 @@ longer matches its version (class
 <code><a href="../reference/gr_experiment_runner.html">gr_experiment_runner()</a></code> runs one arm on one task under its
 own caps (0.5 US dollars and 50 calls by default), scores the answer
 with <code><a href="../reference/gr_scorer_answer.html">gr_scorer_answer()</a></code>, and records in
-<code>evidence_verified</code> the share of the answer’s evidence found
-word for word in the document. The third arm below is the reference run
-again under another name. <code>reruns</code> declares it, and the
-report uses it to measure how often a rerun alone changes a result:</p>
+<code>evidence_verified</code> the share of the quotations the answer
+cites that are found in the document (<code>NA</code> when it cites none
+that can be checked). The third arm below is the reference run again
+under another name. <code>reruns</code> declares it, and the report uses
+it to measure how often a rerun alone changes a result:</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">top_k_4</span> <span class="op">&lt;-</span> <span class="va">top_k_arms</span><span class="op">[[</span><span class="fl">3</span><span class="op">]</span><span class="op">]</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">6</span><span class="op">)</span></span>
@@ -867,7 +873,7 @@ negative:</p>
 <span>                            positive <span class="op">=</span> <span class="st">"A"</span>, B <span class="op">=</span> <span class="fl">200</span>, cluster <span class="op">=</span> <span class="va">co</span><span class="op">$</span><span class="va">place</span><span class="op">[</span><span class="va">pick</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="va">v_pair</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config 9c12c6f5550d (pairwise, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 6bfa36ee4aed</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 afc53ca9c28d</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 53c4d3bb8dc5</span></span>
 <span><span class="co">#&gt;   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   kappa:       0.814 [0.719, 0.897]</span></span>

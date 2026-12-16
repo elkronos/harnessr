@@ -20,6 +20,7 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -27,6 +28,7 @@
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -232,9 +234,13 @@ outline keeps it short enough to read well.</p></dd>
 <dd><p>Whether to repeat the question before the excerpts as well as
 after them: <code>"auto"</code> when the body is long enough to bury the first ask,
 <code>"always"</code>, or <code>"never"</code>. <code>"window"</code> repeats it once the excerpts pass the
-length the model attends to reliably, its effective window; no model's
-effective window is measured yet, so it repeats the question before
-excerpts longer than 50,000 tokens and warns (<code>gr_window_unmeasured</code>). It is a setting because the benefit depends on
+effective window recorded for the model, the length it attends to
+reliably (<code>hr_register_model(effective_window = )</code>,
+<code>hr_probe_window(register = TRUE)</code>). The window is read when the request
+is built; with none recorded the question is repeated before excerpts
+longer than 50,000 tokens, and <code>gr_read_spec()</code> warns
+(<code>gr_window_unmeasured</code>). <code>restate_tokens</code> is not used under <code>"window"</code>.
+It is a setting because the benefit depends on
 your corpus and your model: run <code><a href="gr_compare.html">gr_compare()</a></code> on two recipes that differ
 only in <code>restate</code>.</p></dd>
 
@@ -440,8 +446,10 @@ blends cosine with BM25 by <code>lexical_blend</code> when the embeddings are
 lexical and uses cosine alone otherwise, and <code>iterative</code> uses cosine
 alone, so on embeddings that are not lexical the two rank alike.
 <code>"rrf"</code> is reciprocal rank fusion: each chunk scores the sum of <code>1 / (rrf_k + rank)</code>
-over the two rankings, whatever the embeddings, and both readers fuse
-alike. It costs no request. Under <code>"rrf"</code>, <code>min_score</code> applies to the
+over the rankings it appears in, whatever the embeddings, and both
+readers fuse alike. Every chunk is in the cosine ranking; a chunk is in
+the BM25 ranking only when it shares a word with the query, so a chunk
+that shares none gets nothing from it. It costs no request. Under <code>"rrf"</code>, <code>min_score</code> applies to the
 fused score, which lies between 0 and <code>2 / (rrf_k + 1)</code>, about 0.033 at
 the default <code>rrf_k</code>: a floor chosen for cosine, such as 0.1, passes no
 chunk, so <code>retrieve</code> reads its best chunk alone and sets

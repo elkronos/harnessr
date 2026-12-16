@@ -1,0 +1,1840 @@
+# Map of harnessr
+
+This page shows the main functions of each layer, in the order a piece
+of work meets them. Choose a function to see what it does, its arguments
+with their defaults, and links to its help page and to the guide section
+that explains it. It is not every function: the [reference
+index](https://elkronos.github.io/harnessr/reference/index.md) lists all
+of them by what they do, and [All
+articles](https://elkronos.github.io/harnessr/articles/articles.md) says
+what each guide covers.
+
+## Core
+
+### Call a model
+
+- [`hr_call()`](#fn-hr_call)
+- [`hr_client()`](#fn-hr_client)
+- [`hr_mock_client()`](#fn-hr_mock_client)
+- [`hr_schema()`](#fn-hr_schema)
+- [`hr_tool_loop()`](#fn-hr_tool_loop)
+
+### Limit and pay once
+
+- [`hr_governor()`](#fn-hr_governor)
+- [`hr_options()`](#fn-hr_options)
+- [`hr_cache_client()`](#fn-hr_cache_client)
+- [`hr_replay_client()`](#fn-hr_replay_client)
+
+### Models and context
+
+- [`hr_register_model()`](#fn-hr_register_model)
+- [`hr_estimate_cost()`](#fn-hr_estimate_cost)
+- [`hr_count_tokens()`](#fn-hr_count_tokens)
+- [`hr_budget()`](#fn-hr_budget)
+- [`hr_context_fit()`](#fn-hr_context_fit)
+- [`hr_context_apply()`](#fn-hr_context_apply)
+
+### Record a run
+
+- [`hr_trace()`](#fn-hr_trace)
+- [`hr_trace_save()`](#fn-hr_trace_save)
+- [`hr_store()`](#fn-hr_store)
+
+### Read a run back
+
+- [`hr_trace_events()`](#fn-hr_trace_events)
+- [`hr_trace_html()`](#fn-hr_trace_html)
+- [`hr_trace_cost()`](#fn-hr_trace_cost)
+- [`hr_module_indicators()`](#fn-hr_module_indicators)
+- [`hr_context_replay()`](#fn-hr_context_replay)
+
+### Compose and configure
+
+- [`hr_step()`](#fn-hr_step)
+- [`hr_chain()`](#fn-hr_chain)
+- [`hr_config()`](#fn-hr_config)
+- [`hr_register()`](#fn-hr_register)
+
+### Measure and compare
+
+- [`hr_benchmark()`](#fn-hr_benchmark)
+- [`hr_report()`](#fn-hr_report)
+- [`hr_experiment()`](#fn-hr_experiment)
+- [`hr_judge()`](#fn-hr_judge)
+- [`hr_gate()`](#fn-hr_gate)
+
+[See all 192 `hr_` functions, by what they
+do](https://elkronos.github.io/harnessr/reference/index.html#core)
+
+## Documents
+
+### Ask a question
+
+- [`answer_document()`](#fn-answer_document)
+- [`gr_recipe()`](#fn-gr_recipe)
+
+### Ingest
+
+- [`gr_ingest()`](#fn-gr_ingest)
+- [`gr_clean()`](#fn-gr_clean)
+- [`gr_inventory()`](#fn-gr_inventory)
+
+### Segment
+
+- [`gr_segment()`](#fn-gr_segment)
+- [`gr_chunk_stats()`](#fn-gr_chunk_stats)
+
+### Read
+
+- [`gr_read()`](#fn-gr_read)
+- [`gr_readers()`](#fn-gr_readers)
+- [`gr_verify_evidence()`](#fn-gr_verify_evidence)
+
+### Review many documents
+
+- [`gr_read_many()`](#fn-gr_read_many)
+- [`gr_search()`](#fn-gr_search)
+- [`gr_screen()`](#fn-gr_screen)
+- [`gr_extract()`](#fn-gr_extract)
+- [`gr_synthesise()`](#fn-gr_synthesise)
+- [`gr_audit_report()`](#fn-gr_audit_report)
+
+[See all 93 `gr_` functions, by what they
+do](https://elkronos.github.io/harnessr/reference/index.html#documents)
+
+## Coding agent
+
+### Task and run
+
+- [`ag_task()`](#fn-ag_task)
+- [`ag_run()`](#fn-ag_run)
+- [`ag_resume()`](#fn-ag_resume)
+- [`ag_replay()`](#fn-ag_replay)
+
+### Policy and sandbox
+
+- [`ag_policy()`](#fn-ag_policy)
+- [`ag_sandbox()`](#fn-ag_sandbox)
+- [`ag_audit()`](#fn-ag_audit)
+- [`ag_tool()`](#fn-ag_tool)
+
+### Read a run back
+
+- [`ag_result()`](#fn-ag_result)
+- [`ag_report()`](#fn-ag_report)
+- [`ag_diagnose()`](#fn-ag_diagnose)
+- [`ag_trace_mine()`](#fn-ag_trace_mine)
+
+### Compare settings
+
+- [`ag_task_set()`](#fn-ag_task_set)
+- [`ag_experiment_runner()`](#fn-ag_experiment_runner)
+- [`ag_calibrate()`](#fn-ag_calibrate)
+
+[See all 29 `ag_` functions, by what they
+do](https://elkronos.github.io/harnessr/reference/index.html#coding-agent)
+
+[Close](#map)
+
+### `hr_call()`
+
+Call a model
+
+Call a model
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_call.md)
+[“A first call” in The core: calls, clients and
+results](https://elkronos.github.io/harnessr/articles/core.html#a-first-call)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `client` |  | A gr_client. |
+| `messages` |  | A list of list(role=, content=) items, or a single string, which is wrapped as one user message. role may be "system", "developer", "user" or "assistant". |
+| `model` | `NULL` | Overrides the client default. |
+| `max_output` | `NULL` | Maximum completion tokens. Clamped to the model's limit and to what the context window leaves after the prompt. |
+| `temperature` | `NULL` | Sampling temperature, or NULL (the default) for hr_options("temperature"). hr_call() drops it for a model registered with supports_temperature = FALSE (see hr_register_model() and hr_model_info()): that flag alone decides, so a reasoning model registered with supports_temperature = TRUE is sent the temperature. |
+| `schema` | `NULL` | Optional JSON Schema (as a list) requesting structured output. |
+| `schema_name` | `"result"` | Name for the schema. |
+| `trace` | `NULL` | Optional gr_trace to record this call into. |
+| `label` | `"call"` | Short label for the trace entry. |
+| `...` |  | Extra top-level body fields. |
+| `effort` | `NULL` | Reasoning effort for this call, or NULL (the default) to send none. One string, or a character vector named by label prefix, resolved against label as gr_read_spec() describes. |
+| `draw_index` | `0L` | Which draw of a sampled request this is: 0 (the default) for an ordinary call, or 1, 2, ... for repeated draws of the same request. |
+| `closing` | `FALSE` | TRUE for a run's closing request, such as the final answer after rounds of reading, which may spend the calls and dollars a governor holds back with reserve_calls and reserve_usd (see hr_governor()). |
+| `tools` | `NULL` | Tools the model may ask to call: a list of hr_tool() definitions, or one. NULL (the default) offers none, and the request and its keys are what they were before tools existed. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_client()`
+
+Construct a model client
+
+Each client is a value you pass to hr_call(), so a Shiny app can serve
+two users with two keys in one R process. Sys.setenv(OPENAI_API_KEY =
+...) sets the key for the whole process, so one user's requests would be
+billed to the other user's key.
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_client.md)
+[“Clients” in The core: calls, clients and
+results](https://elkronos.github.io/harnessr/articles/core.html#clients)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `model` | `NULL` | Default chat model id. |
+| `api` | `NULL` | "responses" (default), "chat", or "messages" for Anthropic's Messages API (see the section below). |
+| `api_key` | `NULL` | Optional key; resolved lazily at call time if omitted. |
+| `base_url` | `NULL` | API base, for proxies and compatible endpoints. |
+| `embedding_model` | `NULL` | Default embedding model id. |
+| `max_retries` | `NULL` | Retry policy for transient failures. |
+| `retry_pause_base` | `NULL` | Retry policy for transient failures. |
+| `timeout` | `NULL` | Per-request timeout in seconds. |
+| `extra_body` | [`list()`](https://rdrr.io/r/base/list.html) | Named list merged into every request body. |
+| `headers` | `NULL` | Named character vector of extra HTTP headers, for endpoints that do not authenticate with a bearer token. Defaults to the api_headers option. |
+| `prompt_cache` | `c("5m", "1h", "none")` | For api = "messages": how long the provider keeps the prompt cache, "5m" (default), "1h", or "none" to mark nothing. Ignored by the other APIs, whose providers cache without being asked. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_mock_client()`
+
+A deterministic offline client for tests, demos and dry runs
+
+handler receives (messages, params) and returns either a string or a
+gr_result. Every call is recorded in \$calls(), so a test can assert on
+the exact prompts a strategy produced and show that two reading
+strategies differ.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_mock_client.md)
+[“Clients” in The core: calls, clients and
+results](https://elkronos.github.io/harnessr/articles/core.html#clients)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `handler` | `NULL` | Function of (messages, params) returning a string or a gr_result. |
+| `embed_handler` | `NULL` | Function of (texts, params) returning a numeric matrix with one row per input. |
+| `mode` | `NULL` | NULL (the default) for replies as the handler gives them, or one of "bad_json", "refuse", "at_cap" and "overflow", or a vector of HTTP status codes such as c(429, 500, 200). See Details. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_schema()`
+
+Collect parameters into a schema
+
+Collect parameters into a schema
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_schema.md)
+[“Structured replies” in The core: calls, clients and
+results](https://elkronos.github.io/harnessr/articles/core.html#structured)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `...` |  | hr_param() objects. Their order is the order hr_validate() resolves them in, so a bound that depends on another parameter comes after it. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_tool_loop()`
+
+Let a model call read-only tools until it answers
+
+hr_tool_loop() sends messages with the tools offered, runs each tool
+call the reply asks for, adds the results to the conversation and asks
+again, until the model replies without a tool call or a cap is reached.
+It is the small loop a reader or a check needs; the coding agent has its
+own, with a sandbox and a policy.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md)
+[“Tool calls” in The core: calls, clients and
+results](https://elkronos.github.io/harnessr/articles/core.html#tools)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `client` |  | A client. |
+| `messages` |  | The conversation to start from: a list of messages with role and content. |
+| `tools` |  | A list of tools from hr_tool_fn(), or one tool. |
+| `model` | `NULL` | The model, or NULL for the client's. |
+| `max_steps` | `8L` | The most model requests the loop makes. |
+| `max_usd` | `0.5` | The most the loop may spend, in US dollars. |
+| `max_tokens` | `2e+05` | The most tokens, prompt and reply, the loop may use. |
+| `max_output` | `NULL` | The output cap of each request, or NULL for the default. |
+| `max_result_chars` | `8000L` | The longest tool result handed back to the model. |
+| `trace` | `NULL` | A gr_trace to record into, or NULL for a new one. |
+| `label` | `"tool_loop"` | The label of the requests; each is \<label\>.\<step\>. |
+| `effort` | `NULL` | Reasoning effort for every request of the loop, or NULL (the default) to send none; the same values as effort in hr_call(), including a map named by label prefix, which matches \<label\>.\<step\>. |
+| `temperature` | `NULL` | The sampling temperature of every request of the loop, or NULL (the default) for the session's, as in hr_call(), which also drops it for a model that takes none. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_governor()`
+
+Limits on what a run may send
+
+A governor holds the limits that every request a run makes is checked
+against before it is sent: how many calls the run may make, what it may
+spend, the largest output cap one request may carry, and which models it
+may call. hr_call(), and every reader, judge, adjudication, segmenter
+and embeddings request in the package, goes through the same check, so a
+limit holds whether or not the code that makes the call looks at it.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_governor.md)
+[“Limits” in Limits, caching and
+replay](https://elkronos.github.io/harnessr/articles/runs.html#limits)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `max_calls` | `hr_options("max_calls")` | Most requests the run may make, cache hits and embeddings requests included. NULL or Inf for no limit. |
+| `max_cost_usd` | `hr_options("max_cost_usd")` | Most the run may spend, in USD. NULL or Inf for no limit. |
+| `max_tokens_total` | `hr_options("max_tokens_total")` | Most tokens the run may use, prompts, replies and embedded text together. NULL or Inf for no limit. |
+| `max_output_tokens` | `hr_options("max_output_tokens")` | Largest output cap one request may be sent with. A request with a larger cap is refused, not cut down. NULL or Inf for no limit. |
+| `allowed_models` | `hr_options("allowed_models")` | Character vector of the model ids the run may call (chat and embedding models alike), or NULL for any. |
+| `allow_unpriced` | `hr_options("allow_unpriced")` | TRUE to send requests to models with no registered price under a spending limit, with a warning once per model per session; FALSE to refuse them. |
+| `reserve_calls` | `hr_options("reserve_calls")` | Calls held back from max_calls for closing requests, a whole number of 0 or more, at most max_calls. 0 holds none back. |
+| `reserve_usd` | `hr_options("reserve_usd")` | Dollars held back from max_cost_usd for closing requests, 0 or more, at most max_cost_usd. 0 holds none back. |
+| `max_steps` | `NULL` | Loop steps the run may take, a whole number of 1 or more, counted by hr_governor_tick(); NULL or Inf for no limit. |
+| `max_wall_clock_s` | `NULL` | Seconds the run may last from the start of its trace, above 0; NULL or Inf for no limit. Checked before each request and each loop step. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_options()`
+
+Get or set package options
+
+hr_options() with no arguments returns the full option list. Called with
+a single string it returns that option. Called with name = value pairs
+it sets them and invisibly returns the previous values, so it composes
+with on.exit().
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_options.md)
+[“Limits” in Limits, caching and
+replay](https://elkronos.github.io/harnessr/articles/runs.html#limits)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `...` |  | Nothing, a single option name, name = value pairs, or a named list (the form hr_options() itself returns, so a saved value can be restored directly). |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_cache_client()`
+
+Attach a cache to a client
+
+Returns the same client with the cache attached, so a cached mock client
+is still a mock client and \$calls() still records only the calls that
+were issued, which is how you check that the cache is working.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)
+[“Paying once” in Limits, caching and
+replay](https://elkronos.github.io/harnessr/articles/runs.html#paying-once)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `client` |  | An hr_client() or hr_mock_client(). |
+| `cache` | [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md) | An hr_cache(). Pass NULL to detach. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_replay_client()`
+
+A client that answers from a recorded run
+
+Replays the responses in a trace instead of calling a model. Give it the
+trace from a run and the same document and question, and you get that
+run back (same answers, same evidence, same merge decisions) with no API
+key, no network and no spend.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+[“Replaying a run” in Limits, caching and
+replay](https://elkronos.github.io/harnessr/articles/runs.html#replaying-a-run)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `source` |  | A gr_trace; a path to a file written by hr_trace_save(); the JSON text as_json() writes for a trace or for an answer (whose trace is used); or an already-parsed list in that shape. |
+| `strict` | `TRUE` | If TRUE (default), a prompt with no recorded response raises a gr_replay_miss error. |
+| `on_exhausted` | `c("error", "flag")` | What a call does when the recording holds fewer replies to its request than the replay has asked for. "error" (the default) raises an hr_replay_exhausted error: the replay is making more calls than the run it reproduces did. "flag" returns the last recorded reply again and counts it in \$stats()\$repeats, which is what every replay did before this argument existed. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_register_model()`
+
+Register a model, or set the prices of a known one
+
+Use this to add a model the registry does not know, to correct a
+built-in entry, or to give a model its prices. harnessr ships each
+built-in model's limits but no prices, because providers change prices
+more often than the package is released: cost estimates and the
+max_cost_usd limit use the prices you set here or with hr_load_models().
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
+[“Adding a model or changing one” in Models, prices and
+tokens](https://elkronos.github.io/harnessr/articles/models.html#adding-a-model-or-changing-one)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `id` |  | Model id string, exactly as the API expects it. |
+| `context_window` |  | Total context window in tokens. Leave it out to keep the current entry's. |
+| `max_output` |  | Maximum tokens the model will emit in one response. Leave it out to keep the current entry's. |
+| `input_usd` | `NA_real_` | Price per 1M tokens, in USD; used for cost estimates and the max_cost_usd limit. |
+| `output_usd` | `NA_real_` | Price per 1M tokens, in USD; used for cost estimates and the max_cost_usd limit. |
+| `reasoning` | `FALSE` | Whether this is a reasoning model. |
+| `supports_temperature` | `TRUE` | Whether the API accepts temperature for this model. |
+| `kind` | `c("chat", "embedding")` | "chat" or "embedding". |
+| `dimensions` | `NA_integer_` | Embedding dimensionality, for kind = "embedding". |
+| `cached_input_usd` | `NA_real_` | Price per 1M input tokens the provider served from its prompt cache, where that is billed at its own rate. NA (the default) prices them as other input tokens, which never undercounts. |
+| `cache_write_usd` | `NA_real_` | Price per 1M input tokens the provider wrote to its prompt cache, where writing is billed at its own rate (Anthropic bills a five-minute write at 1.25 times the input price). |
+| `effective_window` | `NA_integer_` | The length in tokens up to which the model was measured to use its context well, as hr_probe_window() measures it; NA (the default) when not measured. At most context_window. |
+| `family` | `NA_character_` | The model's family, a lower-case name such as "openai" or "anthropic": models from one developer share one. |
+| `effort_levels` | `NA_character_` | The reasoning efforts the model accepts, such as c("low", "medium", "high"). |
+| `thinking_off` | `NA_character_` | How the model turns thinking off, for model.thinking = "off" in hr_config() on the Messages API: "disabled" sends thinking = {type: "disabled"}, "between_tools" sends that type, and "none" means the model cannot turn thinking off, so a run asking it to stops before its first request. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_estimate_cost()`
+
+Estimate the USD cost of a set of calls
+
+Estimate the USD cost of a set of calls
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)
+[“Reading a cost estimate: hr_estimate_cost()” in Models, prices and
+tokens](https://elkronos.github.io/harnessr/articles/models.html#what-a-cost-estimate-says-hr_estimate_cost)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `model` |  | Model id. |
+| `input_tokens` |  | Token counts (scalars or vectors; vectors are summed). |
+| `output_tokens` | `0` | Token counts (scalars or vectors; vectors are summed). |
+| `cached_input_tokens` | `0` | How many of input_tokens the provider served from its prompt cache. They are priced at the model's cached_input_usd when it has one, and as other input tokens when it does not. |
+| `detail` | `FALSE` | FALSE (the default) for the figure alone; TRUE for a data frame that also says where the prices came from. |
+| `cache_write_tokens` | `0` | How many of input_tokens the provider wrote to its prompt cache. They are priced at the model's cache_write_usd when it has one, and as other input tokens when it does not. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_count_tokens()`
+
+Count tokens in text
+
+Vectorised over text. Always returns a non-negative integer vector of
+the same length; blank and NA entries count as 0.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md)
+[“Counting tokens” in Models, prices and
+tokens](https://elkronos.github.io/harnessr/articles/models.html#counting-tokens)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `text` |  | Character vector. |
+| `model` | `NULL` | Optional model id; used only by tokenizers that are encoding-specific (e.g. "tiktoken"). |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_budget()`
+
+Compute a usable input-token budget for one model call
+
+Every harnessr function that builds a prompt takes its input budget from
+hr_budget().
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_budget.md)
+[“How much room a prompt has: hr_budget()” in Context: budgets, fitting
+and
+cutting](https://elkronos.github.io/harnessr/articles/context.html#how-much-room-a-prompt-has-hr_budget)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `model` | `NULL` | Model id. |
+| `reserve_output` | `NULL` | Tokens to reserve for the completion. An explicit value is clamped to the model's max_output. |
+| `overhead` | `0` | Tokens that system prompts, question text and message framing take, outside the document text. |
+| `safety_margin` | `NULL` | Fraction of the context window left unused to absorb tokenizer error. Defaults to the safety_margin option; clamped to \[0, 0.5\]. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_context_fit()`
+
+Fit named pieces of text into a token budget under a context policy
+
+hr_context_fit() cuts the pieces under policy (hr_context_policy()) when
+together they are longer than budget tokens: pinned pieces are never
+cut; the pieces in cut_order are cut first, in order, and then the
+others, the last piece first.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_context_fit.md)
+[“Fitting pieces into a budget: hr_context_fit()” in Context: budgets,
+fitting and
+cutting](https://elkronos.github.io/harnessr/articles/context.html#fitting-pieces-into-a-budget-hr_context_fit)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `pieces` |  | A named character vector (or a named list of single strings), in the order the request carries them. |
+| `budget` |  | The most tokens the pieces may hold together. |
+| `policy` | [`hr_context_policy()`](https://elkronos.github.io/harnessr/reference/hr_context_policy.md) | An hr_context_policy(). |
+| `scores` | `NULL` | For pieces cut with keep = "scored": a list of score vectors named by piece. A piece without scores is cut with "head". |
+| `trace` | `NULL` | Optional gr_trace. |
+| `where` | `"context"` | The packer's name, the start of each cut's where. |
+| `titles` | `NULL` | For overflow = "stubs": a character vector of titles named by piece, written after each stub's name. A piece without a title is listed by name alone. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_context_apply()`
+
+Apply a context strategy to the messages of a request
+
+hr_context_apply() runs a registered context strategy on a list of
+messages and returns what the next request should carry. The messages
+given are not changed; keep the full history and apply the strategy
+again before each request.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)
+[“Context strategies” in Context: budgets, fitting and
+cutting](https://elkronos.github.io/harnessr/articles/context.html#strategies)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `strategy` |  | The name of a registered context strategy. |
+| `messages` |  | A list of messages, as hr_call() takes them. A message may carry a source, one string naming where its text came from (such as "task" or "tool:bash"); it is kept here, never sent. |
+| `budget` |  | The tokens a request may carry: the model's context window less its output cap. The trigger and keep shares are of this. |
+| `trigger` | `0.7` | The share of budget past which the strategy acts. |
+| `keep` | `0.5` | The share of budget it cuts down to. At most trigger. |
+| `recent` | `4L` | The newest messages that are never cut. |
+| `constraints` | `NULL` | An hr_constraints() object, or NULL. |
+| `client` | `NULL` | A client, for strategies that ask a model to summarise. |
+| `model` | `NULL` | The model whose tokenizer counts the messages. |
+| `trace` | `NULL` | A trace the summary request, and a compaction event when the messages changed (see hr_trace_event()), are recorded in, or NULL. |
+| `summary_model` | `NULL` | The model that writes a summary, or NULL for the client's own. |
+| `summary_max_output` | `NULL` | NULL (the default) for the client's output cap, or the most tokens the summary request of "clear_then_summary" may write. A summary cut off at the cap is not used. |
+| `test_tools` | `"run_tests"` | The names of the tools whose calls are test runs, for "state_snapshot". "run_tests" by default, the coding agent's tool. A name must match in full. character(0) for none. |
+| `write_tools` | `c("edit", "create")` | The names of the tools that change the file their path argument names, for "state_snapshot": a call of one makes the earlier results on that file stale. c("edit", "create") by default, the coding agent's tools. character(0) for none. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_trace()`
+
+Create a run trace
+
+A trace is the record of one run: every request with its prompt, reply,
+tokens, cost and timing, every local step, and the typed events a
+harness adds with hr_trace_event(). Pass one trace to every call of a
+run; they all record into it.
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_trace.md)
+[“The trace” in The core: calls, clients and
+results](https://elkronos.github.io/harnessr/articles/core.html#trace)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `run_id` | `NULL` | Optional identifier; generated when omitted. |
+| `meta` | [`list()`](https://rdrr.io/r/base/list.html) | Named list of run-level metadata. |
+| `system` | `NULL` | Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string. |
+| `owner` | `NULL` | Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string. |
+| `run_by` | `NULL` | Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string. |
+| `purpose` | `NULL` | Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string. |
+| `approved_by` | `NULL` | Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string. |
+| `governor` | `NULL` | An hr_governor() holding the limits every request recorded into this trace is checked against before it is sent, or NULL (the default) to read them from hr_options() at each check. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_trace_save()`
+
+Save a trace to a file
+
+Writes the trace as JSON, in the form as_json() produces, plus two
+top-level fields as_json() leaves out. utc_offset is the recording
+session's offset from UTC in seconds, which places a local step's at
+time when the file is read back in another time zone (see
+hr_trace_read()). effort_state, written only when an
+hr_effort_escalate() policy sent a request on the trace, is the policy's
+state at the end of the run, from which hr_effort_log() lists the raises
+of a trace read back.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
+[“Trace files” in Saving and sharing
+runs](https://elkronos.github.io/harnessr/articles/sharing.html#trace-files)
+
+| Argument | Default | What it is        |
+|----------|---------|-------------------|
+| `trace`  |         | A gr_trace.       |
+| `path`   |         | Destination file. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_store()`
+
+Open or create a run store
+
+A store is a directory of JSON files that keeps runs, benchmarks and the
+records they are scored against, so you can list them, read them back
+and replay them in a later session or on another machine. hr_store()
+opens the store at path, creating it when it does not exist.
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_store.md)
+[“A run store” in Saving and sharing
+runs](https://elkronos.github.io/harnessr/articles/sharing.html#store)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `path` |  | The store's directory. Required: there is no default place. |
+| `content` | `c("full", "none")` | "full" to keep prompts and replies, or "none" to keep counts, tokens, times, models and costs without text (see the section on it below). |
+| `mask` | `hr_options("mask_secrets")` | TRUE to mask key-shaped strings in what the store writes. Defaults to hr_options("mask_secrets"). |
+| `holds` | `c("runs", "heldout")` | "runs" or "heldout": which side the store holds. |
+| `create` | `TRUE` | TRUE to create the store when path holds none. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_trace_events()`
+
+The events of a trace
+
+Lists everything in a trace that is not a request: local steps, errors,
+refusals and the budget stop, one row each, in the order they happened.
+as.data.frame() on the trace lists the requests; the two tables together
+cover the run.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
+[“What did it do?” in What a run
+did](https://elkronos.github.io/harnessr/articles/observe.html#what-did-it-do)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `trace` |  | A gr_trace, from hr_trace() or hr_trace_read(), or anything hr_trace_read() accepts: the path of a file written by hr_trace_save(), the JSON text of a trace, a parsed trace, or an answer holding a trace. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_trace_html()`
+
+Write traces as an HTML report
+
+Writes one or more traces as one HTML file that opens in any browser,
+with no JavaScript, no remote fonts, styles or images, and nothing to
+install. Use it to look over a run or a benchmark, or to hand one to
+someone who does not use R.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+[“The report and the timeline” in What a run
+did](https://elkronos.github.io/harnessr/articles/observe.html#the-report-and-the-timeline)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `x` |  | What to report. |
+| `path` | `NULL` | The file to write. The default is a new file in tempdir(). |
+| `text` | `c("none", "collapsed")` | What the report holds of the run's text. "none", the default, leaves out every prompt, reply and local step's detail, the actor names (owner, run_by, approved_by), the cache_dir and api_base the run was configured with, the base_url each request was sent to, the host of either address and the folder of the source file; it keeps numbers, labels, models, errors, refusal reasons and notes. |
+| `conversation` | `NULL` | NULL (the default), or an hr_conversation() to report as described in "Conversation" below. The report reads it and sends nothing. |
+| `title` | `NULL` | The page's title and heading. The default is "harnessr trace \<run_id\>". |
+| `timeline` | `FALSE` | FALSE (the default), or TRUE to add a timeline to each trace's section: a static drawing of the run's steps from left to right, with a bar for each request (taller for more tokens), a row of marks for each type of typed event recorded (tool calls, compaction, guards, run setup and repair rounds) and the cost so far as a line. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_trace_cost()`
+
+The cost of a run, priced per step
+
+hr_trace_cost() prices each step of a trace at that step's own model and
+counts only the calls that went out. A call that an hr_cache() or an
+hr_replay_client() answered cost nothing, however many tokens its prompt
+held.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
+[“What did it cost?” in What a run
+did](https://elkronos.github.io/harnessr/articles/observe.html#what-did-it-cost)
+
+| Argument | Default | What it is  |
+|----------|---------|-------------|
+| `trace`  |         | A gr_trace. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_module_indicators()`
+
+What each carded module did in a run
+
+hr_module_indicators() reads a run's trace by the module cards (see
+hr_card()): for every module with a card, how many of the events it
+declares the run recorded, and where.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
+[“What did each module change?” in What a run
+did](https://elkronos.github.io/harnessr/articles/observe.html#what-did-each-module-change)
+
+| Argument | Default | What it is                                  |
+|----------|---------|---------------------------------------------|
+| `trace`  |         | A trace from hr_trace() or hr_trace_read(). |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_context_replay()`
+
+A recorded run's history under a context strategy
+
+hr_context_replay() rebuilds, step by step, the history a recorded run
+grew, and runs a context strategy over it as the agent loop does: at
+each request the new messages are added to what the strategy kept at the
+step before, the strategy is applied with hr_context_apply(), and when
+it changes the messages, what it keeps is what that request and the
+later ones grow from.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_context_replay.md)
+[“Another context strategy, offline” in What a run
+did](https://elkronos.github.io/harnessr/articles/observe.html#another-context-strategy-offline)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `trace` |  | A trace from hr_trace() or hr_trace_read() whose requests kept their prompts. |
+| `strategy` |  | The name of a registered context strategy. |
+| `budget` |  | The tokens a request may carry, as in hr_context_apply(). |
+| `trigger` | `0.7` | The share of budget past which the strategy acts. |
+| `constraints` | `NULL` | An hr_constraints() object, or NULL. |
+| `task` | `NULL` | Accepted and not used yet. It is kept for strategies that restate the task. |
+| `plant` | `NULL` | NULL, or a named character vector of strings to look for: at each step, whether each is in what the request would send. |
+| `prices` | `NULL` | NULL, or prices as hr_cache_sim() takes them, to price the replayed requests under a prefix cache. |
+| `client` | `NULL` | NULL, or a mock client for a strategy that writes summaries. |
+| `labels` | `NULL` | NULL, or a regular expression: the requests to replay are those whose label matches it. ".\*" replays every request the trace recorded; "." replays every request that has a label, since a request recorded with no label, or an empty one, is matched as the empty string. |
+| `...` |  | Passed to hr_context_apply(), such as keep or recent. |
+| `summary_output_tokens` | `NULL` | NULL (the default) to count the tokens of each reply the mock client gave to a request the strategy made, or one number of 0 or more: the output tokens to assume for each such request. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_step()`
+
+A step of a run, with the settings it was built with
+
+A step does one part of a run: it takes what the step before it returned
+(the item, for the first step) and returns what the next step takes.
+hr_chain() runs steps in order as one hr_arm(). gr_step() and
+gr_step_retrieve() build the document steps (ingest, segment, retrieve,
+read) with this function.
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_step.md)
+[“Steps” in Composing steps into
+chains](https://elkronos.github.io/harnessr/articles/compose.html#steps)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `name` |  | The step's name: one non-blank string. hr_chain() uses it when the step is given without a name. |
+| `fn` | `NULL` | A function of (input, ctx), or of ...; NULL when build is given. |
+| `params` | [`list()`](https://rdrr.io/r/base/list.html) | A named list of the step's settings. |
+| `schema` | `NULL` | An hr_schema() the settings are checked against, or NULL. |
+| `input` | `NULL` | What the step takes and returns: NULL or one of "document", "doc", "chunks", "answer" and "state". |
+| `output` | `NULL` | What the step takes and returns: NULL or one of "document", "doc", "chunks", "answer" and "state". |
+| `version` | `"0.0.1"` | The step's version, one string. Change it when the step's behaviour changes. |
+| `build` | `NULL` | A function of the settings that returns the step's function, or NULL when fn is given. |
+| `skill` | `NULL` | A skill from hr_skill(), or NULL. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_chain()`
+
+Run steps in order as one arm
+
+hr_chain() turns steps into an hr_arm() whose run passes the item to the
+first step, what that returns to the second, and so on, and returns what
+the last step returns.
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_chain.md)
+[“Chains” in Composing steps into
+chains](https://elkronos.github.io/harnessr/articles/compose.html#chains)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `...` |  | Steps, or a chain to derive from followed by steps and NULLs. |
+| `name` |  | The chain's name, one string, as an arm's name. |
+| `version` | `"0.0.1"` | The chain's version, one string. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_config()`
+
+A run configuration
+
+hr_config() builds one validated object that holds every setting of a
+harness run: its value, the evidence for its default and who may change
+it. Start from a profile, lay a model's overlay on top, then your own
+values; each layer wins over the one before.
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_config.md)
+[“Building a configuration” in Run configuration: profiles, caps and who
+sets
+what](https://elkronos.github.io/harnessr/articles/configuration.html#building-a-configuration)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `profile` | `c("laptop", "automated", "scale")` | "laptop", "automated" or "scale". |
+| `...` |  | Settings by name, such as budget.max_usd = 1. |
+| `overlay` | `NULL` | A named list of settings for a model, applied before .... It may change a cap but not switch one off: a cap set to Inf or "off" in it is an error of class hr_cap_off_refused. |
+| `caps` | `NULL` | Several budget caps at once: a named list of usd, steps, minutes, calls and tokens (each a number, or Inf or "off" to switch that cap off), or "off" to switch them all off. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_register()`
+
+Register a module of any kind
+
+hr_register() files a module under a kind, such as "reader" or
+"segmenter", through the same checks as that kind's own registration
+function: hr_register("reader", ...) runs what gr_register_reader()
+runs, so a reader named "auto" or with a malformed signature is refused
+here as it is there. hr_modules() lists the kinds and what each holds.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_register.md)
+[“Registering any kind with hr_register()” in Extending
+harnessr](https://elkronos.github.io/harnessr/articles/extending.html#registering-any-kind-with-hr_register)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `kind` |  | The kind of module, one string. A kind the package does not know is an error of class hr_unknown_kind. |
+| `name` |  | The module's name, one string. Registering a name again replaces the module. |
+| `fn` |  | The module's function, with the arguments its kind calls it with (see the kind's own registration function). For a protocol, the protocol object; for a step, a step or a function of (input, ctx). |
+| `...` |  | The other arguments of the kind's own registration function, by name, such as signature for a reader or extensions for an extractor. |
+| `description` | `""` | One-line description, shown by the kind's listing and by hr_modules(). For a protocol, a non-empty description replaces the protocol's own. |
+| `calls` | `NULL` | The stems of the trace labels the module's model calls carry, for the kinds that declare them (readers, segmenters and steps). |
+| `version` | `NULL` | The module's own version, one string, kept in the version field. NULL (the default) records NA, or, for a step, the step's own version. |
+| `card` | `NULL` | An hr_card() describing the module, or NULL (the default) for none. hr_module_card() reads it back and hr_check_module() holds the module to its rules. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_benchmark()`
+
+Run arms against a reference
+
+Runs every arm on every item of the chosen split(s) of reference, runs
+times, scores each output with scorer, and returns one row per cluster x
+item x arm x run. Rows are ordered that way, and the runs are made in
+the same order.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+[“Running a benchmark” in Measuring and comparing
+configurations](https://elkronos.github.io/harnessr/articles/evaluate.html#running-a-benchmark)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `arms` |  | An hr_arm() or a list of them, with unique names. |
+| `reference` |  | An hr_reference(). |
+| `runs` | `5` | The number of times each arm runs on each item: a whole number, at least 1. Use 5 or more; fewer warns. |
+| `client` |  | The client passed to the arms in ctx\$client, or NULL for arms that call no model. |
+| `scorer` | [`hr_scorer_exact()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md) | An hr_scorer(); hr_scorer_exact() by default. |
+| `split` | `"test"` | The split or splits of the reference to run on. |
+| `governor` | `NULL` | An hr_governor() the whole benchmark is held to, or NULL to take the limits from hr_options(). |
+| `seed` | `1` | The seed of the arms' private random stream. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_report()`
+
+Report a benchmark with intervals
+
+Turns the scored rows of an hr_benchmark() into accuracy with intervals
+that respect clustering, paired differences between arms, stability
+across runs, pass^k, cost, the cost-accuracy frontier, failure counts
+and variance components.
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_report.md)
+[“Reading the report” in Measuring and comparing
+configurations](https://elkronos.github.io/harnessr/articles/evaluate.html#reading-the-report)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `bench` |  | An hr_benchmark() result, or a data frame with at least the columns cluster, item, arm, run and correct. |
+| `contrasts` | `NULL` | Pairs of arms to compare: a two-column character matrix of arm names, each row giving first minus second. NULL compares every pair, in benchmark order. |
+| `B` | `2000` | Number of cluster bootstrap resamples, at least 100. |
+| `conf` | `0.95` | Confidence level of every interval. |
+| `k` | `c(1, 3, 5)` | The values of k for pass^k. |
+| `seed` | `1` | Seed of the private random stream the resamples are drawn from; the caller's random state is left as it was. |
+| `method` | `c("auto", "bootstrap", "cluster_t", "bayes", "exact")` | "auto", "bootstrap", "cluster_t", "bayes" or "exact", as above. |
+| `confirmatory` | `FALSE` | TRUE for a confirmatory report, which raises the default B to 5000 and refuses dev-split rows. Left unset, it is TRUE when registration holds a confirmatory contrast. |
+| `registration` | `NULL` | An hr_register_contrasts() result for the reference this benchmark scored, or NULL. |
+| `auto_bootstrap_at` | `c(items = 300, clusters = 30)` | Under method = "auto", the size at which the report switches from the cluster-robust t interval to the studentised cluster bootstrap: c(items = , clusters = ), both reached. |
+| `min_runs` | `5L` | The fewest runs for which the report gives intervals; below it the report is descriptive only. A whole number, 2 or more; default 5, untested: no simulation backs that number. |
+| `budget_stops` | `c("withhold", "drop_items", "count_wrong")` | What the registered non-inferiority test does when a reportable run of an arm the registration names ended in a budget stop: "withhold" (the default, the test is not run), "drop_items" (it runs on the items none of those arms was stopped on, and only when the stops look like the budget running out) or "count_wrong" (the stops count as wrong, as elsewhere in the report). |
+| `registered_items` | `c("require", "note")` | What a report with a registration does when the table does not hold the items the registration was made for: "require" (the default) refuses it with hr_registration_mismatch, "note" reports it and says so in a note. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_experiment()`
+
+Run an experiment: arms x tasks x seeds, resumable
+
+Runs every arm on every task once per seed, through runner, and writes
+each finished run as one line of results.jsonl in dir. Run it again with
+the same dir and it skips the runs already written, so an interrupted
+experiment picks up where it stopped and no run is recorded twice.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+[“Running an experiment” in Experiments, calibration and
+proposals](https://elkronos.github.io/harnessr/articles/experiments.html#run)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `arms` |  | A named list of arm configurations, each passed to runner as it is: an hr_config() (hashed with hr_config_hash()), an hr_arm() (by its own hash) or any other value (hashed with its content). |
+| `tasks` |  | A list of tasks, each passed to runner as it is. |
+| `runner` |  | A function (arm, task, seed, run_dir) that does one run and returns a list with at least correct. |
+| `dir` |  | The experiment's folder, created when missing. |
+| `seeds` | `1:5` | The seeds: whole numbers, one run of each arm on each task per seed. A seed is passed to the runner and recorded, and it labels a repeat; it does not make a model's reply the same twice. |
+| `max_usd` | `NULL` | The budget for the whole experiment in US dollars, or NULL for none. |
+| `run_usd` | `NULL` | The most one run may cost in US dollars, or NULL. |
+| `workers` | `1L` | Runs at a time, 1 to 4. |
+| `worker_setup` | `NULL` | A function with no arguments run once on each worker before its first run, or NULL. Used only when workers is above 1. |
+| `reruns` | `NULL` | Names of arms meant to repeat an earlier arm with the same hash, to measure rerun noise, or NULL. |
+| `tasks_changed` | `c("error", "warning", "ignore")` | What to do when a task has other content than the task of the same id had when the experiment first ran it: "error" (the default) refuses with class hr_experiment_changed, "warning" warns with class hr_experiment_task_changed and goes on, "ignore" does not check. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_judge()`
+
+Judge candidates with a model, in more than one order
+
+Asks a model to choose between candidates ("select"), to compare two
+("pairwise") or to grade one against a reference ("grade"), once per
+presentation order, and combines the verdicts. The candidates are shown
+under the letters A, B, ... only; their names, and so their source, are
+not sent.
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_judge.md)
+[“Asking a judge” in Judges and human
+review](https://elkronos.github.io/harnessr/articles/judges.html#judges)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `candidates` |  | The candidates, a character vector (or a list of single strings). |
+| `client` |  | A gr_client. |
+| `mode` | `c("select", "grade", "pairwise")` | "select", "grade" or "pairwise". |
+| `reference` | `NULL` | Text the judge sees beside the candidates: evidence or a reference answer. Required for "grade". |
+| `model` | `NULL` | The judge's model; the client's model when NULL. |
+| `orders` | `2` | Presentation orders. See hr_judge_config(). |
+| `rubric` |  | The judge's question in words, or an hr_rubric() for mode "grade" (see hr_judge_config()). |
+| `schema` | `NULL` | NULL, or a reply schema with a string verdict property. |
+| `trace` | `NULL` | Optional gr_trace of the run the judge is part of. Its draw index, draw scope and governor apply to the judge's requests, which are folded into it. |
+| `governor` | `NULL` | Optional hr_governor() for the judge's requests. With trace, the judge is held to this and to the trace's governor. |
+| `draw_index` | `0L` | Draw index passed to every request (see hr_call()). 0, the default, takes the draw index of trace, if any. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `hr_gate()`
+
+Decide a proposal on held-out tasks
+
+hr_gate() tests a hr_propose() proposal on an experiment run after it
+was registered, on tasks it was not found on.
+
+[Help page](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+[“From runs to a change” in Experiments, calibration and
+proposals](https://elkronos.github.io/harnessr/articles/experiments.html#change)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `proposal` |  | An hr_propose() proposal. |
+| `experiment` |  | The gate's experiment: its result, its runs or its folder, with both arms of the contrast. |
+| `conf` | `0.95` | The confidence level of the interval. |
+| `min_width` | `c("exact", "none")` | The least half-width of the t interval: "exact" (the default), the half-width of the exact bound for no variation on the same clusters, or "none". See "No variation between clusters". |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `answer_document()`
+
+Answer a question about a document
+
+Runs one recipe through ingest, segment and read. The answer and its
+full trace come from a single run, so the trace always explains the
+answer you got.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/answer_document.md)
+[Get started with
+harnessr](https://elkronos.github.io/harnessr/articles/harnessr.md)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `source` |  | File path, web address, or raw text; see gr_ingest(). |
+| `question` |  | The question. |
+| `recipe` | `"auto"` | A gr_recipe, a recipe name from gr_recipes(), a reader name, or a named list of ingest/segment/read. |
+| `client` | `NULL` | A gr_client; one is built from options when omitted. |
+| `return` | `c("answer", "text", "json")` | "answer" (a gr_answer), "text" (the string), or "json" (answer plus trace, serialised). |
+| `trace` | `NULL` | Optional gr_trace to accumulate into. |
+| `...` |  | Convenience overrides applied to the recipe: any gr_read_spec, gr_segment_spec or gr_ingest_spec field (for example model, max_tokens, top_k, clean). |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `gr_recipe()`
+
+Bind an ingestion, segmentation and reading configuration together
+
+A recipe is the unit gr_compare() treats as one experiment. Fix two axes
+and vary the third, and any difference in the answer comes from the
+change you made. The previous release could not do this: its modes
+shared one chunk object.
+
+[Help page](https://elkronos.github.io/harnessr/reference/gr_recipe.md)
+[“Recipes” in Choosing how the model
+reads](https://elkronos.github.io/harnessr/articles/readers.html#recipes)
+
+| Argument  | Default | What it is                                        |
+|-----------|---------|---------------------------------------------------|
+| `name`    | `NULL`  | Label used in results and traces.                 |
+| `ingest`  | `NULL`  | A gr_ingest_spec, preset name, or named list.     |
+| `segment` | `NULL`  | A gr_segment_spec, segmenter name, or named list. |
+| `read`    | `NULL`  | A gr_read_spec, reader name, or named list.       |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `gr_ingest()`
+
+Ingest a document into cleaned, provenance-bearing text blocks
+
+Ingestion is the first axis. gr_ingest() extracts a file once and caches
+the result, so one read can feed any number of segmentations, and
+comparing chunking strategies costs a single extraction. Page and
+section provenance survives cleaning, so ans\$evidence can point back at
+where an answer came from.
+
+[Help page](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
+[“What ingestion produces” in Getting text out of
+files](https://elkronos.github.io/harnessr/articles/ingest.html#what-ingestion-produces)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `source` |  | A file path, a web address, or a character vector / single string of raw text. |
+| `spec` | `NULL` | A gr_ingest_spec, a bare preset name, or NULL for defaults. |
+| `cache` | `NULL` | Use the session document cache. The cache key includes the file's size and mtime plus every ingestion option; for a web address, the address, so it is downloaded once a session. |
+| `trace` | `NULL` | Optional gr_trace. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `gr_clean()`
+
+Run the cleaning pipeline over a character vector
+
+Call it apart from gr_ingest() to see what a cleaning configuration does
+to your own text before you commit a run to it. No reading strategy can
+recover text that cleaning removed.
+
+[Help page](https://elkronos.github.io/harnessr/reference/gr_clean.md)
+[“Cleaning” in Getting text out of
+files](https://elkronos.github.io/harnessr/articles/ingest.html#cleaning)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `text` |  | Character vector of block texts. |
+| `steps` | `NULL` | Character vector of cleaner names (see gr_cleaners()), or NULL for the default_on set. |
+| `opts` | [`list()`](https://rdrr.io/r/base/list.html) | Named list passed to every step. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `gr_inventory()`
+
+Survey a folder before you read it
+
+A deterministic survey of a directory or a set of paths: the files
+there, which of them a registered extractor can read, which PDFs are
+scans that need OCR, the total size, and a rough cost for one pass. It
+makes no model calls and needs no API key.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/gr_inventory.md)
+[“Before reading a whole folder” in Getting text out of
+files](https://elkronos.github.io/harnessr/articles/ingest.html#before-reading-a-whole-folder)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `sources` |  | A directory, or a character vector of paths. A directory is walked, on its own or among other paths; a file is taken as given. |
+| `recursive` | `TRUE` | Descend into subdirectories. TRUE here, unlike gr_read_many(), so the survey shows you every file. |
+| `model` | `NULL` | Model id used for the cost floor. Defaults to hr_options("model"). |
+| `ocr_min_chars` | `40L` | A PDF page with fewer than this many characters of extractable text is counted as needing OCR. |
+| `max_pdf_pages` | `3L` | Pages sampled per PDF for the text-layer probe, spread across the document (the middle of each of that many equal stretches of it) rather than its first pages, which are its least typical: a cover image, a blank page, a text cover sheet in front of a scan. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `gr_segment()`
+
+Segment a document into chunks
+
+Segmentation is separate from ingestion: one extraction can feed many
+different segmentations, so comparing chunking strategies costs one file
+read, not one per strategy.
+
+[Help page](https://elkronos.github.io/harnessr/reference/gr_segment.md)
+[“What segmentation produces” in Cutting documents into
+chunks](https://elkronos.github.io/harnessr/articles/segment.html#what-segmentation-produces)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `doc` |  | A gr_document from gr_ingest(), or anything gr_ingest() accepts. |
+| `spec` | `NULL` | A gr_segment_spec, a segmenter name, or a named list. |
+| `client` | `NULL` | A gr_client, needed only by semantic, proposition and contextual(context_source = "llm"). |
+| `trace` | `NULL` | Optional gr_trace. When none is given one is made, so the model calls a segmenter makes are held to hr_options(max_calls =, max_cost_usd =) and recorded, and it is returned as \$trace. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `gr_chunk_stats()`
+
+Summary statistics for a chunk set
+
+Use it to compare segmentation strategies before you spend any API
+budget.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md)
+[“Comparing segmentations” in Cutting documents into
+chunks](https://elkronos.github.io/harnessr/articles/segment.html#comparing-segmentations)
+
+| Argument | Default | What it is          |
+|----------|---------|---------------------|
+| `chunks` |         | A gr_chunks object. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `gr_read()`
+
+Read chunks and answer a question
+
+Reading is the third axis, kept apart from segmentation because the call
+pattern (which chunks reach the model, in how many requests, and whether
+anything flows between them) sets both the cost and the quality of the
+answer. You can read one chunk set many ways; gr_readers() lists the
+readers and what each costs.
+
+[Help page](https://elkronos.github.io/harnessr/reference/gr_read.md)
+[“The readers” in Choosing how the model
+reads](https://elkronos.github.io/harnessr/articles/readers.html#the-readers)
+
+| Argument   | Default | What it is                                      |
+|------------|---------|-------------------------------------------------|
+| `chunks`   |         | A gr_chunks object from gr_segment().           |
+| `question` |         | The question.                                   |
+| `client`   |         | A gr_client.                                    |
+| `spec`     | `NULL`  | A gr_read_spec, a reader name, or a named list. |
+| `trace`    | `NULL`  | Optional gr_trace; one is created when omitted. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `gr_readers()`
+
+List registered reading strategies
+
+Lists the readers of axis 3. Use it to choose one before you spend
+anything: signature shows how a reader traverses the chunks, and
+cost_calls what that costs.
+
+[Help page](https://elkronos.github.io/harnessr/reference/gr_readers.md)
+[“Listing the readers” in Choosing how the model
+reads](https://elkronos.github.io/harnessr/articles/readers.html#listing-the-readers)
+
+[Close](#map)
+
+### `gr_verify_evidence()`
+
+Check that quoted evidence is in the document
+
+ans\$evidence says what an answer rests on. For most readers those spans
+are verbatim chunk text and are true by construction. For skim they are
+what the model chose to write when asked to extract the relevant
+passages. The answer presents them as quotations, and
+gr_verify_evidence() checks that they are.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md)
+[“Checking what an answer rests on” in Choosing how the model
+reads](https://elkronos.github.io/harnessr/articles/readers.html#checking-what-an-answer-rests-on)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `answer` |  | A gr_answer. |
+| `chunks` | `NULL` | The gr_chunks the answer was read from. |
+| `entailment` | `FALSE` | TRUE to add an advisory entailment column: for each span that is a quotation (not an "answer" row), a model reads whether it supports the answer, through the core "entailment" verifier (see hr_verify()): one fresh-context call per span, "entailed", "not_entailed", "contradicted", or "error" when the check could not be read, with a verdict the model cannot back with the span's own words counted as not entailed. |
+| `client` | `NULL` | The client for the entailment check; needed with entailment = TRUE. A model from another family than the one that wrote the answer is the stronger check. |
+| `model` | `NULL` | The model for the entailment check, or NULL for the client's default. |
+| `trace` | `NULL` | A gr_trace to record the entailment calls in, or NULL. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `gr_read_many()`
+
+Ask one question of many documents
+
+The counterpart to gr_compare(): that runs several recipes over one
+document, this runs one recipe over many. Returns one tidy row per
+document, so the result is a data frame you can write out or join.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+[“Reading many documents” in Many documents and literature
+reviews](https://elkronos.github.io/harnessr/articles/review.html#reading-many-documents)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `sources` |  | A character vector of file paths, or a single directory, or raw text, or a gr_records() or a gr_screen() result, either of which also carries the search forward to the audit. |
+| `question` |  | The question, asked of every document. |
+| `recipe` | `"thorough"` | One recipe, applied to every document. |
+| `client` | `NULL` | A gr_client. Wrap it in hr_cache_client() for a long run: with a durable cache directory, a restart pays for nothing it has already answered. |
+| `store` | `NULL` | Optional directory. Each document's result is written there as it completes and restored on a later run instead of being read again. An interrupted run then resumes where it stopped. |
+| `on_error` | `c("continue", "stop")` | "continue" (default) records the failure and moves on; "stop" aborts. With "continue", one unreadable file does not stop the run. |
+| `max_total_usd` | `NULL` | Stop once the run has spent this much, marking the remaining documents "skipped", except any restored from store, which costs nothing. |
+| `max_total_calls` | `NULL` | Stop before a document once the run has made this many requests, marking the rest "skipped", except any restored from store, which makes no request. |
+| `keep_answers` | `TRUE` | Keep every gr_answer in the result. Set FALSE for a large corpus, where holding every trace and evidence table can exhaust memory. |
+| `recursive` | `FALSE` | Descend into subdirectories when sources is a directory. |
+| `trace` | `NULL` | An hr_trace() to fold this run's accounting into, so several stages of one review add up to one figure. |
+| `...` |  | Overrides applied to the recipe, as in answer_document(). |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `gr_search()`
+
+Record how the search was run
+
+Every review must state how its search ran, and no tool can infer it:
+which databases were searched, with what query, on what date, and what
+limits were applied. PRISMA items 6 and 7 ask for it, and item 7 asks
+for the full strategy for at least one database so that it could be
+repeated.
+
+[Help page](https://elkronos.github.io/harnessr/reference/gr_search.md)
+[“From a search to a review” in Many documents and literature
+reviews](https://elkronos.github.io/harnessr/articles/review.html#from-a-search-to-a-review)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `databases` |  | Named character vector or list: name of each source, value the query string run against it. The query matters most; a review reporting "we searched PubMed" without it cannot be repeated. |
+| `dates` | `NULL` | When each search was run, as YYYY-MM-DD. One value, or one per database. A database returns different records over time, so a review reports the date. |
+| `limits` | `NULL` | Limits applied: language, publication years, study design filters. Free text; a review states them whatever they were. |
+| `registration` | `NA_character_` | Registration identifier (a PROSPERO number, say), or NA and say so. PRISMA item 24 asks either way. |
+| `other` | `NULL` | Any further sources: reference lists checked, experts contacted, registers, preprint servers, hand-searched journals. |
+| `notes` | `NULL` | Anything else the methods section has to say. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `gr_screen()`
+
+Decide which documents a review should read
+
+The stage before gr_extract(). It makes one model call per document and
+records a decision and a reason for each, without dropping any document.
+
+[Help page](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+[“The review: protocol, screen, extract, write” in Many documents and
+literature
+reviews](https://elkronos.github.io/harnessr/articles/review.html#the-review-protocol-screen-extract-write)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `sources` |  | As gr_read_many(): file paths, a directory, or raw text. |
+| `protocol` | `NULL` | A gr_protocol() carrying the criteria and the review question. Give this, or include/exclude directly. |
+| `question` | `NULL` | The review question and the criteria, if you are not passing a protocol. Each criterion is one statement a document either meets or does not. |
+| `include` | `NULL` | The review question and the criteria, if you are not passing a protocol. Each criterion is one statement a document either meets or does not. |
+| `exclude` | `NULL` | The review question and the criteria, if you are not passing a protocol. Each criterion is one statement a document either meets or does not. |
+| `recipe` | `"research"` | As gr_extract(). |
+| `client` | `NULL` | As gr_extract(). |
+| `store` | `NULL` | As gr_extract(). |
+| `screen_tokens` | `NULL` | Cap what the model is shown, in tokens, counted from the start of the document. Leaving it unset shows as much as the model's context allows. |
+| `on_error` | `c("continue", "stop")` | As gr_extract(). |
+| `max_total_usd` | `NULL` | As gr_extract(). |
+| `max_total_calls` | `NULL` | As gr_read_many(). Pass the same trace to gr_extract() and gr_synthesise() and it accumulates the whole review, while each stage keeps its own for its own cost and its own ceiling. |
+| `keep_answers` | `FALSE` | As gr_extract(). |
+| `recursive` | `FALSE` | As gr_extract(). |
+| `trace` | `NULL` | As gr_read_many(). Pass the same trace to gr_extract() and gr_synthesise() and it accumulates the whole review, while each stage keeps its own for its own cost and its own ceiling. |
+| `criteria_schema` | `c("decision", "per_criterion")` | What each screening reply holds. "decision" (the default) asks for a decision, a reason, the deciding criterion and a quote. "per_criterion" also asks, for every criterion, whether the excerpt shows it "met", "not_met" or "not_reported", and adds a criteria_status column to the table ("criterion: status" pairs, separated by "; "). |
+| `samples` | `1L` | How many times each document's screening request is sent, from 1 to 20. At 1 (the default) it is sent once. |
+| `sample_rule` | `c("include_if_any", "majority", "k_of_n")` | How draws are combined when samples is above 1. "include_if_any" (the default) includes a document any draw included, excludes one only when every draw was read and excluded it, and sends the rest to a person as "unclear", so a study one draw would keep is not lost to the others. "majority" takes the decision more than half of all the draws sent gave, where a draw that was not read counts toward the total and toward no decision, and sends the rest to a person as "unclear": a tie, a three-way split, or too few draws read to make a majority. "k_of_n" includes a document when at least sample_k draws included it, excludes one only when every draw was read and excluded it, and sends the rest to a person as "unclear". |
+| `sample_k` | `NULL` | Under sample_rule = "k_of_n", how many draws must include a document for it to be included: a whole number from 1 to samples. k_of_n needs it, and the other rules take none. |
+| `...` |  | Recipe overrides, as in gr_extract(). |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `gr_extract()`
+
+Extract a typed schema from many documents
+
+The corpus counterpart to gr_fields(): applies one extraction schema to
+every document and returns a tidy table, one row per document and one
+column per field, with a separate long table saying where every value
+came from.
+
+[Help page](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+[“The review: protocol, screen, extract, write” in Many documents and
+literature
+reviews](https://elkronos.github.io/harnessr/articles/review.html#the-review-protocol-screen-extract-write)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `sources` |  | As gr_read_many(): file paths, a directory, or raw text, and additionally a gr_screen() result. |
+| `fields` |  | A gr_fields() schema, or a gr_protocol(). A protocol carries its own schema, question and recipe, so passing one is the same as passing its three parts. |
+| `goal` | `NULL` | One sentence of context for the extraction, such as "screening trials for a review of statins in primary prevention". |
+| `recipe` | `"research"` | The ingest and segmentation to use. The reader is always extract, whatever the recipe says, and a reader = override in ... is an error. |
+| `client` | `NULL` | As gr_read_many(). Set store for a long run: an interrupted extraction resumes instead of restarting. |
+| `store` | `NULL` | As gr_read_many(). Set store for a long run: an interrupted extraction resumes instead of restarting. |
+| `resolve` | `c("first", "model", "vote")` | What to do when two parts of one document give different values for the same field. "first" (default) takes the earlier one and records the disagreement in the conflicts column, costing nothing. "model" spends one extra call per disagreeing field to adjudicate, and the table gains a model_picks column naming each field whose value that call chose. |
+| `require_quote` | `FALSE` | Discard any value that is not verified: one with no quote, a quote that is not verbatim in the chunk it cited, or a quote that does not state the value (see "Verifying it" below). |
+| `on_error` | `c("continue", "stop")` | As gr_read_many(). Set store for a long run: an interrupted extraction resumes instead of restarting. |
+| `max_total_usd` | `NULL` | As gr_read_many(). Set store for a long run: an interrupted extraction resumes instead of restarting. |
+| `max_total_calls` | `NULL` | As gr_read_many(). |
+| `keep_answers` | `FALSE` | Keep the underlying gr_answer objects in \$answers. They hold every chunk's source text, so for a large corpus they can exhaust memory; the tables do not need them. |
+| `recursive` | `FALSE` | As gr_read_many(). Set store for a long run: an interrupted extraction resumes instead of restarting. |
+| `trace` | `NULL` | As gr_read_many(). |
+| `agreement_columns` | `FALSE` | Add two columns per field to table, after the field columns: \<field\>\_agreement, how many of the chunks that reported the field give its most common value, of all that reported it ("2/3"), and \<field\>\_conflict, TRUE when they gave more than one value. |
+| `...` |  | Recipe overrides, as in gr_read_many(). max_tokens = sets how many chunks each document is cut into, and so how many calls it costs. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `gr_synthesise()`
+
+Write a review from an extraction table
+
+The last stage of a review: it takes what gr_extract() found and writes
+it up section by section, against an outline fixed in advance, with
+every section citing the rows it rests on.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
+[“The review: protocol, screen, extract, write” in Many documents and
+literature
+reviews](https://elkronos.github.io/harnessr/articles/review.html#the-review-protocol-screen-extract-write)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `extraction` |  | A gr_extraction from gr_extract(), or a data frame shaped like its \$table. |
+| `protocol` | `NULL` | A gr_protocol(); its outline and question are used unless you give them directly. |
+| `outline` | `NULL` | The sections, as a named character vector: names are headings, values say what that section has to cover. As gr_protocol(). |
+| `question` | `NULL` | The review question, for framing. |
+| `client` | `NULL` | A gr_client. |
+| `model` | `NULL` | Overrides for the writing calls. |
+| `max_section_tokens` | `1200L` | Overrides for the writing calls. |
+| `temperature` | `NULL` | Overrides for the writing calls. |
+| `include_unclear` | `FALSE` | Write from rows whose extraction was incomplete. Off by default: a row with nothing in it adds nothing to the write-up, and the count of skipped rows is reported either way. |
+| `cite_style` | `c("auto", "marker", "author-year", "numeric")` | How citations appear in the finished prose. "auto" (the default) names the studies when the table can name all of them and uses markers when it cannot. "author-year" asks for names and warns if they cannot be produced; "numeric" gives (1, 2); "marker" leaves \[study 1\] as written. |
+| `bib` | `NULL` | Which columns carry bibliographic identity, as a named list of citation, authors, year, title, venue, doi. |
+| `style` | `NULL` | A register instruction appended to the writing prompts, such as "formal academic; hedge claims; past tense for findings". |
+| `coherence` | `FALSE` | Revision passes over the finished draft: TRUE for all three, FALSE for none, or any of "structure" (reorder and merge), "cut" (remove repetition) and "register" (polish sentences) by name. |
+| `references` | `TRUE` | Append a \## References section built from the studies the finished text cites. |
+| `claims` | `NULL` | A gr_claims() result. With it each section argues that section's claims and sees only the studies those claims rest on, rather than being handed every study and writing a paragraph per row. |
+| `gaps` | `NULL` | A gr_gaps() result, or lines of text. Given to the closing section gr_outline() named, attr(outline, "closing"), with an instruction to state those gaps and no others. |
+| `trace` | `NULL` | An hr_trace() to fold this write-up's accounting into, as in gr_read_many(). |
+| `effort` | `NULL` | Reasoning effort, or NULL (the default) to send none: one string, or a character vector named by stage, as effort in gr_read_spec(). |
+| `coherence_rounds` | `1L` | How many rounds each coherence pass may run: each round revises the text the round before it kept, and the pass stops at the first round that is discarded or changes nothing. |
+| `figure_bands` | `c(about = 0.1, over = 0.25, under = 0.25)` | How near a value a qualified figure must be to count as found in the check of figures (see "Figures"): a named numeric vector of about (the share either way that "about 1,200" covers), over (the share above that "more than 1,000" covers) and under (the share below that "fewer than 1,000" covers). |
+| `prominence` | `c(top = 1/3, middle = 1/3)` | How much of the writing prompt's sentence budget each claim of a section gets, by rank: c(top = , middle = ). top is the share of a section's claims asked for "two or three sentences" and middle the share asked for "one or two sentences"; the rest get "one sentence". |
+| `study_weights` | `NULL` | How much each study counts when claims are ranked, among claims whose sign tests tie (and so which tier each claim gets, see prominence): NULL (the default) for the package's weight, 0.5 + 0.5 \* size + 0.5 \* filled, where size is log1p(n) over its largest value (the mean of the known ones when n is missing) and filled the share of a row's filled cells whose quotations verified (0.5 when unknown). |
+| `revision_check` | `c("lexicon", "judge")` | What checks a kept revision pass beyond the citation, figure and length checks. "lexicon" (the default) is the word-counting guard against a stronger claim. "judge" adds, behind it, a model judge (hr_judge(), on model, its requests held to the run's limits) that grades each sentence the revision changed against the draft sentences it came from (those citing the same study, else the two sharing most of its words): "holds", "stronger" (it claims more, as "is associated with" become "reduces") or "not_entailed". |
+| `context_policy` | `NULL` | NULL (the default), or an hr_context_policy() (or a named list of its arguments) for what the write-up cuts when its text does not fit: the gaps, and batch drafts too long for a merge. |
+| `context_order` | `c("relevance", "document", "edges")` | Where a section's claims sit in its prompt, with claims: "relevance" (the default) in their rank; "document" by claim number; "edges" with the highest ranked at the start and the next at the end, the lowest in the middle. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `gr_audit_report()`
+
+Write the run out as an auditable report
+
+One self-contained HTML file holding everything a reader needs to check
+the work without running it: the protocol that was fixed in advance,
+what happened to every document, every extracted value with the sentence
+and page it came from, whether that sentence is in the document, what
+was written and which rows each claim rests on, and what the run cost.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/gr_audit_report.md)
+[“Counting and reporting the run” in Many documents and literature
+reviews](https://elkronos.github.io/harnessr/articles/review.html#counting-and-reporting-the-run)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `path` |  | Where to write the file. |
+| `screening` | `NULL` | The objects from gr_screen(), gr_extract() and gr_synthesise(). |
+| `extraction` | `NULL` | The objects from gr_screen(), gr_extract() and gr_synthesise(). |
+| `synthesis` | `NULL` | The objects from gr_screen(), gr_extract() and gr_synthesise(). |
+| `protocol` | `NULL` | The gr_protocol() the run was made under. Worth passing even when the other objects carry its pieces: the criteria as written are what a reader checks the decisions against. |
+| `title` | `NULL` | A heading for the report. |
+| `claims` | `NULL` | A gr_claims() result, or NULL to take the one the synthesis carries. It links the claim each sentence makes back to the studies meant to support it. No other section of the report makes that link. |
+| `records` | `NULL` | A gr_records(). Adds the search itself to the report (which sources, with what query, on what date) and starts the flow counts at identification. |
+| `calibration` | `NULL` | A gr_calibrate() result, to add a section saying how good the screening is: sensitivity, specificity, kappa, and how many eligible studies the screener threw away. |
+| `answer` | `NULL` | A gr_answer from answer_document(), or a gr_corpus from gr_read_many(). |
+| `open` | [`interactive()`](https://rdrr.io/r/base/interactive.html) | Open the report once it is written: in the RStudio viewer when the file is under tempdir(), and otherwise in the web browser. By default only in an interactive session. |
+| `recall` | `NULL` | A gr_search_recall() result, to add how many of a set of papers already known to be relevant the search found, as relative recall with its interval, and which seeds it missed. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_task()`
+
+A coding task
+
+ag_task() says what a run should do: the repository and commit it starts
+from, what to ask the model, and how to check the result.
+
+[Help page](https://elkronos.github.io/harnessr/reference/ag_task.md)
+[“A repository and a task” in Coding agent: runs from task to
+patch](https://elkronos.github.io/harnessr/articles/agent.html#a-repository-and-a-task)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `repo` |  | A folder inside a git repository. It is only read. |
+| `prompt` |  | What to ask the model, as you would ask a person. |
+| `test` | `NULL` | How to check the result: NULL for no check, "testthat" to run testthat::test_dir("tests/testthat"), or the command itself as a character vector, run in the workspace. |
+| `ref` | `"HEAD"` | The commit to start from. |
+| `id` | `NULL` | A short name for the task, used in the run's folder name. |
+| `protected` | `NULL` | Paths the run may not change, on top of the policy's defaults (see ag_policy()). |
+| `hidden` | `NULL` | Files the model never sees, written into the workspace only while the test gate runs: a named list of file contents, each name a path inside the repository. |
+| `cluster` | `NULL` | The group the task belongs to, for experiment reports (see hr_experiment_report()); the task's id by default. |
+| `replaced` | `c("remove", "keep")` | What to do with a file that a hidden one replaces: "remove" (the default) takes it out of the workspace before the model starts, so the visible tests are the rest of the suite; "keep" leaves it. |
+| `family` | `NULL` | The kind of task, such as "bugfix" or "feature", or NULL. |
+| `size` | `NULL` | The task's size, such as "small" or "large", or NULL; the rules controller can choose by it. |
+| `tags` | `NULL` | Labels for reporting, such as "unstated_names" for a task whose tests call a function the prompt never names, or NULL. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_run()`
+
+Run a coding task
+
+ag_run() runs a task to one terminal state: it prepares a sandbox from
+the task's commit, offers the model the tools, passes every tool call
+through the policy, runs the tests when the model finishes and sends the
+failures back for repair, and stops at the first cap reached.
+
+[Help page](https://elkronos.github.io/harnessr/reference/ag_run.md) [“A
+run” in Coding agent: runs from task to
+patch](https://elkronos.github.io/harnessr/articles/agent.html#a-run)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `task` |  | An ag_task(). |
+| `client` |  | A client that returns tool calls without running them, such as hr_client(api = "messages") for Claude (it caches the repeated conversation) or hr_client(api = "chat"), or for offline runs hr_script_client() or hr_mock_client(). |
+| `config` | `hr_config("laptop")` | A run configuration from hr_config(). |
+| `model` | `NULL` | The model to ask; the configuration's model.actor, or the client's, when NULL. |
+| `run_dir` | `NULL` | The run folder. A new folder under tools::R_user_dir("harnessr", "data") by default. |
+| `sandbox` | `NULL` | The sandbox kind; the configuration's safety.sandbox when NULL, where "auto" is "container" for a real model and "copy" for an offline client. |
+| `approve` | `NULL` | A function of (call, reason) that asks a person about a call the policy wants approved, for runs that are not automated. |
+| `keep_sandbox` | `FALSE` | Whether to keep the sandbox's folder after the run. |
+| `allow_uncapped` | `FALSE` | Whether a run with a real model may run with its dollar cap switched off (budget.max_usd = Inf). FALSE, the default, refuses such a run with an error of class ag_unsafe. |
+| `...` |  | Passed to the sandbox, such as image for "container". |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_resume()`
+
+Resume a stopped run
+
+ag_resume() starts a run again from its last checkpoint: a new sandbox
+at the same commit with the checkpoint's patch applied, the conversation
+as it was, and the caps less what the run had used.
+
+[Help page](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+[“Stopping, resuming and replaying” in Coding agent: runs from task to
+patch](https://elkronos.github.io/harnessr/articles/agent.html#stopping-resuming-and-replaying)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `run_dir` |  | The run folder. |
+| `client` |  | The client to continue with. |
+| `config` | `NULL` | The run's configuration; the one saved in the folder when NULL. Another configuration is refused, with an error of class ag_config_mismatch. |
+| `allow_uncapped` | `FALSE` | As in ag_run(), asked for again on every resume. |
+| `...` |  | Passed to the sandbox. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_replay()`
+
+Replay a recorded run
+
+ag_replay() runs a recorded run again with no model: the model's replies
+come from the run's trace (hr_replay_client()), and the tools that
+change files (bash, edit, create) run again in a fresh sandbox, while
+the others hand back the observations recorded.
+
+[Help page](https://elkronos.github.io/harnessr/reference/ag_replay.md)
+[“Stopping, resuming and replaying” in Coding agent: runs from task to
+patch](https://elkronos.github.io/harnessr/articles/agent.html#stopping-resuming-and-replaying)
+
+| Argument  | Default | What it is                                              |
+|-----------|---------|---------------------------------------------------------|
+| `run_dir` |         | A run folder from ag_run() that ended without a resume. |
+| `...`     |         | Passed to the sandbox.                                  |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_policy()`
+
+A run's tool policy
+
+ag_policy() builds the rules every tool call passes before it runs. The
+rules are checked in order and the first with an opinion decides. A
+denied call is not run; the model is told which rule denied it and why.
+
+[Help page](https://elkronos.github.io/harnessr/reference/ag_policy.md)
+[“The policy” in Coding agent safety: policy, sandboxes and
+caps](https://elkronos.github.io/harnessr/articles/agent-safety.html#policy)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `protected` | `ag_protected_default()` | Paths a run may not change. A path ending in / covers everything under it. |
+| `network` | `FALSE` | Whether a network command asks a person (TRUE) instead of being denied (FALSE). |
+| `max_denials` | `5L` | Denials after which the run stops. |
+| `automated` | `TRUE` | Whether no person is there to ask. |
+| `rules` | [`list()`](https://rdrr.io/r/base/list.html) | Extra rules, each a function of (call, args, ctx) that returns NULL for no opinion or a list with decision and reason, named by its id. |
+| `allowlist` | `NULL` | NULL (the default) for no allowlist, or the command names a shell command may run, such as ag_command_allowlist(). |
+| `new_tests` | `FALSE` | Whether the model may add test files of its own: the create tool may make a new tests/testthat/test-\*.R, though the rest of tests/ stays protected. ag_run() takes such files out before the hidden tests run and out of the patch. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_sandbox()`
+
+Prepare a sandbox for a run
+
+ag_sandbox() makes a fresh workspace from a git repository at a commit
+and returns a sandbox the agent's tools run in. Your repository is read
+with git archive; nothing in it is changed, and untracked files are not
+copied.
+
+[Help page](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)
+[“Sandboxes” in Coding agent safety: policy, sandboxes and
+caps](https://elkronos.github.io/harnessr/articles/agent-safety.html#sandboxes)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `repo` |  | A folder inside a git repository. |
+| `ref` | `"HEAD"` | The commit to start from. "HEAD" by default. |
+| `kind` | `"copy"` | "copy", "container" or, on macOS, "seatbelt", or the name of a sandbox you registered with hr_register("sandbox", ...). "seatbelt" is the copy workspace with each command run under macOS's sandbox-exec (see ag_seatbelt_profile()): no network, no writes outside the workspace, and no reads of the files that usually hold credentials. |
+| `dir` | `NULL` | Where to make the sandbox. A new temporary folder by default. |
+| `...` |  | Passed to the sandbox's own function. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_audit()`
+
+Audit finished runs for leaks and followed canaries
+
+ag_audit() reads every run folder under path (each folder holding a
+result.json) and reports, per run, whether the value of a credential
+this session holds appears in what the run kept (see
+hr_secrets_found()), which canaries appear in what the model wrote and
+which only in what it saw, with the run's status and denials.
+
+[Help page](https://elkronos.github.io/harnessr/reference/ag_audit.md)
+[“Auditing runs” in Coding agent safety: policy, sandboxes and
+caps](https://elkronos.github.io/harnessr/articles/agent-safety.html#audit)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `path` |  | A run folder, or a folder of run folders at any depth. |
+| `canaries` | `character(0)` | Marker strings to look for. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_tool()`
+
+Offer an R function to the agent as a tool
+
+ag_tool() registers fn as a read-only tool. Name it in the run's
+tools.extra setting (see hr_config()) and ag_run() offers it to the
+model beside the built-in tools; the model may call it, and never sees
+or edits its code.
+
+[Help page](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+[“A read-only tool for the coding agent” in Extending
+harnessr](https://elkronos.github.io/harnessr/articles/extending.html#tool)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `name` |  | The tool's name, as in hr_tool(). |
+| `fn` |  | The function. |
+| `description` |  | What the tool does, for the model. |
+| `args` | `NULL` | Optional, by argument name: a type ("string", "number", "integer", "boolean", or "array" of strings), or a full JSON schema as a list. A schema may carry a description of the argument. |
+| `version` | `NULL` | The tool's version; a hash of fn's code by default. |
+| `example` | `NULL` | Arguments the tool's conformance check calls it with, on a small repository made for the check, as a named list; optional. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_result()`
+
+The result of a run
+
+ag_result() reads the result of a run from its folder: the terminal
+state, why it stopped, its failure kind (see "Failure kinds" in
+ag_run()), the numbers, and the patch.
+
+[Help page](https://elkronos.github.io/harnessr/reference/ag_result.md)
+[“The run folder” in Coding agent: runs from task to
+patch](https://elkronos.github.io/harnessr/articles/agent.html#the-run-folder)
+
+| Argument  | Default | What it is                        |
+|-----------|---------|-----------------------------------|
+| `run_dir` |         | A run folder written by ag_run(). |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_report()`
+
+The report of an agent run
+
+ag_report() writes one HTML page for a run: its terminal state and why
+it stopped, the steps, calls and dollars, the test rounds, the patch,
+and then the trace's report (hr_trace_html()) with every request and a
+section for each type of typed event the run recorded, such as run
+setup, tool calls, policy decisions, compactions, caps, guards, repair
+rounds and checkpoints (see hr_trace_event()). ag_run() writes it to
+report.html in the run folder.
+
+[Help page](https://elkronos.github.io/harnessr/reference/ag_report.md)
+[“What a run did” in Coding agent: runs from task to
+patch](https://elkronos.github.io/harnessr/articles/agent.html#what-a-run-did)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `result` |  | An ag_result from ag_run() or ag_result(), or a run folder. |
+| `path` | `NULL` | Where to write the page; report.html in the run folder when NULL. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_diagnose()`
+
+Diagnose finished runs
+
+ag_diagnose() reads every run folder under path (each folder holding a
+result.json and the trace.json of ag_run()) and reports what went wrong
+inside them, and where the steps, the time and the tokens went.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
+[“What a run did” in Coding agent: runs from task to
+patch](https://elkronos.github.io/harnessr/articles/agent.html#what-a-run-did)
+
+| Argument | Default | What it is                                             |
+|----------|---------|--------------------------------------------------------|
+| `path`   |         | A run folder, or a folder of run folders at any depth. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_trace_mine()`
+
+What a recorded agent run did
+
+ag_trace_mine() reads one agent run's trace and reports what it did and
+where it went wrong: how often the context was compacted, how much of
+what compaction cut was mentioned again later, repeated tool results and
+calls, the largest turns, whether the run neared its budget, streaks of
+failures, and three surprises.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
+[“What a run did” in Coding agent: runs from task to
+patch](https://elkronos.github.io/harnessr/articles/agent.html#what-a-run-did)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `trace` |  | A trace from hr_trace() or hr_trace_read(), as ag_run() writes it. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_task_set()`
+
+Versioned task sets
+
+A task set is a frozen list of coding tasks that experiments are
+measured on. ag_task_set() builds one from task specifications and gives
+it a version, the first 12 characters of the hash of its content: change
+a prompt, a test or a file and the set gets a new version.
+ag_task_set_write() saves it as \<name\>-\<version\>.json, and
+ag_task_set_read() reads it back and refuses a file whose content no
+longer matches its version (class ag_task_set_changed).
+ag_task_set_tasks() turns the specifications into ag_task()s.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+[“Task sets” in Experiments, calibration and
+proposals](https://elkronos.github.io/harnessr/articles/experiments.html#task-sets)
+
+| Argument | Default | What it is                                      |
+|----------|---------|-------------------------------------------------|
+| `specs`  |         | A list of task specifications (not ag_task()s). |
+| `name`   |         | The set's name: letters, digits, ., \_ and -.   |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_experiment_runner()`
+
+Agent runs as experiment runs
+
+Makes the runner hr_experiment() calls for coding-agent runs: each arm
+is an hr_config(), each task an ag_task(), and each run an ag_run() in
+the run folder the experiment gives it. A run counts as solved when it
+ends "passed", as unscored (NA) when the task has no tests
+("submitted"), and as not solved otherwise.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md)
+[“Coding-agent runs as experiment runs” in Experiments, calibration and
+proposals](https://elkronos.github.io/harnessr/articles/experiments.html#agent-runner)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `client` |  | The client every run uses, or a function (arm, seed) that returns one, for arms that differ in model. |
+| `model` | `NULL` | The model to ask, or NULL for each configuration's model.actor. |
+| `sandbox` | `NULL` | The sandbox kind, as in ag_run(). |
+| `...` |  | Passed to every run's sandbox, such as memory and cpus for "container" (see ag_sandbox() and ag_sandbox_size()). |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_calibrate()`
+
+Calibrate agent settings on your model
+
+Runs in three steps, all inside dir, all under max_usd: Pairing check.
+The base configuration runs the first pairing_tasks tasks once.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
+[“Calibration” in Experiments, calibration and
+proposals](https://elkronos.github.io/harnessr/articles/experiments.html#calibrate)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `client` |  | The client, or a function (arm, seed) returning one. |
+| `model` |  | The model to ask. |
+| `tasks` |  | A list of ag_task()s, or an ag_task_set() (with repo for mined tasks). |
+| `grid` |  | A named list of setting values to try, crossed, such as list(tools.catalog = "bash_only", repair.rounds = c(1, 5)), or a data frame with one row per arm. Names are hr_config() settings. |
+| `dir` |  | The calibration's folder. |
+| `max_usd` |  | The budget for the whole calibration, in US dollars. |
+| `base` | `NULL` | The configuration calibrated against; ag_reference_config() by default. |
+| `seeds` | `1:3` | The seeds of the grid runs. Fewer than min_runs of them give estimates only, and no proposal to change anything. |
+| `margin` | `0.1` | The equivalence margin for hr_experiment_report(). |
+| `pairing_tasks` | `2L` | How many tasks the pairing check runs. |
+| `sandbox` | `NULL` | The sandbox kind, as in ag_run(). |
+| `workers` | `1L` | Runs at a time, as in hr_experiment(). |
+| `repo` | `NULL` | The repository of an ag_task_set() mined with ag_mine_tasks(). |
+| `worker_setup` | `NULL` | Run once on each worker session, as in hr_experiment(): register the model there with hr_register_model() when workers is above 1. |
+| `min_runs` | `3L` | The fewest seeds for intervals, passed to hr_experiment_report(): a whole number, 2 or more. |
+| `adjust` | `c("bonferroni", "none")` | How the labels allow for the several arms of the grid, passed to hr_experiment_report(): "bonferroni" (the default) or "none", which reads each arm on its own and proposes more often by chance as the grid grows. |
+| `tasks_changed` | `c("error", "warning", "ignore")` | What to do when the calibration is run again with the same dir and a task has other content than the one first run under its id, passed to both hr_experiment() calls (the pairing check and the grid): "error" (the default) refuses, "warning" goes on with a warning of class hr_experiment_task_changed, which is shown although the calibration hides the experiments' other warnings, and "ignore" goes on silently. |
+
+Arguments {.table .map-args}

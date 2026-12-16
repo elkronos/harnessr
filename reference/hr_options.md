@@ -39,8 +39,9 @@ applies to the next run.
 
 - `model` ("gpt-5.6-terra"):
 
-  Default chat model. The default is a reasoning model, which does not
-  accept `temperature`.
+  Default chat model. The default is a reasoning model registered with
+  `supports_temperature = FALSE`, so its requests carry no
+  `temperature`.
 
 - `embedding_model` ("text-embedding-3-small"):
 

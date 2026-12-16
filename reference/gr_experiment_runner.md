@@ -40,16 +40,35 @@ gr_experiment_runner(client, max_usd = 0.5, max_calls = 50)
 A function `(arm, task, seed, run_dir)` returning the run's record:
 `correct`, `status` (`"passed"`, `"failed"` or `"budget"`),
 `failure_kind`, `spent_usd`, `calls`, `tokens_in`, `tokens_out`,
-`tokens_cached`, `seconds`, `evidence_spans` and `evidence_verified`.
+`tokens_cached`, `seconds`, `evidence_spans`, `evidence_checked` and
+`evidence_verified`.
 
 ## Details
 
 Besides the score, a run records whether the evidence its answer cites
-is in the document verbatim (`evidence_verified`, the share of its
-evidence spans found; `NA` when it cites none), the tokens and calls it
-used, and its answer and trace in `run_dir` (`answer.json`,
-`trace.json`). It writes its running spend to `spent_usd.txt`, so a run
-that fails is still counted against the experiment's budget.
+is in the document: `evidence_spans` is how many spans it cites,
+`evidence_checked` how many of them are quotations that could be
+checked, and `evidence_verified` the share of the checked ones found.
+The kinds of span are those of
+[`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md):
+a span that is a chunk's own answer and not a quotation (what the
+`map_reduce`, `refine` and `hierarchical` readers cite) is not checked,
+so `evidence_verified` is `NA` for an answer that cites no quotation, as
+it is for one that cites nothing: compare the share between arms only
+where both have spans checked. A reader's own passage is compared whole,
+and a quotation its reader refused for an extracted value (found, but
+not stating the value) stays not found. Unlike
+[`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md),
+which checks a span against the chunk it cites, a span here is checked
+against the text its reader recorded for it and otherwise against the
+whole document as
+[`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
+reads it by default: it counts as found when it is anywhere in that
+text, which for an arm with another cleaner may not be the text the arm
+read. A run also records the tokens and calls it used, and its answer
+and trace in `run_dir` (`answer.json`, `trace.json`). It writes its
+running spend to `spent_usd.txt`, so a run that fails is still counted
+against the experiment's budget.
 
 Caps are on by default. A person may raise one, or switch it off with
 `Inf`, on purpose.

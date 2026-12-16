@@ -20,6 +20,7 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -27,6 +28,7 @@
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -79,9 +81,17 @@ for an API, a local backend or <a href="https://ellmer.tidyverse.org" class="ext
 <code><a href="hr_client.html">hr_client()</a></code>, <code><a href="hr_backend_client.html">hr_backend_client()</a></code>, <code><a href="hr_ellmer_client.html">hr_ellmer_client()</a></code>, and
 <code><a href="hr_mock_client.html">hr_mock_client()</a></code> for offline work), spending and call limits checked
 before each request (<code><a href="hr_options.html">hr_options()</a></code>), a response cache (<code><a href="hr_cache.html">hr_cache()</a></code>),
-recordings that replay offline (<code><a href="hr_replay_client.html">hr_replay_client()</a></code>), and a trace of every
-call (<code><a href="hr_trace.html">hr_trace()</a></code>).</p>
-<p>The document layer, built on that core, controls how a model reads a
+recordings that replay offline (<code><a href="hr_replay_client.html">hr_replay_client()</a></code>), a trace of every
+call (<code><a href="hr_trace.html">hr_trace()</a></code>), one validated configuration for a run (<code><a href="hr_config.html">hr_config()</a></code>)
+and a registry of modules, some with a card that says when they act and
+what they record (<code><a href="hr_card.html">hr_card()</a></code>). See
+<code><a href="../articles/core.html">vignette("core")</a></code>.</p>
+<p>The coding-agent layer, built on that core, runs a model on a task in a
+copy of a repository, with tools, a policy, a sandbox and hard limits, and
+checks the change with the repository's tests: see <code><a href="ag_run.html">ag_run()</a></code> and
+<code><a href="../articles/agent.html">vignette("agent")</a></code>. The core never calls either layer, and the two meet
+only through the core's registry, where tools pass between them.</p>
+<p>The document layer, also built on the core, controls how a model reads a
 document. It splits the three decisions that most affect answer quality
 into separate axes you can swap:</p>
 <dl><dt><strong>ingest</strong></dt>
@@ -107,17 +117,26 @@ request, cache key or recording.</p>
 <p>Any ingest x any segmenter x any reader composes. <code><a href="gr_recipe.html">gr_recipe()</a></code> binds one of
 each into a named pipeline; <code><a href="answer_document.html">answer_document()</a></code> runs one; <code><a href="gr_compare.html">gr_compare()</a></code> runs
 several over one document and reports how they differ.</p>
-<p>The coding-agent layer, also built on the core, runs a model on a task in a
-copy of a repository, with tools, a policy, a sandbox and hard limits, and
-checks the change with the repository's tests: see <code><a href="ag_run.html">ag_run()</a></code> and
-<code><a href="../articles/agent.html">vignette("agent")</a></code>. The core never calls either layer, and the two meet
-only through the core's registry, where tools pass between them.</p>
     </div>
     <div class="section level2">
     <h2 id="getting-started">Getting started<a class="anchor" aria-label="anchor" href="#getting-started"></a></h2>
 
 
-
+<p>One call, with a record of it. A mock client answers offline; swap in
+<code><a href="hr_client.html">hr_client()</a></code> and a key for a real model.</p>
+<p></p><div class="sourceCode r"><pre><code><span><span class="va">client</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">model</span>, <span class="va">prompt</span><span class="op">)</span> <span class="st">"Paris."</span><span class="op">)</span></span>
+<span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">client</span>, <span class="st">"What is the capital of France?"</span>, trace <span class="op">=</span> <span class="va">tr</span><span class="op">)</span><span class="op">$</span><span class="va">text</span></span>
+<span><span class="fu"><a href="../reference/hr_trace_summary.html">hr_trace_summary</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span>   <span class="co"># calls, tokens, errors and time, in one row</span></span></code></pre><p></p></div>
+<p>A coding task in a repository, checked with its tests. This one asks a
+real model, so it needs a key and the container sandbox; the examples of
+<code><a href="ag_run.html">ag_run()</a></code> run one offline with a scripted client.</p>
+<p></p><div class="sourceCode r"><pre><code><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="st">"."</span>, <span class="st">"Fix the failing test."</span>, test <span class="op">=</span> <span class="st">"testthat"</span><span class="op">)</span></span>
+<span><span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, api <span class="op">=</span> <span class="st">"messages"</span><span class="op">)</span></span>
+<span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="va">task</span>, <span class="va">model</span>, <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span>,</span>
+<span>              model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, sandbox <span class="op">=</span> <span class="st">"container"</span><span class="op">)</span></span>
+<span><span class="va">res</span>                    <span class="co"># the terminal state, why it stopped, the patch</span></span></code></pre><p></p></div>
+<p>A question of one document.</p>
 <p></p><div class="sourceCode r"><pre><code><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>OPENAI_API_KEY <span class="op">=</span> <span class="st">"sk-..."</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Without a key, everything below works offline against hr_mock_client() and the</span></span>
@@ -134,7 +153,7 @@ only through the core's registry, where tools pass between them.</p>
 <span><span class="va">cmp</span><span class="op">$</span><span class="va">summary</span></span></code></pre><p></p></div>
     </div>
     <div class="section level2">
-    <h2 id="choosing-a-strategy">Choosing a strategy<a class="anchor" aria-label="anchor" href="#choosing-a-strategy"></a></h2>
+    <h2 id="choosing-a-reading-strategy">Choosing a reading strategy<a class="anchor" aria-label="anchor" href="#choosing-a-reading-strategy"></a></h2>
 
 
 <table class="table table"><tr><td><strong>your document</strong></td><td><strong>start with</strong></td></tr><tr><td>fits in one context window</td><td><code>"fast"</code></td></tr><tr><td>one fact buried in a long report</td><td><code>"needle"</code></td></tr><tr><td>needs every mention found</td><td><code>"thorough"</code></td></tr><tr><td>long, with headings, needs a synthesis</td><td><code>"survey"</code></td></tr><tr><td>scanned PDF, forms, invoices</td><td><code>"scanned"</code></td></tr><tr><td>an argument that develops across the text</td><td><code>"narrative"</code></td></tr><tr><td>multi-hop question over a paper</td><td><code>"research"</code></td></tr><tr><td>high stakes, want cross-checking</td><td><code>"consensus"</code></td></tr><tr><td>short, and you want every sentence weighed</td><td><code>"precise"</code></td></tr></table><p><code>"legacy"</code> is the tenth: it reproduces the previous release's ingestion
@@ -156,6 +175,11 @@ run that reaches either one stops and returns a <code>partial</code> answer rath
 continuing to spend. A batch cannot stop part way, so harnessr holds a
 parallel read that sends batches to its worst case instead; see
 <code><a href="hr_options.html">hr_options()</a></code>.</p>
+<p>A coding-agent run takes its caps from its run configuration instead
+(<code><a href="hr_config.html">hr_config()</a></code>): 100 steps, 120 calls, 3 US dollars, 1800 seconds and 2
+million tokens by default. The run stops at the first one reached and
+ends <code>"budget"</code>. A cap switched off is listed in the configuration's
+<code>$caps_off</code>, in run.json and in the run's report.</p>
 <p>Preview segmentation for free before committing to a reader:</p>
 <p></p><div class="sourceCode r"><pre><code><span><span class="va">doc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_ingest.html">gr_ingest</a></span><span class="op">(</span><span class="st">"report.pdf"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/gr_chunk_stats.html">gr_chunk_stats</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_segment.html">gr_segment</a></span><span class="op">(</span><span class="va">doc</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"sentence"</span>, max_tokens <span class="op">=</span> <span class="fl">400</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre><p></p></div>
@@ -175,16 +199,36 @@ and read only; the comparison's <code>cmp$trace</code> has the ingestion and eve
 recipe.</p>
     </div>
     <div class="section level2">
+    <h2 id="seeing-what-a-run-did">Seeing what a run did<a class="anchor" aria-label="anchor" href="#seeing-what-a-run-did"></a></h2>
+
+
+<p>Every run records into a trace. <code><a href="hr_trace_summary.html">hr_trace_summary()</a></code> and
+<code><a href="hr_trace_cost.html">hr_trace_cost()</a></code> give its numbers, <code><a href="hr_trace_events.html">hr_trace_events()</a></code> its events in
+order, and <code><a href="hr_trace_html.html">hr_trace_html()</a></code> one HTML page, with a timeline under
+<code>timeline = TRUE</code>. A harness records typed events with
+<code><a href="hr_trace_event.html">hr_trace_event()</a></code>: tool calls, policy decisions, compactions, caps,
+guards, run setup and repair rounds. <code><a href="hr_module_indicators.html">hr_module_indicators()</a></code> counts them
+by module card, and printing an <code><a href="hr_config.html">hr_config()</a></code> lists the modules it
+switches on in its "Modules on:" line. For coding-agent runs,
+<code><a href="ag_report.html">ag_report()</a></code> writes the page of one run, <code><a href="ag_diagnose.html">ag_diagnose()</a></code> reads a folder
+of runs for what went wrong, and <code><a href="ag_replay.html">ag_replay()</a></code>, <code><a href="hr_context_replay.html">hr_context_replay()</a></code> and
+<code><a href="hr_cache_sim.html">hr_cache_sim()</a></code> replay a recorded run offline. See <code><a href="../articles/observe.html">vignette("observe")</a></code>.</p>
+    </div>
+    <div class="section level2">
     <h2 id="extending-it">Extending it<a class="anchor" aria-label="anchor" href="#extending-it"></a></h2>
 
 
 <p>Each axis is a registry, so additions behave exactly like built-ins:
 <code><a href="gr_register_extractor.html">gr_register_extractor()</a></code>, <code><a href="gr_register_cleaner.html">gr_register_cleaner()</a></code>,
-<code><a href="gr_register_segmenter.html">gr_register_segmenter()</a></code>, <code><a href="gr_register_reader.html">gr_register_reader()</a></code>, <code><a href="hr_register_model.html">hr_register_model()</a></code>.</p>
+<code><a href="gr_register_segmenter.html">gr_register_segmenter()</a></code>, <code><a href="gr_register_reader.html">gr_register_reader()</a></code>, <code><a href="hr_register_model.html">hr_register_model()</a></code>.
+<code><a href="hr_register.html">hr_register()</a></code> registers a module of any kind, and <code><a href="ag_tool.html">ag_tool()</a></code> offers an
+R function of your own to the coding agent as a read-only tool. See
+<code><a href="../articles/extending.html">vignette("extending")</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="answer_document.html">answer_document()</a></code>, <code><a href="gr_compare.html">gr_compare()</a></code>, <code><a href="gr_recipes.html">gr_recipes()</a></code>, <code><a href="hr_options.html">hr_options()</a></code></p></div>
+    <div class="dont-index"><p><code><a href="answer_document.html">answer_document()</a></code>, <code><a href="hr_call.html">hr_call()</a></code>, <code><a href="ag_run.html">ag_run()</a></code>, <code><a href="hr_config.html">hr_config()</a></code>,
+<code><a href="hr_trace_html.html">hr_trace_html()</a></code>, <code><a href="hr_options.html">hr_options()</a></code></p></div>
     </div>
     <div class="section level2">
     <h2 id="author">Author<a class="anchor" aria-label="anchor" href="#author"></a></h2>

@@ -99,13 +99,13 @@ ans <- answer_document(gr_example(), "What was revenue?", "thorough", client = c
 #> Reading with 'map_reduce' (all|N+logN|tree) over 1 chunk(s).
 hr_trace_summary(ans$trace)
 #>                          run_id calls cached steps tokens_in tokens_out errors
-#> 1 run_20261216050320.193_1d1bfd     1      0     4       607         10      0
+#> 1 run_20261216131626.188_a2100c     1      0     4       607         10      0
 #>   elapsed_s embed_calls embed_tokens tokens_reasoning tokens_cached_in
 #> 1      0.03           0            0                0                0
 #>   usage_estimated request_s local_s overhead_s request_share local_share
-#> 1               1         0       0       0.03        0.0345           0
+#> 1               1         0       0       0.03        0.0608           0
 #>   overhead_share
-#> 1         0.9655
+#> 1         0.9392
 
 # What the run cost, each request priced at its own model (nothing, for a
 # mock), and what its model calls would cost at another model's prices.

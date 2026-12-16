@@ -4,8 +4,12 @@
 at the same commit with the checkpoint's patch applied, the conversation
 as it was, and the caps less what the run had used. A run that ended
 `"stopped"` or `"error"`, or that was killed while running, can resume;
-one that ended in another state is done. The configuration must be the
-one the run started with: its hash is checked.
+one that ended in another state is done, and so is one whose error is
+the harness's own verdict on the run: `stop_reason` `"task_invalid"`
+(the baseline found the hidden tests already pass) or
+`"secret_in_output"`. Those are refused with an error of class
+`ag_not_resumable`. The configuration must be the one the run started
+with: its hash is checked.
 
 ## Usage
 
@@ -45,6 +49,14 @@ An `ag_result`, as
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
 returns.
 
+## Details
+
+A run stopped in the middle of a step (an interrupt, or an error inside
+a tool) has tool calls the model made and never got a result for. The
+resumed conversation answers each of them with a note that the call was
+interrupted and may or may not have taken effect, since a provider
+refuses a conversation with an unanswered tool call.
+
 ## See also
 
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
@@ -62,6 +74,7 @@ Other agent:
 [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
 [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
 [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_restart_brief_from_trace()`](https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.md),
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
@@ -73,13 +86,17 @@ Other agent:
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
-[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md),
+[`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
 
 ## Examples
 
 ``` r
 if (FALSE) { # \dontrun{
-writeLines("stop", file.path(res$run_dir, "STOP"))
-res2 <- ag_resume(res$run_dir, client)
+# Not run: `run_dir` is the folder of a run in progress in another
+# session (the `run_dir` you gave ag_run()) and `client` the client it
+# was started with.
+writeLines("stop", file.path(run_dir, "STOP"))
+res2 <- ag_resume(run_dir, client)
 } # }
 ```

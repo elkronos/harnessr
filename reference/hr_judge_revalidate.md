@@ -91,6 +91,23 @@ path, with the governor, cache and trace that come with it. A verdict
 that changes with the order counts as unresolved, as in
 [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md).
 
+Every item must be judged. When the governor refuses a request, or a
+request fails without a reply, the function stops at that item with an
+error of class `hr_judge_revalidate_incomplete` and makes no record: an
+item with no verdict counts as one the judge did not pass, so a record
+from a run cut short would report a specificity earned on items the
+judge never saw. The condition holds `reason` (`"refused"` or
+`"request_failed"`), `limit` (the governor's limit, or `NA`), `item`
+(the row it stopped at), `judged` (the rows judged before it), `n_items`
+and `trace`, the judge's `gr_trace` so far, with what the requests cost.
+Give the governor room for `nrow(items)` times `judge_config$orders`
+requests. An empty reply counts as a failed request, and so does a
+response too long for the model, for which no request is sent. If the
+same item fails every time, take it out of `items` and `human` and run
+again. A reply that arrives and is not a valid verdict is the judge's
+own failure: it does not stop the run, and the item counts as one the
+judge did not pass.
+
 A new record shows what your judge says on those items. It cannot show
 that people made the human labels. Compare its figures with the shared
 record's: a large gap means the judge, the items or the labels are not
@@ -151,7 +168,7 @@ hr_judge_validation_save(shared, path)
 mine <- hr_judge_revalidate(hr_judge_validation_read(path), cfg, items, human, grader)
 mine
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 c0ebdd9667ed
+#>   origin: session, record_sha256 de6819f5b706
 #>   task: not given, labels_sha256 74c15f7ba61d
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.967 [0.917, 1.000]

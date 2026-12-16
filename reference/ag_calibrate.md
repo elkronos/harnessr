@@ -17,14 +17,44 @@ Runs in three steps, all inside `dir`, all under `max_usd`:
 
 3.  **Proposals.**
     [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
-    compares each arm with the reference. A setting is proposed only
-    when an arm with it was `"detected: better"`; otherwise the base
+    compares each arm with the reference. There is one proposal per
+    setting, and an arm is evidence about a setting only when the arm
+    changes it away from the base value. A setting is proposed as
+    `"detected: better"` when an arm that differs from the base in that
+    setting alone was `"detected: better"` there and its estimate is
+    above the size of the rerun's difference from the reference. The
+    label allows for every arm of the grid (see `adjust`), so the chance
+    that a grid of arms no better than the base yields any proposal
+    stays at the report's level however many arms it has. An arm
+    detected better whose estimate is no larger than the rerun's is
+    noise by the report's own reading: the value is kept, with the label
+    `"detected: better, but no larger than the rerun's difference: keep"`.
+    When only an arm that changes several settings at once was better,
+    each of them is proposed with the label
+    `"detected: better together with ... (not separable)"` and
+    `separable = FALSE`: the experiment supports the arm as a whole, not
+    one setting of it. A setting is not credited when the same arm
+    without its change was tested and was better too. Otherwise the base
     value is kept, and the proposal says whether the arms were shown
-    equivalent or the experiment was too small to tell. Each proposal
-    has `basis = "tested"` and the numbers behind it.
+    equivalent, the experiment was too small to tell, the setting was
+    never varied from the base (`"not varied from the base: keep"`), or
+    the grid varied it but none of those arms could be compared, as when
+    the budget ran out before they had a run
+    (`"not compared (no runs): keep"`). Each proposal has
+    `basis = "tested"` and the numbers behind it; a kept row names in
+    `arm` the arm it rests on, and has `NA` there and in the numbers
+    only when no arm that changes the setting was compared.
 
-The proposals are written to `proposals.json` in `dir` and returned. No
-default and no configuration is changed.
+The numbers of a proposal are those of one arm, the one with the highest
+estimate among the arms the row's label speaks of, chosen on the same
+tasks and seeds that measured it. `selected_from` counts the compared
+arms that change the setting, whether or not they were detected: above
+1, the estimate of a proposed change is therefore optimistic, so confirm
+it on other tasks or seeds before relying on its size. `lower` and
+`upper` are the family interval of
+[`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
+(`lower_family`, `upper_family`), which allows for every arm of the grid
+and so still holds for the arm picked.
 
 ## Usage
 
@@ -43,7 +73,10 @@ ag_calibrate(
   sandbox = NULL,
   workers = 1L,
   repo = NULL,
-  worker_setup = NULL
+  worker_setup = NULL,
+  min_runs = 3L,
+  adjust = c("bonferroni", "none"),
+  tasks_changed = c("error", "warning", "ignore")
 )
 
 # S3 method for class 'ag_calibration'
@@ -92,7 +125,8 @@ print(x, ...)
 
 - seeds:
 
-  The seeds of the grid runs.
+  The seeds of the grid runs. Fewer than `min_runs` of them give
+  estimates only, and no proposal to change anything.
 
 - margin:
 
@@ -128,6 +162,38 @@ print(x, ...)
   [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
   when `workers` is above 1.
 
+- min_runs:
+
+  The fewest seeds for intervals, passed to
+  [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md):
+  a whole number, 2 or more. The default is 3, so that the default
+  `seeds` can detect a difference;
+  [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)'s
+  own default is 5, and no simulation backs either number. For the
+  stricter reading give `seeds = 1:5` and `min_runs = 5`.
+
+- adjust:
+
+  How the labels allow for the several arms of the grid, passed to
+  [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md):
+  `"bonferroni"` (the default) or `"none"`, which reads each arm on its
+  own and proposes more often by chance as the grid grows.
+
+- tasks_changed:
+
+  What to do when the calibration is run again with the same `dir` and a
+  task has other content than the one first run under its id, passed to
+  both
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  calls (the pairing check and the grid): `"error"` (the default)
+  refuses, `"warning"` goes on with a warning of class
+  `hr_experiment_task_changed`, which is shown although the calibration
+  hides the experiments' other warnings, and `"ignore"` goes on
+  silently. An
+  [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
+  is told apart by its content, not by where its repository sits, so a
+  moved or newly cloned repository needs none of this.
+
 - x:
 
   An `ag_calibration`.
@@ -145,8 +211,20 @@ A list of class `ag_calibration` with `pairing` (the pairing runs),
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 or `NULL` when the budget left too little to compare), `proposals` (a
 data frame: `setting`, `current`, `proposed`, `change`, `basis`,
-`label`, `estimate`, `lower`, `upper`, `arm`, `n_tasks`, `seeds`) and
+`label`, `estimate`, `lower`, `upper`, `arm`, `n_tasks`, `seeds`,
+`separable`: `TRUE` when a proposed change rests on an arm that changes
+that setting alone, `FALSE` when it rests on an arm that changes other
+settings too, `NA` when the value is kept, and `selected_from`: how many
+compared arms change this setting, `NA` when none was compared) and
 `spent_usd`.
+
+## Details
+
+A calibration with fewer seeds than `min_runs` can detect nothing: every
+comparison is `"descriptive only"` and every value is kept. It warns
+(class `ag_too_few_seeds`) before any run is made. The proposals are
+written to `proposals.json` in `dir` and returned. No default and no
+configuration is changed.
 
 ## See also
 
@@ -165,6 +243,7 @@ Other agent:
 [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
 [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
 [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_restart_brief_from_trace()`](https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.md),
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
@@ -177,7 +256,8 @@ Other agent:
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
-[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md),
+[`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
 
 ## Examples
 

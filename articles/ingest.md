@@ -406,10 +406,10 @@ The second line shows why `remove_numbers` is off by default.
 
 A file can hold text that a person reading it never sees but a model
 does: zero-width and bidirectional control characters, Unicode tag
-characters that spell words out of sight, HTML elements marked hidden,
-Word runs marked hidden, and PDF words too small to read or placed off
-the page. Such text can carry instructions meant for the model.
-`hidden_text` in
+characters that spell words out of sight, HTML elements hidden by the
+`hidden` attribute or an inline style, Word runs marked hidden, and PDF
+words too small to read or placed off the page. Such text can carry
+instructions meant for the model. `hidden_text` in
 [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)
 looks for it:
 
@@ -417,7 +417,12 @@ looks for it:
 - `"flag"` keeps the text, warns with class `gr_hidden_text`, and
   records each finding in `doc$stats$hidden_text` and in the trace’s
   ingest step;
-- `"drop"` records it the same way and also removes it from the text.
+- `"drop"` records it the same way and also removes it from the text,
+  with two exceptions. HTML marked `aria-hidden` is on the screen and
+  hidden from screen readers only, so it is reported and never removed.
+  A run of PDF words is removed only where harnessr can tell it apart
+  from visible copies of the same words. The `removed` column of each
+  finding says which.
 
 ``` r
 
@@ -508,7 +513,7 @@ invisible(file.create(file.path(inbox, "empty.txt")))
 
 inv <- gr_inventory(inbox)
 inv
-#> <gr_inventory> /tmp/Rtmpio7yCW/inbox
+#> <gr_inventory> /tmp/RtmprFtfzh/inbox
 #>   4 file(s), 1.9 KB; 2 readable
 #>   2 ready, 1 no_extractor, 1 empty
 #>   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12

@@ -25,7 +25,9 @@ gr_register_cleaner(
 
   Function of `(text, opts)` returning cleaned text. `opts` holds what
   [`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md)
-  was given, and `.blocks`, the whole document's blocks.
+  was given, and `.blocks`, the whole document's blocks. A `"block"`
+  step also finds `.index`, the position in `.blocks` of the block it
+  was given.
 
 - stage:
 

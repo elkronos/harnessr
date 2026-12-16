@@ -8,12 +8,7 @@ step before, the strategy is applied with
 and when it changes the messages, what it keeps is what that request and
 the later ones grow from. A request sends the kept messages, so a
 restatement of the constraints stays where the compaction that wrote it
-put it. The run's own compaction is undone first: a stubbed tool result
-is restored from the earlier prompt that held it, and the restatements,
-summaries and snapshots a strategy wrote are left out. A message the
-run's own strategy dropped before any request sent it cannot be
-restored, so a trace from a run that compacted is rebuilt from what its
-prompts held.
+put it.
 
 ## Usage
 
@@ -28,7 +23,9 @@ hr_context_replay(
   plant = NULL,
   prices = NULL,
   client = NULL,
-  ...
+  labels = NULL,
+  ...,
+  summary_output_tokens = NULL
 )
 ```
 
@@ -81,33 +78,100 @@ hr_context_replay(
 
   `NULL`, or a mock client for a strategy that writes summaries.
 
+- labels:
+
+  `NULL`, or a regular expression: the requests to replay are those
+  whose label matches it. `".*"` replays every request the trace
+  recorded; `"."` replays every request that has a label, since a
+  request recorded with no label, or an empty one, is matched as the
+  empty string. With `NULL`, the agent loop's own requests (labels
+  starting `"agent.step."`) when the trace has any, otherwise every
+  request except the summary ones: those labelled `"context.summary"`
+  and those whose label ends `".summarise"`. A request that is history
+  under such a label is replayed only when `labels` names it.
+
 - ...:
 
   Passed to
   [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
   such as `keep` or `recent`.
 
+- summary_output_tokens:
+
+  `NULL` (the default) to count the tokens of each reply the mock client
+  gave to a request the strategy made, or one number of 0 or more: the
+  output tokens to assume for each such request. It comes after `...`,
+  so it must be given by its full name.
+
 ## Value
 
 A data frame with one row per request: `step`, `tokens` (the replayed
 prompt's tokens), `messages`, `compacted` (whether the strategy changed
-the messages at that step), and a logical column `plant_<name>` for each
-planted string. Its attribute `summary` is a list with `strategy`,
-`total_tokens`, `compactions`, `plants` (a data frame of each plant's
-`name`, `first_step` it appeared in the history, `survived`, whether
-every request from then on kept it, and `kept`, the share of those
-requests that did) and `usd` (the cache simulation's total, `NA` without
-`prices`). With `prices`, the attribute `cache` holds the
+the messages at that step), `summary_requests` (the requests the
+strategy made of its own at that step), `summary_tokens` (the tokens of
+their prompts), `summary_output_tokens` (the tokens of their replies,
+see `summary_output_tokens`), and a logical column `plant_<name>` for
+each planted string. Its attribute `summary` is a list with `strategy`,
+`total_tokens` (the prompts of the replayed requests and of the
+strategy's own), `request_tokens` (the replayed requests alone),
+`summary_requests`, `summary_tokens`, `summary_output_tokens`,
+`compactions`, `skipped` (the recorded requests left out of the replay,
+see `labels`), `plants` (a data frame of each plant's `name`,
+`first_step` it appeared in the history, `survived`, whether every
+request from then on kept it, and `kept`, the share of those requests
+that did), `usd` (the cache simulation's total plus `summary_usd`, `NA`
+without `prices`) and `summary_usd` (what the strategy's own requests
+cost, `NA` without `prices`). With `prices`, the attribute `cache` holds
+the
 [`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md)
-result.
+result for the replayed requests.
 
 ## Details
+
+Only the run's own requests are history. A trace also holds the requests
+a run made on the side: a strategy that writes summaries records each
+request for one under the label `"context.summary"`, a conversation from
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
+records its summariser's under `"<label>.summarise"`, and such a prompt
+(an instruction and the transcript being folded) was never part of what
+the agent saw. `labels` chooses the requests the history is rebuilt
+from; by default those are the agent loop's (`"agent.step.<n>"`) when
+the trace has any, and otherwise every request but the summary ones. The
+requests left out are counted in the result's `skipped`. A trace whose
+requests are all left out is refused.
+
+The run's own compaction is undone first: a stubbed tool result is
+restored from the earlier prompt that held it, and the restatements,
+summaries and snapshots a strategy wrote are left out. A message the
+run's own strategy dropped before any request sent it cannot be
+restored, so a trace from a run that compacted is rebuilt from what its
+prompts held.
 
 Nothing here calls a model. A strategy whose card says it makes extra
 calls (one that writes summaries) is refused unless `client` is a mock
 client
 ([`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md)),
 which answers in its place.
+
+The requests a strategy makes of its own during the replay are costed
+with the requests it shortens, so that a strategy that buys shorter
+prompts with extra model calls is compared on equal terms. Each request
+the strategy records on the trace it is given (the built-in
+`"clear_then_summary"` records its summary requests) is counted at the
+step that made it: its prompt's tokens are in `summary_tokens` and in
+`total_tokens`, and with `prices` it is priced as a request that reads
+nothing from the cache, its prompt at the input price and its reply at
+the output price. The reply's length is the mock client's, which is not
+what a model would write: give `summary_output_tokens` for the tokens to
+assume for each reply. A strategy that calls a model without recording
+the request on the trace cannot be counted.
+
+These requests count against the session caps of
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md),
+such as `max_calls`, over the whole replay. When one of them is refused
+at a cap the replay stops with an error, since a replay that went on
+would show a strategy that no longer compacts: raise the cap for the
+replay.
 
 ## See also
 

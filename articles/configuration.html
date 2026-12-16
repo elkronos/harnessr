@@ -34,6 +34,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -41,6 +42,7 @@
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -231,31 +233,36 @@ tighten-only settings:</p>
 <td>lower (off)</td>
 </tr>
 <tr class="odd">
+<td><code>safety.new_tests</code></td>
+<td><code>FALSE</code></td>
+<td>lower (off)</td>
+</tr>
+<tr class="even">
 <td><code>safety.max_denials</code></td>
 <td>5</td>
 <td>lower</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>safety.command_allowlist</code></td>
 <td><code>FALSE</code></td>
 <td>higher (on)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>safety.unattended</code></td>
 <td><code>FALSE</code></td>
 <td>higher (on)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>safety.mask_secrets</code></td>
 <td><code>TRUE</code></td>
 <td>higher (on)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>safety.secret_guard</code></td>
 <td><code>TRUE</code></td>
 <td>higher (on)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>context.restate_constraints</code></td>
 <td><code>TRUE</code></td>
 <td>higher (on)</td>
@@ -633,7 +640,11 @@ marks a value the profile or you gave. Above them, the “Modules on:”
 line names every module with a card that these settings switch on: the
 tools the model is offered, the context strategy, the verifier and the
 loop. <code>hr_module_graph(config)</code> draws the same thing, with
-the modules that are off beside them.</p>
+the modules that are off beside them.
+<code>hr_module_card(kind, name)</code> shows what one of them may do,
+and after a run <code>hr_module_indicators(trace)</code> says how often
+each fired; see “What did each module change?” in
+<code><a href="../articles/observe.html">vignette("observe")</a></code>.</p>
 <div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_config 0.3&gt; profile laptop, hash b48b755a34b8</span></span>
@@ -681,6 +692,7 @@ the modules that are off beside them.</p>
 <span><span class="co">#&gt;   tools.timeout_s                300                    guess</span></span>
 <span><span class="co">#&gt;   context.trigger_fraction       0.7                    guess</span></span>
 <span><span class="co">#&gt;   context.max_tokens             240000                 guess</span></span>
+<span><span class="co">#&gt;   repair.best_by                 passed                 guess</span></span>
 <span><span class="co">#&gt;   guards.repeat_threshold        3                      guess</span></span>
 <span><span class="co">#&gt;   budget.max_steps               100                    guess</span></span>
 <span><span class="co">#&gt;   budget.max_usd                 3                      guess</span></span>

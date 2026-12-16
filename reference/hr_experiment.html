@@ -28,6 +28,7 @@ twice."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -35,6 +36,7 @@ twice."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -95,7 +97,8 @@ twice.</p>
 <span>  run_usd <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  workers <span class="op">=</span> <span class="fl">1L</span>,</span>
 <span>  worker_setup <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  reruns <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  reruns <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  tasks_changed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"error"</span>, <span class="st">"warning"</span>, <span class="st">"ignore"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'hr_experiment'</span></span>
@@ -161,6 +164,14 @@ before its first run, or <code>NULL</code>. Used only when <code>workers</code> 
 hash, to measure rerun noise, or <code>NULL</code>.</p></dd>
 
 
+<dt id="arg-tasks-changed">tasks_changed<a class="anchor" aria-label="anchor" href="#arg-tasks-changed"></a></dt>
+<dd><p>What to do when a task has other content than the
+task of the same id had when the experiment first ran it: <code>"error"</code>
+(the default) refuses with class <code>hr_experiment_changed</code>, <code>"warning"</code>
+warns with class <code>hr_experiment_task_changed</code> and goes on, <code>"ignore"</code>
+does not check. The hash first recorded is kept in each case.</p></dd>
+
+
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>An <code>hr_experiment</code>.</p></dd>
 
@@ -174,7 +185,8 @@ hash, to measure rerun noise, or <code>NULL</code>.</p></dd>
     <p>An object of class <code>hr_experiment</code>: the data frame
 <code><a href="hr_experiment_read.html">hr_experiment_read()</a></code> returns, with the attributes <code>dir</code>, <code>stopped</code>
 (<code>"done"</code> or <code>"budget"</code>), <code>not_started</code> (the runs the budget left out,
-as <code>arm</code>, <code>task</code> and <code>seed</code>) and <code>spent_usd</code>.</p>
+as <code>arm</code>, <code>task</code> and <code>seed</code>), <code>spent_usd</code> (what the budget counted) and
+<code>spend_unknown</code> (how many runs did not say what they cost).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -190,6 +202,16 @@ stays within <code>max_usd</code>; without <code>run_usd</code> a run starts whi
 left. When the budget stops the experiment, the result says so and
 lists the runs not started. The runs themselves are held to their own
 caps by the runner.</p>
+<p><strong>A run that does not say what it cost.</strong> A run whose <code>spent_usd</code> is <code>NA</code>
+or negative (an unpriced model, say) has an unknown cost. It is written
+with <code>spent_usd</code> <code>NA</code>, and the budget counts it as <code>run_usd</code>, the most it
+can have cost. With <code>max_usd</code> set and no <code>run_usd</code> there is no such bound,
+so the experiment stops there, as it does when the budget runs out, and
+starts no run until <code>run_usd</code> is given. Without <code>max_usd</code> it counts as 0.
+Each case warns (class <code>hr_experiment_unknown_spend</code>), the <code>spend_unknown</code>
+attribute counts such runs, and a restart counts the runs already written
+by the same rule. A run that returns no <code>spent_usd</code> at all is taken to
+have cost nothing.</p>
 <p><strong>Workers.</strong> With <code>workers</code> above 1, runs go to that many worker R
 sessions at a time, and this process writes each finished batch. A batch
 is sent only when all of it fits the budget at <code>run_usd</code> each; otherwise
@@ -221,10 +243,23 @@ running spend in US dollars, one number, to <code>spent_usd.txt</code> in <code>
 as it goes has that counted instead of 0; the coding agent's runs
 do.</p>
 <p><strong>What may not change.</strong> The first run writes <code>experiment.json</code> with
-each arm's hash and the tasks. A restart whose arm of the same name has
-another hash is refused (class <code>hr_experiment_changed</code>): its runs would
-mix two configurations under one name. Adding arms, tasks or seeds is
-allowed.</p>
+each arm's hash, the tasks and each task's hash. A restart whose arm of
+the same name has another hash is refused (class
+<code>hr_experiment_changed</code>): its runs would mix two configurations under one
+name. A restart whose task of the same id has other content is refused
+the same way: arms run before and after the change would be paired as if
+they had done the same work. <code>tasks_changed</code> turns that refusal into a
+warning or switches the check off, for tasks that hold something that
+differs from one session to the next without changing the work, such as
+a temporary path. A task is hashed by its content, with a function in it
+as its code; a task that has a <code>hash</code>, one non-blank string, is recorded
+under that instead, so a task can say for itself what makes it the same
+task. Values a function in a task has captured, the contents of an
+environment, and attributes are not part of the hash; give the task a
+<code>hash</code> when those matter. The hash goes by R's types, so <code>1L</code> and <code>1</code>
+are different content. An experiment started before task hashes were kept has them
+recorded at its next call and checked from then on. Adding arms, tasks or
+seeds is allowed.</p>
 <p><strong>Arms that repeat another.</strong> Two arms with the same hash run the same
 configuration, so a difference between them is rerun noise. That is
 refused (class <code>hr_experiment_duplicate_arm</code>) unless the later arm is

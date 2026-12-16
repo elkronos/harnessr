@@ -32,6 +32,7 @@ the cut-off with hr_options()."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -39,6 +40,7 @@ the cut-off with hr_options()."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -102,7 +104,9 @@ the cut-off with <code><a href="hr_options.html">hr_options()</a></code>.</p>
 <span>  max_usd <span class="op">=</span> <span class="fl">5</span>,</span>
 <span>  run_usd <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>  tolerance <span class="op">=</span> <span class="fl">0.05</span>,</span>
-<span>  model <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  model <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  max_calls <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  tasks_changed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"error"</span>, <span class="st">"warning"</span>, <span class="st">"ignore"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -157,20 +161,60 @@ score, as a share of questions, and still count as good enough.</p></dd>
 <dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
 <dd><p>The model to read with, or <code>NULL</code> for the client's.</p></dd>
 
+
+<dt id="arg-max-calls">max_calls<a class="anchor" aria-label="anchor" href="#arg-max-calls"></a></dt>
+<dd><p>The most model requests one run may make, or <code>NULL</code>
+(the default) to size it from the set: twice the chunk count of the
+document with the most chunks at the default segmentation
+(<code><a href="gr_segment.html">gr_segment()</a></code>), and never under the default of
+<code><a href="gr_experiment_runner.html">gr_experiment_runner()</a></code>. A reader that asks every chunk and merges
+the replies makes fewer than twice as many requests as there are
+chunks. A route that segments more finely can still need more; its
+runs are then reported as stopped, not as wrong. <code>Inf</code> switches the
+cap off, and the printed calibration then says so. The cap used is in
+the result's <code>caps</code>.</p></dd>
+
+
+<dt id="arg-tasks-changed">tasks_changed<a class="anchor" aria-label="anchor" href="#arg-tasks-changed"></a></dt>
+<dd><p>What to do when the calibration is run again with
+the same <code>dir</code> and a question of the set has other content than the
+one first run under its id, passed to <code><a href="hr_experiment.html">hr_experiment()</a></code>: <code>"error"</code>
+(the default) refuses, <code>"warning"</code> goes on with a warning of class
+<code>hr_experiment_task_changed</code>, <code>"ignore"</code> goes on silently. The tasks
+of <code><a href="gr_reading_set.html">gr_reading_tasks()</a></code> are told apart by their question, their set and
+the content of their document, not by where <code>root</code> is, so a moved
+document folder needs none of this.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>gr_route_calibration</code>, a list with:</p><dl><dt><code>table</code></dt>
 <dd><p>One row per bucket and route: <code>bucket</code>, <code>route</code>,
-<code>documents</code>, <code>runs</code> (scored runs), <code>accuracy</code>, <code>mean_usd</code> and
-<code>max_tokens</code> (the longest document in the bucket).</p></dd>
+<code>documents</code> (the distinct documents in the bucket, however many
+questions each has), <code>runs</code> (scored runs, without those a cap stopped),
+<code>stopped</code> (runs a cap stopped), <code>accuracy</code> (of the scored runs, <code>NA</code>
+with none), <code>mean_usd</code> (the mean cost in US dollars of the scored
+runs, the same runs as <code>accuracy</code>, and <code>NA</code> with none: a run a cap
+stopped is not in it, so a run refused before its first request
+does not lower it) and <code>max_tokens</code> (the longest document in the
+bucket).</p></dd>
 
 <dt><code>proposal</code></dt>
 <dd><p>A list with <code>model</code>, <code>cutoff</code> (tokens; 0 when
-whole-document reading was not good enough in the shortest bucket),
-<code>above</code> (the most accurate route above the cut-off, or <code>NA</code> when no
-bucket lies above it), <code>tolerance</code> and <code>apply</code>, the <code><a href="hr_options.html">hr_options()</a></code>
-call that would set it.</p></dd>
+whole-document reading was not good enough in the shortest bucket,
+or could not be compared there), <code>above</code> (the most accurate route
+above the cut-off among the routes no cap stopped there; with a
+cut-off of 0 every bucket lies above it; <code>NA</code> when no bucket lies
+above the cut-off or a cap stopped every route there),
+<code>tolerance</code>, <code>stopped_at</code> (the bucket at which stopped runs ended
+the proposal, or <code>NA</code>), <code>gap_at</code> (the bucket with no documents at
+which the proposal ended although longer buckets were measured, or
+<code>NA</code>) and <code>apply</code>, the <code><a href="hr_options.html">hr_options()</a></code> call that
+would set it.</p></dd>
+
+<dt><code>caps</code></dt>
+<dd><p>The caps the runs were held to: <code>max_usd</code>, <code>run_usd</code>
+and <code>max_calls</code>.</p></dd>
 
 <dt><code>experiment</code></dt>
 <dd><p>The <code><a href="hr_experiment.html">hr_experiment()</a></code> result.</p></dd>
@@ -183,11 +227,37 @@ call that would set it.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The runs are paid model requests, so the run is capped: <code>max_usd</code> for
-the whole calibration and <code>run_usd</code> for each run. Each cell of the table
-is one route on one length bucket, and a bucket with few questions says
-little: a warning of class <code>gr_route_small_sample</code> names any cell with
-fewer than 10 scored runs. The answers are scored with
-<code><a href="gr_scorer_answer.html">gr_scorer_answer()</a></code> by <code><a href="gr_experiment_runner.html">gr_experiment_runner()</a></code>.</p>
+the whole calibration, and <code>run_usd</code> and <code>max_calls</code> for each run. Each
+cell of the table is one route on one length bucket, and a bucket with
+few questions says little: a warning of class <code>gr_route_small_sample</code>
+names any cell with fewer than 10 scored runs. The answers are scored
+with <code><a href="gr_scorer_answer.html">gr_scorer_answer()</a></code> by <code><a href="gr_experiment_runner.html">gr_experiment_runner()</a></code>.</p>
+<p>A run that a cap stopped (<code>status = "budget"</code>: refused for its request
+count under <code>max_calls</code>, or stopped by <code>run_usd</code>) gave no answer, so it
+is not an answer the route got wrong. Such runs are left out of <code>runs</code>
+and <code>accuracy</code> and counted in the table's <code>stopped</code> column. A bucket in
+which a cap stopped any run of any route does not compare the routes on
+the same questions, so the proposal stops before it: the cut-off is the
+last bucket below it that was measured in full, <code>proposal$stopped_at</code>
+names the bucket, and a warning of class <code>gr_route_cap_stopped</code> says
+which cap to raise. Runs already written are kept when a calibration is
+run again with the same <code>dir</code>, stopped runs included, so calibrate again
+with a new <code>dir</code> after raising a cap.</p>
+<p>A bucket no document of the set falls in was not measured at all. When
+longer buckets were measured, the proposal does not step across it: the
+cut-off is the last bucket measured below the gap, <code>proposal$gap_at</code>
+names the empty bucket, and a warning of class <code>gr_route_bucket_gap</code>
+says so. When the shortest bucket is the empty one, nothing below it was
+measured and the cut-off is 0. Add documents of that length, or pass
+<code>buckets</code> the set fills.
+Empty buckets past the longest document are not a gap: the cut-off then
+is the longest document measured.</p>
+<p>What is compared are the readers named in <code>routes</code>, each at the default
+segmentation (<code><a href="gr_segment.html">gr_segment()</a></code>). Automatic routing switches between
+recipes, which also set the segmentation, and above the cut-off it uses
+its own piecewise recipe, not necessarily the route <code>"stuff"</code> was
+compared against here (<code>proposal$above</code>). Read the proposal with that in
+mind, and pass in <code>routes</code> the reader your recipe above the cut-off uses.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

@@ -67,22 +67,78 @@ print(x, ...)
 
 An object of class `hr_window_probe`, a list with `model`,
 `context_window` (nominal), `effective_window` (`NA` when the shortest
-length already fell short; when no length fell short, the longest one
-tried, a lower bound), `results` (one row per request: `length`,
-`depth`, `correct`, `prompt_tokens`, `ok`), `estimate_usd`, `spent_usd`
-and `stopped_at` (the first length that fell short, or `NA`).
+length already fell short, or when a limit refused a request before any
+length ran in full; when no length fell short, the longest one that ran
+in full, a lower bound; lowered to the provider's own count of those
+prompts when that is smaller), `results` (one row per request: `length`,
+`depth`, `correct` (`NA` for a request a limit refused),
+`prompt_tokens`, the count of the text sent, `input_tokens`, the
+provider's count or `NA` when it reported none, and `ok`),
+`estimate_usd`, `spent_usd`, `stopped_at` (the first length that fell
+short, or `NA`), `stop_reason` (`"recall"` when a length fell short,
+`"budget"` when the spending limit refused a request, `"limit"` when
+another limit of the governor did, `"complete"` when every length ran),
+`refused_at` (the length at which a limit refused a request, or `NA`),
+`refused_by` (the limit that refused it, as the governor names it:
+`"cost"` for the spending limit, or `"model"`, `"tokens"`, `"output"`,
+`"calls"`; `NA` when no request was refused) and `refusal` (the
+governor's message for that request, or `NA`).
 
 ## Details
 
+Each prompt is built to its length as
+[`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md)
+counts the text that is sent: never shorter than the length, and at most
+one filler sentence longer. That count is the `prompt_tokens` column. A
+provider counts with its own tokenizer, and where it reports the input
+of a request the figure is kept in `input_tokens`; when it counted fewer
+tokens than the length, the effective window is that lower figure, so
+the window reported is never above what the model was shown; the printed
+result then carries a line naming the provider's count and the length it
+was counted at, since the figure in its first line is none of the
+lengths listed. With a tokenizer that counts less than one token per
+filler sentence no prompt of a set length can be built, and the probe
+stops with an error of class `hr_probe_unsized`.
+
 Before any request, the probe estimates its cost (every length and
-depth, the prompt at its full length and a short reply) with
+depth, each prompt at the count of the text that will be sent, plus a
+margin of five percent, and a short reply) with
 [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md).
-A model with no price is refused (class `hr_probe_unpriced`), and so is
-an estimate above `max_usd` (class `hr_probe_over_budget`, with the
-estimate in the message). Every request is also held to `max_usd` by a
-governor. A request that fails (a refused key, a bad request) stops the
-probe with an error of class `hr_probe_failed`, since a failure says
-nothing about recall.
+The reply is priced at the output cap a request can be billed up to: 32
+tokens, or for a model registered with `reasoning = TRUE` the larger cap
+such a request is sent with (`hr_options("reasoning_floor")`, 2048
+unless set, within the model's output limit), which is also what the
+governor counts. A model with no price is refused (class
+`hr_probe_unpriced`), and so is an estimate above `max_usd` (class
+`hr_probe_over_budget`, with the estimate in the message). Every request
+is also held to `max_usd` by a governor. A request that fails (a refused
+key, a bad request) stops the probe with an error of class
+`hr_probe_failed`, since a failure says nothing about recall.
+
+The estimate is not a promise: a provider that counts more tokens than
+the local tokenizer can still bring a request up against `max_usd`. The
+governor then refuses that request (the `hr_budget_refused` condition is
+signalled, as
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+signals it) and the probe ends there and returns what it measured. A
+refusal says nothing about recall, so the length it interrupted is not
+scored: `stop_reason` is `"budget"`, `refused_at` is that length,
+`stopped_at` stays `NA`, and the effective window is the longest length
+that ran in full, a lower bound.
+
+The governor is made with
+[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md),
+so besides `max_usd` it holds the limits set for the session with
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md):
+`allowed_models`, `max_tokens_total`, `max_output_tokens`,
+`reserve_calls` and `reserve_usd`. When one of those refuses a request
+the probe ends in the same way, with `stop_reason` `"limit"` in place of
+`"budget"`: `refused_by` names the limit as the governor names it
+(`"model"`, `"tokens"`, `"output"`, `"calls"`), `refusal` holds the
+governor's message, and the printed result gives both and does not
+advise raising `max_usd`, which was not the cause. A session
+`reserve_usd` is held back from `max_usd`; a refusal it causes is a
+spending refusal, `"budget"`.
 
 With `register = TRUE` the effective window is stored in the model's
 registry entry
@@ -133,5 +189,5 @@ p
 #>      2,000 tokens  100% recalled
 #>      4,000 tokens  100% recalled
 #>      8,000 tokens   67% recalled
-#>   Spent 0.0328 US dollars (estimate 0.0953).
+#>   Spent 0.0422 US dollars (estimate 0.0953).
 ```

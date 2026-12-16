@@ -45,7 +45,7 @@ arms <- list(reference = list(usd = 0.02), reference_rerun = list(usd = 0.02),
 dir <- tempfile("exp-")
 ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:5, reruns = "reference_rerun")
 ex
-#> <hr_experiment> 180 run(s) in /tmp/Rtmp5aOZmt/exp-445e4ca0da06
+#> <hr_experiment> 180 run(s) in /tmp/RtmpJNmrtU/exp-4be034e248b7
 #>   reference             60 run(s), 50% solved, 1.2 US dollars
 #>   reference_rerun       60 run(s), 62% solved, 1.2 US dollars
 #>   cheaper               60 run(s), 55% solved, 0.6 US dollars
@@ -56,9 +56,26 @@ The rules the driver keeps:
 - **Order.** Runs go seed by seed, task by task, every arm in turn, so
   at any moment the arms have done the same work, give or take one run.
 - **Resuming.** Call it again with the same folder and it skips the runs
-  already written. An arm whose configuration changed under the same
-  name is refused (`hr_experiment_changed`); new arms, tasks and seeds
-  are allowed.
+  already written. The first call writes `experiment.json` with a hash
+  of each arm and of each task (`task_hashes`). An arm whose
+  configuration changed under the same name is refused
+  (`hr_experiment_changed`), and so is a task whose content changed
+  under the same id, since arms run before and after the change would be
+  paired as if they had done the same work; `tasks_changed = "warning"`
+  or `"ignore"` relaxes the task check. New arms, tasks and seeds are
+  allowed.
+- **What makes an arm or a task the same.** A plain list is hashed by
+  its content and an
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  by its configuration. An
+  [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md)
+  is hashed by its code and the values that code reads, in the
+  environments around it and through helper functions of yours, so an
+  arm that reads a global prompt has a new hash when the prompt changes.
+  A task with a `hash` field of its own is recorded under that:
+  [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
+  sets one that leaves out where the repository sits, so an experiment
+  resumes after the repository moved.
 - **Reruns.** Two arms with the same content run the same configuration,
   so
   [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
@@ -66,7 +83,13 @@ The rules the driver keeps:
   names it, as here.
 - **Budget.** `max_usd` caps the whole experiment. With `run_usd`, the
   most one run may cost, a run starts only while the spend so far plus
-  `run_usd` fits; the result then lists the runs not started.
+  `run_usd` fits; the result then lists the runs not started. A run
+  whose `spent_usd` is `NA`, not a finite number or negative has an
+  unknown cost: the budget counts it as `run_usd`, the most it can have
+  cost, and with `max_usd` and no `run_usd` the experiment stops there
+  until you give `run_usd`. Without `max_usd` it counts as 0. Each case
+  warns (`hr_experiment_unknown_spend`), and the result’s
+  `spend_unknown` attribute counts such runs.
 - **Workers.** `workers` (1 to 4) runs that many at a time in new R
   sessions. `worker_setup` runs once in each to set up what a new
   session lacks, such as a model registered with
@@ -102,6 +125,16 @@ arm measures noise: the report gives the share of task and seed pairs
 whose outcome flipped between the reference and its rerun, and reads a
 difference no larger than that as noise. An experiment with no rerun arm
 warns (`hr_no_rerun`).
+
+With two or more arms besides the rerun, the “detected” and “equivalent”
+labels are read from a family interval that allows for every one of
+those arms (`adjust = "bonferroni"`, the default), which is the level
+the MDD beside them is computed at.
+[`print()`](https://rdrr.io/r/base/print.html) shows that interval, the
+one each label was read from, and the comparisons keep it in
+`lower_family` and `upper_family`. `adjust = "none"` reads each arm on
+its own. Here one arm is compared besides the rerun, so the two
+intervals are the same.
 
 ``` r
 
@@ -219,21 +252,26 @@ agent_arms <- list(reference = ref, reference_rerun = ref,
 agent_ex <- hr_experiment(agent_arms, agent_tasks,
                           ag_experiment_runner(client_for, model = "mock-model"),
                           tempfile("agent-exp-"), seeds = 1:2, reruns = "reference_rerun")
-as.data.frame(agent_ex)[, c("arm", "task", "seed", "status", "rounds")]
-#>                arm      task seed status rounds
-#> 1        reference add-one-a    1 passed      1
-#> 2  reference_rerun add-one-a    1 passed      1
-#> 3         repair-0 add-one-a    1 passed      1
-#> 4        reference add-one-b    1 passed      1
-#> 5  reference_rerun add-one-b    1 passed      1
-#> 6         repair-0 add-one-b    1 passed      1
-#> 7        reference add-one-a    2 passed      2
-#> 8  reference_rerun add-one-a    2 passed      2
-#> 9         repair-0 add-one-a    2 failed      1
-#> 10       reference add-one-b    2 passed      2
-#> 11 reference_rerun add-one-b    2 passed      2
-#> 12        repair-0 add-one-b    2 failed      1
+as.data.frame(agent_ex)[, c("arm", "task", "seed", "status", "rounds", "failure_kind")]
+#>                arm      task seed status rounds         failure_kind
+#> 1        reference add-one-a    1 passed      1                 <NA>
+#> 2  reference_rerun add-one-a    1 passed      1                 <NA>
+#> 3         repair-0 add-one-a    1 passed      1                 <NA>
+#> 4        reference add-one-b    1 passed      1                 <NA>
+#> 5  reference_rerun add-one-b    1 passed      1                 <NA>
+#> 6         repair-0 add-one-b    1 passed      1                 <NA>
+#> 7        reference add-one-a    2 passed      2                 <NA>
+#> 8  reference_rerun add-one-a    2 passed      2                 <NA>
+#> 9         repair-0 add-one-a    2 failed      1 tests_failed:visible
+#> 10       reference add-one-b    2 passed      2                 <NA>
+#> 11 reference_rerun add-one-b    2 passed      2                 <NA>
+#> 12        repair-0 add-one-b    2 failed      1 tests_failed:visible
 ```
+
+`status` says how a run ended and `failure_kind` says why it did not
+pass; it is `NA` for a run that passed. “Why a run did not pass” in
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
+lists the kinds.
 
 With a real model, give one client, a model and the container sandbox.
 `...` reaches every run’s sandbox, such as `memory` and `cpus`:
@@ -363,10 +401,36 @@ budget:
 2.  **Grid.** One arm per row of `grid`, with the base as the reference
     and again as its rerun, through
     [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
-    so an interrupted calibration resumes.
-3.  **Proposals.** A setting is proposed only when an arm with it was
-    “detected: better”. The proposals go to `proposals.json` in its
-    folder. Nothing is applied: no default and no configuration changes.
+    so an interrupted calibration resumes; `tasks_changed` is passed on
+    to it.
+3.  **Proposals.** One per setting, resting only on arms that change
+    that setting away from the base value. A setting is proposed as
+    “detected: better” when an arm that changes it alone was “detected:
+    better” and its estimate is larger than the size of the rerun’s
+    difference from the reference. The label allows for every arm of the
+    grid (`adjust`, passed to
+    [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)),
+    so a larger grid does not propose more often by chance. An arm
+    detected better whose estimate is no larger than the rerun’s
+    difference is noise by the report’s own reading: the base value is
+    kept, with the label “detected: better, but no larger than the
+    rerun’s difference: keep”. When only an arm that changes several
+    settings at once was better, each is proposed as “detected: better
+    together with … (not separable)”, with `separable = FALSE`, unless
+    the same arm without that setting’s change was better too. Otherwise
+    the base value is kept, and the label says why, including “not
+    varied from the base” and “not compared (no runs)”. The proposals go
+    to `proposals.json` in its folder. Nothing is applied: no default
+    and no configuration changes.
+
+The numbers of a proposal are those of one arm, and `lower` and `upper`
+are the family interval. `selected_from` counts the compared arms that
+change the setting: above 1, a proposed change rests on the best of
+several arms, its estimate is optimistic, and
+[`print()`](https://rdrr.io/r/base/print.html) says so. Intervals need
+`min_runs` seeds, 3 by default, as many as the default `seeds`; a
+calibration with fewer warns (`ag_too_few_seeds`) before any run, since
+every comparison will be “descriptive only” and every value kept.
 
 Offline, with the scripted client from above and a small base budget so
 the runs fit `max_usd`:
@@ -377,14 +441,21 @@ cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
                     grid = list(repair.rounds = 0), dir = tempfile("cal-"),
                     max_usd = 1, base = hr_config("automated", budget.max_usd = 0.01),
                     seeds = 1:2, pairing_tasks = 1)
+#> Warning in ag_calibrate(client_for, "mock-model", agent_tasks, grid =
+#> list(repair.rounds = 0), : 2 seed(s) are fewer than `min_runs` = 3: every
+#> comparison will be descriptive only, so this calibration can estimate but
+#> cannot propose a change. Give 3 seeds or more, or lower `min_runs`.
 cal
-#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/Rtmp5aOZmt/cal-445e3501015c
+#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/RtmpJNmrtU/cal-4be04892935e
 #>   repair.rounds                3 -> keep  (too few seeds to tell: keep)
 #>   Nothing was changed; see proposals.json.
 ```
 
-Two seeds on two tasks are too few to tell, so the base value stays.
-With a real model:
+Two seeds are fewer than `min_runs`, so the calibration warns, as shown,
+and the base value stays: it can estimate but not propose. When no arm
+is detected better, read `cap_hit` and `failure_kind` of the runs in the
+calibration’s folder before you widen the grid: a base budget that is
+too small shows as `cap:max_usd` in every arm. With a real model:
 
 ``` r
 
@@ -441,13 +512,36 @@ When some tasks carry tags, `f$by_tag` gives each arm’s results per tag,
 with `untagged` for the rest, and a finding gives each arm’s pass rate
 without the tagged tasks. A task with two tags counts under each.
 
-Findings count outcomes. To see why runs failed inside, read the same
-folder with
-[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
-(see
-[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)):
-tool errors, denied calls, test runs that found no tests, and where the
-time and tokens went.
+Findings count outcomes. For why coding-agent runs failed, look in three
+places, cheapest first:
+
+1.  The `failure_kind` column of
+    [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) on
+    the experiment, which `f$failures` counts per arm. It separates
+    visible-test failures, failures on hidden tests only, runs that
+    never ran a test, and cap or guard stops. “Why a run did not pass”
+    in
+    [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
+    lists the kinds.
+2.  [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
+    on the experiment’s folder: tool errors, denied calls, test runs
+    that found no tests, and where the time and tokens went.
+3.  [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md)
+    on the same folder: leaked credentials and followed canaries (see
+    [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)).
+
+``` r
+
+hr_findings(agent_ex)$failures
+#>        arm         failure_kind Freq
+#> 1 repair-0 tests_failed:visible    2
+```
+
+`f$failures` is empty for `ex`, whose runner returns no `failure_kind`.
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
+reads one run in full: its timeline, its cost and what each module did.
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
+covers the HTML report of a run and saved traces.
 
 A finding describes the runs it read. The search that found it saw those
 tasks, so a gain there is usually larger than the gain on tasks the
@@ -475,7 +569,7 @@ p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
 p
 #> <hr_proposal> cheaper: cheaper vs reference, margin 0.15, and cheaper
 #>   Summaries cost less a run and pass within 15 points.
-#>   registered 2026-12-16T05:10:09.304Z, at most 5 US dollars, 12 search task(s) held out
+#>   registered 2026-12-16T13:23:01.334Z, at most 5 US dollars, 12 search task(s) held out
 ```
 
 ### The gate
@@ -496,28 +590,73 @@ It refuses, each with its own error class:
   registered (`hr_registration_after_scoring`): runs from
   [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
   record when each started, in local time with its UTC offset, which the
-  gate reads (a stamp with no offset is read as UTC), and a table
-  without `started` skips this check;
+  gate reads (a stamp with no offset is read as UTC, and a number as
+  seconds since 1970). A stamp with no fraction of a second says only
+  which second the run started in, so it is compared with the second of
+  registration, and a run started in that same second is accepted;
+- runs whose `started` is present but cannot be read
+  (`hr_gate_started_unreadable`), since the check cannot be made on
+  them;
 - an experiment that uses a task the change was found on
   (`hr_gate_not_heldout`);
 - an experiment that spent more than the proposal allowed
   (`hr_gate_over_budget`).
 
-The held-out runs here are a table of 20 tasks the search never used:
+Runs with no start time, or a table without a `started` column, cannot
+be checked against the registration. The gate still decides, and says
+what it could not check: `registration_checked` is `FALSE`,
+`runs_unstamped` counts the runs,
+[`print()`](https://rdrr.io/r/base/print.html) shows a note, and
+[`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)
+carries `registration_checked` into the signature.
+
+A run whose `spent_usd` is missing, not a number or negative does not
+say what it cost: the gate still decides and notes it, with
+`budget_checked` `FALSE` and the count in `spend_unknown`.
+[`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)
+carries `budget_checked` into the signature. The gate fails a contrast
+with `cost_test = TRUE` when either arm has such a run, since the arms’
+costs cannot then be compared. A `spent_usd` of `Inf` is refused as over
+budget.
+
+A few clusters cannot support a narrow interval, so the half-width of
+the t interval is never less than an exact bound that depends only on
+the confidence level and the number of clusters C,
+`1 - ((1 - conf) / 2)^(1 / C)` (`min_width = "exact"`, the default).
+When the difference between the arms does not vary between clusters, as
+when both pass every task, a t interval has no width and the gate uses
+that exact bound instead. At the default 95%, a result whose estimate is
+not above zero therefore needs 36 clusters for a margin of 0.10 and 72
+for a margin of 0.05. `min_width = "none"` keeps the plain t interval
+and notes when the floor would have been wider. The result’s `interval`
+says which was used: `"t"`, `"t, widened"` or `"exact"`.
+
+The held-out runs here are a table of 30 tasks the search never used:
 
 ``` r
 
 set.seed(4)
-p_task <- stats::runif(20, 0.5, 0.95)
-held <- expand.grid(arm = c("reference", "cheaper"), task = paste0("h", 1:20), seed = 1:5,
+p_task <- stats::runif(30, 0.5, 0.95)
+held <- expand.grid(arm = c("reference", "cheaper"), task = paste0("h", 1:30), seed = 1:5,
                     stringsAsFactors = FALSE)
 held$correct <- stats::runif(nrow(held)) < p_task[as.integer(sub("h", "", held$task))]
 held$spent_usd <- ifelse(held$arm == "cheaper", 0.01, 0.02)
 g <- hr_gate(p, held)
 g
 #> <hr_gate> cheaper: PASS
-#>   new minus reference -0.020, 95% interval [-0.133, +0.093], margin 0.15; 20 task(s), 20 cluster(s)
+#>   new minus reference -0.020, 95% interval [-0.136, +0.096], margin 0.15; 30 task(s), 30 cluster(s)
+#>   note: the t interval is narrower than the exact bound for no variation on 30 cluster(s), so its half-width is that bound, 0.1157
+#>   note: 300 of 300 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered
+g$interval
+#> [1] "t, widened"
 ```
+
+The gate passes. The first note says the t interval was narrower than
+the exact bound for 30 clusters and was widened to it. With 20 tasks
+that bound is 0.168, wider than the margin of 0.15, so a table that
+small passes only when the new arm scores better than the reference. The
+second note is there because this hand-built table has no `started`
+column.
 
 Running the gate on the search experiment is refused: its runs started
 before the proposal was registered, and it uses the tasks the change was
@@ -546,6 +685,8 @@ altered since it was decided, cannot be signed.
 s <- hr_signoff(g, by = "A. Reviewer", note = "Read the held-out runs.")
 s$by
 #> [1] "A. Reviewer"
+s$registration_checked
+#> [1] FALSE
 ```
 
 To adopt the change, you set it yourself in your configuration. A change

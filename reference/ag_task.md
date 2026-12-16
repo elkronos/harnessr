@@ -102,7 +102,16 @@ ag_task(
 
 ## Value
 
-An object of class `ag_task`.
+An object of class `ag_task`. Its `hash` covers everything the task is
+made of except where the repository sits (`repo`):
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+records a task under it, so an experiment, or an
+[`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md),
+resumes after the repository was moved or cloned again, and still
+refuses a task whose prompt, tests or other content changed. The hash is
+made here: a task changed by hand afterwards keeps the old one, so build
+a changed task with `ag_task()` again. What `ref` points at is not part
+of it.
 
 ## See also
 
@@ -120,6 +129,7 @@ Other agent:
 [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
 [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
 [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_restart_brief_from_trace()`](https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.md),
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
@@ -131,7 +141,8 @@ Other agent:
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
-[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md),
+[`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
 
 ## Examples
 

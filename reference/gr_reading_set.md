@@ -82,7 +82,15 @@ of MD5s) and `specs`. `gr_reading_set_write()` returns the file's path.
 `quote_verified` (found verbatim in the document's text; `NA` for an
 unanswerable question), `answer_in_quote` and `ok`; it warns (class
 `gr_reading_set_unverified`) when a row is not `ok`.
-`gr_reading_tasks()` returns a named list of tasks.
+`gr_reading_tasks()` returns a named list of tasks. Each has a `hash`
+made of its question, answers and quote, the set's name and version, and
+the content of its document as it is under `root`, and not of where
+`root` is:
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+records a task under it, so an experiment, or a
+[`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md),
+resumes after the document folder moved and refuses a question or a
+document that changed.
 
 ## Details
 

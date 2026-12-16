@@ -5,23 +5,13 @@ request the new messages are added to what the strategy kept at the step
 before, the strategy is applied with hr_context_apply(), and when it
 changes the messages, what it keeps is what that request and the later
 ones grow from. A request sends the kept messages, so a restatement of
-the constraints stays where the compaction that wrote it put it. The run's own compaction is
-undone first: a stubbed tool result is restored from the earlier prompt
-that held it, and the restatements, summaries and snapshots a strategy
-wrote are left out. A message the run's own strategy dropped before any
-request sent it cannot be restored, so a trace from a run that compacted
-is rebuilt from what its prompts held."><meta property="og:description" content="hr_context_replay() rebuilds, step by step, the history a recorded run
+the constraints stays where the compaction that wrote it put it."><meta property="og:description" content="hr_context_replay() rebuilds, step by step, the history a recorded run
 grew, and runs a context strategy over it as the agent loop does: at each
 request the new messages are added to what the strategy kept at the step
 before, the strategy is applied with hr_context_apply(), and when it
 changes the messages, what it keeps is what that request and the later
 ones grow from. A request sends the kept messages, so a restatement of
-the constraints stays where the compaction that wrote it put it. The run's own compaction is
-undone first: a stubbed tool result is restored from the earlier prompt
-that held it, and the restatements, summaries and snapshots a strategy
-wrote are left out. A message the run's own strategy dropped before any
-request sent it cannot be restored, so a trace from a run that compacted
-is rebuilt from what its prompts held."></head><body>
+the constraints stays where the compaction that wrote it put it."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -42,6 +32,7 @@ is rebuilt from what its prompts held."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -49,6 +40,7 @@ is rebuilt from what its prompts held."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -96,12 +88,7 @@ request the new messages are added to what the strategy kept at the step
 before, the strategy is applied with <code><a href="hr_context_apply.html">hr_context_apply()</a></code>, and when it
 changes the messages, what it keeps is what that request and the later
 ones grow from. A request sends the kept messages, so a restatement of
-the constraints stays where the compaction that wrote it put it. The run's own compaction is
-undone first: a stubbed tool result is restored from the earlier prompt
-that held it, and the restatements, summaries and snapshots a strategy
-wrote are left out. A message the run's own strategy dropped before any
-request sent it cannot be restored, so a trace from a run that compacted
-is rebuilt from what its prompts held.</p>
+the constraints stays where the compaction that wrote it put it.</p>
     </div>
 
     <div class="section level2">
@@ -116,7 +103,9 @@ is rebuilt from what its prompts held.</p>
 <span>  plant <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  prices <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  client <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  <span class="va">...</span></span>
+<span>  labels <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span>,</span>
+<span>  summary_output_tokens <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -165,28 +154,88 @@ the replayed requests under a prefix cache.</p></dd>
 summaries.</p></dd>
 
 
+<dt id="arg-labels">labels<a class="anchor" aria-label="anchor" href="#arg-labels"></a></dt>
+<dd><p><code>NULL</code>, or a regular expression: the requests to replay
+are those whose label matches it. <code>".*"</code> replays every request the
+trace recorded; <code>"."</code> replays every request that has a label, since a
+request recorded with no label, or an empty one, is matched as the
+empty string. With <code>NULL</code>, the agent loop's own requests (labels
+starting <code>"agent.step."</code>) when the trace has any, otherwise every
+request except the summary ones: those labelled <code>"context.summary"</code>
+and those whose label ends <code>".summarise"</code>. A request that is history
+under such a label is replayed only when <code>labels</code> names it.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Passed to <code><a href="hr_context_apply.html">hr_context_apply()</a></code>, such as <code>keep</code> or <code>recent</code>.</p></dd>
+
+
+<dt id="arg-summary-output-tokens">summary_output_tokens<a class="anchor" aria-label="anchor" href="#arg-summary-output-tokens"></a></dt>
+<dd><p><code>NULL</code> (the default) to count the tokens of
+each reply the mock client gave to a request the strategy made, or one
+number of 0 or more: the output tokens to assume for each such request.
+It comes after <code>...</code>, so it must be given by its full name.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A data frame with one row per request: <code>step</code>, <code>tokens</code> (the
 replayed prompt's tokens), <code>messages</code>, <code>compacted</code> (whether the strategy
-changed the messages at that step), and a logical column <code>plant_&lt;name&gt;</code>
-for each planted string. Its attribute <code>summary</code> is a list with
-<code>strategy</code>, <code>total_tokens</code>, <code>compactions</code>, <code>plants</code> (a data frame of
-each plant's <code>name</code>, <code>first_step</code> it appeared in the history,
+changed the messages at that step), <code>summary_requests</code> (the requests
+the strategy made of its own at that step), <code>summary_tokens</code> (the
+tokens of their prompts), <code>summary_output_tokens</code> (the tokens of their
+replies, see <code>summary_output_tokens</code>), and a logical column
+<code>plant_&lt;name&gt;</code> for each planted string. Its attribute <code>summary</code> is a
+list with <code>strategy</code>, <code>total_tokens</code> (the prompts of the replayed
+requests and of the strategy's own), <code>request_tokens</code> (the replayed
+requests alone), <code>summary_requests</code>, <code>summary_tokens</code>,
+<code>summary_output_tokens</code>, <code>compactions</code>, <code>skipped</code> (the recorded
+requests left out of the replay, see <code>labels</code>), <code>plants</code> (a data frame
+of each plant's <code>name</code>, <code>first_step</code> it appeared in the history,
 <code>survived</code>, whether every request from then on kept it, and <code>kept</code>,
-the share of those requests that did) and <code>usd</code> (the cache simulation's
-total, <code>NA</code> without <code>prices</code>). With <code>prices</code>, the attribute <code>cache</code>
-holds the <code><a href="hr_cache_sim.html">hr_cache_sim()</a></code> result.</p>
+the share of those requests that did), <code>usd</code> (the cache simulation's
+total plus <code>summary_usd</code>, <code>NA</code> without <code>prices</code>) and <code>summary_usd</code>
+(what the strategy's own requests cost, <code>NA</code> without <code>prices</code>). With
+<code>prices</code>, the attribute <code>cache</code> holds the <code><a href="hr_cache_sim.html">hr_cache_sim()</a></code> result for
+the replayed requests.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Nothing here calls a model. A strategy whose card says it makes extra
+    <p>Only the run's own requests are history. A trace also holds the requests
+a run made on the side: a strategy that writes summaries records each
+request for one under the label <code>"context.summary"</code>, a conversation from
+<code><a href="hr_conversation.html">hr_conversation()</a></code> records its summariser's under <code>"&lt;label&gt;.summarise"</code>,
+and such a prompt (an instruction and the transcript being folded) was
+never part of what the agent saw. <code>labels</code> chooses the requests the
+history is rebuilt from; by default those are the agent loop's
+(<code>"agent.step.&lt;n&gt;"</code>) when the trace has any, and otherwise every request
+but the summary ones. The requests left out are counted in the result's
+<code>skipped</code>. A trace whose requests are all left out is refused.</p>
+<p>The run's own compaction is undone first: a stubbed tool result is
+restored from the earlier prompt that held it, and the restatements,
+summaries and snapshots a strategy wrote are left out. A message the
+run's own strategy dropped before any request sent it cannot be restored,
+so a trace from a run that compacted is rebuilt from what its prompts
+held.</p>
+<p>Nothing here calls a model. A strategy whose card says it makes extra
 calls (one that writes summaries) is refused unless <code>client</code> is a mock
 client (<code><a href="hr_mock_client.html">hr_mock_client()</a></code>), which answers in its place.</p>
+<p>The requests a strategy makes of its own during the replay are costed
+with the requests it shortens, so that a strategy that buys shorter
+prompts with extra model calls is compared on equal terms. Each request
+the strategy records on the trace it is given (the built-in
+<code>"clear_then_summary"</code> records its summary requests) is counted at the
+step that made it: its prompt's tokens are in <code>summary_tokens</code> and in
+<code>total_tokens</code>, and with <code>prices</code> it is priced as a request that reads
+nothing from the cache, its prompt at the input price and its reply at
+the output price. The reply's length is the mock client's, which is not
+what a model would write: give <code>summary_output_tokens</code> for the tokens to
+assume for each reply. A strategy that calls a model without recording
+the request on the trace cannot be counted.</p>
+<p>These requests count against the session caps of <code><a href="hr_options.html">hr_options()</a></code>, such as
+<code>max_calls</code>, over the whole replay. When one of them is refused at a cap
+the replay stops with an error, since a replay that went on would show a
+strategy that no longer compacts: raise the cap for the replay.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

@@ -26,6 +26,7 @@ changes it."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -33,6 +34,7 @@ changes it."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -227,8 +229,8 @@ and <code>...</code>, in neither, or an unknown name in <code>...</code> stop wi
 <span class="r-in"><span>                       registration <span class="op">=</span> <span class="va">reg</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">hr_judge_admit</span><span class="op">(</span><span class="va">v</span>, <span class="va">reg</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_admission&gt; admitted for a scoring claim</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   thresholds: registered (from the registration); the registration was made at 2026-12-16T05:02:45.080Z, before the record (2026-12-16T05:02:45.101Z); the record has no import time for its scores, so its order against labelling is not shown</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   record: config 76e45eaf9cc6, record_sha256 9498862f6411</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   thresholds: registered (from the registration); the registration was made at 2026-12-16T13:15:50.310Z, before the record (2026-12-16T13:15:50.330Z); the record has no import time for its scores, so its order against labelling is not shown</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   record: config 76e45eaf9cc6, record_sha256 4f3e95492ae8</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   swap        pass       swap inconsistency 0.000 is at or below 0.10</span>
@@ -240,7 +242,7 @@ and <code>...</code>, in neither, or an unknown name in <code>...</code> stop wi
 <span class="r-in"><span><span class="fu">hr_judge_admit</span><span class="op">(</span><span class="va">v</span>, sens_min <span class="op">=</span> <span class="fl">0.75</span>, spec_min <span class="op">=</span> <span class="fl">0.70</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_admission&gt; admitted for a scoring claim</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   record: config 76e45eaf9cc6, record_sha256 9498862f6411</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   record: config 76e45eaf9cc6, record_sha256 4f3e95492ae8</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   swap        pass       swap inconsistency 0.000 is at or below 0.10</span>
@@ -252,7 +254,7 @@ and <code>...</code>, in neither, or an unknown name in <code>...</code> stop wi
 <span class="r-in"><span><span class="fu">hr_judge_admit</span><span class="op">(</span><span class="va">v</span>, sens_min <span class="op">=</span> <span class="fl">0.75</span>, spec_min <span class="op">=</span> <span class="fl">0.70</span>, claim <span class="op">=</span> <span class="st">"replacement"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_admission&gt; not admitted for a replacement claim by the ceiling route</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   record: config 76e45eaf9cc6, record_sha256 9498862f6411</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   record: config 76e45eaf9cc6, record_sha256 4f3e95492ae8</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   swap        pass       swap inconsistency 0.000 is at or below 0.10</span>

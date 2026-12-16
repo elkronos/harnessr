@@ -24,16 +24,19 @@ hr_context_compare(trace, strategies, ...)
 
   Passed to
   [`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md):
-  `budget` and, as needed, `trigger`, `constraints`, `plant`, `prices`
-  and `client`.
+  `budget` and, as needed, `trigger`, `constraints`, `plant`, `prices`,
+  `client`, `labels` and `summary_output_tokens`.
 
 ## Value
 
-A data frame with one row per strategy: `strategy`, `total_tokens` (over
-every replayed request), `compactions`, `plant_survival` (the share of
-planted strings that every request kept once they had appeared, `NA`
-without plants) and `usd` (the cache simulation's total, `NA` without
-`prices`).
+A data frame with one row per strategy: `strategy`, `total_tokens` (the
+prompts of every replayed request and of the requests the strategy made
+of its own), `compactions`, `plant_survival` (the share of planted
+strings that every request kept once they had appeared, `NA` without
+plants), `usd` (the cache simulation's total plus the cost of the
+strategy's own requests, `NA` without `prices`), `summary_requests` (the
+requests the strategy made of its own) and `summary_tokens` (the tokens
+of their prompts, counted in `total_tokens`).
 
 ## See also
 
@@ -140,4 +143,7 @@ hr_context_compare(tr, c("none", "clear_tool_outputs"), budget = 3000,
 #>             strategy total_tokens compactions plant_survival usd
 #> 1               none         5496           0              1  NA
 #> 2 clear_tool_outputs         4624           1              0  NA
+#>   summary_requests summary_tokens
+#> 1                0              0
+#> 2                0              0
 ```

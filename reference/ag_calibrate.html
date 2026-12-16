@@ -11,13 +11,41 @@ to base), with base itself as the reference and again as its
 rerun, on every task and seed, through hr_experiment(), so an
 interrupted calibration resumes.
 Proposals. hr_experiment_report() compares each arm with
-the reference. A setting is proposed only when an arm with it was
-&quot;detected: better&quot;; otherwise the base value is kept, and the
-proposal says whether the arms were shown equivalent or the
-experiment was too small to tell. Each proposal has
-basis = &quot;tested&quot; and the numbers behind it.
-The proposals are written to proposals.json in dir and returned.
-No default and no configuration is changed."><meta property="og:description" content="Runs in three steps, all inside dir, all under max_usd:
+the reference. There is one proposal per setting, and an arm is
+evidence about a setting only when the arm changes it away from the
+base value. A setting is proposed as &quot;detected: better&quot; when an
+arm that differs from the base in that setting alone was
+&quot;detected: better&quot; there and its estimate is above the size of the
+rerun's difference from the reference. The label allows for every
+arm of the grid (see adjust), so the chance that a grid of arms no
+better than the base yields any proposal stays at the report's
+level however many arms it has. An arm detected better whose
+estimate is no larger than the rerun's is noise by the report's own
+reading: the value is kept, with the label
+&quot;detected: better, but no larger than the rerun's difference: keep&quot;.
+When only an arm that changes several settings
+at once was better, each of them is proposed with the label
+&quot;detected: better together with ... (not separable)&quot; and
+separable = FALSE: the experiment supports the arm as a whole, not
+one setting of it. A setting is not credited when the same arm
+without its change was tested and was better too. Otherwise the base
+value is kept, and the proposal says whether the arms were shown
+equivalent, the experiment was too small to tell, the setting was
+never varied from the base (&quot;not varied from the base: keep&quot;), or
+the grid varied it but none of those arms could be compared, as when
+the budget ran out before they had a run
+(&quot;not compared (no runs): keep&quot;). Each proposal has
+basis = &quot;tested&quot; and the numbers behind it; a kept row names in
+arm the arm it rests on, and has NA there and in the numbers
+only when no arm that changes the setting was compared.
+The numbers of a proposal are those of one arm, the one with the highest
+estimate among the arms the row's label speaks of, chosen on the same
+tasks and seeds that measured it. selected_from counts the compared
+arms that change the setting, whether or not they were detected: above
+1, the estimate of a proposed change is therefore optimistic, so confirm
+it on other tasks or seeds before relying on its size. lower and upper are the family interval of
+hr_experiment_report() (lower_family, upper_family), which allows
+for every arm of the grid and so still holds for the arm picked."><meta property="og:description" content="Runs in three steps, all inside dir, all under max_usd:
 Pairing check. The base configuration runs the first
 pairing_tasks tasks once. A run that ends &quot;error&quot;, or that a
 guard stops for malformed tool calls, means the model and the
@@ -29,13 +57,41 @@ to base), with base itself as the reference and again as its
 rerun, on every task and seed, through hr_experiment(), so an
 interrupted calibration resumes.
 Proposals. hr_experiment_report() compares each arm with
-the reference. A setting is proposed only when an arm with it was
-&quot;detected: better&quot;; otherwise the base value is kept, and the
-proposal says whether the arms were shown equivalent or the
-experiment was too small to tell. Each proposal has
-basis = &quot;tested&quot; and the numbers behind it.
-The proposals are written to proposals.json in dir and returned.
-No default and no configuration is changed."></head><body>
+the reference. There is one proposal per setting, and an arm is
+evidence about a setting only when the arm changes it away from the
+base value. A setting is proposed as &quot;detected: better&quot; when an
+arm that differs from the base in that setting alone was
+&quot;detected: better&quot; there and its estimate is above the size of the
+rerun's difference from the reference. The label allows for every
+arm of the grid (see adjust), so the chance that a grid of arms no
+better than the base yields any proposal stays at the report's
+level however many arms it has. An arm detected better whose
+estimate is no larger than the rerun's is noise by the report's own
+reading: the value is kept, with the label
+&quot;detected: better, but no larger than the rerun's difference: keep&quot;.
+When only an arm that changes several settings
+at once was better, each of them is proposed with the label
+&quot;detected: better together with ... (not separable)&quot; and
+separable = FALSE: the experiment supports the arm as a whole, not
+one setting of it. A setting is not credited when the same arm
+without its change was tested and was better too. Otherwise the base
+value is kept, and the proposal says whether the arms were shown
+equivalent, the experiment was too small to tell, the setting was
+never varied from the base (&quot;not varied from the base: keep&quot;), or
+the grid varied it but none of those arms could be compared, as when
+the budget ran out before they had a run
+(&quot;not compared (no runs): keep&quot;). Each proposal has
+basis = &quot;tested&quot; and the numbers behind it; a kept row names in
+arm the arm it rests on, and has NA there and in the numbers
+only when no arm that changes the setting was compared.
+The numbers of a proposal are those of one arm, the one with the highest
+estimate among the arms the row's label speaks of, chosen on the same
+tasks and seeds that measured it. selected_from counts the compared
+arms that change the setting, whether or not they were detected: above
+1, the estimate of a proposed change is therefore optimistic, so confirm
+it on other tasks or seeds before relying on its size. lower and upper are the family interval of
+hr_experiment_report() (lower_family, upper_family), which allows
+for every arm of the grid and so still holds for the arm picked."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -56,6 +112,7 @@ No default and no configuration is changed."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -63,6 +120,7 @@ No default and no configuration is changed."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -115,13 +173,41 @@ to <code>base</code>), with <code>base</code> itself as the reference and again 
 rerun, on every task and seed, through <code><a href="hr_experiment.html">hr_experiment()</a></code>, so an
 interrupted calibration resumes.</p></li>
 <li><p><strong>Proposals.</strong> <code><a href="hr_experiment_report.html">hr_experiment_report()</a></code> compares each arm with
-the reference. A setting is proposed only when an arm with it was
-<code>"detected: better"</code>; otherwise the base value is kept, and the
-proposal says whether the arms were shown equivalent or the
-experiment was too small to tell. Each proposal has
-<code>basis = "tested"</code> and the numbers behind it.</p></li>
-</ol><p>The proposals are written to <code>proposals.json</code> in <code>dir</code> and returned.
-No default and no configuration is changed.</p>
+the reference. There is one proposal per setting, and an arm is
+evidence about a setting only when the arm changes it away from the
+base value. A setting is proposed as <code>"detected: better"</code> when an
+arm that differs from the base in that setting alone was
+<code>"detected: better"</code> there and its estimate is above the size of the
+rerun's difference from the reference. The label allows for every
+arm of the grid (see <code>adjust</code>), so the chance that a grid of arms no
+better than the base yields any proposal stays at the report's
+level however many arms it has. An arm detected better whose
+estimate is no larger than the rerun's is noise by the report's own
+reading: the value is kept, with the label
+<code>"detected: better, but no larger than the rerun's difference: keep"</code>.
+When only an arm that changes several settings
+at once was better, each of them is proposed with the label
+<code>"detected: better together with ... (not separable)"</code> and
+<code>separable = FALSE</code>: the experiment supports the arm as a whole, not
+one setting of it. A setting is not credited when the same arm
+without its change was tested and was better too. Otherwise the base
+value is kept, and the proposal says whether the arms were shown
+equivalent, the experiment was too small to tell, the setting was
+never varied from the base (<code>"not varied from the base: keep"</code>), or
+the grid varied it but none of those arms could be compared, as when
+the budget ran out before they had a run
+(<code>"not compared (no runs): keep"</code>). Each proposal has
+<code>basis = "tested"</code> and the numbers behind it; a kept row names in
+<code>arm</code> the arm it rests on, and has <code>NA</code> there and in the numbers
+only when no arm that changes the setting was compared.</p></li>
+</ol><p>The numbers of a proposal are those of one arm, the one with the highest
+estimate among the arms the row's label speaks of, chosen on the same
+tasks and seeds that measured it. <code>selected_from</code> counts the compared
+arms that change the setting, whether or not they were detected: above
+1, the estimate of a proposed change is therefore optimistic, so confirm
+it on other tasks or seeds before relying on its size. <code>lower</code> and <code>upper</code> are the family interval of
+<code><a href="hr_experiment_report.html">hr_experiment_report()</a></code> (<code>lower_family</code>, <code>upper_family</code>), which allows
+for every arm of the grid and so still holds for the arm picked.</p>
     </div>
 
     <div class="section level2">
@@ -140,7 +226,10 @@ No default and no configuration is changed.</p>
 <span>  sandbox <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  workers <span class="op">=</span> <span class="fl">1L</span>,</span>
 <span>  repo <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  worker_setup <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  worker_setup <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  min_runs <span class="op">=</span> <span class="fl">3L</span>,</span>
+<span>  adjust <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"bonferroni"</span>, <span class="st">"none"</span><span class="op">)</span>,</span>
+<span>  tasks_changed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"error"</span>, <span class="st">"warning"</span>, <span class="st">"ignore"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'ag_calibration'</span></span>
@@ -184,7 +273,8 @@ by default.</p></dd>
 
 
 <dt id="arg-seeds">seeds<a class="anchor" aria-label="anchor" href="#arg-seeds"></a></dt>
-<dd><p>The seeds of the grid runs.</p></dd>
+<dd><p>The seeds of the grid runs. Fewer than <code>min_runs</code> of them
+give estimates only, and no proposal to change anything.</p></dd>
 
 
 <dt id="arg-margin">margin<a class="anchor" aria-label="anchor" href="#arg-margin"></a></dt>
@@ -214,6 +304,34 @@ by default.</p></dd>
 when <code>workers</code> is above 1.</p></dd>
 
 
+<dt id="arg-min-runs">min_runs<a class="anchor" aria-label="anchor" href="#arg-min-runs"></a></dt>
+<dd><p>The fewest seeds for intervals, passed to
+<code><a href="hr_experiment_report.html">hr_experiment_report()</a></code>: a whole number, 2 or more. The default is 3,
+so that the default <code>seeds</code> can detect a difference;
+<code><a href="hr_experiment_report.html">hr_experiment_report()</a></code>'s own default is 5, and no simulation backs
+either number. For the stricter reading give <code>seeds = 1:5</code> and
+<code>min_runs = 5</code>.</p></dd>
+
+
+<dt id="arg-adjust">adjust<a class="anchor" aria-label="anchor" href="#arg-adjust"></a></dt>
+<dd><p>How the labels allow for the several arms of the grid,
+passed to <code><a href="hr_experiment_report.html">hr_experiment_report()</a></code>: <code>"bonferroni"</code> (the default) or
+<code>"none"</code>, which reads each arm on its own and proposes more often by
+chance as the grid grows.</p></dd>
+
+
+<dt id="arg-tasks-changed">tasks_changed<a class="anchor" aria-label="anchor" href="#arg-tasks-changed"></a></dt>
+<dd><p>What to do when the calibration is run again with
+the same <code>dir</code> and a task has other content than the one first run
+under its id, passed to both <code><a href="hr_experiment.html">hr_experiment()</a></code> calls (the pairing check
+and the grid): <code>"error"</code> (the default) refuses, <code>"warning"</code> goes on
+with a warning of class <code>hr_experiment_task_changed</code>, which is shown
+although the calibration hides the experiments' other warnings, and
+<code>"ignore"</code> goes on silently. An <code><a href="ag_task.html">ag_task()</a></code> is told apart by its
+content, not by where its repository sits, so a moved or newly cloned
+repository needs none of this.</p></dd>
+
+
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
 <dd><p>An <code>ag_calibration</code>.</p></dd>
 
@@ -229,7 +347,20 @@ runs), <code>experiment</code> (the <code><a href="hr_experiment.html">hr_experi
 <code><a href="hr_experiment_report.html">hr_experiment_report()</a></code>, or <code>NULL</code> when the budget left too little to
 compare), <code>proposals</code> (a data frame: <code>setting</code>, <code>current</code>, <code>proposed</code>,
 <code>change</code>, <code>basis</code>, <code>label</code>, <code>estimate</code>, <code>lower</code>, <code>upper</code>, <code>arm</code>,
-<code>n_tasks</code>, <code>seeds</code>) and <code>spent_usd</code>.</p>
+<code>n_tasks</code>, <code>seeds</code>, <code>separable</code>: <code>TRUE</code> when a proposed change
+rests on an arm that changes that setting alone, <code>FALSE</code> when it rests
+on an arm that changes other settings too, <code>NA</code> when the value is
+kept, and <code>selected_from</code>: how many compared arms change this setting,
+<code>NA</code> when none was compared) and
+<code>spent_usd</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>A calibration with fewer seeds than <code>min_runs</code> can detect nothing: every
+comparison is <code>"descriptive only"</code> and every value is kept. It warns
+(class <code>ag_too_few_seeds</code>) before any run is made.
+The proposals are written to <code>proposals.json</code> in <code>dir</code> and returned.
+No default and no configuration is changed.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -246,6 +377,7 @@ compare), <code>proposals</code> (a data frame: <code>setting</code>, <code>curr
 <code><a href="ag_reference_config.html">ag_reference_config()</a></code>,
 <code><a href="ag_replay.html">ag_replay()</a></code>,
 <code><a href="ag_report.html">ag_report()</a></code>,
+<code><a href="ag_restart_brief_from_trace.html">ag_restart_brief_from_trace()</a></code>,
 <code><a href="ag_result.html">ag_result()</a></code>,
 <code><a href="ag_resume.html">ag_resume()</a></code>,
 <code><a href="ag_run.html">ag_run()</a></code>,
@@ -258,7 +390,8 @@ compare), <code>proposals</code> (a data frame: <code>setting</code>, <code>curr
 <code><a href="ag_task_set.html">ag_task_set()</a></code>,
 <code><a href="ag_task_set_review.html">ag_task_set_review()</a></code>,
 <code><a href="ag_task_set_verify.html">ag_task_set_verify()</a></code>,
-<code><a href="ag_tool.html">ag_tool()</a></code></p></div>
+<code><a href="ag_tool.html">ag_tool()</a></code>,
+<code><a href="ag_trace_mine.html">ag_trace_mine()</a></code></p></div>
     </div>
 
     <div class="section level2">

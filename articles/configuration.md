@@ -141,6 +141,7 @@ tighten-only settings:
 |-------------------------------|---------|-----------------|
 | `safety.network`              | `FALSE` | lower (off)     |
 | `safety.apply_patch`          | `FALSE` | lower (off)     |
+| `safety.new_tests`            | `FALSE` | lower (off)     |
 | `safety.max_denials`          | 5       | lower           |
 | `safety.command_allowlist`    | `FALSE` | higher (on)     |
 | `safety.unattended`           | `FALSE` | higher (on)     |
@@ -539,7 +540,10 @@ marks a value the profile or you gave. Above them, the “Modules on:”
 line names every module with a card that these settings switch on: the
 tools the model is offered, the context strategy, the verifier and the
 loop. `hr_module_graph(config)` draws the same thing, with the modules
-that are off beside them.
+that are off beside them. `hr_module_card(kind, name)` shows what one of
+them may do, and after a run `hr_module_indicators(trace)` says how
+often each fired; see “What did each module change?” in
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md).
 
 ``` r
 
@@ -589,6 +593,7 @@ hr_config()
 #>   tools.timeout_s                300                    guess
 #>   context.trigger_fraction       0.7                    guess
 #>   context.max_tokens             240000                 guess
+#>   repair.best_by                 passed                 guess
 #>   guards.repeat_threshold        3                      guess
 #>   budget.max_steps               100                    guess
 #>   budget.max_usd                 3                      guess

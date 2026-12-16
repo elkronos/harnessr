@@ -20,7 +20,8 @@ hr_effort_check(
   registration = NULL,
   cost_test = TRUE,
   B = 2000,
-  seed = 1
+  seed = 1,
+  budget_stops = c("withhold", "drop_items", "count_wrong")
 )
 
 # S3 method for class 'hr_effort_check'
@@ -63,6 +64,17 @@ print(x, ...)
   Bootstrap resamples and seed, passed to
   [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md).
 
+- budget_stops:
+
+  What the test does when a run of an arm the registration names
+  (without one: `candidate` or a comparator) ended in a budget stop,
+  passed to
+  [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md):
+  `"withhold"` (the default, the comparisons are not tested),
+  `"drop_items"` or `"count_wrong"`. See "Budget stops" there. A
+  comparison that was not tested has an `NA` verdict and prints as "not
+  tested" with the reason.
+
 - x:
 
   An `hr_effort_check`.
@@ -81,7 +93,9 @@ An object of class `hr_effort_check`, a list of
   `estimate`, `lower`, `level`, `accuracy_holds`, `cost_diff`,
   `cost_upper`, `cost_holds`, `verdict` and `p_value`, from
   [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)'s
-  `ni` table.
+  `ni` table. `verdict` is `NA` when the comparison was not tested
+  (budget stops, or a report with no intervals); the reason is in
+  `report$notes`.
 
 - `cost`:
 

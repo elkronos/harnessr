@@ -34,6 +34,7 @@ were imported, as post hoc."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -41,6 +42,7 @@ were imported, as post hoc."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -245,7 +247,7 @@ registration changed after it was made stops with
 <span class="r-in"><span>                             task <span class="op">=</span> <span class="st">"revenue questions"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">reg</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_registration&gt; scoring claim</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 b71520a19ae1, created 2026-12-16T05:02:46.715Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 ac50271bf70e, created 2026-12-16T13:15:51.979Z</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: revenue questions</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity lower bound &gt;= 0.80, specificity lower bound &gt;= 0.80</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   swap inconsistency &lt;= 0.10</span>
@@ -253,7 +255,7 @@ registration changed after it was made stops with
 <span class="r-in"><span><span class="co"># A replacement claim adds a route.</span></span></span>
 <span class="r-in"><span><span class="fu">hr_judge_registration</span><span class="op">(</span><span class="fl">0.85</span>, <span class="fl">0.85</span>, claim <span class="op">=</span> <span class="st">"replacement"</span>, route <span class="op">=</span> <span class="st">"ceiling"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_registration&gt; replacement claim, route ceiling</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 7f07bdb7665f, created 2026-12-16T05:02:46.720Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 01290e3fc82d, created 2026-12-16T13:15:51.983Z</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   sensitivity lower bound &gt;= 0.85, specificity lower bound &gt;= 0.85</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   swap inconsistency &lt;= 0.10</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   judge kappa within 0.10 of the human kappa (one fixed pair)</span>

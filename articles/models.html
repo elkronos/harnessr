@@ -34,6 +34,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -41,6 +42,7 @@
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -382,7 +384,15 @@ shortest length first, and stops after the first length that falls
 short. The effective window is the longest length up to which every
 length recalled the codes. The probe prices itself before it sends
 anything and refuses a model with no price or an estimate above
-<code>max_usd</code>.</p>
+<code>max_usd</code>; for a model registered with
+<code>reasoning = TRUE</code> the estimate prices each reply at the
+larger output cap such a request is sent with
+(<code>hr_options("reasoning_floor")</code>). When <code>max_usd</code>
+or a session limit refuses a request part-way, the probe returns what it
+measured: <code>stop_reason</code> is <code>"budget"</code> or
+<code>"limit"</code>, <code>refused_at</code> is the length it
+interrupted, and the window is printed as “at least” the longest length
+that ran in full.</p>
 <p>This mock stands in for a model that loses track past about 6,000
 tokens:</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
@@ -401,7 +411,7 @@ tokens:</p>
 <span><span class="co">#&gt;      2,000 tokens  100% recalled</span></span>
 <span><span class="co">#&gt;      4,000 tokens  100% recalled</span></span>
 <span><span class="co">#&gt;      8,000 tokens    0% recalled</span></span>
-<span><span class="co">#&gt;   Spent 0.0033 US dollars (estimate 0.0096).</span></span>
+<span><span class="co">#&gt;   Spent 0.0042 US dollars (estimate 0.00961).</span></span>
 <span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="st">"probe-mock"</span><span class="op">)</span><span class="op">$</span><span class="va">effective_window</span></span>
 <span><span class="co">#&gt; [1] 4000</span></span></code></pre></div>
 <p><code>register = TRUE</code> stores the result in the model’s entry
@@ -730,7 +740,7 @@ was:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id,input_usd,output_usd"</span>, <span class="st">"gpt-4.1,2,8"</span>, <span class="st">"gpt-4.1-mini,two,1.6"</span><span class="op">)</span>, <span class="va">bad</span><span class="op">)</span></span>
 <span><span class="va">err</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_load_models.html">hr_load_models</a></span><span class="op">(</span><span class="va">bad</span><span class="op">)</span>, hr_bad_models_file <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="va">e</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">err</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "Models file '/tmp/Rtmp6ScyHe/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."</span></span>
+<span><span class="co">#&gt; [1] "Models file '/tmp/RtmpfPU918/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>row <span class="op">=</span> <span class="va">err</span><span class="op">$</span><span class="va">row</span>, column <span class="op">=</span> <span class="va">err</span><span class="op">$</span><span class="va">column</span><span class="op">)</span></span>
 <span><span class="co">#&gt;         row      column </span></span>
 <span><span class="co">#&gt;         "2" "input_usd"</span></span>
@@ -793,14 +803,13 @@ million:</p>
 were written to the cache. Here 100,000 were read from it, 15,000
 written to it, and the other 5,000 sent plain:</p>
 <div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_estimate_cost.html">hr_estimate_cost</a></span><span class="op">(</span><span class="st">"claude-example"</span>, <span class="fl">120000</span>, <span class="fl">4000</span>, cached_input_tokens <span class="op">=</span> <span class="fl">100000</span>,</span>
+<code class="sourceCode R"><span><span class="co"># Illustrative prices for a stand-in model.</span></span>
+<span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"claude-example"</span>, context_window <span class="op">=</span> <span class="fl">200000</span>, max_output <span class="op">=</span> <span class="fl">4096</span>,</span>
+<span>                  input_usd <span class="op">=</span> <span class="fl">3</span>, output_usd <span class="op">=</span> <span class="fl">15</span>, cached_input_usd <span class="op">=</span> <span class="fl">0.30</span>,</span>
+<span>                  cache_write_usd <span class="op">=</span> <span class="fl">3.75</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_estimate_cost.html">hr_estimate_cost</a></span><span class="op">(</span><span class="st">"claude-example"</span>, <span class="fl">120000</span>, <span class="fl">4000</span>, cached_input_tokens <span class="op">=</span> <span class="fl">100000</span>,</span>
 <span>                 cache_write_tokens <span class="op">=</span> <span class="fl">15000</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning in model_unknown(sprintf(paste0("Model '%s' is not in the registry;</span></span>
-<span><span class="co">#&gt; matched family pattern '%s' ", : Model 'claude-example' is not in the registry;</span></span>
-<span><span class="co">#&gt; matched family pattern '^claude-' -&gt; 200000-token context, 4096-token output.</span></span>
-<span><span class="co">#&gt; Verify with hr_model_info('claude-example'), and correct it with</span></span>
-<span><span class="co">#&gt; hr_register_model() if that is wrong.</span></span>
-<span><span class="co">#&gt; [1] NA</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 0.16125</span></span></code></pre></div>
 <p>That is 100,000 tokens at 0.30 US dollars per million, 15,000 at
 3.75, 5,000 at 3 and 4,000 output tokens at 15. The estimate is
 <code>NA</code>, never 0, when the model has no price, when a token
@@ -815,6 +824,11 @@ the call has output tokens. A local model at zero prices costs 0:</p>
 <span><span class="co">#&gt; [1] 0</span></span>
 <span><span class="fu"><a href="../reference/hr_estimate_cost.html">hr_estimate_cost</a></span><span class="op">(</span><span class="st">"gateway-embed"</span>, <span class="fl">1e6</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 0.05</span></span></code></pre></div>
+<p>These estimates take the cached tokens you give them. For a run you
+have already recorded, <code><a href="../reference/hr_cache_sim.html">hr_cache_sim()</a></code> replays its requests
+against a prompt cache and prices each one with the same four rates,
+without calling a model: “What did it cost?” in
+<code><a href="../articles/observe.html">vignette("observe")</a></code>.</p>
 <p><code>detail = TRUE</code> returns a data frame that also says where
 the figure’s prices came from: <code>priced</code> (whether the model
 has a price), <code>as_of</code> (the month of the price) and
@@ -837,11 +851,11 @@ a pattern or the default):</p>
 registry, and its row says why the figure is missing: no price, and an
 entry that is a guess. Every report of a cost in dollars, such as
 <code><a href="../reference/hr_trace_cost.html">hr_trace_cost()</a></code>, carries the same <code>priced</code>,
-<code>as_of</code> and <code>certain</code> columns, as “What a run
-records” in <code><a href="../articles/runs.html">vignette("runs")</a></code> shows for a document run. The
-figure is an estimate: it uses the token counts you give and the prices
-you set, and it does not know about a provider’s discounts, minimum
-charges or taxes.</p>
+<code>as_of</code> and <code>certain</code> columns, as “What a document
+run records” in <code><a href="../articles/runs.html">vignette("runs")</a></code> shows for a document run.
+The figure is an estimate: it uses the token counts you give and the
+prices you set, and it does not know about a provider’s discounts,
+minimum charges or taxes.</p>
 </div>
 <div class="section level2">
 <h2 id="a-model-with-no-price">A model with no price<a class="anchor" aria-label="anchor" href="#a-model-with-no-price"></a>
@@ -1150,17 +1164,18 @@ month of every price, and the age in days follows from it:</p>
 <span><span class="va">p</span><span class="op">$</span><span class="va">age_days</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Sys.time.html" class="external-link">Sys.Date</a></span><span class="op">(</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">p</span><span class="op">$</span><span class="va">as_of</span>, <span class="st">"-01"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">p</span></span>
 <span><span class="co">#&gt;                 id   as_of age_days</span></span>
-<span><span class="co">#&gt; 10 claude-opus-5-5 2026-12       15</span></span>
-<span><span class="co">#&gt; 19         gpt-4.1 2025-01      714</span></span>
-<span><span class="co">#&gt; 22          gpt-4o 2026-12       15</span></span>
-<span><span class="co">#&gt; 23     gpt-4o-mini 2026-12       15</span></span>
-<span><span class="co">#&gt; 32   gpt-5.6-terra 2026-12       15</span></span>
-<span><span class="co">#&gt; 33     local-llama 2026-12       15</span></span>
-<span><span class="co">#&gt; 34      mock-model 2026-12       15</span></span>
-<span><span class="co">#&gt; 36   partner-model 2026-10       76</span></span>
-<span><span class="co">#&gt; 37      probe-mock 2026-12       15</span></span>
-<span><span class="co">#&gt; 39   gateway-embed 2026-12       15</span></span>
-<span><span class="co">#&gt; 40      mock-embed 2026-12       15</span></span></code></pre></div>
+<span><span class="co">#&gt; 1   claude-example 2026-12       15</span></span>
+<span><span class="co">#&gt; 11 claude-opus-5-5 2026-12       15</span></span>
+<span><span class="co">#&gt; 20         gpt-4.1 2025-01      714</span></span>
+<span><span class="co">#&gt; 23          gpt-4o 2026-12       15</span></span>
+<span><span class="co">#&gt; 24     gpt-4o-mini 2026-12       15</span></span>
+<span><span class="co">#&gt; 33   gpt-5.6-terra 2026-12       15</span></span>
+<span><span class="co">#&gt; 34     local-llama 2026-12       15</span></span>
+<span><span class="co">#&gt; 35      mock-model 2026-12       15</span></span>
+<span><span class="co">#&gt; 37   partner-model 2026-10       76</span></span>
+<span><span class="co">#&gt; 38      probe-mock 2026-12       15</span></span>
+<span><span class="co">#&gt; 40   gateway-embed 2026-12       15</span></span>
+<span><span class="co">#&gt; 41      mock-embed 2026-12       15</span></span></code></pre></div>
 <p>To see the option at work, load a price checked in January 2025 for a
 model no estimate has used yet, and estimate its cost under a higher
 limit and then under the default:</p>
@@ -1224,13 +1239,20 @@ reported prompt tokens.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="where-the-document-layer-builds-on-this">The document layer builds on this<a class="anchor" aria-label="anchor" href="#where-the-document-layer-builds-on-this"></a>
+<h2 id="where-the-document-layer-builds-on-this">Where the layers build on this<a class="anchor" aria-label="anchor" href="#where-the-document-layer-builds-on-this"></a>
 </h2>
 <p>The segmenters size chunks with <code><a href="../reference/hr_count_tokens.html">hr_count_tokens()</a></code>, the
 readers fit each prompt to the model’s window from
 <code><a href="../reference/hr_model_info.html">hr_model_info()</a></code>, and every cost the document layer reports
 comes from these prices. <code><a href="../articles/runs.html">vignette("runs")</a></code> shows the costs a
 whole document run reports.</p>
+<p>The coding agent reads the same entry. It plans its conversation for
+the model’s <code>context_window</code> less its
+<code>max_output</code>, for no more than its
+<code>effective_window</code> when the entry has one, and for no more
+than <code>context.max_tokens</code>. Its cap in US dollars,
+<code>budget.max_usd</code>, counts with these prices
+(<code><a href="../articles/configuration.html">vignette("configuration")</a></code>).</p>
 </div>
 <div class="section level2">
 <h2 id="next">Next<a class="anchor" aria-label="anchor" href="#next"></a>

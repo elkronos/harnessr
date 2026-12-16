@@ -32,6 +32,7 @@ not the same as an empty one."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -39,6 +40,7 @@ not the same as an empty one."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -164,10 +166,10 @@ can differ from what the model said.</p>
 <span class="r-in"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_review_sample.html">hr_review_sample</a></span><span class="op">(</span><span class="va">bench</span>, <span class="fl">4</span>, unit <span class="op">=</span> <span class="st">"run"</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">hr_bench_outputs</span><span class="op">(</span><span class="va">bench</span>, <span class="va">s</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   row item arm run                       ledger_id output</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1   1   q1 ask   1 run_20261216050221.184_a66255:1  Paris</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2   4   q1 ask   4 run_20261216050221.184_a66255:4  Paris</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3   7   q2 ask   2 run_20261216050221.184_a66255:7   Lima</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4   9   q2 ask   4 run_20261216050221.184_a66255:9   Lima</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1   1   q1 ask   1 run_20261216131526.082_2b108f:1  Paris</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2   4   q1 ask   4 run_20261216131526.082_2b108f:4  Paris</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3   7   q2 ask   2 run_20261216131526.082_2b108f:7   Lima</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4   9   q2 ask   4 run_20261216131526.082_2b108f:9   Lima</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

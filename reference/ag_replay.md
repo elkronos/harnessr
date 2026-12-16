@@ -4,9 +4,11 @@
 replies come from the run's trace
 ([`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)),
 and the tools that change files (`bash`, `edit`, `create`) run again in
-a fresh sandbox, while the others hand back the observations recorded.
-It checks that the replay ends with the patch the run ended with, which
-is what makes a run reproducible.
+a fresh sandbox, while the others hand back the observations recorded. A
+call the policy denied in the run is denied again and takes no recorded
+observation; a `set_parameter` call is applied again. It checks that the
+replay ends with the patch the run ended with, which is what makes a run
+reproducible.
 
 ## Usage
 
@@ -34,7 +36,13 @@ A list with `status`, the replay's terminal state; `patch`; and
 ## See also
 
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
-[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md);
+[`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md)
+and
+[`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md)
+to replay a recorded trace under another context strategy or cache
+price, and
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
 
 Other agent:
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
@@ -47,6 +55,7 @@ Other agent:
 [`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
 [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
 [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_restart_brief_from_trace()`](https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.md),
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
@@ -59,12 +68,15 @@ Other agent:
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
-[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md),
+[`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
 
 ## Examples
 
 ``` r
 if (FALSE) { # \dontrun{
+# Not run: `res` is the result of the scripted run in the examples of
+# ?ag_run, which needs git.
 ag_replay(res$run_dir)$same_patch
 } # }
 ```

@@ -18,10 +18,26 @@ a response cache
 ([`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)),
 recordings that replay offline
 ([`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)),
-and a trace of every call
-([`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)).
+a trace of every call
+([`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)),
+one validated configuration for a run
+([`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md))
+and a registry of modules, some with a card that says when they act and
+what they record
+([`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md)).
+See
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md).
 
-The document layer, built on that core, controls how a model reads a
+The coding-agent layer, built on that core, runs a model on a task in a
+copy of a repository, with tools, a policy, a sandbox and hard limits,
+and checks the change with the repository's tests: see
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+and
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
+The core never calls either layer, and the two meet only through the
+core's registry, where tools pass between them.
+
+The document layer, also built on the core, controls how a model reads a
 document. It splits the three decisions that most affect answer quality
 into separate axes you can swap:
 
@@ -72,16 +88,29 @@ runs one;
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
 runs several over one document and reports how they differ.
 
-The coding-agent layer, also built on the core, runs a model on a task
-in a copy of a repository, with tools, a policy, a sandbox and hard
-limits, and checks the change with the repository's tests: see
-[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
-and
-[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
-The core never calls either layer, and the two meet only through the
-core's registry, where tools pass between them.
-
 ## Getting started
+
+One call, with a record of it. A mock client answers offline; swap in
+[`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
+and a key for a real model.
+
+    client <- hr_mock_client(function(model, prompt) "Paris.")
+    tr <- hr_trace()
+    hr_call(client, "What is the capital of France?", trace = tr)$text
+    hr_trace_summary(tr)   # calls, tokens, errors and time, in one row
+
+A coding task in a repository, checked with its tests. This one asks a
+real model, so it needs a key and the container sandbox; the examples of
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+run one offline with a scripted client.
+
+    task <- ag_task(".", "Fix the failing test.", test = "testthat")
+    model <- hr_client(model = "claude-sonnet-5-5", api = "messages")
+    res <- ag_run(task, model, hr_config("automated"),
+                  model = "claude-sonnet-5-5", sandbox = "container")
+    res                    # the terminal state, why it stopped, the patch
+
+A question of one document.
 
     Sys.setenv(OPENAI_API_KEY = "sk-...")
 
@@ -98,7 +127,7 @@ core's registry, where tools pass between them.
                       c("fast", "needle", "thorough"))
     cmp$summary
 
-## Choosing a strategy
+## Choosing a reading strategy
 
 |                                            |                |
 |--------------------------------------------|----------------|
@@ -137,6 +166,13 @@ batch cannot stop part way, so harnessr holds a parallel read that sends
 batches to its worst case instead; see
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md).
 
+A coding-agent run takes its caps from its run configuration instead
+([`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)):
+100 steps, 120 calls, 3 US dollars, 1800 seconds and 2 million tokens by
+default. The run stops at the first one reached and ends `"budget"`. A
+cap switched off is listed in the configuration's `$caps_off`, in
+run.json and in the run's report.
+
 Preview segmentation for free before committing to a reader:
 
     doc <- gr_ingest("report.pdf")
@@ -158,6 +194,37 @@ An answer taken from a
 carries its own recipe's segmentation and read only; the comparison's
 `cmp$trace` has the ingestion and every recipe.
 
+## Seeing what a run did
+
+Every run records into a trace.
+[`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md)
+and
+[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
+give its numbers,
+[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
+its events in order, and
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+one HTML page, with a timeline under `timeline = TRUE`. A harness
+records typed events with
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md):
+tool calls, policy decisions, compactions, caps, guards, run setup and
+repair rounds.
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
+counts them by module card, and printing an
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+lists the modules it switches on in its "Modules on:" line. For
+coding-agent runs,
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)
+writes the page of one run,
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
+reads a folder of runs for what went wrong, and
+[`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
+[`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md)
+and
+[`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md)
+replay a recorded run offline. See
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md).
+
 ## Extending it
 
 Each axis is a registry, so additions behave exactly like built-ins:
@@ -166,12 +233,20 @@ Each axis is a registry, so additions behave exactly like built-ins:
 [`gr_register_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_register_segmenter.md),
 [`gr_register_reader()`](https://elkronos.github.io/harnessr/reference/gr_register_reader.md),
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md).
+[`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
+registers a module of any kind, and
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+offers an R function of your own to the coding agent as a read-only
+tool. See
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md).
 
 ## See also
 
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md),
-[`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md),
-[`gr_recipes()`](https://elkronos.github.io/harnessr/reference/gr_recipes.md),
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md),
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 
 ## Author

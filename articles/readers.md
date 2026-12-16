@@ -303,7 +303,12 @@ to skim and which to skip. Then it reads accordingly. It reads every
 section the plan does not mention, so a plan’s silence cannot lose part
 of the document. `ans$notes$plan` records the plan, so you can see that
 “sections 3 and 5 were not read”. If no usable plan comes back,
-`preview` reads everything and marks the answer partial.
+`preview` reads everything and marks the answer partial. A skimmed
+section gives one row of evidence per passage the model copied out,
+under the chunk that holds it. A passage no single chunk holds (a
+paraphrase, or one that runs across two chunks) is shown under its
+section’s chunks, and `ans$notes$skim_unlocated` counts those when there
+are any.
 
 **Use it for** long documents with clear sections, when most of them are
 irrelevant to the question.
@@ -336,6 +341,13 @@ tokens. A loop that reaches its step cap before an answer returns
 `NOT_IN_DOCUMENT`, marked partial. A tool call that fails, such as a
 chunk id that does not exist, returns the error to the model, which can
 try again; `notes$failed_tool_calls` counts them.
+
+One tool result holds 8,000 characters. A section longer than that is
+shown up to the last chunk that fits, and the result ends with a line
+naming the chunks not shown, which the model can read one at a time with
+`read_chunk`. A chunk longer than one result is shown from its start
+only: `notes$chunks_cut` lists those chunks, the evidence for each is
+the part shown, and the answer is marked partial.
 
 The stand-in below is an
 [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md):
@@ -519,10 +531,10 @@ cal_dir <- file.path(tempdir(), "route-calibration")
 gr_route_calibrate(example_set, dirname(gr_example()), units_reader, dir = cal_dir,
                    seeds = 1:5, max_usd = 1)
 #> <gr_route_calibration> mock-model on northwind (0b62a8c53623)
-#>    bucket      route documents runs accuracy mean_usd max_tokens
-#>  [0,4000] map_reduce         2   10        1        0        574
-#>  [0,4000]   retrieve         2   10        1        0        574
-#>  [0,4000]      stuff         2   10        1        0        574
+#>    bucket      route documents runs stopped accuracy mean_usd max_tokens
+#>  [0,4000] map_reduce         1   10       0        1        0        574
+#>  [0,4000]   retrieve         1   10       0        1        0        574
+#>  [0,4000]      stuff         1   10       0        1        0        574
 #> Proposed cut-off: 574 tokens. Nothing is applied; to apply it:
 #>   hr_options(auto_threshold = "fixed", auto_max_tokens = 574L)
 ```
@@ -530,10 +542,16 @@ gr_route_calibrate(example_set, dirname(gr_example()), units_reader, dir = cal_d
 One document can only propose its own length. A useful set holds
 documents across the buckets (`buckets` defaults to 0, 4,000, 16,000 and
 64,000 tokens), with at least 10 scored runs in each cell: a cell with
-fewer warns with class `gr_route_small_sample`. Run with the same `dir`,
-a calibration stopped part way resumes. These defaults are provisional:
-a measurement study now under way will inform them, and any change will
-be announced in NEWS. See “Where defaults come from” in
+fewer warns with class `gr_route_small_sample`. A bucket that no
+document falls in was not measured, and when longer buckets were, the
+proposal does not step across it: the cut-off is the last bucket
+measured below the gap (0 when the empty bucket is the shortest),
+`proposal$gap_at` names the empty bucket, and a warning of class
+`gr_route_bucket_gap` says so. Empty buckets past the longest document
+are not a gap. Run with the same `dir`, a calibration stopped part way
+resumes. These defaults are provisional: a measurement study now under
+way will inform them, and any change will be announced in NEWS. See
+“Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 Printing a recipe shows every setting on all three steps:
@@ -743,6 +761,7 @@ The contents of `ans$evidence` depend on the reader:
 | `stuff`, `retrieve`, `rerank`, `iterative` | the chunks, word for word |
 | `agentic` | the chunks it cites, or every chunk it read in full, word for word |
 | `skim` | passages the model copied out |
+| `preview` | the chunks it read in full, word for word, and one row per passage the model copied out of a skimmed section |
 | `map_reduce` | each chunk’s answer; under `findings = "structured"`, the checked quotes of the chunks the answer cites |
 | `refine`, `hierarchical` | nothing (the answer is built from drafts or summaries) |
 
@@ -837,9 +856,12 @@ content word (“Sheffield” for “Leipzig”) can still score
 
 The other columns of `ans$evidence` are `page`, filled in only for a
 PDF, `section`, `kind`, and `score`, which only `retrieve` (similarity)
-and `rerank` (the model’s 0 to 10) set. This check and the citation
-check above are string comparisons on text you already have, so they
-cost nothing and always run.
+and `rerank` (the model’s 0 to 10) set. Evidence from a `preview` skim
+also has `chunks`, which says where the passage is: the one chunk that
+holds it (`"4"`), or its section’s chunks (`"2-4"`) when no single chunk
+does, in which case `chunk_id` is the section’s first chunk. This check
+and the citation check above are string comparisons on text you already
+have, so they cost nothing and always run.
 
 ### Checked findings from `map_reduce`
 

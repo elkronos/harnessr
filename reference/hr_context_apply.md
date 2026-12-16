@@ -19,7 +19,10 @@ hr_context_apply(
   client = NULL,
   model = NULL,
   trace = NULL,
-  summary_model = NULL
+  summary_model = NULL,
+  summary_max_output = NULL,
+  test_tools = "run_tests",
+  write_tools = c("edit", "create")
 )
 ```
 
@@ -80,6 +83,25 @@ hr_context_apply(
 
   The model that writes a summary, or `NULL` for the client's own.
 
+- summary_max_output:
+
+  `NULL` (the default) for the client's output cap, or the most tokens
+  the summary request of `"clear_then_summary"` may write. A summary cut
+  off at the cap is not used.
+
+- test_tools:
+
+  The names of the tools whose calls are test runs, for
+  `"state_snapshot"`. `"run_tests"` by default, the coding agent's tool.
+  A name must match in full. `character(0)` for none.
+
+- write_tools:
+
+  The names of the tools that change the file their `path` argument
+  names, for `"state_snapshot"`: a call of one makes the earlier results
+  on that file stale. `c("edit", "create")` by default, the coding
+  agent's tools. `character(0)` for none.
+
 ## Value
 
 A list with `messages`, the messages to send; `changed`, whether any
@@ -115,19 +137,33 @@ with the call it answers.
 - `"clear_then_summary"`:
 
   Clears tool outputs first. If the messages are still over `keep`, the
-  oldest are folded into one summary message written by `client`.
-  Without a client, or when the summary request fails, it stops after
-  clearing and says so in its events.
+  oldest are folded into one summary message written by `client`. The
+  trigger is decided once, on the messages given: clearing that brings
+  them under `trigger` but not under `keep` does not stop the fold. The
+  summary is used only when it is complete and shorter than the messages
+  it replaces. Without a client, or when the summary request fails, is
+  cut off at the output cap (`summary_max_output`, or the client's own)
+  or comes back no shorter, it stops after clearing and says so in an
+  event with choice `"summary_skipped"` and the `reason`.
 
 - `"state_snapshot"`:
 
-  Clears first the tool results a later call made stale: an earlier read
-  of a file that was read or changed again, or an earlier test run.
-  Then, if the messages are still over `keep`, the oldest results go as
-  in `"clear_tool_outputs"`. Last, one user message (source
-  `"snapshot"`) states the current state: each file the calls touched,
-  with the last call that did, and the start of the last test run's
-  result. A snapshot from an earlier request is replaced.
+  Clears first the tool results a later call made stale. A result is
+  stale when a later call is the same call again (the same tool with the
+  same arguments), when the call named a file in its `path` argument and
+  a later call of a tool in `write_tools` names the same file. A test
+  run (a call of a tool in `test_tools`) is stale only when the same
+  test run, with the same arguments, came later: a later run of other
+  tests does not replace it. Two reads of one file with different
+  arguments, such as two line ranges, are both kept, and so are two test
+  runs with different arguments. Then, if the messages are still over
+  `keep`, the oldest results go as in `"clear_tool_outputs"`. Last, one
+  user message (source `"snapshot"`) states the current state: each file
+  the calls touched, with the last call that did, and the start of the
+  last test run's result, read before anything is cleared. When that
+  result was already cleared at an earlier request, the line is carried
+  over from the snapshot written then, or says that the result was
+  cleared. A snapshot from an earlier request is replaced.
 
 When the messages change and `constraints` holds any, one user message
 at the end restates them. A restatement from an earlier request is

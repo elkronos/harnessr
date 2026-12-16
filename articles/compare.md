@@ -7,6 +7,12 @@ screener sees. You settle each one the same way. Build one arm per
 configuration, run all the arms on the same labelled questions several
 times, and read the report with its intervals.
 
+The comparisons here are of document-layer choices;
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+has the same method for any arm, and
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
+for coding-agent runs.
+
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
 explains the parts: references and splits, arms, scorers, benchmarks and
 reports.
@@ -602,10 +608,11 @@ turns the set into tasks.
 runs one arm on one task under its own caps (0.5 US dollars and 50 calls
 by default), scores the answer with
 [`gr_scorer_answer()`](https://elkronos.github.io/harnessr/reference/gr_scorer_answer.md),
-and records in `evidence_verified` the share of the answer’s evidence
-found word for word in the document. The third arm below is the
-reference run again under another name. `reruns` declares it, and the
-report uses it to measure how often a rerun alone changes a result:
+and records in `evidence_verified` the share of the quotations the
+answer cites that are found in the document (`NA` when it cites none
+that can be checked). The third arm below is the reference run again
+under another name. `reruns` declares it, and the report uses it to
+measure how often a rerun alone changes a result:
 
 ``` r
 
@@ -864,7 +871,7 @@ v_pair <- hr_judge_validate(cfg_pair, data.frame(judge = verdicts, human = label
                             positive = "A", B = 200, cluster = co$place[pick])
 v_pair
 #> <hr_judge_validation> config 9c12c6f5550d (pairwise, mock-judge)
-#>   origin: session, record_sha256 6bfa36ee4aed
+#>   origin: session, record_sha256 afc53ca9c28d
 #>   task: not given, labels_sha256 53c4d3bb8dc5
 #>   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped
 #>   kappa:       0.814 [0.719, 0.897]

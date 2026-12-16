@@ -56,7 +56,12 @@ one was given, `overlay`.
 Almost every default is a starting value inferred from the literature,
 not one tested on your models;
 [`print()`](https://rdrr.io/r/base/print.html) shows each setting's
-basis and groups the guesses. Caps are on by default. Set a cap to `Inf`
+basis and groups the guesses. The second printed line, "Modules on:",
+names every registered module with a card (see
+[`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md))
+that the configuration switches on, with its kind;
+[`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md)
+draws the same as a picture. Caps are on by default. Set a cap to `Inf`
 to switch it off: the configuration lists it in `$caps_off`, and its
 print says so. `caps =` sets several at once by short name, and
 `caps = "off"` switches them all off.
@@ -83,7 +88,15 @@ A name in `tools.extra` must be a registered tool (see
 
 [`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md),
 [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md),
-[`hr_config_profile()`](https://elkronos.github.io/harnessr/reference/hr_config_profile.md)
+[`hr_config_profile()`](https://elkronos.github.io/harnessr/reference/hr_config_profile.md);
+[`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md)
+and
+[`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md)
+for the modules a configuration switches on,
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+for the choices a run made, and
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+which takes one
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -174,6 +187,12 @@ cfg$values$budget.max_usd
 #> [1] 1
 hr_config_hash(cfg)
 #> [1] "23549d6a8506b0885cd0614841799610461281a0fc67ce07b64e718aa0663301"
+
+# The first two printed lines: the profile and hash, then the modules the
+# configuration switches on. The settings follow.
+head(capture.output(print(hr_config("laptop", context.strategy = "none"))), 2)
+#> [1] "<hr_config 0.3> profile laptop, hash ae6f761938d4"                                                                          
+#> [2] "Modules on: tests (verifier); none (context_strategy); bash, create, edit, run_tests, search, view (tool); react_min (loop)"
 
 # A cap switched off is listed.
 hr_config("laptop", budget.max_steps = Inf)$caps_off

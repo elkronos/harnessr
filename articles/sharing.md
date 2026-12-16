@@ -7,7 +7,16 @@ file that keeps every run’s trace; a judge adds rubric, validation and
 registration files. A run store keeps many runs in one directory, and
 you can copy it into a database to query with SQL. “Files harnessr
 writes” gives the rules every newer file format follows, with test
-vectors, so a program in another language can check a file’s SHA-256.
+vectors, so a program in another language can check a file’s SHA-256. A
+coding-agent run writes a folder of its own (“The run folder” in
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)).
+Its `trace.json` is a trace file like the ones here, so
+[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
+and
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+take it, and its `report.html` is a page
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)
+writes for the run.
 
 [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
 covers the trace itself,
@@ -17,6 +26,9 @@ the limits, the cache and the replay,
 benchmarks, and
 [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md)
 rubrics, validation records and registrations.
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
+reads a run back in the session: what it did, what it cost, which
+modules fired and why it failed.
 
 ## Setting up
 
@@ -180,7 +192,35 @@ can quote the request: read the errors before you hand the file on. With
 `text = "collapsed"` each prompt and reply sits in a closed disclosure,
 and the file then holds all of them; share it as you would the prompts.
 The function returns the path and opens nothing; open the file with
-`utils::browseURL(report)`.
+`utils::browseURL(report)`. `title` sets the page’s title and heading;
+the default is `"harnessr trace <run_id>"`.
+
+With `timeline = TRUE` each trace’s section gets a timeline under its
+summary: a drawing of the run’s steps from left to right, with a bar for
+each request (taller for more tokens), a row of marks for each type of
+typed event it draws (tool calls, compactions, guards, run setup and
+repair rounds) and the cost so far as a line. The drawing is inline SVG
+with no script, each mark names its step when you hover over it, and the
+tables below it hold the same facts. This run made two requests with a
+tool call between them:
+
+``` r
+
+tooled <- hr_trace()
+invisible(hr_call(cl, "Look up revenue in 2024.", trace = tooled))
+hr_trace_event(tooled, "tool", name = "lookup_revenue", call_id = "call_1",
+               status = "ok", observation = "45.2")
+invisible(hr_call(cl, "What was revenue in 2024?", trace = tooled))
+timed <- hr_trace_html(tooled, path = tempfile(fileext = ".html"),
+                       title = "Revenue lookup", timeline = TRUE)
+page <- readLines(timed, encoding = "UTF-8")
+trimws(gsub("<[^>]+>", "", grep("<desc", page, value = TRUE, fixed = TRUE)))
+#> [1] "2 request(s), 1 tool event(s) over 3 steps."
+```
+
+“The report and the timeline” in
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
+reads the timeline of a coding-agent run.
 
 Give it several traces and the page starts with a table of runs, one row
 per trace, grouped by the arm each trace recorded in `meta$recipe`, then
@@ -336,7 +376,7 @@ store <- hr_store(file.path(tempdir(), "harnessr-runs-store"))
 uid <- hr_store_put(store, first$trace, name = "revenue, thorough")
 hr_store_runs(store)[, c("run_id", "name", "calls", "cached", "spent_usd")]
 #>                          run_id              name calls cached spent_usd
-#> 1 run_20261216051244.114_2ac8f6 revenue, thorough     1      0  0.001318
+#> 1 run_20261216132552.879_bd52e6 revenue, thorough     1      0  0.001318
 ```
 
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
@@ -422,7 +462,7 @@ heldout <- hr_store(file.path(tempdir(), "harnessr-heldout-store"), holds = "hel
 ref_uid <- hr_store_put(heldout, capitals)
 hr_store_objects(heldout)[, c("kind", "stored_utc")]
 #>        kind          stored_utc
-#> 1 reference 2026-12-16 05:12:47
+#> 1 reference 2026-12-16 13:25:56
 tryCatch(hr_store_put(store, capitals),
          hr_store_wrong_side = function(e) "refused: a reference belongs on the heldout side")
 #> [1] "refused: a reference belongs on the heldout side"
@@ -1138,6 +1178,9 @@ SHA-256:
 
 ## Next
 
+- [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md):
+  reading a run back: what it did, the report and its timeline, what it
+  cost and why it failed.
 - [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md):
   limits, the cache and replaying a run from its trace.
 - [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):

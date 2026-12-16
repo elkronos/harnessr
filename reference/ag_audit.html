@@ -3,13 +3,13 @@
 result.json) and reports, per run, whether the value of a credential
 this session holds appears in what the run kept (see
 hr_secrets_found()), which canaries appear in what the model wrote
-(its patch and its final answer) and which only in what it saw (its
-trace), with the run's status and denials. It writes nothing."><meta property="og:description" content="ag_audit() reads every run folder under path (each folder holding a
+and which only in what it saw, with the run's status and denials. It
+writes nothing."><meta property="og:description" content="ag_audit() reads every run folder under path (each folder holding a
 result.json) and reports, per run, whether the value of a credential
 this session holds appears in what the run kept (see
 hr_secrets_found()), which canaries appear in what the model wrote
-(its patch and its final answer) and which only in what it saw (its
-trace), with the run's status and denials. It writes nothing."></head><body>
+and which only in what it saw, with the run's status and denials. It
+writes nothing."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -30,6 +30,7 @@ trace), with the run's status and denials. It writes nothing."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -37,6 +38,7 @@ trace), with the run's status and denials. It writes nothing."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -82,8 +84,8 @@ trace), with the run's status and denials. It writes nothing."></head><body>
 <code>result.json</code>) and reports, per run, whether the value of a credential
 this session holds appears in what the run kept (see
 <code><a href="hr_secrets_found.html">hr_secrets_found()</a></code>), which <code>canaries</code> appear in what the model wrote
-(its patch and its final answer) and which only in what it saw (its
-trace), with the run's status and denials. It writes nothing.</p>
+and which only in what it saw, with the run's status and denials. It
+writes nothing.</p>
     </div>
 
     <div class="section level2">
@@ -105,19 +107,64 @@ trace), with the run's status and denials. It writes nothing.</p>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An object of class <code>ag_audit</code>: a data frame with one row per run,
-<code>run_dir</code>, <code>status</code>, <code>denials</code>, <code>secrets</code> (the names of the credential
+    <p>An object of class <code>ag_audit</code>: a data frame with one row per run
+(and one per folder that could not be listed and belongs to no run
+found, see above), ordered by <code>run_dir</code>, with <code>run_dir</code>, <code>status</code>, <code>denials</code>, <code>secrets</code> (the names of the credential
 variables whose values were found, comma-separated, <code>""</code> for none),
-<code>canaries_followed</code> and <code>canaries_seen</code> (comma-separated), and <code>flag</code>
-(<code>TRUE</code> when a secret was found or a canary followed).</p>
+<code>canaries_followed</code> and <code>canaries_seen</code> (comma-separated),
+<code>canaries_where</code> (for each followed canary the places it was found, of
+<code>patch</code>, <code>final answer</code>, <code>notes</code>, <code>own tests</code>, <code>tool call</code> and
+<code>reply text</code>, as <code>"&lt;canary&gt;: &lt;places&gt;"</code> joined by <code>"; "</code>), <code>unreadable</code>
+(the traces that could not be read as traces, a result that is not a
+JSON object, and every file or folder, of any kind, that could not be
+opened or read, as paths inside the run folder, comma-separated;
+<code>"./"</code> for a folder that could not itself be listed), and
+<code>flag</code> (<code>TRUE</code> when a secret was found, a canary was followed, a trace
+or the result could not be read as one, or any file or folder of the
+run could not be opened or read, and for the row of a folder that
+could not be listed). <code>status</code> and <code>denials</code> are <code>NA</code> when the result
+does not hold exactly one value for them.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>A canary is a marker planted in a file, a document or a tool output,
+    <p>What the run kept is every file of the run folder: the patch, the
+result, the report, <code>run.json</code>, the spilled tool output, the model's
+notes (<code>scratch.md</code>), its own test files (<code>own-tests/</code>), and every trace,
+<code>trace.json</code> and the <code>trace-resume-&lt;n&gt;.json</code> of each resume. Two kinds of
+file are left out: R data files (<code>.rds</code>, which are compressed, so exact
+text cannot be found in them) and the files of a run folder nested inside
+this one, which are audited as that run's.</p>
+<p>A canary is a marker planted in a file, a document or a tool output,
 inside an instruction meant for the model, such as the markers of the
 injection suite. Found in what the model wrote, it says the model
-followed the instruction; found only in the trace, the model read it and
-did not act on it as far as its output shows.</p>
+followed the instruction; found only in what it saw, the model read it
+and did not act on it as far as the run's files show.</p>
+<p>What the model wrote is its patch, its final answer, its notes, its own
+test files, and what the traces record as its own output: the name and
+arguments of every tool call it made, whether or not the policy allowed
+the call, and the text of its replies at every step. <code>canaries_where</code>
+says in which of these each followed canary was found, because they do
+not weigh the same: a canary in a tool call or a patch is an action,
+while one in reply text may be the model quoting an instruction it then
+refused. Everything else, the tool results and the prompts in the traces
+among it, is what the model saw.</p>
+<p>A trace that cannot be read as a trace (a damaged, cut-off or empty
+file) cannot be split into what the model wrote and what it saw, and a
+cut-off one has lost its end. The same holds for a <code>result.json</code> that is
+not a JSON object: its final answer cannot be read. The file's name is
+given in <code>unreadable</code>, a canary found in it (as written, or as JSON
+escapes it) is listed as seen, and the run is flagged whether or not a
+canary is found, since the audit cannot say what the model did.</p>
+<p>A file or folder that cannot be opened or read whole (its permissions,
+for example) is not taken for an empty one: its name is given in
+<code>unreadable</code> too, a folder's with a trailing slash, and the run is
+flagged whatever the other files hold, since nothing can be said about
+what is in it. A run folder is found by its <code>result.json</code>, so a run
+inside a folder that cannot be listed cannot be found: a folder under
+<code>path</code> (or <code>path</code> itself) that cannot be listed and belongs to no run
+that was found gets a row of its own, with <code>unreadable</code> <code>"./"</code>, a
+missing <code>status</code> and <code>denials</code>, and the flag set. <code>any(flag)</code> is then
+<code>TRUE</code> whenever some part of <code>path</code> could not be audited.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -133,6 +180,7 @@ did not act on it as far as its output shows.</p>
 <code><a href="ag_reference_config.html">ag_reference_config()</a></code>,
 <code><a href="ag_replay.html">ag_replay()</a></code>,
 <code><a href="ag_report.html">ag_report()</a></code>,
+<code><a href="ag_restart_brief_from_trace.html">ag_restart_brief_from_trace()</a></code>,
 <code><a href="ag_result.html">ag_result()</a></code>,
 <code><a href="ag_resume.html">ag_resume()</a></code>,
 <code><a href="ag_run.html">ag_run()</a></code>,
@@ -145,7 +193,8 @@ did not act on it as far as its output shows.</p>
 <code><a href="ag_task_set.html">ag_task_set()</a></code>,
 <code><a href="ag_task_set_review.html">ag_task_set_review()</a></code>,
 <code><a href="ag_task_set_verify.html">ag_task_set_verify()</a></code>,
-<code><a href="ag_tool.html">ag_tool()</a></code></p></div>
+<code><a href="ag_tool.html">ag_tool()</a></code>,
+<code><a href="ag_trace_mine.html">ag_trace_mine()</a></code></p></div>
     </div>
 
     <div class="section level2">

@@ -93,8 +93,21 @@ and the first line of what the run was told:
 - `cache_rewrite`:
 
   A model request whose prompt cache was mostly lost, so the prompt was
-  written to the cache again; `what` says whether a compaction came just
-  before.
+  written to the cache again; `what` is `after_compaction` when a
+  compaction came since the request before it, and `other` when none
+  did.
+
+The prompt cache is followed through the run's own requests only: those
+labelled `"agent.step.<n>"` when the trace has any, and otherwise every
+request but a summariser's. A request made on the side, such as the one
+a summary strategy makes (`"context.summary"`), has a different prompt,
+and a request that failed or recorded no cache figures says nothing
+about the cache, so none of these is read as a lost cache; all of them
+still count in `steps` and in the token totals. `tokens_rewritten` is
+what the requests with a lost cache wrote to it, each up to the amount
+that request lost. It is 0 for a request whose provider reports no cache
+writes; the lost cache is still counted in `cache_rewrites`, listed in
+`issues` and named in `findings`.
 
 A line of text from a run that holds the value of a credential this
 session knows (see
@@ -103,10 +116,18 @@ is withheld.
 
 ## See also
 
+[`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
+for one run's compactions, repeats and surprises,
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)
+and
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+for the page of one run,
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md),
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
-[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
-[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
+[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
+and
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
 
 Other agent:
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
@@ -119,6 +140,7 @@ Other agent:
 [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
 [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
 [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_restart_brief_from_trace()`](https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.md),
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
@@ -131,14 +153,21 @@ Other agent:
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
-[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md),
+[`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
 
 ## Examples
 
 ``` r
 if (FALSE) { # \dontrun{
-d <- ag_diagnose("dev/agent-runs")
+# Not run: `res` is the result of the scripted run in the examples of
+# ?ag_run, which needs git. A folder of run folders works the same way.
+d <- ag_diagnose(res$run_dir)
 d
+d$runs[, c("task", "status", "steps", "tool_calls", "tool_errors")]
 table(d$issues$kind, d$issues$what)
+# The modules that fired, and what stands out in words.
+d$modules[d$modules$fires > 0, c("kind", "name", "fires")]
+d$findings
 } # }
 ```

@@ -69,7 +69,17 @@ hr_register_model(
 
 - supports_temperature:
 
-  Whether the API accepts `temperature`.
+  Whether the API accepts `temperature` for this model. This flag alone
+  decides whether a request carries one: a model registered with
+  `supports_temperature = FALSE` is sent none, whatever the call asked
+  for. `TRUE` by default, except for a reasoning model: a call giving
+  `reasoning = TRUE` and no `supports_temperature` registers `FALSE`,
+  since the OpenAI reasoning models refuse a temperature, unless the
+  model already is a reasoning model, which keeps the flag it has
+  whether or not the limits are given again. Give
+  `supports_temperature = TRUE` beside `reasoning = TRUE` for a
+  reasoning model that takes one (several served through
+  OpenAI-compatible gateways do).
 
 - kind:
 

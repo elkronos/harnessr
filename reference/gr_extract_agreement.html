@@ -26,6 +26,7 @@ Krippendorff's alpha at the level of measurement the field has."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -33,6 +34,7 @@ Krippendorff's alpha at the level of measurement the field has."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -180,6 +182,17 @@ every field, and an empty cell of an <code>"incomplete"</code> row is unknown ra
 than not reported. A row that duplicates another document is left out, so
 no document counts twice. A data frame with a <code>status</code> column is read the
 same way.</p>
+<p>A value <code><a href="gr_extract.html">gr_extract()</a></code> was given but could not read leaves an empty cell in
+its table. <code><a href="gr_extract.html">gr_extract()</a></code> names those cells in the <code>unknown_fields</code> column
+of its table (one row's field names, separated by commas), and in its
+answers when it is run with <code>keep_answers = TRUE</code>; either is enough for the
+cell to be left out as unknown. A plain data frame can carry an
+<code>unknown_fields</code> column too. A <code><a href="gr_extract.html">gr_extract()</a></code> result with neither, such as
+one made by an earlier version or a table whose column was dropped, cannot
+tell such a cell from a field the document does not report, and it is
+counted as not reported; <code>notes</code> then says how many empty cells sit in rows
+where that can have happened: those whose <code>n_unverified</code> is above zero or
+is missing. Only an <code>n_unverified</code> of zero rules it out.</p>
     </div>
     <div class="section level2">
     <h2 id="comparing-values">Comparing values<a class="anchor" aria-label="anchor" href="#comparing-values"></a></h2>

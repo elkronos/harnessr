@@ -61,7 +61,11 @@ required; a blank cell, or `NA`, means the value is not given.
 
 - `reasoning`, `supports_temperature`:
 
-  `TRUE` or `FALSE`.
+  `TRUE` or `FALSE`. A row that makes a model a reasoning model and
+  leaves `supports_temperature` blank or out registers it as taking no
+  temperature, as
+  [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
+  does; a model that already is a reasoning model keeps the flag it has.
 
 - `kind`:
 
@@ -152,6 +156,6 @@ m[m$id %in% c("gpt-4o", "gpt-4o-mini"),
 # A malformed file names the row and column, and registers nothing.
 writeLines(c("id,input_usd,output_usd", "gpt-4o,two,10"), prices)
 tryCatch(hr_load_models(prices), hr_bad_models_file = conditionMessage)
-#> [1] "Models file '/tmp/Rtmp0iUjk8/file20e91f37302f.csv', row 1, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
+#> [1] "Models file '/tmp/RtmpOj9VTt/file1f2916e09fda.csv', row 1, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
 unlink(prices)
 ```

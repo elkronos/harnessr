@@ -9,12 +9,12 @@ and labels each comparison:
 
 - `"detected: better"` / `"detected: worse"`:
 
-  The interval of the difference in solved share leaves out 0.
+  The family interval of the difference in solved share leaves out 0.
 
 - `"equivalent within margin"`:
 
-  The interval lies inside (-`margin`, `margin`) and `margin` is at
-  least the design MDD.
+  The family interval lies inside (-`margin`, `margin`) and `margin` is
+  at least the design MDD.
 
 - `"not detected"`:
 
@@ -38,7 +38,9 @@ hr_experiment_report(
   conf = 0.95,
   B = 2000,
   seed = 1,
-  min_runs = 5L
+  min_runs = 5L,
+  balance = c("seeds", "tasks"),
+  adjust = c("bonferroni", "none")
 )
 
 # S3 method for class 'hr_experiment_report'
@@ -92,6 +94,21 @@ print(x, ...)
   The fewest seeds for intervals, as in
   [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md).
 
+- balance:
+
+  What gives way when the tasks do not all have the same seeds, as after
+  a budget stop inside a seed: `"seeds"` (the default) leaves out the
+  seeds some task lacks, `"tasks"` the tasks that lack some seed. Passed
+  to
+  [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md);
+  what was left out is in `notes`.
+
+- adjust:
+
+  How the labels and the MDD allow for several arms: `"bonferroni"` (the
+  default) takes the comparisons other than the rerun as one family,
+  `"none"` takes each comparison on its own. See "The family" above.
+
 - ...:
 
   Ignored.
@@ -104,8 +121,10 @@ An object of class `hr_experiment_report`, a list with
 
   One row per arm other than the reference: `arm`, `reference`, `rerun`
   (whether it is the rerun arm), `estimate`, `lower`, `upper`, `p_disc`,
-  `mdd`, `margin`, `margin_below_mdd`, `label`, and `usd_per_solved` of
-  the arm and of the reference.
+  `mdd`, `margin`, `margin_below_mdd`, `label`, `usd_per_solved` of the
+  arm and of the reference, and `lower_family`, `upper_family` (the
+  interval the label is read from) and `family` (the number of
+  comparisons it allows for).
 
 - `rerun`:
 
@@ -129,6 +148,24 @@ An object of class `hr_experiment_report`, a list with
 
 ## Details
 
+**The family.** With `adjust = "bonferroni"` (the default) the
+comparisons other than the rerun are one family of k, and a label is
+read from the family interval: the interval of
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+at level 1 - (1 - `conf`) / k, in `lower_family` and `upper_family`.
+That is the Bonferroni level, the one Holm's procedure applies in the
+worst case and the one the design MDD below is computed at, so the
+chance that any of the k labels says detected when no arm differs from
+the reference is at most 1 - `conf`. `lower` and `upper` stay the
+interval of each comparison on its own, at `conf`; with one comparison,
+and for the rerun, the two intervals are the same.
+[`print()`](https://rdrr.io/r/base/print.html) shows the family
+interval, the one the label beside it was read from. With
+`adjust = "none"` every label is read from the interval at `conf` and
+the MDD is that of one comparison: each label then holds for its own
+comparison only, a note says so, and with several arms the chance that
+some label says detected by chance alone is above 1 - `conf`.
+
 The `rerun` arm is the reference's configuration run again under another
 name. Its comparison with the reference measures rerun noise: the report
 gives the share of task and seed pairs whose outcome flipped between the
@@ -142,8 +179,9 @@ The design MDD comes from
 with the tasks as items, their clusters, the share of task and seed
 pairs on which the two arms' outcomes differ as `p_disc` (at least one
 pair's worth), one-sided alpha `(1 - conf) / 2`, power 0.8 and Holm over
-the comparisons other than the rerun. Clustered tasks (more than one per
-cluster) need `icc`.
+the comparisons other than the rerun (one comparison with
+`adjust = "none"`). Clustered tasks (more than one per cluster) need
+`icc`.
 
 ## See also
 

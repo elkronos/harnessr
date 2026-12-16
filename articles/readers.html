@@ -34,6 +34,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -41,6 +42,7 @@
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -402,7 +404,12 @@ accordingly. It reads every section the plan does not mention, so a
 plan’s silence cannot lose part of the document.
 <code>ans$notes$plan</code> records the plan, so you can see that
 “sections 3 and 5 were not read”. If no usable plan comes back,
-<code>preview</code> reads everything and marks the answer partial.</p>
+<code>preview</code> reads everything and marks the answer partial. A
+skimmed section gives one row of evidence per passage the model copied
+out, under the chunk that holds it. A passage no single chunk holds (a
+paraphrase, or one that runs across two chunks) is shown under its
+section’s chunks, and <code>ans$notes$skim_unlocated</code> counts those
+when there are any.</p>
 <p><strong>Use it for</strong> long documents with clear sections, when
 most of them are irrelevant to the question.</p>
 </div>
@@ -440,6 +447,13 @@ step cap before an answer returns <code>NOT_IN_DOCUMENT</code>, marked
 partial. A tool call that fails, such as a chunk id that does not exist,
 returns the error to the model, which can try again;
 <code>notes$failed_tool_calls</code> counts them.</p>
+<p>One tool result holds 8,000 characters. A section longer than that is
+shown up to the last chunk that fits, and the result ends with a line
+naming the chunks not shown, which the model can read one at a time with
+<code>read_chunk</code>. A chunk longer than one result is shown from
+its start only: <code>notes$chunks_cut</code> lists those chunks, the
+evidence for each is the part shown, and the answer is marked
+partial.</p>
 <p>The stand-in below is an <code><a href="../reference/hr_script_client.html">hr_script_client()</a></code>: a script of
 replies, one per request, whose first two ask for a tool. It searches,
 reads chunk 2, and answers:</p>
@@ -676,20 +690,26 @@ offline on a two-question set over the example report:</p>
 <span><span class="fu"><a href="../reference/gr_route_calibrate.html">gr_route_calibrate</a></span><span class="op">(</span><span class="va">example_set</span>, <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">dirname</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span>, <span class="va">units_reader</span>, dir <span class="op">=</span> <span class="va">cal_dir</span>,</span>
 <span>                   seeds <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;gr_route_calibration&gt; mock-model on northwind (0b62a8c53623)</span></span>
-<span><span class="co">#&gt;    bucket      route documents runs accuracy mean_usd max_tokens</span></span>
-<span><span class="co">#&gt;  [0,4000] map_reduce         2   10        1        0        574</span></span>
-<span><span class="co">#&gt;  [0,4000]   retrieve         2   10        1        0        574</span></span>
-<span><span class="co">#&gt;  [0,4000]      stuff         2   10        1        0        574</span></span>
+<span><span class="co">#&gt;    bucket      route documents runs stopped accuracy mean_usd max_tokens</span></span>
+<span><span class="co">#&gt;  [0,4000] map_reduce         1   10       0        1        0        574</span></span>
+<span><span class="co">#&gt;  [0,4000]   retrieve         1   10       0        1        0        574</span></span>
+<span><span class="co">#&gt;  [0,4000]      stuff         1   10       0        1        0        574</span></span>
 <span><span class="co">#&gt; Proposed cut-off: 574 tokens. Nothing is applied; to apply it:</span></span>
 <span><span class="co">#&gt;   hr_options(auto_threshold = "fixed", auto_max_tokens = 574L)</span></span></code></pre></div>
 <p>One document can only propose its own length. A useful set holds
 documents across the buckets (<code>buckets</code> defaults to 0, 4,000,
 16,000 and 64,000 tokens), with at least 10 scored runs in each cell: a
-cell with fewer warns with class <code>gr_route_small_sample</code>. Run
-with the same <code>dir</code>, a calibration stopped part way resumes.
-These defaults are provisional: a measurement study now under way will
-inform them, and any change will be announced in NEWS. See “Where
-defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
+cell with fewer warns with class <code>gr_route_small_sample</code>. A
+bucket that no document falls in was not measured, and when longer
+buckets were, the proposal does not step across it: the cut-off is the
+last bucket measured below the gap (0 when the empty bucket is the
+shortest), <code>proposal$gap_at</code> names the empty bucket, and a
+warning of class <code>gr_route_bucket_gap</code> says so. Empty buckets
+past the longest document are not a gap. Run with the same
+<code>dir</code>, a calibration stopped part way resumes. These defaults
+are provisional: a measurement study now under way will inform them, and
+any change will be announced in NEWS. See “Where defaults come from” in
+<code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
 <p>Printing a recipe shows every setting on all three steps:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_recipes.html">gr_recipes</a></span><span class="op">(</span><span class="st">"thorough"</span><span class="op">)</span></span>
@@ -974,11 +994,16 @@ word</td>
 <td>passages the model copied out</td>
 </tr>
 <tr class="even">
+<td><code>preview</code></td>
+<td>the chunks it read in full, word for word, and one row per passage
+the model copied out of a skimmed section</td>
+</tr>
+<tr class="odd">
 <td><code>map_reduce</code></td>
 <td>each chunk’s answer; under <code>findings = "structured"</code>, the
 checked quotes of the chunks the answer cites</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>
 <code>refine</code>, <code>hierarchical</code>
 </td>
@@ -1067,9 +1092,13 @@ content word (“Sheffield” for “Leipzig”) can still score
 <p>The other columns of <code>ans$evidence</code> are <code>page</code>,
 filled in only for a PDF, <code>section</code>, <code>kind</code>, and
 <code>score</code>, which only <code>retrieve</code> (similarity) and
-<code>rerank</code> (the model’s 0 to 10) set. This check and the
-citation check above are string comparisons on text you already have, so
-they cost nothing and always run.</p>
+<code>rerank</code> (the model’s 0 to 10) set. Evidence from a
+<code>preview</code> skim also has <code>chunks</code>, which says where
+the passage is: the one chunk that holds it (<code>"4"</code>), or its
+section’s chunks (<code>"2-4"</code>) when no single chunk does, in
+which case <code>chunk_id</code> is the section’s first chunk. This
+check and the citation check above are string comparisons on text you
+already have, so they cost nothing and always run.</p>
 <div class="section level3">
 <h3 id="structured-findings">Checked findings from <code>map_reduce</code><a class="anchor" aria-label="anchor" href="#structured-findings"></a>
 </h3>

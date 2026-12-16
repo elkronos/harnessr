@@ -20,6 +20,7 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -27,6 +28,7 @@
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -123,10 +125,15 @@ cap, and the provider bills the extra tokens if the model uses them.</p></dd>
 
 <dt id="arg-temperature">temperature<a class="anchor" aria-label="anchor" href="#arg-temperature"></a></dt>
 <dd><p>Sampling temperature, or <code>NULL</code> (the default) for
-<code>hr_options("temperature")</code>. <code>hr_call()</code> drops it for reasoning models
-and other models that reject it (see <code><a href="hr_model_info.html">hr_model_info()</a></code>), and on the
-Messages API (<code>api = "messages"</code> in <code><a href="hr_client.html">hr_client()</a></code>), which takes none: the
-trace then records it as <code>unsent_temperature</code> in the step's <code>params</code>, and
+<code>hr_options("temperature")</code>. <code>hr_call()</code> drops it for a model registered
+with <code>supports_temperature = FALSE</code> (see <code><a href="hr_register_model.html">hr_register_model()</a></code> and
+<code><a href="hr_model_info.html">hr_model_info()</a></code>): that flag alone decides, so a reasoning model
+registered with <code>supports_temperature = TRUE</code> is sent the temperature.
+A temperature given here and dropped for that reason is warned about
+once per model in a session (class <code>hr_temperature_dropped</code>); the session
+default is dropped without a warning. On the Messages API
+(<code>api = "messages"</code> in <code><a href="hr_client.html">hr_client()</a></code>), which takes none, the
+trace records it as <code>unsent_temperature</code> in the step's <code>params</code>, and
 <code>params_sent</code> has no temperature. An <code><a href="hr_mock_client.html">hr_mock_client()</a></code>,
 <code><a href="hr_backend_client.html">hr_backend_client()</a></code> or <code><a href="hr_ellmer_client.html">hr_ellmer_client()</a></code> handler finds in
 <code>params$temperature</code> the temperature an HTTP request would carry, so
@@ -219,6 +226,12 @@ reply is not written to an <code><a href="hr_cache.html">hr_cache()</a></code>.
 said about its reply (<code>NA</code> where it said nothing; <code>$model</code> stays the model
 asked for), and <code>$attempts</code> is how many requests were sent for it,
 retries included, 0 for a reply from a cache or a recording.
+From <code><a href="hr_client.html">hr_client()</a></code>, <code>$maybe_billed_attempts</code> is how many of those
+requests ended in a transport error after the request may have reached
+the provider (a timeout, a dropped connection), and so may have been
+billed with no usage reported. <code>$usage$input</code> holds one prompt, counted
+locally, for each of them that no reported usage stands for, so a
+spending limit sees them; the usage is then marked counted or estimated.
 <code>hr_call()</code> does not send a request that would pass one of the run's
 limits (see <code><a href="hr_governor.html">hr_governor()</a></code>). It signals a condition of class
 <code>hr_budget_refused</code> and returns <code>ok = FALSE</code>, <code>$refused = TRUE</code>, an

@@ -37,7 +37,9 @@ hr_error_correlation(
 
   The number of difficulty strata, when `strata` is `NULL`: a whole
   number from 1 to 10, default 3. Fewer are made when the items take
-  fewer distinct difficulties.
+  fewer distinct difficulties or many items tie at one difficulty (but
+  two or more whenever the difficulties differ), and one is made when
+  the benchmark has only two arms (see Details).
 
 - n_check:
 
@@ -66,8 +68,10 @@ A list of class `hr_error_correlation`:
 - `pairs`:
 
   One row per pair of arms: `arm_a`, `arm_b`, `items`, `phi_pooled`,
-  `both_wrong`, `both_answered` (of those, the items where both gave an
-  outcome), `same_wrong` and `same_wrong_rate`.
+  `items_pooled` (the items `phi_pooled` rests on: those in strata where
+  phi is defined, without the `"unrated"` stratum), `both_wrong`,
+  `both_answered` (of those, the items where both gave an outcome),
+  `same_wrong` and `same_wrong_rate`.
 
 - `check`:
 
@@ -80,7 +84,26 @@ A list of class `hr_error_correlation`:
 
 - `strata`:
 
-  Each item's stratum, named by item.
+  Each item's stratum, named by item, when every pair uses the same
+  strata (`strata` given, one stratum, or two arms); `NULL` when each
+  pair has its own, which are in `pair_strata`.
+
+- `pair_strata`:
+
+  A character matrix, one row per item and one column per pair (named
+  `"arm_a|arm_b"`): the stratum the item is in for that pair.
+
+- `stratified_by`:
+
+  `"strata"` (the caller's), `"other_arms"` (difficulty read from the
+  arms outside each pair) or `"none"` (one stratum).
+
+- `note`:
+
+  What the strata are and what `phi_pooled` can bear: it says when
+  `phi_pooled` is not adjusted for difficulty, that the adjustment from
+  other arms is partial and which way the rest goes, and, only when some
+  items are unrated, how many.
 
 - `q3`:
 
@@ -99,14 +122,35 @@ no label (every `correct` `NA`) are left out.
   difficulty. Two arms both wrong on the hard items are correlated for
   that reason alone; within a stratum of items of like difficulty, the
   correlation that remains measures errors the two arms share beyond
-  difficulty. Difficulty is the share of all the arms' scored runs on an
-  item that were wrong, cut into `n_strata` groups at its quantiles,
-  unless `strata` gives each item's stratum (as
+  difficulty. Unless `strata` gives each item's stratum (as
   [`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md)'s
-  `strata` do). `phi_pooled` is the mean of the strata's phi weighted by
+  `strata` do), a pair's difficulty is the share of the *other* arms'
+  scored runs on an item that were wrong, cut into `n_strata` groups at
+  its quantiles. The pair's own runs are left out on purpose: a
+  difficulty that counts them puts the items both arms got wrong in a
+  stratum of their own, where phi is undefined, and leaves no shared
+  error anywhere else, so the pooled phi could never be positive however
+  much the two arms share. Each pair therefore has its own strata
+  (`$pair_strata`). An item none of the other arms has a scored run of
+  has no difficulty: it sits in a stratum named `"unrated"`, shown in
+  `$phi` and left out of `phi_pooled`. With only two arms there are no
+  other arms to read difficulty from. Then, unless `strata` is given,
+  `n_strata` is not used: every item is in one stratum, `phi_pooled` is
+  the plain phi over the items, not adjusted for difficulty, and `$note`
+  says so. `phi_pooled` is the mean of the strata's phi weighted by
   their items, over strata where phi is defined (both arms right on some
-  items and wrong on others). Because difficulty is read from the same
-  runs, the strata give only a coarse adjustment.
+  items and wrong on others); `items_pooled` counts the items in those
+  strata, which can be far fewer than the items the pair shares. The
+  adjustment is partial, and the bias that remains goes one way. A
+  difficulty read from few other arms or few runs is a noisy measure of
+  how hard an item is, so items of unlike difficulty still share a
+  stratum, and two arms whose errors have nothing in common but item
+  difficulty keep a `phi_pooled` above zero, between zero and the
+  unstratified phi. With one or two other arms and one run most of the
+  unstratified phi stays in; the bias shrinks as arms and runs are
+  added. A positive default `phi_pooled` is therefore not by itself
+  evidence of errors shared beyond difficulty: prefer `strata` from
+  outside the runs when they exist. `$note` repeats this.
 
 - Same wrong answer:
 
@@ -145,8 +189,8 @@ arms <- list(says("arm_a", c("q01", "q02", "q03")),
 bench <- suppressWarnings(hr_benchmark(arms, ref, runs = 1, client = NULL))
 ec <- hr_error_correlation(bench, n_strata = 1)
 ec$pairs
-#>   arm_a arm_b items phi_pooled both_wrong both_answered same_wrong
-#> 1 arm_a arm_b    12  0.5555556          2             2          2
+#>   arm_a arm_b items phi_pooled items_pooled both_wrong both_answered same_wrong
+#> 1 arm_a arm_b    12  0.5555556           12          2             2          2
 #>   same_wrong_rate
 #> 1               1
 ec$check

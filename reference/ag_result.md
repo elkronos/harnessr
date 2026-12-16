@@ -1,7 +1,9 @@
 # The result of a run
 
 `ag_result()` reads the result of a run from its folder: the terminal
-state, why it stopped, the numbers, and the patch.
+state, why it stopped, its failure kind (see "Failure kinds" in
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)),
+the numbers, and the patch.
 
 ## Usage
 
@@ -20,12 +22,19 @@ ag_result(run_dir)
 
 An object of class `ag_result`, as
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
-returns, without the live trace.
+returns, without the live trace: `trace` is `NULL`, so read `trace.json`
+in the folder with
+[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md).
+A field that was `NA` in the run's result, such as the `failure_kind` of
+a run that passed, is `NULL` here.
 
 ## See also
 
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)
+for the run's page,
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
+for what went wrong in one run or a folder of them
 
 Other agent:
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
@@ -39,6 +48,7 @@ Other agent:
 [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
 [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
 [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_restart_brief_from_trace()`](https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.md),
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
@@ -50,12 +60,17 @@ Other agent:
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
-[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md),
+[`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
 
 ## Examples
 
 ``` r
 if (FALSE) { # \dontrun{
-ag_result(res$run_dir)
+# Not run: `res` is the result of the scripted run in the examples of
+# ?ag_run, which needs git.
+back <- ag_result(res$run_dir)
+back$status
+back$stop_reason
 } # }
 ```

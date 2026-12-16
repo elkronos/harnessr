@@ -28,6 +28,7 @@ chunking, not five."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -35,6 +36,7 @@ chunking, not five."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -257,13 +259,13 @@ cut short is not shared with a later recipe.</p>
 <span class="r-in"><span><span class="co"># One trace covers all three, so this is the cost of the whole comparison.</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="hr_trace_summary.html">hr_trace_summary</a></span><span class="op">(</span><span class="va">cmp</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                          run_id calls cached steps tokens_in tokens_out errors</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 run_20261216050156.105_d11aec     5      0    16      2122         65      0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 run_20261216131500.064_9e8a4c     5      0    16      2122         65      0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   elapsed_s embed_calls embed_tokens tokens_reasoning tokens_cached_in</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1      0.15           0            0                0                0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1      0.14           0            0                0                0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   usage_estimated request_s local_s overhead_s request_share local_share</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1               1         0       0       0.14        0.0337           0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1               1         0       0       0.13        0.0362           0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   overhead_share</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1         0.9663</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1         0.9638</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># What each recipe cost, and what a right answer cost. The mock is free, so</span></span></span>
 <span class="r-in"><span><span class="co"># register a price for it under another name to see the columns filled.</span></span></span>

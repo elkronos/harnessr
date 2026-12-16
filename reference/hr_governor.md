@@ -79,7 +79,12 @@ hr_governor(
 
   Seconds the run may last from the start of its trace, above 0; `NULL`
   or `Inf` for no limit. Checked before each request and each loop step.
-  Not read from the options.
+  A stage that keeps its own trace and folds it into the run's (a
+  reader's documents, a judge) is held to the seconds the run has left
+  when the stage starts, not to the whole limit again; its refusal
+  message and printed governor say so and name the run's limit. Each
+  item of a parallel batch is held to the seconds the run has left when
+  the item starts. Not read from the options.
 
 ## Value
 
@@ -90,12 +95,15 @@ An object of class `hr_governor`: a list of the six limits, plus
 ## Details
 
 The governor checks a request against its worst case: the most prompt
-tokens it can be billed for at the model's input price, plus its output
-cap as sent (for a reasoning model the raised cap; see
+tokens it can be billed for at the model's input price (or at its
+`cache_write_usd`, when the model has one above the input price, since a
+provider may write the whole prompt to its cache), plus its output cap
+as sent (for a reasoning model the raised cap; see
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md))
 at the output price. The prompt is counted as the trace counts it, with
-the JSON schema and extra body fields the request carries, a few tokens
-for each message's framing, and `safety_margin` (see
+the JSON schema, the definitions of the tools offered and the extra body
+fields the request carries, a few tokens for each message's framing, and
+`safety_margin` (see
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md))
 on top. It refuses one that would take the run past `max_cost_usd`, so a
 run ends at or under the limit. That bound rests on two things the

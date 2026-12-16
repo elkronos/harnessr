@@ -1,9 +1,9 @@
 # Measuring and comparing configurations
 
-Every choice in a pipeline (the recipe, the model, the prompt, the
-reasoning effort) changes the answers, and one run on one document
-cannot tell you by how much. A model asked the same question five times
-can answer it five ways. Ten questions about one report share that
+Every choice in a configuration (the model, the prompt, the reasoning
+effort, a recipe or a tool set) changes the answers, and one run on one
+item cannot tell you by how much. A model asked the same question five
+times can answer it five ways. Ten questions about one report share that
 report’s quirks, so they are closer to one observation than to ten.
 
 On a labelled set of questions, the functions in this guide measure
@@ -315,7 +315,10 @@ answer as a `"budget_stop"`.
 A scorer turns an output and a label into `correct`, an `outcome` (what
 it compared) and a `failure_kind` saying why a wrong output was wrong:
 `"parse_failure"`, `"refusal"`, `"not_in_document"`, `"wrong"`,
-`"budget_stop"` or `"error"`.
+`"budget_stop"` or `"error"`. These are a scorer’s kinds. A coding-agent
+run has its own list, which says why a run did not pass;
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
+gives it.
 [`hr_scorer_exact()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
 the default, compares text after folding case and white space. For
 reading recipes, use
@@ -640,11 +643,13 @@ or a benchmark where most errors fall on a few items.
 
 **Where the defaults came from.** Three difficulty strata, a sample of
 ten and reading only held-out rows were set when the metric was added
-and have not been compared. `strata = NULL` reads difficulty from the
-same runs, and `seed` only makes the hand-check sample repeatable. All
-five are `untested`. These defaults are provisional: a measurement study
-now under way will inform them, and any change will be announced in
-NEWS. See “Where defaults come from” in
+and have not been compared. `strata = NULL` reads each pair’s difficulty
+from the other arms’ runs (with only two arms there are none, so one
+stratum is used and the result’s `note` says so), and `seed` only makes
+the hand-check sample repeatable. All five are `untested`. These
+defaults are provisional: a measurement study now under way will inform
+them, and any change will be announced in NEWS. See “Where defaults come
+from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test it.** Here three arms share a blind spot on the first
@@ -679,34 +684,65 @@ ec$check
 Every pair is positively correlated, and every pair that is wrong
 together gives the same wrong answer, “no”. Most of that comes from the
 three items every arm gets wrong. With difficulty strata
-(`n_strata = 3`, the default), the function cuts the items by the share
-of runs that got them wrong:
+(`n_strata = 3`, the default), the function cuts the items, for each
+pair, by the share of the *other* arms’ runs that got them wrong. The
+pair’s own runs are left out: counting them would put the items both
+arms miss in a stratum of their own, where phi is undefined, and the
+pooled phi could then never be positive.
 
 ``` r
 
 ec3 <- hr_error_correlation(eb)
-table(ec3$strata)
+ec3$stratified_by
+#> [1] "other_arms"
+is.null(ec3$strata)
+#> [1] TRUE
+table(ec3$pair_strata[, 1])
 #> 
-#> 1 3 
-#> 8 4
+#> 1 2 
+#> 7 5
 ec3$phi[, c("arm_a", "arm_b", "stratum", "items", "both_wrong", "phi")]
-#>             arm_a           arm_b stratum items both_wrong        phi
-#> 1 every-4:every=4 every-5:every=5       1     8          0 -0.3333333
-#> 2 every-4:every=4 every-5:every=5       3     4          3         NA
-#> 3 every-4:every=4 every-6:every=6       1     8          0 -0.2182179
-#> 4 every-4:every=4 every-6:every=6       3     4          4         NA
-#> 5 every-5:every=5 every-6:every=6       1     8          0 -0.2182179
-#> 6 every-5:every=5 every-6:every=6       3     4          3         NA
+#>             arm_a           arm_b stratum items both_wrong         phi
+#> 1 every-4:every=4 every-5:every=5       1     7          0 -0.40000000
+#> 2 every-4:every=4 every-5:every=5       2     5          3  0.61237244
+#> 3 every-4:every=4 every-6:every=6       1     7          1  0.09128709
+#> 4 every-4:every=4 every-6:every=6       2     5          3  1.00000000
+#> 5 every-5:every=5 every-6:every=6       1     6          0 -0.31622777
+#> 6 every-5:every=5 every-6:every=6       2     6          3  0.70710678
+ec3$pairs[, c("arm_a", "arm_b", "phi_pooled", "items_pooled")]
+#>             arm_a           arm_b phi_pooled items_pooled
+#> 1 every-4:every=4 every-5:every=5 0.02182185           12
+#> 2 every-4:every=4 every-6:every=6 0.46991747           12
+#> 3 every-5:every=5 every-6:every=6 0.19543951           12
+cat(strwrap(ec3$note), sep = "\n")
+#> Each pair is stratified by the share of the other arms' scored runs on
+#> an item that were wrong. That difficulty is noisy when the other arms
+#> or runs are few, which leaves phi_pooled biased upward, toward the
+#> unstratified phi; give `strata` to adjust by a difficulty from outside
+#> the runs.
 ```
 
-Tied shares leave two strata, not three. Stratum “3” holds q01 to q03
-and q12, which every-4 and every-6 get wrong as well. In it, one arm of
-each pair is wrong on all four items (every-5 is right on q12, but its
-partner is not), so phi there is undefined. The pooled phi then reads
-only the eight items of stratum “1”, where each arm’s errors fall on
-items of its own, and it comes out negative.
+Each pair has its own strata, in `ec3$pair_strata` (one column per
+pair), so `ec3$strata` is `NULL`. With three arms a pair’s difficulty
+comes from the one remaining arm, which is either right or wrong on an
+item in all of its runs: two difficulties, so two strata, not three. For
+the first pair, every-4 and every-5, the other arm is every-6: stratum
+“2” holds the five items it gets wrong (q01 to q03, q06 and q12) and
+stratum “1” the other seven. The three items every arm misses now share
+a stratum with items only one arm misses, so phi is defined there. Every
+pair’s pooled phi stays above zero and below the unstratified value:
+about 0.02, 0.47 and 0.20 against 0.17, 0.51 and 0.31. `items_pooled` is
+12 for each pair: no stratum was dropped.
 
-### Facts a reader keeps: `gr_condensation_check()`
+Read the adjusted figure with care. A difficulty taken from one other
+arm is a rough measure, so part of what the arms share through
+difficulty alone stays in the pooled phi, which is biased upward, toward
+the unstratified value. The bias shrinks as arms and runs are added.
+Strata from outside the runs (`strata`, as
+[`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md)
+holds them) adjust without it.
+
+### Facts a reader keeps (document layer): `gr_condensation_check()`
 
 A reader that carries a running draft through a document, as `refine`
 does, condenses as it goes. It can lose an early fact, take a value from
@@ -867,10 +903,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-16T05:08:34.982Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-16T13:21:27.301Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash 60805ecd9c0e
+#>   Margins and MDD in points; reference d453122a93af; hash 7a29c7a3c6f5
 ```
 
 Here the stand-in model finds each item easier or harder by document and
@@ -1474,11 +1510,17 @@ on the task and seed pairs every arm finished. It labels each comparison
 “detected: better”, “detected: worse”, “equivalent within margin”, “not
 detected” or “descriptive only”, and claims equivalence only when
 `margin` (0.10 by default) is at least the design’s MDD from
-[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md). A
-rerun arm, the reference run a second time, shows how often a result
-flips by chance. These defaults are provisional: a measurement study now
-under way will inform them, and any change will be announced in NEWS.
-See “Where defaults come from” in
+[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md).
+With two or more arms besides the rerun, those comparisons are one
+family (`adjust = "bonferroni"`, the default): each label is read from a
+wider interval, at level 1 - (1 - `conf`) / k for k comparisons, and
+that family interval is the one
+[`print()`](https://rdrr.io/r/base/print.html) shows. `lower` and
+`upper` in `$comparisons` stay each comparison’s own interval at `conf`,
+beside `lower_family` and `upper_family`. A rerun arm, the reference run
+a second time, shows how often a result flips by chance. These defaults
+are provisional: a measurement study now under way will inform them, and
+any change will be announced in NEWS. See “Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 An experiment’s runs also feed the path a proposed change takes:
@@ -1569,8 +1611,15 @@ the items at or above it keeps a risk below `alpha` with confidence 1 -
 Clopper-Pearson bound and stops at the first that fails. Errors from one
 document go together, so the bound is taken on an effective number of
 items, `n / deff`, where the design effect `deff` is measured over the
-calibration half’s clusters at each threshold. `alpha` has no default,
-since you set it for the task:
+calibration half’s clusters at each threshold. A threshold with no error
+among its items has no spread to measure, so there the bound counts
+clusters, not items (`zero_errors = "clusters"`, the default): it can
+pass only with at least `n_min = ceiling(log(delta) / log(1 - alpha))`
+clusters, 29 here, and the sequence starts at the strictest threshold
+that acts on that many items from that many clusters when one exists.
+`zero_errors = "items"` keeps the plain bound on items, and the record’s
+`notes` say when a passing threshold rests on it. `alpha` has no
+default, since you set it for the task:
 
 ``` r
 
@@ -1589,7 +1638,8 @@ is 0.094 (0.088 if the items were independent).
 
 A record becomes `"gating"` only when it has all four of these:
 
-- a passing threshold;
+- a passing threshold, whose items are not all in one cluster (the bound
+  would then take them as independent with nothing to check it against);
 - at least 100 wrong items in the graded set;
 - a map that rises with the signal;
 - a calibration error over at least 5 bins.

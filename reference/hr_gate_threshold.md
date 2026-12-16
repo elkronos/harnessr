@@ -14,7 +14,8 @@ hr_gate_threshold(
   risk = c("error_among_accepted", "miss_rate"),
   alpha,
   delta = 0.05,
-  grid = NULL
+  grid = NULL,
+  zero_errors = c("clusters", "items")
 )
 ```
 
@@ -51,15 +52,22 @@ hr_gate_threshold(
   from the highest down. `NULL` uses 20 quantiles of `p` on the fit half
   (`cal$grid`).
 
+- zero_errors:
+
+  What the bound counts at a threshold with no error among its units:
+  `"clusters"` (the default; see "Clustered items") or `"items"`, the
+  plain Clopper-Pearson bound on items.
+
 ## Value
 
 `cal` with `$gate` set: a list of `action`, `risk`, `alpha`, `delta`,
 `n_min`, `threshold` (`NA` when none passed), `n`, `k`, `deff` (the
 design effect), `n_eff` (`n / deff`), `ucb` and `coverage` (the share of
 the calibration half acted on) at that threshold, `status` (`"passed"`,
-`"none passed"` or `"too few items"`) and `path`, a data frame of every
-threshold with its `n`, `k`, `deff`, `ucb`, whether it was `tested` and
-whether it `passed`. `$status` and `$reasons` are updated.
+`"none passed"` or `"too few items"`), `zero_errors` and `path`, a data
+frame of every threshold with its `n`, `k`, `clusters` (those holding
+units), `deff`, `ucb`, whether it was `tested` and whether it `passed`.
+`$status`, `$reasons` and `$notes` are updated.
 
 ## The procedure
 
@@ -104,20 +112,49 @@ variance of `k / n` over the calibration half's `cluster`s divided by
 the variance the same formula gives with each item its own cluster, and
 is never below 1. In the draws above the gate then passed in 2.4 percent
 of them. Items with no cluster, or in clusters of one, give `deff = 1`
-and the exact Clopper-Pearson bound. A single cluster, and a threshold
-with no error (or no right item) among its units, give the same, since
-there is no spread to measure; the bound is then only as good as the
-assumption that the items are independent. With few clusters `deff` is
-itself noisy and the guarantee is approximate.
+and the exact Clopper-Pearson bound. With few clusters `deff` is itself
+noisy and the guarantee is approximate.
+
+A threshold with no error among its units (`k = 0`) has no spread to
+measure, and it is also where a bound passes most easily. Taking the
+items as independent there breaks the guarantee when errors come a
+document at a time: with 10 documents of 30 items, each wholly wrong
+with probability 0.12, such a gate at `alpha = 0.10` and `delta = 0.05`
+passed in 29 percent of draws. So with `zero_errors = "clusters"`, the
+default, the bound at `k = 0` counts clusters, not items: `deff = n / G`
+and `ucb = 1 - delta^(1 / G)`, with `G` the number of clusters holding
+units. That is the bound for errors that are perfectly clustered, the
+worst case, and it needs `G >= n_min` clusters to pass; with every item
+its own cluster it is the Clopper-Pearson bound unchanged.
+`zero_errors = "items"` keeps the bound on items (`deff = 1`), for a set
+whose errors are known not to cluster or to measure what the choice
+costs; the record's `notes` then say when the threshold that passed
+rests on it. The clustered bound is the stricter of the two, so a
+threshold with one error may pass where one with none does not.
+
+A single cluster gives no spread between clusters to measure: `deff = 1`
+whatever `k`, and the bound is only as good as the assumption that the
+items are independent. A record made without a `cluster` column has one
+cluster per item, so a single cluster means the items were said to share
+one. When such a threshold passes, the gate's `status` is `"passed"` but
+the record gets a `gate:` reason and stays `"advisory"`; with
+`zero_errors = "items"`, where the person chose to take items as
+independent, it is a line in `notes` instead. A threshold with no right
+item among its units (`k = n`) has a bound of 1.
 
 Even with no errors the bound reaches `alpha` only from
 `n_min = ceiling(log(delta) / log(1 - alpha))` items: 59 at
 `alpha = 0.05` and 299 at `alpha = 0.01`, with `delta = 0.05`. For
 `"error_among_accepted"` the sequence therefore starts at the strictest
-threshold that acts on at least `n_min` items; that count uses only the
-scores, not the labels, so starting there keeps the guarantee. For
-`"miss_rate"` the set needs at least `n_min` items on which acting is
-wrong.
+threshold that acts on at least `n_min` items and, with
+`zero_errors = "clusters"`, on items from at least `n_min` clusters (or
+from a single cluster), since with no error a bound that counts clusters
+cannot pass on fewer and the sequence would stop at its first test. When
+no threshold has that many clusters it starts at the strictest with
+`n_min` items, as `zero_errors = "items"` always does. Both counts use
+only the scores and the clusters, not the labels, so starting there
+keeps the guarantee. For `"miss_rate"` the set needs at least `n_min`
+items on which acting is wrong.
 
 The record becomes `"gating"` only when a threshold passes and none of
 the reasons

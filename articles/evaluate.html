@@ -34,6 +34,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -41,6 +42,7 @@
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -94,10 +96,10 @@
 
     
     
-<p>Every choice in a pipeline (the recipe, the model, the prompt, the
-reasoning effort) changes the answers, and one run on one document
-cannot tell you by how much. A model asked the same question five times
-can answer it five ways. Ten questions about one report share that
+<p>Every choice in a configuration (the model, the prompt, the reasoning
+effort, a recipe or a tool set) changes the answers, and one run on one
+item cannot tell you by how much. A model asked the same question five
+times can answer it five ways. Ten questions about one report share that
 report’s quirks, so they are closer to one observation than to ten.</p>
 <p>On a labelled set of questions, the functions in this guide measure
 whether configuration A is more accurate than B, by how much, at what
@@ -359,14 +361,16 @@ the scorer records that answer as a <code>"budget_stop"</code>.</p>
 saying why a wrong output was wrong: <code>"parse_failure"</code>,
 <code>"refusal"</code>, <code>"not_in_document"</code>,
 <code>"wrong"</code>, <code>"budget_stop"</code> or
-<code>"error"</code>. <code><a href="../reference/hr_scorer.html">hr_scorer_exact()</a></code>, the default,
-compares text after folding case and white space. For reading recipes,
-use <code><a href="../reference/gr_scorer_answer.html">gr_scorer_answer()</a></code>. It counts an answer right when the
-answer contains any acceptable answer, after folding case, white space
-and thousands separators. Numbers are matched whole: <code>"12"</code>
-is not found in <code>".12"</code> or <code>"-12"</code>, but is found
-in <code>"12-15"</code>, and <code>"45.2"</code> in
-<code>"45.2m"</code>:</p>
+<code>"error"</code>. These are a scorer’s kinds. A coding-agent run has
+its own list, which says why a run did not pass;
+<code><a href="../articles/agent.html">vignette("agent")</a></code> gives it. <code><a href="../reference/hr_scorer.html">hr_scorer_exact()</a></code>,
+the default, compares text after folding case and white space. For
+reading recipes, use <code><a href="../reference/gr_scorer_answer.html">gr_scorer_answer()</a></code>. It counts an
+answer right when the answer contains any acceptable answer, after
+folding case, white space and thousands separators. Numbers are matched
+whole: <code>"12"</code> is not found in <code>".12"</code> or
+<code>"-12"</code>, but is found in <code>"12-15"</code>, and
+<code>"45.2"</code> in <code>"45.2m"</code>:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_scorer_answer.html">gr_scorer_answer</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">item</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>question <span class="op">=</span> <span class="st">"How many units?"</span>, document <span class="op">=</span> <span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
@@ -652,11 +656,13 @@ items.</p>
 <p><strong>Where the defaults came from.</strong> Three difficulty
 strata, a sample of ten and reading only held-out rows were set when the
 metric was added and have not been compared. <code>strata = NULL</code>
-reads difficulty from the same runs, and <code>seed</code> only makes
-the hand-check sample repeatable. All five are <code>untested</code>.
-These defaults are provisional: a measurement study now under way will
-inform them, and any change will be announced in NEWS. See “Where
-defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
+reads each pair’s difficulty from the other arms’ runs (with only two
+arms there are none, so one stratum is used and the result’s
+<code>note</code> says so), and <code>seed</code> only makes the
+hand-check sample repeatable. All five are <code>untested</code>. These
+defaults are provisional: a measurement study now under way will inform
+them, and any change will be announced in NEWS. See “Where defaults come
+from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
 <p><strong>How to test it.</strong> Here three arms share a blind spot
 on the first three items and each also fails items of its own, built
 with <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code>:</p>
@@ -685,31 +691,62 @@ with <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code>:</p>
 <p>Every pair is positively correlated, and every pair that is wrong
 together gives the same wrong answer, “no”. Most of that comes from the
 three items every arm gets wrong. With difficulty strata
-(<code>n_strata = 3</code>, the default), the function cuts the items by
-the share of runs that got them wrong:</p>
+(<code>n_strata = 3</code>, the default), the function cuts the items,
+for each pair, by the share of the <em>other</em> arms’ runs that got
+them wrong. The pair’s own runs are left out: counting them would put
+the items both arms miss in a stratum of their own, where phi is
+undefined, and the pooled phi could then never be positive.</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ec3</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_error_correlation.html">hr_error_correlation</a></span><span class="op">(</span><span class="va">eb</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">ec3</span><span class="op">$</span><span class="va">strata</span><span class="op">)</span></span>
+<span><span class="va">ec3</span><span class="op">$</span><span class="va">stratified_by</span></span>
+<span><span class="co">#&gt; [1] "other_arms"</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null</a></span><span class="op">(</span><span class="va">ec3</span><span class="op">$</span><span class="va">strata</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">ec3</span><span class="op">$</span><span class="va">pair_strata</span><span class="op">[</span>, <span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; 1 3 </span></span>
-<span><span class="co">#&gt; 8 4</span></span>
+<span><span class="co">#&gt; 1 2 </span></span>
+<span><span class="co">#&gt; 7 5</span></span>
 <span><span class="va">ec3</span><span class="op">$</span><span class="va">phi</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"arm_a"</span>, <span class="st">"arm_b"</span>, <span class="st">"stratum"</span>, <span class="st">"items"</span>, <span class="st">"both_wrong"</span>, <span class="st">"phi"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;             arm_a           arm_b stratum items both_wrong        phi</span></span>
-<span><span class="co">#&gt; 1 every-4:every=4 every-5:every=5       1     8          0 -0.3333333</span></span>
-<span><span class="co">#&gt; 2 every-4:every=4 every-5:every=5       3     4          3         NA</span></span>
-<span><span class="co">#&gt; 3 every-4:every=4 every-6:every=6       1     8          0 -0.2182179</span></span>
-<span><span class="co">#&gt; 4 every-4:every=4 every-6:every=6       3     4          4         NA</span></span>
-<span><span class="co">#&gt; 5 every-5:every=5 every-6:every=6       1     8          0 -0.2182179</span></span>
-<span><span class="co">#&gt; 6 every-5:every=5 every-6:every=6       3     4          3         NA</span></span></code></pre></div>
-<p>Tied shares leave two strata, not three. Stratum “3” holds q01 to q03
-and q12, which every-4 and every-6 get wrong as well. In it, one arm of
-each pair is wrong on all four items (every-5 is right on q12, but its
-partner is not), so phi there is undefined. The pooled phi then reads
-only the eight items of stratum “1”, where each arm’s errors fall on
-items of its own, and it comes out negative.</p>
+<span><span class="co">#&gt;             arm_a           arm_b stratum items both_wrong         phi</span></span>
+<span><span class="co">#&gt; 1 every-4:every=4 every-5:every=5       1     7          0 -0.40000000</span></span>
+<span><span class="co">#&gt; 2 every-4:every=4 every-5:every=5       2     5          3  0.61237244</span></span>
+<span><span class="co">#&gt; 3 every-4:every=4 every-6:every=6       1     7          1  0.09128709</span></span>
+<span><span class="co">#&gt; 4 every-4:every=4 every-6:every=6       2     5          3  1.00000000</span></span>
+<span><span class="co">#&gt; 5 every-5:every=5 every-6:every=6       1     6          0 -0.31622777</span></span>
+<span><span class="co">#&gt; 6 every-5:every=5 every-6:every=6       2     6          3  0.70710678</span></span>
+<span><span class="va">ec3</span><span class="op">$</span><span class="va">pairs</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"arm_a"</span>, <span class="st">"arm_b"</span>, <span class="st">"phi_pooled"</span>, <span class="st">"items_pooled"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;             arm_a           arm_b phi_pooled items_pooled</span></span>
+<span><span class="co">#&gt; 1 every-4:every=4 every-5:every=5 0.02182185           12</span></span>
+<span><span class="co">#&gt; 2 every-4:every=4 every-6:every=6 0.46991747           12</span></span>
+<span><span class="co">#&gt; 3 every-5:every=5 every-6:every=6 0.19543951           12</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/strwrap.html" class="external-link">strwrap</a></span><span class="op">(</span><span class="va">ec3</span><span class="op">$</span><span class="va">note</span><span class="op">)</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Each pair is stratified by the share of the other arms' scored runs on</span></span>
+<span><span class="co">#&gt; an item that were wrong. That difficulty is noisy when the other arms</span></span>
+<span><span class="co">#&gt; or runs are few, which leaves phi_pooled biased upward, toward the</span></span>
+<span><span class="co">#&gt; unstratified phi; give `strata` to adjust by a difficulty from outside</span></span>
+<span><span class="co">#&gt; the runs.</span></span></code></pre></div>
+<p>Each pair has its own strata, in <code>ec3$pair_strata</code> (one
+column per pair), so <code>ec3$strata</code> is <code>NULL</code>. With
+three arms a pair’s difficulty comes from the one remaining arm, which
+is either right or wrong on an item in all of its runs: two
+difficulties, so two strata, not three. For the first pair, every-4 and
+every-5, the other arm is every-6: stratum “2” holds the five items it
+gets wrong (q01 to q03, q06 and q12) and stratum “1” the other seven.
+The three items every arm misses now share a stratum with items only one
+arm misses, so phi is defined there. Every pair’s pooled phi stays above
+zero and below the unstratified value: about 0.02, 0.47 and 0.20 against
+0.17, 0.51 and 0.31. <code>items_pooled</code> is 12 for each pair: no
+stratum was dropped.</p>
+<p>Read the adjusted figure with care. A difficulty taken from one other
+arm is a rough measure, so part of what the arms share through
+difficulty alone stays in the pooled phi, which is biased upward, toward
+the unstratified value. The bias shrinks as arms and runs are added.
+Strata from outside the runs (<code>strata</code>, as
+<code><a href="../reference/hr_reference.html">hr_reference()</a></code> holds them) adjust without it.</p>
 </div>
 <div class="section level3">
-<h3 id="what-a-reader-keeps-gr_condensation_check">Facts a reader keeps: <code>gr_condensation_check()</code><a class="anchor" aria-label="anchor" href="#what-a-reader-keeps-gr_condensation_check"></a>
+<h3 id="what-a-reader-keeps-gr_condensation_check">Facts a reader keeps (document layer):
+<code>gr_condensation_check()</code><a class="anchor" aria-label="anchor" href="#what-a-reader-keeps-gr_condensation_check"></a>
 </h3>
 <p>A reader that carries a running draft through a document, as
 <code>refine</code> does, condenses as it goes. It can lose an early
@@ -853,10 +890,10 @@ begun to score, with class
 <span><span class="va">design</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mdd.html">hr_mdd</a></span><span class="op">(</span><span class="va">n</span>, n_clusters <span class="op">=</span> <span class="fl">50</span>, icc <span class="op">=</span> <span class="fl">0.1</span>, p_disc <span class="op">=</span> <span class="fl">0.15</span><span class="op">)</span></span>
 <span><span class="va">reg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_contrast.html">hr_register_contrasts</a></span><span class="op">(</span><span class="va">plan</span>, <span class="fu"><a href="../reference/hr_contrast.html">hr_contrast</a></span><span class="op">(</span><span class="st">"small"</span>, <span class="st">"large"</span>, margin <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span>, <span class="va">design</span><span class="op">)</span></span>
 <span><span class="va">reg</span></span>
-<span><span class="co">#&gt; &lt;hr_contrast_registration&gt; 1 contrast(s), 1 confirmatory; registered 2026-12-16T05:08:34.982Z</span></span>
+<span><span class="co">#&gt; &lt;hr_contrast_registration&gt; 1 contrast(s), 1 confirmatory; registered 2026-12-16T13:21:27.301Z</span></span>
 <span><span class="co">#&gt;  contrast       label        margin mdd cost_test</span></span>
 <span><span class="co">#&gt;  small vs large confirmatory 10.0   7.8 yes      </span></span>
-<span><span class="co">#&gt;   Margins and MDD in points; reference d453122a93af; hash 60805ecd9c0e</span></span></code></pre></div>
+<span><span class="co">#&gt;   Margins and MDD in points; reference d453122a93af; hash 7a29c7a3c6f5</span></span></code></pre></div>
 <p>Here the stand-in model finds each item easier or harder by document
 and by item, and <code>mock-small</code> is a little worse on every one.
 The governor allows the 3000 calls the benchmark needs:</p>
@@ -1398,7 +1435,14 @@ pairs every arm finished. It labels each comparison “detected: better”,
 “detected: worse”, “equivalent within margin”, “not detected” or
 “descriptive only”, and claims equivalence only when <code>margin</code>
 (0.10 by default) is at least the design’s MDD from
-<code><a href="../reference/hr_mdd.html">hr_mdd()</a></code>. A rerun arm, the reference run a second time,
+<code><a href="../reference/hr_mdd.html">hr_mdd()</a></code>. With two or more arms besides the rerun, those
+comparisons are one family (<code>adjust = "bonferroni"</code>, the
+default): each label is read from a wider interval, at level 1 - (1 -
+<code>conf</code>) / k for k comparisons, and that family interval is
+the one <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows. <code>lower</code> and
+<code>upper</code> in <code>$comparisons</code> stay each comparison’s
+own interval at <code>conf</code>, beside <code>lower_family</code> and
+<code>upper_family</code>. A rerun arm, the reference run a second time,
 shows how often a result flips by chance. These defaults are
 provisional: a measurement study now under way will inform them, and any
 change will be announced in NEWS. See “Where defaults come from” in
@@ -1475,8 +1519,16 @@ loose with a one-sided Clopper-Pearson bound and stops at the first that
 fails. Errors from one document go together, so the bound is taken on an
 effective number of items, <code>n / deff</code>, where the design
 effect <code>deff</code> is measured over the calibration half’s
-clusters at each threshold. <code>alpha</code> has no default, since you
-set it for the task:</p>
+clusters at each threshold. A threshold with no error among its items
+has no spread to measure, so there the bound counts clusters, not items
+(<code>zero_errors = "clusters"</code>, the default): it can pass only
+with at least <code>n_min = ceiling(log(delta) / log(1 - alpha))</code>
+clusters, 29 here, and the sequence starts at the strictest threshold
+that acts on that many items from that many clusters when one exists.
+<code>zero_errors = "items"</code> keeps the plain bound on items, and
+the record’s <code>notes</code> say when a passing threshold rests on
+it. <code>alpha</code> has no default, since you set it for the
+task:</p>
 <div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cal</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_gate_threshold.html">hr_gate_threshold</a></span><span class="op">(</span><span class="va">cal</span>, <span class="st">"stop"</span>, alpha <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">cal</span><span class="op">$</span><span class="va">gate</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"threshold"</span>, <span class="st">"n"</span>, <span class="st">"k"</span>, <span class="st">"deff"</span>, <span class="st">"ucb"</span>, <span class="st">"coverage"</span>, <span class="st">"status"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
@@ -1491,7 +1543,9 @@ among them is 0.094 (0.088 if the items were independent).</p>
 <p>A record becomes <code>"gating"</code> only when it has all four of
 these:</p>
 <ul>
-<li>a passing threshold;</li>
+<li>a passing threshold, whose items are not all in one cluster (the
+bound would then take them as independent with nothing to check it
+against);</li>
 <li>at least 100 wrong items in the graded set;</li>
 <li>a map that rises with the signal;</li>
 <li>a calibration error over at least 5 bins.</li>

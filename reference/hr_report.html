@@ -38,6 +38,7 @@ are triage rows; dev rows are reported first."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -45,6 +46,7 @@ are triage rows; dev rows are reported first."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -111,7 +113,9 @@ are triage rows; dev rows are reported first.</p>
 <span>  confirmatory <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  registration <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  auto_bootstrap_at <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>items <span class="op">=</span> <span class="fl">300</span>, clusters <span class="op">=</span> <span class="fl">30</span><span class="op">)</span>,</span>
-<span>  min_runs <span class="op">=</span> <span class="fl">5L</span></span>
+<span>  min_runs <span class="op">=</span> <span class="fl">5L</span>,</span>
+<span>  budget_stops <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"withhold"</span>, <span class="st">"drop_items"</span>, <span class="st">"count_wrong"</span><span class="op">)</span>,</span>
+<span>  registered_items <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"require"</span>, <span class="st">"note"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'hr_bench_report'</span></span>
@@ -189,6 +193,24 @@ intervals that can undercover use the same two numbers.</p></dd>
 <dd><p>The fewest runs for which the report gives intervals;
 below it the report is descriptive only. A whole number, 2 or more;
 default 5, untested: no simulation backs that number.</p></dd>
+
+
+<dt id="arg-budget-stops">budget_stops<a class="anchor" aria-label="anchor" href="#arg-budget-stops"></a></dt>
+<dd><p>What the registered non-inferiority test does when
+a reportable run of an arm the registration names ended in a budget
+stop: <code>"withhold"</code> (the default, the test is not run), <code>"drop_items"</code>
+(it runs on the items none of those arms was stopped on, and only when
+the stops look like the budget running out) or <code>"count_wrong"</code> (the
+stops count as wrong, as elsewhere in the report). See "Budget stops".
+Without a registration, or without such a stop, it changes nothing.</p></dd>
+
+
+<dt id="arg-registered-items">registered_items<a class="anchor" aria-label="anchor" href="#arg-registered-items"></a></dt>
+<dd><p>What a report with a registration does when the
+table does not hold the items the registration was made for:
+<code>"require"</code> (the default) refuses it with <code>hr_registration_mismatch</code>,
+<code>"note"</code> reports it and says so in a note. See "Registered items".
+Without a registration it changes nothing.</p></dd>
 
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
@@ -279,7 +301,19 @@ contrast passes, found by bisection. The search stops at 1e-6, and
 for a contrast with <code>cost_test = TRUE</code> at 1 / (B + 1), the smallest
 level the B bootstrap resamples of the cost bound resolve (1 / 2001,
 about 5.0e-4, at B = 2000); a value at that floor means at most the
-floor. <code>NULL</code> without one.</p></dd>
+floor. <code>NULL</code> without one. With budget stops, see <code>budget_stops</code>.</p></dd>
+
+<dt><code>budget_stops</code></dt>
+<dd><p><code>NULL</code> when no reportable run ended in a budget
+stop. Otherwise a list: <code>runs</code> and <code>items</code>, the number of such runs
+and of items with at least one, over every arm; <code>handling</code>, the
+<code>budget_stops</code> argument; <code>ni_items</code>, the number of items the
+registered test ran on (0 when it was not run, <code>NA</code> without a
+registration); <code>registered_runs</code> and <code>registered_items</code>, the same
+counts as <code>runs</code> and <code>items</code> over the arms the registration names
+(<code>NA</code> without one); and <code>ran_out</code>, under <code>"drop_items"</code> whether those
+stops look like the budget running out (<code>NA</code> otherwise, and in a
+descriptive report).</p></dd>
 
 <dt><code>registration</code></dt>
 <dd><p>The registration's hash, time and reference
@@ -461,6 +495,46 @@ independent pairs); the counts are q10 and q01 times it. Tango's
 interval is reported at the level the contrast was tested at, beside
 whether it reaches the same accuracy conclusion, and is not used in the
 verdict.</p>
+<p><strong>Budget stops.</strong> A run the governor stopped has
+<code>failure_kind = "budget_stop"</code> and counts as wrong (see <code><a href="hr_benchmark.html">hr_benchmark()</a></code>).
+For one arm's accuracy that errs on the safe side. For a difference between
+two arms it does not: an item stopped for both arms has a paired
+difference of exactly 0 whatever the arms would have answered, which pulls
+the difference and its bound toward 0 and can turn a failed
+non-inferiority test into a pass, and an item stopped for one arm alone
+counts against that arm only. A report with any such run says so in a
+note and in <code>budget_stops</code>, and <code>budget_stops</code> (the argument) sets what
+the registered test does with them:</p><ul><li><p><code>"withhold"</code> (the default) does not run the registered test: every
+tested column of <code>ni</code>, <code>estimate</code> and <code>cost_diff</code> included, is <code>NA</code>, and
+the verdict prints as "not tested".</p></li>
+<li><p><code>"drop_items"</code> runs it on the items on which no run of a registered arm
+was stopped, in the clusters that still have such an item, with cluster
+resamples of their own drawn from <code>seed</code>. That is a test on the complete
+items, fair only when what stopped an item is unrelated to how the arms
+differ on it, so it runs only when the stops look like the budget
+running out: the stopped items are the last ones in <code>bench</code> (the order
+<code><a href="hr_benchmark.html">hr_benchmark()</a></code> ran them in), and at most the first of them has runs
+that were not stopped. A stop can also follow the item or the arm (a
+request over the output limit, a model that is not allowed or has no
+price, a reader's own cap on a long document); leaving those items out
+favours the arm that was stopped, so with any other pattern the test is
+withheld as under <code>"withhold"</code> and a note says the stops depend on the
+item or the arm. The pattern cannot prove the cause: even when it holds,
+the result stands for every item only if the order of the items is
+unrelated to how the arms differ, and the design MDD shown is still the
+one registered for every item. With fewer than two clusters left the
+test is not run.</p></li>
+<li><p><code>"count_wrong"</code> runs it on every item with the stops counted as wrong,
+as the rest of the report does, and a note says the verdict may be the
+stops' doing.</p></li>
+</ul><p>Only stops on an arm the registration names count here: stops on another
+arm leave the registered test as it is, on every item. A descriptive
+report (fewer than <code>min_runs</code> runs, or one cluster) tests nothing; with
+such stops its <code>ni</code> table also leaves <code>estimate</code> and <code>cost_diff</code> <code>NA</code>
+unless <code>budget_stops</code> is <code>"count_wrong"</code>.</p>
+<p>Accuracy, the contrasts, cost and every other table count a stop as wrong
+under all three. The best remedy is to run the benchmark again with a
+governor sized for it.</p>
 <p>A registration, or <code>confirmatory = TRUE</code>, makes the report evidence: a
 <code>bench</code> with any row outside the test and final splits (dev, exploratory
 or calibration) or marked not reportable is then refused with an error of
@@ -471,6 +545,33 @@ and a registration changed after it was made is refused (class
 <code>hr_registration_changed</code>). A registration read back with
 <code><a href="hr_store_get.html">hr_store_get()</a></code> has <code>origin = "file"</code> and is checked by the SHA-256 of
 its stored form, its <code>record_sha256</code>.</p>
+<p><strong>Registered items.</strong> A registration fixes the margin before the results are seen, and that
+holds only if the items are fixed too: a table cut down to chosen items
+after scoring can pass a margin the whole benchmark fails. So with a
+registration from <code><a href="hr_contrast.html">hr_register_contrasts()</a></code> the report checks two things.</p><ul><li><p>An <code><a href="hr_benchmark.html">hr_benchmark()</a></code> result keeps one trace for every run, and each
+names its item. Every item those traces name must still have rows in
+<code>bench</code>. Leaving out an arm keeps every item and is allowed. So is
+leaving out the rows of a split that is not evidence: a benchmark run
+on <code>split = c("dev", "test")</code> is reported from its test rows, and the
+items of the dev split are not counted as removed. This rests on the
+split each trace records; a trace that records none (a benchmark saved
+by an older version) is counted whatever its split was.</p></li>
+<li><p>The report must score at least as many items as the registered design,
+the <code>n_items</code> of the <code><a href="hr_mdd.html">hr_mdd()</a></code> given to <code><a href="hr_contrast.html">hr_register_contrasts()</a></code>:
+the design MDD the margin was checked against assumes that many. A
+benchmark run on only part of the registered splits, or with unlabelled
+items left out, can fall short.</p></li>
+</ul><p>Under <code>registered_items = "require"</code>, the default, a table that fails
+either check is refused with an error of class
+<code>hr_registration_mismatch</code>. Under <code>"note"</code> the report is made and a note
+gives the counts and says the verdicts are not the registered test.</p>
+<p>The checks have limits. A table with no traces (a plain data frame given
+a reference hash, or a benchmark whose <code>traces</code> attribute was removed)
+has no record of the items it ran, so only the count is checked. A
+registration does not record which items it was made for, so a table
+with enough items, none of them known to be missing, passes. The post
+hoc registration <code><a href="hr_effort_check.html">hr_effort_check()</a></code> makes has no design and is not
+checked.</p>
 <p>Below 5 runs (<code>min_runs</code>) the report is descriptive only: point estimates without
 intervals, resamples or rank intervals. Cost and pass^k intervals (BCa),
 rank intervals and the frontier share come from the cluster bootstrap in

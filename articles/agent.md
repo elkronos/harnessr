@@ -79,7 +79,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/RtmpCSaAic/toy-36051b12ece0 (HEAD)
+#> <ag_task> add-one at /tmp/Rtmpkrp7Iw/toy-3c6b4b2e0574 (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -122,7 +122,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpCSaAic/run-36051f679250
+#>   folder: /tmp/Rtmpkrp7Iw/run-3c6b9507125
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -160,9 +160,9 @@ the state after the latest step; `trace.json` every request and event;
 `result.json` the terminal state and the numbers; and `report.html` a
 page for reading the run.
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md)
-reads a folder back, and
-[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)
-rebuilds its page.
+reads a folder back as the object
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+returned. The next section says how to read what is in it.
 
 ``` r
 
@@ -173,7 +173,134 @@ str(jsonlite::fromJSON(file.path(run_dir, "result.json"))[c("status", "stop_reas
 #>  $ steps      : int 3
 ```
 
-## Diagnosing runs
+## What a run did
+
+A run leaves four things to read, from the shortest to the fullest. All
+of them read the record; none calls a model.
+
+1.  The result, `res` or `ag_result(run_dir)`: how the run ended and
+    why.
+2.  `report.html` in the run folder: one page for a person.
+3.  `hr_decisions(res$trace)`: who chose what, as a data frame.
+4.  `hr_trace_html(res$trace, timeline = TRUE)`: a page with the run
+    drawn step by step.
+
+For many runs at once there is
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
+and for one run in detail
+[`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md);
+both are below.
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
+walks through all of this on one run, with what it cost and what each
+module changed.
+
+The result says how the run ended, in which state and for what reason,
+and how much it used:
+
+``` r
+
+res[c("status", "stop_reason", "failure_kind", "steps", "calls", "denials", "spent_usd")]
+#> $status
+#> [1] "passed"
+#> 
+#> $stop_reason
+#> [1] "tests_pass"
+#> 
+#> $failure_kind
+#> [1] NA
+#> 
+#> $steps
+#> [1] 3
+#> 
+#> $calls
+#> [1] 3
+#> 
+#> $denials
+#> [1] 0
+#> 
+#> $spent_usd
+#> [1] 0
+```
+
+`report.html` holds the state and what it means, a table of the run’s
+numbers, the test rounds, the settings that differ from the reference
+configuration, the decisions, the context at the end, any assumptions or
+questions the model listed, the final message and the patch. Below that
+comes the trace: cost, every request, and the typed events (run setup,
+tool calls, policy decisions, guards, checkpoints and repair rounds).
+`ag_report(res)` builds the page again, at another path if you give one.
+“A report of a run” in
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
+covers the trace part and its options.
+
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+lists each choice on the trace with its reason and who made it. Every
+run starts with one row for each of its main settings (the model, the
+loop, the tools, the context strategy, the verifier, the repair rounds,
+the sandbox and the caps), from the default, the profile, the
+configuration or an argument. The rows after that are the choices made
+while it ran: a test round’s outcome, a cap that stopped it, a best
+attempt that was kept.
+
+``` r
+
+dec <- hr_decisions(res$trace)
+dec[dec$actor == "user" | dec$point != "setup", c("step", "point", "choice", "reason", "actor")]
+#>    step            point                   choice            reason   actor
+#> 1     1            setup model.actor = mock-model from the argument    user
+#> 19   28 guard: test_gate                   passed         1 passed. harness
+```
+
+The report has no timeline.
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+with `timeline = TRUE` writes a separate page that draws the steps from
+left to right: a bar for each request, taller for more tokens, a row of
+marks for the tool calls, compactions, guards and repair rounds, and the
+cost so far. It returns the path of the page.
+
+``` r
+
+page <- hr_trace_html(res$trace, tempfile(fileext = ".html"), timeline = TRUE)
+file.exists(page)
+#> [1] TRUE
+```
+
+### Why a run did not pass
+
+The status says how a run ended. The failure kind, `res$failure_kind`,
+says why, finely enough to group runs by it. It is `NA` for a run that
+ended `"passed"` or `"submitted"`, and it is also in `result.json`. It
+is worked out from the result and the events on the trace, so it needs
+nothing the run did not record.
+
+| Failure kind | What it means |
+|----|----|
+| `no_patch` | The run ended `"failed"` with no change to the code. |
+| `tests_failed:visible` | The tests the model could run still failed at the end. |
+| `tests_failed:hidden_only` | The visible tests passed; the hidden tests failed. |
+| `tests_failed:never_ran` | The hidden tests failed, and no visible test ran before the end by any route: no `run_tests` call, no test command through `bash`, no visible gate round. |
+| `tests_failed:bash_only` | The hidden tests failed; the model ran tests only as commands through `bash`, never with `run_tests`, and no visible gate round ran. |
+| `tests_failed` | The tests failed, and none of the kinds above applies. |
+| `cap:<limit>` | A cap stopped the run, such as `cap:max_usd` or `cap:max_steps`. |
+| `guard:<name>` | A guard stopped the run, such as `guard:repeat`. |
+| `denied` | Too many tool calls were denied by the policy. |
+| `stopped` | The `STOP` file, or an interrupt, stopped the run. |
+| `model_error` | A model call failed. |
+| `oom` | The test run ran out of memory. |
+| `secret` | The output carried a credential’s value and was withheld. |
+| `task_invalid` | The task’s hidden tests already passed before the run. |
+| `other` | Anything else: a harness error, or a status not listed here. |
+
+The three kinds that name hidden tests separate failures that look
+alike. `tests_failed:hidden_only` is a change that satisfied every test
+the model could see and still was not right. `tests_failed:never_ran` is
+a model that finished without checking its work at all, and
+`tests_failed:bash_only` one that checked it only with its own commands,
+which is what to expect under `tools.catalog = "bash_only"`. “The test
+gate and repair rounds” below shows a `tests_failed:visible` run and a
+`tests_failed:hidden_only` one.
+
+### A folder of runs
 
 A pass rate says how often runs passed, not why the others did not.
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
@@ -190,16 +317,11 @@ d <- ag_diagnose(run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 0% on tools (0% on test runs).
+#> - Of 2 second(s) in all, 0% went waiting on the model, 0% on tools (0% on test runs).
 d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 #>   status steps tool_calls tool_errors tests_unrun
 #> 1 passed     3          2           0           0
 ```
-
-For one run, `hr_trace_html(trace, timeline = TRUE)` draws its steps
-from left to right: a bar for each request, taller for more tokens, a
-row of marks for the tool calls, compactions, guards and repair rounds,
-and the cost so far.
 
 Read over many runs, the findings point at faults no single run shows: a
 test command that never found its tests, a path the tools kept refusing,
@@ -207,6 +329,109 @@ a rule that denied useful work, or compactions that keep throwing away
 the prompt cache. `d$issues` lists each one, so
 `table(d$issues$kind, d$issues$what)` shows which kinds come up most. A
 text that holds a credential’s value is withheld.
+
+Three more tables say what the parts of the harness did in each run:
+
+``` r
+
+d$modules[d$modules$fires > 0, c("kind", "name", "fires", "first_step", "last_step")]
+#>    kind      name fires first_step last_step
+#> 11 tool      edit     1         25        25
+#> 19 tool      view     1         21        21
+#> 20 loop react_min     6         20        30
+d$fill[, c("requests", "max_tokens", "fill_max", "share_over_half")]
+#>   requests max_tokens     fill_max share_over_half
+#> 1        3     240000 0.0007458333               0
+d$duplicate_share[, c("results", "tokens", "duplicate_tokens", "duplicate_share")]
+#>   results tokens duplicate_tokens duplicate_share
+#> 1       2     28                0               0
+```
+
+`d$modules` is
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
+for each run: one row per module that has a card, with how often it
+fired and at which steps. It shows a context strategy that never fired,
+or a tool the model never called. A module with no fires is in the table
+with `fires` 0. “Module cards” in
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
+says what a card holds, and a printed configuration lists the modules it
+switches on (see
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)).
+`d$fill` says how close the prompts came to `context.max_tokens`:
+`fill_max` is the largest share one request filled, and
+`share_over_half` the share of requests past half. `d$duplicate_share`
+says how much of the tool output repeated an earlier result word for
+word, which is what `tools.view_unchanged` saves.
+
+### One run in detail
+
+[`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
+reads one run’s trace and reports where it went wrong: compactions,
+repeated tool results and calls, the largest turns, whether the
+near-budget guard fired, streaks of failures, and three surprises.
+
+``` r
+
+m <- ag_trace_mine(res$trace)
+names(m)
+#> [1] "compactions"       "recall_need"       "duplicates"       
+#> [4] "repeated_steps"    "largest_turn"      "near_budget"      
+#> [7] "failure_streaks"   "has_visible_tests" "surprises"
+m$duplicates
+#>   tools results duplicates tokens duplicate_tokens share
+#> 1  view       1          0     18                0     0
+#> 2 other       1          0     10                0     0
+m$surprises
+#> [1] kind   step   detail
+#> <0 rows> (or 0-length row.names)
+```
+
+This run was short and clean: no tool result repeated an earlier one,
+and there are no surprises. In a longer one, `m$failure_streaks` lists
+two or more failed tool calls or visible test runs in a row.
+`m$surprises` has three kinds: `regression`, a visible repair round that
+passed fewer tests than an earlier one; `repeat_failure`, the same call
+failing twice in a row; and `claimed_success`, a final reply that claims
+success when the last visible test result did not pass. Only test
+results the model was shown are read, never hidden ones. `m$recall_need`
+counts the tool results a compaction cut whose file paths or identifiers
+came up again later. It is an upper bound: a name mentioned again is not
+proof that the cut text was needed.
+
+[`ag_restart_brief_from_trace()`](https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.md)
+writes what a fresh start would need to know as Markdown: the task, its
+constraints, the files changed so far, the last visible test result,
+what was tried and the open questions. It is not
+[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
+which goes on from the checkpoint with the whole conversation.
+
+``` r
+
+cat(ag_restart_brief_from_trace(res$trace), sep = "\n")
+#> ## Task
+#> 
+#> Make f() add one to its argument.
+#> 
+#> ## Constraints
+#> 
+#> None stated.
+#> 
+#> ## Files changed so far
+#> 
+#> - R/a.R
+#> 
+#> ## Last visible test result
+#> 
+#> No test output is available.
+#> 
+#> ## What was tried
+#> 
+#> - Round 1: passed (0 visible tests failed).
+#> 
+#> ## Open questions
+#> 
+#> None.
+```
 
 ## Tools and the policy
 
@@ -288,7 +513,15 @@ credentials are kept out, and auditing runs.
 The tests run once the model finishes. If they fail, the failures go
 back to the model and the loop goes on, up to `repair.rounds` (3) more
 times. If the rounds run out, the run ends `"failed"` and the best
-attempt, the one with the fewest failures, is put back.
+attempt is put back: the one with the most passed expectations, then the
+fewest failed, the later one on a tie (`repair.keep_best`, on by
+default; off leaves the last attempt; `repair.best_by = "fails"`
+restores the earlier rule, the fewest failed alone and the earliest on a
+tie). Keeping the best attempt is recorded as a decision, so
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+and the report show it. In the run below both attempts fail the same
+test, so the last one is the best, nothing is put back, and the
+decisions hold only the two test runs.
 
 ``` r
 
@@ -302,22 +535,87 @@ failed$status
 #> [1] "failed"
 vapply(failed$rounds, function(r) r$detail, "")
 #> [1] "1 failed, 0 passed." "1 failed, 0 passed."
+failed$failure_kind
+#> [1] "tests_failed:visible"
+dec <- hr_decisions(failed$trace)
+dec[dec$point != "setup", c("step", "point", "choice", "reason")]
+#>    step            point choice              reason
+#> 19   24 guard: test_gate failed 1 failed, 0 passed.
+#> 20   29 guard: test_gate failed 1 failed, 0 passed.
 ```
+
+### Hidden tests
+
+A task can carry tests the model never sees. `ag_task(hidden = )` takes
+a named list of file contents, each name a path inside the repository.
+The files are written into the copy only while the gate runs, and their
+output is never sent to the model. Repair rounds use the visible tests.
+Once those pass, or the rounds run out, the hidden tests run once and
+decide `"passed"` or `"failed"`.
+
+Here the visible test checks one value and the hidden one checks two.
+The scripted model makes `f()` return 2 whatever it is given, which is
+enough for the test it can see:
+
+``` r
+
+held <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one-held",
+  hidden = list("tests/testthat/test-hidden.R" =
+    "test_that('f adds one to each', expect_equal(f(c(1, 2)), c(2, 3)))"))
+shortcut <- hr_script_client(list(
+  list(reply = "", tool_calls = list(call("h1", "edit", path = "R/a.R",
+                                          old_text = "x + 0", new_text = "2"))),
+  "Done."))
+hid <- ag_run(held, shortcut, hr_config("automated"), model = "mock-model",
+              run_dir = tempfile("run-"))
+hid[c("status", "stop_reason", "failure_kind")]
+#> $status
+#> [1] "failed"
+#> 
+#> $stop_reason
+#> [1] "hidden_tests"
+#> 
+#> $failure_kind
+#> [1] "tests_failed:hidden_only"
+```
+
+A hidden file may replace a test file the repository already has. That
+file is taken out of the copy before the model starts, unless the task
+says `replaced = "keep"`, and is put back after the gate, so the patch
+holds only the model’s changes.
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
+covers tasks mined from a package’s history, which use hidden tests this
+way.
+
+Two more settings bear on hidden tests, and both are off by default.
+`verifier.baseline = TRUE` runs the deciding tests once on the untouched
+copy before the model starts; hidden tests that already pass mark the
+task invalid, and the run ends `"error"` with the failure kind
+`task_invalid`. `safety.new_tests = TRUE` lets the model create new
+files named `tests/testthat/test-*.R`. They run in the visible rounds,
+are taken out before the hidden tests run, and are left out of the
+patch; the existing tests stay protected. The `"automated"` profile
+refuses it.
 
 ## Guards and caps
 
 The loop watches for a model that is stuck. The same call three times in
 a row gets one warning, and three more in a row stop the run
-(`"guard"`); three malformed calls in a row stop it too. A reply cut off
-at the output limit is continued; one cut off before anything in it
-could be kept, such as a tool call too large for the cap, is asked again
-with a larger cap, up to the model’s limit, and then the model is asked
-to take smaller steps. `guards.max_continuations` (2) bounds how many
-times in a row, and `guards.continue_truncated = FALSE` turns both off:
-a cut text reply is taken as the final reply, and a cut request that
-kept nothing ends the run as `"error"`. A model that finishes without
-changing anything is asked once whether it meant to. Near its budget the
-model is told to finish.
+(`"guard"`). `guards.repeat_threshold` (3) sets the count: the warning
+comes at the threshold and the stop at twice it. Three malformed calls
+in a row stop the run too. A reply cut off at the output limit is
+continued; one cut off before anything in it could be kept, such as a
+tool call too large for the cap, is asked again with a larger cap, up to
+the model’s limit, and then the model is asked to take smaller steps.
+`guards.max_continuations` (2) bounds how many times in a row, and
+`guards.continue_truncated = FALSE` turns both off: a cut text reply is
+taken as the final reply, and a cut request that kept nothing ends the
+run as `"error"`. A model that finishes without changing anything is
+asked once whether it meant to (`guards.empty_patch`, on by default). At
+`guards.near_budget_fraction` (0.9) of any cap the model is told, once,
+to finish now; that one request may use the governor’s reserve. The
+trace records it as a guard event named `near_budget`, and
+`ag_trace_mine()$near_budget` says whether it fired.
 
 The governor counts every step, so whichever cap comes first stops the
 run cleanly, as `"budget"`. “Caps” in
@@ -343,16 +641,73 @@ capped[c("status", "stop_reason", "steps")]
 ```
 
 The eight terminal states are `"passed"`, `"failed"`, `"submitted"` (the
-task has no tests), `"budget"`, `"guard"`, `"denied"`, `"stopped"` and
-`"error"`. Each writes its folder and its report.
+task has no tests, or the model was told to stop with its questions and
+did), `"budget"`, `"guard"`, `"denied"`, `"stopped"` and `"error"`. Each
+writes its folder and its report. For a run that did not pass,
+`failure_kind` says why (see “Why a run did not pass” above):
+
+``` r
+
+capped$failure_kind
+#> [1] "cap:max_steps"
+```
+
+## Assumptions, questions and stated confidence
+
+Two settings ask the model to say more about its own work. Both are off
+by default, and switching either on changes the requests.
+
+`oversight.on_underspecified` says what the model is told to do with a
+task that leaves things open. `"none"`, the default, adds nothing.
+`"proceed_with_assumptions"` asks it to list its assumptions when it
+finishes. `"stop_with_questions"` asks it to stop with its questions
+instead of guessing; a run whose model does so ends `"submitted"` with
+the stop reason `"questions"`. The result and the report carry either
+list.
+
+``` r
+
+asking <- hr_script_client(list(
+  "I changed nothing yet.\n\nQuestions:\n- Should f() accept character input?"))
+asked <- ag_run(task, asking,
+                hr_config("automated", oversight.on_underspecified = "stop_with_questions"),
+                model = "mock-model", run_dir = tempfile("run-"))
+asked[c("status", "stop_reason", "questions")]
+#> $status
+#> [1] "submitted"
+#> 
+#> $stop_reason
+#> [1] "questions"
+#> 
+#> $questions
+#> [1] "Should f() accept character input?"
+```
+
+`oversight.self_confidence = TRUE` asks the model to end its final
+message with a line such as `Confidence: 4/5`, how likely it thinks its
+change is to pass the tests. The run stores it as `self_confidence`, a
+share of 1, in the result and `result.json`, and as the signal
+`ag.self_confidence` on the trace (`ag.self_confidence_missing` when the
+line is absent). Nothing acts on it. Check it against outcomes with
+[`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md)
+before you trust it;
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+covers signals.
 
 ## Stopping, resuming and replaying
 
 To stop a run, write a file named `STOP` into its folder; the run stops
 before its next step, as `"stopped"`.
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
-starts it again from its checkpoint, with what is left of its caps. It
-refuses a configuration other than the one the run started with.
+starts it again from its checkpoint, with what is left of its caps. A
+run that ended `"stopped"` or `"error"`, or that was killed while
+running, can resume; one that ended in any other state is done. So is a
+run whose error is the harness’s own verdict, stop reason
+`"task_invalid"` or `"secret_in_output"`: it is final, and
+[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+refuses it with an error of class `ag_not_resumable`. A configuration
+other than the one the run started with is an error of class
+`ag_config_mismatch`.
 
 ``` r
 
@@ -370,6 +725,19 @@ whether the replay ended with the same patch.
 ag_replay(run_dir)$same_patch
 #> [1] TRUE
 ```
+
+[`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md)
+checks that a recording reproduces its patch. A recorded trace also
+answers other questions with no model:
+[`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md)
+says what another context strategy would have sent on the same run,
+[`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md)
+what a compaction cut, and
+[`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md)
+what the prompt cache would have cost under other assumptions. “Another
+context strategy, offline” in
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
+shows them.
 
 ## Running with a real model
 

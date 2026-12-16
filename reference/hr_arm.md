@@ -45,13 +45,22 @@ hr_arm(name, run, params = list(), derived_from = NULL, version = "0.0.1")
 An object of class `hr_arm`: a list of `name`, `run`, `params`,
 `derived_from`, `version` and `hash`, a SHA-256 hash of the other five
 that changes when the arm's code, settings or version do. The code is
-hashed as text, with the values it names from the environment it was
-made in: the workspace for an arm written at top level, or the function
-of yours that built it. An arm that reads a global prompt therefore has
-a new hash when that prompt changes, and the same arm has the same hash
-in every session and after
-[`saveRDS()`](https://rdrr.io/r/base/readRDS.html). A function from a
-package is hashed by its code and the package's name.
+hashed as text, with the values it names where it would find them: in
+the environment it was made in (the workspace for an arm written at top
+level, or the function of yours that built it) and in the environments
+around that one, out to the workspace. A helper function of yours found
+that way is hashed the same way, with the values it reads in turn. An
+arm that reads a global prompt therefore has a new hash when that prompt
+changes, whether it reads it itself, through a helper, or from inside a
+function that built the arm, and the same arm has the same hash in every
+session and after [`saveRDS()`](https://rdrr.io/r/base/readRDS.html). A
+function from a package is hashed by its code and the package's name,
+and what it reads inside the package is not followed. A value the code
+assigns with `<<-` (a call counter, a log, a cache) is its state, not a
+setting, and is not hashed, so using a helper before the arm is built
+does not change the hash. A value the code reaches some other way (with
+[`get()`](https://rdrr.io/r/base/get.html), from a file, from an option)
+is not seen: change `version` when such a value changes.
 
 ## Details
 

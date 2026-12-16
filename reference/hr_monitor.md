@@ -2,7 +2,8 @@
 
 `hr_monitor()` compares the last `window` runs with the `window` runs
 before them, in the order given: the pass rate (a difference of two
-proportions with a Wald interval), the mean cost per run and the mean
+proportions with a Wald interval, or a Newcombe interval when
+`pass_interval` asks for one), the mean cost per run and the mean
 denials per run (Welch intervals). A metric drifted when its interval
 leaves out zero.
 
@@ -14,7 +15,9 @@ hr_monitor(
   window = 20L,
   mode = c("report", "propose", "off"),
   conf = 0.95,
-  config = NULL
+  config = NULL,
+  pass_interval = c("wald", "newcombe"),
+  min_known = NULL
 )
 ```
 
@@ -36,7 +39,8 @@ hr_monitor(
 
 - conf:
 
-  The confidence level of the intervals.
+  The confidence level of the intervals, a number strictly between 0 and
+  1.
 
 - config:
 
@@ -44,15 +48,61 @@ hr_monitor(
   [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
   or `NULL`. Its `improve.mode` sets `mode` when `mode` is not given.
 
+- pass_interval:
+
+  The interval for the change in pass rate: `"wald"` (the default), or
+  `"newcombe"`, the hybrid score interval built from the Wilson interval
+  of each window (Newcombe 1998, method 10), which does not collapse to
+  a point when a pass rate is 0 or 1.
+
+- min_known:
+
+  The fewest known (non-missing) values each window must have before a
+  zero-width interval may count as a drift: a whole number of at least
+  1, or `NULL` (the default) for the floor that matches `conf`. That
+  floor is the smallest count `n` at which two constant windows of `n`
+  values that differ are significant at level `1 - conf` under an exact
+  two-sided permutation test, whose p-value is `2 / choose(2 * n, n)`
+  (for the pass rate this is Fisher's exact test of all passing against
+  all failing): 3 at `conf = 0.9`, 4 at 0.95, 5 at 0.99. It is chosen so
+  that a zero-width interval is not trusted where an exact test at the
+  same level would not reject. `min_known = 1` lets every zero-width
+  interval count. The cost and denial metrics need two known values in
+  each window to have an interval at all, whatever `min_known` is.
+
 ## Value
 
 An object of class `hr_monitor`: a list with `table` (one row per
 metric: `metric`, `before`, `recent`, `change`, `lower`, `upper`,
-`drifted`), `drifted` (the metrics that drifted), `proposals` (under
-`"propose"`, a data frame of `metric` and `hypothesis`) and `mode`.
-`NULL`, invisibly, under `"off"`.
+`drifted`), `drifted` (the metrics that drifted), `undecided` (the
+metrics whose zero-width interval leaves out zero but has fewer than
+`min_known` known values in a window, so they were not judged),
+`min_known` (the floor used), `proposals` (under `"propose"`, a data
+frame of `metric` and `hypothesis`), `mode` and `window`. `NULL`,
+invisibly, under `"off"`.
 
 ## Details
+
+An interval can have no width: the Wald interval when every run of each
+window passed or every run failed, a Welch interval when the value is
+the same for every run of each window. Such an interval is the change
+itself, so it leaves out zero whenever the two windows differ, and the
+metric drifted: all passing then all failing is a drift, and so is a
+constant cost that became another constant cost.
+
+A zero-width interval claims more certainty than a few runs can give:
+two known costs of 0.1 followed by two of 0.2 give the interval 0.1 to
+0.1. So a zero-width interval counts as a drift only when each window
+has at least `min_known` known (non-missing) values of the metric. With
+fewer, the metric is not marked as drifted, no proposal is drafted from
+it, and it is listed in `undecided` and named in the printed report: the
+monitor could not judge it. The table still shows the change and the
+interval as computed. `min_known` applies to zero-width intervals only;
+an interval with width already reflects how many values it was built
+from. For the pass rate, `pass_interval = "newcombe"` gives an interval
+that keeps its width at 0 and 1, so it never needs the floor. A window
+with no known outcome has no interval, and the metric is not marked as
+drifted.
 
 With `mode = "report"` the result says what drifted. With
 `mode = "propose"` it also drafts, for each drift, a hypothesis to test
@@ -158,15 +208,17 @@ Other harness:
 runs <- data.frame(passed = c(rep(TRUE, 18), FALSE, FALSE, rep(c(TRUE, FALSE), 10)),
                    spent_usd = c(rep(0.1, 20), rep(0.2, 20)))
 hr_monitor(runs, window = 20)
-#> <hr_monitor> report, two windows of 20 runs: drifted: pass_rate
+#> <hr_monitor> report, two windows of 20 runs: drifted: pass_rate, usd_per_run
 #>       metric before recent change  lower  upper drifted
 #>    pass_rate    0.9    0.5   -0.4 -0.656 -0.144    TRUE
-#>  usd_per_run    0.1    0.2    0.1  0.100  0.100   FALSE
+#>  usd_per_run    0.1    0.2    0.1  0.100  0.100    TRUE
 
 # The mode a run configuration sets.
 hr_monitor(runs, window = 20, config = hr_config(improve.mode = "propose"))$proposals
-#>      metric
-#> 1 pass_rate
-#>                                                                                                                                                       hypothesis
-#> 1 Over the last 20 runs the pass rate moved from 0.9 to 0.5. Test, on held-out tasks, whether the configuration of the recent runs differs from the earlier one.
+#>        metric
+#> 1   pass_rate
+#> 2 usd_per_run
+#>                                                                                                                                                          hypothesis
+#> 1    Over the last 20 runs the pass rate moved from 0.9 to 0.5. Test, on held-out tasks, whether the configuration of the recent runs differs from the earlier one.
+#> 2 Over the last 20 runs the cost per run moved from 0.1 to 0.2. Test, on held-out tasks, whether the configuration of the recent runs differs from the earlier one.
 ```

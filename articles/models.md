@@ -294,7 +294,13 @@ for it back, shortest length first, and stops after the first length
 that falls short. The effective window is the longest length up to which
 every length recalled the codes. The probe prices itself before it sends
 anything and refuses a model with no price or an estimate above
-`max_usd`.
+`max_usd`; for a model registered with `reasoning = TRUE` the estimate
+prices each reply at the larger output cap such a request is sent with
+(`hr_options("reasoning_floor")`). When `max_usd` or a session limit
+refuses a request part-way, the probe returns what it measured:
+`stop_reason` is `"budget"` or `"limit"`, `refused_at` is the length it
+interrupted, and the window is printed as “at least” the longest length
+that ran in full.
 
 This mock stands in for a model that loses track past about 6,000
 tokens:
@@ -316,7 +322,7 @@ probe
 #>      2,000 tokens  100% recalled
 #>      4,000 tokens  100% recalled
 #>      8,000 tokens    0% recalled
-#>   Spent 0.0033 US dollars (estimate 0.0096).
+#>   Spent 0.0042 US dollars (estimate 0.00961).
 hr_model_info("probe-mock")$effective_window
 #> [1] 4000
 ```
@@ -623,7 +629,7 @@ bad <- file.path(tempdir(), "models-guide-bad.csv")
 writeLines(c("id,input_usd,output_usd", "gpt-4.1,2,8", "gpt-4.1-mini,two,1.6"), bad)
 err <- tryCatch(hr_load_models(bad), hr_bad_models_file = function(e) e)
 conditionMessage(err)
-#> [1] "Models file '/tmp/Rtmp6ScyHe/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
+#> [1] "Models file '/tmp/RtmpfPU918/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
 c(row = err$row, column = err$column)
 #>         row      column 
 #>         "2" "input_usd"
@@ -701,14 +707,13 @@ other 5,000 sent plain:
 
 ``` r
 
+# Illustrative prices for a stand-in model.
+hr_register_model("claude-example", context_window = 200000, max_output = 4096,
+                  input_usd = 3, output_usd = 15, cached_input_usd = 0.30,
+                  cache_write_usd = 3.75)
 hr_estimate_cost("claude-example", 120000, 4000, cached_input_tokens = 100000,
                  cache_write_tokens = 15000)
-#> Warning in model_unknown(sprintf(paste0("Model '%s' is not in the registry;
-#> matched family pattern '%s' ", : Model 'claude-example' is not in the registry;
-#> matched family pattern '^claude-' -> 200000-token context, 4096-token output.
-#> Verify with hr_model_info('claude-example'), and correct it with
-#> hr_register_model() if that is wrong.
-#> [1] NA
+#> [1] 0.16125
 ```
 
 That is 100,000 tokens at 0.30 US dollars per million, 15,000 at 3.75,
@@ -728,6 +733,13 @@ hr_estimate_cost("local-llama", 120000, 4000)
 hr_estimate_cost("gateway-embed", 1e6)
 #> [1] 0.05
 ```
+
+These estimates take the cached tokens you give them. For a run you have
+already recorded,
+[`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md)
+replays its requests against a prompt cache and prices each one with the
+same four rates, without calling a model: “What did it cost?” in
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md).
 
 `detail = TRUE` returns a data frame that also says where the figure’s
 prices came from: `priced` (whether the model has a price), `as_of` (the
@@ -754,8 +766,8 @@ The second call warned that `acme-chat-7` is not in the registry, and
 its row says why the figure is missing: no price, and an entry that is a
 guess. Every report of a cost in dollars, such as
 [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md),
-carries the same `priced`, `as_of` and `certain` columns, as “What a run
-records” in
+carries the same `priced`, `as_of` and `certain` columns, as “What a
+document run records” in
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
 shows for a document run. The figure is an estimate: it uses the token
 counts you give and the prices you set, and it does not know about a
@@ -1116,17 +1128,18 @@ p <- m[!is.na(m$input_usd_per_1m), c("id", "as_of")]
 p$age_days <- as.numeric(Sys.Date() - as.Date(paste0(p$as_of, "-01")))
 p
 #>                 id   as_of age_days
-#> 10 claude-opus-5-5 2026-12       15
-#> 19         gpt-4.1 2025-01      714
-#> 22          gpt-4o 2026-12       15
-#> 23     gpt-4o-mini 2026-12       15
-#> 32   gpt-5.6-terra 2026-12       15
-#> 33     local-llama 2026-12       15
-#> 34      mock-model 2026-12       15
-#> 36   partner-model 2026-10       76
-#> 37      probe-mock 2026-12       15
-#> 39   gateway-embed 2026-12       15
-#> 40      mock-embed 2026-12       15
+#> 1   claude-example 2026-12       15
+#> 11 claude-opus-5-5 2026-12       15
+#> 20         gpt-4.1 2025-01      714
+#> 23          gpt-4o 2026-12       15
+#> 24     gpt-4o-mini 2026-12       15
+#> 33   gpt-5.6-terra 2026-12       15
+#> 34     local-llama 2026-12       15
+#> 35      mock-model 2026-12       15
+#> 37   partner-model 2026-10       76
+#> 38      probe-mock 2026-12       15
+#> 40   gateway-embed 2026-12       15
+#> 41      mock-embed 2026-12       15
 ```
 
 To see the option at work, load a price checked in January 2025 for a
@@ -1198,7 +1211,7 @@ The heuristic counts both texts highest, 25 and 27, since it is built to
 come out high; `"words"` and `"chars"` give 12 to 16. Keep the counter
 whose figures sit closest above your provider’s reported prompt tokens.
 
-## The document layer builds on this
+## Where the layers build on this
 
 The segmenters size chunks with
 [`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md),
@@ -1207,6 +1220,13 @@ the readers fit each prompt to the model’s window from
 and every cost the document layer reports comes from these prices.
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
 shows the costs a whole document run reports.
+
+The coding agent reads the same entry. It plans its conversation for the
+model’s `context_window` less its `max_output`, for no more than its
+`effective_window` when the entry has one, and for no more than
+`context.max_tokens`. Its cap in US dollars, `budget.max_usd`, counts
+with these prices
+([`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)).
 
 ## Next
 

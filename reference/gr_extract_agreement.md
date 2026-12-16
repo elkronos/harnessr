@@ -118,6 +118,23 @@ result when the document was not read in full: a `"failed"` or
 duplicates another document is left out, so no document counts twice. A
 data frame with a `status` column is read the same way.
 
+A value
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+was given but could not read leaves an empty cell in its table.
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+names those cells in the `unknown_fields` column of its table (one row's
+field names, separated by commas), and in its answers when it is run
+with `keep_answers = TRUE`; either is enough for the cell to be left out
+as unknown. A plain data frame can carry an `unknown_fields` column too.
+A
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+result with neither, such as one made by an earlier version or a table
+whose column was dropped, cannot tell such a cell from a field the
+document does not report, and it is counted as not reported; `notes`
+then says how many empty cells sit in rows where that can have happened:
+those whose `n_unverified` is above zero or is missing. Only an
+`n_unverified` of zero rules it out.
+
 ## Comparing values
 
 A `string` value is compared after folding case, quote marks, spaces and

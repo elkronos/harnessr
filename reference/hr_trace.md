@@ -1,6 +1,17 @@
 # Create a run trace
 
-Create a run trace
+A trace is the record of one run: every request with its prompt, reply,
+tokens, cost and timing, every local step, and the typed events a
+harness adds with
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md).
+Pass one trace to every call of a run; they all record into it. Read it
+with
+[`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
+[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
+and
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md),
+and keep it with
+[`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md).
 
 ## Usage
 
@@ -293,28 +304,60 @@ gave it one, and at the input rate otherwise.
 
 ## See also
 
+To read a trace:
 [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
-[`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md),
-[gr_answer](https://elkronos.github.io/harnessr/reference/gr_answer.md),
-[`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
+[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md),
+[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md),
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+and
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md).
+To add to one:
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md).
+To keep one:
+[`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md),
+[`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
+and
+[`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md).
+[`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md);
+[gr_answer](https://elkronos.github.io/harnessr/reference/gr_answer.md)
+and
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+whose results carry a trace;
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md).
 
 ## Examples
 
 ``` r
+# One call and one typed event, recorded into one trace.
 tr <- hr_trace(meta = list(purpose = "demo"))
 cl <- hr_mock_client(function(m, p) "an answer")
+invisible(hr_call(cl, "A question?", trace = tr, label = "ask"))
+hr_trace_event(tr, "tool", name = "search", call_id = "c1", status = "ok")
+print(tr)
+#> <gr_trace run_20261216131623.366_87a0d5>  2 steps, 1 model calls, 7 in / 6 out tokens, 0 error(s)
+#>   steps: ask x1, event.tool x1 
+#>   cost: $0.0000 across mock-model, prices as of 2026-12
+#>   time: 0.01 s (requests 18%, local 0%, overhead 82%)
+#>   usage: estimated locally for 100% of requests (the provider reported none)
+#>   started: 2026-12-16T13:16:23.366Z 
+hr_trace_events(tr)[, c("step", "label", "note")]
+#>   step      label          note
+#> 1    2 event.tool search c1: ok
+
+# A document read records its stages into the same kind of trace.
+tr <- hr_trace(meta = list(purpose = "demo"))
 ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 150))
 #> Using cached ingestion for this document + settings.
 #> Segmenting with 'sentence' (cap 150 tokens, overlap 0).
 invisible(gr_read(ch, "What was revenue?", cl, "map_reduce", trace = tr))
 #> Reading with 'map_reduce' (all|N+logN|tree) over 5 chunk(s).
 print(tr)
-#> <gr_trace run_20261216050317.427_2376a5>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
+#> <gr_trace run_20261216131623.378_93fb77>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
 #>   steps: map.answer x5, preflight x1, reduce x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.09 s (requests 7%, local 0%, overhead 93%)
+#>   time: 0.07 s (requests 9%, local 0%, overhead 91%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-16T05:03:17.427Z 
+#>   started: 2026-12-16T13:16:23.379Z 
 
 # One row per request, with what each cost and how long it took.
 reqs <- as.data.frame(tr)

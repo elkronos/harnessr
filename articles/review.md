@@ -210,8 +210,8 @@ on every machine.
 **You can see what it cost.** `out$trace` holds the run’s calls, and
 [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
 prices them at each step’s own model, counting only the calls the client
-sent. The mock client has no price, so this bill is zero. “What a run
-records” in
+sent. The mock client has no price, so this bill is zero. “What a
+document run records” in
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
 explains the columns, and “Prices” in
 [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)
@@ -1184,7 +1184,13 @@ result in place of a data frame.
 [`gr_extract_agreement()`](https://elkronos.github.io/harnessr/reference/gr_extract_agreement.md)
 leaves a failed row out of every field. It also leaves out an empty cell
 in a row read only in part, instead of taking it as not reported, so a
-document it did not read never counts as reporting nothing.
+document it did not read never counts as reporting nothing. A value
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+was given but could not read as the field’s type leaves an empty cell
+too; the table’s `unknown_fields` column names those cells, and they are
+left out the same way. A result without that column (one from an earlier
+version, say) and without the answers `keep_answers = TRUE` keeps counts
+them as not reported, and `ag$notes` says how many there may be.
 
 ### The write-up
 
@@ -1831,13 +1837,16 @@ criterion) is recorded as `"unclear"`, for a person to decide.
 draws, and `sample_rule` combines them. `"include_if_any"` includes a
 document any draw included and excludes one only when every draw
 excluded it, so a study one draw would keep is not lost to the others.
-`"majority"` takes the decision most draws gave. `"k_of_n"` includes a
-document when at least `sample_k` draws included it and, like
-`"include_if_any"`, excludes one only when every draw excluded it; the
-rest go to a person as `"unclear"`. At `sample_k = 1` it decides as
-`"include_if_any"` does. The table then records each draw’s decision
-(`sample_decisions`) and the share that included (`include_share`), and
-the result’s `sampling` field names the rule.
+`"majority"` takes the decision more than half of all the draws sent
+gave; a draw that was not read counts toward the total and toward no
+decision, and a tie, a three-way split or too few draws read goes to a
+person as `"unclear"`. `"k_of_n"` includes a document when at least
+`sample_k` draws included it and, like `"include_if_any"`, excludes one
+only when every draw excluded it; the rest go to a person as
+`"unclear"`. At `sample_k = 1` it decides as `"include_if_any"` does.
+The table then records each draw’s decision (`sample_decisions`) and the
+share that included (`include_share`), and the result’s `sampling` field
+names the rule.
 [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md)
 and
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
@@ -2374,8 +2383,8 @@ its own:
 page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
                         extraction = table, open = FALSE)
 grep("UTC</td>", readLines(page), value = TRUE)
-#> [1] "<tr><td>screening</td><td>2026-12-16 05:12:00 UTC</td><td>0.7.0.9000</td></tr>" 
-#> [2] "<tr><td>extraction</td><td>2026-12-16 05:12:02 UTC</td><td>0.7.0.9000</td></tr>"
+#> [1] "<tr><td>screening</td><td>2026-12-16 13:25:09 UTC</td><td>0.7.0.9000</td></tr>" 
+#> [2] "<tr><td>extraction</td><td>2026-12-16 13:25:10 UTC</td><td>0.7.0.9000</td></tr>"
 ```
 
 The report puts the failures near the top and counts them there:

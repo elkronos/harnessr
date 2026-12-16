@@ -56,13 +56,19 @@ hr_call(
 - temperature:
 
   Sampling temperature, or `NULL` (the default) for
-  `hr_options("temperature")`. `hr_call()` drops it for reasoning models
-  and other models that reject it (see
-  [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md)),
-  and on the Messages API (`api = "messages"` in
+  `hr_options("temperature")`. `hr_call()` drops it for a model
+  registered with `supports_temperature = FALSE` (see
+  [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
+  and
+  [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md)):
+  that flag alone decides, so a reasoning model registered with
+  `supports_temperature = TRUE` is sent the temperature. A temperature
+  given here and dropped for that reason is warned about once per model
+  in a session (class `hr_temperature_dropped`); the session default is
+  dropped without a warning. On the Messages API (`api = "messages"` in
   [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)),
-  which takes none: the trace then records it as `unsent_temperature` in
-  the step's `params`, and `params_sent` has no temperature. An
+  which takes none, the trace records it as `unsent_temperature` in the
+  step's `params`, and `params_sent` has no temperature. An
   [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md),
   [`hr_backend_client()`](https://elkronos.github.io/harnessr/reference/hr_backend_client.md)
   or
@@ -179,8 +185,15 @@ reply is not written to an
 `$served_model`, `$response_id` and `$fingerprint` are what the provider
 said about its reply (`NA` where it said nothing; `$model` stays the
 model asked for), and `$attempts` is how many requests were sent for it,
-retries included, 0 for a reply from a cache or a recording. `hr_call()`
-does not send a request that would pass one of the run's limits (see
+retries included, 0 for a reply from a cache or a recording. From
+[`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md),
+`$maybe_billed_attempts` is how many of those requests ended in a
+transport error after the request may have reached the provider (a
+timeout, a dropped connection), and so may have been billed with no
+usage reported. `$usage$input` holds one prompt, counted locally, for
+each of them that no reported usage stands for, so a spending limit sees
+them; the usage is then marked counted or estimated. `hr_call()` does
+not send a request that would pass one of the run's limits (see
 [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)).
 It signals a condition of class `hr_budget_refused` and returns
 `ok = FALSE`, `$refused = TRUE`, an `$error` naming the limit and the

@@ -22,6 +22,7 @@ hr_context_replay() and puts the results side by side."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -29,6 +30,7 @@ hr_context_replay() and puts the results side by side."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -93,16 +95,21 @@ hr_context_replay() and puts the results side by side."></head><body>
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Passed to <code><a href="hr_context_replay.html">hr_context_replay()</a></code>: <code>budget</code> and, as needed,
-<code>trigger</code>, <code>constraints</code>, <code>plant</code>, <code>prices</code> and <code>client</code>.</p></dd>
+<code>trigger</code>, <code>constraints</code>, <code>plant</code>, <code>prices</code>, <code>client</code>, <code>labels</code> and
+<code>summary_output_tokens</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A data frame with one row per strategy: <code>strategy</code>,
-<code>total_tokens</code> (over every replayed request), <code>compactions</code>,
+<code>total_tokens</code> (the prompts of every replayed request and of the
+requests the strategy made of its own), <code>compactions</code>,
 <code>plant_survival</code> (the share of planted strings that every request
-kept once they had appeared, <code>NA</code> without plants) and <code>usd</code> (the cache
-simulation's total, <code>NA</code> without <code>prices</code>).</p>
+kept once they had appeared, <code>NA</code> without plants), <code>usd</code> (the cache
+simulation's total plus the cost of the strategy's own requests, <code>NA</code>
+without <code>prices</code>), <code>summary_requests</code> (the requests the strategy made
+of its own) and <code>summary_tokens</code> (the tokens of their prompts, counted
+in <code>total_tokens</code>).</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -208,6 +215,9 @@ simulation's total, <code>NA</code> without <code>prices</code>).</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             strategy total_tokens compactions plant_survival usd</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1               none         5496           0              1  NA</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2 clear_tool_outputs         4624           1              0  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   summary_requests summary_tokens</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1                0              0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2                0              0</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -156,6 +156,10 @@ default changes neither.
 [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md),
 [`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md),
 [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md),
+[`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md)
+to draw the modules and which are on,
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+whose print lists them,
 [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
 
 Other harness:

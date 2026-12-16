@@ -4,7 +4,10 @@
 it stopped, the steps, calls and dollars, the test rounds, the patch,
 and then the trace's report
 ([`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md))
-with every request and the tool, policy, guard and checkpoint events.
+with every request and a section for each type of typed event the run
+recorded, such as run setup, tool calls, policy decisions, compactions,
+caps, guards, repair rounds and checkpoints (see
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)).
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
 writes it to `report.html` in the run folder.
 
@@ -32,10 +35,21 @@ ag_report(result, path = NULL)
 
 `path`, invisibly.
 
+## Details
+
+The page has no timeline. For one, write the trace's own report:
+`hr_trace_html(file.path(run_dir, "trace.json"), timeline = TRUE)`.
+
 ## See also
 
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
-[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+[`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
+for what went wrong across runs,
+[`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md),
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md),
+and
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
 
 Other agent:
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
@@ -48,6 +62,7 @@ Other agent:
 [`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
 [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
 [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
+[`ag_restart_brief_from_trace()`](https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.md),
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
@@ -60,12 +75,18 @@ Other agent:
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
-[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md),
+[`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
 
 ## Examples
 
 ``` r
 if (FALSE) { # \dontrun{
+# Not run: `res` is the result of the scripted run in the examples of
+# ?ag_run, which needs git.
 browseURL(ag_report(res))
+
+# The same trace with a timeline of its steps.
+browseURL(hr_trace_html(file.path(res$run_dir, "trace.json"), timeline = TRUE))
 } # }
 ```

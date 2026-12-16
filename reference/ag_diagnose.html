@@ -30,6 +30,7 @@ tools kept refusing, a rule that denied useful work. It writes nothing."></head>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -37,6 +38,7 @@ tools kept refusing, a rule that denied useful work. It writes nothing."></head>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -161,16 +163,31 @@ one that found no test files; the model saw no result.</p></dd>
 
 <dt><code>cache_rewrite</code></dt>
 <dd><p>A model request whose prompt cache was mostly
-lost, so the prompt was written to the cache again; <code>what</code> says
-whether a compaction came just before.</p></dd>
+lost, so the prompt was written to the cache again; <code>what</code> is
+<code>after_compaction</code> when a compaction came since the request before
+it, and <code>other</code> when none did.</p></dd>
 
 
-</dl><p>A line of text from a run that holds the value of a credential this
+</dl><p>The prompt cache is followed through the run's own requests only: those
+labelled <code>"agent.step.&lt;n&gt;"</code> when the trace has any, and otherwise every
+request but a summariser's. A request made on the side, such as the one
+a summary strategy makes (<code>"context.summary"</code>), has a different prompt,
+and a request that failed or recorded no cache figures says nothing
+about the cache, so none of these is read as a lost cache; all of them
+still count in <code>steps</code> and in the token totals. <code>tokens_rewritten</code> is
+what the requests with a lost cache wrote to it, each up to the amount
+that request lost. It is 0 for a request whose provider reports no cache
+writes; the lost cache is still counted in <code>cache_rewrites</code>, listed in
+<code>issues</code> and named in <code>findings</code>.</p>
+<p>A line of text from a run that holds the value of a credential this
 session knows (see <code><a href="hr_secrets_found.html">hr_secrets_found()</a></code>) is withheld.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="ag_audit.html">ag_audit()</a></code>, <code><a href="ag_result.html">ag_result()</a></code>, <code><a href="ag_report.html">ag_report()</a></code>, <code><a href="hr_findings.html">hr_findings()</a></code></p>
+    <div class="dont-index"><p><code><a href="ag_trace_mine.html">ag_trace_mine()</a></code> for one run's compactions, repeats and
+surprises, <code><a href="ag_report.html">ag_report()</a></code> and <code><a href="hr_trace_html.html">hr_trace_html()</a></code> for the page of one run,
+<code><a href="hr_module_indicators.html">hr_module_indicators()</a></code>, <code><a href="ag_audit.html">ag_audit()</a></code>, <code><a href="ag_result.html">ag_result()</a></code>, <code><a href="hr_findings.html">hr_findings()</a></code>,
+and <code><a href="../articles/observe.html">vignette("observe")</a></code></p>
 <p>Other agent:
 <code><a href="ag_audit.html">ag_audit()</a></code>,
 <code><a href="ag_calibrate.html">ag_calibrate()</a></code>,
@@ -182,6 +199,7 @@ session knows (see <code><a href="hr_secrets_found.html">hr_secrets_found()</a><
 <code><a href="ag_reference_config.html">ag_reference_config()</a></code>,
 <code><a href="ag_replay.html">ag_replay()</a></code>,
 <code><a href="ag_report.html">ag_report()</a></code>,
+<code><a href="ag_restart_brief_from_trace.html">ag_restart_brief_from_trace()</a></code>,
 <code><a href="ag_result.html">ag_result()</a></code>,
 <code><a href="ag_resume.html">ag_resume()</a></code>,
 <code><a href="ag_run.html">ag_run()</a></code>,
@@ -194,15 +212,22 @@ session knows (see <code><a href="hr_secrets_found.html">hr_secrets_found()</a><
 <code><a href="ag_task_set.html">ag_task_set()</a></code>,
 <code><a href="ag_task_set_review.html">ag_task_set_review()</a></code>,
 <code><a href="ag_task_set_verify.html">ag_task_set_verify()</a></code>,
-<code><a href="ag_tool.html">ag_tool()</a></code></p></div>
+<code><a href="ag_tool.html">ag_tool()</a></code>,
+<code><a href="ag_trace_mine.html">ag_trace_mine()</a></code></p></div>
     </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu">ag_diagnose</span><span class="op">(</span><span class="st">"dev/agent-runs"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># Not run: `res` is the result of the scripted run in the examples of</span></span></span>
+<span class="r-in"><span><span class="co"># ?ag_run, which needs git. A folder of run folders works the same way.</span></span></span>
+<span class="r-in"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu">ag_diagnose</span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">run_dir</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">d</span></span></span>
+<span class="r-in"><span><span class="va">d</span><span class="op">$</span><span class="va">runs</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"task"</span>, <span class="st">"status"</span>, <span class="st">"steps"</span>, <span class="st">"tool_calls"</span>, <span class="st">"tool_errors"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">issues</span><span class="op">$</span><span class="va">kind</span>, <span class="va">d</span><span class="op">$</span><span class="va">issues</span><span class="op">$</span><span class="va">what</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># The modules that fired, and what stands out in words.</span></span></span>
+<span class="r-in"><span><span class="va">d</span><span class="op">$</span><span class="va">modules</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">modules</span><span class="op">$</span><span class="va">fires</span> <span class="op">&gt;</span> <span class="fl">0</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kind"</span>, <span class="st">"name"</span>, <span class="st">"fires"</span><span class="op">)</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="va">d</span><span class="op">$</span><span class="va">findings</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
     </div>

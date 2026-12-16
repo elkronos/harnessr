@@ -29,8 +29,12 @@ gives a model a task in a copy of a repository, with tools, a policy, a
 sandbox and hard limits, and checks the change with the repository’s
 tests.
 [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
-and the task-set functions measure which settings help. See
-[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
+and the task-set functions measure which settings help.
+
+Every run leaves a record. The trace holds each request, its tokens and
+its cost, and each step that was not a request. From it harnessr draws a
+report with a timeline, counts which modules fired, replays the run
+offline and, for agent runs, says in words what went wrong.
 
 ![Three layers. Your R code calls the document layer (gr\_ functions,
 which read, screen and extract from documents), the coding-agent layer
@@ -54,11 +58,6 @@ The document functions (`gr_`) and the agent functions (`ag_`) build on
 the core functions (`hr_`). The core never calls either, and the two
 meet only through the core’s registry: a tool one layer registers, a run
 of the other may offer.
-
-harnessr was called readgpt up to version 0.6.0. If you have code
-written for readgpt,
-[`vignette("migrate")`](https://elkronos.github.io/harnessr/articles/migrate.md)
-lists the old names and what replaced them.
 
 ## Install
 
@@ -90,6 +89,11 @@ names a missing one, unless it can carry on without it.
 [`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md)
 lists each package with the feature that needs it.
 
+harnessr was called readgpt up to version 0.6.0. If you have code
+written for readgpt,
+[`vignette("migrate")`](https://elkronos.github.io/harnessr/articles/migrate.md)
+lists the old names and what replaced them.
+
 ## A first call
 
 This call goes through the core, with
@@ -116,15 +120,11 @@ default 400 calls and 5 US dollars, set with
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 or
 [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md).
-[`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
-writes the trace to a file, and
-[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
-answers the same requests from that file with no key and no network.
 [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
 covers every kind of client, what a result holds, the trace, structured
 replies and checks on a reply.
 
-## The document layer
+## A question about a document
 
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
 runs a whole pipeline over a file in one call: ingest, segment, read.
@@ -143,13 +143,74 @@ ans$answer
 the answer rests on. A recipe such as `"needle"` names one choice for
 each stage.
 [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
-explains how to choose one.
+explains how to choose one, and
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
-runs several recipes over one document, extracting it once, and reports
-what each recipe cost and answered, so you can choose a pipeline before
-committing to it. For a folder of documents,
+runs several recipes over one document and reports what each cost and
+answered. For a folder of documents,
 [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
 covers screening, extraction and synthesis.
+
+## A coding-agent run
+
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+gives a model a task in a git repository and returns the change as a
+patch. This example is not run here: it needs a real model, with its key
+and price set as in “Connecting a model” below, and Docker (or colima on
+a Mac) for the container the model’s commands run in.
+
+``` r
+
+ag_sandbox_image()   # builds the container image, once
+task <- ag_task("path/to/repo", "Make f() add one to its argument.", test = "testthat")
+res  <- ag_run(task, hr_client(model = "gpt-5.6-terra", api = "chat"),
+               hr_config("automated"), model = "gpt-5.6-terra",
+               sandbox = "container", run_dir = "runs/add-one")
+res              # how the run ended, its steps, calls and spend
+cat(res$patch)   # the change, as a patch
+hr_module_indicators(res$trace)  # how often each module fired, and at which steps
+ag_diagnose("runs")              # a row per agent run, a row per problem, findings in words
+```
+
+The run works in a fresh copy of the repository at a commit, and your
+working tree is left as it was. When the model says it is done, the
+tests run in the copy and decide whether the run ends `"passed"` or
+`"failed"`. Five caps are on under every profile: 100 steps, 120 calls,
+3 US dollars, 1800 seconds and 2 million tokens. With a real model,
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+refuses to start without the container, and without the dollar cap
+unless you pass `allow_uncapped = TRUE`. The [agent
+guide](https://elkronos.github.io/harnessr/articles/agent.html) runs the
+same task offline, with
+[`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md)
+standing in for the model.
+
+## What a run did
+
+Every call above left a record: a trace you passed in, `ans$trace` and
+`res$trace` are traces, and an agent run also writes a folder
+(`run_dir`) with the trace, the patch, the result and a `report.html`
+page. The last two lines of the agent example read such a run back;
+these read the others:
+
+``` r
+
+tr <- hr_trace()
+hr_call(cl, "What was revenue in fiscal 2024?", trace = tr, label = "ask")
+page <- file.path(tempdir(), "run.html")
+hr_trace_html(tr, page, timeline = TRUE)  # one page: requests, events, cost, a timeline
+hr_trace_events(ans$trace)   # a row for each step that was not a request
+hr_config("automated")       # its "Modules on:" line names the modules it switches on
+```
+
+[`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
+writes a trace to a file, and
+[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+answers the same requests from that file with no key and no network.
+`ag_replay("runs/add-one")` runs a recorded agent run again with no
+model and says whether it ended with the same patch. [What a run
+did](https://elkronos.github.io/harnessr/articles/observe.html) works
+through each of these offline: what a run did, what it cost, what each
+module changed, and why it failed.
 
 ## Connecting a model
 
@@ -178,7 +239,9 @@ Then
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
 runs against the real model when you leave out `client`, and
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-does too when you give it
+and
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) do
+when you give them
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
 in place of the stand-in.
 [`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md)
@@ -192,8 +255,21 @@ shows how to set many prices from a file and keep them current.
 Each guide runs offline, without a key. All are on the website,
 <https://elkronos.github.io/harnessr/>, under the same groups as here,
 with the reference for every function. Once installed, each is also in R
-as `vignette("name")`. The core guides come first because the document
-guides build on them.
+as `vignette("name")`. The table says where to start for each goal; the
+lists below give every guide. For a picture of the main functions, see
+the [map](https://elkronos.github.io/harnessr/articles/map.html).
+
+| I want to | Start with | Then |
+|----|----|----|
+| call a model with limits and a record | [core](https://elkronos.github.io/harnessr/articles/core.html) | [runs](https://elkronos.github.io/harnessr/articles/runs.html), [models](https://elkronos.github.io/harnessr/articles/models.html) |
+| ask a question of one document | [harnessr](https://elkronos.github.io/harnessr/articles/harnessr.html) (Get started) | [readers](https://elkronos.github.io/harnessr/articles/readers.html) |
+| review a folder of documents | [review](https://elkronos.github.io/harnessr/articles/review.html) | [ingest](https://elkronos.github.io/harnessr/articles/ingest.html) |
+| run a coding agent on a repository | [agent](https://elkronos.github.io/harnessr/articles/agent.html) | [configuration](https://elkronos.github.io/harnessr/articles/configuration.html), [agent-safety](https://elkronos.github.io/harnessr/articles/agent-safety.html) |
+| see what a run did, what it cost and why it failed | [observe](https://elkronos.github.io/harnessr/articles/observe.html) | [sharing](https://elkronos.github.io/harnessr/articles/sharing.html), [agent](https://elkronos.github.io/harnessr/articles/agent.html) |
+| see which modules a configuration switches on, and whether they fired | [observe](https://elkronos.github.io/harnessr/articles/observe.html) | [configuration](https://elkronos.github.io/harnessr/articles/configuration.html), [extending](https://elkronos.github.io/harnessr/articles/extending.html) |
+| replay a recorded run offline | [observe](https://elkronos.github.io/harnessr/articles/observe.html) | [runs](https://elkronos.github.io/harnessr/articles/runs.html), [agent](https://elkronos.github.io/harnessr/articles/agent.html) |
+| compare settings before changing one | [evaluate](https://elkronos.github.io/harnessr/articles/evaluate.html) | [compare](https://elkronos.github.io/harnessr/articles/compare.html), [experiments](https://elkronos.github.io/harnessr/articles/experiments.html) |
+| add a reader, tool or step of my own | [extending](https://elkronos.github.io/harnessr/articles/extending.html) | [compose](https://elkronos.github.io/harnessr/articles/compose.html) |
 
 ### Get started
 
@@ -207,6 +283,11 @@ guides build on them.
   articles](https://elkronos.github.io/harnessr/articles/articles.html)
   (`articles`): one paragraph per guide saying what it covers and which
   functions it shows.
+- [Map of
+  harnessr](https://elkronos.github.io/harnessr/articles/map.html)
+  (`map`): on the website only. The main functions of each layer,
+  grouped by what they do; choose one for what it does, its arguments
+  and the guide section that explains it.
 
 ### Core
 
@@ -235,6 +316,12 @@ guides build on them.
   (`runs`): what a document run records, spending limits and the
   governor, parallel batches, paying once with a cache, repeated draws,
   replaying a run, and what recipes cost.
+- [What a run
+  did](https://elkronos.github.io/harnessr/articles/observe.html)
+  (`observe`): the trace and its events, the HTML report and its
+  timeline, what a run cost, which modules a configuration switches on
+  and what each one did, another context strategy tried offline on a
+  recorded run, and why an agent run failed.
 - [Saving and sharing
   runs](https://elkronos.github.io/harnessr/articles/sharing.html)
   (`sharing`): trace files, the HTML report of a run, benchmark, rubric,
@@ -291,8 +378,8 @@ guides build on them.
 - [Extending
   harnessr](https://elkronos.github.io/harnessr/articles/extending.html)
   (`extending`): registering your own extractors, cleaners, segmenters,
-  readers and embedders, declaring their calls and cost, and checking
-  them against the contract.
+  readers and embedders, declaring their calls and cost, checking them
+  against the contract, and module cards.
 
 ### Coding agent
 
@@ -300,12 +387,14 @@ guides build on them.
   patch](https://elkronos.github.io/harnessr/articles/agent.html)
   (`agent`): a task, the sandbox, the tools and the policy, the test
   gate and repair rounds, caps, stopping, resuming and replaying a run,
-  the report, diagnosing finished runs, and what a real-model run needs.
+  the run folder, the report, a timeline of the run from its trace,
+  diagnosing finished runs, and what a real-model run needs.
 - [Run configuration: profiles, caps and who sets
   what](https://elkronos.github.io/harnessr/articles/configuration.html)
-  (`configuration`): the run settings and their defaults, the three
-  profiles, the caps and how to switch one off on purpose, settings that
-  may only be tightened, and settings a model may set.
+  (`configuration`): the run settings and their defaults, the modules a
+  configuration switches on, the three profiles, the caps and how to
+  switch one off on purpose, settings that may only be tightened, and
+  settings a model may set.
 - [Coding agent safety: policy, sandboxes and
   caps](https://elkronos.github.io/harnessr/articles/agent-safety.html)
   (`agent-safety`): the policy rules, the protected-path check, what

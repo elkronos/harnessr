@@ -26,6 +26,7 @@ values; each layer wins over the one before."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -33,6 +34,7 @@ values; each layer wins over the one before."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -130,7 +132,10 @@ one was given, <code>overlay</code>.</p>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Almost every default is a starting value inferred from the literature,
 not one tested on your models; <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows each setting's basis and
-groups the guesses. Caps are on by default. Set a cap to <code>Inf</code> to switch
+groups the guesses. The second printed line, "Modules on:", names every
+registered module with a card (see <code><a href="hr_card.html">hr_card()</a></code>) that the configuration
+switches on, with its kind; <code><a href="hr_module_graph.html">hr_module_graph()</a></code> draws the same as
+a picture. Caps are on by default. Set a cap to <code>Inf</code> to switch
 it off: the configuration lists it in <code>$caps_off</code>, and its print says so.
 <code>caps =</code> sets several at once by short name, and <code>caps = "off"</code> switches
 them all off.</p>
@@ -149,7 +154,10 @@ wins over <code><a href="hr_options.html">hr_options()</a></code> for the run it
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="hr_config_hash.html">hr_config_hash()</a></code>, <code><a href="hr_config_diff.html">hr_config_diff()</a></code>, <code><a href="hr_config_profile.html">hr_config_profile()</a></code></p>
+    <div class="dont-index"><p><code><a href="hr_config_hash.html">hr_config_hash()</a></code>, <code><a href="hr_config_diff.html">hr_config_diff()</a></code>, <code><a href="hr_config_profile.html">hr_config_profile()</a></code>;
+<code><a href="hr_module_graph.html">hr_module_graph()</a></code> and <code><a href="hr_card.html">hr_card()</a></code> for the modules a configuration
+switches on, <code><a href="hr_decisions.html">hr_decisions()</a></code> for the choices a run made, and
+<code><a href="ag_run.html">ag_run()</a></code>, which takes one</p>
 <p>Other harness:
 <code><a href="gr_arm.html">gr_arm()</a></code>,
 <code><a href="gr_condensation_check.html">gr_condensation_check()</a></code>,
@@ -239,6 +247,12 @@ wins over <code><a href="hr_options.html">hr_options()</a></code> for the run it
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 1</span>
 <span class="r-in"><span><span class="fu"><a href="hr_config_hash.html">hr_config_hash</a></span><span class="op">(</span><span class="va">cfg</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "23549d6a8506b0885cd0614841799610461281a0fc67ce07b64e718aa0663301"</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># The first two printed lines: the profile and hash, then the modules the</span></span></span>
+<span class="r-in"><span><span class="co"># configuration switches on. The settings follow.</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/capture.output.html" class="external-link">capture.output</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fu">hr_config</span><span class="op">(</span><span class="st">"laptop"</span>, context.strategy <span class="op">=</span> <span class="st">"none"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "&lt;hr_config 0.3&gt; profile laptop, hash ae6f761938d4"                                                                          </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [2] "Modules on: tests (verifier); none (context_strategy); bash, create, edit, run_tests, search, view (tool); react_min (loop)"</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A cap switched off is listed.</span></span></span>
 <span class="r-in"><span><span class="fu">hr_config</span><span class="op">(</span><span class="st">"laptop"</span>, budget.max_steps <span class="op">=</span> <span class="cn">Inf</span><span class="op">)</span><span class="op">$</span><span class="va">caps_off</span></span></span>

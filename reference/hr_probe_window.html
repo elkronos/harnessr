@@ -30,6 +30,7 @@ that falls short, so a model that degrades early costs little."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -37,6 +38,7 @@ that falls short, so a model that degrades early costs little."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -147,22 +149,71 @@ that falls short, so a model that degrades early costs little.</p>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>hr_window_probe</code>, a list with <code>model</code>,
 <code>context_window</code> (nominal), <code>effective_window</code> (<code>NA</code> when the shortest
-length already fell short; when no length fell short, the longest one
-tried, a lower bound), <code>results</code> (one row per request: <code>length</code>,
-<code>depth</code>, <code>correct</code>, <code>prompt_tokens</code>, <code>ok</code>), <code>estimate_usd</code>,
-<code>spent_usd</code> and <code>stopped_at</code> (the first length that fell short, or
-<code>NA</code>).</p>
+length already fell short, or when a limit refused a request
+before any length ran in full; when no length fell short, the longest
+one that ran in full, a lower bound; lowered to the provider's own count
+of those prompts when that is smaller), <code>results</code> (one row per request:
+<code>length</code>, <code>depth</code>, <code>correct</code> (<code>NA</code> for a request a limit
+refused), <code>prompt_tokens</code>, the count of the text sent,
+<code>input_tokens</code>, the provider's count or <code>NA</code> when it reported none, and
+<code>ok</code>), <code>estimate_usd</code>,
+<code>spent_usd</code>, <code>stopped_at</code> (the first length that fell short, or
+<code>NA</code>), <code>stop_reason</code> (<code>"recall"</code> when a length fell short, <code>"budget"</code>
+when the spending limit refused a request, <code>"limit"</code> when another
+limit of the governor did, <code>"complete"</code> when every length ran),
+<code>refused_at</code> (the length at which a limit refused a request, or <code>NA</code>),
+<code>refused_by</code> (the limit that refused it, as the governor names it:
+<code>"cost"</code> for the spending limit, or <code>"model"</code>, <code>"tokens"</code>, <code>"output"</code>,
+<code>"calls"</code>; <code>NA</code> when no request was refused) and <code>refusal</code> (the
+governor's message for that request, or <code>NA</code>).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Before any request, the probe estimates its cost (every length and depth,
-the prompt at its full length and a short reply) with
-<code><a href="hr_estimate_cost.html">hr_estimate_cost()</a></code>. A model with no price is refused (class
+    <p>Each prompt is built to its length as <code><a href="hr_count_tokens.html">hr_count_tokens()</a></code> counts the text
+that is sent: never shorter than the length, and at most one filler
+sentence longer. That count is the <code>prompt_tokens</code> column. A provider
+counts with its own tokenizer, and where it reports the input of a request
+the figure is kept in <code>input_tokens</code>; when it counted fewer tokens than
+the length, the effective window is that lower figure, so the window
+reported is never above what the model was shown; the printed result then
+carries a line naming the provider's count and the length it was counted
+at, since the figure in its first line is none of the lengths listed.
+With a tokenizer that
+counts less than one token per filler sentence no prompt of a set length
+can be built, and the probe stops with an error of class
+<code>hr_probe_unsized</code>.</p>
+<p>Before any request, the probe estimates its cost (every length and depth,
+each prompt at the count of the text that will be sent, plus a margin of
+five percent, and a short reply) with
+<code><a href="hr_estimate_cost.html">hr_estimate_cost()</a></code>. The reply is priced at the output cap a request can
+be billed up to: 32 tokens, or for a model registered with
+<code>reasoning = TRUE</code> the larger cap such a request is sent with
+(<code>hr_options("reasoning_floor")</code>, 2048 unless set, within the model's
+output limit), which is also what the governor counts. A model with no
+price is refused (class
 <code>hr_probe_unpriced</code>), and so is an estimate above <code>max_usd</code> (class
 <code>hr_probe_over_budget</code>, with the estimate in the message). Every request
 is also held to <code>max_usd</code> by a governor. A request that fails (a refused
 key, a bad request) stops the probe with an error of class
 <code>hr_probe_failed</code>, since a failure says nothing about recall.</p>
+<p>The estimate is not a promise: a provider that counts more tokens than
+the local tokenizer can still bring a request up against <code>max_usd</code>. The
+governor then refuses that request (the <code>hr_budget_refused</code> condition is
+signalled, as <code><a href="hr_call.html">hr_call()</a></code> signals it) and the probe ends there and
+returns what it measured. A refusal says nothing about recall, so the
+length it interrupted is not scored: <code>stop_reason</code> is <code>"budget"</code>,
+<code>refused_at</code> is that length, <code>stopped_at</code> stays <code>NA</code>, and the effective
+window is the longest length that ran in full, a lower bound.</p>
+<p>The governor is made with <code><a href="hr_governor.html">hr_governor()</a></code>, so besides <code>max_usd</code> it holds
+the limits set for the session with <code><a href="hr_options.html">hr_options()</a></code>: <code>allowed_models</code>,
+<code>max_tokens_total</code>, <code>max_output_tokens</code>, <code>reserve_calls</code> and
+<code>reserve_usd</code>. When one of those refuses a request the probe ends in the
+same way, with <code>stop_reason</code> <code>"limit"</code> in place of <code>"budget"</code>:
+<code>refused_by</code> names the limit as the governor names it (<code>"model"</code>,
+<code>"tokens"</code>, <code>"output"</code>, <code>"calls"</code>), <code>refusal</code> holds the governor's
+message, and the printed result gives both and does not advise raising
+<code>max_usd</code>, which was not the cause. A session <code>reserve_usd</code> is held back
+from <code>max_usd</code>; a refusal it causes is a spending refusal, <code>"budget"</code>.</p>
 <p>With <code>register = TRUE</code> the effective window is stored in the model's
 registry entry (<code><a href="hr_register_model.html">hr_register_model()</a></code> with <code>effective_window</code>), where
 <code><a href="hr_model_info.html">hr_model_info()</a></code> and <code><a href="hr_models.html">hr_models()</a></code> report it for this session. Save
@@ -204,7 +255,7 @@ it in a models file (<code><a href="hr_load_models.html">hr_load_models()</a></c
 <span class="r-out co"><span class="r-pr">#&gt;</span>      2,000 tokens  100% recalled</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>      4,000 tokens  100% recalled</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>      8,000 tokens   67% recalled</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Spent 0.0328 US dollars (estimate 0.0953).</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Spent 0.0422 US dollars (estimate 0.0953).</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

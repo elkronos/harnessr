@@ -64,6 +64,15 @@ disagree:
   fills in; a disagreement with none is an error. A filled `consensus`
   takes precedence on every row, agreed or not.
 
+A sheet this function returned can be formed again under another rule,
+to compare the rules. Its `human_decision` is then the consensus formed
+before, not an adjudicator's ruling, so with no `consensus` column only
+the rows whose `consensus_from` is `"adjudicated"` are read as rulings.
+Rulings given in `human_decision` (a sheet with no `consensus` column)
+are copied to a `consensus` column of the result, so a rule that did not
+use them does not lose them and forming again under any rule gives what
+forming the first sheet under that rule does.
+
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
 given a multi-reviewer sheet without a consensus applies
 `"adjudicated"`, so it stops on a disagreement nobody settled and says

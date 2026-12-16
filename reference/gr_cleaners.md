@@ -27,10 +27,24 @@ hyphen when the document writes the compound whole somewhere, and
 otherwise joins the two halves. `headers_footers` finds running heads by
 where they stand on their pages (a PDF's, form feeds in text, or
 `.pages` given to
-[`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md));
-without pages it takes a short line with a letter in it repeated at the
-edge of its block, so a label that is a block of its own and recurs can
-go with them.
+[`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md)).
+Without pages there is no position to go by, and what it does is set by
+`cleaner_opts$header_no_pages`: `"attached"` (the default) takes a short
+line with a letter in it repeated as the first or last line of blocks of
+two or more lines, and never a line that is the whole of its block,
+since a repeated answer ("Yes"), sub-heading ("Methods") or list item
+looks the same; `"edges"` takes those too, as every release before this
+did; `"off"` takes nothing.
+
+`page_numbers` drops a line that is only a number and a full stop
+("12.") when the line is the first or last on a page the caller knows (a
+PDF's, or `.pages` given to
+[`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md))
+and the line before it does not run on into it. Text with no pages
+(inline text, txt, md, html, docx) keeps such a line: it is as likely an
+answer, a year or a list value.
+`cleaner_opts$page_number_stop = "always"` drops it without a page, as
+every release before this did.
 
 `references` cuts at a References, Bibliography or Works cited heading
 on its own line, indented or not, since PDF and plain text indent
@@ -79,9 +93,9 @@ gr_cleaners()
 #>                                                                                                                                                                                                                                                        description
 #> 1                                                       Drop figure/table caption lines: 'Table 2.', 'Figure 3:', 'Fig. 3 |', 'Table 2 Baseline ...' or the label alone, not 'Table 2 shows ...' (OFF by default: a caption can be the only statement of a result)
 #> 2                                                                                                                                                                                                                                           Remove email addresses
-#> 3                                                                                                                         Drop running heads and feet: short lines repeated at the top or bottom of many pages, or at the edge of blocks where pages are not known
+#> 3                                                                     Drop running heads and feet: short lines repeated at the top or bottom of many pages, or at the edge of blocks of two or more lines where pages are not known (cleaner_opts$header_no_pages)
 #> 4  Rejoin words split across line breaks by PDF layout ('mito-\\nchondria', 'LIA-\\nBLE' in capitals); a compound the document writes with its hyphen elsewhere ('follow-up') keeps it; number ranges ('18-\\n65') and compounds ('Anglo-\\nSaxon') are left alone
-#> 5                                                                                                                           Drop decorated page-number lines ('Page 4', '- 12 -', '[12]', and '12.' unless the line before runs on into it); bare numbers are kept
+#> 5                                                                                      Drop decorated page-number lines ('Page 4', '- 12 -', '[12]', and '12.' at the top or bottom of a known page unless the line before runs on into it); bare numbers are kept
 #> 6                                                                                                      Drop a trailing bibliography, from a References/Bibliography heading to the end; in a Markdown file a line indented 4 or more spaces is code, not a heading
 #> 7                                                                                                                                                                                                          Remove URLs (OFF by default: URLs are often the answer)
 #> 8                                                                                                                                                                                                     Transliterate to ASCII (drops accents and non-Latin scripts)

@@ -53,11 +53,22 @@ hr_trace_html(
   host of either address and the folder of the source file; it keeps
   numbers, labels, models, errors, refusal reasons and notes. Errors and
   refusal reasons are shown as recorded, with only those names, paths
-  and addresses replaced by `[withheld]`. A provider's error can quote
-  the request, so it can hold part of a prompt. `"collapsed"` adds each
-  prompt and reply inside a closed disclosure, and the detail of each
-  event as a column, so the file then holds every prompt and reply of
-  the run. Share a collapsed report as you would the prompts themselves.
+  and addresses replaced by `[withheld]`. A value is replaced whatever
+  its length, and only as a whole word: an owner `"Ann"` is replaced in
+  "Ann could not" and left alone in "Annual". A value with no letter or
+  digit in it, such as a folder `"/"`, is not replaced. The kind and
+  model of each step are kept as recorded even when one equals a
+  withheld value, so the counts, the cost and the event sections are the
+  run's own. A label is kept when the whole of it equals a withheld
+  value, and has the value replaced when it only contains it: with an
+  owner `"Annabel"`, a label `"draft for Annabel"` shows as
+  `"draft for [withheld]"`. The type of a typed event is kept, and so is
+  the status of a tool call that equals a withheld value; an event's
+  other fields are withheld. A provider's error can quote the request,
+  so it can hold part of a prompt. `"collapsed"` adds each prompt and
+  reply inside a closed disclosure, and the detail of each event as a
+  column, so the file then holds every prompt and reply of the run.
+  Share a collapsed report as you would the prompts themselves.
 
 - conversation:
 
@@ -169,11 +180,22 @@ a conversation section that lists those steps alone.
 
 ## See also
 
-[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md),
+[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
+and
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
+for the events the report lists,
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
+for the same trace read by module,
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)
+for the page of a coding-agent run, which contains this report,
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
+for a folder of runs,
 [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
 [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md),
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md),
-[`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
+[`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md),
+and
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
 
 ## Examples
 

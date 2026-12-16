@@ -115,7 +115,7 @@ s <- gr_settings_table()
 table(s$stage)
 #> 
 #> conversation     evaluate      extract       ingest      options         read 
-#>           25           31           10           22           46           52 
+#>           25           33           10           22           46           52 
 #>       screen      segment   synthesise 
 #>           34           20           31 
 s[s$tier == "basic", c("stage", "name", "default")]
@@ -158,17 +158,17 @@ s[s$tier == "basic", c("stage", "name", "default")]
 #> 173     evaluate       governor                            NULL
 #> 177     evaluate           conf                            0.95
 #> 180     evaluate         method                            auto
-#> 184     evaluate           mode                          select
-#> 185     evaluate          model                            NULL
-#> 186     evaluate         orders                               2
-#> 189     evaluate        recipes c("fast", "needle", "thorough")
-#> 197     evaluate          parse                            exit
-#> 223 conversation            tag                          pinned
-#> 226      options        verbose                            TRUE
-#> 228      options          model                   gpt-5.6-terra
-#> 241      options      cache_dir                            NULL
-#> 245      options   max_cost_usd                               5
-#> 246      options      max_calls                             400
+#> 186     evaluate           mode                          select
+#> 187     evaluate          model                            NULL
+#> 188     evaluate         orders                               2
+#> 191     evaluate        recipes c("fast", "needle", "thorough")
+#> 199     evaluate          parse                            exit
+#> 225 conversation            tag                          pinned
+#> 228      options        verbose                            TRUE
+#> 230      options          model                   gpt-5.6-terra
+#> 243      options      cache_dir                            NULL
+#> 247      options   max_cost_usd                               5
+#> 248      options      max_calls                             400
 gr_settings_table("synthesise")[, c("name", "default", "status")]
 #>                  name                                   default   status
 #> 1               model                                      NULL     <NA>

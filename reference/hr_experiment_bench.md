@@ -12,7 +12,7 @@ runs.
 ## Usage
 
 ``` r
-hr_experiment_bench(x, arms = NULL)
+hr_experiment_bench(x, arms = NULL, balance = c("seeds", "tasks"))
 ```
 
 ## Arguments
@@ -29,6 +29,12 @@ hr_experiment_bench(x, arms = NULL)
 
   The arms to keep, or `NULL` for all.
 
+- balance:
+
+  What to leave out when the tasks do not all have the same seeds:
+  `"seeds"` (the default) leaves out the seeds some task lacks,
+  `"tasks"` the tasks that lack some seed. See above.
+
 ## Value
 
 A data frame with the columns above, `split = "test"` and
@@ -40,6 +46,28 @@ Arms are compared on the same work: a task and seed that not every arm
 finished (an experiment the budget stopped, or a run still to do) is
 left out, and so is a task scored on some seeds but not others
 (`correct` is `NA` on some). Both are counted in the `notes` attribute.
+
+What is left must have every seed on every task, as
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+requires. A budget that stops inside a seed leaves the tasks before the
+stop with one seed more than the rest, and `balance` says what gives
+way: `"seeds"` (the default) keeps the seeds every remaining task has,
+so the unfinished seed is left out and every task stays; `"tasks"` keeps
+the tasks that have every remaining seed, so every seed stays and the
+tasks after the stop are left out. Experiments run seed by seed, so
+`"seeds"` usually leaves out the least. What was left out is counted in
+`notes`.
+
+With `"seeds"` a task counts as scored on some seeds but not others only
+on the seeds that are kept, so a score missing on a seed that is left
+out anyway does not cost the task its other runs. With `"tasks"` every
+seed stays, so a task is judged on all of its seeds before the tasks
+that lack a seed are left out.
+
+When nothing would be left, the function stops with an error of class
+`hr_bad_bench`. The message names the other `balance` value when that
+one would leave a table, and says so when it would not. A run with a
+missing `task` or `seed` is refused (class `gr_bad_setting`).
 
 A wrong run's `failure_kind` is the runner's own `failure_kind` when it
 gives one (the coding agent's runner,

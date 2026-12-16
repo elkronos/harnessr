@@ -30,6 +30,7 @@ holds whether or not the code that makes the call looks at it."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -37,6 +38,7 @@ holds whether or not the code that makes the call looks at it."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -158,7 +160,12 @@ its run configuration.</p></dd>
 <dt id="arg-max-wall-clock-s">max_wall_clock_s<a class="anchor" aria-label="anchor" href="#arg-max-wall-clock-s"></a></dt>
 <dd><p>Seconds the run may last from the start of its
 trace, above 0; <code>NULL</code> or <code>Inf</code> for no limit. Checked before each request
-and each loop step. Not read from the options.</p></dd>
+and each loop step. A stage that keeps its own trace and folds it into
+the run's (a reader's documents, a judge) is held to the seconds the
+run has left when the stage starts, not to the whole limit again; its
+refusal message and printed governor say so and name the run's limit.
+Each item of a parallel batch is held to the seconds the run has left
+when the item starts. Not read from the options.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -170,9 +177,12 @@ and each loop step. Not read from the options.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The governor checks a request against its worst case: the most prompt tokens it can
-be billed for at the model's input price, plus its output cap as sent (for a
+be billed for at the model's input price (or at its <code>cache_write_usd</code>, when
+the model has one above the input price, since a provider may write the
+whole prompt to its cache), plus its output cap as sent (for a
 reasoning model the raised cap; see <code><a href="hr_call.html">hr_call()</a></code>) at the output price. The
-prompt is counted as the trace counts it, with the JSON schema and extra
+prompt is counted as the trace counts it, with the JSON schema, the
+definitions of the tools offered and the extra
 body fields the request carries, a few tokens for each message's framing,
 and <code>safety_margin</code> (see <code><a href="hr_options.html">hr_options()</a></code>) on top. It refuses one that would
 take the run past <code>max_cost_usd</code>, so a run ends at or under the limit. That

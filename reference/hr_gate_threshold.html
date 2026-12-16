@@ -24,6 +24,7 @@ with confidence 1 - delta, on the calibration half of the record."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -31,6 +32,7 @@ with confidence 1 - delta, on the calibration half of the record."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -85,7 +87,8 @@ with confidence <code>1 - delta</code>, on the calibration half of the record.</
 <span>  risk <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"error_among_accepted"</span>, <span class="st">"miss_rate"</span><span class="op">)</span>,</span>
 <span>  <span class="va">alpha</span>,</span>
 <span>  delta <span class="op">=</span> <span class="fl">0.05</span>,</span>
-<span>  grid <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  grid <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  zero_errors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"clusters"</span>, <span class="st">"items"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -121,6 +124,12 @@ default: it is a decision about the task, made before the data are seen.</p></dd
 tested from the highest down. <code>NULL</code> uses 20 quantiles of <code>p</code> on the fit
 half (<code>cal$grid</code>).</p></dd>
 
+
+<dt id="arg-zero-errors">zero_errors<a class="anchor" aria-label="anchor" href="#arg-zero-errors"></a></dt>
+<dd><p>What the bound counts at a threshold with no error
+among its units: <code>"clusters"</code> (the default; see "Clustered items") or
+<code>"items"</code>, the plain Clopper-Pearson bound on items.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -128,10 +137,11 @@ half (<code>cal$grid</code>).</p></dd>
 <code>delta</code>, <code>n_min</code>, <code>threshold</code> (<code>NA</code> when none passed), <code>n</code>, <code>k</code>,
 <code>deff</code> (the design effect), <code>n_eff</code> (<code>n / deff</code>), <code>ucb</code> and <code>coverage</code>
 (the share of the calibration half acted on) at that threshold, <code>status</code>
-(<code>"passed"</code>, <code>"none passed"</code> or <code>"too few items"</code>) and <code>path</code>, a data
-frame of every threshold with its <code>n</code>, <code>k</code>, <code>deff</code>, <code>ucb</code>,
-whether it was <code>tested</code> and whether it <code>passed</code>. <code>$status</code> and
-<code>$reasons</code> are updated.</p>
+(<code>"passed"</code>, <code>"none passed"</code> or <code>"too few items"</code>), <code>zero_errors</code> and
+<code>path</code>, a data
+frame of every threshold with its <code>n</code>, <code>k</code>, <code>clusters</code> (those holding
+units), <code>deff</code>, <code>ucb</code>, whether it was <code>tested</code> and whether it <code>passed</code>.
+<code>$status</code>, <code>$reasons</code> and <code>$notes</code> are updated.</p>
     </div>
     <div class="section level2">
     <h2 id="the-procedure">The procedure<a class="anchor" aria-label="anchor" href="#the-procedure"></a></h2>
@@ -176,17 +186,46 @@ where <code>deff</code>, the design effect at that threshold, is the cluster
 <code>cluster</code>s divided by the variance the same formula gives with each item
 its own cluster, and is never below 1. In the draws above the
 gate then passed in 2.4 percent of them. Items with no cluster, or in
-clusters of one, give <code>deff = 1</code> and the exact Clopper-Pearson bound. A
-single cluster, and a threshold with no error (or no right item) among
-its units, give the same, since there is no spread to measure; the bound is then
-only as good as the assumption that the items are independent. With few
-clusters <code>deff</code> is itself noisy and the guarantee is approximate.</p>
+clusters of one, give <code>deff = 1</code> and the exact Clopper-Pearson bound.
+With few clusters <code>deff</code> is itself noisy and the guarantee is approximate.</p>
+<p>A threshold with no error among its units (<code>k = 0</code>) has no spread to
+measure, and it is also where a bound passes most easily. Taking the
+items as independent there breaks the guarantee when errors come a
+document at a time: with 10 documents of 30 items, each wholly wrong
+with probability 0.12, such a gate at <code>alpha = 0.10</code> and <code>delta = 0.05</code>
+passed in 29 percent of draws. So with <code>zero_errors = "clusters"</code>, the
+default, the bound at <code>k = 0</code> counts clusters, not items:
+<code>deff = n / G</code> and <code>ucb = 1 - delta^(1 / G)</code>, with <code>G</code> the number of
+clusters holding units. That is the bound for errors that are perfectly
+clustered, the worst case, and it needs <code>G &gt;= n_min</code> clusters to pass;
+with every item its own cluster it is the Clopper-Pearson bound
+unchanged. <code>zero_errors = "items"</code> keeps the bound on items
+(<code>deff = 1</code>), for a set whose errors are known not to cluster or to
+measure what the choice costs; the record's <code>notes</code> then say when the
+threshold that passed rests on it. The clustered bound is the stricter of
+the two, so a threshold with one error may pass where one with none does
+not.</p>
+<p>A single cluster gives no spread between clusters to measure: <code>deff = 1</code>
+whatever <code>k</code>, and the bound is only as good as the assumption that the
+items are independent. A record made without a <code>cluster</code> column has one
+cluster per item, so a single cluster means the items were said to share
+one. When such a threshold passes, the gate's <code>status</code> is <code>"passed"</code> but
+the record gets a <code>gate:</code> reason and stays <code>"advisory"</code>; with
+<code>zero_errors = "items"</code>, where the person chose to take items as
+independent, it is a line in <code>notes</code> instead. A threshold with no right
+item among its units (<code>k = n</code>) has a bound of 1.</p>
 <p>Even with no errors the bound reaches <code>alpha</code> only from
 <code>n_min = ceiling(log(delta) / log(1 - alpha))</code> items: 59 at <code>alpha = 0.05</code>
 and 299 at <code>alpha = 0.01</code>, with <code>delta = 0.05</code>. For
 <code>"error_among_accepted"</code> the sequence therefore starts at the strictest
-threshold that acts on at least <code>n_min</code> items; that count uses only the
-scores, not the labels, so starting there keeps the guarantee. For
+threshold that acts on at least <code>n_min</code> items and, with
+<code>zero_errors = "clusters"</code>, on items from at least <code>n_min</code> clusters (or
+from a single cluster), since with no error a bound that counts clusters
+cannot pass on fewer and the sequence would stop at its first test. When
+no threshold has that many clusters it starts at the strictest with
+<code>n_min</code> items, as <code>zero_errors = "items"</code> always does. Both counts use
+only the scores and the clusters, not the labels, so starting there keeps
+the guarantee. For
 <code>"miss_rate"</code> the set needs at least <code>n_min</code> items on which acting is
 wrong.</p>
 <p>The record becomes <code>"gating"</code> only when a threshold passes and none of

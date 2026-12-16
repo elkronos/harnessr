@@ -38,8 +38,12 @@ hr_store_objects(store, kind = NULL)
 
 - since:
 
-  `NULL`, or a time (POSIXct, or a string such as `"2026-11-30"` read in
-  UTC): keep runs that started then or later.
+  `NULL`, or a time: keep runs that started then or later. A POSIXct, a
+  Date, or a string read in UTC: a date such as `"2026-11-30"`, or a
+  date and time such as `"2026-11-30 10:00"` or, in the form the store
+  writes, `"2026-11-30T10:00:00Z"`. A numeric offset such as `+02:00`
+  after the time is applied. A string that is not a time in full is
+  refused with `gr_bad_setting`.
 
 - all:
 

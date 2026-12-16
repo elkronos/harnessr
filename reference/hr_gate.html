@@ -34,6 +34,7 @@ its contrast asks for it, when the new arm also cost less per run."></head><body
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -41,6 +42,7 @@ its contrast asks for it, when the new arm also cost less per run."></head><body
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -94,7 +96,7 @@ its contrast asks for it, when the new arm also cost less per run.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">hr_gate</span><span class="op">(</span><span class="va">proposal</span>, <span class="va">experiment</span>, conf <span class="op">=</span> <span class="fl">0.95</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">hr_gate</span><span class="op">(</span><span class="va">proposal</span>, <span class="va">experiment</span>, conf <span class="op">=</span> <span class="fl">0.95</span>, min_width <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"exact"</span>, <span class="st">"none"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -113,23 +115,96 @@ folder, with both arms of the contrast.</p></dd>
 <dt id="arg-conf">conf<a class="anchor" aria-label="anchor" href="#arg-conf"></a></dt>
 <dd><p>The confidence level of the interval.</p></dd>
 
+
+<dt id="arg-min-width">min_width<a class="anchor" aria-label="anchor" href="#arg-min-width"></a></dt>
+<dd><p>The least half-width of the t interval: <code>"exact"</code> (the
+default), the half-width of the exact bound for no variation on the
+same clusters, or <code>"none"</code>. See "No variation between clusters". A
+result with no variation uses the exact bound whatever this is.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>hr_gate</code>: a list with <code>verdict</code> (<code>"pass"</code> or
-<code>"fail"</code>), <code>reasons</code> (why it failed), <code>estimate</code>, <code>lower</code>, <code>upper</code>,
-<code>tasks</code>, <code>clusters</code>, <code>margin</code>, <code>cost</code> (mean cost per run of each arm),
-<code>proposal_hash</code> and <code>hash</code>.</p>
+<code>"fail"</code>), <code>reasons</code> (why it failed), <code>estimate</code>, <code>lower</code>, <code>upper</code>, <code>min_width</code>,
+<code>interval</code> (<code>"t"</code>, <code>"t, widened"</code> or <code>"exact"</code>), <code>tasks</code>, <code>clusters</code>, <code>margin</code>, <code>cost</code>
+(mean cost per run of each arm, over the runs that say what they cost;
+<code>NA</code> for an arm with none), <code>spent_usd</code> (the sum over the same runs),
+<code>budget_checked</code> (whether every run said what it cost, so the spend
+could be held against the proposal's <code>max_usd</code>), <code>spend_unknown</code> (how
+many did not), <code>registration_checked</code> (whether every
+run carried a start time that could be compared with the proposal's),
+<code>runs_unstamped</code>, <code>notes</code>, <code>proposal_hash</code> and <code>hash</code>.</p>
     </div>
     <div class="section level2">
-    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The gate refuses, with an error, a proposal whose content changed since
+    <h2 id="no-variation-between-clusters">No variation between clusters<a class="anchor" aria-label="anchor" href="#no-variation-between-clusters"></a></h2>
+
+
+<p>When the standard error is zero, most often because both arms pass every
+task, a t interval has no width and would pass any margin from two tasks.
+The gate then uses an exact bound that depends on how many clusters there
+are (<code>interval</code> is <code>"exact"</code>, and <code>notes</code> says so). A task's difference is
+never below -1, so the mean difference is at least minus the share of
+clusters in which the new arm is worse; the lower end is minus the
+one-sided Clopper-Pearson upper bound on that share, at the level of one
+end of the interval, and the upper end is the same bound on the share in
+which it is better. With no cluster worse the lower end is
+<code>-(1 - ((1 - conf) / 2)^(1 / C))</code>: at <code>conf = 0.95</code> a margin of 0.10
+needs 36 clusters and a margin of 0.05 needs 72. Fewer fail, with a
+reason that says more tasks are needed.</p>
+<p>The same bound is a floor under the t interval (<code>min_width = "exact"</code>,
+the default). A cluster-robust t interval that rests on one or two
+clusters that differ is narrower than the data can support, and without
+the floor a result with one task worse could pass on fewer clusters than
+a result with none worse (31 clusters with one task worse passed a margin
+of 0.10 where 35 all tied fail). So the half-width of the t interval is
+never less than <code>1 - ((1 - conf) / 2)^(1 / C)</code>, the half-width the gate
+gives to a result with no variation on the same <code>C</code> clusters. When the
+floor is the wider of the two, <code>interval</code> is <code>"t, widened"</code> and <code>notes</code>
+says so; the ends are kept within -1 and 1. The floor uses only <code>conf</code>
+and the number of clusters. With differences of -1, 0 and 1 it binds only
+when about three clusters or fewer differ; with several seeds a task the
+differences are smaller and it can bind on ordinary data too. In effect
+a proposal whose estimate is not above zero needs the same number of
+clusters for its margin as a result with no variation: 36 for 0.10 and
+72 for 0.05 at <code>conf = 0.95</code>. <code>min_width = "none"</code> keeps the plain t
+interval, to measure what the floor costs; <code>notes</code> then says when the
+floor would have been wider.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="what-the-gate-refuses">What the gate refuses<a class="anchor" aria-label="anchor" href="#what-the-gate-refuses"></a></h2>
+
+
+<p>The gate refuses, with an error, a proposal whose content changed since
 it was made (<code>hr_proposal_changed</code>), an experiment with a run that started
-before the proposal was registered (<code>hr_registration_after_scoring</code>;
-each run's <code>started</code> stamp is read with its UTC offset, such as <code>-0600</code>,
-and one with no offset as UTC), one
+before the proposal was registered (<code>hr_registration_after_scoring</code>), one
 that uses a task the change was found on (<code>hr_gate_not_heldout</code>), and one
 that spent more than the proposal allowed (<code>hr_gate_over_budget</code>).</p>
+<p>A run whose <code>spent_usd</code> is missing, not a number or negative does not say
+what it cost, and a table with no <code>spent_usd</code> column, or one whose column
+is neither numbers nor text, says it for no run. A factor is read by its
+labels. A <code>spent_usd</code> of <code>Inf</code> is refused as over the budget.
+Such a run is never counted as free in silence: the known spend is still
+held against <code>max_usd</code>, the gate still decides, with <code>budget_checked</code>
+<code>FALSE</code>, the count in <code>spend_unknown</code> and a line in <code>notes</code>, and
+<code><a href="hr_signoff.html">hr_signoff()</a></code> carries <code>budget_checked</code> into the signature. When the
+contrast asks that the new arm cost less (<code>cost_test = TRUE</code>) and either
+arm has such a run, the gate fails: the cost per run is not known for
+every run, so the arms' costs cannot be compared.</p>
+<p>Each run's <code>started</code> stamp is read as ISO 8601 with its UTC offset, such
+as <code>-0600</code> (one with no offset as UTC), as a date-time, or, when it is a
+number, as seconds since 1970 in UTC. A stamp with no fraction of a
+second, as <code><a href="hr_experiment.html">hr_experiment()</a></code> writes them, says only which second the run
+started in, so it is compared with the second the proposal was registered
+in: a run in the same second is accepted. A number or date-time with no
+fractional part is likewise taken as cut to the second, while text with a
+written fraction, even <code>.000</code>, claims that precision and is compared
+exactly. A stamp that is present but
+cannot be read is refused (<code>hr_gate_started_unreadable</code>), since the check
+cannot be made on it. Runs with no stamp, or no <code>started</code> column, cannot
+be checked: the gate still decides, with <code>registration_checked</code> <code>FALSE</code>,
+the count in <code>runs_unstamped</code> and a line in <code>notes</code>, and <code><a href="hr_signoff.html">hr_signoff()</a></code>
+carries <code>registration_checked</code> into the signature.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -221,15 +296,18 @@ that spent more than the proposal allowed (<code>hr_gate_over_budget</code>).</p
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_propose.html">hr_propose</a></span><span class="op">(</span><span class="st">"short"</span>, <span class="fu"><a href="hr_contrast.html">hr_contrast</a></span><span class="op">(</span><span class="st">"short"</span>, <span class="st">"long"</span>, margin <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                change <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>prompt <span class="op">=</span> <span class="st">"short"</span><span class="op">)</span>, hypothesis <span class="op">=</span> <span class="st">"As good, and cheaper."</span>,</span></span>
 <span class="r-in"><span>                search_tasks <span class="op">=</span> <span class="st">"s1"</span>, max_usd <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>arm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"short"</span>, <span class="st">"long"</span><span class="op">)</span>, <span class="fl">6</span><span class="op">)</span>, task <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"h"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">6</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>                   correct <span class="op">=</span> <span class="cn">TRUE</span>, spent_usd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.01</span>, <span class="fl">0.02</span><span class="op">)</span>, <span class="fl">6</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>arm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"short"</span>, <span class="st">"long"</span><span class="op">)</span>, <span class="fl">40</span><span class="op">)</span>, task <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"h"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">40</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                   correct <span class="op">=</span> <span class="cn">TRUE</span>, spent_usd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.01</span>, <span class="fl">0.02</span><span class="op">)</span>, <span class="fl">40</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">g</span> <span class="op">&lt;-</span> <span class="fu">hr_gate</span><span class="op">(</span><span class="va">p</span>, <span class="va">runs</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">g</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_gate&gt; short: PASS</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   new minus reference +0.000, 95% interval [+0.000, +0.000], margin 0.1; 6 task(s), 6 cluster(s)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   new minus reference +0.000, 95% interval [-0.088, +0.088], margin 0.1; 40 task(s), 40 cluster(s)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered</span>
 <span class="r-in"><span><span class="fu"><a href="hr_signoff.html">hr_signoff</a></span><span class="op">(</span><span class="va">g</span>, by <span class="op">=</span> <span class="st">"A. Person"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_signoff&gt; short, signed by A. Person at 2026-12-16T05:02:43.223Z</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   gate e48eb250f706</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_signoff&gt; short, signed by A. Person at 2026-12-16T13:15:48.287Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   gate 4c4a64356719</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   note: the gate could not check that every run was made after the proposal was registered</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

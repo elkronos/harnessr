@@ -53,9 +53,22 @@ An object of class `ag_sandbox`. Its fields: `root` (the workspace),
 `exec(argv, timeout, parse)`, `read(path)`, `write(path, text)`,
 `exists(path)`, `files()`, [`diff()`](https://rdrr.io/r/base/diff.html),
 `reset(patch)`, `rebase(message)` (make the workspace as it stands the
-base later diffs are taken against) and `dispose()`. A container sandbox
-also has `resources`: its limits and its machine's CPUs and memory,
-which
+base later diffs are taken against), `ignored(paths, leftovers)` and
+`dispose()`. [`diff()`](https://rdrr.io/r/base/diff.html) is built with
+`git add -A`, so a new file that a `.gitignore` in the workspace covers
+is in the workspace but not in the diff, and `reset()` leaves it where
+it is: `ignored()` lists those files (all of them, or those under
+`paths`), so a caller can tell when the patch and the workspace differ.
+The user's own git ignore file (`core.excludesFile`, by default
+`~/.config/git/ignore`) is never read, so it hides nothing. With
+`leftovers = TRUE` `ignored()` also lists what the harness itself keeps
+out of a patch: the files a test run leaves behind at the root of the
+workspace (`.RData`, `.Rhistory`, an `.Rcheck` folder, testthat's
+`_problems/` and `testthat-problems.rds` under `tests/testthat/`) and
+its own `.harnessr/` folder. Those names are left out at the root only:
+a file of the same name deeper in the workspace is in the diff. A
+container sandbox also has `resources`: its limits and its machine's
+CPUs and memory, which
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
 keeps in `run.json`.
 
@@ -90,6 +103,7 @@ Other agent:
 [`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
 [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
 [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md),
+[`ag_restart_brief_from_trace()`](https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.md),
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
@@ -101,7 +115,8 @@ Other agent:
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
-[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)
+[`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md),
+[`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
 
 ## Examples
 

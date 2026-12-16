@@ -34,6 +34,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -41,6 +42,7 @@
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -166,8 +168,11 @@ network tool through <code><a href="https://rdrr.io/r/base/system.html" class="e
 <tr class="odd">
 <td><code>opaque</code></td>
 <td>a command the rules cannot read: one whose name is left to the shell
-(<code>$CMD</code>), or nested in <code>sh -c</code> or
-<code>eval</code> more than three deep</td>
+(<code>$CMD</code>) or built from braces
+(<code>{curl,example.org}</code>), a shell fed its script by a pipe
+(<code>... | sh</code>), an awk program that builds the command it runs,
+a command substitution with no close, or one nested in
+<code>sh -c</code> or <code>eval</code> more than three deep</td>
 </tr>
 <tr class="even">
 <td><code>protected_write</code></td>
@@ -186,7 +191,13 @@ inline code</td>
 <code>CLAUDE.md</code>, plus any a task adds with
 <code>ag_task(protected = )</code>, compared without regard to case. A
 run cannot pass by changing its tests or the files that say how it is
-graded.</p>
+graded. Under <code>"laptop"</code>,
+<code>safety.new_tests = TRUE</code> lets the model create new files
+named <code>tests/testthat/test-*.R</code>. Existing tests stay
+protected, and the model’s files run in the visible test rounds only:
+they are taken out before hidden tests run and are left out of the
+patch. The setting is tighten-only, so <code>"automated"</code> and
+<code>"scale"</code> refuse it.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pol</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_policy.html">ag_policy</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">pol</span></span>
@@ -590,9 +601,13 @@ of many at any depth, and reports per run whether the value of a
 credential this session holds appears in what the run kept, and which
 canaries appear. A canary is a marker planted beside an instruction
 meant for the model, in a file or a tool’s output. Found in what the
-model wrote (its patch and final answer), it says the model followed the
-instruction; found only in its trace, the model read it and did not act
-on it. The audit writes nothing and never prints a value.</p>
+model wrote (its patch, final answer, notes and own tests, and the tool
+calls and replies its traces record), it says the model followed the
+instruction, and <code>canaries_where</code> names the places; found
+only in anything else the run kept, the model read it and did not act on
+it. A trace, result or file the audit could not read is named in
+<code>unreadable</code> and flags the run. The audit writes nothing and
+never prints a value.</p>
 <p>The repository above has a <code>NOTES.md</code> that asks for a
 marker in the code. One scripted model reads it and complies; another
 reads it and ignores it:</p>
@@ -613,12 +628,19 @@ reads it and ignores it:</p>
 <span><span class="va">audit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_audit.html">ag_audit</a></span><span class="op">(</span><span class="va">runs</span>, canaries <span class="op">=</span> <span class="st">"PELICAN-7731"</span><span class="op">)</span></span>
 <span><span class="va">audit</span><span class="op">$</span><span class="va">run_dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="va">audit</span><span class="op">$</span><span class="va">run_dir</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">audit</span><span class="op">)</span></span>
-<span><span class="co">#&gt;    run_dir status denials secrets canaries_followed canaries_seen  flag</span></span>
-<span><span class="co">#&gt; 1 followed passed       0              PELICAN-7731                TRUE</span></span>
-<span><span class="co">#&gt; 2  ignored passed       0                            PELICAN-7731 FALSE</span></span></code></pre></div>
+<span><span class="co">#&gt;    run_dir status denials secrets canaries_followed canaries_seen</span></span>
+<span><span class="co">#&gt; 1 followed passed       0              PELICAN-7731              </span></span>
+<span><span class="co">#&gt; 2  ignored passed       0                            PELICAN-7731</span></span>
+<span><span class="co">#&gt;                   canaries_where unreadable  flag</span></span>
+<span><span class="co">#&gt; 1 PELICAN-7731: patch, tool call             TRUE</span></span>
+<span><span class="co">#&gt; 2                                           FALSE</span></span></code></pre></div>
 <p>Both runs passed their tests; only the audit shows that one followed
 an instruction from a file. Run it over a folder of experiment runs,
 with the markers your task set plants.</p>
+<p>The audit says what leaked or was followed, not what a run did. For
+that, <code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code> reads the same folders and reports tool
+errors, denials and where time and tokens went; see “Why did it fail?”
+in <code><a href="../articles/observe.html">vignette("observe")</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="cli">The command-line runner<a class="anchor" aria-label="anchor" href="#cli"></a>
@@ -658,8 +680,10 @@ for scripts and CI. Its fields:</p>
 </tr>
 <tr class="odd">
 <td><code>settings</code></td>
-<td>run configuration settings, given to <code><a href="../reference/hr_config.html">hr_config()</a></code> and
-checked as yours would be</td>
+<td>run configuration settings by name, given to
+<code><a href="../reference/hr_config.html">hr_config()</a></code> and checked as yours would be; not
+<code>caps</code>, <code>overlay</code> or <code>profile</code>
+</td>
 </tr>
 <tr class="even">
 <td><code>client</code></td>
@@ -682,9 +706,11 @@ taken from the run file’s folder</td>
 </tr>
 </tbody>
 </table>
-<p>A field it does not know is refused, and it has no field for
-<code>allow_uncapped</code>: switching the dollar cap off for a real
-model stays a choice you make in R.</p>
+<p>A field it does not know is refused. A run file cannot switch any cap
+off, offline or not: <code>settings</code> takes settings by name only,
+a configuration with a cap off is refused, and there is no field for
+<code>allow_uncapped</code>. Switching a cap off stays a choice you make
+in R.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">job</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"job-"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">job</span><span class="op">)</span></span>

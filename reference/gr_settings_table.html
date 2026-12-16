@@ -28,6 +28,7 @@ vignette(&quot;settings&quot;) prints it, grouped by stage."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -35,6 +36,7 @@ vignette(&quot;settings&quot;) prints it, grouped by stage."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -160,7 +162,7 @@ setting, <code><a href="../articles/settings.html">vignette("settings")</a></cod
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">stage</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> conversation     evaluate      extract       ingest      options         read </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>           25           31           10           22           46           52 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>           25           33           10           22           46           52 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       screen      segment   synthesise </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>           34           20           31 </span>
 <span class="r-in"><span><span class="va">s</span><span class="op">[</span><span class="va">s</span><span class="op">$</span><span class="va">tier</span> <span class="op">==</span> <span class="st">"basic"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"stage"</span>, <span class="st">"name"</span>, <span class="st">"default"</span><span class="op">)</span><span class="op">]</span></span></span>
@@ -203,17 +205,17 @@ setting, <code><a href="../articles/settings.html">vignette("settings")</a></cod
 <span class="r-out co"><span class="r-pr">#&gt;</span> 173     evaluate       governor                            NULL</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 177     evaluate           conf                            0.95</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 180     evaluate         method                            auto</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 184     evaluate           mode                          select</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 185     evaluate          model                            NULL</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 186     evaluate         orders                               2</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 189     evaluate        recipes c("fast", "needle", "thorough")</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 197     evaluate          parse                            exit</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 223 conversation            tag                          pinned</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 226      options        verbose                            TRUE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 228      options          model                   gpt-5.6-terra</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 241      options      cache_dir                            NULL</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 245      options   max_cost_usd                               5</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 246      options      max_calls                             400</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 186     evaluate           mode                          select</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 187     evaluate          model                            NULL</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 188     evaluate         orders                               2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 191     evaluate        recipes c("fast", "needle", "thorough")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 199     evaluate          parse                            exit</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 225 conversation            tag                          pinned</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 228      options        verbose                            TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 230      options          model                   gpt-5.6-terra</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 243      options      cache_dir                            NULL</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 247      options   max_cost_usd                               5</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 248      options      max_calls                             400</span>
 <span class="r-in"><span><span class="fu">gr_settings_table</span><span class="op">(</span><span class="st">"synthesise"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"default"</span>, <span class="st">"status"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                  name                                   default   status</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1               model                                      NULL     &lt;NA&gt;</span>

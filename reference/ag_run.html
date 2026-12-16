@@ -28,6 +28,7 @@ repository is only read; the change comes back as a patch."></head><body>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -35,6 +36,7 @@ repository is only read; the change comes back as a patch."></head><body>
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -159,8 +161,59 @@ cap as switched off.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An object of class <code>ag_result</code>: <code>status</code>, <code>stop_reason</code>, <code>patch</code>,
-<code>run_dir</code>, <code>steps</code>, <code>spent_usd</code>, <code>rounds</code>, <code>applied</code> and <code>trace</code>.</p>
+    <p>An object of class <code>ag_result</code>, a list. Printing it gives the
+terminal state, why the run stopped, the numbers and the folder. Its
+main fields:</p><dl><dt><code>status</code>, <code>meaning</code></dt>
+<dd><p>The terminal state, and one sentence saying
+what that state means.</p></dd>
+
+<dt><code>stop_reason</code></dt>
+<dd><p>Why the run stopped, such as <code>"tests_pass"</code>.</p></dd>
+
+<dt><code>failure_kind</code></dt>
+<dd><p>Why a run that did not pass failed, finer than
+<code>status</code>; <code>NA</code> for a run that passed or was submitted. See "Failure
+kinds".</p></dd>
+
+<dt><code>steps</code>, <code>calls</code>, <code>spent_usd</code></dt>
+<dd><p>The steps taken, the model calls
+made and the US dollars spent, summed over a resumed run's segments.</p></dd>
+
+<dt><code>rounds</code></dt>
+<dd><p>The test rounds, each with its verdict.</p></dd>
+
+<dt><code>denials</code></dt>
+<dd><p>How many tool calls the policy denied.</p></dd>
+
+<dt><code>metrics</code></dt>
+<dd><p>The token counts, seconds, compactions and refusals
+listed above.</p></dd>
+
+<dt><code>patch</code>, <code>patch_lines</code>, <code>applied</code></dt>
+<dd><p>The change as a diff against
+the starting commit, its length in lines, and whether it was applied
+to your repository (<code>safety.apply_patch</code>).</p></dd>
+
+<dt><code>caps_off</code></dt>
+<dd><p>The caps the run had switched off, if any.</p></dd>
+
+<dt><code>secrets_found</code></dt>
+<dd><p>The names of credentials whose values turned up
+in the patch, the last reply or the trace. Such a run ends
+<code>"error"</code> and its patch is withheld.</p></dd>
+
+<dt><code>final_text</code></dt>
+<dd><p>The model's last reply.</p></dd>
+
+<dt><code>run_dir</code></dt>
+<dd><p>The run folder.</p></dd>
+
+<dt><code>trace</code></dt>
+<dd><p>The run's trace, an <code><a href="hr_trace.html">hr_trace()</a></code>; read it with
+<code><a href="hr_trace_events.html">hr_trace_events()</a></code> or <code><a href="hr_trace_html.html">hr_trace_html()</a></code>.</p></dd>
+
+
+</dl><p>The other fields are those of <code>result.json</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -175,8 +228,8 @@ file under <code>_snaps/</code>, <code>Rplots.pdf</code>, <code>.Rout</code> fil
 <p>Before it starts, the run is checked. A client that calls a real model
 needs a sandbox that isolates (<code>"container"</code>) and a dollar cap; the copy
 sandbox is for offline clients only. The caps and safety settings come
-from <code>config</code> (see <code><a href="hr_config.html">hr_config()</a></code>): 100 steps, 3 US dollars, 1800 seconds
-and 120 calls by default.</p>
+from <code>config</code> (see <code><a href="hr_config.html">hr_config()</a></code>): 100 steps, 120 calls, 3 US dollars,
+1800 seconds and 2 million tokens by default.</p>
 <p>A run with no <code>model</code> and no <code>model.actor</code> sizes its context and replies,
 and chooses its profile, for the client's own model. Some settings the
 run cannot honour are recorded in the trace and warned about once per
@@ -188,9 +241,11 @@ Messages API (a <code>"thinking"</code> guard event; warning class
 <code>ag_thinking_dropped</code>).</p>
 <p>The run folder holds <code>run.json</code> (with <code>extra_tools</code>, the name, version
 and description of each tool offered through <code>tools.extra</code>),
-<code>checkpoint.rds</code> (the state after the
-latest step), <code>trace.json</code>, <code>patch.diff</code>, <code>result.json</code> and
-<code>report.html</code>. Write a file named <code>STOP</code> into it to stop the run before
+<code>config.rds</code> (the run configuration), <code>checkpoint.rds</code> (the state after
+the latest step), <code>trace.json</code>, <code>spill/</code> (the full text of tool output
+too long to show the model), <code>spent_usd.txt</code> (the running spend),
+<code>patch.diff</code>, <code>result.json</code> and <code>report.html</code> (see <code><a href="ag_report.html">ag_report()</a></code>). Write
+a file named <code>STOP</code> into it to stop the run before
 its next step; <code><a href="ag_resume.html">ag_resume()</a></code> starts it again. <code>result.json</code> holds the
 terminal state and the run's <code>metrics</code>, summed over a resumed run's
 segments: <code>tokens_in</code>, <code>tokens_out</code>, <code>tokens_cached</code> and
@@ -198,12 +253,83 @@ segments: <code>tokens_in</code>, <code>tokens_out</code>, <code>tokens_cached</
 <code>compactions</code>, <code>refusals</code> (replies the provider marked as refusals) and
 <code>governor_refusals</code>.</p>
 <p>The terminal states: <code>"passed"</code>, <code>"failed"</code> (repair rounds spent, the
-best attempt kept), <code>"submitted"</code> (no tests to run), <code>"budget"</code>,
+best attempt kept), <code>"submitted"</code> (no tests to run, or the model stopped
+to ask questions under <code>oversight.on_underspecified</code>), <code>"budget"</code>,
 <code>"guard"</code>, <code>"denied"</code>, <code>"stopped"</code> and <code>"error"</code>.</p>
     </div>
     <div class="section level2">
+    <h2 id="failure-kinds">Failure kinds<a class="anchor" aria-label="anchor" href="#failure-kinds"></a></h2>
+
+
+<p><code>status</code> says how the run ended and <code>failure_kind</code> why: whether the tests
+that failed were the visible ones or only the hidden ones, whether they
+ever ran, and which cap or guard stopped the run. It is <code>NA</code> for a run
+that passed or was submitted, and otherwise one of:</p>
+<dl><dt><code>"no_patch"</code></dt>
+<dd><p>The run ended with no change to the code.</p></dd>
+
+<dt><code>"tests_failed:visible"</code></dt>
+<dd><p>The tests the model could run still
+failed at the end.</p></dd>
+
+<dt><code>"tests_failed:hidden_only"</code></dt>
+<dd><p>The visible tests passed; the hidden
+tests failed.</p></dd>
+
+<dt><code>"tests_failed:never_ran"</code></dt>
+<dd><p>The hidden tests failed, and no visible
+test ran before the end by any route: no <code>run_tests</code> call, no test
+command through <code>bash</code>, no visible gate round.</p></dd>
+
+<dt><code>"tests_failed:bash_only"</code></dt>
+<dd><p>The hidden tests failed; the model ran
+tests only as commands through <code>bash</code>, never with <code>run_tests</code>, and no
+visible gate round ran.</p></dd>
+
+<dt><code>"tests_failed"</code></dt>
+<dd><p>The tests failed, and none of the kinds above
+applies.</p></dd>
+
+<dt><code>"cap:&lt;limit&gt;"</code></dt>
+<dd><p>A cap stopped the run, such as <code>"cap:max_usd"</code> or
+<code>"cap:max_steps"</code>.</p></dd>
+
+<dt><code>"guard:&lt;name&gt;"</code></dt>
+<dd><p>A guard stopped the run, such as
+<code>"guard:repeat"</code>.</p></dd>
+
+<dt><code>"denied"</code></dt>
+<dd><p>Too many tool calls were denied by the policy.</p></dd>
+
+<dt><code>"stopped"</code></dt>
+<dd><p>The STOP file, or an interrupt, stopped the run.</p></dd>
+
+<dt><code>"model_error"</code></dt>
+<dd><p>A model call failed.</p></dd>
+
+<dt><code>"oom"</code></dt>
+<dd><p>The test run ran out of memory.</p></dd>
+
+<dt><code>"secret"</code></dt>
+<dd><p>The output carried a credential's value and was
+withheld.</p></dd>
+
+<dt><code>"task_invalid"</code></dt>
+<dd><p>The task's hidden tests already passed before
+the run.</p></dd>
+
+<dt><code>"other"</code></dt>
+<dd><p>Anything else: a harness error, or a status not listed
+here.</p></dd>
+
+
+</dl></div>
+    <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="ag_task.html">ag_task()</a></code>, <code><a href="ag_resume.html">ag_resume()</a></code>, <code><a href="ag_report.html">ag_report()</a></code>, <code><a href="ag_policy.html">ag_policy()</a></code></p>
+    <div class="dont-index"><p><code><a href="ag_task.html">ag_task()</a></code>, <code><a href="ag_resume.html">ag_resume()</a></code>, <code><a href="ag_policy.html">ag_policy()</a></code>; <code><a href="ag_result.html">ag_result()</a></code> to read
+a finished run back from its folder, <code><a href="ag_report.html">ag_report()</a></code> for its page,
+<code><a href="ag_diagnose.html">ag_diagnose()</a></code> for what went wrong across runs, and
+<code><a href="../articles/observe.html">vignette("observe")</a></code>.</p>
 <p>Other agent:
 <code><a href="ag_audit.html">ag_audit()</a></code>,
 <code><a href="ag_calibrate.html">ag_calibrate()</a></code>,
@@ -216,6 +342,7 @@ best attempt kept), <code>"submitted"</code> (no tests to run), <code>"budget"</
 <code><a href="ag_reference_config.html">ag_reference_config()</a></code>,
 <code><a href="ag_replay.html">ag_replay()</a></code>,
 <code><a href="ag_report.html">ag_report()</a></code>,
+<code><a href="ag_restart_brief_from_trace.html">ag_restart_brief_from_trace()</a></code>,
 <code><a href="ag_result.html">ag_result()</a></code>,
 <code><a href="ag_resume.html">ag_resume()</a></code>,
 <code><a href="ag_run_file.html">ag_run_file()</a></code>,
@@ -227,15 +354,77 @@ best attempt kept), <code>"submitted"</code> (no tests to run), <code>"budget"</
 <code><a href="ag_task_set.html">ag_task_set()</a></code>,
 <code><a href="ag_task_set_review.html">ag_task_set_review()</a></code>,
 <code><a href="ag_task_set_verify.html">ag_task_set_verify()</a></code>,
-<code><a href="ag_tool.html">ag_tool()</a></code></p></div>
+<code><a href="ag_tool.html">ag_tool()</a></code>,
+<code><a href="ag_trace_mine.html">ag_trace_mine()</a></code></p></div>
     </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># An offline run: a scripted client plays the model. It needs git and</span></span></span>
+<span class="r-in"><span><span class="co"># testthat.</span></span></span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nzchar</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Sys.which.html" class="external-link">Sys.which</a></span><span class="op">(</span><span class="st">"git"</span><span class="op">)</span><span class="op">)</span> <span class="op">&amp;&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"testthat"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>  <span class="co"># A repository with one function and a test that fails.</span></span></span>
+<span class="r-in"><span>  <span class="va">repo</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"repo-"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"R"</span><span class="op">)</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"tests"</span>, <span class="st">"testthat"</span><span class="op">)</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"f &lt;- function(x) x + 0"</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"R"</span>, <span class="st">"a.R"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"for (f in list.files('../../R', full.names = TRUE)) source(f)"</span>,</span></span>
+<span class="r-in"><span>             <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"tests"</span>, <span class="st">"testthat"</span>, <span class="st">"helper-load.R"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"test_that('f adds one', expect_equal(f(1), 2))"</span>,</span></span>
+<span class="r-in"><span>             <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"tests"</span>, <span class="st">"testthat"</span>, <span class="st">"test-a.R"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="va">git</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">...</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/system2.html" class="external-link">system2</a></span><span class="op">(</span><span class="st">"git"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"-C"</span>, <span class="va">repo</span>, <span class="va">...</span><span class="op">)</span>, stdout <span class="op">=</span> <span class="cn">FALSE</span>, stderr <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu">git</span><span class="op">(</span><span class="st">"init"</span>, <span class="st">"--quiet"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu">git</span><span class="op">(</span><span class="st">"add"</span>, <span class="st">"-A"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu">git</span><span class="op">(</span><span class="st">"-c"</span>, <span class="st">"user.name=you"</span>, <span class="st">"-c"</span>, <span class="st">"user.email=you@example.org"</span>,</span></span>
+<span class="r-in"><span>      <span class="st">"-c"</span>, <span class="st">"commit.gpgsign=false"</span>, <span class="st">"commit"</span>, <span class="st">"--quiet"</span>, <span class="st">"--no-verify"</span>,</span></span>
+<span class="r-in"><span>      <span class="st">"-m"</span>, <span class="st">"start"</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span>  <span class="co"># The script: view the file, edit it, then reply with no tool call.</span></span></span>
+<span class="r-in"><span>  <span class="va">call</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">id</span>, <span class="va">name</span>, <span class="va">...</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>id <span class="op">=</span> <span class="va">id</span>, name <span class="op">=</span> <span class="va">name</span>,</span></span>
+<span class="r-in"><span>         arguments <span class="op">=</span> <span class="fu">jsonlite</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/jsonlite/man/fromJSON.html" class="external-link">toJSON</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">...</span><span class="op">)</span>, auto_unbox <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="op">}</span></span></span>
+<span class="r-in"><span>  <span class="va">model</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/call.html" class="external-link">call</a></span><span class="op">(</span><span class="st">"c1"</span>, <span class="st">"view"</span>, path <span class="op">=</span> <span class="st">"R/a.R"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/call.html" class="external-link">call</a></span><span class="op">(</span><span class="st">"c2"</span>, <span class="st">"edit"</span>, path <span class="op">=</span> <span class="st">"R/a.R"</span>,</span></span>
+<span class="r-in"><span>                                            old_text <span class="op">=</span> <span class="st">"x + 0"</span>, new_text <span class="op">=</span> <span class="st">"x + 1"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    <span class="st">"I changed f() to add one."</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span>  <span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>,</span></span>
+<span class="r-in"><span>                  id <span class="op">=</span> <span class="st">"add-one"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">ag_run</span><span class="op">(</span><span class="va">task</span>, <span class="va">model</span>, <span class="fu"><a href="hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span>, model <span class="op">=</span> <span class="st">"mock-model"</span>,</span></span>
+<span class="r-in"><span>                run_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"run-"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="co"># NA: the run passed, so it has no failure kind.</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">failure_kind</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">run_dir</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;ag_result&gt; passed: The tests pass.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   stopped because: tests_pass</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   3 steps, 3 model calls, 0.00 US dollars spent</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   test rounds: passed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   patch: 7 lines</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/RtmpOj9VTt/run-1f29475321ed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> diff --git a/R/a.R b/R/a.R</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> index a2a3ff6..93a350e 100644</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> --- a/R/a.R</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> +++ b/R/a.R</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> @@ -1 +1 @@</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> -f &lt;- function(x) x + 0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> +f &lt;- function(x) x + 1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "checkpoint.rds" "config.rds"     "patch.diff"     "report.html"   </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [5] "result.json"    "run.json"       "spent_usd.txt"  "spill"         </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [9] "trace.json"    </span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+<span class="r-in"><span><span class="co"># Not run: a real model costs money, and needs a key and a container.</span></span></span>
 <span class="r-in"><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="ag_task.html">ag_task</a></span><span class="op">(</span><span class="st">"."</span>, <span class="st">"Fix the failing test in tests/testthat/test-add.R."</span>,</span></span>
 <span class="r-in"><span>                test <span class="op">=</span> <span class="st">"testthat"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">ag_run</span><span class="op">(</span><span class="va">task</span>, <span class="fu"><a href="hr_ellmer_client.html">hr_ellmer_client</a></span><span class="op">(</span><span class="op">)</span>, <span class="fu"><a href="hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span>, sandbox <span class="op">=</span> <span class="st">"container"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">client</span> <span class="op">&lt;-</span> <span class="fu"><a href="hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, api <span class="op">=</span> <span class="st">"messages"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">ag_run</span><span class="op">(</span><span class="va">task</span>, <span class="va">client</span>, <span class="fu"><a href="hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span>, model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>,</span></span>
+<span class="r-in"><span>              sandbox <span class="op">=</span> <span class="st">"container"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">res</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>

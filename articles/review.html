@@ -34,6 +34,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -41,6 +42,7 @@
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -256,8 +258,8 @@ same document in every run and on every machine.</p>
 <p><strong>You can see what it cost.</strong> <code>out$trace</code>
 holds the run’s calls, and <code><a href="../reference/hr_trace_cost.html">hr_trace_cost()</a></code> prices them at
 each step’s own model, counting only the calls the client sent. The mock
-client has no price, so this bill is zero. “What a run records” in
-<code><a href="../articles/runs.html">vignette("runs")</a></code> explains the columns, and “Prices” in
+client has no price, so this bill is zero. “What a document run records”
+in <code><a href="../articles/runs.html">vignette("runs")</a></code> explains the columns, and “Prices” in
 <code><a href="../articles/models.html">vignette("models")</a></code> shows how to set a price.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_trace_cost.html">hr_trace_cost</a></span><span class="op">(</span><span class="va">out</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"model"</span>, <span class="st">"calls"</span>, <span class="st">"paid_calls"</span>, <span class="st">"usd"</span><span class="op">)</span><span class="op">]</span></span>
@@ -1091,7 +1093,13 @@ read percent agreement there.</p>
 frame. <code><a href="../reference/gr_extract_agreement.html">gr_extract_agreement()</a></code> leaves a failed row out of
 every field. It also leaves out an empty cell in a row read only in
 part, instead of taking it as not reported, so a document it did not
-read never counts as reporting nothing.</p>
+read never counts as reporting nothing. A value
+<code><a href="../reference/gr_extract.html">gr_extract()</a></code> was given but could not read as the field’s
+type leaves an empty cell too; the table’s <code>unknown_fields</code>
+column names those cells, and they are left out the same way. A result
+without that column (one from an earlier version, say) and without the
+answers <code>keep_answers = TRUE</code> keeps counts them as not
+reported, and <code>ag$notes</code> says how many there may be.</p>
 </div>
 <div class="section level3">
 <h3 id="the-write-up">The write-up<a class="anchor" aria-label="anchor" href="#the-write-up"></a>
@@ -1664,7 +1672,10 @@ separate draws, and <code>sample_rule</code> combines them.
 <code>"include_if_any"</code> includes a document any draw included and
 excludes one only when every draw excluded it, so a study one draw would
 keep is not lost to the others. <code>"majority"</code> takes the
-decision most draws gave. <code>"k_of_n"</code> includes a document when
+decision more than half of all the draws sent gave; a draw that was not
+read counts toward the total and toward no decision, and a tie, a
+three-way split or too few draws read goes to a person as
+<code>"unclear"</code>. <code>"k_of_n"</code> includes a document when
 at least <code>sample_k</code> draws included it and, like
 <code>"include_if_any"</code>, excludes one only when every draw
 excluded it; the rest go to a person as <code>"unclear"</code>. At
@@ -2161,8 +2172,8 @@ its own:</p>
 <code class="sourceCode R"><span><span class="va">page</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_audit_report.html">gr_audit_report</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".html"</span><span class="op">)</span>, screening <span class="op">=</span> <span class="va">screened</span>,</span>
 <span>                        extraction <span class="op">=</span> <span class="va">table</span>, open <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grep</a></span><span class="op">(</span><span class="st">"UTC&lt;/td&gt;"</span>, <span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">page</span><span class="op">)</span>, value <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "&lt;tr&gt;&lt;td&gt;screening&lt;/td&gt;&lt;td&gt;2026-12-16 05:12:00 UTC&lt;/td&gt;&lt;td&gt;0.7.0.9000&lt;/td&gt;&lt;/tr&gt;" </span></span>
-<span><span class="co">#&gt; [2] "&lt;tr&gt;&lt;td&gt;extraction&lt;/td&gt;&lt;td&gt;2026-12-16 05:12:02 UTC&lt;/td&gt;&lt;td&gt;0.7.0.9000&lt;/td&gt;&lt;/tr&gt;"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "&lt;tr&gt;&lt;td&gt;screening&lt;/td&gt;&lt;td&gt;2026-12-16 13:25:09 UTC&lt;/td&gt;&lt;td&gt;0.7.0.9000&lt;/td&gt;&lt;/tr&gt;" </span></span>
+<span><span class="co">#&gt; [2] "&lt;tr&gt;&lt;td&gt;extraction&lt;/td&gt;&lt;td&gt;2026-12-16 13:25:10 UTC&lt;/td&gt;&lt;td&gt;0.7.0.9000&lt;/td&gt;&lt;/tr&gt;"</span></span></code></pre></div>
 <p>The report puts the failures near the top and counts them there:
 unverified quotes, documents that could not be read, screening calls
 that failed or came back in the wrong form, and citations pointing at

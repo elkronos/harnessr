@@ -5,16 +5,36 @@ sends requests to a model, holds them to limits and keeps the record of
 each one. The document layer, the `gr_` functions, reads files, cuts
 them into chunks and asks questions of them through the core. The
 coding-agent layer, the `ag_` functions, runs a model on a task in a
-copy of a repository, also through the core. Each paragraph below names
-one guide and the functions it shows. Every guide runs offline with no
-API key, and once the package is installed each one is also in R as
-`vignette("name")`. This page describes the version below:
+copy of a repository, also through the core. The table says where to
+start for each goal. Below it, each paragraph names one guide and the
+functions it shows. Every guide runs offline with no API key, and once
+the package is installed each one is also in R as `vignette("name")`.
+This page describes the version below:
 
 ``` r
 
 packageVersion("harnessr")
 #> [1] '0.7.0.9000'
 ```
+
+## Where to start
+
+| I want to | Start with | Then |
+|----|----|----|
+| call a model with limits and a record | [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md) | [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md), [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md) |
+| ask a question of one document | [`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md) (Get started) | [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md) |
+| review a folder of documents | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) | [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md) |
+| run a coding agent on a repository | [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) | [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md), [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md) |
+| see what a run did, what it cost and why it failed | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md), [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
+| see which modules a configuration switches on, and whether they fired | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md), [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md) |
+| replay a recorded run offline | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md), [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
+| compare settings before changing one | [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md) | [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md), [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md) |
+| add a reader, tool or step of my own | [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md) | [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md) |
+
+On the website, the [map of
+harnessr](https://elkronos.github.io/harnessr/articles/map.md) shows the
+main functions of each layer; choose one for what it does, its arguments
+and the guide section that explains it.
 
 ## Get started
 
@@ -43,7 +63,9 @@ and the trace that records a run
 ([`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md),
 [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
 [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md),
-[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)).
+[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md))
+and the typed events a harness adds to it
+([`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)).
 Later sections cover structured replies and the schemas that check
 settings, running a program to check a reply and the credentials that
 program cannot see, signals, and errors by class.
@@ -100,6 +122,30 @@ repeated draws, replaying a run from its trace with
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md),
 and what each recipe costs.
 
+**What a run did**,
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md).
+Reading a recorded run back, with no model. What it did: its events and
+the choices it made
+([`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md),
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)),
+and one HTML page with a timeline of its steps
+([`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+with `timeline = TRUE`). What it cost, request by request
+([`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md)),
+and what a prompt cache would have cost
+([`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md)).
+Which modules the configuration switched on, how often each fired
+([`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md))
+and a drawing of them
+([`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md)).
+The same run under another context strategy
+([`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md)).
+And why a coding-agent run failed
+([`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
+for one run,
+[`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
+for a folder of them).
+
 **Saving and sharing runs**,
 [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md).
 Keeping runs past the session and handing them on. Trace files
@@ -107,7 +153,8 @@ Keeping runs past the session and handing them on. Trace files
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)),
 the HTML report of a run or a benchmark
 ([`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)),
-a methods paragraph for a paper
+with a timeline of a run’s steps (`timeline = TRUE`), a methods
+paragraph for a paper
 ([`gr_methods_text()`](https://elkronos.github.io/harnessr/reference/gr_methods_text.md)),
 the benchmark file
 ([`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
@@ -271,6 +318,20 @@ registering a module of any kind with
 and checking it against the contract
 ([`gr_check_reader()`](https://elkronos.github.io/harnessr/reference/gr_check_reader.md),
 [`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)).
+The kinds beyond documents are here too: a read-only tool for the coding
+agent
+([`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md)),
+a verifier, sandboxes and loops, and a kind of object in the run store
+([`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md)).
+A module card
+([`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
+[`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md))
+says what a module is for, the setting that switches it and the events
+it records;
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
+counts from a trace how often each fired, and
+[`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md)
+draws which are on.
 
 ## Coding agent
 
@@ -289,9 +350,11 @@ file, resuming it
 ([`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)),
 replaying it
 ([`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md)),
-the report
+the run folder and its report
 ([`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)),
-diagnosing finished runs
+why a run did not pass, reading one finished run
+([`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md))
+or a folder of them
 ([`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)),
 and the container a real-model run needs
 ([`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md)).
@@ -300,7 +363,8 @@ and the container a real-model run needs
 [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md).
 The settings a coding-agent run reads
 ([`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)),
-with their defaults; the three profiles
+with their defaults and the “Modules on:” line a printed configuration
+shows above its settings; the three profiles
 ([`hr_config_profile()`](https://elkronos.github.io/harnessr/reference/hr_config_profile.md));
 the hash that names a configuration
 ([`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md))

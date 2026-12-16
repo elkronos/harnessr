@@ -116,11 +116,14 @@ gr_screen(
   (the default) includes a document any draw included, excludes one only
   when every draw was read and excluded it, and sends the rest to a
   person as `"unclear"`, so a study one draw would keep is not lost to
-  the others. `"majority"` takes the decision most draws gave,
-  `"unclear"` on a tie. `"k_of_n"` includes a document when at least
-  `sample_k` draws included it, excludes one only when every draw was
-  read and excluded it, and sends the rest to a person as `"unclear"`.
-  The reason, criterion and quote are the first draw's that gave the
+  the others. `"majority"` takes the decision more than half of all the
+  draws sent gave, where a draw that was not read counts toward the
+  total and toward no decision, and sends the rest to a person as
+  `"unclear"`: a tie, a three-way split, or too few draws read to make a
+  majority. `"k_of_n"` includes a document when at least `sample_k`
+  draws included it, excludes one only when every draw was read and
+  excluded it, and sends the rest to a person as `"unclear"`. The
+  reason, criterion and quote are the first draw's that gave the
   decision kept. Untested.
 
 - sample_k:
@@ -257,12 +260,12 @@ writeLines("We randomly assigned participants to two groups.", f)
 
 s <- gr_screen(f, question = "Does the treatment work?",
                include = "Reports a randomised comparison", client = cl)
-#> [1/1] file20e931264b10.txt
-#> Extracting 'file20e931264b10.txt' with the 'txt' extractor.
+#> [1/1] file1f296e205eea.txt
+#> Extracting 'file1f296e205eea.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~15 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'screen' (head|1|none) over 1 chunk(s).
 s$table[, c("document", "decision", "reason")]
 #>               document decision                           reason
-#> 1 file20e931264b10.txt  include Reports a randomised comparison.
+#> 1 file1f296e205eea.txt  include Reports a randomised comparison.
 ```

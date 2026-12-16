@@ -34,6 +34,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
+    <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
@@ -41,6 +42,7 @@
     <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
     <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
     <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
@@ -100,14 +102,98 @@ limits and keeps the record of each one. The document layer, the
 <code>gr_</code> functions, reads files, cuts them into chunks and asks
 questions of them through the core. The coding-agent layer, the
 <code>ag_</code> functions, runs a model on a task in a copy of a
-repository, also through the core. Each paragraph below names one guide
-and the functions it shows. Every guide runs offline with no API key,
-and once the package is installed each one is also in R as
-<code>vignette("name")</code>. This page describes the version
-below:</p>
+repository, also through the core. The table says where to start for
+each goal. Below it, each paragraph names one guide and the functions it
+shows. Every guide runs offline with no API key, and once the package is
+installed each one is also in R as <code>vignette("name")</code>. This
+page describes the version below:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/packageDescription.html" class="external-link">packageVersion</a></span><span class="op">(</span><span class="st">"harnessr"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] '0.7.0.9000'</span></span></code></pre></div>
+<div class="section level2">
+<h2 id="where-to-start">Where to start<a class="anchor" aria-label="anchor" href="#where-to-start"></a>
+</h2>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th>I want to</th>
+<th>Start with</th>
+<th>Then</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>call a model with limits and a record</td>
+<td><code><a href="../articles/core.html">vignette("core")</a></code></td>
+<td>
+<code><a href="../articles/runs.html">vignette("runs")</a></code>, <code><a href="../articles/models.html">vignette("models")</a></code>
+</td>
+</tr>
+<tr class="even">
+<td>ask a question of one document</td>
+<td>
+<code><a href="../articles/harnessr.html">vignette("harnessr")</a></code> (Get started)</td>
+<td><code><a href="../articles/readers.html">vignette("readers")</a></code></td>
+</tr>
+<tr class="odd">
+<td>review a folder of documents</td>
+<td><code><a href="../articles/review.html">vignette("review")</a></code></td>
+<td><code><a href="../articles/ingest.html">vignette("ingest")</a></code></td>
+</tr>
+<tr class="even">
+<td>run a coding agent on a repository</td>
+<td><code><a href="../articles/agent.html">vignette("agent")</a></code></td>
+<td>
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code>,
+<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>
+</td>
+</tr>
+<tr class="odd">
+<td>see what a run did, what it cost and why it failed</td>
+<td><code><a href="../articles/observe.html">vignette("observe")</a></code></td>
+<td>
+<code><a href="../articles/sharing.html">vignette("sharing")</a></code>,
+<code><a href="../articles/agent.html">vignette("agent")</a></code>
+</td>
+</tr>
+<tr class="even">
+<td>see which modules a configuration switches on, and whether they
+fired</td>
+<td><code><a href="../articles/observe.html">vignette("observe")</a></code></td>
+<td>
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code>,
+<code><a href="../articles/extending.html">vignette("extending")</a></code>
+</td>
+</tr>
+<tr class="odd">
+<td>replay a recorded run offline</td>
+<td><code><a href="../articles/observe.html">vignette("observe")</a></code></td>
+<td>
+<code><a href="../articles/runs.html">vignette("runs")</a></code>, <code><a href="../articles/agent.html">vignette("agent")</a></code>
+</td>
+</tr>
+<tr class="even">
+<td>compare settings before changing one</td>
+<td><code><a href="../articles/evaluate.html">vignette("evaluate")</a></code></td>
+<td>
+<code><a href="../articles/compare.html">vignette("compare")</a></code>,
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code>
+</td>
+</tr>
+<tr class="odd">
+<td>add a reader, tool or step of my own</td>
+<td><code><a href="../articles/extending.html">vignette("extending")</a></code></td>
+<td><code><a href="../articles/compose.html">vignette("compose")</a></code></td>
+</tr>
+</tbody>
+</table>
+<p>On the website, the <a href="map.html">map of harnessr</a> shows the
+main functions of each layer; choose one for what it does, its arguments
+and the guide section that explains it.</p>
+</div>
 <div class="section level2">
 <h2 id="get-started">Get started<a class="anchor" aria-label="anchor" href="#get-started"></a>
 </h2>
@@ -130,10 +216,11 @@ closes it.</p>
 <code><a href="../reference/hr_backend_client.html">hr_backend_client()</a></code>, <code><a href="../reference/hr_mock_client.html">hr_mock_client()</a></code>) and the
 trace that records a run (<code><a href="../reference/hr_trace.html">hr_trace()</a></code>,
 <code><a href="../reference/hr_trace_summary.html">hr_trace_summary()</a></code>, <code><a href="../reference/hr_trace_cost.html">hr_trace_cost()</a></code>,
-<code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code>). Later sections cover structured replies
-and the schemas that check settings, running a program to check a reply
-and the credentials that program cannot see, signals, and errors by
-class.</p>
+<code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code>) and the typed events a harness adds to
+it (<code><a href="../reference/hr_trace_event.html">hr_trace_event()</a></code>). Later sections cover structured
+replies and the schemas that check settings, running a program to check
+a reply and the credentials that program cannot see, signals, and errors
+by class.</p>
 <p><strong>Models, prices and tokens</strong>,
 <code><a href="../articles/models.html">vignette("models")</a></code>. The model registry
 (<code><a href="../reference/hr_models.html">hr_models()</a></code>, <code><a href="../reference/hr_model_info.html">hr_model_info()</a></code>), adding a model
@@ -164,11 +251,25 @@ benchmark or a batch (<code><a href="../reference/hr_governor.html">hr_governor(
 cache (<code><a href="../reference/hr_cache.html">hr_cache()</a></code>, <code><a href="../reference/hr_cache_client.html">hr_cache_client()</a></code>),
 repeated draws, replaying a run from its trace with
 <code><a href="../reference/hr_replay_client.html">hr_replay_client()</a></code>, and what each recipe costs.</p>
+<p><strong>What a run did</strong>, <code><a href="../articles/observe.html">vignette("observe")</a></code>.
+Reading a recorded run back, with no model. What it did: its events and
+the choices it made (<code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code>,
+<code><a href="../reference/hr_decisions.html">hr_decisions()</a></code>), and one HTML page with a timeline of its
+steps (<code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code> with <code>timeline = TRUE</code>).
+What it cost, request by request (<code><a href="../reference/hr_trace_requests.html">hr_trace_requests()</a></code>), and
+what a prompt cache would have cost (<code><a href="../reference/hr_cache_sim.html">hr_cache_sim()</a></code>). Which
+modules the configuration switched on, how often each fired
+(<code><a href="../reference/hr_module_indicators.html">hr_module_indicators()</a></code>) and a drawing of them
+(<code><a href="../reference/hr_module_graph.html">hr_module_graph()</a></code>). The same run under another context
+strategy (<code><a href="../reference/hr_context_replay.html">hr_context_replay()</a></code>). And why a coding-agent run
+failed (<code><a href="../reference/ag_trace_mine.html">ag_trace_mine()</a></code> for one run,
+<code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code> for a folder of them).</p>
 <p><strong>Saving and sharing runs</strong>,
 <code><a href="../articles/sharing.html">vignette("sharing")</a></code>. Keeping runs past the session and
 handing them on. Trace files (<code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code>,
 <code><a href="../reference/hr_trace_read.html">hr_trace_read()</a></code>), the HTML report of a run or a benchmark
-(<code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code>), a methods paragraph for a paper
+(<code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code>), with a timeline of a run’s steps
+(<code>timeline = TRUE</code>), a methods paragraph for a paper
 (<code><a href="../reference/gr_methods_text.html">gr_methods_text()</a></code>), the benchmark file
 (<code><a href="../reference/hr_bench_save.html">hr_bench_save()</a></code>, <code><a href="../reference/hr_bench_save.html">hr_bench_read()</a></code>) and the
 rubric, validation and registration files a judge needs. A run store
@@ -267,7 +368,14 @@ cleaners, segmenters, readers and embedders
 calls and cost (<code><a href="../reference/hr_cost.html">hr_cost()</a></code>), registering a module of any
 kind with <code><a href="../reference/hr_register.html">hr_register()</a></code>, and checking it against the
 contract (<code><a href="../reference/gr_check_reader.html">gr_check_reader()</a></code>,
-<code><a href="../reference/hr_check_module.html">hr_check_module()</a></code>).</p>
+<code><a href="../reference/hr_check_module.html">hr_check_module()</a></code>). The kinds beyond documents are here
+too: a read-only tool for the coding agent (<code><a href="../reference/ag_tool.html">ag_tool()</a></code>), a
+verifier, sandboxes and loops, and a kind of object in the run store
+(<code><a href="../reference/hr_register_store_kind.html">hr_register_store_kind()</a></code>). A module card
+(<code><a href="../reference/hr_card.html">hr_card()</a></code>, <code><a href="../reference/hr_module_card.html">hr_module_card()</a></code>) says what a
+module is for, the setting that switches it and the events it records;
+<code><a href="../reference/hr_module_indicators.html">hr_module_indicators()</a></code> counts from a trace how often each
+fired, and <code><a href="../reference/hr_module_graph.html">hr_module_graph()</a></code> draws which are on.</p>
 </div>
 <div class="section level2">
 <h2 id="coding-agent">Coding agent<a class="anchor" aria-label="anchor" href="#coding-agent"></a>
@@ -278,13 +386,15 @@ run to a terminal state (<code><a href="../reference/ag_run.html">ag_run()</a></
 (<code><a href="../reference/ag_sandbox.html">ag_sandbox()</a></code>), the tools, the policy on every call
 (<code><a href="../reference/ag_policy.html">ag_policy()</a></code>), the test gate and repair rounds, the caps,
 stopping a run with a STOP file, resuming it (<code><a href="../reference/ag_resume.html">ag_resume()</a></code>),
-replaying it (<code><a href="../reference/ag_replay.html">ag_replay()</a></code>), the report
-(<code><a href="../reference/ag_report.html">ag_report()</a></code>), diagnosing finished runs
+replaying it (<code><a href="../reference/ag_replay.html">ag_replay()</a></code>), the run folder and its report
+(<code><a href="../reference/ag_report.html">ag_report()</a></code>), why a run did not pass, reading one finished
+run (<code><a href="../reference/ag_trace_mine.html">ag_trace_mine()</a></code>) or a folder of them
 (<code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code>), and the container a real-model run needs
 (<code><a href="../reference/ag_sandbox_image.html">ag_sandbox_image()</a></code>).</p>
 <p><strong>Run configuration: profiles, caps and who sets what</strong>,
 <code><a href="../articles/configuration.html">vignette("configuration")</a></code>. The settings a coding-agent run
-reads (<code><a href="../reference/hr_config.html">hr_config()</a></code>), with their defaults; the three
+reads (<code><a href="../reference/hr_config.html">hr_config()</a></code>), with their defaults and the “Modules
+on:” line a printed configuration shows above its settings; the three
 profiles (<code><a href="../reference/hr_config_profile.html">hr_config_profile()</a></code>); the hash that names a
 configuration (<code><a href="../reference/hr_config_hash.html">hr_config_hash()</a></code>) and the difference between
 two (<code><a href="../reference/hr_config_diff.html">hr_config_diff()</a></code>); the caps a run holds to

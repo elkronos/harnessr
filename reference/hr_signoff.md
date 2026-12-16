@@ -31,7 +31,12 @@ hr_signoff(gate, by, note = "")
 ## Value
 
 An object of class `hr_signoff`: a list with `proposal`,
-`proposal_hash`, `gate_hash`, `by`, `note`, `signed_at` and `hash`.
+`proposal_hash`, `gate_hash`, `registration_checked` (from the gate:
+`FALSE` when some run carried no start time, so the gate could not check
+it was made after the proposal was registered), `budget_checked` (from
+the gate: `FALSE` when some run did not say what it cost, so the gate
+could not check the proposal's budget), `by`, `note`, `signed_at` and
+`hash`.
 
 ## See also
 
@@ -125,9 +130,10 @@ Other harness:
 p <- hr_propose("short", hr_contrast("short", "long", margin = 0.1),
                 change = list(prompt = "short"), hypothesis = "As good, and cheaper.",
                 max_usd = 5)
-runs <- data.frame(arm = rep(c("short", "long"), 6), task = rep(paste0("h", 1:6), each = 2),
-                   correct = TRUE, spent_usd = rep(c(0.01, 0.02), 6))
+runs <- data.frame(arm = rep(c("short", "long"), 40), task = rep(paste0("h", 1:40), each = 2),
+                   correct = TRUE, spent_usd = rep(c(0.01, 0.02), 40))
 hr_signoff(hr_gate(p, runs), by = "A. Person", note = "Read the runs.")
-#> <hr_signoff> short, signed by A. Person at 2026-12-16T05:03:05.224Z
-#>   gate 07ac0ed6ac96
+#> <hr_signoff> short, signed by A. Person at 2026-12-16T13:16:11.660Z
+#>   gate 248439c134fe
+#>   note: the gate could not check that every run was made after the proposal was registered
 ```
