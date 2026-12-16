@@ -389,7 +389,7 @@
       "type": "function"
     },
     "gr_route_calibrate": {
-      "formals": ["set", "root", "client", "dir", "routes = c(\"stuff\", \"retrieve\", \"map_reduce\")", "buckets = c(0, 4000, 16000, 64000, Inf)", "seeds = 1L", "max_usd = 5", "run_usd = 0.5", "tolerance = 0.05", "model = NULL"],
+      "formals": ["set", "root", "client", "dir", "routes = c(\"stuff\", \"retrieve\", \"map_reduce\")", "buckets = c(0, 4000, 16000, 64000, Inf)", "seeds = 1L", "max_usd = 5", "run_usd = 0.5", "tolerance = 0.05", "model = NULL", "max_calls = NULL"],
       "type": "function"
     },
     "gr_scorer_answer": {
@@ -673,7 +673,7 @@
       "type": "function"
     },
     "hr_context_replay": {
-      "formals": ["trace", "strategy", "budget", "trigger = 0.7", "constraints = NULL", "task = NULL", "plant = NULL", "prices = NULL", "client = NULL", "..."],
+      "formals": ["trace", "strategy", "budget", "trigger = 0.7", "constraints = NULL", "task = NULL", "plant = NULL", "prices = NULL", "client = NULL", "labels = NULL", "..."],
       "type": "function"
     },
     "hr_contrast": {
@@ -721,7 +721,7 @@
       "type": "function"
     },
     "hr_effort_check": {
-      "formals": ["bench", "candidate", "comparators = NULL", "margin = 0.05", "registration = NULL", "cost_test = TRUE", "B = 2000", "seed = 1"],
+      "formals": ["bench", "candidate", "comparators = NULL", "margin = 0.05", "registration = NULL", "cost_test = TRUE", "B = 2000", "seed = 1", "budget_stops = c(\"withhold\", \"drop_items\", \"count_wrong\")"],
       "type": "function"
     },
     "hr_effort_escalate": {
@@ -757,7 +757,7 @@
       "type": "function"
     },
     "hr_experiment_bench": {
-      "formals": ["x", "arms = NULL"],
+      "formals": ["x", "arms = NULL", "balance = c(\"seeds\", \"tasks\")"],
       "type": "function"
     },
     "hr_experiment_metrics": {
@@ -769,7 +769,7 @@
       "type": "function"
     },
     "hr_experiment_report": {
-      "formals": ["x", "reference", "rerun = NULL", "margin = 0.1", "icc = NULL", "conf = 0.95", "B = 2000", "seed = 1", "min_runs = 5L"],
+      "formals": ["x", "reference", "rerun = NULL", "margin = 0.1", "icc = NULL", "conf = 0.95", "B = 2000", "seed = 1", "min_runs = 5L", "balance = c(\"seeds\", \"tasks\")"],
       "type": "function"
     },
     "hr_findings": {
@@ -917,7 +917,7 @@
       "type": "function"
     },
     "hr_monitor": {
-      "formals": ["runs", "window = 20L", "mode = c(\"report\", \"propose\", \"off\")", "conf = 0.95", "config = NULL"],
+      "formals": ["runs", "window = 20L", "mode = c(\"report\", \"propose\", \"off\")", "conf = 0.95", "config = NULL", "pass_interval = c(\"wald\", \"newcombe\")", "min_known = NULL"],
       "type": "function"
     },
     "hr_n_needed": {
@@ -997,7 +997,7 @@
       "type": "function"
     },
     "hr_report": {
-      "formals": ["bench", "contrasts = NULL", "B = 2000", "conf = 0.95", "k = c(1, 3, 5)", "seed = 1", "method = c(\"auto\", \"bootstrap\", \"cluster_t\", \"bayes\", \"exact\")", "confirmatory = FALSE", "registration = NULL", "auto_bootstrap_at = c(items = 300, clusters = 30)", "min_runs = 5L"],
+      "formals": ["bench", "contrasts = NULL", "B = 2000", "conf = 0.95", "k = c(1, 3, 5)", "seed = 1", "method = c(\"auto\", \"bootstrap\", \"cluster_t\", \"bayes\", \"exact\")", "confirmatory = FALSE", "registration = NULL", "auto_bootstrap_at = c(items = 300, clusters = 30)", "min_runs = 5L", "budget_stops = c(\"withhold\", \"drop_items\", \"count_wrong\")"],
       "type": "function"
     },
     "hr_restart": {

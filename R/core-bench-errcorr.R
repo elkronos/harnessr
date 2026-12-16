@@ -21,13 +21,35 @@
 #'     the hard items are correlated for that reason alone; within a stratum
 #'     of items of like difficulty, the correlation that remains measures
 #'     errors the two arms share beyond difficulty.
-#'     Difficulty is the share of all the arms' scored runs on an item that
-#'     were wrong, cut into `n_strata` groups at its quantiles, unless
-#'     `strata` gives each item's stratum (as [hr_reference()]'s `strata`
-#'     do). `phi_pooled` is the mean of the strata's phi weighted by their
+#'     Unless `strata` gives each item's stratum (as [hr_reference()]'s
+#'     `strata` do), a pair's difficulty is the share of the *other* arms'
+#'     scored runs on an item that were wrong, cut into `n_strata` groups at
+#'     its quantiles. The pair's own runs are left out on purpose: a
+#'     difficulty that counts them puts the items both arms got wrong in a
+#'     stratum of their own, where phi is undefined, and leaves no shared
+#'     error anywhere else, so the pooled phi could never be positive however
+#'     much the two arms share. Each pair therefore has its own strata
+#'     (`$pair_strata`). An item none of the other arms has a scored run of
+#'     has no difficulty: it sits in a stratum named `"unrated"`, shown in
+#'     `$phi` and left out of `phi_pooled`.
+#'     With only two arms there are no other arms to read difficulty from.
+#'     Then, unless `strata` is given, `n_strata` is not used: every item is
+#'     in one stratum, `phi_pooled` is the plain phi over the items, not
+#'     adjusted for difficulty, and `$note` says so.
+#'     `phi_pooled` is the mean of the strata's phi weighted by their
 #'     items, over strata where phi is defined (both arms right on some items
-#'     and wrong on others). Because difficulty is read from the same runs,
-#'     the strata give only a coarse adjustment.}
+#'     and wrong on others); `items_pooled` counts the items in those
+#'     strata, which can be far fewer than the items the pair shares.
+#'     The adjustment is partial, and the bias that remains goes one way. A
+#'     difficulty read from few other arms or few runs is a noisy measure of
+#'     how hard an item is, so items of unlike difficulty still share a
+#'     stratum, and two arms whose errors have nothing in common but item
+#'     difficulty keep a `phi_pooled` above zero, between zero and the
+#'     unstratified phi. With one or two other arms and one run most of the
+#'     unstratified phi stays in; the bias shrinks as arms and runs are
+#'     added. A positive default `phi_pooled` is therefore not by itself
+#'     evidence of errors shared beyond difficulty: prefer `strata` from
+#'     outside the runs when they exist. `$note` repeats this.}
 #'   \item{Same wrong answer}{For each pair, of the items both got wrong
 #'     where both gave an answer (`outcome` not `NA`), the share where they
 #'     gave the same wrong answer (each arm's most frequent wrong outcome on
@@ -47,7 +69,9 @@
 #'   `unique(bench$item)`.
 #' @param n_strata The number of difficulty strata, when `strata` is `NULL`: a
 #'   whole number from 1 to 10, default 3. Fewer are made when the items take
-#'   fewer distinct difficulties.
+#'   fewer distinct difficulties or many items tie at one difficulty (but two
+#'   or more whenever the difficulties differ), and one is made when the
+#'   benchmark has only two arms (see Details).
 #' @param n_check The number of items every arm got wrong to sample for a hand
 #'   check: a whole number, 0 or more, default 10.
 #' @param held_out `TRUE` (the default) reads only the rows that count as
@@ -59,12 +83,26 @@
 #'     \item{`phi`}{One row per pair of arms and stratum: `arm_a`, `arm_b`,
 #'       `stratum`, `items`, `both_wrong`, `phi` (`NA` where undefined).}
 #'     \item{`pairs`}{One row per pair of arms: `arm_a`, `arm_b`, `items`,
-#'       `phi_pooled`, `both_wrong`, `both_answered` (of those, the items
-#'       where both gave an outcome), `same_wrong` and `same_wrong_rate`.}
+#'       `phi_pooled`, `items_pooled` (the items `phi_pooled` rests on:
+#'       those in strata where phi is defined, without the `"unrated"`
+#'       stratum), `both_wrong`, `both_answered` (of those, the items where
+#'       both gave an outcome), `same_wrong` and `same_wrong_rate`.}
 #'     \item{`check`}{The hand-check sample: `item` and one column per arm
 #'       holding its wrong outcome.}
 #'     \item{`all_wrong`}{The number of items every arm got wrong.}
-#'     \item{`strata`}{Each item's stratum, named by item.}
+#'     \item{`strata`}{Each item's stratum, named by item, when every pair
+#'       uses the same strata (`strata` given, one stratum, or two arms);
+#'       `NULL` when each pair has its own, which are in `pair_strata`.}
+#'     \item{`pair_strata`}{A character matrix, one row per item and one
+#'       column per pair (named `"arm_a|arm_b"`): the stratum the item is in
+#'       for that pair.}
+#'     \item{`stratified_by`}{`"strata"` (the caller's), `"other_arms"`
+#'       (difficulty read from the arms outside each pair) or `"none"` (one
+#'       stratum).}
+#'     \item{`note`}{What the strata are and what `phi_pooled` can bear: it
+#'       says when `phi_pooled` is not adjusted for difficulty, that the
+#'       adjustment from other arms is partial and which way the rest goes,
+#'       and, only when some items are unrated, how many.}
 #'     \item{`q3`}{The reason Yen's Q3 is not given.}
 #'   }
 #' @seealso [hr_benchmark()], [hr_report()], `vignette("evaluate")`
@@ -121,26 +159,60 @@ hr_error_correlation <- function(bench, strata = NULL, n_strata = 3L, n_check = 
       if (length(o)) said[it, a] <- names(sort(table(o), decreasing = TRUE))[1]
     }
   }
-  # Difficulty strata, or the caller's.
+  # Strata: the caller's, or for each pair the difficulty the other arms'
+  # runs show. The pair's own runs are left out: counting them conditions phi
+  # on the sum of the two indicators it correlates, which forces it to zero
+  # or below.
   if (is.null(strata)) {
-    difficulty <- vapply(items, function(it) mean(!d$correct[d$item == it]), numeric(1))
-    cuts <- unique(stats::quantile(difficulty, seq(0, 1, length.out = n_strata + 1L),
-                                   names = FALSE))
-    st <- if (length(cuts) < 2L) rep("1", length(items))
-          else as.character(cut(difficulty, cuts, include.lowest = TRUE, labels = FALSE))
-    names(st) <- items
+    one <- stats::setNames(rep("1", length(items)), items)
+    if (n_strata == 1) {
+      by <- "none"
+      note <- "One stratum: phi_pooled is the phi over all items, not adjusted for difficulty."
+      strata_of <- function(p) one
+    } else if (length(arms) == 2L) {
+      by <- "none"
+      note <- paste0("Two arms leave no other arm to read item difficulty from, so n_strata ",
+                     "is not used: phi_pooled is the phi over all items, not adjusted for ",
+                     "difficulty. Give `strata` to adjust.")
+      strata_of <- function(p) one
+    } else {
+      by <- "other_arms"
+      note <- paste0("Each pair is stratified by the share of the other arms' scored runs ",
+                     "on an item that were wrong. That difficulty is noisy when the other ",
+                     "arms or runs are few, which leaves phi_pooled biased upward, toward the ",
+                     "unstratified phi; give `strata` to adjust by a difficulty from outside ",
+                     "the runs.")
+      strata_of <- function(p) {
+        rest <- d[!(as.character(d$arm) %in% p), , drop = FALSE]
+        difficulty <- vapply(items, function(it) mean(!rest$correct[rest$item == it]),
+                             numeric(1))
+        rated <- !is.na(difficulty)
+        out <- stats::setNames(rep("unrated", length(items)), items)
+        if (!any(rated)) return(out)
+        out[rated] <- difficulty_strata(difficulty[rated], n_strata)
+        out
+      }
+    }
   } else {
+    by <- "strata"
+    note <- "Stratified by the strata given."
     if (!is.null(names(strata))) st <- as.character(strata[items])
     else if (length(strata) == length(items)) st <- as.character(strata)
     else gr_abort("`strata` must be named by item, or give one value per item.",
                   class = "gr_bad_setting")
     names(st) <- items
     if (anyNA(st)) gr_abort("`strata` gives no stratum for some items.", class = "gr_bad_setting")
+    strata_of <- function(p) st
   }
   norm <- function(x) tolower(trimws(x))
   pairs <- utils::combn(arms, 2L, simplify = FALSE)
-  phi_rows <- list(); pair_rows <- list()
-  for (p in pairs) {
+  phi_rows <- list(); pair_rows <- list(); unrated <- integer(length(pairs))
+  pair_strata <- matrix(NA_character_, length(items), length(pairs),
+                        dimnames = list(items, vapply(pairs, paste, "", collapse = "|")))
+  for (i in seq_along(pairs)) {
+    p <- pairs[[i]]
+    st <- strata_of(p)
+    pair_strata[, i] <- st
     both <- !is.na(wrong[, p[1]]) & !is.na(wrong[, p[2]])
     x <- wrong[both, p[1]]; y <- wrong[both, p[2]]; s <- st[both]
     per <- lapply(sort(unique(s)), function(k) {
@@ -151,7 +223,8 @@ hr_error_correlation <- function(bench, strata = NULL, n_strata = 3L, n_check = 
     })
     per <- do.call(rbind, per)
     phi_rows[[length(phi_rows) + 1L]] <- per
-    ok <- !is.na(per$phi)
+    ok <- !is.na(per$phi) & !(by == "other_arms" & per$stratum == "unrated")
+    if (by == "other_arms") unrated[i] <- sum(s == "unrated")
     bw <- both & wrong[, p[1]] %in% TRUE & wrong[, p[2]] %in% TRUE
     answered <- bw & !is.na(said[, p[1]]) & !is.na(said[, p[2]])
     same <- sum(norm(said[answered, p[1]]) == norm(said[answered, p[2]]))
@@ -159,9 +232,16 @@ hr_error_correlation <- function(bench, strata = NULL, n_strata = 3L, n_check = 
       arm_a = p[1], arm_b = p[2], items = sum(both),
       phi_pooled = if (any(ok)) sum(per$phi[ok] * per$items[ok]) / sum(per$items[ok])
                    else NA_real_,
+      items_pooled = sum(per$items[ok]),
       both_wrong = sum(bw), both_answered = sum(answered), same_wrong = same,
       same_wrong_rate = if (sum(answered)) same / sum(answered) else NA_real_,
       stringsAsFactors = FALSE)
+  }
+  if (any(unrated > 0L)) {
+    note <- paste0(note, sprintf(paste0(
+      " %d pair(s) have items in the \"unrated\" stratum (no other arm has a scored run of ",
+      "them; up to %d items in a pair), which are left out of phi_pooled."),
+      sum(unrated > 0L), max(unrated)))
   }
   all_wrong <- items[rowSums(!is.na(wrong)) == length(arms) &
                        rowSums(wrong %in% TRUE & !is.na(wrong)) == length(arms)]
@@ -173,10 +253,32 @@ hr_error_correlation <- function(bench, strata = NULL, n_strata = 3L, n_check = 
   structure(list(
     phi = { out <- do.call(rbind, phi_rows); rownames(out) <- NULL; out },
     pairs = { out <- do.call(rbind, pair_rows); rownames(out) <- NULL; out },
-    check = check, all_wrong = length(all_wrong), strata = st,
+    check = check, all_wrong = length(all_wrong),
+    strata = if (by == "other_arms") NULL else st,
+    pair_strata = pair_strata, stratified_by = by, note = note,
     q3 = paste0("Not computed: Yen's Q3 needs a one-parameter item response model fitted ",
                 "as a mixed model, which needs lme4, a package harnessr does not depend on.")),
     class = "hr_error_correlation")
+}
+
+#' Difficulty strata: one per distinct difficulty when there are no more of
+#' them than `n_strata` (quantile cuts would merge two values into one
+#' stratum), else groups cut at the quantiles of the items' difficulties.
+#' When ties collapse those cuts to a single group although the difficulties
+#' differ (over half the items at one value, say), the cuts are taken at the
+#' quantiles of the distinct values instead, which gives `n_strata` groups.
+#' Labels count up from "1", the easiest.
+#' @noRd
+difficulty_strata <- function(difficulty, n_strata) {
+  values <- sort(unique(difficulty))
+  if (length(values) <= n_strata) return(as.character(match(difficulty, values)))
+  probs <- seq(0, 1, length.out = n_strata + 1L)
+  cuts <- unique(stats::quantile(difficulty, probs, names = FALSE))
+  if (length(cuts) < 3L && n_strata >= 2) {
+    cuts <- unique(stats::quantile(values, probs, names = FALSE))
+  }
+  if (length(cuts) < 2L) return(rep("1", length(difficulty)))
+  as.character(cut(difficulty, cuts, include.lowest = TRUE, labels = FALSE))
 }
 
 #' The phi coefficient of two logical vectors: NA when either is constant.
@@ -190,9 +292,16 @@ phi_coef <- function(x, y) {
 
 #' @export
 print.hr_error_correlation <- function(x, ...) {
+  # "unrated" is where items without a difficulty wait, not a stratum of
+  # difficulty; it counts only when it is a stratum the caller gave.
+  own <- identical(x$stratified_by, "other_arms")
+  n_st <- if (is.null(x$pair_strata)) length(unique(x$strata)) else
+    max(apply(x$pair_strata, 2L, function(s) length(unique(s[!(own & s == "unrated")]))))
   cat("<hr_error_correlation>", nrow(x$pairs), "pair(s) of arms,",
-      length(unique(x$strata)), "stratum(s)\n")
+      if (identical(x$stratified_by, "other_arms")) "up to" else NULL,
+      n_st, "stratum(s)\n")
   print(x$pairs, row.names = FALSE)
+  if (!is.null(x$note)) cat(strwrap(x$note), sep = "\n")
   cat(sprintf("%d item(s) every arm got wrong; %d in the hand-check sample.\n",
               x$all_wrong, nrow(x$check)))
   invisible(x)

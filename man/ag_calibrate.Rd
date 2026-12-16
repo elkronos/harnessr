@@ -70,7 +70,10 @@ runs), \code{experiment} (the \code{\link[=hr_experiment]{hr_experiment()}}), \c
 \code{\link[=hr_experiment_report]{hr_experiment_report()}}, or \code{NULL} when the budget left too little to
 compare), \code{proposals} (a data frame: \code{setting}, \code{current}, \code{proposed},
 \code{change}, \code{basis}, \code{label}, \code{estimate}, \code{lower}, \code{upper}, \code{arm},
-\code{n_tasks}, \code{seeds}) and \code{spent_usd}.
+\code{n_tasks}, \code{seeds}, and \code{separable}: \code{TRUE} when a proposed change
+rests on an arm that changes that setting alone, \code{FALSE} when it rests
+on an arm that changes other settings too, \code{NA} when the value is
+kept) and \code{spent_usd}.
 }
 \description{
 Runs in three steps, all inside \code{dir}, all under \code{max_usd}:
@@ -86,11 +89,25 @@ to \code{base}), with \code{base} itself as the reference and again as its
 rerun, on every task and seed, through \code{\link[=hr_experiment]{hr_experiment()}}, so an
 interrupted calibration resumes.
 \item \strong{Proposals.} \code{\link[=hr_experiment_report]{hr_experiment_report()}} compares each arm with
-the reference. A setting is proposed only when an arm with it was
-\code{"detected: better"}; otherwise the base value is kept, and the
-proposal says whether the arms were shown equivalent or the
-experiment was too small to tell. Each proposal has
-\code{basis = "tested"} and the numbers behind it.
+the reference. There is one proposal per setting, and an arm is
+evidence about a setting only when the arm changes it away from the
+base value. A setting is proposed as \code{"detected: better"} when an
+arm that differs from the base in that setting alone was
+\code{"detected: better"}. When only an arm that changes several settings
+at once was better, each of them is proposed with the label
+\code{"detected: better together with ... (not separable)"} and
+\code{separable = FALSE}: the experiment supports the arm as a whole, not
+one setting of it. A setting is not credited when the same arm
+without its change was tested and was better too. Otherwise the base
+value is kept, and the proposal says whether the arms were shown
+equivalent, the experiment was too small to tell, the setting was
+never varied from the base (\code{"not varied from the base: keep"}), or
+the grid varied it but none of those arms could be compared, as when
+the budget ran out before they had a run
+(\code{"not compared (no runs): keep"}). Each proposal has
+\code{basis = "tested"} and the numbers behind it; a kept row names in
+\code{arm} the arm it rests on, and has \code{NA} there and in the numbers
+only when no arm that changes the setting was compared.
 }
 The proposals are written to \code{proposals.json} in \code{dir} and returned.
 No default and no configuration is changed.

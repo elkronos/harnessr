@@ -18,8 +18,23 @@
 #' Lengths run shortest first, and the probe stops after the first length
 #' that falls short, so a model that degrades early costs little.
 #'
+#' Each prompt is built to its length as [hr_count_tokens()] counts the text
+#' that is sent: never shorter than the length, and at most one filler
+#' sentence longer. That count is the `prompt_tokens` column. A provider
+#' counts with its own tokenizer, and where it reports the input of a request
+#' the figure is kept in `input_tokens`; when it counted fewer tokens than
+#' the length, the effective window is that lower figure, so the window
+#' reported is never above what the model was shown; the printed result then
+#' carries a line naming the provider's count and the length it was counted
+#' at, since the figure in its first line is none of the lengths listed.
+#' With a tokenizer that
+#' counts less than one token per filler sentence no prompt of a set length
+#' can be built, and the probe stops with an error of class
+#' `hr_probe_unsized`.
+#'
 #' Before any request, the probe estimates its cost (every length and depth,
-#' the prompt at its full length and a short reply) with
+#' each prompt at the count of the text that will be sent, plus a margin of
+#' five percent, and a short reply) with
 #' [hr_estimate_cost()]. A model with no price is refused (class
 #' `hr_probe_unpriced`), and so is an estimate above `max_usd` (class
 #' `hr_probe_over_budget`, with the estimate in the message). Every request
@@ -45,8 +60,11 @@
 #' @return An object of class `hr_window_probe`, a list with `model`,
 #'   `context_window` (nominal), `effective_window` (`NA` when the shortest
 #'   length already fell short; when no length fell short, the longest one
-#'   tried, a lower bound), `results` (one row per request: `length`,
-#'   `depth`, `correct`, `prompt_tokens`, `ok`), `estimate_usd`,
+#'   tried, a lower bound; lowered to the provider's own count of those
+#'   prompts when that is smaller), `results` (one row per request: `length`,
+#'   `depth`, `correct`, `prompt_tokens`, the count of the text sent,
+#'   `input_tokens`, the provider's count or `NA` when it reported none, and
+#'   `ok`), `estimate_usd`,
 #'   `spent_usd` and `stopped_at` (the first length that fell short, or
 #'   `NA`).
 #' @seealso [hr_model_info()], [hr_register_model()]
@@ -96,35 +114,56 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
                class = "gr_bad_setting")
     }
   }
-  est <- hr_estimate_cost(model, input_tokens = sum(lengths) * length(depths) * 1.05,
-                          output_tokens = reply * length(lengths) * length(depths))
-  est <- as.numeric(est)
-  if (is.na(est)) {
-    gr_abort(sprintf("Model '%s' has no price, so the probe cannot be held to `max_usd`. Register its prices with hr_register_model().",
-                     model), class = "hr_probe_unpriced")
+  # The estimate is made twice. First from the lengths alone, which costs
+  # nothing and is never above the second: it refuses an unpriced model and a
+  # plainly unaffordable probe before any prompt is built. Then from the
+  # prompts themselves, each at the count of the text that will be sent: a
+  # prompt may run up to one filler sentence past its length, which at short
+  # lengths is more than the margin, and an estimate below what is sent let
+  # the governor refuse a request that the estimate had allowed.
+  priced <- function(input) {
+    as.numeric(hr_estimate_cost(model, input_tokens = input * 1.05,
+                                output_tokens = reply * length(lengths) * length(depths)))
   }
-  if (est > max_usd) {
+  over_budget <- function(est) {
     gr_abort(sprintf(paste0("The probe would cost about %s US dollars at these lengths, above ",
                             "`max_usd` (%s). Raise `max_usd` or give fewer or shorter ",
                             "`lengths`."), format(signif(est, 3)), format(max_usd)),
              class = "hr_probe_over_budget")
   }
-  tr <- hr_trace(run_id = paste0("window-probe-", model), purpose = "effective window probe",
-                 governor = hr_governor(max_cost_usd = max_usd, max_calls = length(lengths) *
-                                          length(depths) + 1L))
+  est <- priced(sum(lengths) * length(depths))
+  if (is.na(est)) {
+    gr_abort(sprintf("Model '%s' has no price, so the probe cannot be held to `max_usd`. Register its prices with hr_register_model().",
+                     model), class = "hr_probe_unpriced")
+  }
+  if (est > max_usd) over_budget(est)
   filler <- probe_filler(model)
-  rows <- list()
-  passed <- integer(0)
-  stopped_at <- NA_integer_
+  prompts <- list()
   k <- 0L
   for (len in lengths) {
-    hits <- logical(0)
     for (d in depths) {
       k <- k + 1L
       code <- sprintf("%s-%04d", paste(LETTERS[(k * c(7, 11, 13, 17)) %% 26 + 1L], collapse = ""),
                       (k * 7919L) %% 10000L)
-      vault <- 100L + k
-      prompt <- probe_prompt(filler, len, d, vault, code, model)
+      prompts[[k]] <- c(probe_prompt(filler, len, d, 100L + k, code, model), list(code = code))
+    }
+  }
+  est <- priced(sum(vapply(prompts, function(p) as.numeric(p$tokens), numeric(1))))
+  if (est > max_usd) over_budget(est)
+  tr <- hr_trace(run_id = paste0("window-probe-", model), purpose = "effective window probe",
+                 governor = hr_governor(max_cost_usd = max_usd, max_calls = length(lengths) *
+                                          length(depths) + 1L))
+  rows <- list()
+  passed <- integer(0)
+  stopped_at <- NA_integer_
+  for (i in seq_along(lengths)) {
+    len <- lengths[[i]]
+    hits <- logical(0)
+    for (j in seq_along(depths)) {
+      d <- depths[[j]]
+      k <- (i - 1L) * length(depths) + j
+      prompt <- prompts[[k]]
+      code <- prompt$code
       res <- suppressWarnings(withCallingHandlers(
         hr_call(client, list(list(role = "user", content = prompt$text)), model = model,
                 max_output = reply, trace = tr, label = "window probe"),
@@ -139,7 +178,8 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
       hit <- ok && grepl(code, res$text %||% "", fixed = TRUE)
       hits <- c(hits, hit)
       rows[[length(rows) + 1L]] <- data.frame(length = len, depth = d, correct = hit,
-                                              prompt_tokens = prompt$tokens, ok = ok)
+                                              prompt_tokens = prompt$tokens,
+                                              input_tokens = probe_reported_input(res), ok = ok)
       if (isTRUE(res$refused)) break
     }
     if (length(hits) == length(depths) && mean(hits) >= threshold) {
@@ -149,10 +189,18 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
       break
     }
   }
+  results <- do.call(rbind, rows)
   eff <- if (length(passed)) max(passed) else NA_integer_
+  if (!is.na(eff)) {
+    # The provider's own count of the prompts at that length, when it gave
+    # one and it is lower: the window is what was read, not what was meant.
+    told <- results$input_tokens[results$length == eff]
+    told <- told[!is.na(told) & told > 0L]
+    if (length(told)) eff <- min(eff, min(told))
+  }
   if (isTRUE(register) && !is.na(eff)) hr_register_model(model, effective_window = eff)
   structure(list(model = model, context_window = window, effective_window = eff,
-                 results = do.call(rbind, rows), estimate_usd = est,
+                 results = results, estimate_usd = est,
                  spent_usd = tr$spent_usd %||% 0, stopped_at = stopped_at),
             class = "hr_window_probe")
 }
@@ -180,9 +228,32 @@ print.hr_window_probe <- function(x, ...) {
     cat(sprintf("  %8s tokens  %3.0f%% recalled\n", format(agg$length[i], big.mark = ","),
                 100 * agg$correct[i]))
   }
+  # A header figure that is none of the lengths listed needs its reason: the
+  # provider counted the prompts of the longest length recalled as fewer
+  # tokens than that length, and the window is what was read.
+  if (!is.na(x$effective_window) && !x$effective_window %in% x$results$length) {
+    held <- unique(x$results$length)
+    if (!is.na(x$stopped_at)) held <- held[held < x$stopped_at]
+    if (length(held)) {
+      cat(sprintf(paste0("  The provider counted %s tokens at the %s length, so the effective ",
+                         "window is the lower figure.\n"),
+                  format(x$effective_window, big.mark = ","),
+                  format(max(held), big.mark = ",")))
+    }
+  }
   cat(sprintf("  Spent %s US dollars (estimate %s).\n", format(round(x$spent_usd, 4)),
               format(signif(x$estimate_usd, 3))))
   invisible(x)
+}
+
+#' The provider's own count of a probe request's input, or `NA` when the
+#' figure was counted or estimated here (a mock, or a provider that reports
+#' no usage), which says nothing the prompt's own count does not.
+#' @noRd
+probe_reported_input <- function(res) {
+  u <- res$usage
+  if (!isTRUE(res$ok) || !is.list(u) || !identical(u$provenance, "reported")) return(NA_integer_)
+  as_int1(u$input, NA_integer_)
 }
 
 #' Filler sentences for the haystack: plain, varied and free of codes, so
@@ -205,17 +276,63 @@ probe_filler <- function(model) {
   out
 }
 
-#' A prompt of about `len` tokens with the fact at share `depth`.
+#' A prompt of `len` tokens with the fact at share `depth`.
+#'
+#' The length is the count of the text that is sent, by [hr_count_tokens()]:
+#' the shortest run of filler sentences whose prompt (filler, fact and
+#' question joined) counts `len` tokens or more, so the prompt is never
+#' shorter than its label and at most one sentence longer. Sentences are not
+#' counted one by one and added up: a count of one sentence carries a
+#' per-message allowance that does not recur when the sentences are joined,
+#' and a prompt sized that way came out about a fifth short. `tokens` is the
+#' count of the text returned.
 #' @noRd
 probe_prompt <- function(filler, len, depth, vault, code, model) {
   needle <- sprintf("The access code for vault %d is %s.", vault, code)
   question <- sprintf(paste0("\n\nWhat is the access code for vault %d? Reply with the code ",
                              "only."), vault)
-  per <- max(1, mean(suppressWarnings(hr_count_tokens(filler[1:16], model = model))) + 1)
-  n <- max(1L, as.integer(round((len - 40) / per)))
-  body <- rep_len(filler, n)
-  at <- max(1L, min(n, as.integer(round(depth * n))))
-  body <- append(body, needle, after = at)
-  text <- paste0(paste(body, collapse = " "), question)
-  list(text = text, tokens = as.integer(round(n * per + 40)))
+  build <- function(n) {
+    body <- rep_len(filler, n)
+    at <- max(1L, min(n, as.integer(round(depth * n))))
+    paste0(paste(append(body, needle, after = at), collapse = " "), question)
+  }
+  count <- function(text) {
+    as.numeric(suppressWarnings(hr_count_tokens(text, model = model)))
+  }
+  unsized <- function() {
+    gr_abort(paste0("The tokenizer in use counts less than one token per filler sentence, so a ",
+                    "probe prompt of a set length cannot be built. Set a tokenizer that counts ",
+                    "text with hr_set_tokenizer()."), class = "hr_probe_unsized")
+  }
+  per <- count(paste(filler, collapse = " ")) / length(filler)
+  if (length(per) != 1L || !is.finite(per) || per < 1) unsized()
+  enough <- function(n) n > 0L && count(build(n)) >= len
+  # Bracket the answer around a first guess, then halve the bracket: `lo`
+  # sentences fall short of `len` and `hi` sentences reach it.
+  guess <- max(1L, as.integer(round((len - count(build(0L))) / per)))
+  most <- 2L * as.integer(len) + 16L
+  lo <- hi <- guess
+  step <- 1L
+  if (enough(guess)) {
+    while (lo > 0L) {
+      lo <- max(0L, lo - step)
+      if (!enough(lo)) break
+      hi <- lo
+      step <- step * 2L
+    }
+  } else {
+    repeat {
+      hi <- hi + step
+      if (hi > most) unsized()
+      if (enough(hi)) break
+      lo <- hi
+      step <- step * 2L
+    }
+  }
+  while (hi - lo > 1L) {
+    mid <- (lo + hi) %/% 2L
+    if (enough(mid)) hi <- mid else lo <- mid
+  }
+  text <- build(hi)
+  list(text = text, tokens = as.integer(round(count(text))))
 }

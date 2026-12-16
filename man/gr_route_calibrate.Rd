@@ -15,7 +15,8 @@ gr_route_calibrate(
   max_usd = 5,
   run_usd = 0.5,
   tolerance = 0.05,
-  model = NULL
+  model = NULL,
+  max_calls = NULL
 )
 }
 \arguments{
@@ -44,18 +45,40 @@ buckets, from 0 to \code{Inf}.}
 score, as a share of questions, and still count as good enough.}
 
 \item{model}{The model to read with, or \code{NULL} for the client's.}
+
+\item{max_calls}{The most model requests one run may make, or \code{NULL}
+(the default) to size it from the set: twice the chunk count of the
+document with the most chunks at the default segmentation
+(\code{\link[=gr_segment]{gr_segment()}}), and never under the default of
+\code{\link[=gr_experiment_runner]{gr_experiment_runner()}}. A reader that asks every chunk and merges
+the replies makes fewer than twice as many requests as there are
+chunks. A route that segments more finely can still need more; its
+runs are then reported as stopped, not as wrong. \code{Inf} switches the
+cap off, and the printed calibration then says so. The cap used is in
+the result's \code{caps}.}
 }
 \value{
 An object of class \code{gr_route_calibration}, a list with:
 \describe{
 \item{\code{table}}{One row per bucket and route: \code{bucket}, \code{route},
-\code{documents}, \code{runs} (scored runs), \code{accuracy}, \code{mean_usd} and
-\code{max_tokens} (the longest document in the bucket).}
+\code{documents}, \code{runs} (scored runs, without those a cap stopped),
+\code{stopped} (runs a cap stopped), \code{accuracy} (of the scored runs, \code{NA}
+with none), \code{mean_usd} (the mean cost in US dollars of the scored
+runs, the same runs as \code{accuracy}, and \code{NA} with none: a run a cap
+stopped is not in it, so a run refused before its first request
+does not lower it) and \code{max_tokens} (the longest document in the
+bucket).}
 \item{\code{proposal}}{A list with \code{model}, \code{cutoff} (tokens; 0 when
-whole-document reading was not good enough in the shortest bucket),
-\code{above} (the most accurate route above the cut-off, or \code{NA} when no
-bucket lies above it), \code{tolerance} and \code{apply}, the \code{\link[=hr_options]{hr_options()}}
-call that would set it.}
+whole-document reading was not good enough in the shortest bucket,
+or could not be compared there), \code{above} (the most accurate route
+above the cut-off among the routes no cap stopped there; with a
+cut-off of 0 every bucket lies above it; \code{NA} when no bucket lies
+above the cut-off or a cap stopped every route there),
+\code{tolerance}, \code{stopped_at} (the bucket at which stopped runs ended
+the proposal, or \code{NA}) and \code{apply}, the \code{\link[=hr_options]{hr_options()}} call that
+would set it.}
+\item{\code{caps}}{The caps the runs were held to: \code{max_usd}, \code{run_usd}
+and \code{max_calls}.}
 \item{\code{experiment}}{The \code{\link[=hr_experiment]{hr_experiment()}} result.}
 \item{\code{set}}{The set's name and version.}
 }
@@ -71,11 +94,23 @@ the cut-off with \code{\link[=hr_options]{hr_options()}}.
 }
 \details{
 The runs are paid model requests, so the run is capped: \code{max_usd} for
-the whole calibration and \code{run_usd} for each run. Each cell of the table
-is one route on one length bucket, and a bucket with few questions says
-little: a warning of class \code{gr_route_small_sample} names any cell with
-fewer than 10 scored runs. The answers are scored with
-\code{\link[=gr_scorer_answer]{gr_scorer_answer()}} by \code{\link[=gr_experiment_runner]{gr_experiment_runner()}}.
+the whole calibration, and \code{run_usd} and \code{max_calls} for each run. Each
+cell of the table is one route on one length bucket, and a bucket with
+few questions says little: a warning of class \code{gr_route_small_sample}
+names any cell with fewer than 10 scored runs. The answers are scored
+with \code{\link[=gr_scorer_answer]{gr_scorer_answer()}} by \code{\link[=gr_experiment_runner]{gr_experiment_runner()}}.
+
+A run that a cap stopped (\code{status = "budget"}: refused for its request
+count under \code{max_calls}, or stopped by \code{run_usd}) gave no answer, so it
+is not an answer the route got wrong. Such runs are left out of \code{runs}
+and \code{accuracy} and counted in the table's \code{stopped} column. A bucket in
+which a cap stopped any run of any route does not compare the routes on
+the same questions, so the proposal stops before it: the cut-off is the
+last bucket below it that was measured in full, \code{proposal$stopped_at}
+names the bucket, and a warning of class \code{gr_route_cap_stopped} says
+which cap to raise. Runs already written are kept when a calibration is
+run again with the same \code{dir}, stopped runs included, so calibrate again
+with a new \code{dir} after raising a cap.
 }
 \examples{
 \dontshow{if (FALSE) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}

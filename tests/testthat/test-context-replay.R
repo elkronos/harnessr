@@ -126,3 +126,165 @@ test_that("bad arguments are refused", {
                class = "gr_bad_setting")
   expect_error(hr_context_replay(tr, "no_such_strategy", budget = 1e6))
 })
+
+# A run recorded the way the agent loop records one: the strategy is applied
+# before each request with the run's trace and client, so a strategy that
+# writes summaries leaves its own requests (label "context.summary") on the
+# trace among the loop's.
+replay_loop_run <- function(strategy, n = 6L, lines = 150L, budget = 3000) {
+  tr <- hr_trace()
+  cl <- hr_mock_client("Summary text.")
+  long <- strrep("output line\n", lines)
+  msgs <- list(list(role = "system", content = "You fix bugs."),
+               list(role = "user", content = "Fix f. The id is KEY-7."))
+  for (i in seq_len(n)) {
+    packed <- hr_context_apply(strategy, msgs, budget = budget, trigger = 0.7, keep = 0.3,
+                               recent = 2, client = cl, trace = tr)
+    if (isTRUE(packed$changed)) msgs <- packed$messages
+    invisible(hr_call(cl, msgs, trace = tr, label = paste0("agent.step.", i)))
+    id <- paste0("c", i)
+    msgs <- c(msgs, list(
+      list(role = "assistant", content = paste("thinking", i, long),
+           tool_calls = list(list(id = id, name = "view", arguments = "{}"))),
+      list(role = "tool", tool_call_id = id, content = paste("result", i, long))))
+  }
+  tr
+}
+
+test_that("the recorded run's own summary requests are not replayed as history", {
+  tr <- replay_loop_run("clear_then_summary")
+  req <- hr_trace_requests(tr)
+  # The run did summarise: its trace holds requests that are not the loop's.
+  expect_true("context.summary" %in% req$label)
+  loop <- req[grepl("^agent\\.step\\.", req$label), ]
+  expect_identical(nrow(loop), 6L)
+  rp <- hr_context_replay(tr, "none", budget = 3000)
+  expect_identical(nrow(rp), 6L)
+  expect_identical(rp$step, loop$step)
+  expect_identical(attr(rp, "summary")$skipped, nrow(req) - 6L)
+  # The summariser's prompt (its instruction and the folded transcript) is
+  # in no replayed request.
+  rp2 <- hr_context_replay(tr, "none", budget = 3000,
+                           plant = c(instr = "Summarise this part of a coding session",
+                                     folded = "ASSISTANT: thinking 1"))
+  expect_false(any(rp2$plant_instr))
+  expect_false(any(rp2$plant_folded))
+  # The history is the one the run grew: the same run recorded with no
+  # strategy replays to the same sizes.
+  plain <- hr_context_replay(replay_loop_run("none"), "none", budget = 3000)
+  expect_identical(rp$tokens, plain$tokens)
+  expect_identical(rp$messages, plain$messages)
+  # The cache simulation prices the same requests.
+  prices <- list(input_usd = 3, output_usd = 15, cached_input_usd = 0.3, cache_write_usd = 3.75)
+  expect_identical(nrow(attr(hr_context_replay(tr, "none", budget = 3000, prices = prices),
+                             "cache")), 6L)
+})
+
+test_that("`labels` chooses the requests to replay", {
+  tr <- replay_loop_run("clear_then_summary")
+  n_all <- nrow(hr_trace_requests(tr))
+  # Every request, as recorded, when asked for.
+  all <- hr_context_replay(tr, "none", budget = 3000, labels = ".")
+  expect_identical(nrow(all), n_all)
+  expect_identical(attr(all, "summary")$skipped, 0L)
+  one <- hr_context_replay(tr, "none", budget = 3000, labels = "^agent\\.step\\.[12]$")
+  expect_identical(nrow(one), 2L)
+  expect_error(hr_context_replay(tr, "none", budget = 3000, labels = "^nothing$"),
+               "no request", class = "gr_bad_setting")
+  expect_error(hr_context_replay(tr, "none", budget = 3000, labels = c("a", "b")),
+               class = "gr_bad_setting")
+  expect_error(hr_context_replay(tr, "none", budget = 3000, labels = "("),
+               class = "gr_bad_setting")
+  # hr_context_compare() passes it on.
+  cmp <- hr_context_compare(tr, c("none", "clear_tool_outputs"), budget = 3000)
+  cmp_all <- hr_context_compare(tr, "none", budget = 3000, labels = ".")
+  expect_lt(cmp$total_tokens[1], cmp_all$total_tokens)
+})
+
+test_that("a trace with other labels replays every request but the summariser's", {
+  tr <- hr_trace()
+  cl <- hr_mock_client("ok")
+  msgs <- list(list(role = "user", content = "First."))
+  invisible(hr_call(cl, msgs, trace = tr, label = "q1"))
+  invisible(hr_call(cl, list(list(role = "system", content = "Summarise."),
+                             list(role = "user", content = "USER: First.")),
+                    trace = tr, label = "context.summary"))
+  msgs <- c(msgs, list(list(role = "assistant", content = "ok"),
+                       list(role = "user", content = "Second.")))
+  invisible(hr_call(cl, msgs, trace = tr, label = "q2"))
+  rp <- hr_context_replay(tr, "none", budget = 1e6)
+  expect_identical(nrow(rp), 2L)
+  expect_identical(rp$messages, c(1L, 3L))
+  expect_identical(attr(rp, "summary")$skipped, 1L)
+})
+
+test_that("a conversation's summariser requests are left out by default", {
+  tr <- hr_trace()
+  cl <- hr_mock_client("ok")
+  msgs <- list(list(role = "user", content = "First."))
+  invisible(hr_call(cl, msgs, trace = tr, label = "conversation"))
+  # hr_conversation() records its summariser's requests as "<label>.summarise".
+  invisible(hr_call(cl, list(list(role = "system", content = "Summarise the turns."),
+                             list(role = "user", content = "USER: First.")),
+                    trace = tr, label = "conversation.summarise"))
+  msgs <- c(msgs, list(list(role = "assistant", content = "ok"),
+                       list(role = "user", content = "Second.")))
+  invisible(hr_call(cl, msgs, trace = tr, label = "conversation"))
+  # A label that only contains the ending is history.
+  msgs <- c(msgs, list(list(role = "assistant", content = "ok"),
+                       list(role = "user", content = "Third.")))
+  invisible(hr_call(cl, msgs, trace = tr, label = "conversation.summarise.check"))
+  rp <- hr_context_replay(tr, "none", budget = 1e6, plant = c(instr = "Summarise the turns."))
+  expect_identical(nrow(rp), 3L)
+  expect_identical(rp$messages, c(1L, 3L, 5L))
+  expect_identical(attr(rp, "summary")$skipped, 1L)
+  expect_false(any(rp$plant_instr))
+  # The summariser's request is still replayed when `labels` names it.
+  expect_identical(nrow(hr_context_replay(tr, "none", budget = 1e6, labels = ".*")), 4L)
+  expect_identical(nrow(hr_context_replay(tr, "none", budget = 1e6,
+                                          labels = "\\.summarise$")), 1L)
+})
+
+test_that("a trace of summary requests only is refused, and the message says why", {
+  tr <- hr_trace()
+  cl <- hr_mock_client("ok")
+  side <- list(list(role = "system", content = "Summarise."),
+               list(role = "user", content = "USER: First."))
+  invisible(hr_call(cl, side, trace = tr, label = "context.summary"))
+  invisible(hr_call(cl, side, trace = tr, label = "chat.summarise"))
+  err <- tryCatch(hr_context_replay(tr, "none", budget = 1e6), error = function(e) e)
+  expect_s3_class(err, "gr_bad_setting")
+  # The caller gave no `labels`, so the message does not blame it.
+  expect_match(conditionMessage(err), "only summary requests")
+  expect_no_match(conditionMessage(err), "`labels` matches no request", fixed = TRUE)
+  expect_match(conditionMessage(err), "chat.summarise", fixed = TRUE)
+  # With `labels` given and matching nothing, the message names `labels`.
+  expect_error(hr_context_replay(tr, "none", budget = 1e6, labels = "^q"),
+               "`labels` matches no request", class = "gr_bad_setting")
+  # Named on purpose, they replay.
+  expect_identical(nrow(hr_context_replay(tr, "none", budget = 1e6, labels = "summar")), 2L)
+})
+
+test_that("`.*` replays every request, labelled or not; `.` only the labelled ones", {
+  tr <- hr_trace()
+  cl <- hr_mock_client("ok")
+  msgs <- list(list(role = "user", content = "First."))
+  for (lab in c("q1", "drop", "")) {
+    invisible(hr_call(cl, msgs, trace = tr, label = lab))
+    msgs <- c(msgs, list(list(role = "assistant", content = "ok"),
+                         list(role = "user", content = paste("After", lab))))
+  }
+  # One request with no label at all, as a hand-built or foreign trace has.
+  at <- which(vapply(tr$steps, function(s) identical(s$label, "drop"), logical(1)))
+  tr$steps[[at]]$label <- NULL
+  expect_identical(is.na(hr_trace_requests(tr)$label) | !nzchar(hr_trace_requests(tr)$label),
+                   c(FALSE, TRUE, TRUE))
+  every <- hr_context_replay(tr, "none", budget = 1e6, labels = ".*")
+  expect_identical(nrow(every), 3L)
+  expect_identical(attr(every, "summary")$skipped, 0L)
+  # The default keeps unlabelled requests too.
+  expect_identical(nrow(hr_context_replay(tr, "none", budget = 1e6)), 3L)
+  labelled <- hr_context_replay(tr, "none", budget = 1e6, labels = ".")
+  expect_identical(nrow(labelled), 1L)
+  expect_identical(attr(labelled, "summary")$skipped, 2L)
+})

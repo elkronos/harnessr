@@ -51,6 +51,11 @@
 #' @param B Bootstrap resamples for [hr_report()].
 #' @param seed The seed of the resamples.
 #' @param min_runs The fewest seeds for intervals, as in [hr_report()].
+#' @param balance What gives way when the tasks do not all have the same
+#'   seeds, as after a budget stop inside a seed: `"seeds"` (the default)
+#'   leaves out the seeds some task lacks, `"tasks"` the tasks that lack
+#'   some seed. Passed to [hr_experiment_bench()]; what was left out is in
+#'   `notes`.
 #' @param ... Ignored.
 #' @return An object of class `hr_experiment_report`, a list with
 #'   \describe{
@@ -79,8 +84,9 @@
 #' rpt <- suppressWarnings(hr_experiment_report(ex, "ref", rerun = "ref_rerun", B = 200))
 #' rpt
 hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc = NULL,
-                                 conf = 0.95, B = 2000, seed = 1, min_runs = 5L) {
-  bench <- hr_experiment_bench(x)
+                                 conf = 0.95, B = 2000, seed = 1, min_runs = 5L,
+                                 balance = c("seeds", "tasks")) {
+  bench <- hr_experiment_bench(x, balance = balance)
   arms <- unique(bench$arm)
   one <- function(v, what) {
     if (!is.character(v) || length(v) != 1L || is.na(v) || !v %in% arms) {

@@ -610,14 +610,19 @@ ag_loop_protect <- function(ctx, call) {
 
 #' Whether every protected change a call made is something a test run leaves
 #' behind: a snapshot (anything under `_snaps/`), a plot device's
-#' `Rplots.pdf`, an `.Rout` file or testthat's problems file; or, when the
-#' call is a shell command that runs tests, a file it added. A test file the
-#' call changed or removed is never one.
+#' `Rplots.pdf`, an `.Rout` file or testthat's problems file; a new saved R
+#' session (`.RData`, `.Rhistory`, as `R CMD BATCH` writes beside its `.Rout`)
+#' or a new file in an `.Rcheck` folder; or, when the call is a shell command
+#' that runs tests, a file it added. A test file the call changed or removed
+#' is never one. The sandbox leaves `.RData`, `.Rhistory` and `.Rcheck` out
+#' of a patch at the root only, so under a protected path they are put back
+#' like any other file; this keeps an honest command from being counted.
 #' @noRd
 ag_test_byproducts <- function(changes, call) {
   if (!NROW(changes)) return(TRUE)
   left <- grepl("(^|/)_snaps/|(^|/)Rplots[0-9]*\\.pdf$|\\.Rout(\\.fail|\\.save)?$|testthat-problems\\.rds$",
-                changes$path)
+                changes$path) |
+    (changes$status == "A" & grepl("(^|/)\\.(RData|Rhistory)$|(^|/)[^/]+\\.Rcheck/", changes$path))
   if (all(left)) return(TRUE)
   ag_runs_tests(call) && all(left | changes$status == "A")
 }

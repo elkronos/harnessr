@@ -504,3 +504,144 @@ test_that("with view_unchanged, a repeat view of an unchanged file is one line, 
   after <- c(view(path = "R/a.R"), view(path = "R/a.R", start = 1, end = 1))
   expect_true(all(grepl("x + 2", after, fixed = TRUE)))
 })
+
+test_that("search does not read through a link that leads outside the workspace", {
+  skip_if_no_git()
+  skip_on_os("windows")
+  ctx <- tool_ctx()
+  root <- ctx$sandbox$root
+  out <- withr::local_tempdir()
+  writeLines("TOKEN_OUTSIDE = file-secret", file.path(out, "secret.txt"))
+  dir.create(file.path(out, "deep"))
+  writeLines("TOKEN_OUTSIDE = folder-secret", file.path(out, "deep", "more.txt"))
+  writeLines("TOKEN_INSIDE = fine", file.path(root, "R", "c.R"))
+  skip_if_not(file.symlink(file.path(out, "secret.txt"), file.path(root, "notes.txt")),
+              "cannot make a symbolic link")
+  file.symlink(out, file.path(root, "linked"))
+  # A link that stays in the workspace is still searched, under its own name.
+  file.symlink(file.path(root, "R", "c.R"), file.path(root, "alias.R"))
+  # A name with a backslash is a plain file name here, not a path.
+  file.symlink(file.path(out, "secret.txt"), file.path(root, "R\\z.txt"))
+
+  # view already refused the link; search must agree with it.
+  expect_identical(run_tool(ctx, "view", list(path = "notes.txt"))$kind, "path_escape")
+  o <- run_tool(ctx, "search", list(pattern = "TOKEN"))
+  expect_true(o$ok)
+  expect_false(grepl("TOKEN_OUTSIDE", o$text, fixed = TRUE))
+  expect_match(o$text, "R/c.R:1: TOKEN_INSIDE = fine", fixed = TRUE)
+  expect_match(o$text, "alias.R:1: TOKEN_INSIDE = fine", fixed = TRUE)
+  # It names the links only: nothing beneath the outside folder, no count of it.
+  expect_match(o$text, "[Not searched, because they do not stay in the workspace: ", fixed = TRUE)
+  note <- sub("^.*\\[Not searched", "", o$text)
+  expect_setequal(strsplit(sub("\\.\\]$", "", sub("^.*: ", "", note)), ", ", fixed = TRUE)[[1]],
+                  c("notes.txt", "linked", "R\\z.txt"))
+  for (leak in c("secret.txt", "deep", "more.txt", "linked/", " more")) {
+    expect_false(grepl(leak, o$text, fixed = TRUE), info = leak)
+  }
+
+  o <- run_tool(ctx, "search", list(pattern = "TOKEN_OUTSIDE"))
+  expect_match(o$text, "No match", fixed = TRUE)
+  expect_match(o$text, "Not searched", fixed = TRUE)
+  expect_false(grepl("-secret", o$text, fixed = TRUE))
+
+  # Naming the link as the folder to search is refused like any other escape.
+  o <- run_tool(ctx, "search", list(pattern = "TOKEN", path = "linked"))
+  expect_false(o$ok)
+  expect_identical(o$kind, "path_escape")
+  o <- run_tool(ctx, "search", list(pattern = "TOKEN", path = "notes.txt"))
+  expect_identical(o$kind, "path_escape")
+
+  files <- harnessr:::ag_text_files(ctx$sandbox)
+  expect_false(any(c("notes.txt", "linked/secret.txt", "linked/deep/more.txt") %in% files))
+  expect_setequal(attr(files, "outside"), c("notes.txt", "linked", "R\\z.txt"))
+  rr <- normalizePath(root, winslash = "/")
+  expect_true(all(startsWith(attr(files, "real"), paste0(rr, "/"))))
+})
+
+test_that("a search with nothing left out carries no note", {
+  skip_if_no_git()
+  ctx <- tool_ctx()
+  o <- run_tool(ctx, "search", list(pattern = "x * 2"))
+  expect_false(grepl("Not searched", o$text, fixed = TRUE))
+  expect_identical(run_tool(ctx, "search", list(pattern = "zzz"))$text, "No match for 'zzz'.")
+})
+
+test_that("the search note counts links, not what lies beneath an outside link", {
+  skip_if_no_git()
+  skip_on_os("windows")
+  ctx <- tool_ctx()
+  root <- ctx$sandbox$root
+  out <- withr::local_tempdir()
+  for (i in 1:9) writeLines("x", file.path(out, sprintf("host%d.cfg", i)))
+  skip_if_not(file.symlink(out, file.path(root, "etc")), "cannot make a symbolic link")
+  o <- run_tool(ctx, "search", list(pattern = "zzz"))
+  expect_identical(o$text, paste0("No match for 'zzz'.\n",
+                                  "[Not searched, because it does not stay in the workspace: etc.]"))
+
+  # A link that stays inside is walked; an outside link beneath it is named
+  # by its own workspace name, once per way of reaching it.
+  file.symlink(file.path(root, "R"), file.path(root, "Rlink"))
+  file.symlink(out, file.path(root, "R", "far"))
+  files <- harnessr:::ag_text_files(ctx$sandbox)
+  expect_setequal(attr(files, "outside"), c("etc", "R/far", "Rlink/far"))
+  expect_true("Rlink/a.R" %in% files)
+
+  # More than five links: the rest are counted, and the count is of links.
+  for (i in 1:5) file.symlink(out, file.path(root, sprintf("l%d", i)))
+  o <- run_tool(ctx, "search", list(pattern = "zzz"))
+  expect_match(o$text, " and 3 more.]", fixed = TRUE)
+  expect_false(grepl("host", o$text, fixed = TRUE))
+})
+
+test_that("a link that leads nowhere is left out of search without being called outside", {
+  skip_if_no_git()
+  skip_on_os("windows")
+  ctx <- tool_ctx()
+  root <- ctx$sandbox$root
+  skip_if_not(file.symlink(file.path(root, "no-such-file"), file.path(root, "gone.txt")),
+              "cannot make a symbolic link")
+  files <- harnessr:::ag_text_files(ctx$sandbox)
+  skip_if_not("gone.txt" %in% ctx$sandbox$files(), "the listing omits dangling links")
+  expect_identical(attr(files, "outside"), "gone.txt")
+  o <- run_tool(ctx, "search", list(pattern = "zzz"))
+  expect_match(o$text, "[Not searched, because it does not stay in the workspace: gone.txt.]",
+               fixed = TRUE)
+  expect_false(grepl("outside", o$text, fixed = TRUE))
+})
+
+test_that("search leaves out a name that leaves the workspace through a link and comes back", {
+  skip_if_no_agent()
+  skip_on_os("windows")
+  # One looping link per workspace: the listing repeats a loop to its depth
+  # limit, and two loops in one folder multiply.
+  workspace <- function() {
+    base <- withr::local_tempdir(.local_envir = parent.frame())
+    root <- file.path(base, "workspace")
+    dir.create(file.path(root, "R"), recursive = TRUE)
+    writeLines("f <- function(x) x", file.path(root, "R", "a.R"))
+    list(base = base, root = root,
+         sb = list(root = root,
+                   files = function() list.files(root, recursive = TRUE, all.files = TRUE),
+                   path = function(p) ag_sandbox_path(root, p)))
+  }
+  # A link to the folder above the workspace: p/workspace/R/a.R is a.R again.
+  w <- workspace()
+  skip_if_not(isTRUE(file.symlink(w$base, file.path(w$root, "p"))), "cannot make a link here")
+  files <- ag_text_files(w$sb)
+  expect_identical(as.character(files), "R/a.R")
+  expect_identical(attr(files, "outside"), "p")
+  # A link to the workspace root itself, from inside it.
+  w <- workspace()
+  file.symlink("..", file.path(w$root, "R", "up"))
+  files <- ag_text_files(w$sb)
+  expect_identical(as.character(files), "R/a.R")
+  expect_identical(attr(files, "outside"), "R/up")
+  # An outside folder that holds a link back in.
+  w <- workspace()
+  dir.create(file.path(w$base, "far"))
+  file.symlink(file.path(w$root, "R"), file.path(w$base, "far", "backdoor"))
+  file.symlink(file.path(w$base, "far"), file.path(w$root, "a"))
+  files <- ag_text_files(w$sb)
+  expect_identical(as.character(files), "R/a.R")
+  expect_identical(attr(files, "outside"), "a")
+})

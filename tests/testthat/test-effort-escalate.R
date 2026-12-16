@@ -323,3 +323,38 @@ test_that("hr_effort_check() gives NA for an arm's cost when a run's price is un
                         fixed = TRUE)))
   expect_true(any(grepl("hr_load_models()", out, fixed = TRUE)))
 })
+
+test_that("hr_effort_check() says a comparison was not tested, and why, on budget stops", {
+  bench <- ee_bench()
+  ids <- unique(as.character(bench$item))
+  expect_length(ids, 40L)
+  # The budget ran out before the last 10 items: every arm stopped on them.
+  hit <- bench$item %in% ids[31:40]
+  bench$correct[hit] <- FALSE
+  bench$failure_kind[hit] <- "budget_stop"
+  chk <- hr_effort_check(bench, "escalate", margin = 0.05, cost_test = FALSE, B = 200)
+  expect_true(all(is.na(chk$contrasts$verdict)))
+  expect_true(all(is.na(chk$contrasts$estimate)))
+  out <- capture.output(print(chk))
+  expect_identical(sum(grepl(": not tested$", out)), 2L)
+  expect_true(any(grepl("^  not tested: The registered contrasts were not tested: .*budget stop",
+                        out)))
+  expect_false(any(grepl("not shown", out, fixed = TRUE)))
+  expect_false(any(grepl("NA pts", out, fixed = TRUE)))
+  # The choice is passed on to hr_report().
+  dropped <- hr_effort_check(bench, "escalate", margin = 0.05, cost_test = FALSE, B = 200,
+                             budget_stops = "drop_items")
+  expect_false(anyNA(dropped$contrasts$verdict))
+  expect_identical(dropped$report$budget_stops$handling, "drop_items")
+  expect_identical(dropped$report$budget_stops$ni_items, 30L)
+  expect_false(any(grepl("not tested", capture.output(print(dropped)), fixed = TRUE)))
+  counted <- hr_effort_check(bench, "escalate", margin = 0.05, cost_test = FALSE, B = 200,
+                             budget_stops = "count_wrong")
+  expect_false(anyNA(counted$contrasts$verdict))
+  expect_identical(counted$report$budget_stops$handling, "count_wrong")
+  expect_error(hr_effort_check(bench, "escalate", budget_stops = "ignore"))
+  # Without stops nothing changes: a verdict, and no "not tested" line.
+  clean <- hr_effort_check(ee_bench(), "escalate", margin = 0.05, cost_test = FALSE, B = 200)
+  expect_false(anyNA(clean$contrasts$verdict))
+  expect_false(any(grepl("not tested", capture.output(print(clean)), fixed = TRUE)))
+})

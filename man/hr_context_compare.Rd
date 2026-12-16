@@ -12,7 +12,7 @@ hr_context_compare(trace, strategies, ...)
 \item{strategies}{The names of registered context strategies.}
 
 \item{...}{Passed to \code{\link[=hr_context_replay]{hr_context_replay()}}: \code{budget} and, as needed,
-\code{trigger}, \code{constraints}, \code{plant}, \code{prices} and \code{client}.}
+\code{trigger}, \code{constraints}, \code{plant}, \code{prices}, \code{client} and \code{labels}.}
 }
 \value{
 A data frame with one row per strategy: \code{strategy},

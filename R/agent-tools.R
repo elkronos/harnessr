@@ -462,7 +462,22 @@ tool_bash <- function(args, ctx) {
                  ok = TRUE, data = list(exit = res$exit, status = res$status))
 }
 
-#' The workspace's text files under `path`: no binary file, nothing over 1 MB.
+#' The workspace's text files under `path`: no binary file, nothing over 1 MB,
+#' and nothing that is not really in the workspace. The listing follows
+#' symbolic links, so every entry is resolved first and one whose real path
+#' is outside the root (a link to a file elsewhere, or a file under a link
+#' to a folder elsewhere) is left out before its size or content is read:
+#' search runs in this R process, where a link made inside a container
+#' would resolve against this machine's files. An entry that cannot be
+#' resolved (a link that leads nowhere, say) is left out too. The result is
+#' the relative names, with the resolved paths to read as attribute "real"
+#' and what was left out as attribute "outside". That attribute never holds
+#' a name from beneath an outside link, since such a name is a fact about
+#' the other place: each entry left out is cut back to its first step that
+#' does not resolve inside the root, which is a name in a workspace folder
+#' (the link itself), and the steps are de-duplicated. So a link to a folder
+#' of 300 files is one entry, and neither the files' names nor their number
+#' can be read from it.
 #' @noRd
 ag_text_files <- function(sb, path = "") {
   files <- sb$files()
@@ -472,15 +487,54 @@ ag_text_files <- function(sb, path = "") {
     sb$path(pre)
     files <- files[files == pre | startsWith(files, paste0(pre, "/"))]
   }
-  keep <- vapply(files, function(f) {
-    p <- file.path(sb$root, f)
+  real_of <- function(p) {
+    tryCatch(normalizePath(p, winslash = "/", mustWork = TRUE),
+             error = function(e) NA_character_, warning = function(w) NA_character_)
+  }
+  root <- real_of(sb$root)
+  root_pre <- paste0(sub("/+$", "", root), "/")
+  is_in <- function(r) !is.na(root) & !is.na(r) & startsWith(r, root_pre)
+  # Every step of a name must stay in the workspace, as ag_sandbox_path()
+  # asks of a path: a name that leaves through a link and comes back is left
+  # out too, so no hit line spells out what lies beneath such a link. Each
+  # distinct step is resolved once.
+  seen <- new.env(parent = emptyenv())
+  step_in <- function(rel) {
+    v <- seen[[rel]]
+    if (is.null(v)) {
+      v <- is_in(real_of(file.path(sb$root, rel)))
+      assign(rel, v, envir = seen)
+    }
+    v
+  }
+  first_out <- function(f) {
+    parts <- strsplit(f, "/", fixed = TRUE)[[1]]
+    for (k in seq_along(parts)) {
+      step <- paste(parts[seq_len(k)], collapse = "/")
+      if (!step_in(step)) return(step)
+    }
+    NA_character_
+  }
+  out_step <- vapply(files, first_out, "", USE.NAMES = FALSE)
+  inside <- is.na(out_step)
+  outside <- unique(out_step[!inside])
+  real <- rep(NA_character_, length(files))
+  real[inside] <- vapply(file.path(sb$root, files[inside]), real_of, "", USE.NAMES = FALSE)
+  inside <- inside & is_in(real)
+  keep <- inside
+  keep[inside] <- vapply(real[inside], function(p) {
     sz <- file.size(p)
     !is.na(sz) && sz <= 1e6 && !any(readBin(p, "raw", min(sz, 8000)) == as.raw(0))
-  }, logical(1))
-  files[keep]
+  }, logical(1), USE.NAMES = FALSE)
+  structure(files[keep], real = real[keep], outside = outside)
 }
 
-#' search: lexical search over the workspace's text files.
+#' search: lexical search over the workspace's text files. Entries that do
+#' not stay in the workspace (a link that leads outside it or nowhere, and
+#' everything beneath such a link) are not read. The result then ends with
+#' one line that names those links, at most 5 of them and a count of the
+#' rest. It names and counts workspace entries only, never anything beneath
+#' an outside link.
 #' @noRd
 tool_search <- function(args, ctx) {
   sb <- ctx$sandbox
@@ -493,16 +547,30 @@ tool_search <- function(args, ctx) {
   }
   hits <- character(0)
   limit <- ctx$search_max_hits %ag||% 100L
-  for (f in ag_text_files(sb, args$path %ag||% "")) {
-    lines <- readLines(file.path(sb$root, f), warn = FALSE, encoding = "UTF-8")
+  files <- ag_text_files(sb, args$path %ag||% "")
+  real <- attr(files, "real")
+  outside <- attr(files, "outside")
+  skipped <- if (length(outside)) {
+    sprintf("[Not searched, because %s not stay in the workspace: %s%s.]",
+            if (length(outside) == 1L) "it does" else "they do",
+            paste(utils::head(outside, 5L), collapse = ", "),
+            if (length(outside) > 5L) sprintf(" and %d more", length(outside) - 5L) else "")
+  }
+  for (i in seq_along(files)) {
+    f <- files[[i]]
+    # The resolved path is read, the one that was checked.
+    lines <- readLines(real[[i]], warn = FALSE, encoding = "UTF-8")
     m <- which(grepl(args$pattern, lines, fixed = !regex, perl = regex, useBytes = FALSE))
     if (length(m)) hits <- c(hits, sprintf("%s:%d: %s", f, m, trimws(substr(lines[m], 1L, 200L))))
     if (length(hits) > limit) break
   }
-  if (!length(hits)) return(ag_observation(sprintf("No match for '%s'.", args$pattern)))
+  if (!length(hits)) {
+    return(ag_observation(c(sprintf("No match for '%s'.", args$pattern), skipped)))
+  }
   more <- length(hits) > limit
   ag_observation(c(utils::head(hits, limit),
-                   if (more) sprintf("[More than %d matches; narrow the search.]", limit)))
+                   if (more) sprintf("[More than %d matches; narrow the search.]", limit),
+                   skipped))
 }
 
 #' view: a file's lines, numbered, or a folder's entries.

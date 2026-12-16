@@ -4,12 +4,16 @@
 \alias{hr_experiment_bench}
 \title{An experiment as a benchmark table}
 \usage{
-hr_experiment_bench(x, arms = NULL)
+hr_experiment_bench(x, arms = NULL, balance = c("seeds", "tasks"))
 }
 \arguments{
 \item{x}{An \code{\link[=hr_experiment]{hr_experiment()}} or \code{\link[=hr_experiment_read]{hr_experiment_read()}} result.}
 
 \item{arms}{The arms to keep, or \code{NULL} for all.}
+
+\item{balance}{What to leave out when the tasks do not all have the same
+seeds: \code{"seeds"} (the default) leaves out the seeds some task lacks,
+\code{"tasks"} the tasks that lack some seed. See above.}
 }
 \value{
 A data frame with the columns above, \code{split = "test"} and
@@ -26,6 +30,26 @@ Arms are compared on the same work: a task and seed that not every arm
 finished (an experiment the budget stopped, or a run still to do) is left
 out, and so is a task scored on some seeds but not others (\code{correct} is
 \code{NA} on some). Both are counted in the \code{notes} attribute.
+
+What is left must have every seed on every task, as \code{\link[=hr_report]{hr_report()}}
+requires. A budget that stops inside a seed leaves the tasks before the
+stop with one seed more than the rest, and \code{balance} says what gives way:
+\code{"seeds"} (the default) keeps the seeds every remaining task has, so the
+unfinished seed is left out and every task stays; \code{"tasks"} keeps the
+tasks that have every remaining seed, so every seed stays and the tasks
+after the stop are left out. Experiments run seed by seed, so \code{"seeds"}
+usually leaves out the least. What was left out is counted in \code{notes}.
+
+With \code{"seeds"} a task counts as scored on some seeds but not others only
+on the seeds that are kept, so a score missing on a seed that is left out
+anyway does not cost the task its other runs. With \code{"tasks"} every seed
+stays, so a task is judged on all of its seeds before the tasks that lack
+a seed are left out.
+
+When nothing would be left, the function stops with an error of class
+\code{hr_bad_bench}. The message names the other \code{balance} value when that one
+would leave a table, and says so when it would not. A run with a missing
+\code{task} or \code{seed} is refused (class \code{gr_bad_setting}).
 
 A wrong run's \code{failure_kind} is the runner's own \code{failure_kind} when it
 gives one (the coding agent's runner, \code{ag_experiment_runner()}, does),

@@ -34,7 +34,20 @@ workspace), \code{base} (the commit), \code{kind} and \code{isolates}; its funct
 \code{exec(argv, timeout, parse)}, \code{read(path)}, \code{write(path, text)},
 \code{exists(path)}, \code{files()}, \code{diff()}, \code{reset(patch)}, \code{rebase(message)}
 (make the workspace as it stands the base later diffs are taken
-against) and \code{dispose()}. A
+against), \code{ignored(paths, leftovers)} and \code{dispose()}. \code{diff()} is
+built with \verb{git add -A}, so a new file that a \code{.gitignore} in the
+workspace covers is in the workspace but not in the diff, and
+\code{reset()} leaves it where it is: \code{ignored()} lists those files (all of
+them, or those under \code{paths}), so a caller can tell when the patch and
+the workspace differ. The user's own git ignore file
+(\code{core.excludesFile}, by default \verb{~/.config/git/ignore}) is never
+read, so it hides nothing. With \code{leftovers = TRUE} \code{ignored()} also
+lists what the harness itself keeps out of a patch: the files a test
+run leaves behind at the root of the workspace (\code{.RData}, \code{.Rhistory},
+an \code{.Rcheck} folder, testthat's \verb{_problems/} and
+\code{testthat-problems.rds} under \verb{tests/testthat/}) and its own
+\verb{.harnessr/} folder. Those names are left out at the root only: a
+file of the same name deeper in the workspace is in the diff. A
 container sandbox also has \code{resources}: its limits and its machine's
 CPUs and memory, which \code{\link[=ag_run]{ag_run()}} keeps in \code{run.json}.
 }

@@ -55,7 +55,20 @@
 #'   `exec(argv, timeout, parse)`, `read(path)`, `write(path, text)`,
 #'   `exists(path)`, `files()`, `diff()`, `reset(patch)`, `rebase(message)`
 #'   (make the workspace as it stands the base later diffs are taken
-#'   against) and `dispose()`. A
+#'   against), `ignored(paths, leftovers)` and `dispose()`. `diff()` is
+#'   built with `git add -A`, so a new file that a `.gitignore` in the
+#'   workspace covers is in the workspace but not in the diff, and
+#'   `reset()` leaves it where it is: `ignored()` lists those files (all of
+#'   them, or those under `paths`), so a caller can tell when the patch and
+#'   the workspace differ. The user's own git ignore file
+#'   (`core.excludesFile`, by default `~/.config/git/ignore`) is never
+#'   read, so it hides nothing. With `leftovers = TRUE` `ignored()` also
+#'   lists what the harness itself keeps out of a patch: the files a test
+#'   run leaves behind at the root of the workspace (`.RData`, `.Rhistory`,
+#'   an `.Rcheck` folder, testthat's `_problems/` and
+#'   `testthat-problems.rds` under `tests/testthat/`) and its own
+#'   `.harnessr/` folder. Those names are left out at the root only: a
+#'   file of the same name deeper in the workspace is in the diff. A
 #'   container sandbox also has `resources`: its limits and its machine's
 #'   CPUs and memory, which [ag_run()] keeps in `run.json`.
 #' @seealso [ag_run()]
@@ -92,7 +105,15 @@ print.ag_sandbox <- function(x, ...) {
 ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_file = NULL) {
   git <- Sys.which("git")
   if (!nzchar(git)) ag_abort("git is not installed; a sandbox needs it.", "ag_sandbox_error")
-  pre <- c(if (!is.null(git_dir)) paste0("--git-dir=", git_dir),
+  # No ignore file of the user's is read either. GIT_CONFIG_GLOBAL below
+  # stops the config file, but git still reads its default excludes file
+  # ($XDG_CONFIG_HOME/git/ignore, else ~/.config/git/ignore) unless
+  # core.excludesFile names another: the null device, so `git add -A` takes
+  # a new file whatever that file says, and a command in the workspace that
+  # writes it cannot hide a file from the protected-path check.
+  null_device <- if (identical(.Platform$OS.type, "windows")) "NUL" else "/dev/null"
+  pre <- c("-c", paste0("core.excludesFile=", null_device),
+           if (!is.null(git_dir)) paste0("--git-dir=", git_dir),
            if (!is.null(work_tree)) paste0("--work-tree=", work_tree))
   err <- tempfile("ag-git-err-")
   on.exit(unlink(err), add = TRUE)
@@ -144,8 +165,12 @@ sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
   ag_git(c("init", "--quiet", "--bare", base))
   # Files a test run leaves behind are not part of the change.
   # Nor is the harness's own folder of cut tool output (.harnessr/).
-  writeLines(c("tests/testthat/_problems/", "tests/testthat/testthat-problems.rds",
-               ".Rhistory", ".RData", "*.Rcheck/", ".harnessr/"),
+  # Every entry is anchored to the root (the leading slash): the same name
+  # deeper in the tree, such as tests/.RData or tests/testthat/.harnessr/,
+  # is a file like any other, so it is in the patch, and under a protected
+  # path it is listed and put back.
+  writeLines(c("/tests/testthat/_problems/", "/tests/testthat/testthat-problems.rds",
+               "/.Rhistory", "/.RData", "/*.Rcheck/", "/.harnessr/"),
              file.path(base, "info", "exclude"))
   ag_git(c("add", "-A"), git_dir = base, work_tree = ws)
   ag_git(c("commit", "--quiet", "--no-verify", "-m", paste("base", commit)),
@@ -238,7 +263,8 @@ sandbox_object <- function(prep, kind, isolates, runner) {
     sort(f[!grepl("(^|/)\\.git(/|$)", f)], method = "radix")
   }
   sb$diff <- function() sandbox_diff(sb)
-  sb$changed <- function(paths) sandbox_changed(sb, paths)
+  sb$changed <- function(paths, leftovers = FALSE) sandbox_changed(sb, paths, leftovers)
+  sb$ignored <- function(paths = NULL, leftovers = FALSE) sandbox_ignored(sb, paths, leftovers)
   sb$restore <- function(changes) sb$track(sandbox_restore(sb, changes))
   sb$reset <- function(patch = "") sb$track(sandbox_reset(sb, patch))
   sb$rebase <- function(message = "rebase") sandbox_rebase(sb, message)
@@ -310,7 +336,8 @@ ag_sandbox_path <- function(root, path, aliases = character(0)) {
 }
 
 #' The workspace's changes against the base commit, as a unified diff with
-#' new files included. Empty when nothing changed.
+#' new files included. Empty when nothing changed. A new file an ignore rule
+#' covers is not in it; sandbox_ignored() lists those.
 #' @noRd
 sandbox_diff <- function(sb) {
   ag_git(c("add", "-A"), git_dir = sb$base_dir, work_tree = sb$root)
@@ -320,21 +347,76 @@ sandbox_diff <- function(sb) {
   paste0(paste(out, collapse = "\n"), "\n")
 }
 
+#' Run git for a list of paths and return them, read from NUL-separated
+#' output (`-z`), so a name with a quote, a tab or a line break comes back as
+#' it is on disk and not in git's quoted form.
+#' @noRd
+ag_git_z <- function(args, git_dir = NULL, work_tree = NULL) {
+  f <- tempfile("ag-git-z-")
+  on.exit(unlink(f), add = TRUE)
+  ag_git(args, git_dir = git_dir, work_tree = work_tree, stdout_file = f)
+  raw <- readBin(f, "raw", file.size(f))
+  if (!length(raw)) return(character(0))
+  ends <- which(raw == as.raw(0L))
+  starts <- c(1L, ends + 1L)[seq_along(ends)]
+  out <- vapply(seq_along(ends), function(i) {
+    if (ends[i] <= starts[i]) "" else rawToChar(raw[starts[i]:(ends[i] - 1L)])
+  }, character(1))
+  Encoding(out) <- "UTF-8"
+  out
+}
+
+#' Files in the workspace that are not in the base commit and that an ignore
+#' rule keeps out of `git add -A`, so out of sandbox_diff(): by default those
+#' a `.gitignore` in the workspace covers, whether the repository's own or
+#' one written during the run. With `leftovers = TRUE` the files the harness
+#' itself leaves out (the base's info/exclude: what a test run leaves behind,
+#' and `.harnessr/`) are listed too. `paths` (files or folders, taken
+#' literally) narrows the list; NULL is the whole workspace.
+#' @noRd
+sandbox_ignored <- function(sb, paths = NULL, leftovers = FALSE) {
+  if (!is.null(paths)) {
+    paths <- sub("/+$", "", paths[nzchar(paths)])
+    if (!length(paths)) return(character(0))
+  }
+  # The index must hold what `git add -A` takes, or a new file that is not
+  # ignored would be listed here as well.
+  ag_git(c("add", "-A"), git_dir = sb$base_dir, work_tree = sb$root)
+  out <- ag_git_z(c("-C", sb$root, "--literal-pathspecs", "ls-files", "-z", "--others", "--ignored",
+                    "--exclude-per-directory=.gitignore",
+                    if (isTRUE(leftovers)) paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude")),
+                    if (length(paths)) c("--", paths)),
+                  git_dir = sb$base_dir, work_tree = sb$root)
+  sort(out[nzchar(out)], method = "radix")
+}
+
 #' Files changed against the base commit under `paths` (files or folders,
 #' taken literally), as a data frame of `status` (git's letter: "A" added,
 #' "M" changed, "D" deleted, "T" type changed) and `path`.
+#'
+#' A new file that a `.gitignore` in the workspace covers is listed as added
+#' like any other: an ignore rule, the repository's own or one written
+#' during the run, must not hide a file under a protected path. The files the
+#' harness itself leaves out of a patch (see sandbox_ignored()) are listed
+#' only with `leftovers = TRUE`.
 #' @noRd
-sandbox_changed <- function(sb, paths) {
+sandbox_changed <- function(sb, paths, leftovers = FALSE) {
   none <- data.frame(status = character(0), path = character(0), stringsAsFactors = FALSE)
   paths <- sub("/+$", "", paths[nzchar(paths)])
   if (!length(paths)) return(none)
   ag_git(c("add", "-A"), git_dir = sb$base_dir, work_tree = sb$root)
-  out <- ag_git(c("-C", sb$root, "-c", "core.quotePath=false", "--literal-pathspecs", "diff", "--cached",
-                  "--name-status", "--no-renames", "HEAD", "--", paths),
-                git_dir = sb$base_dir, work_tree = sb$root)
-  out <- out[nzchar(out)]
-  if (!length(out)) return(none)
-  data.frame(status = substr(out, 1L, 1L), path = sub("^[A-Z][0-9]*\t", "", out),
+  # -z gives status and path as separate fields, the path as it is on disk.
+  out <- ag_git_z(c("-C", sb$root, "--literal-pathspecs", "diff", "--cached", "-z",
+                    "--name-status", "--no-renames", "HEAD", "--", paths),
+                  git_dir = sb$base_dir, work_tree = sb$root)
+  odd <- seq_along(out) %% 2L == 1L
+  status <- substr(out[odd], 1L, 1L)
+  path <- out[!odd]
+  if (length(status) != length(path)) {
+    ag_abort("git gave a list of changed files that could not be read.", "ag_sandbox_error")
+  }
+  hidden <- setdiff(sandbox_ignored(sb, paths, leftovers = leftovers), path)
+  data.frame(status = c(status, rep("A", length(hidden))), path = c(path, hidden),
              stringsAsFactors = FALSE)
 }
 

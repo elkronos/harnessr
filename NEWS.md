@@ -1,5 +1,173 @@
 # harnessr 0.7.0.9000
 
+## Fixes to safety checks and to measurement
+
+A review of the code found these. Several change default results; each
+bullet says which.
+
+* The coding agent's search tool no longer reads through a symbolic link
+  that leads outside the workspace. Every step of every name it lists is
+  resolved first, and a name that does not stay under the workspace root all
+  the way (a link to a file elsewhere, a file under a link to a folder
+  elsewhere, a link that leads nowhere, or a path that leaves through a link
+  and comes back) is left out before its size or content is read, as the
+  view, edit and create tools already refused it. This matters most with the
+  container sandbox from `ag_sandbox()`, where search runs on the host and a
+  link made inside the container pointed at host files. When something was
+  left out, the search result ends with one line that names the links
+  concerned (at most five, then a count of the remaining links), so a search
+  does not pass for a complete one; it never names or counts anything
+  beneath such a link.
+* A new file under a protected path is now put back whatever ignore rule
+  covers it. Before, a `.gitignore` (the repository's own, or one written
+  during the run, since `.gitignore` is not protected) or the user's own git
+  ignore file (`~/.config/git/ignore`) hid such a file from the
+  protected-path check of `ag_run()`, so a helper dropped into
+  `tests/testthat/` could stay in the workspace for the final test run while
+  the patch showed nothing. A sandbox from `ag_sandbox()` no longer reads
+  the user's git ignore file at all, so its patch and its checks are the
+  same on every machine. The names the harness itself leaves out of a patch
+  (`.RData`, `.Rhistory`, an `.Rcheck` folder, its own `.harnessr/` folder)
+  are now left out at the root of the workspace only: the same name deeper
+  down is in the patch, and under a protected path it is put back, without
+  counting against the run when it is a new saved R session or check folder.
+  The check also reads file names exactly as they are on disk, so a name
+  with a quote or a tab is no longer missed. A sandbox gains `ignored()`,
+  which lists the new files a `.gitignore` keeps out of `diff()`, and
+  `changed()` gains `leftovers`, to list the files a test run leaves behind
+  as well.
+* `hr_report()` no longer lets budget-stopped runs decide a registered
+  non-inferiority test, and `hr_effort_check()` follows it. A run the
+  governor stopped counts as wrong for its arm, so an item stopped for both
+  arms added a paired difference of exactly 0 and could turn a failed test
+  into a pass. The new argument `budget_stops` of `hr_report()` sets what
+  the registered test does when a run of an arm the registration names was
+  stopped. `"withhold"` (the default) does not run the test: the verdict,
+  the bounds and the registered difference are `NA`, the verdict prints as
+  "not tested" and a note gives the reason. `"drop_items"` runs the test on
+  the items none of those arms was stopped on, but only when the stops look
+  like the budget running out (the stopped items are the last ones run, at
+  most the first of them stopped for some runs only); stops that follow the
+  item or the arm, such as a request over the output limit, are withheld
+  with a note, because leaving those items out favours the stopped arm.
+  `"count_wrong"` keeps the old behaviour with a note. Stops on an arm in no
+  registered contrast leave the registered test as it is. A descriptive
+  report with such stops no longer shows the registered difference. Every
+  report with budget stops says so in a note and in a new `budget_stops`
+  element with the counts, the handling and the number of items tested.
+  `hr_effort_check()` gains the same `budget_stops` argument and prints "not
+  tested" with the reason, where it used to print "not shown" beside `NA`
+  figures. A benchmark with budget stops that passed a registered test
+  before should be run again with a governor sized for it.
+* `hr_error_correlation()` no longer stratifies a pair of arms on a
+  difficulty that counts the pair's own errors, which forced the pooled phi
+  to zero or below however many errors the two arms shared. Each pair's
+  difficulty is now read from the other arms' runs only, so each pair has
+  its own strata (`$pair_strata`, and `$strata` is `NULL` then). With only
+  two arms there is no other arm, so one stratum is used and `$note` says
+  the phi is not adjusted for difficulty. Items no other arm scored sit in
+  an "unrated" stratum, shown in `$phi` and left out of `phi_pooled`. The
+  adjustment is partial: with few other arms or runs `phi_pooled` stays
+  biased upward, toward the unstratified phi, and the help and `$note` say
+  so; give `strata` from outside the runs to avoid it. `$pairs` gains
+  `items_pooled`, the number of items `phi_pooled` rests on, and the result
+  gains `pair_strata`, `stratified_by` and `note`. A difficulty with no more
+  distinct values than `n_strata` now gets one stratum per value, and tied
+  difficulties no longer collapse the quantile cut to a single stratum.
+  `print()` shows the note and does not count "unrated" as a stratum.
+  Default results change. The guide (`vignette("evaluate")`) and
+  `gr_settings_table()` describe the new strata.
+* `ag_calibrate()` no longer credits a setting with a gain its own change
+  did not show. A proposal for a setting now rests only on arms that change
+  that setting away from the base value. It is "detected: better" when an
+  arm that differs from the base in that setting alone was better. When only
+  an arm that changes several settings at once was better, each of them is
+  proposed as "detected: better together with ... (not separable)", and the
+  new `separable` column of the proposals, also written to proposals.json,
+  says which case applies. A setting is kept when the same arm without its
+  change was better too, when no arm varied it ("not varied from the base:
+  keep"), or when the arms that varied it had no runs to compare, as after
+  the budget ran out ("not compared (no runs): keep"). A kept proposal names
+  the arm it rests on even when that arm has no estimate. Before, one
+  winning arm marked every setting it named as better, including a setting
+  left at its base value, and `print()` showed lines such as "FALSE -> FALSE
+  (detected: better)".
+* `gr_route_calibrate()` no longer scores a run that a cap stopped as a
+  wrong answer. It gains `max_calls`, the most requests one run may make. By
+  default it is sized from the document with the most chunks (twice its
+  chunk count, and at least the default of `gr_experiment_runner()`); `Inf`
+  switches it off, and `print()` of the calibration then says so. Before,
+  every run was held to 50 requests, so a route that reads in pieces was
+  refused on any document of more than about 50 chunks and counted as wrong
+  there, which pushed the proposed cut-off up. Runs a cap stopped are now
+  left out of `runs`, `accuracy` and `mean_usd` and counted in a new
+  `stopped` column of the table; `accuracy` and `mean_usd` cover the scored
+  runs only and are `NA` when a cell has none. The proposal stops before the
+  first bucket that has a stopped run (`proposal$stopped_at` names it), a
+  route a cap stopped is not offered as the route to use above the cut-off,
+  and a warning of class `gr_route_cap_stopped` says which caps to raise.
+  When the proposed cut-off is 0, `proposal$above` now names the best route
+  that reads in pieces over all buckets; it used to be `NA`. The caps used
+  are in the result's `caps`.
+* `hr_probe_window()` now builds each prompt to its stated length by
+  counting the text it sends, where before the prompts came out about a
+  fifth shorter than labelled and the effective window was overstated by the
+  same share. In its results, `prompt_tokens` is the count of the text sent
+  and a new `input_tokens` column holds the provider's own count when it
+  reports one; when the provider counted fewer tokens than the length, the
+  effective window is lowered to that count, and `print()` adds a line
+  naming the count and the length it was taken at. The cost estimate made
+  before any request now prices the prompts as built, not their labels, so a
+  probe that would pass `max_usd` only on its labels is refused up front
+  with `hr_probe_over_budget`. A tokenizer that cannot count the filler
+  stops the probe with an error of class `hr_probe_unsized`. Effective
+  windows measured with earlier versions were tested at roughly 78 percent
+  of the stated length and should be measured again.
+* `hr_experiment_bench()` now returns a table with every seed on every task
+  when the budget stopped an experiment part-way through a seed. Before, the
+  tasks finished before the stop kept one seed more than the rest, and
+  `hr_experiment_report()` stopped with "Every arm must have every run on
+  every item". The new argument `balance`, on both `hr_experiment_bench()`
+  and `hr_experiment_report()`, says what gives way: `"seeds"` (the default)
+  leaves out the seeds some task lacks, `"tasks"` leaves out the tasks that
+  lack some seed. With `"seeds"`, a task whose only missing score is on a
+  seed that is left out anyway keeps its other runs. What is left out is
+  counted in the `notes`. When nothing would be left the function stops with
+  an `hr_bad_bench` error that names the other choice only if that one would
+  leave a table, and a run with a missing task or seed is refused with a
+  `gr_bad_setting` error.
+* `hr_context_replay()` and `hr_context_compare()` no longer replay the
+  requests a recorded run made on the side as if they were its history. A
+  run recorded under a strategy that writes summaries leaves its summary
+  requests (label "context.summary") on the trace, and their prompts were
+  added to the rebuilt history, so every strategy was measured on a history
+  larger than the run grew and the rows did not line up with agent steps.
+  The new argument `labels`, a regular expression, chooses the requests to
+  replay. By default these are the agent loop's own ("agent.step.<n>") when
+  the trace has any, and otherwise every request except the summary ones:
+  those labelled "context.summary" and those whose label ends ".summarise",
+  as the summariser of `hr_conversation()` records them. `labels = ".*"`
+  replays every recorded request as before. The `summary` attribute of the
+  result gains `skipped`, the number of requests left out, and a trace that
+  holds only summary requests is refused with an error that says so.
+* `hr_monitor()` no longer misses the largest drifts. A metric whose
+  interval had no width (every run of each window passed or failed, or a
+  cost or denial count that was constant within each window) was always
+  reported as not drifted, so all passing then all failing, or a cost of 0.1
+  that became 0.2, showed "no drift". Such a metric now counts as drifted
+  when the two windows differ, as the documented rule (the interval leaves
+  out zero) says, provided each window has enough known values to support
+  it. The new argument `min_known` sets that floor; its default is the
+  smallest count at which an exact permutation test at the same confidence
+  level would also reject (4 known values per window at `conf = 0.95`, 5 at
+  0.99), and `min_known = 1` lets every zero-width interval count. A metric
+  that falls short is not called a drift and gets no proposal; it is listed
+  in the new `undecided` element of the result and named in the printed
+  report. A second new argument, `pass_interval = "newcombe"`, gives the
+  pass rate a Newcombe hybrid score interval, which keeps its width when a
+  pass rate is 0 or 1; the default stays `"wald"`. `hr_monitor()` now
+  refuses a `conf` that is not strictly between 0 and 1.
+
 ## Monitoring: what a run changed and decided
 
 * A compaction event now lists every message the strategy changed: its

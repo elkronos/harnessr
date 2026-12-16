@@ -14,6 +14,7 @@ hr_context_replay(
   plant = NULL,
   prices = NULL,
   client = NULL,
+  labels = NULL,
   ...
 )
 }
@@ -41,6 +42,16 @@ the replayed requests under a prefix cache.}
 \item{client}{\code{NULL}, or a mock client for a strategy that writes
 summaries.}
 
+\item{labels}{\code{NULL}, or a regular expression: the requests to replay
+are those whose label matches it. \code{".*"} replays every request the
+trace recorded; \code{"."} replays every request that has a label, since a
+request recorded with no label, or an empty one, is matched as the
+empty string. With \code{NULL}, the agent loop's own requests (labels
+starting \code{"agent.step."}) when the trace has any, otherwise every
+request except the summary ones: those labelled \code{"context.summary"}
+and those whose label ends \code{".summarise"}. A request that is history
+under such a label is replayed only when \code{labels} names it.}
+
 \item{...}{Passed to \code{\link[=hr_context_apply]{hr_context_apply()}}, such as \code{keep} or \code{recent}.}
 }
 \value{
@@ -48,8 +59,9 @@ A data frame with one row per request: \code{step}, \code{tokens} (the
 replayed prompt's tokens), \code{messages}, \code{compacted} (whether the strategy
 changed the messages at that step), and a logical column \verb{plant_<name>}
 for each planted string. Its attribute \code{summary} is a list with
-\code{strategy}, \code{total_tokens}, \code{compactions}, \code{plants} (a data frame of
-each plant's \code{name}, \code{first_step} it appeared in the history,
+\code{strategy}, \code{total_tokens}, \code{compactions}, \code{skipped} (the recorded
+requests left out of the replay, see \code{labels}), \code{plants} (a data frame
+of each plant's \code{name}, \code{first_step} it appeared in the history,
 \code{survived}, whether every request from then on kept it, and \code{kept},
 the share of those requests that did) and \code{usd} (the cache simulation's
 total, \code{NA} without \code{prices}). With \code{prices}, the attribute \code{cache}
@@ -62,14 +74,27 @@ request the new messages are added to what the strategy kept at the step
 before, the strategy is applied with \code{\link[=hr_context_apply]{hr_context_apply()}}, and when it
 changes the messages, what it keeps is what that request and the later
 ones grow from. A request sends the kept messages, so a restatement of
-the constraints stays where the compaction that wrote it put it. The run's own compaction is
-undone first: a stubbed tool result is restored from the earlier prompt
-that held it, and the restatements, summaries and snapshots a strategy
-wrote are left out. A message the run's own strategy dropped before any
-request sent it cannot be restored, so a trace from a run that compacted
-is rebuilt from what its prompts held.
+the constraints stays where the compaction that wrote it put it.
 }
 \details{
+Only the run's own requests are history. A trace also holds the requests
+a run made on the side: a strategy that writes summaries records each
+request for one under the label \code{"context.summary"}, a conversation from
+\code{\link[=hr_conversation]{hr_conversation()}} records its summariser's under \code{"<label>.summarise"},
+and such a prompt (an instruction and the transcript being folded) was
+never part of what the agent saw. \code{labels} chooses the requests the
+history is rebuilt from; by default those are the agent loop's
+(\code{"agent.step.<n>"}) when the trace has any, and otherwise every request
+but the summary ones. The requests left out are counted in the result's
+\code{skipped}. A trace whose requests are all left out is refused.
+
+The run's own compaction is undone first: a stubbed tool result is
+restored from the earlier prompt that held it, and the restatements,
+summaries and snapshots a strategy wrote are left out. A message the
+run's own strategy dropped before any request sent it cannot be restored,
+so a trace from a run that compacted is rebuilt from what its prompts
+held.
+
 Nothing here calls a model. A strategy whose card says it makes extra
 calls (one that writes summaries) is refused unless \code{client} is a mock
 client (\code{\link[=hr_mock_client]{hr_mock_client()}}), which answers in its place.

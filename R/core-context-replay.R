@@ -3,12 +3,13 @@
 #
 # A trace keeps the prompt of every request as it was sent, after whatever
 # strategy the run used. hr_context_replay() rebuilds the history the run
-# grew, step by step, with the run's own compaction undone (stubs restored
-# from the earlier prompts that held them, restatements, summaries and
-# snapshots left out), and runs another strategy over it as the loop would:
-# the messages it keeps are what the next step grows from. Strings planted
-# by the caller show what each strategy keeps; hr_context_compare() puts
-# several strategies side by side.
+# grew, step by step, from the loop's own requests (a request the run made
+# on the side, such as the one that wrote a summary, is not history), with
+# the run's own compaction undone (stubs restored from the earlier prompts
+# that held them, restatements, summaries and snapshots left out), and runs
+# another strategy over it as the loop would: the messages it keeps are what
+# the next step grows from. Strings planted by the caller show what each
+# strategy keeps; hr_context_compare() puts several strategies side by side.
 
 #' Whether a message is something a compaction wrote rather than the run.
 #' @noRd
@@ -26,6 +27,43 @@ ctx_replay_key <- function(m) {
         paste(vapply(calls %||% list(), function(cl) as_chr1(cl$id, ""), character(1)),
               collapse = ","),
         as_chr1(m$content, ""), sep = "\r")
+}
+
+#' The label of the request a strategy makes to have a summary written, the
+#' ending of the label a conversation gives its summariser's requests
+#' ("<label>.summarise", see hr_conversation()), and the labels of the agent
+#' loop's own requests.
+#' @noRd
+.hr_replay_summary_label <- "context.summary"
+.hr_replay_summarise_suffix <- ".summarise"
+.hr_replay_loop_labels <- "^agent\\.step\\."
+
+#' Whether a request's label marks it as one that asked for a summary.
+#' @noRd
+ctx_replay_is_summary <- function(label) {
+  label[is.na(label)] <- ""
+  label == .hr_replay_summary_label | endsWith(label, .hr_replay_summarise_suffix)
+}
+
+#' Which recorded requests a replay grows the history from. With `labels`
+#' `NULL`: the agent loop's own requests when the trace has any, otherwise
+#' every request but the ones that asked for a summary. Otherwise the
+#' requests whose label matches the regular expression `labels`; a request
+#' with no label is matched as the empty string.
+#' @noRd
+ctx_replay_pick <- function(label, labels = NULL) {
+  label[is.na(label)] <- ""
+  if (is.null(labels)) {
+    loop <- grepl(.hr_replay_loop_labels, label)
+    return(if (any(loop)) loop else !ctx_replay_is_summary(label))
+  }
+  if (!is.character(labels) || length(labels) != 1L || is.na(labels) || !nzchar(labels)) {
+    gr_abort("`labels` must be `NULL` or one regular expression.", class = "gr_bad_setting")
+  }
+  tryCatch(suppressWarnings(grepl(labels, label)), error = function(e) {
+    gr_abort(sprintf("`labels` is not a regular expression: %s", conditionMessage(e)),
+             class = "gr_bad_setting")
+  })
 }
 
 #' The messages each recorded prompt adds to the run's history, with the
@@ -60,12 +98,25 @@ ctx_replay_new_messages <- function(prompts) {
 #' before, the strategy is applied with [hr_context_apply()], and when it
 #' changes the messages, what it keeps is what that request and the later
 #' ones grow from. A request sends the kept messages, so a restatement of
-#' the constraints stays where the compaction that wrote it put it. The run's own compaction is
-#' undone first: a stubbed tool result is restored from the earlier prompt
-#' that held it, and the restatements, summaries and snapshots a strategy
-#' wrote are left out. A message the run's own strategy dropped before any
-#' request sent it cannot be restored, so a trace from a run that compacted
-#' is rebuilt from what its prompts held.
+#' the constraints stays where the compaction that wrote it put it.
+#'
+#' Only the run's own requests are history. A trace also holds the requests
+#' a run made on the side: a strategy that writes summaries records each
+#' request for one under the label `"context.summary"`, a conversation from
+#' [hr_conversation()] records its summariser's under `"<label>.summarise"`,
+#' and such a prompt (an instruction and the transcript being folded) was
+#' never part of what the agent saw. `labels` chooses the requests the
+#' history is rebuilt from; by default those are the agent loop's
+#' (`"agent.step.<n>"`) when the trace has any, and otherwise every request
+#' but the summary ones. The requests left out are counted in the result's
+#' `skipped`. A trace whose requests are all left out is refused.
+#'
+#' The run's own compaction is undone first: a stubbed tool result is
+#' restored from the earlier prompt that held it, and the restatements,
+#' summaries and snapshots a strategy wrote are left out. A message the
+#' run's own strategy dropped before any request sent it cannot be restored,
+#' so a trace from a run that compacted is rebuilt from what its prompts
+#' held.
 #'
 #' Nothing here calls a model. A strategy whose card says it makes extra
 #' calls (one that writes summaries) is refused unless `client` is a mock
@@ -85,13 +136,23 @@ ctx_replay_new_messages <- function(prompts) {
 #'   the replayed requests under a prefix cache.
 #' @param client `NULL`, or a mock client for a strategy that writes
 #'   summaries.
+#' @param labels `NULL`, or a regular expression: the requests to replay
+#'   are those whose label matches it. `".*"` replays every request the
+#'   trace recorded; `"."` replays every request that has a label, since a
+#'   request recorded with no label, or an empty one, is matched as the
+#'   empty string. With `NULL`, the agent loop's own requests (labels
+#'   starting `"agent.step."`) when the trace has any, otherwise every
+#'   request except the summary ones: those labelled `"context.summary"`
+#'   and those whose label ends `".summarise"`. A request that is history
+#'   under such a label is replayed only when `labels` names it.
 #' @param ... Passed to [hr_context_apply()], such as `keep` or `recent`.
 #' @return A data frame with one row per request: `step`, `tokens` (the
 #'   replayed prompt's tokens), `messages`, `compacted` (whether the strategy
 #'   changed the messages at that step), and a logical column `plant_<name>`
 #'   for each planted string. Its attribute `summary` is a list with
-#'   `strategy`, `total_tokens`, `compactions`, `plants` (a data frame of
-#'   each plant's `name`, `first_step` it appeared in the history,
+#'   `strategy`, `total_tokens`, `compactions`, `skipped` (the recorded
+#'   requests left out of the replay, see `labels`), `plants` (a data frame
+#'   of each plant's `name`, `first_step` it appeared in the history,
 #'   `survived`, whether every request from then on kept it, and `kept`,
 #'   the share of those requests that did) and `usd` (the cache simulation's
 #'   total, `NA` without `prices`). With `prices`, the attribute `cache`
@@ -118,7 +179,8 @@ ctx_replay_new_messages <- function(prompts) {
 #' rp[, c("step", "tokens", "compacted", "plant_key", "plant_first")]
 #' attr(rp, "summary")$plants
 hr_context_replay <- function(trace, strategy, budget, trigger = 0.7, constraints = NULL,
-                              task = NULL, plant = NULL, prices = NULL, client = NULL, ...) {
+                              task = NULL, plant = NULL, prices = NULL, client = NULL,
+                              labels = NULL, ...) {
   if (!inherits(trace, "gr_trace")) {
     gr_abort("`trace` must be a trace from hr_trace().", class = "gr_bad_setting")
   }
@@ -142,6 +204,25 @@ hr_context_replay <- function(trace, strategy, budget, trigger = 0.7, constraint
   if (!nrow(req)) {
     gr_abort("The trace kept no prompts to replay.", class = "gr_bad_setting")
   }
+  # Only the run's own requests are its history: a request made on the
+  # side (the one that wrote a summary) is not something the agent said.
+  pick <- ctx_replay_pick(req$label, labels)
+  if (!any(pick)) {
+    seen <- paste(utils::head(unique(req$label), 8L), collapse = ", ")
+    if (is.null(labels)) {
+      # Without `labels` only summary requests are left out when the trace
+      # has no loop requests, so this trace holds nothing else.
+      gr_abort(sprintf(paste0("The trace holds only summary requests, so there is no history ",
+                              "to replay. Its labels: %s. To replay them all the same, name ",
+                              "them with `labels`."), seen),
+               class = "gr_bad_setting")
+    }
+    gr_abort(sprintf("`labels` matches no request of the trace. Its labels: %s.", seen),
+             class = "gr_bad_setting")
+  }
+  skipped <- sum(!pick)
+  req <- req[pick, , drop = FALSE]
+  rownames(req) <- NULL
   added <- ctx_replay_new_messages(req$prompt)
   msgs <- list()
   rows <- vector("list", nrow(req))
@@ -201,7 +282,8 @@ hr_context_replay <- function(trace, strategy, budget, trigger = 0.7, constraint
     cache <- hr_cache_sim(sim_req, prices)
   }
   attr(out, "summary") <- list(strategy = strategy, total_tokens = sum(out$tokens),
-                               compactions = sum(out$compacted), plants = plants,
+                               compactions = sum(out$compacted), skipped = skipped,
+                               plants = plants,
                                usd = if (is.null(cache)) NA_real_ else attr(cache, "summary")$total_usd)
   if (!is.null(cache)) attr(out, "cache") <- cache
   out
@@ -215,7 +297,7 @@ hr_context_replay <- function(trace, strategy, budget, trigger = 0.7, constraint
 #' @param trace A trace whose requests kept their prompts.
 #' @param strategies The names of registered context strategies.
 #' @param ... Passed to [hr_context_replay()]: `budget` and, as needed,
-#'   `trigger`, `constraints`, `plant`, `prices` and `client`.
+#'   `trigger`, `constraints`, `plant`, `prices`, `client` and `labels`.
 #' @return A data frame with one row per strategy: `strategy`,
 #'   `total_tokens` (over every replayed request), `compactions`,
 #'   `plant_survival` (the share of planted strings that every request

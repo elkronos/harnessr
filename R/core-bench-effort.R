@@ -39,6 +39,13 @@
 #' @param cost_test `TRUE` if a verdict also needs `candidate` to be cheaper
 #'   (for contrasts built here).
 #' @param B,seed Bootstrap resamples and seed, passed to [hr_report()].
+#' @param budget_stops What the test does when a run of an arm the
+#'   registration names (without one: `candidate` or a comparator) ended in
+#'   a budget stop, passed to [hr_report()]:
+#'   `"withhold"` (the default, the comparisons are not tested),
+#'   `"drop_items"` or `"count_wrong"`. See "Budget stops" there. A
+#'   comparison that was not tested has an `NA` verdict and prints as "not
+#'   tested" with the reason.
 #' @param x An `hr_effort_check`.
 #' @param ... Ignored.
 #' @return An object of class `hr_effort_check`, a list of
@@ -46,7 +53,9 @@
 #'   \item{`contrasts`}{One row per comparison: `new`, `reference`, `label`,
 #'     `margin`, `estimate`, `lower`, `level`, `accuracy_holds`,
 #'     `cost_diff`, `cost_upper`, `cost_holds`, `verdict` and `p_value`,
-#'     from [hr_report()]'s `ni` table.}
+#'     from [hr_report()]'s `ni` table. `verdict` is `NA` when the
+#'     comparison was not tested (budget stops, or a report with no
+#'     intervals); the reason is in `report$notes`.}
 #'   \item{`cost`}{One row per arm: `arm`, `accuracy` (the mean of
 #'     `correct` over reportable rows), `usd` (mean per run, `NA` when a run has no price), `calls` (model
 #'     requests per run), `escalations` (raises per run), `escalated_calls`
@@ -88,7 +97,9 @@
 #' chk <- hr_effort_check(bench, "escalate", margin = 0.1, cost_test = FALSE, B = 200)
 #' chk
 hr_effort_check <- function(bench, candidate, comparators = NULL, margin = 0.05,
-                            registration = NULL, cost_test = TRUE, B = 2000, seed = 1) {
+                            registration = NULL, cost_test = TRUE, B = 2000, seed = 1,
+                            budget_stops = c("withhold", "drop_items", "count_wrong")) {
+  budget_stops <- match.arg(budget_stops)
   if (!is.data.frame(bench) || !all(c("arm", "item", "correct") %in% names(bench))) {
     gr_abort("`bench` must be an hr_benchmark() result.", class = "gr_bad_setting")
   }
@@ -111,7 +122,8 @@ hr_effort_check <- function(bench, candidate, comparators = NULL, margin = 0.05,
     registration <- post_hoc_registration(bench, candidate, comparators, margin,
                                           isTRUE(cost_test))
   }
-  rep <- hr_report(bench, registration = registration, B = B, seed = seed)
+  rep <- hr_report(bench, registration = registration, B = B, seed = seed,
+                   budget_stops = budget_stops)
   ni <- rep$ni
   ni <- ni[ni$new == candidate & ni$reference %in% comparators, , drop = FALSE]
   keep <- c("new", "reference", "label", "margin", "estimate", "lower", "level",
@@ -195,9 +207,23 @@ print.hr_effort_check <- function(x, ...) {
   ct <- x$contrasts
   if (nrow(ct)) {
     for (i in seq_len(nrow(ct))) {
+      # No verdict is not a failed test: say "not tested", and why below.
+      if (is.na(ct$verdict[i])) {
+        cat(sprintf("  vs %-12s margin %.1f pts%s: not tested\n", ct$reference[i],
+                    100 * ct$margin[i],
+                    if (is.na(ct$estimate[i])) "" else
+                      sprintf(", difference %+.1f pts", 100 * ct$estimate[i])))
+        next
+      }
       cat(sprintf("  vs %-12s margin %.1f pts, difference %+.1f pts, lower bound %+.1f: %s\n",
                   ct$reference[i], 100 * ct$margin[i], 100 * ct$estimate[i],
                   100 * ct$lower[i], if (isTRUE(ct$verdict[i])) "non-inferior" else "not shown"))
+    }
+    if (anyNA(ct$verdict)) {
+      why <- grep("^The registered (contrasts were not tested|differences are not shown)",
+                  x$report$notes, value = TRUE)
+      if (!length(why)) why <- "The report gives no verdict; see its notes."
+      for (w in why) cat("  not tested: ", w, "\n", sep = "")
     }
   }
   cat(sprintf("  best fixed comparator: %s\n", x$best_fixed))

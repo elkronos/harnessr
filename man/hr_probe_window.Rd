@@ -41,8 +41,11 @@ hr_probe_window(
 An object of class \code{hr_window_probe}, a list with \code{model},
 \code{context_window} (nominal), \code{effective_window} (\code{NA} when the shortest
 length already fell short; when no length fell short, the longest one
-tried, a lower bound), \code{results} (one row per request: \code{length},
-\code{depth}, \code{correct}, \code{prompt_tokens}, \code{ok}), \code{estimate_usd},
+tried, a lower bound; lowered to the provider's own count of those
+prompts when that is smaller), \code{results} (one row per request: \code{length},
+\code{depth}, \code{correct}, \code{prompt_tokens}, the count of the text sent,
+\code{input_tokens}, the provider's count or \code{NA} when it reported none, and
+\code{ok}), \code{estimate_usd},
 \code{spent_usd} and \code{stopped_at} (the first length that fell short, or
 \code{NA}).
 }
@@ -55,8 +58,23 @@ Lengths run shortest first, and the probe stops after the first length
 that falls short, so a model that degrades early costs little.
 }
 \details{
+Each prompt is built to its length as \code{\link[=hr_count_tokens]{hr_count_tokens()}} counts the text
+that is sent: never shorter than the length, and at most one filler
+sentence longer. That count is the \code{prompt_tokens} column. A provider
+counts with its own tokenizer, and where it reports the input of a request
+the figure is kept in \code{input_tokens}; when it counted fewer tokens than
+the length, the effective window is that lower figure, so the window
+reported is never above what the model was shown; the printed result then
+carries a line naming the provider's count and the length it was counted
+at, since the figure in its first line is none of the lengths listed.
+With a tokenizer that
+counts less than one token per filler sentence no prompt of a set length
+can be built, and the probe stops with an error of class
+\code{hr_probe_unsized}.
+
 Before any request, the probe estimates its cost (every length and depth,
-the prompt at its full length and a short reply) with
+each prompt at the count of the text that will be sent, plus a margin of
+five percent, and a short reply) with
 \code{\link[=hr_estimate_cost]{hr_estimate_cost()}}. A model with no price is refused (class
 \code{hr_probe_unpriced}), and so is an estimate above \code{max_usd} (class
 \code{hr_probe_over_budget}, with the estimate in the message). Every request

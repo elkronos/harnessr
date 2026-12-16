@@ -14,7 +14,8 @@ hr_experiment_report(
   conf = 0.95,
   B = 2000,
   seed = 1,
-  min_runs = 5L
+  min_runs = 5L,
+  balance = c("seeds", "tasks")
 )
 
 \method{print}{hr_experiment_report}(x, ...)
@@ -39,6 +40,12 @@ some cluster holds more than one task.}
 \item{seed}{The seed of the resamples.}
 
 \item{min_runs}{The fewest seeds for intervals, as in \code{\link[=hr_report]{hr_report()}}.}
+
+\item{balance}{What gives way when the tasks do not all have the same
+seeds, as after a budget stop inside a seed: \code{"seeds"} (the default)
+leaves out the seeds some task lacks, \code{"tasks"} the tasks that lack
+some seed. Passed to \code{\link[=hr_experiment_bench]{hr_experiment_bench()}}; what was left out is in
+\code{notes}.}
 
 \item{...}{Ignored.}
 }

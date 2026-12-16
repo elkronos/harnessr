@@ -586,3 +586,272 @@ test_that("max-t with a zero-variance pair leaves room for its Bonferroni share"
   expect_equal(s$critical[2:3], c(2.4317, 2.4317), tolerance = 0.02 / 2.43)
   expect_identical(s$critical[2], s$critical[3])
 })
+
+# Budget stops and the registered non-inferiority test. A reference of 40
+# clusters of 6 test items, and a table in the hr_benchmark() row format:
+# arm "ref" is right with probability 0.85 and arm "new" with 0.65, so "new"
+# is about 20 points worse, well outside a 12-point margin. `stopped` names
+# the items (by position) whose runs the governor refused, for the arms in
+# `stop_arms`: those rows are wrong with failure_kind "budget_stop" and cost
+# nothing, as hr_benchmark() records them.
+stop_reference <- function() {
+  hr_reference(sprintf("q%03d", 1:240), labels = rep("yes", 240),
+               cluster = rep(sprintf("doc%02d", 1:40), each = 6), split = "test")
+}
+stop_bench <- function(ref, stopped = integer(0), stop_arms = c("ref", "new"), runs = 5) {
+  one <- function(arm, prob) {
+    g <- expand.grid(run = seq_len(runs), i = seq_along(ref$ids))
+    ok <- stats::runif(nrow(g)) < prob
+    d <- data.frame(cluster = ref$cluster[g$i], item = ref$ids[g$i], arm = arm, run = g$run,
+                    split = "test", reportable = TRUE, correct = ok,
+                    failure_kind = ifelse(ok, NA_character_, "wrong"), usd = 0.001,
+                    stringsAsFactors = FALSE)
+    hit <- g$i %in% stopped & arm %in% stop_arms
+    d$correct[hit] <- FALSE
+    d$failure_kind[hit] <- "budget_stop"
+    d$usd[hit] <- 0
+    d
+  }
+  d <- rbind(one("ref", 0.85), one("new", 0.65))
+  attr(d, "reference_hash") <- ref$hash
+  d
+}
+stop_registration <- function(ref, cost_test = FALSE) {
+  hr_register_contrasts(ref, hr_contrast("new", "ref", margin = 0.12, cost_test = cost_test),
+                        hr_mdd(240, n_clusters = 40, icc = 0.1, p_disc = 0.2))
+}
+
+test_that("budget-stopped runs do not turn a failed non-inferiority test into a pass", {
+  ref <- stop_reference()
+  reg <- stop_registration(ref)
+  set.seed(31)
+  full <- stop_bench(ref)
+  set.seed(31)
+  cut <- stop_bench(ref, stopped = 81:240)
+  # Every run scored: the new arm is about 20 points worse and fails.
+  r_full <- hr_report(full, registration = reg, B = 200)
+  expect_false(r_full$ni$verdict)
+  expect_lt(r_full$ni$lower, -0.12)
+  expect_null(r_full$budget_stops)
+  expect_false(any(grepl("budget stop", r_full$notes)))
+
+  # Two thirds of the items stopped for both arms. Counted wrong on both
+  # sides, they are 160 paired differences of exactly 0 and the test passes:
+  # the old behaviour, still there when asked for, and said in a note.
+  r_old <- hr_report(cut, registration = reg, B = 200, budget_stops = "count_wrong")
+  expect_true(r_old$ni$verdict)
+  expect_gt(r_old$ni$estimate, -0.08)
+  expect_true(any(grepl("budget_stops = \"count_wrong\"", r_old$notes, fixed = TRUE)))
+
+  # By default the test is withheld, with a note that says why.
+  r <- hr_report(cut, registration = reg, B = 200)
+  expect_true(is.na(r$ni$verdict))
+  expect_true(is.na(r$ni$accuracy_holds))
+  expect_true(is.na(r$ni$lower))
+  expect_true(is.na(r$ni$p_value))
+  expect_true(is.na(r$ni$mdd_achieved))
+  expect_identical(r$budget_stops$handling, "withhold")
+  expect_identical(r$budget_stops$runs, 1600L)
+  expect_identical(r$budget_stops$items, 160L)
+  expect_identical(r$budget_stops$ni_items, 0L)
+  expect_identical(r$budget_stops$registered_runs, 1600L)
+  expect_identical(r$budget_stops$registered_items, 160L)
+  expect_true(any(grepl(paste0("registered contrasts were not tested: 1600 run\\(s\\) of the arms ",
+                               "the registration names, on 160 of 240"), r$notes)))
+  expect_output(print(r), "not tested")
+  expect_output(print(r), "budget stop")
+  # The rest of the report still counts a stop as wrong, as documented.
+  expect_identical(r$failures$budget_stop, c(800L, 800L))
+  expect_equal(r$contrasts, r_old$contrasts)
+})
+
+test_that("budget_stops = \"drop_items\" tests the items no arm was stopped on", {
+  ref <- stop_reference()
+  reg <- stop_registration(ref)
+  set.seed(31)
+  cut <- stop_bench(ref, stopped = 81:240)
+  r <- hr_report(cut, registration = reg, B = 200, budget_stops = "drop_items")
+  # The same test on the 80 items alone, as a table of their own.
+  sub <- cut[cut$item %in% ref$ids[1:80], ]
+  attr(sub, "reference_hash") <- ref$hash
+  r_sub <- hr_report(sub, registration = reg, B = 200)
+  cols <- c("estimate", "lower", "level", "accuracy_holds", "verdict", "mdd_achieved",
+            "tango_lower", "tango_upper", "n_eff", "p_value")
+  expect_equal(r$ni[cols], r_sub$ni[cols])
+  expect_false(r$ni$verdict)
+  expect_lt(r$ni$estimate, -0.12)
+  expect_identical(r$budget_stops$ni_items, 80L)
+  expect_true(any(grepl("160 of 240 item\\(s\\) .* left out of the registered test", r$notes)))
+  expect_true(r$budget_stops$ran_out)
+  # The note states the assumption as a condition, not as a fact.
+  expect_true(any(grepl("If that is what happened", r$notes, fixed = TRUE)))
+  expect_false(any(grepl("The stops fall on the items run last", r$notes, fixed = TRUE)))
+  # The budget ran out part way through item 81: the new arm was stopped on
+  # it and the reference arm was not. One such boundary item is what a
+  # budget running out leaves, and it is dropped for both arms.
+  set.seed(31)
+  edge <- stop_bench(ref, stopped = 82:240)
+  hit <- edge$item == ref$ids[81] & edge$arm == "new"
+  edge$correct[hit] <- FALSE
+  edge$failure_kind[hit] <- "budget_stop"
+  r_edge <- hr_report(edge, registration = reg, B = 200, budget_stops = "drop_items")
+  expect_equal(r_edge$ni[cols], r_sub$ni[cols])
+  expect_true(r_edge$budget_stops$ran_out)
+  expect_identical(r_edge$budget_stops$ni_items, 80L)
+  expect_true(any(grepl("the first of them stopped for some arms or runs only", r_edge$notes,
+                        fixed = TRUE)))
+})
+
+test_that("\"drop_items\" withholds when the stops depend on the item or the arm", {
+  ref <- stop_reference()
+  reg <- stop_registration(ref)
+  withheld <- function(r) {
+    expect_true(is.na(r$ni$verdict))
+    expect_true(is.na(r$ni$estimate))
+    expect_true(is.na(r$ni$lower))
+    expect_false(r$budget_stops$ran_out)
+    expect_identical(r$budget_stops$ni_items, 0L)
+    expect_true(any(grepl("depend on the item or the arm", r$notes, fixed = TRUE)))
+    expect_output(print(r), "not tested")
+  }
+  # The new arm alone is stopped on the items it does worst on, as an output
+  # limit or a reader's own cap would stop it. Left out, those items make the
+  # new arm look better than it is: the test on the rest passed a margin the
+  # arm misses on every item.
+  set.seed(31)
+  full <- stop_bench(ref)
+  acc_new <- tapply(full$correct[full$arm == "new"], full$item[full$arm == "new"], mean)
+  worst <- which(acc_new[ref$ids] <= 0.4)
+  expect_gt(length(worst), 20)
+  set.seed(31)
+  picky <- stop_bench(ref, stopped = worst, stop_arms = "new")
+  r <- hr_report(picky, registration = reg, B = 200, budget_stops = "drop_items")
+  withheld(r)
+  expect_true(any(grepl("the stopped items are not the last ones run", r$notes, fixed = TRUE)))
+  # What the subset test would have said: a difference well above the true
+  # one of about -0.19.
+  sub <- picky[!picky$item %in% ref$ids[worst], ]
+  attr(sub, "reference_hash") <- ref$hash
+  r_full <- hr_report(full, registration = reg, B = 200)
+  expect_gt(hr_report(sub, registration = reg, B = 200)$ni$estimate, r_full$ni$estimate + 0.05)
+
+  # The last 160 items, but stopped for one arm only: no budget ran out.
+  set.seed(31)
+  one_arm <- stop_bench(ref, stopped = 81:240, stop_arms = "new")
+  r1 <- hr_report(one_arm, registration = reg, B = 200, budget_stops = "drop_items")
+  withheld(r1)
+  expect_identical(r1$budget_stops$runs, 800L)
+  expect_true(any(grepl("160 item\\(s\\) were stopped for some arms or runs and not others",
+                        r1$notes)))
+  # Stops on the first items, not the last.
+  set.seed(31)
+  early <- stop_bench(ref, stopped = 1:160)
+  withheld(hr_report(early, registration = reg, B = 200, budget_stops = "drop_items"))
+  # Two items stopped for one arm only, at the end.
+  set.seed(31)
+  two <- stop_bench(ref, stopped = 239:240, stop_arms = "ref")
+  withheld(hr_report(two, registration = reg, B = 200, budget_stops = "drop_items"))
+})
+
+test_that("only stops on an arm the registration names touch the registered test", {
+  ref <- stop_reference()
+  reg <- stop_registration(ref)
+  set.seed(31)
+  full <- stop_bench(ref)
+  # A third arm, in no registered contrast, stopped on 41 scattered items.
+  other <- full[full$arm == "ref", ]
+  other$arm <- "other"
+  hit <- other$item %in% ref$ids[seq(3, 240, by = 6)[1:40]] | other$item == ref$ids[100]
+  other$correct[hit] <- FALSE
+  other$failure_kind[hit] <- "budget_stop"
+  three <- rbind(full, other)
+  attr(three, "reference_hash") <- ref$hash
+  r_full <- hr_report(full, registration = reg, B = 200)
+  for (how in c("withhold", "drop_items", "count_wrong")) {
+    r <- hr_report(three, registration = reg, B = 200, budget_stops = how)
+    expect_equal(r$ni, r_full$ni)
+    expect_false(r$ni$verdict)
+    expect_identical(r$budget_stops$runs, 205L)
+    expect_identical(r$budget_stops$items, 41L)
+    expect_identical(r$budget_stops$registered_runs, 0L)
+    expect_identical(r$budget_stops$registered_items, 0L)
+    expect_identical(r$budget_stops$ni_items, 240L)
+    expect_true(any(grepl("No budget-stopped run is on an arm the registration names",
+                          r$notes, fixed = TRUE)))
+    expect_false(any(grepl("registered contrasts were not tested", r$notes, fixed = TRUE)))
+  }
+  # A contrast that names the third arm is withheld, and the counts are its.
+  reg3 <- hr_register_contrasts(ref, hr_contrast("other", "ref", margin = 0.12,
+                                                 cost_test = FALSE),
+                                hr_mdd(240, n_clusters = 40, icc = 0.1, p_disc = 0.2))
+  r3 <- hr_report(three, registration = reg3, B = 200)
+  expect_true(is.na(r3$ni$verdict))
+  expect_identical(r3$budget_stops$registered_runs, 205L)
+})
+
+test_that("a descriptive report with budget stops shows no registered difference", {
+  ref <- stop_reference()
+  reg <- stop_registration(ref, cost_test = TRUE)
+  set.seed(31)
+  full <- stop_bench(ref, runs = 2)
+  set.seed(31)
+  cut <- stop_bench(ref, stopped = 81:240, runs = 2)
+  # Two runs: below min_runs, so nothing is tested either way.
+  r_full <- hr_report(full, registration = reg, B = 200)
+  expect_true(is.na(r_full$ni$verdict))
+  expect_lt(r_full$ni$estimate, -0.12)
+  expect_false(is.na(r_full$ni$cost_diff))
+  for (how in c("withhold", "drop_items")) {
+    r <- hr_report(cut, registration = reg, B = 200, budget_stops = how)
+    expect_true(is.na(r$ni$verdict))
+    expect_true(is.na(r$ni$estimate))
+    expect_true(is.na(r$ni$cost_diff))
+    expect_identical(r$budget_stops$ni_items, 0L)
+    expect_true(any(grepl("registered differences are not shown", r$notes, fixed = TRUE)))
+  }
+  # Asked for, the stops count as wrong and the pulled difference is shown.
+  r_old <- hr_report(cut, registration = reg, B = 200, budget_stops = "count_wrong")
+  expect_true(is.na(r_old$ni$verdict))
+  expect_gt(r_old$ni$estimate, -0.12)
+  expect_false(any(grepl("registered differences are not shown", r_old$notes, fixed = TRUE)))
+})
+
+test_that("with fewer than two clusters free of stops the registered test is not run", {
+  ref <- stop_reference()
+  reg <- stop_registration(ref)
+  set.seed(31)
+  most <- stop_bench(ref, stopped = 7:240)
+  r <- hr_report(most, registration = reg, B = 200, budget_stops = "drop_items")
+  expect_true(is.na(r$ni$verdict))
+  expect_identical(r$budget_stops$ni_items, 0L)
+  expect_true(any(grepl("the 6 item\\(s\\) in 1 cluster\\(s\\) .* are too few to test", r$notes)))
+  set.seed(31)
+  all_stopped <- stop_bench(ref, stopped = 1:240)
+  r <- hr_report(all_stopped, registration = reg, B = 200, budget_stops = "drop_items")
+  expect_true(is.na(r$ni$verdict))
+  expect_true(is.na(r$ni$estimate))
+})
+
+test_that("a cost test is withheld and dropped with the accuracy test", {
+  ref <- stop_reference()
+  reg <- stop_registration(ref, cost_test = TRUE)
+  set.seed(31)
+  cut <- stop_bench(ref, stopped = 81:240)
+  r <- hr_report(cut, registration = reg, B = 200)
+  expect_true(is.na(r$ni$verdict))
+  expect_true(is.na(r$ni$cost_holds))
+  expect_true(is.na(r$ni$cost_upper))
+})
+
+test_that("a report with budget stops and no registration says what they do to a contrast", {
+  ref <- stop_reference()
+  set.seed(31)
+  cut <- stop_bench(ref, stopped = 81:240)
+  r <- hr_report(cut, B = 200)
+  expect_null(r$ni)
+  expect_identical(r$budget_stops$runs, 1600L)
+  expect_true(is.na(r$budget_stops$ni_items))
+  expect_true(any(grepl("1600 run\\(s\\) on 160 of 240 item\\(s\\) ended in a budget stop",
+                        r$notes)))
+  expect_error(hr_report(cut, B = 200, budget_stops = "ignore"))
+})

@@ -24,11 +24,25 @@
 #'     rerun, on every task and seed, through [hr_experiment()], so an
 #'     interrupted calibration resumes.
 #'   \item **Proposals.** [hr_experiment_report()] compares each arm with
-#'     the reference. A setting is proposed only when an arm with it was
-#'     `"detected: better"`; otherwise the base value is kept, and the
-#'     proposal says whether the arms were shown equivalent or the
-#'     experiment was too small to tell. Each proposal has
-#'     `basis = "tested"` and the numbers behind it.
+#'     the reference. There is one proposal per setting, and an arm is
+#'     evidence about a setting only when the arm changes it away from the
+#'     base value. A setting is proposed as `"detected: better"` when an
+#'     arm that differs from the base in that setting alone was
+#'     `"detected: better"`. When only an arm that changes several settings
+#'     at once was better, each of them is proposed with the label
+#'     `"detected: better together with ... (not separable)"` and
+#'     `separable = FALSE`: the experiment supports the arm as a whole, not
+#'     one setting of it. A setting is not credited when the same arm
+#'     without its change was tested and was better too. Otherwise the base
+#'     value is kept, and the proposal says whether the arms were shown
+#'     equivalent, the experiment was too small to tell, the setting was
+#'     never varied from the base (`"not varied from the base: keep"`), or
+#'     the grid varied it but none of those arms could be compared, as when
+#'     the budget ran out before they had a run
+#'     (`"not compared (no runs): keep"`). Each proposal has
+#'     `basis = "tested"` and the numbers behind it; a kept row names in
+#'     `arm` the arm it rests on, and has `NA` there and in the numbers
+#'     only when no arm that changes the setting was compared.
 #' }
 #' The proposals are written to `proposals.json` in `dir` and returned.
 #' No default and no configuration is changed.
@@ -59,7 +73,10 @@
 #'   [hr_experiment_report()], or `NULL` when the budget left too little to
 #'   compare), `proposals` (a data frame: `setting`, `current`, `proposed`,
 #'   `change`, `basis`, `label`, `estimate`, `lower`, `upper`, `arm`,
-#'   `n_tasks`, `seeds`) and `spent_usd`.
+#'   `n_tasks`, `seeds`, and `separable`: `TRUE` when a proposed change
+#'   rests on an arm that changes that setting alone, `FALSE` when it rests
+#'   on an arm that changes other settings too, `NA` when the value is
+#'   kept) and `spent_usd`.
 #' @seealso [hr_experiment()], [hr_experiment_report()],
 #'   [ag_reference_config()]
 #' @family agent
@@ -148,7 +165,7 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                                                            rerun = "reference_rerun",
                                                            margin = margin)),
                      error = function(e) NULL)
-  props <- ag_calibrate_proposals(report, settings, base, ex, seeds)
+  props <- ag_calibrate_proposals(report, settings, base, ex, seeds, arms = arms)
   out <- structure(list(pairing = pairing, experiment = ex, report = report, proposals = props,
                         spent_usd = spent, dir = dir), class = "ag_calibration")
   jsonlite::write_json(list(made = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"), model = model,
@@ -212,34 +229,124 @@ ag_config_overrides <- function(cfg) {
   stats::setNames(lapply(d$setting, function(s) cfg$values[[s]]), d$setting)
 }
 
-#' One proposal per setting of the grid.
+#' One proposal per setting of the grid, each resting only on arms in which
+#' that setting differs from the base.
+#'
+#' An arm is evidence about a setting only when the arm changes it. A
+#' setting is "detected: better" when an arm that differs from the base in
+#' that setting alone was detected better. An arm that changes several
+#' settings at once and was detected better supports each of them only
+#' jointly (`separable = FALSE`), and not at all when the same arm without
+#' this setting's change was tested and detected better too: the gain is
+#' then explained without it.
+#'
+#' A setting the grid never moves from the base is "not varied from the
+#' base"; one the grid moves only in arms the report has no comparison for
+#' is "not compared (no runs)". Neither is a tested result, and the two are
+#' not the same statement.
+#'
+#' `arms` holds the configurations by arm name; without it the values are
+#' those of `settings`, compared as given.
 #' @noRd
-ag_calibrate_proposals <- function(report, settings, base, ex, seeds) {
+ag_calibrate_proposals <- function(report, settings, base, ex, seeds, arms = NULL) {
   empty <- data.frame(setting = character(0), current = character(0), proposed = character(0),
                       change = logical(0), basis = character(0), label = character(0),
                       estimate = numeric(0), lower = numeric(0), upper = numeric(0),
                       arm = character(0), n_tasks = integer(0), seeds = integer(0),
-                      stringsAsFactors = FALSE)
+                      separable = logical(0), stringsAsFactors = FALSE)
   if (is.null(report)) return(empty)
   cmp <- report$comparisons
+  cmp <- cmp[cmp$arm %in% names(settings), , drop = FALSE]
   show <- function(v) paste(format(v), collapse = "+")
   names_all <- unique(unlist(lapply(settings, names)))
-  rows <- lapply(names_all, function(s) {
-    arms <- names(settings)[vapply(settings, function(v) s %in% names(v), logical(1))]
-    c2 <- cmp[cmp$arm %in% arms, , drop = FALSE]
-    better <- c2[c2$label == "detected: better", , drop = FALSE]
-    pick <- if (nrow(better)) better[which.max(better$estimate), , drop = FALSE] else
-      c2[which.max(c2$estimate), , drop = FALSE]
-    change <- nrow(better) > 0L
-    data.frame(setting = s, current = show(base$values[[s]]),
-               proposed = show(settings[[pick$arm]][[s]]), change = change, basis = "tested",
-               label = if (change) "detected: better" else
-                 if (all(c2$label == "equivalent within margin")) "equivalent: keep" else
-                   if (all(c2$label == "descriptive only")) "too few seeds to tell: keep" else
-                     "no difference detected: keep",
-               estimate = pick$estimate, lower = pick$lower, upper = pick$upper, arm = pick$arm,
+  # No arm left to speak of (every grid row equalled the base): no proposals.
+  if (!length(names_all)) return(empty)
+  # The value an arm has for a setting: the configuration's own (normalised)
+  # value, so 5 and 5L are one value; a setting an arm does not name is at
+  # the base value.
+  val <- function(a, s) {
+    if (!is.null(arms[[a]])) return(arms[[a]]$values[[s]])
+    if (s %in% names(settings[[a]])) settings[[a]][[s]] else base$values[[s]]
+  }
+  same <- function(x, y) identical(x, y) || isTRUE(all.equal(x, y, check.attributes = FALSE))
+  differs <- lapply(stats::setNames(names(settings), names(settings)), function(a) {
+    names_all[!vapply(names_all, function(s) same(val(a, s), base$values[[s]]), logical(1))]
+  })
+  is_better <- function(a) any(cmp$label[cmp$arm == a] %in% "detected: better")
+  # The arm equal to `a` except that setting `s` is back at the base value,
+  # or NULL when the grid has none.
+  without <- function(a, s) {
+    for (b in setdiff(names(settings), a)) {
+      if (s %in% differs[[b]]) next
+      if (all(vapply(setdiff(names_all, s), function(t) same(val(a, t), val(b, t)),
+                     logical(1)))) return(b)
+    }
+    NULL
+  }
+  # The arm a row rests on: the highest estimate, or, when no arm has an
+  # estimate (descriptive only), the first of them, so the row still names
+  # the arm that was the evidence.
+  best <- function(a) {
+    c2 <- cmp[cmp$arm %in% a, , drop = FALSE]
+    if (!nrow(c2)) return(c2)
+    if (all(is.na(c2$estimate))) return(c2[1L, , drop = FALSE])
+    c2[which.max(c2$estimate), , drop = FALSE]
+  }
+  row <- function(s, proposed, change, label, pick, separable) {
+    one <- function(x) if (length(x)) x[[1]] else NA_real_
+    data.frame(setting = s, current = show(base$values[[s]]), proposed = proposed,
+               change = change, basis = "tested", label = label,
+               estimate = one(pick$estimate), lower = one(pick$lower), upper = one(pick$upper),
+               arm = if (nrow(pick)) pick$arm[[1]] else NA_character_,
                n_tasks = as.integer(report$report$n_items), seeds = length(seeds),
-               stringsAsFactors = FALSE)
+               separable = separable, stringsAsFactors = FALSE)
+  }
+  rows <- lapply(names_all, function(s) {
+    in_grid <- names(settings)[vapply(differs, function(d) s %in% d, logical(1))]
+    varied <- in_grid[in_grid %in% cmp$arm]
+    if (!length(varied)) {
+      # Two different facts: the grid never moved the setting, or it did and
+      # none of those arms has a comparison (no runs before the budget ended).
+      return(row(s, show(base$values[[s]]), FALSE,
+                 if (length(in_grid)) "not compared (no runs): keep" else
+                   "not varied from the base: keep",
+                 cmp[0, , drop = FALSE], NA))
+    }
+    alone <- varied[vapply(differs[varied], length, integer(1)) == 1L]
+    joint <- setdiff(varied, alone)
+    good <- alone[vapply(alone, is_better, logical(1))]
+    if (length(good)) {
+      pick <- best(good)
+      return(row(s, show(val(pick$arm, s)), TRUE, "detected: better", pick, TRUE))
+    }
+    jgood <- joint[vapply(joint, is_better, logical(1))]
+    explained <- vapply(jgood, function(a) {
+      b <- without(a, s)
+      !is.null(b) && is_better(b)
+    }, logical(1))
+    if (any(!explained)) {
+      pick <- best(jgood[!explained])
+      others <- setdiff(differs[[pick$arm]], s)
+      return(row(s, show(val(pick$arm, s)), TRUE,
+                 sprintf("detected: better together with %s (not separable)",
+                         paste(others, collapse = ", ")), pick, FALSE))
+    }
+    # Kept. The evidence is the arms that change this setting alone when the
+    # grid has any, else every arm that changes it.
+    ev <- if (length(alone)) alone else varied
+    c2 <- cmp[cmp$arm %in% ev, , drop = FALSE]
+    pick <- best(ev)
+    label <- if (!length(alone) && length(jgood)) {
+      "better only in arms that are also better without this change: keep"
+    } else if (all(c2$label %in% "equivalent within margin")) {
+      "equivalent: keep"
+    } else if (all(c2$label %in% "descriptive only")) {
+      "too few seeds to tell: keep"
+    } else {
+      "no difference detected: keep"
+    }
+    row(s, if (nrow(pick)) show(val(pick$arm, s)) else show(base$values[[s]]), FALSE, label,
+        pick, NA)
   })
   out <- do.call(rbind, rows)
   rownames(out) <- NULL

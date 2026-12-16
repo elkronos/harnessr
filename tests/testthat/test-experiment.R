@@ -253,3 +253,146 @@ test_that("a runner's failure_kind is used where it gives one, the status where 
   expect_identical(b$failure_kind[b$item == "t2"], "tests_failed:hidden_only")
   expect_identical(b$failure_kind[b$item == "t3"], "budget")
 })
+
+test_that("a budget stop inside a seed still gives a table with every seed on every task", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = (seed + task$answer + arm$k) %% 3 != 0, spent_usd = 1)
+  }
+  arms <- list(a = list(k = 1), b = list(k = 2))
+  expect_warning(ex <- hr_experiment(arms, exp_tasks(6), runner, d, seeds = 1:5, max_usd = 53,
+                                     run_usd = 1), class = "hr_experiment_budget")
+  # The stop falls inside seed 5: t1 and t2 have it, t3 has one arm, t4 to t6 none.
+  expect_identical(nrow(ex), 53L)
+  b <- hr_experiment_bench(ex)
+  expect_identical(sort(unique(b$run)), 1:4)
+  expect_identical(sort(unique(b$item)), paste0("t", 1:6))
+  expect_identical(nrow(b), 48L)
+  expect_true(all(table(b$item, b$run, b$arm) == 1L))
+  notes <- attr(b, "notes")
+  expect_match(notes, "1 run\\(s\\) on 1 task and seed pair", all = FALSE)
+  expect_match(notes, "4 run\\(s\\) on 1 seed\\(s\\) that not every task has", all = FALSE)
+  # The table is one hr_report() accepts, and so the experiment report runs.
+  rpt <- suppressWarnings(hr_experiment_report(ex, "a", B = 100))
+  expect_s3_class(rpt, "hr_experiment_report")
+  # The other choice keeps every seed and the tasks that have them all.
+  bt <- hr_experiment_bench(ex, balance = "tasks")
+  expect_identical(sort(unique(bt$item)), c("t1", "t2"))
+  expect_identical(sort(unique(bt$run)), 1:5)
+  expect_identical(nrow(bt), 20L)
+  expect_match(attr(bt, "notes"), "32 run\\(s\\) on 4 task\\(s\\) that lack some seed",
+               all = FALSE)
+  expect_error(hr_experiment_bench(ex, balance = "most"), class = "gr_bad_setting")
+})
+
+test_that("a table that cannot have every seed on every task is refused, not guessed", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  ex <- hr_experiment(list(a = list(k = 1), b = list(k = 2)), exp_tasks(2), runner, d, seeds = 1:2)
+  # t1 is finished on seed 1 only and t2 on seed 2 only.
+  part <- ex[(ex$task == "t1" & ex$seed == 1) | (ex$task == "t2" & ex$seed == 2), ]
+  # Neither choice leaves a table, and the message does not point at one that does.
+  expect_error(hr_experiment_bench(part), "balance = \"tasks\"` leaves nothing either",
+               class = "hr_bad_bench")
+  expect_error(hr_experiment_bench(part, balance = "tasks"),
+               "balance = \"seeds\"` leaves nothing either", class = "hr_bad_bench")
+  # A complete experiment is unchanged and has no note.
+  b <- hr_experiment_bench(ex)
+  expect_identical(nrow(b), 8L)
+  expect_length(attr(b, "notes"), 0L)
+})
+
+test_that("a refused table names the other choice only when that one leaves a table", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  ex <- hr_experiment(list(a = list(k = 1), b = list(k = 2)), exp_tasks(3), runner, d, seeds = 1:3)
+  # No seed is on all three tasks, but t1 has both seeds that are left.
+  one_task <- ex[(ex$task == "t1" & ex$seed %in% 1:2) | (ex$task == "t2" & ex$seed == 1) |
+                   (ex$task == "t3" & ex$seed == 2), ]
+  expect_error(hr_experiment_bench(one_task),
+               "balance = \"tasks\"` would keep 1 task\\(s\\) on 2 seed\\(s\\)",
+               class = "hr_bad_bench")
+  bt <- hr_experiment_bench(one_task, balance = "tasks")
+  expect_identical(unique(bt$item), "t1")
+  expect_identical(sort(unique(bt$run)), 1:2)
+  # No task has all three seeds, but seed 1 is on both tasks.
+  one_seed <- ex[(ex$task == "t1" & ex$seed %in% 1:2) | (ex$task == "t2" & ex$seed %in% c(1, 3)), ]
+  expect_error(hr_experiment_bench(one_seed, balance = "tasks"),
+               "balance = \"seeds\"` would keep 2 task\\(s\\) on 1 seed\\(s\\)",
+               class = "hr_bad_bench")
+  bs <- hr_experiment_bench(one_seed)
+  expect_identical(sort(unique(bs$item)), c("t1", "t2"))
+  expect_identical(unique(bs$run), 1L)
+})
+
+test_that("a score missing only on a seed that is left out does not cost the task", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = (seed + task$answer + arm$k) %% 3 != 0, spent_usd = 1)
+  }
+  arms <- list(a = list(k = 1), b = list(k = 2))
+  expect_warning(ex <- hr_experiment(arms, exp_tasks(6), runner, d, seeds = 1:5, max_usd = 53,
+                                     run_usd = 1), class = "hr_experiment_budget")
+  # t1 is not scored on seed 5, the seed the budget stopped in.
+  ex$correct[ex$task == "t1" & ex$seed == 5] <- NA
+  b <- hr_experiment_bench(ex)
+  expect_identical(sort(unique(b$item)), paste0("t", 1:6))
+  expect_identical(sort(unique(b$run)), 1:4)
+  expect_identical(nrow(b), 48L)
+  expect_false(anyNA(b$correct))
+  expect_false(any(grepl("scored on some seeds", attr(b, "notes"))))
+  # A task partly scored on the seeds that stay is still left out, and counted.
+  ex2 <- ex
+  ex2$correct[ex2$task == "t3" & ex2$seed == 2] <- NA
+  b2 <- hr_experiment_bench(ex2)
+  expect_identical(sort(unique(b2$item)), paste0("t", c(1:2, 4:6)))
+  expect_identical(nrow(b2), 40L)
+  expect_match(attr(b2, "notes"), "1 task\\(s\\) scored on some seeds", all = FALSE)
+  # With every seed kept, t1 is partly scored on its own seeds and leaves.
+  bt <- hr_experiment_bench(ex, balance = "tasks")
+  expect_identical(unique(bt$item), "t2")
+  expect_identical(nrow(bt), 10L)
+  expect_match(attr(bt, "notes"), "1 task\\(s\\) scored on some seeds", all = FALSE)
+})
+
+test_that("seeds missing in the middle are balanced in either direction", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) list(correct = seed %% 2 == 0, spent_usd = 0)
+  ex <- hr_experiment(list(a = list(k = 1), b = list(k = 2)), exp_tasks(6), runner, d, seeds = 1:4)
+  gaps <- ex[!(ex$task == "t2" & ex$seed == 2) & !(ex$task == "t5" & ex$seed == 4), ]
+  bs <- hr_experiment_bench(gaps)
+  expect_identical(sort(unique(bs$run)), c(1L, 3L))
+  expect_identical(sort(unique(bs$item)), paste0("t", 1:6))
+  expect_true(all(table(bs$item, bs$run, bs$arm) == 1L))
+  expect_match(attr(bs, "notes"), "20 run\\(s\\) on 2 seed\\(s\\).*seed 2, 4", all = FALSE)
+  bt <- hr_experiment_bench(gaps, balance = "tasks")
+  expect_identical(sort(unique(bt$item)), paste0("t", c(1, 3, 4, 6)))
+  expect_identical(sort(unique(bt$run)), 1:4)
+  expect_true(all(table(bt$item, bt$run, bt$arm) == 1L))
+  expect_match(attr(bt, "notes"), "12 run\\(s\\) on 2 task\\(s\\)", all = FALSE)
+})
+
+test_that("an experiment whose every task is partly scored is refused", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  ex <- hr_experiment(list(a = list(k = 1), b = list(k = 2)), exp_tasks(2), runner, d, seeds = 1:2)
+  ex$correct[ex$seed == 1] <- NA
+  for (how in c("seeds", "tasks")) {
+    expect_error(hr_experiment_bench(ex, balance = how),
+                 "No task was scored on every seed, or on none.*leaves nothing either",
+                 class = "hr_bad_bench")
+  }
+})
+
+test_that("a run with a missing task or seed is refused", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  ex <- hr_experiment(list(a = list(k = 1), b = list(k = 2)), exp_tasks(2), runner, d, seeds = 1:2)
+  no_seed <- ex
+  no_seed$seed[no_seed$seed == 2] <- NA
+  expect_error(hr_experiment_bench(no_seed), "missing `task` or `seed`", class = "gr_bad_setting")
+  expect_error(hr_experiment_bench(no_seed, balance = "tasks"), class = "gr_bad_setting")
+  no_task <- ex
+  no_task$task[no_task$task == "t2"] <- NA
+  expect_error(hr_experiment_bench(no_task), "missing `task` or `seed`", class = "gr_bad_setting")
+})

@@ -404,6 +404,26 @@ print.hr_experiment <- function(x, ...) {
 #' out, and so is a task scored on some seeds but not others (`correct` is
 #' `NA` on some). Both are counted in the `notes` attribute.
 #'
+#' What is left must have every seed on every task, as [hr_report()]
+#' requires. A budget that stops inside a seed leaves the tasks before the
+#' stop with one seed more than the rest, and `balance` says what gives way:
+#' `"seeds"` (the default) keeps the seeds every remaining task has, so the
+#' unfinished seed is left out and every task stays; `"tasks"` keeps the
+#' tasks that have every remaining seed, so every seed stays and the tasks
+#' after the stop are left out. Experiments run seed by seed, so `"seeds"`
+#' usually leaves out the least. What was left out is counted in `notes`.
+#'
+#' With `"seeds"` a task counts as scored on some seeds but not others only
+#' on the seeds that are kept, so a score missing on a seed that is left out
+#' anyway does not cost the task its other runs. With `"tasks"` every seed
+#' stays, so a task is judged on all of its seeds before the tasks that lack
+#' a seed are left out.
+#'
+#' When nothing would be left, the function stops with an error of class
+#' `hr_bad_bench`. The message names the other `balance` value when that one
+#' would leave a table, and says so when it would not. A run with a missing
+#' `task` or `seed` is refused (class `gr_bad_setting`).
+#'
 #' A wrong run's `failure_kind` is the runner's own `failure_kind` when it
 #' gives one (the coding agent's runner, `ag_experiment_runner()`, does),
 #' else its `status` (`"failed"`, `"budget"`, `"error"` and so on), or
@@ -411,6 +431,9 @@ print.hr_experiment <- function(x, ...) {
 #'
 #' @param x An [hr_experiment()] or [hr_experiment_read()] result.
 #' @param arms The arms to keep, or `NULL` for all.
+#' @param balance What to leave out when the tasks do not all have the same
+#'   seeds: `"seeds"` (the default) leaves out the seeds some task lacks,
+#'   `"tasks"` the tasks that lack some seed. See above.
 #' @return A data frame with the columns above, `split = "test"` and
 #'   `reportable = TRUE`, and the attribute `notes`.
 #' @seealso [hr_experiment()], [hr_report()], [hr_experiment_report()]
@@ -422,9 +445,18 @@ print.hr_experiment <- function(x, ...) {
 #' ex <- hr_experiment(list(a = list(ok = TRUE), b = list(ok = FALSE)), tasks, runner,
 #'                     tempfile("exp-"), seeds = 1:2)
 #' hr_experiment_bench(ex)[, c("item", "arm", "run", "correct", "failure_kind")]
-hr_experiment_bench <- function(x, arms = NULL) {
+hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
   if (!is.data.frame(x) || !all(c("arm", "task", "seed", "correct") %in% names(x))) {
     gr_abort("`x` must be an hr_experiment() result.", class = "gr_bad_setting")
+  }
+  if (!is.character(balance) || !length(balance) || anyNA(balance) ||
+      !all(balance %in% c("seeds", "tasks"))) {
+    gr_abort("`balance` must be \"seeds\" or \"tasks\".", class = "gr_bad_setting")
+  }
+  balance <- balance[[1]]
+  # A run without a task or a seed belongs to no cell of the table.
+  if (anyNA(x$task) || anyNA(x$seed)) {
+    gr_abort("`x` has runs with a missing `task` or `seed`.", class = "gr_bad_setting")
   }
   df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
   if (!is.null(arms)) df <- df[df$arm %in% arms, , drop = FALSE]
@@ -444,15 +476,85 @@ hr_experiment_bench <- function(x, arms = NULL) {
   if (!nrow(df)) {
     gr_abort("No task and seed pair was finished by every arm.", class = "hr_bad_bench")
   }
-  # A task with NA on some seeds but not all is left out, as hr_report() needs.
-  na_some <- tapply(df$correct, df$task, function(v) any(is.na(v)) && !all(is.na(v)))
-  part <- names(which(na_some))
-  if (length(part)) {
-    notes <- c(notes, sprintf("%d task(s) scored on some seeds but not others were left out.",
-                              length(part)))
-    df <- df[!df$task %in% part, , drop = FALSE]
+  # hr_report() needs every seed on every task, and a task scored on every
+  # seed or on none. A budget that stops inside a seed leaves the tasks
+  # before the stop with one seed more than the rest: keep the seeds every
+  # task has, or the tasks that have every seed. Each direction returns the
+  # rows it keeps, its notes and, when nothing is left, why.
+  part_scored <- function(d, notes) {
+    na_some <- tapply(d$correct, d$task, function(v) any(is.na(v)) && !all(is.na(v)))
+    part <- names(which(na_some))
+    if (length(part)) {
+      notes <- c(notes, sprintf("%d task(s) scored on some seeds but not others were left out.",
+                                length(part)))
+      d <- d[!d$task %in% part, , drop = FALSE]
+    }
+    list(df = d, notes = notes, why = if (!nrow(d)) "scored")
   }
-  # Every arm must have the same seeds on each task: keep the seeds every task has.
+  by_seeds <- function(d) {
+    notes <- character(0)
+    tasks_left <- unique(d$task)
+    seeds_left <- unique(d$seed)
+    pair <- unique(data.frame(task = d$task, seed = d$seed, stringsAsFactors = FALSE))
+    if (nrow(pair) != length(tasks_left) * length(seeds_left)) {
+      n_tasks <- tapply(pair$task, as.character(pair$seed), length)
+      keep <- seeds_left[n_tasks[as.character(seeds_left)] == length(tasks_left)]
+      before <- nrow(d)
+      d <- d[d$seed %in% keep, , drop = FALSE]
+      if (!nrow(d)) return(list(df = d, notes = notes, why = "seeds"))
+      notes <- c(notes, sprintf(paste0("%d run(s) on %d seed(s) that not every task has were ",
+                                       "left out (seed %s): every task is compared on the ",
+                                       "same seeds."), before - nrow(d),
+                                length(seeds_left) - length(keep),
+                                paste(setdiff(seeds_left, keep), collapse = ", ")))
+    }
+    # Only now is a task judged partly scored: a score missing on a seed
+    # that was left out anyway does not cost the task its other runs.
+    part_scored(d, notes)
+  }
+  by_tasks <- function(d) {
+    # Every seed stays here, so a task is judged on all of its seeds first.
+    res <- part_scored(d, character(0))
+    d <- res$df
+    notes <- res$notes
+    if (!nrow(d)) return(res)
+    tasks_left <- unique(d$task)
+    seeds_left <- unique(d$seed)
+    pair <- unique(data.frame(task = d$task, seed = d$seed, stringsAsFactors = FALSE))
+    if (nrow(pair) != length(tasks_left) * length(seeds_left)) {
+      n_seeds <- tapply(pair$seed, pair$task, length)
+      keep <- tasks_left[n_seeds[tasks_left] == length(seeds_left)]
+      before <- nrow(d)
+      d <- d[d$task %in% keep, , drop = FALSE]
+      if (!nrow(d)) return(list(df = d, notes = notes, why = "tasks"))
+      notes <- c(notes, sprintf(paste0("%d run(s) on %d task(s) that lack some seed were left ",
+                                       "out: every task is compared on the same seeds."),
+                                before - nrow(d), length(tasks_left) - length(keep)))
+    }
+    list(df = d, notes = notes, why = NULL)
+  }
+  ways <- list(seeds = by_seeds, tasks = by_tasks)
+  res <- ways[[balance]](df)
+  if (!nrow(res$df)) {
+    # Name the other choice only when it would leave a table.
+    other <- setdiff(names(ways), balance)
+    alt <- ways[[other]](df)$df
+    hint <- if (nrow(alt)) {
+      sprintf("`balance = \"%s\"` would keep %d task(s) on %d seed(s).", other,
+              length(unique(alt$task)), length(unique(alt$seed)))
+    } else {
+      sprintf("`balance = \"%s\"` leaves nothing either.", other)
+    }
+    why <- switch(res$why,
+      scored = "No task was scored on every seed, or on none, by every arm.",
+      seeds = paste0("No seed was finished by every arm on every task, so no table has ",
+                     "every seed on every task."),
+      tasks = paste0("No task was finished by every arm on every seed, so no table has ",
+                     "every seed on every task."))
+    gr_abort(paste(why, hint), class = "hr_bad_bench")
+  }
+  df <- res$df
+  notes <- c(notes, res$notes)
   num <- function(name) if (name %in% names(df)) as.numeric(df[[name]]) else rep(NA_real_, nrow(df))
   chr <- function(name) if (name %in% names(df)) as.character(df[[name]]) else rep(NA_character_, nrow(df))
   status <- chr("status")

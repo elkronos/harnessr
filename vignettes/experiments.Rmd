@@ -281,9 +281,16 @@ model, under one budget:
 2. **Grid.** One arm per row of `grid`, with the base as the reference and
    again as its rerun, through `hr_experiment()`, so an interrupted
    calibration resumes.
-3. **Proposals.** A setting is proposed only when an arm with it was
-   "detected: better". The proposals go to `proposals.json` in its folder.
-   Nothing is applied: no default and no configuration changes.
+3. **Proposals.** One per setting, resting only on arms that change that
+   setting away from the base value. A setting is proposed as
+   "detected: better" when an arm that changes it alone was
+   "detected: better". When only an arm that changes several settings at
+   once was better, each is proposed as "detected: better together with
+   ... (not separable)", with `separable = FALSE`, unless the same arm
+   without that setting's change was better too. Otherwise the base value
+   is kept, and the label says why, including "not varied from the base"
+   and "not compared (no runs)". The proposals go to `proposals.json` in
+   its folder. Nothing is applied: no default and no configuration changes.
 
 Offline, with the scripted client from above and a small base budget so
 the runs fit `max_usd`:

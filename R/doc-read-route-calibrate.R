@@ -20,11 +20,23 @@
 #' the cut-off with [hr_options()].
 #'
 #' The runs are paid model requests, so the run is capped: `max_usd` for
-#' the whole calibration and `run_usd` for each run. Each cell of the table
-#' is one route on one length bucket, and a bucket with few questions says
-#' little: a warning of class `gr_route_small_sample` names any cell with
-#' fewer than 10 scored runs. The answers are scored with
-#' [gr_scorer_answer()] by [gr_experiment_runner()].
+#' the whole calibration, and `run_usd` and `max_calls` for each run. Each
+#' cell of the table is one route on one length bucket, and a bucket with
+#' few questions says little: a warning of class `gr_route_small_sample`
+#' names any cell with fewer than 10 scored runs. The answers are scored
+#' with [gr_scorer_answer()] by [gr_experiment_runner()].
+#'
+#' A run that a cap stopped (`status = "budget"`: refused for its request
+#' count under `max_calls`, or stopped by `run_usd`) gave no answer, so it
+#' is not an answer the route got wrong. Such runs are left out of `runs`
+#' and `accuracy` and counted in the table's `stopped` column. A bucket in
+#' which a cap stopped any run of any route does not compare the routes on
+#' the same questions, so the proposal stops before it: the cut-off is the
+#' last bucket below it that was measured in full, `proposal$stopped_at`
+#' names the bucket, and a warning of class `gr_route_cap_stopped` says
+#' which cap to raise. Runs already written are kept when a calibration is
+#' run again with the same `dir`, stopped runs included, so calibrate again
+#' with a new `dir` after raising a cap.
 #'
 #' @param set A [gr_reading_set()].
 #' @param root The folder the set's documents are under.
@@ -41,16 +53,37 @@
 #' @param tolerance How far below the best piecewise route `"stuff"` may
 #'   score, as a share of questions, and still count as good enough.
 #' @param model The model to read with, or `NULL` for the client's.
+#' @param max_calls The most model requests one run may make, or `NULL`
+#'   (the default) to size it from the set: twice the chunk count of the
+#'   document with the most chunks at the default segmentation
+#'   ([gr_segment()]), and never under the default of
+#'   [gr_experiment_runner()]. A reader that asks every chunk and merges
+#'   the replies makes fewer than twice as many requests as there are
+#'   chunks. A route that segments more finely can still need more; its
+#'   runs are then reported as stopped, not as wrong. `Inf` switches the
+#'   cap off, and the printed calibration then says so. The cap used is in
+#'   the result's `caps`.
 #' @return An object of class `gr_route_calibration`, a list with:
 #'   \describe{
 #'     \item{`table`}{One row per bucket and route: `bucket`, `route`,
-#'       `documents`, `runs` (scored runs), `accuracy`, `mean_usd` and
-#'       `max_tokens` (the longest document in the bucket).}
+#'       `documents`, `runs` (scored runs, without those a cap stopped),
+#'       `stopped` (runs a cap stopped), `accuracy` (of the scored runs, `NA`
+#'       with none), `mean_usd` (the mean cost in US dollars of the scored
+#'       runs, the same runs as `accuracy`, and `NA` with none: a run a cap
+#'       stopped is not in it, so a run refused before its first request
+#'       does not lower it) and `max_tokens` (the longest document in the
+#'       bucket).}
 #'     \item{`proposal`}{A list with `model`, `cutoff` (tokens; 0 when
-#'       whole-document reading was not good enough in the shortest bucket),
-#'       `above` (the most accurate route above the cut-off, or `NA` when no
-#'       bucket lies above it), `tolerance` and `apply`, the [hr_options()]
-#'       call that would set it.}
+#'       whole-document reading was not good enough in the shortest bucket,
+#'       or could not be compared there), `above` (the most accurate route
+#'       above the cut-off among the routes no cap stopped there; with a
+#'       cut-off of 0 every bucket lies above it; `NA` when no bucket lies
+#'       above the cut-off or a cap stopped every route there),
+#'       `tolerance`, `stopped_at` (the bucket at which stopped runs ended
+#'       the proposal, or `NA`) and `apply`, the [hr_options()] call that
+#'       would set it.}
+#'     \item{`caps`}{The caps the runs were held to: `max_usd`, `run_usd`
+#'       and `max_calls`.}
 #'     \item{`experiment`}{The [hr_experiment()] result.}
 #'     \item{`set`}{The set's name and version.}
 #'   }
@@ -66,7 +99,8 @@
 gr_route_calibrate <- function(set, root, client, dir,
                                routes = c("stuff", "retrieve", "map_reduce"),
                                buckets = c(0, 4000, 16000, 64000, Inf), seeds = 1L,
-                               max_usd = 5, run_usd = 0.5, tolerance = 0.05, model = NULL) {
+                               max_usd = 5, run_usd = 0.5, tolerance = 0.05, model = NULL,
+                               max_calls = NULL) {
   if (!inherits(set, "gr_reading_set")) {
     gr_abort("`set` must be a gr_reading_set.", class = "gr_bad_setting")
   }
@@ -93,6 +127,11 @@ gr_route_calibrate <- function(set, root, client, dir,
       tolerance < 0 || tolerance >= 1) {
     gr_abort("`tolerance` must be a number in [0, 1).", class = "gr_bad_setting")
   }
+  if (!is.null(max_calls) && (!is.numeric(max_calls) || length(max_calls) != 1L ||
+                              is.na(max_calls) || max_calls <= 0)) {
+    gr_abort(paste0("`max_calls` must be one positive number, Inf to switch the cap off, or ",
+                    "NULL to size it from the longest document."), class = "gr_bad_setting")
+  }
   model <- model %||% as_chr1(client[["model", exact = TRUE]], hr_options("model"))
   tasks <- gr_reading_tasks(set, root)
   docs <- unique(vapply(tasks, function(t) t$document, character(1)))
@@ -105,9 +144,25 @@ gr_route_calibrate <- function(set, root, client, dir,
   settings <- list(model = model)
   arms <- stats::setNames(lapply(routes, function(r) gr_arm(r, settings = settings, name = r)),
                           routes)
-  res <- hr_experiment(arms, tasks, gr_experiment_runner(client, max_usd = run_usd), dir,
-                       seeds = seeds, max_usd = max_usd)
+  max_calls <- max_calls %||% route_calls_default(docs)
+  res <- hr_experiment(arms, tasks,
+                       gr_experiment_runner(client, max_usd = run_usd, max_calls = max_calls),
+                       dir, seeds = seeds, max_usd = max_usd)
   table <- route_calibration_table(as.data.frame(res), task_tokens, buckets)
+  proposal <- route_proposal(table, model, tolerance)
+  halted <- table[table$stopped > 0L, , drop = FALSE]
+  if (nrow(halted)) {
+    gr_warn(sprintf(paste0(
+      "A cap stopped %d run(s) before they answered (for example %s on %s; the caps were ",
+      "max_calls = %s and run_usd = %s). They are left out of the accuracy and counted in ",
+      "`stopped`, and %s. Raise `max_calls` or `run_usd` and calibrate again with a new `dir`."),
+      sum(halted$stopped), halted$route[1], halted$bucket[1], format(max_calls),
+      format(run_usd),
+      if (is.na(proposal$stopped_at)) "the proposal was decided below the buckets they are in"
+      else sprintf("the proposal stops before %s, where the routes were not compared in full",
+                   proposal$stopped_at)),
+      class = "gr_route_cap_stopped")
+  }
   small <- table[table$runs < 10L, , drop = FALSE]
   if (nrow(small)) {
     gr_warn(sprintf(paste0("%d cell(s) of the calibration have fewer than 10 scored runs ",
@@ -116,9 +171,10 @@ gr_route_calibrate <- function(set, root, client, dir,
             class = "gr_route_small_sample")
   }
   structure(list(table = table,
-                 proposal = route_proposal(table, model, tolerance),
+                 proposal = proposal,
                  experiment = res,
-                 set = list(name = set$name, version = set$version)),
+                 set = list(name = set$name, version = set$version),
+                 caps = list(max_usd = max_usd, run_usd = run_usd, max_calls = max_calls)),
             class = "gr_route_calibration")
 }
 
@@ -128,8 +184,28 @@ quiet_ingest <- function(path) {
   suppressMessages(suppressWarnings(gr_ingest(path)))
 }
 
+#' The default call cap of one calibration run: twice the chunk count of the
+#' document with the most chunks at the default segmentation, and never
+#' under gr_experiment_runner()'s own default. A map over N chunks and a
+#' tree merge of the replies is fewer than 2N requests. A document that
+#' cannot be segmented here leaves the runner's default.
+#' @noRd
+route_calls_default <- function(docs) {
+  least <- as.numeric(formals(gr_experiment_runner)$max_calls)
+  chunks <- vapply(docs, function(p) {
+    tryCatch(as.numeric(nrow(suppressMessages(suppressWarnings(
+      gr_segment(quiet_ingest(p))))$chunks)), error = function(e) NA_real_)
+  }, numeric(1))
+  chunks <- chunks[!is.na(chunks)]
+  if (!length(chunks)) return(least)
+  max(least, 2 * max(chunks))
+}
+
 #' The calibration table: per bucket and route, the scored runs and their
-#' accuracy and mean cost.
+#' accuracy and mean cost. A run a cap stopped (status "budget") gave no
+#' answer: it is counted in `stopped` and is not a scored run. The mean cost
+#' covers the scored runs only, the same runs as the accuracy: a run refused
+#' before its first request spent nothing and would understate the route.
 #' @noRd
 route_calibration_table <- function(runs, task_tokens, buckets) {
   runs$tokens <- unname(task_tokens[as.character(runs$task)])
@@ -140,16 +216,19 @@ route_calibration_table <- function(runs, task_tokens, buckets) {
   for (b in levels) for (r in unique(as.character(runs$arm))) {
     cell <- runs[runs$bucket %in% b & runs$arm == r, , drop = FALSE]
     if (!nrow(cell)) next
-    scored <- cell[!is.na(cell$correct), , drop = FALSE]
+    capped <- as.character(cell$status) %in% "budget"
+    scored <- cell[!capped & !is.na(cell$correct), , drop = FALSE]
     rows[[length(rows) + 1L]] <- data.frame(
       bucket = b, route = r, documents = length(unique(cell$task)), runs = nrow(scored),
+      stopped = sum(capped),
       accuracy = if (nrow(scored)) mean(as.logical(scored$correct)) else NA_real_,
-      mean_usd = mean(as.numeric(cell$spent_usd), na.rm = TRUE),
+      mean_usd = if (nrow(scored)) mean(as.numeric(scored$spent_usd), na.rm = TRUE)
+                 else NA_real_,
       max_tokens = max(cell$tokens), stringsAsFactors = FALSE)
   }
   out <- if (length(rows)) do.call(rbind, rows) else
     data.frame(bucket = character(0), route = character(0), documents = integer(0),
-               runs = integer(0), accuracy = numeric(0), mean_usd = numeric(0),
+               runs = integer(0), stopped = integer(0), accuracy = numeric(0), mean_usd = numeric(0),
                max_tokens = numeric(0), stringsAsFactors = FALSE)
   out$bucket_order <- match(out$bucket, levels)
   out <- out[order(out$bucket_order, out$route), , drop = FALSE]
@@ -160,14 +239,22 @@ route_calibration_table <- function(runs, task_tokens, buckets) {
 
 #' The proposed cut-off: the longest document of the last bucket, counted
 #' from the shortest, in which stuff stays within `tolerance` of the best
-#' other route, with no bucket before it failing.
+#' other route, with no bucket before it failing. A bucket in which a cap
+#' stopped any run was not compared on the same questions, so the proposal
+#' stops before it and says where (`stopped_at`); a route a cap stopped
+#' above the cut-off is not offered as the route to use there.
 #' @noRd
 route_proposal <- function(table, model, tolerance) {
   buckets <- unique(table$bucket)
   cutoff <- 0
   last_ok <- 0L
+  stopped_at <- NA_character_
   for (i in seq_along(buckets)) {
     cell <- table[table$bucket == buckets[i], , drop = FALSE]
+    if (any(cell$stopped > 0L)) {
+      stopped_at <- buckets[i]
+      break
+    }
     stuff <- cell$accuracy[cell$route == "stuff"]
     other <- cell$accuracy[cell$route != "stuff"]
     if (!length(stuff) || is.na(stuff) || !length(other) || all(is.na(other))) break
@@ -175,14 +262,18 @@ route_proposal <- function(table, model, tolerance) {
     cutoff <- max(cell$max_tokens)
     last_ok <- i
   }
-  rest <- table[table$bucket %in% buckets[-seq_len(last_ok)] & table$route != "stuff", ,
-                drop = FALSE]
+  # Every bucket after the last one that passed. With none passed that is
+  # every bucket (a negative index of length 0 would select nothing).
+  rest <- table[table$bucket %in% buckets[seq_along(buckets) > last_ok] &
+                  table$route != "stuff", , drop = FALSE]
+  rest <- rest[!rest$route %in% rest$route[rest$stopped > 0L], , drop = FALSE]
   above <- if (nrow(rest) && any(!is.na(rest$accuracy))) {
     acc <- tapply(rest$accuracy * rest$runs, rest$route, sum, na.rm = TRUE) /
       tapply(rest$runs, rest$route, sum)
     names(acc)[which.max(acc)]
   } else NA_character_
   list(model = model, cutoff = cutoff, above = above, tolerance = tolerance,
+       stopped_at = stopped_at,
        apply = sprintf("hr_options(auto_threshold = \"fixed\", auto_max_tokens = %dL)",
                        as.integer(cutoff)))
 }
@@ -198,5 +289,14 @@ print.gr_route_calibration <- function(x, ...) {
   cat(sprintf("Proposed cut-off: %s tokens%s. Nothing is applied; to apply it:\n  %s\n",
               format(p$cutoff, big.mark = ","),
               if (!is.na(p$above)) sprintf(", %s above it", p$above) else "", p$apply))
+  if (!is.null(p$stopped_at) && !is.na(p$stopped_at)) {
+    cat(sprintf(paste0("The proposal stops before %s: a cap stopped %d run(s) there, so the ",
+                       "routes were not compared in full.\n"), p$stopped_at,
+                sum(x$table$stopped[x$table$bucket == p$stopped_at])))
+  }
+  calls <- x$caps$max_calls
+  if (is.numeric(calls) && length(calls) == 1L && is.infinite(calls)) {
+    cat("The per-run call cap was off (max_calls = Inf).\n")
+  }
   invisible(x)
 }

@@ -1085,19 +1085,214 @@ test_that("phi, the same-wrong rate and the hand-check sample are what the runs 
                    small$check)
 })
 
-test_that("difficulty strata separate a shared blind spot from the arms' own errors", {
+# Arms that answer "no" on the items named for them, "yes" elsewhere.
+po_wrong_bench <- function(wrong_on, n = 60, runs = 1) {
+  ids <- sprintf("q%03d", seq_len(n))
+  truth <- hr_reference(ids, labels = rep("yes", n), cluster = ids, split = "test")
+  arms <- lapply(names(wrong_on), function(a) {
+    w <- sprintf("q%03d", wrong_on[[a]])
+    hr_arm(a, function(item, ctx) if (item %in% w) "no" else "yes")
+  })
+  po_quiet(hr_benchmark(arms, truth, runs = runs, client = NULL))
+}
+
+test_that("two arms that share their errors are not given a phi of zero or below", {
+  # 18 of each arm's 20 errors are shared. Stratifying on a difficulty that
+  # counts the pair's own runs returned phi_pooled = -0.035 here.
+  wb <- po_wrong_bench(list(arm_a = 1:20, arm_b = c(1:18, 30, 31)))
+  x <- (1:60) %in% 1:20; y <- (1:60) %in% c(1:18, 30, 31)
+  ec <- hr_error_correlation(wb)
+  expect_equal(ec$pairs$phi_pooled, stats::cor(x, y))
+  expect_gt(ec$pairs$phi_pooled, 0.8)
+  # With two arms there is nothing to read difficulty from: one stratum, said.
+  expect_identical(ec$stratified_by, "none")
+  expect_match(ec$note, "not adjusted for difficulty", fixed = TRUE)
+  expect_identical(unique(unname(ec$strata)), "1")
+  expect_identical(nrow(ec$phi), 1L)
+  expect_identical(ec$phi$both_wrong, 18L)
+  expect_identical(ec$pairs$phi_pooled, hr_error_correlation(wb, n_strata = 1)$pairs$phi_pooled)
+  expect_output(print(ec), "not adjusted")
+  # Strata from outside the runs still adjust a two-arm benchmark.
+  st <- stats::setNames(rep(c("easy", "hard"), c(30, 30)), sprintf("q%03d", 1:60))
+  given <- hr_error_correlation(wb, strata = st)
+  expect_identical(given$stratified_by, "strata")
+  expect_setequal(given$phi$stratum, c("easy", "hard"))
+})
+
+test_that("a pair's difficulty strata are read from the other arms only", {
+  # arm_c marks items 1-30 as hard. Within each of its strata arm_a and arm_b
+  # err on the same items, so their phi is 1 in both.
+  wb <- po_wrong_bench(list(arm_a = c(1:10, 31:35), arm_b = c(1:10, 31:35), arm_c = 1:30))
+  ec <- hr_error_correlation(wb)
+  expect_identical(ec$stratified_by, "other_arms")
+  expect_null(ec$strata)
+  expect_identical(dim(ec$pair_strata), c(60L, 3L))
+  ab <- ec$pair_strata[, "arm_a|arm_b"]
+  expect_identical(unname(ab == ab[["q001"]]), (1:60) %in% 1:30)
+  p <- ec$pairs[ec$pairs$arm_a == "arm_a" & ec$pairs$arm_b == "arm_b", ]
+  expect_equal(p$phi_pooled, 1)
+  f <- ec$phi[ec$phi$arm_a == "arm_a" & ec$phi$arm_b == "arm_b", ]
+  expect_identical(sort(f$both_wrong), c(5L, 10L))
+  expect_equal(f$phi, c(1, 1))
+  # The pair's own errors do not move its strata: arm_a against arm_c is
+  # stratified by arm_b alone.
+  ac <- ec$pair_strata[, "arm_a|arm_c"]
+  expect_identical(unname(ac == ac[["q001"]]), (1:60) %in% c(1:10, 31:35))
+  expect_output(print(ec), "other arms")
+})
+
+test_that("shared errors survive the default strata with three arms", {
   eb <- po_blind_bench()
   ec <- hr_error_correlation(eb)
-  # The three items every arm gets wrong sit in the hardest stratum, where
-  # phi is undefined.
-  hard <- names(ec$strata)[ec$strata == ec$strata[["q01"]]]
-  expect_true(all(c("q01", "q02", "q03") %in% hard))
-  expect_true(all(is.na(ec$phi$phi[ec$phi$stratum == ec$strata[["q01"]]])))
+  # Every arm is wrong on q01-q03. Each pair's strata come from the third
+  # arm, so those items share a stratum with others and phi is defined.
+  expect_true(all(ec$pairs$phi_pooled > 0))
+  expect_identical(ec$stratified_by, "other_arms")
   # Given strata are used as given.
   st <- stats::setNames(rep(c("a", "b"), each = 6), sprintf("q%02d", 1:12))
   ec2 <- hr_error_correlation(eb, strata = st)
   expect_setequal(unique(ec2$phi$stratum), c("a", "b"))
+  expect_identical(ec2$strata, st)
   expect_output(print(ec), "hr_error_correlation")
+})
+
+test_that("an item the other arms never scored is unrated and left out of phi_pooled", {
+  wb <- po_wrong_bench(list(arm_a = c(1:10, 31:35, 51:55), arm_b = c(1:10, 31:35, 56:60),
+                            arm_c = 1:30))
+  rows <- as.data.frame(wb)
+  keep <- !(rows$arm == "arm_c" & rows$item %in% sprintf("q%03d", 51:60))
+  cut_bench <- wb[keep, ]
+  ec <- hr_error_correlation(cut_bench)
+  ab <- ec$pair_strata[, "arm_a|arm_b"]
+  expect_identical(unname(ab == "unrated"), (1:60) %in% 51:60)
+  f <- ec$phi[ec$phi$arm_a == "arm_a" & ec$phi$arm_b == "arm_b", ]
+  expect_identical(f$items[f$stratum == "unrated"], 10L)
+  # On the unrated items the two arms err on opposite halves (phi -1 there,
+  # shown); on the rated ones they agree, and only those are pooled.
+  expect_equal(f$phi[f$stratum == "unrated"], -1)
+  p <- ec$pairs[ec$pairs$arm_a == "arm_a" & ec$pairs$arm_b == "arm_b", ]
+  expect_equal(p$phi_pooled, 1)
+})
+
+test_that("items_pooled counts the items phi_pooled rests on", {
+  wb <- po_wrong_bench(list(arm_a = c(1:10, 31:35, 51:55), arm_b = c(1:10, 31:35, 56:60),
+                            arm_c = 1:30))
+  rows <- as.data.frame(wb)
+  # arm_c has no scored run of items 51-60: unrated for the pair a|b.
+  ec <- hr_error_correlation(wb[!(rows$arm == "arm_c" & rows$item %in% sprintf("q%03d", 51:60)), ])
+  p <- ec$pairs[ec$pairs$arm_a == "arm_a" & ec$pairs$arm_b == "arm_b", ]
+  expect_identical(p$items, 60L)
+  expect_identical(p$items_pooled, 50L)
+  expect_identical(names(ec$pairs)[4:5], c("phi_pooled", "items_pooled"))
+  # arm_c scored on one item only: nothing can be pooled for a|b, and the
+  # count says so beside the NA.
+  ec1 <- hr_error_correlation(wb[!(rows$arm == "arm_c" & rows$item != "q001"), ])
+  p1 <- ec1$pairs[ec1$pairs$arm_a == "arm_a" & ec1$pairs$arm_b == "arm_b", ]
+  expect_true(is.na(p1$phi_pooled))
+  expect_identical(p1$items_pooled, 0L)
+  expect_identical(p1$items, 60L)
+  # A stratum where phi is undefined is not counted either.
+  eb <- po_blind_bench()
+  st <- stats::setNames(rep(c("a", "b"), c(3, 9)), sprintf("q%02d", 1:12))
+  given <- hr_error_correlation(eb, strata = st)
+  expect_true(all(given$pairs$items_pooled == 9L))
+  expect_true(all(hr_error_correlation(eb, n_strata = 1)$pairs$items_pooled == 12L))
+})
+
+test_that("print counts strata of difficulty, and names unrated items only when there are some", {
+  wb <- po_wrong_bench(list(arm_a = c(1:10, 31:35, 51:55), arm_b = c(1:10, 31:35, 56:60),
+                            arm_c = 1:30))
+  rows <- as.data.frame(wb)
+  # No item is unrated: the note does not speak of any.
+  full <- hr_error_correlation(wb)
+  expect_no_match(full$note, "unrated", fixed = TRUE)
+  expect_output(print(full), "up to 2 stratum(s)", fixed = TRUE)
+  expect_false(any(grepl("unrated", utils::capture.output(print(full)), fixed = TRUE)))
+  # Ten items are unrated for a|b: said, with the count, and "unrated" is
+  # not counted among the strata of difficulty.
+  ec <- hr_error_correlation(wb[!(rows$arm == "arm_c" & rows$item %in% sprintf("q%03d", 51:60)), ])
+  expect_match(ec$note, "1 pair(s) have items in the \"unrated\" stratum", fixed = TRUE)
+  expect_match(ec$note, "up to 10 items in a pair", fixed = TRUE)
+  out <- utils::capture.output(print(ec))
+  expect_true(any(grepl("up to 2 stratum(s)", out, fixed = TRUE)))
+  expect_true(any(grepl("unrated", out, fixed = TRUE)))
+  # A stratum the caller named "unrated" is a stratum like any other.
+  st <- stats::setNames(rep(c("unrated", "hard"), c(30, 30)), sprintf("q%03d", 1:60))
+  expect_output(print(hr_error_correlation(wb, strata = st)), " 2 stratum(s)", fixed = TRUE)
+})
+
+test_that("the note says which way the bias left by other-arm strata goes", {
+  ec <- hr_error_correlation(po_blind_bench())
+  expect_match(ec$note, "biased upward, toward the unstratified phi", fixed = TRUE)
+  expect_match(ec$note, "arms or runs are few", fixed = TRUE)
+  expect_output(print(ec), "biased upward")
+  # It is a statement about strata read from the other arms, not about
+  # strata the caller gave.
+  st <- stats::setNames(rep(c("a", "b"), each = 6), sprintf("q%02d", 1:12))
+  expect_no_match(hr_error_correlation(po_blind_bench(), strata = st)$note, "biased")
+  # And it holds. Items 1-32 are hard: there each arm is wrong on half, in
+  # every combination equally often, so within the hard items (and the easy
+  # ones, where nobody errs) the arms' errors are unrelated. Difficulty is all
+  # they share. The pooled phi stays above zero, below the unstratified one.
+  g <- expand.grid(a = c(FALSE, TRUE), b = c(FALSE, TRUE), c = c(FALSE, TRUE))
+  g <- g[rep(1:8, each = 4), ]
+  wb <- po_wrong_bench(list(arm_a = which(g$a), arm_b = which(g$b), arm_c = which(g$c)), n = 96)
+  adj <- hr_error_correlation(wb)$pairs$phi_pooled
+  raw <- hr_error_correlation(wb, n_strata = 1)$pairs$phi_pooled
+  expect_true(all(adj > 0.3))
+  expect_true(all(adj < raw))
+  truth <- stats::setNames(rep(c("hard", "easy"), c(32, 64)), sprintf("q%03d", 1:96))
+  expect_equal(hr_error_correlation(wb, strata = truth)$pairs$phi_pooled, c(0, 0, 0))
+})
+
+test_that("tied difficulties do not collapse the quantile cut to one stratum", {
+  ds <- harnessr:::difficulty_strata
+  # Over half the items at 0: the cut points 0, 0, 1 leave one interval.
+  d <- c(rep(0, 7), 0.5, 1, 1)
+  expect_identical(ds(d, 2L), c(rep("1", 8), "2", "2"))
+  d3 <- c(rep(0, 20), 0.25, 0.5, 0.75, 1)
+  s3 <- ds(d3, 3L)
+  expect_identical(sort(unique(s3)), c("1", "2", "3"))
+  # Strata keep the order of difficulty and never outnumber n_strata.
+  expect_false(is.unsorted(as.integer(s3)))
+  expect_identical(ds(d3, 1L), rep("1", 24))
+  # The paths that worked before are as they were.
+  expect_identical(ds(c(0, 1, 0, 1), 3L), c("1", "2", "1", "2"))
+  expect_identical(ds((0:9) / 9, 2L), rep(c("1", "2"), each = 5))
+  expect_identical(ds(rep(0.4, 5), 3L), rep("1", 5))
+  # Through the function: with four arms a pair's difficulty takes three
+  # values (0, 0.5, 1), more than n_strata = 2, and most items are at 0.
+  wb <- po_wrong_bench(list(arm_a = c(1:6, 20), arm_b = c(1:6, 21), arm_c = 1:4, arm_d = 1:8),
+                       n = 40)
+  ec <- hr_error_correlation(wb, n_strata = 2)
+  ab <- ec$pair_strata[, "arm_a|arm_b"]
+  expect_identical(length(unique(ab)), 2L)
+})
+
+test_that("the settings table and the guide describe the strata as the function makes them", {
+  s <- gr_settings_table()
+  src <- s$source[s$where == "hr_error_correlation()" & s$name == "strata"]
+  expect_match(src, "other arms' runs", fixed = TRUE)
+  expect_no_match(src, "same runs", fixed = TRUE)
+  # The figures the guide's paragraph quotes for its three-arm example (the
+  # same errors as po_blind_bench()).
+  eb <- po_blind_bench()
+  ec3 <- hr_error_correlation(eb)
+  expect_null(ec3$strata)
+  expect_identical(round(ec3$pairs$phi_pooled, 2), c(0.02, 0.47, 0.20))
+  expect_identical(round(hr_error_correlation(eb, n_strata = 1)$pairs$phi_pooled, 2),
+                   c(0.17, 0.51, 0.31))
+  expect_true(all(ec3$pairs$items_pooled == 12L))
+  first <- ec3$pair_strata[, 1]
+  expect_identical(names(first)[first == "2"], sprintf("q%02d", c(1:3, 6, 12)))
+  guide <- testthat::test_path("..", "..", "vignettes", "evaluate.Rmd")
+  skip_if_not(file.exists(guide), "the guide's source is not beside the tests")
+  txt <- readLines(guide, warn = FALSE)
+  # `$strata` is NULL in that example: the chunk must not tabulate it.
+  expect_false(any(grepl("table(ec3$strata)", txt, fixed = TRUE)))
+  expect_true(any(grepl("ec3$pair_strata", txt, fixed = TRUE)))
+  expect_false(any(grepl("reads difficulty from the same runs", txt, fixed = TRUE)))
+  expect_false(any(grepl("comes out negative", txt, fixed = TRUE)))
 })
 
 test_that("hr_error_correlation() checks its inputs", {
