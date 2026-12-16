@@ -323,6 +323,7 @@ reference:
   - hr_check_module
   - hr_card
   - hr_module_card
+  - hr_set_module_card
   - hr_check_card_events
   - hr_module_indicators
   - hr_cost

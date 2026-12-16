@@ -1076,6 +1076,10 @@
       "formals": ["x", "..."],
       "type": "function"
     },
+    "hr_set_module_card": {
+      "formals": ["kind", "name", "card"],
+      "type": "function"
+    },
     "hr_set_tokenizer": {
       "formals": ["name", "fn = NULL"],
       "type": "function"

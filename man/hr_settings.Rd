@@ -118,6 +118,7 @@ Other harness:
 \code{\link{hr_scorer}()},
 \code{\link{hr_secrets_found}()},
 \code{\link{hr_set}()},
+\code{\link{hr_set_module_card}()},
 \code{\link{hr_signoff}()},
 \code{\link{hr_skill}()},
 \code{\link{hr_step}()},

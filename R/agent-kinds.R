@@ -108,6 +108,7 @@ register_builtin_agent_modules <- function() {
   register_builtin_sandboxes()
   register_builtin_tools()
   register_builtin_loops()
+  register_builtin_agent_cards()
   invisible(NULL)
 }
 

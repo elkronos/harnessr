@@ -43,6 +43,12 @@
   declares, with it on and not with it off. The built-in context strategies
   carry cards. A module registered with `hr_register()`, and every
   conformance report, now says contract 0.4.
+* Every built-in tool, verifier and loop now carries a card, as the
+  context strategies did: the six tools of the default catalog, the
+  `tests` verifier and the `react_min` loop are on by default, and the
+  rest say which setting switches them on. New `hr_set_module_card()`
+  attaches a card to a module that is already registered, for modules a
+  layer registers through its own function.
 * `hr_module_indicators()` reads a trace by the cards: how often each
   carded module fired and where. `ag_diagnose()` gains `modules` (the same
   for each run), `fill` (how full the agent's requests were against

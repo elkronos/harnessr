@@ -169,6 +169,7 @@ they are core. Each has tests of its own.
 | `hr_judge_validation_save()` | test-judge-validation-file.R | Writes a judge validation record as a canonical JSON file another language can check. |
 | `hr_mdd()` | test-core-bench-ni.R | The minimum detectable difference of a paired, clustered design. |
 | `hr_module_card()` | test-card.R | Reads back the card a module of any kind was registered with; the core keeps cards apart from the kinds' own registries. |
+| `hr_set_module_card()` | test-card.R | Attaches a card to a module of any kind already registered; the agent layer carded its built-in tools and loop with it, through the core only. |
 | `hr_module_indicators()` | test-agent-diagnose.R, test-card.R | Counts each carded module's events in any trace, by the card alone; `ag_diagnose()` lists it per run. |
 | `hr_modules()` | test-registry-modules.R | Lists the registered modules of every kind in one table, through each kind's `get` function; nothing in it names a kind. |
 | `hr_n_needed()` | test-core-bench-ni.R | The number of items needed to detect a given difference. |

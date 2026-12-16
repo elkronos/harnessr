@@ -110,11 +110,23 @@ doc_tool_read <- function(args, ctx) {
   list(text = paste(c(sprintf("%s:", rel), body, more), collapse = "\n"))
 }
 
+#' The card of a document tool, offered to the agent through tools.extra.
+#' @noRd
+doc_tool_card <- function(purpose) {
+  hr_card(purpose = purpose, trigger = "model", effect = "read_only", changes_requests = TRUE,
+          extra_calls = FALSE, events = "tool", switch = "tools.extra", default = "off",
+          indicators = c("status", "seconds"), untrusted_input = TRUE,
+          out_of_scope = "Files other than the repository's documentation; writing anything.",
+          revalidate_on_model_change = FALSE)
+}
+
 #' Register the document tools with the core's tool registry. Run by
 #' .onLoad() after the agent layer has told the core about the tool kind.
 #' @noRd
 register_doc_agent_tools <- function() {
   hr_register("tool", "search_docs", fn = doc_tool_search, mutates = FALSE, version = "1",
+              card = doc_tool_card(paste("Searches the repository's own documentation by words",
+                                         "and returns the best passages as path:line.")),
               description = "Word search over the repository's documentation files.",
               tool = hr_tool("search_docs", paste(
                 "Search the repository's own documentation (help pages, vignettes, Markdown",
@@ -127,6 +139,7 @@ register_doc_agent_tools <- function() {
                      required = list("query"))),
               example = list(query = "add one"))
   hr_register("tool", "read_document", fn = doc_tool_read, mutates = FALSE, version = "1",
+              card = doc_tool_card("Reads numbered lines of one documentation file of the repository."),
               description = "Read lines of one documentation file of the repository.",
               tool = hr_tool("read_document", paste(
                 "Read a documentation file of the repository (.md, .Rmd, .qmd, .Rd, .txt,",
