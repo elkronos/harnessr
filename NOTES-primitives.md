@@ -126,10 +126,15 @@ they are core. Each has tests of its own.
 | `hr_profiles()` | test-profiles.R | The registered profiles with their measured quality loss. |
 | `hr_profile_choose()` | test-profiles.R | The profile a run should use for an objective, within the quality loss it accepts. |
 | `hr_constraints()` | test-context-strategy.R | The hard rules of any run, restated after compaction. |
+| `hr_trace_requests()` | test-cache-sim.R | Lays out any trace's stored prompts and recorded tokens in order, for the cache simulator and any reader of a run. |
+| `hr_cache_sim()` | test-cache-sim.R | Replays any trace's requests against a prefix cache and prices them; it reads only stored prompts, so any layer's runs can be costed under another cache. |
+| `hr_cache_sim_check()` | test-cache-sim.R | Sets a cache simulation beside the cached tokens a provider reported, so the simulation is judged before its figures are used. |
 | `hr_card()` | test-card.R | Describes a module of any kind in a fixed form, which the registry, the conformance check and the indicators read; nothing in it names a kind. |
 | `hr_check_card_events()` | test-card.R | Checks that a module of any kind records the events its card declares, from traces alone. |
 | `hr_context_apply()` | test-context-strategy.R | Runs a context strategy on any list of messages before a request; the history given is not changed. |
 | `hr_context_removed()` | test-context-strategy.R | Reads back the text a context strategy removed, from the prompts a trace stored; any layer that compacts a history needs it to audit what was cut. |
+| `hr_context_replay()` | test-context-replay.R | Replays any recorded run under any registered context strategy, offline, and shows which planted strings each request kept. |
+| `hr_context_compare()` | test-context-replay.R | Puts several context strategies side by side on one recorded run: tokens, compactions, planted strings kept and cache cost. |
 | `hr_contrast()` | test-core-bench-ni.R, test-core-bench-sim.R | A non-inferiority contrast between arms, registered before scoring. |
 | `hr_data_framing()` | test-injection-suite.R | A system prompt line saying that any file, tool output or document is data, not instructions; off by default. |
 | `hr_secrets_found()` | test-secret-canary.R | The credential variables whose values appear in any text, by name only, so a run withholds output that carries one. |
@@ -164,6 +169,7 @@ they are core. Each has tests of its own.
 | `hr_judge_validation_save()` | test-judge-validation-file.R | Writes a judge validation record as a canonical JSON file another language can check. |
 | `hr_mdd()` | test-core-bench-ni.R | The minimum detectable difference of a paired, clustered design. |
 | `hr_module_card()` | test-card.R | Reads back the card a module of any kind was registered with; the core keeps cards apart from the kinds' own registries. |
+| `hr_set_module_card()` | test-card.R | Attaches a card to a module of any kind already registered; the agent layer carded its built-in tools and loop with it, through the core only. |
 | `hr_module_indicators()` | test-agent-diagnose.R, test-card.R | Counts each carded module's events in any trace, by the card alone; `ag_diagnose()` lists it per run. |
 | `hr_modules()` | test-registry-modules.R | Lists the registered modules of every kind in one table, through each kind's `get` function; nothing in it names a kind. |
 | `hr_n_needed()` | test-core-bench-ni.R | The number of items needed to detect a given difference. |
@@ -263,6 +269,8 @@ the test above checks only `hr_` names.
 | `ag_run_file()` | a person, the `harnessr-agent` script | test-agent-cli.R |
 | `ag_audit()` | a person, after runs | test-agent-audit.R |
 | `ag_diagnose()` | a person, after runs | test-agent-diagnose.R |
+| `ag_trace_mine()` | a person, after runs | test-agent-trace-mine.R |
+| `ag_restart_brief_from_trace()` | a person, after runs | test-agent-restart-brief.R |
 | `ag_result()` | a person, reading a run folder | test-agent-lifecycle.R |
 | `ag_report()` | `ag_run()` at the end of every run | test-agent-report.R, test-agent-e2e.R |
 | `ag_resume()` | a person, after a STOP file or an error | test-agent-resume.R |

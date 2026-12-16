@@ -44,6 +44,10 @@
       "formals": ["result", "path = NULL"],
       "type": "function"
     },
+    "ag_restart_brief_from_trace": {
+      "formals": ["trace", "workspace = NULL", "constraints = NULL"],
+      "type": "function"
+    },
     "ag_result": {
       "formals": ["run_dir"],
       "type": "function"
@@ -106,6 +110,10 @@
     },
     "ag_tool": {
       "formals": ["name", "fn", "description", "args = NULL", "version = NULL", "example = NULL"],
+      "type": "function"
+    },
+    "ag_trace_mine": {
+      "formals": ["trace"],
       "type": "function"
     },
     "answer_document": {
@@ -560,6 +568,14 @@
       "formals": ["client", "cache = hr_cache()"],
       "type": "function"
     },
+    "hr_cache_sim": {
+      "formals": ["requests", "prices", "ttl_s = 300", "min_prefix = 1024", "breakpoints = c(\"system\", \"last_tool\", \"last_message\")", "tool_tokens = 0", "model = NULL"],
+      "type": "function"
+    },
+    "hr_cache_sim_check": {
+      "formals": ["trace", "prices", "..."],
+      "type": "function"
+    },
     "hr_cache_stats": {
       "formals": ["cache"],
       "type": "function"
@@ -640,6 +656,10 @@
       "formals": ["strategy", "messages", "budget", "trigger = 0.7", "keep = 0.5", "recent = 4L", "constraints = NULL", "client = NULL", "model = NULL", "trace = NULL", "summary_model = NULL"],
       "type": "function"
     },
+    "hr_context_compare": {
+      "formals": ["trace", "strategies", "..."],
+      "type": "function"
+    },
     "hr_context_fit": {
       "formals": ["pieces", "budget", "policy = hr_context_policy()", "scores = NULL", "trace = NULL", "where = \"context\"", "titles = NULL"],
       "type": "function"
@@ -650,6 +670,10 @@
     },
     "hr_context_removed": {
       "formals": ["trace", "event = NULL"],
+      "type": "function"
+    },
+    "hr_context_replay": {
+      "formals": ["trace", "strategy", "budget", "trigger = 0.7", "constraints = NULL", "task = NULL", "plant = NULL", "prices = NULL", "client = NULL", "..."],
       "type": "function"
     },
     "hr_contrast": {
@@ -1052,6 +1076,10 @@
       "formals": ["x", "..."],
       "type": "function"
     },
+    "hr_set_module_card": {
+      "formals": ["kind", "name", "card"],
+      "type": "function"
+    },
     "hr_set_tokenizer": {
       "formals": ["name", "fn = NULL"],
       "type": "function"
@@ -1182,6 +1210,10 @@
     },
     "hr_trace_read": {
       "formals": ["source"],
+      "type": "function"
+    },
+    "hr_trace_requests": {
+      "formals": ["trace"],
       "type": "function"
     },
     "hr_trace_save": {
@@ -1394,6 +1426,11 @@
     },
     "print.ag_audit": {
       "class": "ag_audit",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_brief": {
+      "class": "ag_brief",
       "formals": ["x", "..."],
       "generic": "print"
     },

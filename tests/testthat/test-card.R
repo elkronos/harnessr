@@ -1,6 +1,7 @@
 # test-card.R: module cards. The constructor checks each field, a carded
 # module is held to the three card rules, the events a card declares are the
-# ones the module records, and every built-in context strategy has a card.
+# ones the module records, and every built-in context strategy, tool,
+# verifier and loop has a card.
 
 ok_card <- function(...) {
   args <- list(purpose = "Does one thing.", trigger = "always", effect = "read_only",
@@ -64,7 +65,7 @@ test_that("a card registered with a module is read back, listed and checked", {
   m <- hr_modules("verifier")
   expect_identical(utils::tail(names(m), 3), c("card", "version", "contract"))
   expect_s3_class(m$card[[which(m$name == "carded_yes")]], "hr_card")
-  expect_null(m$card[[which(m$name == "tests")]])
+  expect_identical(m$card[[which(m$name == "tests")]]$switch, "verifier.kind")
   res <- hr_check_module(function(c, x) 1, function() 1, kind = "verifier", name = "carded_yes")
   expect_true("card_events_known" %in% res$rule)
   # Registered again without a card, it has none.
@@ -112,4 +113,44 @@ test_that("clear_tool_outputs records its events when on, and none when it is of
   expect_identical(bad$present_off, "compaction")
   expect_error(hr_check_card_events("context_strategy", "clear_tool_outputs", run("none"),
                                     function() 1), class = "gr_bad_setting")
+})
+
+test_that("every built-in tool, verifier and loop has a card that keeps the card rules", {
+  m <- hr_modules()
+  m <- m[m$kind %in% c("tool", "verifier", "loop", "context_strategy"), ]
+  expect_identical(sum(m$kind == "tool"), 11L)
+  expect_identical(sum(m$kind == "verifier"), 3L)
+  expect_identical(sum(m$kind == "loop"), 1L)
+  has <- !vapply(m$card, is.null, logical(1))
+  expect_true(all(has), info = paste(m$name[!has], collapse = ", "))
+  for (i in seq_len(nrow(m))) {
+    rules <- harnessr:::card_rules(m$card[[i]])
+    for (r in rules) expect_true(r$ok, info = paste(m$kind[i], m$name[i], r$rule))
+  }
+  on <- function(kind) {
+    k <- m[m$kind == kind, ]
+    sort(k$name[vapply(k$card, function(cd) identical(cd$default, "on"), logical(1))])
+  }
+  # On by default: the default catalog's six tools, the tests verifier and
+  # the loop.
+  expect_identical(on("tool"), sort(c("bash", "create", "edit", "run_tests", "search", "view")))
+  expect_identical(on("verifier"), "tests")
+  expect_identical(on("loop"), "react_min")
+  expect_true(hr_module_card("verifier", "tests")$uses_hidden_tests)
+  expect_true(hr_module_card("verifier", "entailment")$extra_calls)
+  expect_identical(hr_module_card("tool", "search_docs")$switch, "tools.extra")
+})
+
+test_that("hr_set_module_card() attaches a card to a registered module, and takes it away", {
+  local_registries()
+  hr_register("step", "shout", fn = function(input, ctx) toupper(input), input = "answer",
+              output = "state")
+  expect_null(hr_module_card("step", "shout"))
+  expect_identical(hr_set_module_card("step", "shout", ok_card()), "shout")
+  expect_identical(hr_module_card("step", "shout")$purpose, "Does one thing.")
+  hr_set_module_card("step", "shout", NULL)
+  expect_null(hr_module_card("step", "shout"))
+  expect_error(hr_set_module_card("step", "nobody", ok_card()), class = "gr_bad_setting")
+  expect_error(hr_set_module_card("step", "shout", list()), class = "gr_bad_setting")
+  expect_error(hr_set_module_card("ranker", "x", ok_card()), class = "hr_unknown_kind")
 })

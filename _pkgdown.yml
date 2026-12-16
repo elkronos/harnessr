@@ -164,6 +164,9 @@ reference:
   - hr_trace
   - hr_trace_summary
   - hr_trace_cost
+  - hr_trace_requests
+  - hr_cache_sim
+  - hr_cache_sim_check
   - hr_trace_save
   - hr_trace_read
   - hr_trace_events
@@ -276,6 +279,8 @@ reference:
   - hr_tests_verdict
   - hr_context_apply
   - hr_context_removed
+  - hr_context_replay
+  - hr_context_compare
   - hr_constraints
   - hr_observation_cap
   - hr_data_framing
@@ -318,6 +323,7 @@ reference:
   - hr_check_module
   - hr_card
   - hr_module_card
+  - hr_set_module_card
   - hr_check_card_events
   - hr_module_indicators
   - hr_cost
@@ -609,6 +615,8 @@ reference:
   - ag_result
   - ag_report
   - ag_diagnose
+  - ag_trace_mine
+  - ag_restart_brief_from_trace
   - ag_resume
   - ag_replay
 

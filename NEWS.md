@@ -43,11 +43,57 @@
   declares, with it on and not with it off. The built-in context strategies
   carry cards. A module registered with `hr_register()`, and every
   conformance report, now says contract 0.4.
+* Every built-in tool, verifier and loop now carries a card, as the
+  context strategies did: the six tools of the default catalog, the
+  `tests` verifier and the `react_min` loop are on by default, and the
+  rest say which setting switches them on. New `hr_set_module_card()`
+  attaches a card to a module that is already registered, for modules a
+  layer registers through its own function.
 * `hr_module_indicators()` reads a trace by the cards: how often each
   carded module fired and where. `ag_diagnose()` gains `modules` (the same
   for each run), `fill` (how full the agent's requests were against
   `context.max_tokens`) and `duplicate_share` (the share of tool-result
   tokens that repeated an earlier result).
+
+## Cost
+
+* New `hr_trace_requests()` lays out the requests a trace recorded, in
+  order: each prompt, when it was sent, how long it took and the tokens
+  the provider reported, cached ones among them.
+* New `hr_cache_sim()` replays those requests against a prefix cache with
+  a time to live, a minimum prefix and the breakpoints you choose, and
+  prices each request: tokens read from the cache, written to it and sent
+  plain. It makes no model calls. `hr_cache_sim_check()` sets the
+  simulation beside what the provider reported, so you can judge it before
+  using its figures.
+
+## Context strategies, offline
+
+* New `hr_context_replay()` replays a recorded run under another context
+  strategy without calling a model. It undoes the run's own compaction,
+  applies the strategy at each request as the agent loop does, and reports
+  the tokens each request would send and whether strings you plant (an id,
+  a constraint, an early result) were still there. With prices it also
+  gives the cost under a prefix cache.
+* New `hr_context_compare()` puts several strategies side by side on one
+  run. A strategy that asks a model for summaries is replayed only with a
+  mock client.
+
+## Coding agent: what a run did
+
+* New `ag_trace_mine()` reads one run's trace and reports what it did:
+  compactions and how much of what they cut was mentioned again later (an
+  upper bound), repeated tool results and calls, the largest turns, whether
+  the run neared its budget, streaks of failed calls or test runs, and
+  three surprises: a visible repair round that passed fewer tests than an
+  earlier one, the same call failing twice in a row, and a final reply that
+  claims success when the last visible test run did not pass. It reads only
+  visible test results and calls no model.
+* New `ag_restart_brief_from_trace()` builds, from a run's trace, the brief
+  a fresh start could begin from: the task and constraints word for word,
+  the files changed so far (from a workspace's git status when you give
+  one), the last test result the model was shown, one line per test round,
+  and the open questions. Hidden test output never goes in.
 
 ## Coding agent: test runs, paths and context
 

@@ -192,6 +192,45 @@ hr_module_card <- function(kind, name) {
   card_get(kind, name)
 }
 
+#' Give a registered module a card
+#'
+#' `hr_set_module_card()` attaches a card to a module that is already
+#' registered, or with `card = NULL` takes its card away. It is for modules
+#' a layer registers through its own function rather than [hr_register()],
+#' such as the coding agent's built-in tools; for a module you register
+#' yourself, give `card` to [hr_register()]. Registering the module again
+#' drops the card.
+#'
+#' @param kind The kind of module, such as `"tool"`.
+#' @param name The module's name, registered under `kind`.
+#' @param card An [hr_card()], or `NULL`.
+#' @return `name`, invisibly. A kind the package does not know is an error
+#'   of class `hr_unknown_kind`, and a name not registered under it an error
+#'   of class `gr_bad_setting`.
+#' @seealso [hr_card()], [hr_module_card()], [hr_register()]
+#' @family harness
+#' @export
+#' @examples
+#' hr_register("step", "shout", fn = function(input, ctx) toupper(input),
+#'             input = "answer", output = "state")
+#' hr_set_module_card("step", "shout", hr_card(
+#'   purpose = "Upper-cases the answer.", trigger = "always", effect = "read_only",
+#'   changes_requests = FALSE, extra_calls = FALSE, events = character(0),
+#'   switch = NA, default = "off"))
+#' hr_module_card("step", "shout")$purpose
+hr_set_module_card <- function(kind, name, card) {
+  entries <- kind_access(kind, "get")()
+  if (!is_nonblank(name) || !name %in% names(entries)) {
+    gr_abort(sprintf("No %s named '%s' is registered.", kind, as_chr1(name, "?")),
+             class = "gr_bad_setting")
+  }
+  if (!is.null(card) && !inherits(card, "hr_card")) {
+    gr_abort("`card` must come from hr_card(), or be NULL.", class = "gr_bad_setting")
+  }
+  card_set(kind, name, card)
+  invisible(name)
+}
+
 #' The rules a card adds to a conformance check: rows of rule, ok, detail.
 #' @noRd
 card_rules <- function(card) {
@@ -310,6 +349,32 @@ register_builtin_context_cards <- function() {
     effect = "changes_state", changes_requests = TRUE, extra_calls = TRUE,
     events = character(0), switch = NA_character_, default = "off", untrusted_input = TRUE,
     out_of_scope = "Message lists of the coding agent; it serves conversations only."))
+  invisible(NULL)
+}
+
+#' The cards of the built-in verifiers, run by .onLoad() after them.
+#' @noRd
+register_builtin_verifier_cards <- function() {
+  card_set("verifier", "tests", hr_card(
+    purpose = paste("Passes a candidate when a testthat run passes with at least one",
+                    "expectation; the coding agent's gate."),
+    trigger = "condition", trigger_detail = "the model finishes, or a repair round ends",
+    effect = "read_only", changes_requests = FALSE, extra_calls = FALSE,
+    events = character(0), switch = "verifier.kind", default = "on",
+    indicators = c("status", "counts"), untrusted_input = TRUE, uses_hidden_tests = TRUE,
+    revalidate_on_model_change = FALSE,
+    evidence = "The default verifier; its verdict decides a coding run."))
+  card_set("verifier", "quote", hr_card(
+    purpose = "Passes a quote that appears, word for word, in its source text.",
+    trigger = "always", effect = "read_only", changes_requests = FALSE, extra_calls = FALSE,
+    events = character(0), switch = NA_character_, default = "off",
+    untrusted_input = TRUE, revalidate_on_model_change = FALSE))
+  card_set("verifier", "entailment", hr_card(
+    purpose = paste("A model reads whether a passage supports a claim, backed by a verbatim",
+                    "quote. Advisory."),
+    trigger = "always", effect = "read_only", changes_requests = FALSE, extra_calls = TRUE,
+    events = character(0), switch = NA_character_, default = "off",
+    untrusted_input = TRUE))
   invisible(NULL)
 }
 
