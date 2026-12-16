@@ -147,6 +147,8 @@ output, so the same output is written once.</p></dd>
 <code><a href="hr_arm.html">hr_arm()</a></code>,
 <code><a href="hr_bench_save.html">hr_bench_save()</a></code>,
 <code><a href="hr_benchmark.html">hr_benchmark()</a></code>,
+<code><a href="hr_cache_sim.html">hr_cache_sim()</a></code>,
+<code><a href="hr_cache_sim_check.html">hr_cache_sim_check()</a></code>,
 <code><a href="hr_card.html">hr_card()</a></code>,
 <code><a href="hr_chain.html">hr_chain()</a></code>,
 <code><a href="hr_check_card_events.html">hr_check_card_events()</a></code>,
@@ -160,7 +162,9 @@ output, so the same output is written once.</p></dd>
 <code><a href="hr_config_profile_apply.html">hr_config_profile_apply()</a></code>,
 <code><a href="hr_constraints.html">hr_constraints()</a></code>,
 <code><a href="hr_context_apply.html">hr_context_apply()</a></code>,
+<code><a href="hr_context_compare.html">hr_context_compare()</a></code>,
 <code><a href="hr_context_removed.html">hr_context_removed()</a></code>,
+<code><a href="hr_context_replay.html">hr_context_replay()</a></code>,
 <code><a href="hr_contrast.html">hr_contrast()</a></code>,
 <code><a href="hr_data_framing.html">hr_data_framing()</a></code>,
 <code><a href="hr_decisions.html">hr_decisions()</a></code>,
@@ -196,6 +200,7 @@ output, so the same output is written once.</p></dd>
 <code><a href="hr_scorer.html">hr_scorer()</a></code>,
 <code><a href="hr_secrets_found.html">hr_secrets_found()</a></code>,
 <code><a href="hr_set.html">hr_set()</a></code>,
+<code><a href="hr_set_module_card.html">hr_set_module_card()</a></code>,
 <code><a href="hr_settings.html">hr_settings()</a></code>,
 <code><a href="hr_signoff.html">hr_signoff()</a></code>,
 <code><a href="hr_skill.html">hr_skill()</a></code>,
@@ -208,6 +213,7 @@ output, so the same output is written once.</p></dd>
 <code><a href="hr_tool_fn.html">hr_tool_fn()</a></code>,
 <code><a href="hr_tool_loop.html">hr_tool_loop()</a></code>,
 <code><a href="hr_trace_event.html">hr_trace_event()</a></code>,
+<code><a href="hr_trace_requests.html">hr_trace_requests()</a></code>,
 <code><a href="hr_verdict.html">hr_verdict()</a></code>,
 <code><a href="hr_verify.html">hr_verify()</a></code></p></div>
     </div>
@@ -218,11 +224,11 @@ output, so the same output is written once.</p></dd>
 <span class="r-in"><span><span class="va">out</span> <span class="op">&lt;-</span> <span class="fu">hr_observation_cap</span><span class="op">(</span><span class="va">log</span>, <span class="fl">60</span>, dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">out</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [... about 2621 tokens, cut here. The full output is in /tmp/RtmpuaTpt6/observation-a054f688e558fec6.txt.]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [... about 2621 tokens, cut here. The full output is in /tmp/Rtmp5T2vIV/observation-a054f688e558fec6.txt.]</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">out</span>, <span class="st">"truncated"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">out</span>, <span class="st">"spill"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>incomplete final line found on '/tmp/RtmpuaTpt6/observation-a054f688e558fec6.txt'</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>incomplete final line found on '/tmp/Rtmp5T2vIV/observation-a054f688e558fec6.txt'</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 400</span>
 </code></pre></div>
     </div>

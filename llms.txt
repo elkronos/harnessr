@@ -383,6 +383,12 @@ for trace files and the HTML report.
   : Summarise a trace
 - [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
   : The cost of a run, priced per step
+- [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md)
+  : The requests a trace recorded, in order
+- [`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md)
+  : What prompt caching would have cost a run
+- [`hr_cache_sim_check()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim_check.md)
+  : A cache simulation beside what the provider reported
 - [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
   : Save a trace to a file
 - [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
@@ -606,6 +612,10 @@ and turn that program’s result into text for a prompt. See
   : Apply a context strategy to the messages of a request
 - [`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md)
   : What compaction took out of a run's messages, with its text
+- [`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md)
+  : A recorded run's history under a context strategy
+- [`hr_context_compare()`](https://elkronos.github.io/harnessr/reference/hr_context_compare.md)
+  : Context strategies compared on a recorded run
 - [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md)
   : Constraints a run must keep
 - [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md)
@@ -681,6 +691,8 @@ with a reader.
   : A module card
 - [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md)
   : The card of a registered module
+- [`hr_set_module_card()`](https://elkronos.github.io/harnessr/reference/hr_set_module_card.md)
+  : Give a registered module a card
 - [`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md)
   : Check that a module records the events its card declares
 - [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
@@ -1206,6 +1218,10 @@ a task from a file or a script. See
   : The report of an agent run
 - [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
   : Diagnose finished runs
+- [`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md)
+  : What a recorded agent run did
+- [`ag_restart_brief_from_trace()`](https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.md)
+  : A brief to restart a run from
 - [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
   : Resume a stopped run
 - [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md)

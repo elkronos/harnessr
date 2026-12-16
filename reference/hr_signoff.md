@@ -49,6 +49,8 @@ Other harness:
 [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
 [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
+[`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md),
+[`hr_cache_sim_check()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim_check.md),
 [`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
 [`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md),
@@ -62,7 +64,9 @@ Other harness:
 [`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md),
 [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md),
 [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
+[`hr_context_compare()`](https://elkronos.github.io/harnessr/reference/hr_context_compare.md),
 [`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md),
+[`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
 [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md),
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
@@ -99,6 +103,7 @@ Other harness:
 [`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
 [`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md),
 [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
+[`hr_set_module_card()`](https://elkronos.github.io/harnessr/reference/hr_set_module_card.md),
 [`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md),
 [`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md),
 [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md),
@@ -110,6 +115,7 @@ Other harness:
 [`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md),
 [`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md),
 [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md),
+[`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md),
 [`hr_verdict()`](https://elkronos.github.io/harnessr/reference/hr_verdict.md),
 [`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md)
 
@@ -122,6 +128,6 @@ p <- hr_propose("short", hr_contrast("short", "long", margin = 0.1),
 runs <- data.frame(arm = rep(c("short", "long"), 6), task = rep(paste0("h", 1:6), each = 2),
                    correct = TRUE, spent_usd = rep(c(0.01, 0.02), 6))
 hr_signoff(hr_gate(p, runs), by = "A. Person", note = "Read the runs.")
-#> <hr_signoff> short, signed by A. Person at 2026-12-16T01:58:27.554Z
-#>   gate fe77a127b541
+#> <hr_signoff> short, signed by A. Person at 2026-12-16T03:28:20.895Z
+#>   gate 00cad5df4f1b
 ```

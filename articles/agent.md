@@ -55,7 +55,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/RtmpArVku1/toy-32d273b7bb57 (HEAD)
+#> <ag_task> add-one at /tmp/Rtmp91Xw8K/toy-33d851b33b54 (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -98,7 +98,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpArVku1/run-32d2406e36e7
+#>   folder: /tmp/Rtmp91Xw8K/run-33d8551b5d9a
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -166,7 +166,7 @@ d <- ag_diagnose(run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 2 second(s) in all, 0% went waiting on the model, 5% on tools (0% on test runs).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 0% on tools (0% on test runs).
 d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 #>   status steps tool_calls tool_errors tests_unrun
 #> 1 passed     3          2           0           0

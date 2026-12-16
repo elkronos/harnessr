@@ -51,6 +51,8 @@ Other harness:
 [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
 [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
+[`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md),
+[`hr_cache_sim_check()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim_check.md),
 [`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
 [`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md),
@@ -64,7 +66,9 @@ Other harness:
 [`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md),
 [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md),
 [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
+[`hr_context_compare()`](https://elkronos.github.io/harnessr/reference/hr_context_compare.md),
 [`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md),
+[`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
 [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md),
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
@@ -100,6 +104,7 @@ Other harness:
 [`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
 [`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md),
 [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
+[`hr_set_module_card()`](https://elkronos.github.io/harnessr/reference/hr_set_module_card.md),
 [`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md),
 [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md),
 [`hr_skill()`](https://elkronos.github.io/harnessr/reference/hr_skill.md),
@@ -112,6 +117,7 @@ Other harness:
 [`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md),
 [`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md),
 [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md),
+[`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md),
 [`hr_verdict()`](https://elkronos.github.io/harnessr/reference/hr_verdict.md),
 [`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md)
 
@@ -127,10 +133,25 @@ msgs <- list(
   list(role = "assistant", content = "Found it."))
 invisible(hr_context_apply("clear_tool_outputs", msgs, budget = 400, recent = 1, trace = tr))
 hr_module_indicators(tr)
-#>               kind               name fires first_step last_step tokens usd
-#> 1 context_strategy clear_then_summary     0         NA        NA     NA  NA
-#> 2 context_strategy clear_tool_outputs     1          1         1     NA  NA
-#> 3 context_strategy               none     0         NA        NA     NA  NA
-#> 4 context_strategy     state_snapshot     0         NA        NA     NA  NA
-#> 5 context_strategy            summary     0         NA        NA     NA  NA
+#>                kind               name fires first_step last_step tokens usd
+#> 1  context_strategy clear_then_summary     0         NA        NA     NA  NA
+#> 2  context_strategy clear_tool_outputs     1          1         1     NA  NA
+#> 3  context_strategy               none     0         NA        NA     NA  NA
+#> 4  context_strategy     state_snapshot     0         NA        NA     NA  NA
+#> 5  context_strategy            summary     0         NA        NA     NA  NA
+#> 6          verifier         entailment     0         NA        NA     NA  NA
+#> 7          verifier              quote     0         NA        NA     NA  NA
+#> 8          verifier              tests     0         NA        NA     NA  NA
+#> 9              tool               bash     0         NA        NA     NA  NA
+#> 10             tool             create     0         NA        NA     NA  NA
+#> 11             tool               edit     0         NA        NA     NA  NA
+#> 12             tool      read_document     0         NA        NA     NA  NA
+#> 13             tool     read_knowledge     0         NA        NA     NA  NA
+#> 14             tool          run_tests     0         NA        NA     NA  NA
+#> 15             tool             search     0         NA        NA     NA  NA
+#> 16             tool        search_docs     0         NA        NA     NA  NA
+#> 17             tool   search_knowledge     0         NA        NA     NA  NA
+#> 18             tool      set_parameter     0         NA        NA     NA  NA
+#> 19             tool               view     0         NA        NA     NA  NA
+#> 20             loop          react_min     0         NA        NA     NA  NA
 ```

@@ -128,10 +128,15 @@ documents, which is why they are core. Each has tests of its own.
 | [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md) | test-profiles.R | The registered profiles with their measured quality loss. |
 | [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md) | test-profiles.R | The profile a run should use for an objective, within the quality loss it accepts. |
 | [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md) | test-context-strategy.R | The hard rules of any run, restated after compaction. |
+| [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md) | test-cache-sim.R | Lays out any trace’s stored prompts and recorded tokens in order, for the cache simulator and any reader of a run. |
+| [`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md) | test-cache-sim.R | Replays any trace’s requests against a prefix cache and prices them; it reads only stored prompts, so any layer’s runs can be costed under another cache. |
+| [`hr_cache_sim_check()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim_check.md) | test-cache-sim.R | Sets a cache simulation beside the cached tokens a provider reported, so the simulation is judged before its figures are used. |
 | [`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md) | test-card.R | Describes a module of any kind in a fixed form, which the registry, the conformance check and the indicators read; nothing in it names a kind. |
 | [`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md) | test-card.R | Checks that a module of any kind records the events its card declares, from traces alone. |
 | [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md) | test-context-strategy.R | Runs a context strategy on any list of messages before a request; the history given is not changed. |
 | [`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md) | test-context-strategy.R | Reads back the text a context strategy removed, from the prompts a trace stored; any layer that compacts a history needs it to audit what was cut. |
+| [`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md) | test-context-replay.R | Replays any recorded run under any registered context strategy, offline, and shows which planted strings each request kept. |
+| [`hr_context_compare()`](https://elkronos.github.io/harnessr/reference/hr_context_compare.md) | test-context-replay.R | Puts several context strategies side by side on one recorded run: tokens, compactions, planted strings kept and cache cost. |
 | [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md) | test-core-bench-ni.R, test-core-bench-sim.R | A non-inferiority contrast between arms, registered before scoring. |
 | [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md) | test-injection-suite.R | A system prompt line saying that any file, tool output or document is data, not instructions; off by default. |
 | [`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md) | test-secret-canary.R | The credential variables whose values appear in any text, by name only, so a run withholds output that carries one. |
@@ -166,6 +171,7 @@ documents, which is why they are core. Each has tests of its own.
 | [`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md) | test-judge-validation-file.R | Writes a judge validation record as a canonical JSON file another language can check. |
 | [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md) | test-core-bench-ni.R | The minimum detectable difference of a paired, clustered design. |
 | [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md) | test-card.R | Reads back the card a module of any kind was registered with; the core keeps cards apart from the kinds’ own registries. |
+| [`hr_set_module_card()`](https://elkronos.github.io/harnessr/reference/hr_set_module_card.md) | test-card.R | Attaches a card to a module of any kind already registered; the agent layer carded its built-in tools and loop with it, through the core only. |
 | [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md) | test-agent-diagnose.R, test-card.R | Counts each carded module’s events in any trace, by the card alone; [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md) lists it per run. |
 | [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md) | test-registry-modules.R | Lists the registered modules of every kind in one table, through each kind’s `get` function; nothing in it names a kind. |
 | [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md) | test-core-bench-ni.R | The number of items needed to detect a given difference. |
@@ -267,6 +273,8 @@ record; the test above checks only `hr_` names.
 | [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md) | a person, the `harnessr-agent` script | test-agent-cli.R |
 | [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md) | a person, after runs | test-agent-audit.R |
 | [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md) | a person, after runs | test-agent-diagnose.R |
+| [`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md) | a person, after runs | test-agent-trace-mine.R |
+| [`ag_restart_brief_from_trace()`](https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.md) | a person, after runs | test-agent-restart-brief.R |
 | [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md) | a person, reading a run folder | test-agent-lifecycle.R |
 | [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md) | [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) at the end of every run | test-agent-report.R, test-agent-e2e.R |
 | [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md) | a person, after a STOP file or an error | test-agent-resume.R |

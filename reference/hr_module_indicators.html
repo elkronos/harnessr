@@ -130,6 +130,8 @@ carries them. They are read, never estimated.</p>
 <code><a href="hr_arm.html">hr_arm()</a></code>,
 <code><a href="hr_bench_save.html">hr_bench_save()</a></code>,
 <code><a href="hr_benchmark.html">hr_benchmark()</a></code>,
+<code><a href="hr_cache_sim.html">hr_cache_sim()</a></code>,
+<code><a href="hr_cache_sim_check.html">hr_cache_sim_check()</a></code>,
 <code><a href="hr_card.html">hr_card()</a></code>,
 <code><a href="hr_chain.html">hr_chain()</a></code>,
 <code><a href="hr_check_card_events.html">hr_check_card_events()</a></code>,
@@ -143,7 +145,9 @@ carries them. They are read, never estimated.</p>
 <code><a href="hr_config_profile_apply.html">hr_config_profile_apply()</a></code>,
 <code><a href="hr_constraints.html">hr_constraints()</a></code>,
 <code><a href="hr_context_apply.html">hr_context_apply()</a></code>,
+<code><a href="hr_context_compare.html">hr_context_compare()</a></code>,
 <code><a href="hr_context_removed.html">hr_context_removed()</a></code>,
+<code><a href="hr_context_replay.html">hr_context_replay()</a></code>,
 <code><a href="hr_contrast.html">hr_contrast()</a></code>,
 <code><a href="hr_data_framing.html">hr_data_framing()</a></code>,
 <code><a href="hr_decisions.html">hr_decisions()</a></code>,
@@ -179,6 +183,7 @@ carries them. They are read, never estimated.</p>
 <code><a href="hr_scorer.html">hr_scorer()</a></code>,
 <code><a href="hr_secrets_found.html">hr_secrets_found()</a></code>,
 <code><a href="hr_set.html">hr_set()</a></code>,
+<code><a href="hr_set_module_card.html">hr_set_module_card()</a></code>,
 <code><a href="hr_settings.html">hr_settings()</a></code>,
 <code><a href="hr_signoff.html">hr_signoff()</a></code>,
 <code><a href="hr_skill.html">hr_skill()</a></code>,
@@ -191,6 +196,7 @@ carries them. They are read, never estimated.</p>
 <code><a href="hr_tool_fn.html">hr_tool_fn()</a></code>,
 <code><a href="hr_tool_loop.html">hr_tool_loop()</a></code>,
 <code><a href="hr_trace_event.html">hr_trace_event()</a></code>,
+<code><a href="hr_trace_requests.html">hr_trace_requests()</a></code>,
 <code><a href="hr_verdict.html">hr_verdict()</a></code>,
 <code><a href="hr_verify.html">hr_verify()</a></code></p></div>
     </div>
@@ -206,12 +212,27 @@ carries them. They are read, never estimated.</p>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>role <span class="op">=</span> <span class="st">"assistant"</span>, content <span class="op">=</span> <span class="st">"Found it."</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="fu"><a href="hr_context_apply.html">hr_context_apply</a></span><span class="op">(</span><span class="st">"clear_tool_outputs"</span>, <span class="va">msgs</span>, budget <span class="op">=</span> <span class="fl">400</span>, recent <span class="op">=</span> <span class="fl">1</span>, trace <span class="op">=</span> <span class="va">tr</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">hr_module_indicators</span><span class="op">(</span><span class="va">tr</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>               kind               name fires first_step last_step tokens usd</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 context_strategy clear_then_summary     0         NA        NA     NA  NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2 context_strategy clear_tool_outputs     1          1         1     NA  NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3 context_strategy               none     0         NA        NA     NA  NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4 context_strategy     state_snapshot     0         NA        NA     NA  NA</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5 context_strategy            summary     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                kind               name fires first_step last_step tokens usd</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  context_strategy clear_then_summary     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  context_strategy clear_tool_outputs     1          1         1     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  context_strategy               none     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4  context_strategy     state_snapshot     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5  context_strategy            summary     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6          verifier         entailment     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7          verifier              quote     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8          verifier              tests     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9              tool               bash     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10             tool             create     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11             tool               edit     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12             tool      read_document     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 13             tool     read_knowledge     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 14             tool          run_tests     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 15             tool             search     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 16             tool        search_docs     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 17             tool   search_knowledge     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 18             tool      set_parameter     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19             tool               view     0         NA        NA     NA  NA</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 20             loop          react_min     0         NA        NA     NA  NA</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

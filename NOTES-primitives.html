@@ -382,6 +382,15 @@
 </tr><tr><td><code><a href="reference/hr_constraints.html">hr_constraints()</a></code></td>
 <td>test-context-strategy.R</td>
 <td>The hard rules of any run, restated after compaction.</td>
+</tr><tr><td><code><a href="reference/hr_trace_requests.html">hr_trace_requests()</a></code></td>
+<td>test-cache-sim.R</td>
+<td>Lays out any trace’s stored prompts and recorded tokens in order, for the cache simulator and any reader of a run.</td>
+</tr><tr><td><code><a href="reference/hr_cache_sim.html">hr_cache_sim()</a></code></td>
+<td>test-cache-sim.R</td>
+<td>Replays any trace’s requests against a prefix cache and prices them; it reads only stored prompts, so any layer’s runs can be costed under another cache.</td>
+</tr><tr><td><code><a href="reference/hr_cache_sim_check.html">hr_cache_sim_check()</a></code></td>
+<td>test-cache-sim.R</td>
+<td>Sets a cache simulation beside the cached tokens a provider reported, so the simulation is judged before its figures are used.</td>
 </tr><tr><td><code><a href="reference/hr_card.html">hr_card()</a></code></td>
 <td>test-card.R</td>
 <td>Describes a module of any kind in a fixed form, which the registry, the conformance check and the indicators read; nothing in it names a kind.</td>
@@ -394,6 +403,12 @@
 </tr><tr><td><code><a href="reference/hr_context_removed.html">hr_context_removed()</a></code></td>
 <td>test-context-strategy.R</td>
 <td>Reads back the text a context strategy removed, from the prompts a trace stored; any layer that compacts a history needs it to audit what was cut.</td>
+</tr><tr><td><code><a href="reference/hr_context_replay.html">hr_context_replay()</a></code></td>
+<td>test-context-replay.R</td>
+<td>Replays any recorded run under any registered context strategy, offline, and shows which planted strings each request kept.</td>
+</tr><tr><td><code><a href="reference/hr_context_compare.html">hr_context_compare()</a></code></td>
+<td>test-context-replay.R</td>
+<td>Puts several context strategies side by side on one recorded run: tokens, compactions, planted strings kept and cache cost.</td>
 </tr><tr><td><code><a href="reference/hr_contrast.html">hr_contrast()</a></code></td>
 <td>test-core-bench-ni.R, test-core-bench-sim.R</td>
 <td>A non-inferiority contrast between arms, registered before scoring.</td>
@@ -496,6 +511,9 @@
 </tr><tr><td><code><a href="reference/hr_module_card.html">hr_module_card()</a></code></td>
 <td>test-card.R</td>
 <td>Reads back the card a module of any kind was registered with; the core keeps cards apart from the kinds’ own registries.</td>
+</tr><tr><td><code><a href="reference/hr_set_module_card.html">hr_set_module_card()</a></code></td>
+<td>test-card.R</td>
+<td>Attaches a card to a module of any kind already registered; the agent layer carded its built-in tools and loop with it, through the core only.</td>
 </tr><tr><td><code><a href="reference/hr_module_indicators.html">hr_module_indicators()</a></code></td>
 <td>test-agent-diagnose.R, test-card.R</td>
 <td>Counts each carded module’s events in any trace, by the card alone; <code><a href="reference/ag_diagnose.html">ag_diagnose()</a></code> lists it per run.</td>
@@ -720,6 +738,12 @@
 </tr><tr><td><code><a href="reference/ag_diagnose.html">ag_diagnose()</a></code></td>
 <td>a person, after runs</td>
 <td>test-agent-diagnose.R</td>
+</tr><tr><td><code><a href="reference/ag_trace_mine.html">ag_trace_mine()</a></code></td>
+<td>a person, after runs</td>
+<td>test-agent-trace-mine.R</td>
+</tr><tr><td><code><a href="reference/ag_restart_brief_from_trace.html">ag_restart_brief_from_trace()</a></code></td>
+<td>a person, after runs</td>
+<td>test-agent-restart-brief.R</td>
 </tr><tr><td><code><a href="reference/ag_result.html">ag_result()</a></code></td>
 <td>a person, reading a run folder</td>
 <td>test-agent-lifecycle.R</td>

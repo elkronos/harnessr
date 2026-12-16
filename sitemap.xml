@@ -43,6 +43,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_reference_config.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_replay.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_report.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/ag_restart_brief_from_trace.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_result.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_resume.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_run.html</loc></url>
@@ -56,6 +57,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_task_set_review.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_task_set_verify.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_tool.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/ag_trace_mine.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/answer_document.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/as_json.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/gr_answer.html</loc></url>
@@ -157,6 +159,8 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_cache.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_cache_clear.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_cache_client.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_cache_sim.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_cache_sim_check.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_cache_stats.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_calibration_valid.html</loc></url>
@@ -177,9 +181,11 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_constraints.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_context_apply.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_context_compare.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_context_fit.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_context_policy.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_context_removed.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_context_replay.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_contrast.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_conversation.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_cost.html</loc></url>
@@ -268,6 +274,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_script_client.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_secrets_found.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_set.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_set_module_card.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_set_tokenizer.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_settings.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_signal.html</loc></url>
@@ -297,6 +304,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_trace_events.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_trace_html.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_trace_read.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_trace_requests.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_trace_save.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_trace_summary.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_truncate.html</loc></url>

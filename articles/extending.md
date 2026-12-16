@@ -1137,13 +1137,28 @@ on that did nothing shows.
 
 tr <- run("clear_tool_outputs")()
 hr_module_indicators(tr)[, c("kind", "name", "fires", "first_step")]
-#>               kind               name fires first_step
-#> 1 context_strategy clear_then_summary     0         NA
-#> 2 context_strategy clear_tool_outputs     1          1
-#> 3 context_strategy               none     0         NA
-#> 4 context_strategy     state_snapshot     0         NA
-#> 5 context_strategy            summary     0         NA
-#> 6         verifier           in_range     0         NA
+#>                kind               name fires first_step
+#> 1  context_strategy clear_then_summary     0         NA
+#> 2  context_strategy clear_tool_outputs     1          1
+#> 3  context_strategy               none     0         NA
+#> 4  context_strategy     state_snapshot     0         NA
+#> 5  context_strategy            summary     0         NA
+#> 6          verifier         entailment     0         NA
+#> 7          verifier           in_range     0         NA
+#> 8          verifier              quote     0         NA
+#> 9          verifier              tests     0         NA
+#> 10             tool               bash     0         NA
+#> 11             tool             create     0         NA
+#> 12             tool               edit     0         NA
+#> 13             tool      read_document     0         NA
+#> 14             tool     read_knowledge     0         NA
+#> 15             tool          run_tests     0         NA
+#> 16             tool             search     0         NA
+#> 17             tool        search_docs     0         NA
+#> 18             tool   search_knowledge     0         NA
+#> 19             tool      set_parameter     0         NA
+#> 20             tool               view     0         NA
+#> 21             loop          react_min     0         NA
 ```
 
 ### Module contract 0.4

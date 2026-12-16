@@ -133,7 +133,7 @@ random, so the reference and its rerun differ by noise alone and
 <span><span class="va">dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"exp-"</span><span class="op">)</span></span>
 <span><span class="va">ex</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_experiment.html">hr_experiment</a></span><span class="op">(</span><span class="va">arms</span>, <span class="va">tasks</span>, <span class="va">runner</span>, <span class="va">dir</span>, seeds <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, reruns <span class="op">=</span> <span class="st">"reference_rerun"</span><span class="op">)</span></span>
 <span><span class="va">ex</span></span>
-<span><span class="co">#&gt; &lt;hr_experiment&gt; 180 run(s) in /tmp/RtmpKJxGEg/exp-40ca2ab9dd6f</span></span>
+<span><span class="co">#&gt; &lt;hr_experiment&gt; 180 run(s) in /tmp/Rtmpb0j9lD/exp-41af589fbcf</span></span>
 <span><span class="co">#&gt;   reference             60 run(s), 50% solved, 1.2 US dollars</span></span>
 <span><span class="co">#&gt;   reference_rerun       60 run(s), 62% solved, 1.2 US dollars</span></span>
 <span><span class="co">#&gt;   cheaper               60 run(s), 55% solved, 0.6 US dollars</span></span></code></pre></div>
@@ -420,7 +420,7 @@ so the runs fit <code>max_usd</code>:</p>
 <span>                    max_usd <span class="op">=</span> <span class="fl">1</span>, base <span class="op">=</span> <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, budget.max_usd <span class="op">=</span> <span class="fl">0.01</span><span class="op">)</span>,</span>
 <span>                    seeds <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">2</span>, pairing_tasks <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">cal</span></span>
-<span><span class="co">#&gt; &lt;ag_calibration&gt; 3 arm(s), 0 US dollars spent, in /tmp/RtmpKJxGEg/cal-40ca6767adb</span></span>
+<span><span class="co">#&gt; &lt;ag_calibration&gt; 3 arm(s), 0 US dollars spent, in /tmp/Rtmpb0j9lD/cal-41af5777f37</span></span>
 <span><span class="co">#&gt;   repair.rounds                3 -&gt; keep  (too few seeds to tell: keep)</span></span>
 <span><span class="co">#&gt;   Nothing was changed; see proposals.json.</span></span></code></pre></div>
 <p>Two seeds on two tasks are too few to tell, so the base value stays.
@@ -502,7 +502,7 @@ default that the new arm also cost less per run
 <span><span class="va">p</span></span>
 <span><span class="co">#&gt; &lt;hr_proposal&gt; cheaper: cheaper vs reference, margin 0.15, and cheaper</span></span>
 <span><span class="co">#&gt;   Summaries cost less a run and pass within 15 points.</span></span>
-<span><span class="co">#&gt;   registered 2026-12-16T02:04:06.667Z, at most 5 US dollars, 12 search task(s) held out</span></span></code></pre></div>
+<span><span class="co">#&gt;   registered 2026-12-16T03:33:08.635Z, at most 5 US dollars, 12 search task(s) held out</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="gate">The gate<a class="anchor" aria-label="anchor" href="#gate"></a>
