@@ -555,7 +555,8 @@ ag_log_thinking_dropped <- function(tr, client, values) {
                     "tools.catalog", "tools.extra", "tools.view_unchanged",
                     "context.strategy", "context.trigger_fraction", "verifier.kind",
                     "repair.rounds", "safety.sandbox", "budget.max_steps", "budget.max_usd",
-                    "budget.max_wall_clock_s", "budget.max_calls", "budget.max_tokens")
+                    "budget.max_wall_clock_s", "budget.max_calls", "budget.max_tokens",
+                    "oversight.self_confidence")
 
 #' A setting's value as one line of text for a setup event.
 #' @noRd
@@ -739,6 +740,7 @@ ag_run_messages <- function(task, sb, values, model) {
         "reply without a tool call, listing your questions under a line 'Questions:', one",
         "per line starting with '-'."),
       NULL),
+    if (isTRUE(values[["oversight.self_confidence"]])) .ag_confidence_ask,
     ag_extra_tools_cue(values[["tools.extra"]]),
     switch(values[["instructions.precedence"]] %ag||% "none",
       task_first = paste("If the task and the repository's instruction files disagree, follow",
@@ -937,6 +939,10 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   }
   writeBin(charToRaw(enc2utf8(patch)), file.path(run_dir, "patch.diff"))
   tr <- traces[[length(traces)]]
+  # The stated confidence goes on the trace before it is saved.
+  confidence <- if (isTRUE(config$values[["oversight.self_confidence"]])) {
+    ag_record_confidence(tr, state$final_text, state$status, task$id)
+  }
   trace_file <- if (segment > 0L) sprintf("trace-resume-%d.json", segment) else "trace.json"
   hr_trace_save(tr, file.path(run_dir, trace_file))
   # The report is built from the trace: a credential's value there (a tool's
@@ -1001,6 +1007,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
                  segments = ag_segments(state$messages, ctx$model),
                  settings_changed = ag_settings_changed(config),
                  profile = meta$profile_chosen,
+                 self_confidence = confidence,
                  assumptions = ag_reply_section(state$final_text, "Assumptions"),
                  questions = ag_reply_section(state$final_text, "Questions"))
   ag_write_json(result, file.path(run_dir, "result.json"))
@@ -1343,4 +1350,38 @@ ag_recorded_observations <- function(trace) {
                                     observation = d$observation %ag||% "")
   }
   out
+}
+
+#' The sentence that asks for a stated confidence (oversight.self_confidence).
+#' @noRd
+.ag_confidence_ask <- paste(
+  "When you finish, end your final message with one line 'Confidence: N/5', where N",
+  "from 1 to 5 says how likely you think your change is to pass the tests.")
+
+#' The stated confidence in a final message, as N/5, or NA when there is no
+#' line "Confidence: N/5" with N from 1 to 5. The last such line counts.
+#' @noRd
+ag_parse_confidence <- function(text) {
+  if (is.null(text) || !length(text)) return(NA_real_)
+  text <- paste(text, collapse = "\n")
+  m <- regmatches(text, gregexpr("(?im)^[ \t*_]*Confidence:[ \t*_]*([1-5])[ \t]*/[ \t]*5[ \t*_.]*$",
+                                 text, perl = TRUE))[[1]]
+  if (!length(m)) return(NA_real_)
+  as.numeric(sub("(?is)^.*?([1-5])[ \t]*/[ \t]*5.*$", "\\1", m[length(m)], perl = TRUE)) / 5
+}
+
+#' Record the stated confidence as a signal on the run's trace, before the
+#' trace is saved: ag.self_confidence with the value N/5 and the run's
+#' outcome, or ag.self_confidence_missing when the final message had no such
+#' line. Returns the value, or NA. Nothing reads it during the run.
+#' @noRd
+ag_record_confidence <- function(tr, final_text, status, task_id) {
+  v <- ag_parse_confidence(final_text)
+  refs <- list(outcome = as.character(status %ag||% NA))
+  if (is.na(v)) {
+    hr_signal("ag.self_confidence_missing", TRUE, tr, item_id = task_id %ag||% NA_character_, refs = refs)
+  } else {
+    hr_signal("ag.self_confidence", v, tr, item_id = task_id %ag||% NA_character_, refs = refs)
+  }
+  v
 }

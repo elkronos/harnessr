@@ -261,6 +261,54 @@ test_that("assumptions and questions reach the result and the report", {
   expect_true("guard: questions" %in% hr_decisions(q$trace)$point)
 })
 
+test_that("stated confidence is asked for only when on, and is logged, never acted on", {
+  skip_if_no_agent()
+  sys <- NULL
+  cl <- function(final) {
+    hr_mock_client(function(messages, params) {
+      sys <<- messages[[1]]$content
+      final
+    })
+  }
+  on <- hr_config("automated", oversight.self_confidence = TRUE)
+  # Off, the default: no sentence, no field, no signal, the same config hash.
+  res <- ag_toy_run(NULL, client = cl("Done.\n\nConfidence: 4/5"))
+  expect_false(grepl("Confidence: N/5", sys, fixed = TRUE))
+  expect_null(res$self_confidence)
+  expect_identical(nrow(hr_signals(hr_trace_read(file.path(res$run_dir, "trace.json")))), 0L)
+  expect_identical(hr_config_hash(hr_config("automated")),
+                   hr_config_hash(hr_config("automated", oversight.self_confidence = FALSE)))
+  # On: the sentence is in the system prompt, and the value reaches result.json
+  # and the saved trace as a signal with the run's outcome.
+  res <- ag_toy_run(NULL, client = cl("Done.\n\nConfidence: 4/5"), config = on)
+  expect_match(sys, "Confidence: N/5", fixed = TRUE)
+  expect_equal(res$self_confidence, 0.8)
+  expect_equal(jsonlite::fromJSON(file.path(res$run_dir, "result.json"))$self_confidence, 0.8)
+  sig <- hr_signals(hr_trace_read(file.path(res$run_dir, "trace.json")), "ag.self_confidence")
+  expect_identical(nrow(sig), 1L)
+  expect_equal(as.numeric(sig$value), 0.8)
+  # The same outcome as with it off: nothing acts on it.
+  off <- ag_toy_run(NULL, client = cl("Done.\n\nConfidence: 4/5"))
+  expect_identical(res$status, off$status)
+  # No line: NA, and a missing signal instead.
+  res <- ag_toy_run(NULL, client = cl("Done."), config = on)
+  expect_true(is.na(res$self_confidence))
+  tr <- hr_trace_read(file.path(res$run_dir, "trace.json"))
+  expect_identical(nrow(hr_signals(tr, "ag.self_confidence")), 0L)
+  expect_identical(nrow(hr_signals(tr, "ag.self_confidence_missing")), 1L)
+})
+
+test_that("a stated confidence is parsed from its own line only", {
+  f <- harnessr:::ag_parse_confidence
+  expect_equal(f("Fixed it.\nConfidence: 4/5"), 0.8)
+  expect_equal(f("**Confidence:** 2 / 5."), 0.4)
+  expect_equal(f("Confidence: 1/5\nthen more work\nConfidence: 5/5"), 1)
+  expect_true(is.na(f("Confidence: 7/5")))
+  expect_true(is.na(f("My confidence: 3/5 overall")))
+  expect_true(is.na(f("Done.")))
+  expect_true(is.na(f(NULL)))
+})
+
 test_that("the run records each instruction file read, and states precedence only when asked", {
   skip_if_no_agent()
   sys <- NULL

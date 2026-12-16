@@ -37,6 +37,14 @@
   `"tests_failed:bash_only"`. Before, both were `never_ran`, and every
   failed run of a tool set without `run_tests` read as one that never
   tested.
+* New setting `oversight.self_confidence` (off by default) asks the model
+  to end its final message with "Confidence: N/5", how likely it thinks
+  its change is to pass the tests. The run records the value as the signal
+  `ag.self_confidence`, with the run's outcome, and as `self_confidence`
+  in result.json, or the signal `ag.self_confidence_missing` when the line
+  is absent. Nothing acts on it: calibrate it with `hr_calibrate_signal()`
+  first. Off, requests and configuration hashes are as before; each run
+  records the setting as a setup event.
 
 ## Modules
 

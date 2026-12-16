@@ -278,6 +278,16 @@ config_schema_build <- function() hr_schema(
            evidence = ev_config("cited",
                                 "untested; none until the extra line is measured",
                                 "inferred")),
+  hr_param("oversight.self_confidence", "boolean", default = FALSE,
+           help = paste("Whether the model is asked to end its final message with",
+                        "'Confidence: N/5', how likely it thinks its change is to pass the",
+                        "tests. Logged only: the run records it as the signal",
+                        "ag.self_confidence and in result.json, and nothing acts on it.",
+                        "Calibrate with hr_calibrate_signal() before trusting it. On adds",
+                        "one sentence to the system prompt, so requests change."),
+           evidence = ev_config("cited",
+                                "stated confidence is overconfident; logged to calibrate first",
+                                "inferred")),
   # Instructions and memory.
   hr_param("instructions.files", "string_vector", default = c("AGENTS.md", "CLAUDE.md"),
            help = paste("Instruction files read from the repository, in order: names, paths",
@@ -719,7 +729,7 @@ hr_config_hash <- function(config) {
 #' @noRd
 config_late_defaults <- function() {
   list(improve.mode = "off", improve.propose_tools = FALSE, tools.view_unchanged = FALSE,
-       safety.new_tests = FALSE)
+       safety.new_tests = FALSE, oversight.self_confidence = FALSE)
 }
 
 #' The governor a run configuration sets
