@@ -13,6 +13,10 @@ Description: A toolkit for composing calls to large language models and
     what came back. On top of that core sits a document-reading layer that
     ingests files, segments them into chunks, reads them to answer a
     question, and screens, extracts from and synthesises across a corpus.
+    A coding-agent layer, also on the core, gives a model a task in a copy
+    of a repository, with tools, a policy, a sandbox and hard limits, checks
+    the change with the repository's tests, and measures which settings
+    help.
     Any client fits: an OpenAI-compatible endpoint, a provider through
     'ellmer', a function of your own or an offline mock. Every stage is
     registry-based, so users can add their own extractors, cleaners,

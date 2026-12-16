@@ -154,3 +154,114 @@ test_that("hr_set_module_card() attaches a card to a registered module, and take
   expect_error(hr_set_module_card("step", "shout", list()), class = "gr_bad_setting")
   expect_error(hr_set_module_card("ranker", "x", ok_card()), class = "hr_unknown_kind")
 })
+
+test_that("switch_values say when a module is on, where its switch does not name it", {
+  card <- function(...) hr_card("p", "model", "read_only", FALSE, FALSE, character(0), ...)
+  on <- harnessr:::card_is_on
+  expect_identical(card("a.b", "off")$switch_values, character(0))
+  expect_error(card("a.b", "off", switch_values = c("*", "x")), class = "hr_bad_card")
+  expect_error(card("a.b", "off", switch_values = NA_character_), class = "hr_bad_card")
+  expect_error(card("a.b", "off", switch_values = 1), class = "hr_bad_card")
+  # No switch: neither on nor off. A setting the values do not hold: the default.
+  expect_true(is.na(on(card(NA, "off"), "m", list())))
+  expect_true(on(card("a.b", "on"), "m", list()))
+  expect_false(on(card("a.b", "off"), "m", list()))
+  # A flag; a value that names the module; the card's own values; any value.
+  expect_true(on(card("a.b", "off"), "m", list(a.b = TRUE)))
+  expect_false(on(card("a.b", "off"), "m", list(a.b = FALSE)))
+  expect_true(on(card("a.b", "off"), "m", list(a.b = c("x", "m"))))
+  expect_false(on(card("a.b", "off"), "m", list(a.b = "x")))
+  expect_false(on(card("a.b", "off"), "m", list(a.b = character(0))))
+  expect_true(on(card("a.b", "off", switch_values = c("s1", "s2")), "m", list(a.b = "s2")))
+  expect_false(on(card("a.b", "off", switch_values = "s1"), "m", list(a.b = "m")))
+  expect_true(on(card("a.b", "off", switch_values = "*"), "m", list(a.b = "anything")))
+  expect_false(on(card("a.b", "off", switch_values = "*"), "m", list(a.b = character(0))))
+  expect_false(on(card("a.b", "off", switch_values = "*"), "m", list(a.b = FALSE)))
+  expect_false(on(card("a.b", "off", switch_values = "*"), "m", list(a.b = "")))
+  expect_false(on(card("a.b", "off", switch_values = "*"), "m", list(a.b = NA)))
+  expect_true(on(card("a.b", "off", switch_values = "*"), "m", list(a.b = list(x = c(1, 2)))))
+  # A second setting the card requires must be set too.
+  need <- card("a.b", "off", requires = "c.d")
+  expect_identical(need$requires, "c.d")
+  expect_false(on(need, "m", list(a.b = TRUE)))
+  expect_false(on(need, "m", list(a.b = TRUE, c.d = list())))
+  expect_true(on(need, "m", list(a.b = TRUE, c.d = list(k = 1))))
+  expect_false(on(need, "m", list(a.b = FALSE, c.d = list(k = 1))))
+  expect_error(card("a.b", "off", requires = ""), class = "hr_bad_card")
+  expect_error(card("a.b", "off", requires = 1), class = "hr_bad_card")
+  expect_identical(hr_module_card("tool", "set_parameter")$requires, "params.model_bounds")
+  # Each built-in card agrees with its own default under the default configuration.
+  m <- hr_modules()
+  values <- hr_config("laptop")$values
+  for (i in which(!vapply(m$card, is.null, logical(1)))) {
+    c0 <- m$card[[i]]
+    if (is.na(c0$switch)) next
+    expect_identical(on(c0, m$name[i], values), identical(c0$default, "on"),
+                     info = paste(m$kind[i], m$name[i]))
+  }
+  # A tool of the catalog is on in the tool sets that hold it.
+  expect_setequal(hr_module_card("tool", "bash")$switch_values, c("bash_plus_atomic", "bash_only"))
+  expect_identical(hr_module_card("tool", "view")$switch_values, "bash_plus_atomic")
+})
+
+test_that("hr_module_graph() draws every module, and marks those a configuration switches on", {
+  skip_if_not_installed("xml2")
+  m <- hr_modules()
+  svg <- hr_module_graph()
+  expect_type(svg, "character")
+  expect_length(svg, 1L)
+  doc <- xml2::xml_ns_strip(xml2::read_xml(svg))
+  expect_identical(xml2::xml_name(doc), "svg")
+  expect_identical(xml2::xml_name(xml2::xml_children(doc)[1:2]), c("title", "desc"))
+  expect_length(xml2::xml_find_all(doc, "//script|//a|//image|//foreignObject"), 0L)
+  texts <- xml2::xml_text(xml2::xml_find_all(doc, "//text"))
+  expect_true(all(m$name %in% texts))
+  expect_true(all(unique(m$kind) %in% texts))
+  # One box per module: the background and one rect each.
+  expect_length(xml2::xml_find_all(doc, "//rect"), nrow(m) + 1L)
+  state <- function(svg, name) {
+    t <- xml2::xml_text(xml2::xml_find_all(xml2::xml_ns_strip(xml2::read_xml(svg)), "//text"))
+    sub(":.*$", "", t[which(t == name)[1] + 1L])
+  }
+  expect_identical(state(svg, "clear_tool_outputs"), "on")
+  expect_identical(state(svg, "state_snapshot"), "off")
+  expect_identical(state(svg, "quote"), "no switch")
+  expect_identical(state(svg, "copy"), "no card")
+  # Under a configuration, by its settings.
+  cfg <- hr_config("laptop", context.strategy = "state_snapshot", tools.catalog = "bash_only")
+  under <- hr_module_graph(cfg)
+  expect_identical(state(under, "state_snapshot"), "on")
+  expect_identical(state(under, "clear_tool_outputs"), "off")
+  expect_identical(state(under, "bash"), "on")
+  expect_identical(state(under, "view"), "off")
+  expect_match(under, substr(hr_config_hash(cfg), 1, 12), fixed = TRUE)
+  # The same modules as the printed configuration's line.
+  on <- harnessr:::config_modules_on(cfg$values)
+  expect_match(under, sprintf("%d on under", nrow(on)), fixed = TRUE)
+  # One kind, a file, and bad arguments.
+  one <- hr_module_graph(kind = "verifier")
+  expect_false(grepl("clear_tool_outputs", one, fixed = TRUE))
+  one_text <- xml2::xml_text(xml2::xml_find_all(xml2::xml_ns_strip(xml2::read_xml(one)), "//text"))
+  expect_true(all(m$name[m$kind == "verifier"] %in% one_text))
+  expect_match(one, sprintf("%d modules of 1 kinds", sum(m$kind == "verifier")), fixed = TRUE)
+  expect_error(hr_module_graph(kind = character(0)), class = "gr_bad_setting")
+  f <- withr::local_tempfile(fileext = ".svg")
+  expect_identical(hr_module_graph(path = f), f)
+  expect_identical(xml2::xml_name(xml2::read_xml(f)), "svg")
+  expect_error(hr_module_graph(kind = "nope"), class = "gr_bad_setting")
+  expect_error(hr_module_graph(config = list()), class = "gr_bad_setting")
+  expect_error(hr_module_graph(path = ""), class = "gr_bad_setting")
+  # A module's name is text, never markup.
+  local_registries()
+  hr_register("verifier", "a<b&\"c", function(candidate, ctx) NULL)
+  expect_match(hr_module_graph(kind = "verifier"), "a&lt;b&amp;&quot;c", fixed = TRUE)
+  # A control character XML forbids is dropped, and a very long name is cut
+  # to fit: the drawing stays well formed and inside its width.
+  hr_register("verifier", "x\001y", function(candidate, ctx) NULL)
+  hr_register("verifier", strrep("n", 300), function(candidate, ctx) NULL)
+  doc <- xml2::xml_ns_strip(xml2::read_xml(hr_module_graph(kind = "verifier")))
+  r <- xml2::xml_find_all(doc, "//rect")
+  right <- as.numeric(xml2::xml_attr(r, "x")) + as.numeric(xml2::xml_attr(r, "width"))
+  expect_true(all(right <= 1000))
+  expect_true("x y" %in% xml2::xml_text(xml2::xml_find_all(doc, "//text")))
+})

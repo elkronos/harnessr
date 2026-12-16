@@ -116,6 +116,13 @@
 #'   sends nothing.
 #' @param title The page's title and heading. The default is
 #'   `"harnessr trace <run_id>"`.
+#' @param timeline `FALSE` (the default), or `TRUE` to add a timeline to
+#'   each trace's section: a static drawing of the run's steps from left to
+#'   right, with a bar for each request (taller for more tokens), a row of
+#'   marks for each type of typed event recorded (tool calls, compaction,
+#'   guards, run setup and repair rounds) and the cost so far as a line. It
+#'   is inline SVG with no script; each mark names its step when hovered,
+#'   and the tables below it hold the same facts.
 #' @return `path`, invisibly. The file is UTF-8 whatever the session's
 #'   locale.
 #' @seealso [hr_trace_events()], [hr_trace_summary()], [hr_trace_cost()],
@@ -149,10 +156,18 @@
 #'                    conversation = conv)
 #' any(grepl("Turns carried by request 2", readLines(k, encoding = "UTF-8"),
 #'           fixed = TRUE))
-#' unlink(c(f, g, h, k))
+#'
+#' # A timeline of the run's steps.
+#' hr_trace_event(tr, "tool", name = "search", call_id = "c1", status = "ok")
+#' tl <- hr_trace_html(tr, path = tempfile(fileext = ".html"), timeline = TRUE)
+#' sum(grepl("<svg", readLines(tl, encoding = "UTF-8"), fixed = TRUE))
+#' unlink(c(f, g, h, k, tl))
 hr_trace_html <- function(x, path = NULL, text = c("none", "collapsed"), conversation = NULL,
-                          title = NULL) {
+                          title = NULL, timeline = FALSE) {
   text <- match.arg(text)
+  if (!is.logical(timeline) || length(timeline) != 1L || is.na(timeline)) {
+    gr_abort("`timeline` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
   if (!is.null(conversation) && !inherits(conversation, "hr_conversation")) {
     gr_abort("`conversation` must be an hr_conversation(), or NULL.", class = "gr_bad_setting")
   }
@@ -166,13 +181,14 @@ hr_trace_html <- function(x, path = NULL, text = c("none", "collapsed"), convers
   single <- length(items) == 1L && identical(items[[1]]$role, "trace")
   page <- if (single) {
     rp <- report_prepare(items[[1]], text, title)
+    rp$timeline <- timeline
     apart <- !is.null(conversation) && !report_conversation_here(conversation, rp)
     report_page(rp$title,
                 c(report_trace_body(rp, conversation),
                   if (apart) report_conversation_apart(conversation, text)),
                 report_footer())
   } else {
-    report_multi_page(items, text, title, conversation)
+    report_multi_page(items, text, title, conversation, timeline)
   }
   dir <- dirname(path)
   if (!dir.exists(dir)) dir.create(dir, recursive = TRUE, showWarnings = FALSE)
@@ -433,7 +449,8 @@ report_table <- function(df, caption, numeric_cols = character(0), flag = list()
 #' the trace's conversation.* steps alone, when it has any.
 #' @noRd
 report_trace_body <- function(rp, conversation = NULL) {
-  c(report_header(rp), report_summary(rp), report_cost(rp), report_problems(rp),
+  c(report_header(rp), report_summary(rp), if (isTRUE(rp$timeline)) report_timeline(rp),
+    report_cost(rp), report_problems(rp),
     report_served(rp), report_requests(rp), report_events(rp), report_typed_events(rp),
     if (report_conversation_here(conversation, rp)) report_conversation(conversation, rp)
     else report_conversation_events(rp))
@@ -725,8 +742,12 @@ report_h <- function(rp, text) sprintf("<%s>%s</%s>", rp$h, esc(text), rp$h)
 #' only the header, the summary and the cost; each run's section below gives
 #' the rest.
 #' @noRd
-report_multi_page <- function(items, text, title, conversation = NULL) {
-  rps <- lapply(seq_along(items), function(k) report_prepare(items[[k]], text, NULL, k = k))
+report_multi_page <- function(items, text, title, conversation = NULL, timeline = FALSE) {
+  rps <- lapply(seq_along(items), function(k) {
+    rp <- report_prepare(items[[k]], text, NULL, k = k)
+    rp$timeline <- timeline
+    rp
+  })
   bench <- Filter(function(rp) identical(rp$role, "benchmark"), rps)
   runs <- Filter(function(rp) !identical(rp$role, "benchmark"), rps)
   if (is.null(title)) {

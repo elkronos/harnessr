@@ -278,6 +278,16 @@ config_schema_build <- function() hr_schema(
            evidence = ev_config("cited",
                                 "untested; none until the extra line is measured",
                                 "inferred")),
+  hr_param("oversight.self_confidence", "boolean", default = FALSE,
+           help = paste("Whether the model is asked to end its final message with",
+                        "'Confidence: N/5', how likely it thinks its change is to pass the",
+                        "tests. Logged only: the run records it as the signal",
+                        "ag.self_confidence and in result.json, and nothing acts on it.",
+                        "Calibrate with hr_calibrate_signal() before trusting it. On adds",
+                        "one sentence to the system prompt, so requests change."),
+           evidence = ev_config("cited",
+                                "stated confidence is overconfident; logged to calibrate first",
+                                "inferred")),
   # Instructions and memory.
   hr_param("instructions.files", "string_vector", default = c("AGENTS.md", "CLAUDE.md"),
            help = paste("Instruction files read from the repository, in order: names, paths",
@@ -719,7 +729,7 @@ hr_config_hash <- function(config) {
 #' @noRd
 config_late_defaults <- function() {
   list(improve.mode = "off", improve.propose_tools = FALSE, tools.view_unchanged = FALSE,
-       safety.new_tests = FALSE)
+       safety.new_tests = FALSE, oversight.self_confidence = FALSE)
 }
 
 #' The governor a run configuration sets
@@ -840,10 +850,23 @@ format.hr_config <- function(x, ...) {
   c(sprintf("<hr_config %s> profile %s%s, hash %s", x$version, x$profile,
             if (x$automated) " (automated)" else "", substr(hr_config_hash(x), 1, 12)),
     if (length(x$caps_off)) sprintf("Caps switched off: %s", paste(x$caps_off, collapse = ", ")),
+    config_modules_line(x$values),
     "Settings with evidence:",
     vapply(which(!guess), line, character(1)),
     "Settings that are guesses, to calibrate:",
     vapply(which(guess), line, character(1)))
+}
+
+#' The "Modules on:" line of a printed configuration: every carded module
+#' its settings switch on, grouped by kind. NULL when there is none.
+#' @noRd
+config_modules_line <- function(values) {
+  on <- config_modules_on(values)
+  if (!nrow(on)) return(NULL)
+  kinds <- unique(on$kind)
+  sprintf("Modules on: %s", paste(vapply(kinds, function(k) {
+    sprintf("%s (%s)", paste(on$name[on$kind == k], collapse = ", "), k)
+  }, character(1)), collapse = "; "))
 }
 
 #' @export

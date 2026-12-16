@@ -53,6 +53,22 @@ test_that("no visible test and no run_tests call is tests_failed:never_ran", {
   expect_identical(res$failure_kind, "tests_failed:never_ran")
 })
 
+test_that("tests run only through bash are tests_failed:bash_only, not never_ran", {
+  skip_if_no_agent()
+  hidden <- list("tests/testthat/test-hidden.R" = "test_that('h', expect_equal(f(1), 3))\n")
+  bare <- function() harnessr:::ag_toy_repo(list("R/a.R" = "f <- function(x) x + 0\n",
+                                                 "tests/testthat/helper-load.R" = harnessr:::ag_toy_helper()))
+  cmd <- "Rscript -e 'testthat::test_dir(\"tests/testthat\")'"
+  res <- fk_run(c(list(ag_turn(ag_tc("b1", "bash", command = cmd))), ag_fix_script()),
+                repo = bare(), hidden = hidden)
+  expect_identical(res$status, "failed")
+  expect_identical(res$failure_kind, "tests_failed:bash_only")
+  # A bash call that runs no tests leaves the run at never_ran.
+  res <- fk_run(c(list(ag_turn(ag_tc("b1", "bash", command = "ls R"))), ag_fix_script()),
+                repo = bare(), hidden = hidden)
+  expect_identical(res$failure_kind, "tests_failed:never_ran")
+})
+
 test_that("a cap that stops the run is cap:<limit>", {
   skip_if_no_agent()
   loop <- lapply(1:10, function(i) ag_turn(ag_tc(paste0("v", i), "search",
@@ -96,6 +112,11 @@ test_that("the rules on status and events give every other kind", {
   expect_identical(fk(list(status = "failed", patch_lines = 3L), list(tr)), "tests_failed")
   expect_identical(fk(list(status = "failed", patch_lines = 3L), list(hr_trace())),
                    "tests_failed:never_ran")
-  expect_true(all(c("no_patch", "tests_failed:hidden_only", "other") %in%
+  # A bash test command the policy denied ran nothing: still never_ran.
+  tr <- hr_trace()
+  hr_trace_event(tr, "tool", name = "bash", call_id = "b1", status = "denied")
+  expect_identical(fk(list(status = "failed", patch_lines = 3L), list(tr)),
+                   "tests_failed:never_ran")
+  expect_true(all(c("no_patch", "tests_failed:hidden_only", "tests_failed:bash_only", "other") %in%
                     names(harnessr:::ag_failure_kinds())))
 })

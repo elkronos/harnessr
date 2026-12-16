@@ -34,8 +34,10 @@
 #'   `"no_patch"` (no change to the code); `"tests_failed:visible"` (the
 #'   tests the model could run still failed); `"tests_failed:hidden_only"`
 #'   (the visible tests passed, the hidden ones failed);
-#'   `"tests_failed:never_ran"` (no visible test ran before the end: no
-#'   run_tests call, no visible gate round); `"tests_failed"` (none of
+#'   `"tests_failed:never_ran"` (no visible test ran before the end by any
+#'   route: no run_tests call, no test command through bash, no visible
+#'   gate round); `"tests_failed:bash_only"` (tests ran only as commands
+#'   through bash); `"tests_failed"` (none of
 #'   those); `"cap:<limit>"`, such as `"cap:max_usd"`; `"guard:<name>"`,
 #'   such as `"guard:repeat"`; `"denied"`; `"stopped"`; `"model_error"`;
 #'   `"oom"` (the test run ran out of memory); `"secret"` (the output

@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="881" viewBox="0 0 900 881" role="img" aria-labelledby="agent-loop-title agent-loop-desc">
+<title id="agent-loop-title">The coding-agent loop</title>
+<desc id="agent-loop-desc">ag_run() repeats seven steps until the run reaches one of its 8 terminal states (passed, failed, submitted, budget, guard, denied, stopped, error). 1: a STOP file ends the run as stopped, and hr_governor_tick() checks every cap, ending it as budget. 2: hr_context_apply() compacts the history past 0.7 of the context budget and restates the constraints; close to a cap the model is told once to wrap up. 3: hr_call() sends the messages and the tools; a failed model call ends the run as error, a cap the request meets as budget. 4: when the reply asks for tool calls, ag_policy_check() allows or denies each, allowed calls run, the built-in tools in the sandbox, changes to protected paths are put back, and the loop returns to step 1; repeated or bad calls end the run as guard, too many denials as denied. 5: when the reply asks for none the model is done; a task with no tests ends as submitted, as does a model told to ask questions that asked; otherwise ag_loop_gate() runs. 6: the tests the model may see run; while repair rounds remain (repair.rounds = 3) a failure goes back to the model and the loop goes on; with no hidden tests they decide passed or failed, and the best attempt is kept. 7: hidden tests, when the task has them, run once after the visible tests pass or the rounds are spent, their output never reaches the model, and they decide passed or failed. A test run out of memory ends the run as error. The run returns an ag_result.</desc>
+<defs>
+<marker id="agent-loop-arrow-neutral" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8c959f"/></marker>
+<marker id="agent-loop-arrow-core" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0969da"/></marker>
+<marker id="agent-loop-arrow-doc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#1a7f37"/></marker>
+<marker id="agent-loop-arrow-agent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8250df"/></marker>
+<marker id="agent-loop-arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#bc4c00"/></marker>
+</defs>
+<rect width="900" height="881" rx="14" fill="#ffffff"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14" fill="#1f2328">
+<text x="24" y="36" font-size="20" font-weight="bold">The coding-agent loop</text>
+<text x="24" y="60" fill="#57606a">ag_run() repeats these steps until the run reaches one of its 8 terminal states.</text>
+<rect x="24" y="84" width="500" height="40" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="108.6" text-anchor="middle" font-weight="bold" class="fn">ag_run(task, client, config)</text>
+<path d="M274 124 L274 144" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-loop-arrow-agent)"/>
+<rect x="24" y="144" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="163.7" text-anchor="middle" font-weight="bold" class="step">1. the STOP file and the caps</text>
+<text x="274" y="180.9" font-size="13" text-anchor="middle">a STOP file in the run folder ends the run;</text>
+<text x="274" y="197.8" font-size="13" text-anchor="middle" class="fn">hr_governor_tick() checks every cap before the step</text>
+<path d="M524 176 L564 176" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#agent-loop-arrow-accent)"/>
+<rect x="564" y="144" width="312" height="64" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="720" y="172.2" text-anchor="middle" font-weight="bold" fill="#953800" class="state">stopped, or budget</text>
+<text x="720" y="189.4" font-size="13" text-anchor="middle">a cap event names the limit</text>
+<path d="M274 208 L274 228" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-loop-arrow-agent)"/>
+<rect x="24" y="228" width="500" height="81" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="247.8" text-anchor="middle" font-weight="bold" class="step">2. context: hr_context_apply()</text>
+<text x="274" y="265" font-size="13" text-anchor="middle" class="trigger">past 0.7 of the context budget the strategy compacts</text>
+<text x="274" y="281.9" font-size="13" text-anchor="middle">the history and restates the constraints;</text>
+<text x="274" y="298.8" font-size="13" text-anchor="middle">a compaction event lists each message it changed</text>
+<path d="M524 268.5 L564 268.5" fill="none" stroke="#0969da" stroke-width="1.75" marker-end="url(#agent-loop-arrow-core)"/>
+<rect x="564" y="228" width="312" height="81" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="720" y="256.2" text-anchor="middle" font-weight="bold">close to a cap</text>
+<text x="720" y="273.4" font-size="13" text-anchor="middle">the model is told once to wrap</text>
+<text x="720" y="290.3" font-size="13" text-anchor="middle">up: a guard event, near_budget</text>
+<path d="M274 309 L274 329" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-loop-arrow-agent)"/>
+<rect x="24" y="329" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="348.7" text-anchor="middle" font-weight="bold" class="step">3. request: hr_call()</text>
+<text x="274" y="365.9" font-size="13" text-anchor="middle">the messages and the tools offered go to the model;</text>
+<text x="274" y="382.8" font-size="13" text-anchor="middle">a reply cut off at the output cap is asked for again</text>
+<path d="M524 361 L564 361" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#agent-loop-arrow-accent)"/>
+<rect x="564" y="329" width="312" height="64" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="720" y="348.7" text-anchor="middle" font-weight="bold" fill="#953800" class="state">error, or budget</text>
+<text x="720" y="365.9" font-size="13" text-anchor="middle">a failed model call ends the run;</text>
+<text x="720" y="382.8" font-size="13" text-anchor="middle">so does a cap the request meets</text>
+<path d="M274 393 L274 413" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-loop-arrow-agent)"/>
+<rect x="24" y="413" width="500" height="98" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="432.8" text-anchor="middle" font-weight="bold" class="step">4. the reply asks for tool calls</text>
+<text x="274" y="450" font-size="13" text-anchor="middle" class="fn">ag_policy_check() allows or denies each one;</text>
+<text x="274" y="466.9" font-size="13" text-anchor="middle">an allowed call runs, a built-in tool in the sandbox;</text>
+<text x="274" y="483.8" font-size="13" text-anchor="middle">a change to a protected path is put back; a policy</text>
+<text x="274" y="500.7" font-size="13" text-anchor="middle">event and a tool event for each call, then step 1 again</text>
+<path d="M524 462 L564 462" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#agent-loop-arrow-accent)"/>
+<rect x="564" y="413" width="312" height="98" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="720" y="449.7" text-anchor="middle" font-weight="bold" fill="#953800" class="state">guard, or denied</text>
+<text x="720" y="466.9" font-size="13" text-anchor="middle">repeated or bad calls, or too</text>
+<text x="720" y="483.8" font-size="13" text-anchor="middle">many denials, end the run</text>
+<path d="M274 511 L274 531" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-loop-arrow-agent)"/>
+<rect x="24" y="531" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="550.7" text-anchor="middle" font-weight="bold" class="step">5. the reply asks for none: the model is done</text>
+<text x="274" y="567.9" font-size="13" text-anchor="middle">with no file changed it is asked once to make</text>
+<text x="274" y="584.8" font-size="13" text-anchor="middle" class="fn">the change; then the gate runs: ag_loop_gate()</text>
+<path d="M524 563 L564 563" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#agent-loop-arrow-accent)"/>
+<rect x="564" y="531" width="312" height="64" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="720" y="550.7" text-anchor="middle" font-weight="bold" fill="#953800" class="state">submitted</text>
+<text x="720" y="567.9" font-size="13" text-anchor="middle">the task has no tests to run, or</text>
+<text x="720" y="584.8" font-size="13" text-anchor="middle">the model was told to ask, and did</text>
+<path d="M274 595 L274 615" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-loop-arrow-agent)"/>
+<rect x="24" y="615" width="500" height="98" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="634.8" text-anchor="middle" font-weight="bold" class="step">6. the gate: the tests the model may see</text>
+<text x="274" y="652" font-size="13" text-anchor="middle">they run in the sandbox; while repair rounds remain</text>
+<text x="274" y="668.9" font-size="13" text-anchor="middle" class="repair-rounds">(repair.rounds = 3) a failure goes back to the model,</text>
+<text x="274" y="685.8" font-size="13" text-anchor="middle">and the loop goes on from step 1;</text>
+<text x="274" y="702.7" font-size="13" text-anchor="middle">each round is a repair event</text>
+<path d="M524 664 L564 664" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#agent-loop-arrow-accent)"/>
+<rect x="564" y="615" width="312" height="98" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="720" y="634.8" text-anchor="middle" font-weight="bold" fill="#953800" class="state">passed, or failed</text>
+<text x="720" y="652" font-size="13" text-anchor="middle">with no hidden tests these</text>
+<text x="720" y="668.9" font-size="13" text-anchor="middle">decide; when the rounds are</text>
+<text x="720" y="685.8" font-size="13" text-anchor="middle">spent the best attempt is kept;</text>
+<text x="720" y="702.7" font-size="13" text-anchor="middle">tests out of memory end it as error</text>
+<path d="M274 713 L274 733" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-loop-arrow-agent)"/>
+<rect x="24" y="733" width="500" height="64" rx="8" fill="#fbefff" stroke="#8250df" stroke-width="1.5"/>
+<text x="274" y="752.7" text-anchor="middle" font-weight="bold" class="step">7. the gate: hidden tests, when the task has them</text>
+<text x="274" y="769.9" font-size="13" text-anchor="middle">they run once, after the visible tests pass or the</text>
+<text x="274" y="786.8" font-size="13" text-anchor="middle">rounds are spent; their output never reaches the model</text>
+<path d="M524 765 L564 765" fill="none" stroke="#bc4c00" stroke-width="1.75" marker-end="url(#agent-loop-arrow-accent)"/>
+<rect x="564" y="733" width="312" height="64" rx="8" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.5"/>
+<text x="720" y="752.7" text-anchor="middle" font-weight="bold" fill="#953800" class="state">passed, or failed</text>
+<text x="720" y="769.9" font-size="13" text-anchor="middle">the hidden tests decide;</text>
+<text x="720" y="786.8" font-size="13" text-anchor="middle">out of memory ends it as error</text>
+<path d="M274 797 L274 817" fill="none" stroke="#8250df" stroke-width="1.75" marker-end="url(#agent-loop-arrow-agent)"/>
+<rect x="24" y="817" width="852" height="44" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+<text x="450" y="843.6" text-anchor="middle">the result: an ag_result with $status, $stop_reason, $failure_kind, $patch and $trace</text>
+</g>
+</svg>

@@ -9,7 +9,8 @@ hr_trace_html(
   path = NULL,
   text = c("none", "collapsed"),
   conversation = NULL,
-  title = NULL
+  title = NULL,
+  timeline = FALSE
 )
 }
 \arguments{
@@ -45,6 +46,14 @@ sends nothing.}
 
 \item{title}{The page's title and heading. The default is
 \code{"harnessr trace <run_id>"}.}
+
+\item{timeline}{\code{FALSE} (the default), or \code{TRUE} to add a timeline to
+each trace's section: a static drawing of the run's steps from left to
+right, with a bar for each request (taller for more tokens), a row of
+marks for each type of typed event recorded (tool calls, compaction,
+guards, run setup and repair rounds) and the cost so far as a line. It
+is inline SVG with no script; each mark names its step when hovered,
+and the tables below it hold the same facts.}
 }
 \value{
 \code{path}, invisibly. The file is UTF-8 whatever the session's
@@ -156,7 +165,12 @@ k <- hr_trace_html(conv$trace, path = tempfile(fileext = ".html"),
                    conversation = conv)
 any(grepl("Turns carried by request 2", readLines(k, encoding = "UTF-8"),
           fixed = TRUE))
-unlink(c(f, g, h, k))
+
+# A timeline of the run's steps.
+hr_trace_event(tr, "tool", name = "search", call_id = "c1", status = "ok")
+tl <- hr_trace_html(tr, path = tempfile(fileext = ".html"), timeline = TRUE)
+sum(grepl("<svg", readLines(tl, encoding = "UTF-8"), fixed = TRUE))
+unlink(c(f, g, h, k, tl))
 }
 \seealso{
 \code{\link[=hr_trace_events]{hr_trace_events()}}, \code{\link[=hr_trace_summary]{hr_trace_summary()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}},

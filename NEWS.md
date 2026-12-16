@@ -30,6 +30,31 @@
   `"guard:repeat"`. `ag_experiment_runner()` passes it on, and
   `hr_experiment_bench()` uses a runner's `failure_kind` where it gives
   one, and the status as before where it does not.
+* Tests run as a command through `bash`, such as
+  `Rscript -e 'testthat::test_dir("tests/testthat")'`, now count as tests
+  run. `"tests_failed:never_ran"` means no test ran by any route, and a
+  run that tested only through `bash`, never with `run_tests`, is the new
+  `"tests_failed:bash_only"`. Before, both were `never_ran`, and every
+  failed run of a tool set without `run_tests` read as one that never
+  tested.
+* New setting `oversight.self_confidence` (off by default) asks the model
+  to end its final message with "Confidence: N/5", how likely it thinks
+  its change is to pass the tests. The run records the value as the signal
+  `ag.self_confidence`, with the run's outcome, and as `self_confidence`
+  in result.json, or the signal `ag.self_confidence_missing` when the line
+  is absent. Nothing acts on it: calibrate it with `hr_calibrate_signal()`
+  first. Off, requests and configuration hashes are as before; each run
+  records the setting as a setup event.
+
+* `hr_trace_html(timeline = TRUE)` adds a timeline to a trace's report:
+  the run's steps from left to right, a bar for each request (taller for
+  more tokens), a row of marks for each type of event recorded (tool
+  calls, compaction, guards, run setup, repair rounds) and the cost so
+  far. It is static inline SVG with no script, and off by default, so a
+  report is as before unless asked.
+* A sixth diagram, the coding-agent loop, is built from the code like the
+  others and opens `vignette("agent")`: the seven steps of a turn and the
+  terminal state each can end in.
 
 ## Modules
 
@@ -54,6 +79,16 @@
   for each run), `fill` (how full the agent's requests were against
   `context.max_tokens`) and `duplicate_share` (the share of tool-result
   tokens that repeated an earlier result).
+
+* A printed `hr_config()` has a "Modules on:" line: every module with a
+  card that its settings switch on, by kind, whatever switched it. A card
+  takes `switch_values`, the values of its switch at which the module is
+  on, for a switch that does not simply name it (a tool is on in the tool
+  sets that hold it); `"*"` means any value that is not empty. `requires`
+  names other settings that must be set too.
+* New `hr_module_graph()` draws every registered module as an SVG, kind by
+  kind: on, off, carded with no switch, or with no card, under a
+  configuration or by each card's default, with the events each records.
 
 ## Cost
 

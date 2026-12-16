@@ -966,3 +966,165 @@ test_that("model text with HTML special characters is escaped in a chat's report
   expect_length(xml2::xml_find_all(doc, "//b"), 0L)
   expect_length(xml2::xml_find_all(doc, "//i"), 0L)
 })
+
+# --- the timeline ----------------------------------------------------------
+
+th_timeline_trace <- function() {
+  tr <- hr_trace()
+  cl <- hr_mock_client(function(m, p) "ok")
+  hr_trace_event(tr, "setup", key = "loop.kind", value = "react_min", source = "default")
+  for (i in 1:3) {
+    invisible(hr_call(cl, paste("question", i), trace = tr))
+    hr_trace_event(tr, "tool", name = "bash", call_id = paste0("c", i),
+                   status = if (i == 2) "error" else "ok")
+  }
+  hr_trace_event(tr, "guard", guard = "repeat", outcome = "nudged")
+  hr_trace_event(tr, "repair", round = 1L, outcome = "failed")
+  tr
+}
+
+test_that("a report has no timeline unless asked, and exactly one per trace when asked", {
+  skip_if_not_installed("xml2")
+  tr <- th_timeline_trace()
+  svgs <- function(f) length(xml2::xml_find_all(th_xml(f), "//svg"))
+  f0 <- hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html"))
+  expect_identical(svgs(f0), 0L)
+  expect_false(grepl("Timeline", th_bytes(f0), fixed = TRUE))
+  f1 <- hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html"), timeline = TRUE)
+  expect_identical(svgs(f1), 1L)
+  f2 <- hr_trace_html(list(tr, th_timeline_trace()),
+                      path = withr::local_tempfile(fileext = ".html"), timeline = TRUE)
+  expect_identical(svgs(f2), 2L)
+  ids <- xml2::xml_attr(xml2::xml_find_all(th_xml(f2), "//svg/title"), "id")
+  expect_identical(anyDuplicated(ids), 0L)
+  # A trace with nothing to draw gets none.
+  f3 <- hr_trace_html(hr_trace(), path = withr::local_tempfile(fileext = ".html"), timeline = TRUE)
+  expect_identical(svgs(f3), 0L)
+  # Steps, but no request and no event the timeline draws: none either.
+  only <- hr_trace()
+  hr_trace_event(only, "policy", action = "bash", decision = "allow", rule = "r", call_id = "c")
+  f4 <- hr_trace_html(only, path = withr::local_tempfile(fileext = ".html"), timeline = TRUE)
+  expect_identical(svgs(f4), 0L)
+  expect_error(hr_trace_html(tr, timeline = NA), class = "gr_bad_setting")
+  expect_error(hr_trace_html(tr, timeline = "yes"), class = "gr_bad_setting")
+})
+
+test_that("the timeline draws each request and event once, labelled, with no active content", {
+  skip_if_not_installed("xml2")
+  tr <- th_timeline_trace()
+  doc <- th_xml(hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html"),
+                              timeline = TRUE))
+  svg <- xml2::xml_find_first(doc, "//svg")
+  expect_identical(xml2::xml_attr(svg, "role"), "img")
+  expect_identical(xml2::xml_attr(svg, "aria-labelledby"),
+                   paste(xml2::xml_attr(xml2::xml_find_all(svg, "./title|./desc"), "id"),
+                         collapse = " "))
+  expect_match(xml2::xml_text(xml2::xml_find_first(svg, "./desc")),
+               "3 request(s), 3 tool event(s), 1 guard event(s), 1 setup event(s), 1 repair event(s) over 9 steps",
+               fixed = TRUE)
+  marks <- xml2::xml_text(xml2::xml_find_all(svg, ".//rect/title"))
+  expect_length(marks, 9L)
+  expect_identical(sum(grepl("request", marks)), 3L)
+  expect_true("step 5: tool bash, error" %in% marks)
+  expect_true("step 8: guard repeat" %in% marks)
+  expect_true("step 1: setup loop.kind" %in% marks)
+  df <- as.data.frame(tr)
+  expect_identical(grep("request", marks, value = TRUE),
+                   sprintf("step %d: request, %d tokens in, %d out", c(2L, 4L, 6L), df$tokens_in,
+                           df$tokens_out))
+  # The failed tool call is drawn in the failure colour, the others are not.
+  fill <- xml2::xml_attr(xml2::xml_find_all(svg, ".//rect[title]"), "fill")
+  expect_identical(sum(fill == "#9b1c1c"), 1L)
+  labels <- xml2::xml_text(xml2::xml_find_all(svg, ".//text"))
+  expect_true(all(c("Requests (tokens)", "Tool calls", "Guards", "Run setup", "Repair rounds",
+                    "Step") %in% labels))
+  expect_false("Compaction" %in% labels)
+  # Nothing active, and nothing remote, anywhere on the page.
+  for (tag in c("script", "img", "iframe", "object", "embed", "link", "a", "form", "image",
+                "foreignObject", "use")) {
+    expect_length(xml2::xml_find_all(doc, sprintf("//%s", tag)), 0L)
+  }
+  attrs <- xml2::xml_find_all(doc, "//@*")
+  expect_false(any(grepl("^on", xml2::xml_name(attrs), ignore.case = TRUE)))
+  expect_false(any(grepl("(https?:|javascript:|//)", xml2::xml_text(attrs), ignore.case = TRUE)))
+})
+
+test_that("the timeline draws the cost so far when requests are priced, and masks what a mark names", {
+  skip_if_not_installed("xml2")
+  th_local_prices()
+  f <- hr_trace_html(th_fixture(), path = withr::local_tempfile(fileext = ".html"), timeline = TRUE)
+  doc <- th_xml(f)
+  expect_length(xml2::xml_find_all(doc, "//svg//polyline"), 1L)
+  expect_true("Cost so far" %in% xml2::xml_text(xml2::xml_find_all(doc, "//svg//text")))
+  # Unpriced requests alone: no cost line.
+  tr <- th_timeline_trace()
+  g <- hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html"), timeline = TRUE)
+  expect_length(xml2::xml_find_all(th_xml(g), "//svg//polyline"), 0L)
+  # A key in an event's field is masked in its mark, and markup is escaped.
+  key <- paste0("sk-", strrep("a", 40))
+  hr_trace_event(tr, "tool", name = paste("bash", key, "<b>"), call_id = "z", status = "ok")
+  page <- th_bytes(hr_trace_html(tr, path = withr::local_tempfile(fileext = ".html"),
+                                 timeline = TRUE))
+  expect_false(grepl(key, page, fixed = TRUE))
+  expect_false(grepl("<b>", page, fixed = TRUE))
+})
+
+test_that("the timeline marks a failed request, keeps its numbers under any OutDec, and reads fields exactly", {
+  skip_if_not_installed("xml2")
+  tr <- hr_trace()
+  bad <- hr_mock_client(function(m, p) stop("no"))
+  invisible(suppressWarnings(try(hr_call(bad, "q", trace = tr), silent = TRUE)))
+  hr_trace_event(tr, "tool", name = "search", call_id = "c1", status = "ok")
+  # A saved trace whose tool event has no status, only a field named like it.
+  file <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, file)
+  lines <- readLines(file, warn = FALSE)
+  at <- grep("\"status\": \"ok\"", lines)
+  expect_length(at, 1L)
+  lines[at] <- sub("\"status\": \"ok\"", "\"status_note\": \"WITHHELD\"", lines[at])
+  writeLines(lines, file)
+  withr::local_options(OutDec = ",")
+  f <- hr_trace_html(file, path = withr::local_tempfile(fileext = ".html"), timeline = TRUE)
+  svg <- xml2::xml_find_first(th_xml(f), "//svg")
+  marks <- xml2::xml_find_all(svg, ".//rect[title]")
+  titles <- xml2::xml_text(xml2::xml_find_all(marks, "./title"))
+  expect_match(titles[1], "^step 1: request \\(failed\\)")
+  expect_identical(xml2::xml_attr(marks[[1]], "fill"), "#9b1c1c")
+  # A field whose name only starts like "status" is not the status.
+  expect_identical(titles[2], "step 2: tool search")
+  expect_false(grepl("WITHHELD", th_bytes(f), fixed = TRUE))
+  # Every coordinate is a plain number.
+  for (a in c("x", "y", "width", "height")) {
+    expect_true(all(grepl("^[0-9]+([.][0-9]+)?$", xml2::xml_attr(marks, a))), info = a)
+  }
+  expect_match(th_bytes(f), "viewBox=\"0 0 1000 [0-9]+[.][0-9]\"")
+})
+
+test_that("the timeline's cost says what it leaves out, and places requests by position", {
+  skip_if_not_installed("xml2")
+  th_local_prices()
+  tr <- hr_trace()
+  cl <- hr_mock_client(function(m, p) "ok")
+  invisible(hr_call(cl, "q", model = "th-priced", trace = tr))
+  expect_warning(hr_call(cl, "q", model = "th-unknown", trace = tr), class = "gr_unknown_model")
+  expect_identical(is.na(as.data.frame(tr)$usd), c(FALSE, TRUE))
+  file <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, file)
+  # A file whose first step lost its number still draws both requests in place.
+  raw <- jsonlite::fromJSON(file, simplifyVector = FALSE)
+  raw$steps[[1]]$step <- NULL
+  writeLines(jsonlite::toJSON(raw, auto_unbox = TRUE, null = "null", digits = NA), file)
+  doc <- th_xml(hr_trace_html(file, path = withr::local_tempfile(fileext = ".html"),
+                              timeline = TRUE))
+  x <- xml2::xml_attr(xml2::xml_find_all(doc, "//svg//rect[title]"), "x")
+  expect_length(x, 2L)
+  expect_true(all(grepl("^[0-9.]+$", x)) && as.numeric(x[1]) < as.numeric(x[2]))
+  labels <- xml2::xml_text(xml2::xml_find_all(doc, "//svg//text"))
+  cost <- grep("US dollars", labels, value = TRUE)
+  expect_length(cost, 1L)
+  expect_match(cost, "1 request(s) with no price, not counted", fixed = TRUE)
+  expect_false(grepl("^0[.]0000 ", cost))
+  # The line starts from nothing, so it has a point more than the requests.
+  pts <- strsplit(xml2::xml_attr(xml2::xml_find_first(doc, "//svg//polyline"), "points"), " ")[[1]]
+  expect_length(pts, 3L)
+})

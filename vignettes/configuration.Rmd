@@ -385,7 +385,11 @@ the configuration experiments compare against (`vignette("experiments")`).
 Printing a configuration lists every run setting with its current value
 and the basis of its default (`tested`, `practice`, `inferred` or
 `guess`). Settings with evidence come first, then the guesses; `(set)`
-marks a value the profile or you gave.
+marks a value the profile or you gave. Above them, the "Modules on:" line
+names every module with a card that these settings switch on: the tools
+the model is offered, the context strategy, the verifier and the loop.
+`hr_module_graph(config)` draws the same thing, with the modules that are
+off beside them.
 
 ```{r}
 hr_config()
