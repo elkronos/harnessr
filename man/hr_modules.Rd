@@ -21,7 +21,9 @@ functions; a setting with more than one value per module, such as an
 extractor's \code{extensions}, is a list column. The last two columns are
 always \code{version} and \code{contract} (character): the module's version and
 the module contract it was registered under with \code{\link[=hr_register]{hr_register()}}, \code{NA}
-for a module registered through its kind's own function.
+for a module registered through its kind's own function. Just before
+them comes \code{card}, a list column of each module's \code{\link[=hr_card]{hr_card()}}, \code{NULL}
+for a module without one.
 }
 \description{
 \code{hr_modules()} returns one table across the kinds of module: each
@@ -58,7 +60,9 @@ Other harness:
 \code{\link{hr_arm}()},
 \code{\link{hr_bench_save}()},
 \code{\link{hr_benchmark}()},
+\code{\link{hr_card}()},
 \code{\link{hr_chain}()},
+\code{\link{hr_check_card_events}()},
 \code{\link{hr_command_digest}()},
 \code{\link{hr_config}()},
 \code{\link{hr_config_diff}()},
@@ -90,6 +94,8 @@ Other harness:
 \code{\link{hr_gate}()},
 \code{\link{hr_instructions}()},
 \code{\link{hr_mdd}()},
+\code{\link{hr_module_card}()},
+\code{\link{hr_module_indicators}()},
 \code{\link{hr_monitor}()},
 \code{\link{hr_observation_cap}()},
 \code{\link{hr_profile_choose}()},

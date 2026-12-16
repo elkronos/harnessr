@@ -23,7 +23,19 @@ A function \verb{(arm, task, seed, run_dir)} returning the run's
 record: \code{correct}, \code{status}, \code{stop_reason}, \code{spent_usd}, \code{steps},
 \code{calls}, \code{rounds} (test rounds), \code{denials}, \code{patch_lines}, and the
 metrics of \code{result.json} (tokens, seconds, compactions, refusals),
-with \code{cap_hit} naming the cap that stopped a \code{"budget"} run.
+with \code{cap_hit} naming the cap that stopped a \code{"budget"} run, and
+\code{failure_kind}, why a run that did not pass failed (\code{NA} for one that
+passed or had no tests). \code{\link[=hr_experiment_bench]{hr_experiment_bench()}} uses it. The kinds:
+\code{"no_patch"} (no change to the code); \code{"tests_failed:visible"} (the
+tests the model could run still failed); \code{"tests_failed:hidden_only"}
+(the visible tests passed, the hidden ones failed);
+\code{"tests_failed:never_ran"} (no visible test ran before the end: no
+run_tests call, no visible gate round); \code{"tests_failed"} (none of
+those); \code{"cap:<limit>"}, such as \code{"cap:max_usd"}; \code{"guard:<name>"},
+such as \code{"guard:repeat"}; \code{"denied"}; \code{"stopped"}; \code{"model_error"};
+\code{"oom"} (the test run ran out of memory); \code{"secret"} (the output
+carried a credential and was withheld); \code{"task_invalid"}; and
+\code{"other"}.
 }
 \description{
 Makes the \code{runner} \code{\link[=hr_experiment]{hr_experiment()}} calls for coding-agent runs: each

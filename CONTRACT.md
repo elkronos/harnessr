@@ -8,7 +8,7 @@ contract is what the core requires of a module and what a conformance check
 reports about it. Its version is what `hr_contract_version()` returns
 (internal, in `R/core-registry-contract.R`):
 
-**Current version: 0.3**
+**Current version: 0.4**
 
 ## What the version covers
 
@@ -39,7 +39,9 @@ reports about it. Its version is what `hr_contract_version()` returns
    string, `""` when there is nothing to say), and the attributes `kind`,
    `name`, `contract` (this version) and `warnings`. The first two rows are
    always `is_function` and `runs`. A rule returns `TRUE`, `FALSE` or `NA`,
-   or a list with `ok` and `detail`.
+   or a list with `ok` and `detail`. A module with a card (`hr_card()`) gets
+   three more rows, which read the card: `card_events_known`,
+   `card_default_quiet` and `card_hidden_quiet`.
 4. **The reader rules** (`gr_check_reader()`): `answer_class`,
    `answer_fields` (the answer has `answer`, `reader`, `question`,
    `chunks_used`, `partial`, `notes`, `trace`, `warnings` and `signature`,
@@ -70,6 +72,23 @@ reports about it. Its version is what `hr_contract_version()` returns
    reader under a call cap,
    `within_max_calls`, `stops_cleanly`, `partial_when_capped`.
 
+7. **Module cards.** A module may carry a card, given to `hr_register()`
+   as `card` and read back with `hr_module_card()`; `hr_modules()` lists it
+   in a `card` column just before `version`. A card has `purpose`,
+   `out_of_scope`, `trigger` (`"always"`, `"condition"`, `"model"` or
+   `"person"`), `trigger_detail`, `effect` (`"read_only"` or
+   `"changes_state"`), `changes_requests`, `extra_calls`, `events` (the
+   typed event types it records), `indicators`, `switch` (a setting, or
+   `NA`), `default` (`"on"` or `"off"`), `egress`, `untrusted_input`,
+   `uses_hidden_tests`, `optimizer_scope` (`"none"`, `"parameters"`,
+   `"text"` or `"selection"`), `revalidate_on_model_change` and
+   `evidence`. A carded module is held to three rules:
+   `card_events_known` (its events are types `hr_trace_event()` takes),
+   `card_default_quiet` (a module on by default neither changes requests
+   nor makes extra calls) and `card_hidden_quiet` (a module that reads
+   hidden tests does not change requests). A module without a card still
+   conforms. The built-in context strategies carry cards.
+
 The version is recorded where a result depends on it: in the `contract`
 attribute of every conformance report, and in the `contract` field of each
 module registered with `hr_register()`.
@@ -96,6 +115,21 @@ its key stays byte-identical, when the module contract moves.
   fields are frozen, and 1.0 follows.
 
 ## Changelog
+
+### 0.4 (2026-12-15)
+
+- Module cards: `hr_card()`, the `card` argument of `hr_register()`,
+  `hr_module_card()`, and `hr_check_card_events()`, which checks that a
+  module records the events its card declares, on with the module on and
+  off with it off.
+- Rules: `card_events_known`, `card_default_quiet` and
+  `card_hidden_quiet`, checked by `hr_check_module()` for a module with a
+  card. A module without one gets no new rows.
+- Listings: `hr_modules()` gains a `card` list column just before
+  `version`. The six `gr_*()` listings are unchanged.
+- The kinds, the entry fields and the other rules are unchanged; a
+  report's `contract` attribute and a module registered with
+  `hr_register()` now say 0.4.
 
 ### 0.3 (2026-12-07)
 

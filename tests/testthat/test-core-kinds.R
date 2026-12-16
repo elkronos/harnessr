@@ -2,7 +2,7 @@
 # version of the module contract it implements.
 
 test_that("the contract version is 0.3, and signal calibrations keep 0.1", {
-  expect_identical(harnessr:::hr_contract_version(), "0.3")
+  expect_identical(harnessr:::hr_contract_version(), "0.4")
   expect_identical(harnessr:::.hr_signal_contract, "0.1")
 })
 

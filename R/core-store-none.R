@@ -160,7 +160,10 @@
     failed = "a count", level = "a count", asked = "a count", exit = "an exit status",
     seconds = "a time in seconds", masked = "a count",
     changed = "a count: the messages a compaction changed",
-    tokens_changed = "a count", request_step = "a step number"
+    tokens_changed = "a count", request_step = "a step number",
+    n_keys = "a count: the settings a run's setup events record",
+    outcome_code = "one of a fixed set of codes", hidden = "a flag",
+    tests_failed = "a count", tests_passed = "a count"
   ),
   # A benchmark's columns. A character or factor column not listed here is
   # written with every value NA, so the table keeps its shape; `outcome`, what

@@ -27,8 +27,10 @@ finished (an experiment the budget stopped, or a run still to do) is left
 out, and so is a task scored on some seeds but not others (\code{correct} is
 \code{NA} on some). Both are counted in the \code{notes} attribute.
 
-A wrong run's \code{failure_kind} is its \code{status} (\code{"failed"}, \code{"budget"},
-\code{"error"} and so on), or \code{"wrong"} when it has none.
+A wrong run's \code{failure_kind} is the runner's own \code{failure_kind} when it
+gives one (the coding agent's runner, \code{ag_experiment_runner()}, does),
+else its \code{status} (\code{"failed"}, \code{"budget"}, \code{"error"} and so on), or
+\code{"wrong"} when it has neither.
 }
 \examples{
 tasks <- list(t1 = list(answer = 2), t2 = list(answer = 3))
@@ -51,7 +53,9 @@ Other harness:
 \code{\link{hr_arm}()},
 \code{\link{hr_bench_save}()},
 \code{\link{hr_benchmark}()},
+\code{\link{hr_card}()},
 \code{\link{hr_chain}()},
+\code{\link{hr_check_card_events}()},
 \code{\link{hr_command_digest}()},
 \code{\link{hr_config}()},
 \code{\link{hr_config_diff}()},
@@ -82,6 +86,8 @@ Other harness:
 \code{\link{hr_gate}()},
 \code{\link{hr_instructions}()},
 \code{\link{hr_mdd}()},
+\code{\link{hr_module_card}()},
+\code{\link{hr_module_indicators}()},
 \code{\link{hr_modules}()},
 \code{\link{hr_monitor}()},
 \code{\link{hr_observation_cap}()},

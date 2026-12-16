@@ -1,0 +1,100 @@
+# agent-failure.R: why a coding-agent run did not pass, as one short kind.
+#
+# A run's status says how it ended (failed, budget, guard and so on); the
+# failure kind says why, finely enough to group failures in an experiment:
+# whether the tests that failed were the visible ones or only the hidden
+# ones, whether they ever ran, which cap or guard stopped the run. It is
+# worked out from the run's result and the typed events on its trace
+# (repair, guard and tool), so it needs nothing the run did not record.
+
+#' The failure kinds, with what each means.
+#' @noRd
+ag_failure_kinds <- function() {
+  c(no_patch = "The run ended with no change to the code.",
+    `tests_failed:visible` = "The tests the model could run still failed at the end.",
+    `tests_failed:hidden_only` = "The visible tests passed; the hidden tests failed.",
+    `tests_failed:never_ran` = paste("The hidden tests failed, and no visible test ran",
+                                     "before the end: no run_tests call, no visible gate round."),
+    tests_failed = "The tests failed, and none of the kinds above applies.",
+    `cap:<limit>` = "A cap stopped the run, such as cap:max_usd or cap:max_steps.",
+    `guard:<name>` = "A guard stopped the run, such as guard:repeat.",
+    denied = "Too many tool calls were denied by the policy.",
+    stopped = "The STOP file, or an interrupt, stopped the run.",
+    model_error = "A model call failed.",
+    oom = "The test run ran out of memory.",
+    secret = "The output carried a credential's value and was withheld.",
+    task_invalid = "The task's hidden tests already passed before the run.",
+    other = "Anything else: a harness error, or a status not listed here.")
+}
+
+#' The governor's names for its limits, as the caps of a configuration
+#' name them.
+#' @noRd
+.ag_cap_names <- c(steps = "max_steps", calls = "max_calls", cost = "max_usd",
+                   tokens = "max_tokens", wall_clock = "max_wall_clock_s")
+
+#' Why a run did not pass, or NA when it passed or had nothing to check it
+#' with.
+#'
+#' The order, first match wins:
+#' 1. "passed" and "submitted" are not failures: NA.
+#' 2. The statuses that say why on their own: "stopped", "budget" (as
+#'    cap:<limit>), "guard" (as guard:<name>) and "denied".
+#' 3. "error", by its kind: out of memory, a model call, a credential in
+#'    the output, an invalid task, else "other".
+#' 4. "failed": no change at all is "no_patch". Otherwise the repair events
+#'    decide: the last result of a visible run, when there is one, gives
+#'    "tests_failed:hidden_only" (it passed, so only the hidden tests
+#'    failed) or "tests_failed:visible". With no visible result, a run in
+#'    which the model never called run_tests is "tests_failed:never_ran".
+#' 5. Anything else: "tests_failed" for "failed", "other" for any status.
+#'
+#' `res` is the run's result (status, stop_reason, error_kind,
+#' patch_lines); `traces` its traces, every segment of a resumed run.
+#' @noRd
+ag_failure_kind <- function(res, traces) {
+  status <- as.character(res$status %ag||% NA)
+  reason <- as.character(res$stop_reason %ag||% "")
+  if (is.na(status) || status %in% c("passed", "submitted")) return(NA_character_)
+  switch(status,
+    stopped = return("stopped"),
+    budget = {
+      lim <- sub(" was used up before the resume$", "", reason)
+      if (lim %in% names(.ag_cap_names)) lim <- .ag_cap_names[[lim]]
+      return(paste0("cap:", if (nzchar(lim)) lim else "unknown"))
+    },
+    guard = return(paste0("guard:", if (nzchar(reason)) reason else "unknown")),
+    denied = return("denied"),
+    error = {
+      kind <- as.character(res$error_kind %ag||% "")
+      if (identical(reason, "out_of_memory")) return("oom")
+      if (identical(kind, "api")) return("model_error")
+      if (identical(kind, "secret")) return("secret")
+      if (identical(reason, "task_invalid")) return("task_invalid")
+      return("other")
+    },
+    failed = NULL,
+    return("other"))
+  if (identical(as.integer(res$patch_lines %ag||% 0L), 0L)) return("no_patch")
+  steps <- unlist(lapply(traces, function(t) if (inherits(t, "gr_trace")) t$steps), recursive = FALSE)
+  detail <- lapply(Filter(function(s) is.list(s) && is.list(s$detail), steps), function(s) s$detail)
+  is_ev <- function(d, type) identical(as.character(d$event %ag||% ""), type)
+  visible <- Filter(function(d) {
+    is_ev(d, "repair") && !isTRUE(d$hidden) &&
+      as.character(d$outcome %ag||% "") %in% c("passed", "failed")
+  }, detail)
+  if (length(visible)) {
+    last <- visible[[length(visible)]]
+    hidden_failed <- any(vapply(detail, function(d) {
+      is_ev(d, "repair") && isTRUE(d$hidden) && identical(d$outcome, "failed")
+    }, logical(1)))
+    if (identical(last$outcome, "passed") && hidden_failed) return("tests_failed:hidden_only")
+    if (identical(last$outcome, "failed")) return("tests_failed:visible")
+  } else {
+    ran <- any(vapply(detail, function(d) {
+      is_ev(d, "tool") && identical(as.character(d$name %ag||% ""), "run_tests")
+    }, logical(1)))
+    if (!ran) return("tests_failed:never_ran")
+  }
+  "tests_failed"
+}

@@ -338,3 +338,60 @@ test_that("the report shows segments, changed settings, decisions, tokens and ha
     expect_match(html, s, fixed = TRUE, info = s)
   }
 })
+
+test_that("a run records its setup, one event per setting, before the first request", {
+  skip_if_no_agent()
+  res <- ag_toy_run(ag_fix_script(),
+                    config = hr_config("automated", repair.rounds = 2, budget.max_usd = 1))
+  steps <- res$trace$steps
+  labels <- vapply(steps, function(s) as.character(s$label), "")
+  setup <- which(labels == "event.setup")
+  keys <- harnessr:::.ag_setup_keys
+  expect_length(setup, length(keys))
+  first_request <- which(vapply(steps, function(s) !is.null(s$prompt), logical(1)))[1]
+  expect_true(all(setup < first_request))
+  d <- lapply(steps[setup], function(s) s$detail)
+  expect_identical(vapply(d, function(x) x$key, ""), keys)
+  expect_identical(d[[1]]$n_keys, length(keys))
+  by_key <- stats::setNames(d, keys)
+  expect_identical(by_key$model.actor$value, "mock-model")
+  expect_identical(by_key$model.actor$source, "argument")
+  expect_identical(by_key$repair.rounds$value, "2")
+  expect_identical(by_key$repair.rounds$source, "config")
+  expect_identical(by_key$loop.kind$source, "default")
+  expect_identical(by_key$tools.extra$value, "none")
+  # The resolved sandbox kind, not "auto".
+  expect_false(identical(by_key$safety.sandbox$value, "auto"))
+
+  dec <- hr_decisions(res$trace)
+  s <- dec[dec$point == "setup", ]
+  expect_identical(nrow(s), length(keys))
+  expect_identical(s$actor[s$config_key == "repair.rounds"], "user")
+  expect_identical(s$actor[s$config_key == "model.actor"], "user")
+  expect_identical(s$actor[s$config_key == "loop.kind"], "harness")
+  expect_identical(s$choice[s$config_key == "repair.rounds"], "repair.rounds = 2")
+
+  html <- paste(readLines(hr_trace_html(res$trace, withr::local_tempfile(fileext = ".html")),
+                          warn = FALSE), collapse = "\n")
+  expect_match(html, "<h2>Run setup</h2>", fixed = TRUE)
+})
+
+test_that("a preset is the harness's choice, and a store with no text keeps the count", {
+  skip_if_no_agent()
+  tr <- hr_trace()
+  cfg <- hr_config("scale")
+  harnessr:::ag_log_setup(tr, cfg, cfg)
+  d <- hr_decisions(tr)
+  expect_identical(d$actor[d$config_key == "safety.sandbox"], "harness")
+  expect_match(d$reason[d$config_key == "safety.sandbox"], "preset")
+  dir <- withr::local_tempdir("setup-none")
+  s <- hr_store(file.path(dir, "s"), content = "none")
+  hr_store_put(s, tr)
+  st <- hr_store_steps(s, kind = "all")
+  expect_identical(nrow(st), length(harnessr:::.ag_setup_keys))
+  files <- list.files(file.path(dir, "s"), recursive = TRUE, full.names = TRUE)
+  bytes <- paste(vapply(files, function(f) rawToChar(readBin(f, "raw", file.size(f))), ""),
+                 collapse = "")
+  expect_match(bytes, "n_keys", fixed = TRUE)
+  expect_false(grepl("safety.sandbox", bytes, fixed = TRUE))
+})

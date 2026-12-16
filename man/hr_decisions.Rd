@@ -17,9 +17,14 @@ One row per choice the harness, a model or a person made during a run and
 recorded on its trace, in the order they were made: decisions written as
 such, and the typed events of \code{\link[=hr_trace_event]{hr_trace_event()}} that are choices (a
 compaction, a guard that fired, a policy decision other than allow, a
-stop file, a cap switched off, a setting a model changed). An event may
-carry \code{reason}, \code{actor} and \code{config_key}; without them the row says what the event shows and names the setting that governs
-it. Then come the requests and
+stop file, a cap switched off, a setting a model changed, each setting
+a run started with, and a repair round that kept the best attempt). An
+event may carry \code{reason}, \code{actor} and \code{config_key}; without them the row
+says what the event shows and names the setting that governs it. A
+setting a run started with is the person's choice (\code{actor} \code{"user"})
+when it came from an argument, the configuration, a profile or an
+overlay, and the harness's when it is a default or the run profile's
+preset. Then come the requests and
 loop steps the governor refused (point \code{"cap"}, \code{step} the number of trace
 steps at the time), then the effort raises of \code{\link[=hr_effort_log]{hr_effort_log()}}. Columns:
 \code{step} (the trace step, NA for an effort raise), \code{at}, \code{point} (where the
@@ -44,7 +49,9 @@ Other harness:
 \code{\link{hr_arm}()},
 \code{\link{hr_bench_save}()},
 \code{\link{hr_benchmark}()},
+\code{\link{hr_card}()},
 \code{\link{hr_chain}()},
+\code{\link{hr_check_card_events}()},
 \code{\link{hr_command_digest}()},
 \code{\link{hr_config}()},
 \code{\link{hr_config_diff}()},
@@ -75,6 +82,8 @@ Other harness:
 \code{\link{hr_gate}()},
 \code{\link{hr_instructions}()},
 \code{\link{hr_mdd}()},
+\code{\link{hr_module_card}()},
+\code{\link{hr_module_indicators}()},
 \code{\link{hr_modules}()},
 \code{\link{hr_monitor}()},
 \code{\link{hr_observation_cap}()},

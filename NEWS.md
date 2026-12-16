@@ -10,6 +10,44 @@
   `hr_context_removed()` reads the text back from the stored prompts, and
   says why when it cannot. A store with `content = "none"` keeps only the
   counts.
+* An agent run records the settings it starts with as `setup` events,
+  one per setting, before its first request: the model, effort, loop,
+  tools, context strategy, verifier, repair rounds, the sandbox it
+  resolved and every budget cap. Each says where its value came from (an
+  argument, the configuration, a chosen profile, an overlay, the run
+  profile or the default). `hr_decisions()` lists them, as the person's
+  choice or the harness's, and the report opens with a "Run setup"
+  section.
+* Each round of the test gate is a `repair` event: its start, when
+  failures go back to the model, and its result, with the counts of tests
+  failed and passed. A run of the hidden tests is marked as one; its
+  counts stay on the trace. Keeping the best attempt is a repair event
+  and a decision too. The report has a "Repair rounds" section.
+* A run that does not pass says why, finely: `failure_kind` in its result,
+  in result.json and in its metrics, such as `"no_patch"`,
+  `"tests_failed:visible"`, `"tests_failed:hidden_only"` (the visible
+  tests passed), `"tests_failed:never_ran"`, `"cap:max_usd"` or
+  `"guard:repeat"`. `ag_experiment_runner()` passes it on, and
+  `hr_experiment_bench()` uses a runner's `failure_kind` where it gives
+  one, and the status as before where it does not.
+
+## Modules
+
+* Module contract 0.4: a module may carry a card. `hr_card()` says what a
+  module is for, when it acts, whether it changes requests or makes extra
+  calls, the typed events it records and the setting that switches it.
+  `hr_register()` takes it as `card`, `hr_module_card()` reads it back and
+  `hr_modules()` lists it in a `card` column before `version`. The
+  conformance check adds three rules for a carded module, and
+  `hr_check_card_events()` checks that a module records the events its card
+  declares, with it on and not with it off. The built-in context strategies
+  carry cards. A module registered with `hr_register()`, and every
+  conformance report, now says contract 0.4.
+* `hr_module_indicators()` reads a trace by the cards: how often each
+  carded module fired and where. `ag_diagnose()` gains `modules` (the same
+  for each run), `fill` (how full the agent's requests were against
+  `context.max_tokens`) and `duplicate_share` (the share of tool-result
+  tokens that repeated an earlier result).
 
 ## Coding agent: test runs, paths and context
 

@@ -423,7 +423,7 @@ The registry holds the modules of every kind. `hr_register()` stores an entry
 with its version and contract, and a lookup such as `gr_read()` finds the entry
 by name and calls its function:
 
-```{r registry, echo = FALSE, out.width = "100%", fig.alt = "hr_register(kind, name, fn, ..., version) stores an entry in the registry under one of twelve kinds: extractor, cleaner, segmenter, reader, embedder, protocol, step, verifier, context_strategy, tool, sandbox and loop. The document layer registers the first six, the core the next three and the coding-agent layer the last three. hr_register() stamps each entry it stores with its version and module contract 0.3. A lookup such as gr_read() calls registry_get() with the kind and name and calls the entry's fn; an unknown name raises gr_unknown_method and an unknown kind hr_unknown_kind. Signal calibrations keep their own contract, 0.1."}
+```{r registry, echo = FALSE, out.width = "100%", fig.alt = "hr_register(kind, name, fn, ..., version) stores an entry in the registry under one of twelve kinds: extractor, cleaner, segmenter, reader, embedder, protocol, step, verifier, context_strategy, tool, sandbox and loop. The document layer registers the first six, the core the next three and the coding-agent layer the last three. hr_register() stamps each entry it stores with its version and module contract 0.4. A lookup such as gr_read() calls registry_get() with the kind and name and calls the entry's fn; an unknown name raises gr_unknown_method and an unknown kind hr_unknown_kind. Signal calibrations keep their own contract, 0.1."}
 knitr::include_graphics("../man/figures/registry.svg")
 ```
 
@@ -775,10 +775,64 @@ hr_check_module(in_range, function() {
    kind = "verifier", name = "in_range")
 ```
 
-### Module contract 0.3 {#contract}
+### Module cards {#cards}
+
+A card says, in a fixed form, what a module is for and what it may do: when
+it acts, whether it changes the requests a run sends or makes extra model
+calls, which typed events it records (see `?hr_trace_event`) and which
+setting switches it. Give one to `hr_register()` as `card`:
+
+```{r}
+card <- hr_card(
+  purpose = "Passes a candidate whose value lies between its bounds.",
+  trigger = "always", effect = "read_only",
+  changes_requests = FALSE, extra_calls = FALSE,
+  events = character(0), switch = "verifier.kind", default = "off")
+hr_register("verifier", "in_range", fn = in_range, card = card,
+            description = "value within its bounds")
+hr_module_card("verifier", "in_range")
+```
+
+With a card, the conformance check adds three rules that read it:
+`card_events_known` (each event is a type `hr_trace_event()` takes),
+`card_default_quiet` (a module on by default neither changes requests nor
+makes extra calls) and `card_hidden_quiet` (a module that reads a task's
+hidden tests does not change requests). A module without a card gets no
+new rows, and still conforms.
+
+`hr_check_card_events()` runs the module's work twice, on and off, and
+checks that the events the card declares are recorded with it on and not
+with it off. The built-in context strategies carry cards:
+
+```{r}
+msgs <- list(
+  list(role = "user", content = "Fix the bug."),
+  list(role = "assistant", content = "",
+       tool_calls = list(list(id = "c1", name = "read_file", arguments = "{}"))),
+  list(role = "tool", tool_call_id = "c1", content = strrep("x <- 1\n", 200)),
+  list(role = "assistant", content = "Found it."))
+run <- function(strategy) function() {
+  tr <- hr_trace()
+  hr_context_apply(strategy, msgs, budget = 400, recent = 1, trace = tr)
+  tr
+}
+hr_check_card_events("context_strategy", "clear_tool_outputs",
+                     run("clear_tool_outputs"), run("none"))
+```
+
+`hr_module_indicators()` reads a trace by the cards: how often each carded
+module fired, and at which steps. A module that never fired has a row with
+0, so one switched on that did nothing shows.
+
+```{r}
+tr <- run("clear_tool_outputs")()
+hr_module_indicators(tr)[, c("kind", "name", "fires", "first_step")]
+```
+
+### Module contract 0.4 {#contract}
 
 The module contract is what the core requires of a module and what a
-conformance report says about it. Its version is 0.3, and it covers four
+conformance report says about it. Its version is 0.4, and it covers five
 things:
 
 - the kinds of module, the twelve listed in "Registering any kind with
@@ -788,11 +842,13 @@ things:
 - the conformance report: an `hr_conformance` data frame with `rule`, `ok`
   and `detail`, the attributes `kind`, `name`, `contract` and `warnings`,
   and `is_function` and `runs` as its first two rows;
-- the rules of each kind.
+- the rules of each kind;
+- module cards and the three rules a carded module is held to.
 
 Version 0.3 added the verifier, context strategy, tool, sandbox and loop
 kinds with their rules, and the entry fields only those kinds have, such as
-a verifier's `has_controls`. Nothing else changed. A module registered with
+a verifier's `has_controls`. Version 0.4 added module cards, the `card`
+column of `hr_modules()` and the card rules. Nothing else changed. A module registered with
 `hr_register()` records the version in its `contract` field, and every
 report records it in its `contract` attribute:
 

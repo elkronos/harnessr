@@ -12,10 +12,12 @@
 #' 0.2 adds the "protocol" and "step" kinds and the `version` and `contract`
 #' fields of a registry entry; 0.3 adds the "verifier" and
 #' "context_strategy" kinds, kept by the core, and the "tool", "sandbox" and
-#' "loop" kinds, kept by the coding-agent layer (CONTRACT.md). Signal calibrations record their
-#' own contract version, .hr_signal_contract, which stays at "0.1".
+#' "loop" kinds, kept by the coding-agent layer (CONTRACT.md); 0.4 adds module
+#' cards and the three rules a carded module is held to. Signal calibrations
+#' record their own contract version, .hr_signal_contract, which stays at
+#' "0.1".
 #' @noRd
-hr_contract_version <- function() "0.3"
+hr_contract_version <- function() "0.4"
 
 #' Check a module against a set of rules
 #'
@@ -44,6 +46,11 @@ hr_contract_version <- function() "0.3"
 #' @param rules A named list of rule functions, checked in order.
 #' @param kind The kind of module, such as `"reader"`, for the report.
 #' @param name The module's name, for the report.
+#' @param card The module's [hr_card()], or `NULL` (the default) for the card
+#'   registered for `kind` and `name`, if any. With a card, three rows follow
+#'   the rules: `card_events_known`, `card_default_quiet` and
+#'   `card_hidden_quiet` (see [hr_card()]). They read the card, not the run,
+#'   so they are checked even when the module did not run.
 #' @return An object of class `hr_conformance`: a data frame with one row per
 #'   rule and the columns `rule`, `ok` (logical, `NA` for a rule that was not
 #'   checked) and `detail` (character, `""` when there is nothing to say). Its
@@ -59,7 +66,12 @@ hr_contract_version <- function() "0.3"
 #'   rules = list(numeric = function(v) is.numeric(v),
 #'                above_three = function(v) list(ok = v > 3, detail = sprintf("got %s", v))),
 #'   kind = "function", name = "double_it")
-hr_check_module <- function(fn, run, rules = list(), kind = "module", name = NA_character_) {
+hr_check_module <- function(fn, run, rules = list(), kind = "module", name = NA_character_,
+                            card = NULL) {
+  if (!is.null(card) && !inherits(card, "hr_card")) {
+    gr_abort("`card` must come from hr_card(), or be NULL.", class = "gr_bad_setting")
+  }
+  card <- card %||% card_get(kind, name)
   if (!is.function(run)) gr_abort("`run` must be a function of no arguments.",
                                   class = "gr_bad_setting")
   if (!is.list(rules) || (length(rules) && (is.null(names(rules)) ||
@@ -84,6 +96,7 @@ hr_check_module <- function(fn, run, rules = list(), kind = "module", name = NA_
       c(list(rule = nm), contract_rule(rules[[nm]], out$value))
     }
   }
+  if (!is.null(card)) rows <- c(rows, card_rules(card))
   df <- data.frame(rule = vapply(rows, function(r) r$rule, character(1)),
                    ok = vapply(rows, function(r) r$ok, logical(1)),
                    detail = vapply(rows, function(r) r$detail, character(1)),

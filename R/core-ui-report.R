@@ -669,9 +669,10 @@ report_served <- function(rp) {
 #' @noRd
 report_typed_events <- function(rp) {
   steps <- rp$trace$steps %||% list()
-  titles <- c(tool = "Tool calls", policy = "Policy decisions", compaction = "Compaction",
+  titles <- c(setup = "Run setup", tool = "Tool calls", policy = "Policy decisions", compaction = "Compaction",
               cap = "Caps", guard = "Guards", checkpoint = "Checkpoints",
-              parameter = "Settings a model changed", profile = "Profile chosen")
+              parameter = "Settings a model changed", profile = "Profile chosen",
+              repair = "Repair rounds")
   out <- character(0)
   for (type in names(titles)) {
     idx <- which(vapply(steps, function(s) {

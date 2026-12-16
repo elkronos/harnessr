@@ -52,6 +52,18 @@
 #'     \item{`issues`}{One row per problem: `run_dir`, `task`, `step`,
 #'       `tool`, `kind`, `what` and `detail`.}
 #'     \item{`findings`}{A character vector: what stands out, in words.}
+#'     \item{`modules`}{[hr_module_indicators()] for each run, one row per
+#'       carded module and trace segment (`segment` 0 is the first, then
+#'       each resume), with `run_dir`: how often each module fired.}
+#'     \item{`fill`}{One row per run: `requests` (the agent's model
+#'       requests), `max_tokens` (its `context.max_tokens`), `fill_max`, the
+#'       largest share of it a request's prompt filled, and
+#'       `share_over_half`, the share of requests past half. `NA` when the
+#'       cap is off or no request recorded its tokens.}
+#'     \item{`duplicate_share`}{One row per run: `results` (tool results),
+#'       their `tokens`, `duplicate_tokens` (the tokens of results whose
+#'       text, white space aside, an earlier result in the run had) and
+#'       `duplicate_share`.}
 #'   }
 #' @seealso [ag_audit()], [ag_result()], [ag_report()], [hr_findings()]
 #' @family agent
@@ -73,8 +85,94 @@ ag_diagnose <- function(path) {
   issues <- if (length(parts)) do.call(rbind, lapply(parts, `[[`, "issues")) else ag_diag_issue_rows()
   rownames(runs) <- NULL
   rownames(issues) <- NULL
-  structure(list(runs = runs, issues = issues, findings = ag_diag_findings(runs, issues)),
+  extra <- lapply(dirs, ag_diag_monitor)
+  bind <- function(part, empty) {
+    rows <- lapply(extra, `[[`, part)
+    out <- if (length(rows)) do.call(rbind, rows) else empty
+    rownames(out) <- NULL
+    out
+  }
+  structure(list(runs = runs, issues = issues, findings = ag_diag_findings(runs, issues),
+                 modules = bind("modules", ag_diag_modules_rows()),
+                 fill = bind("fill", ag_diag_fill_rows()),
+                 duplicate_share = bind("duplicate", ag_diag_dup_rows())),
             class = "ag_diagnosis")
+}
+
+#' The empty `modules` table of a diagnosis, with its columns.
+#' @noRd
+ag_diag_modules_rows <- function() {
+  data.frame(run_dir = character(0), segment = integer(0), kind = character(0),
+             name = character(0), fires = integer(0), first_step = integer(0),
+             last_step = integer(0), tokens = numeric(0), usd = numeric(0),
+             stringsAsFactors = FALSE)
+}
+
+#' The empty `fill` table of a diagnosis, with its columns.
+#' @noRd
+ag_diag_fill_rows <- function() {
+  data.frame(run_dir = character(0), requests = integer(0), max_tokens = numeric(0),
+             fill_max = numeric(0), share_over_half = numeric(0), stringsAsFactors = FALSE)
+}
+
+#' The empty `duplicate_share` table of a diagnosis, with its columns.
+#' @noRd
+ag_diag_dup_rows <- function() {
+  data.frame(run_dir = character(0), results = integer(0), tokens = numeric(0),
+             duplicate_tokens = numeric(0), duplicate_share = numeric(0),
+             stringsAsFactors = FALSE)
+}
+
+#' A run folder's module indicators (hr_module_indicators() on each segment's
+#' trace), how full its requests were against context.max_tokens, and the
+#' share of its tool-result tokens that repeated an earlier result.
+#' @noRd
+ag_diag_monitor <- function(dir) {
+  files <- c(file.path(dir, "trace.json"),
+             sort(list.files(dir, pattern = "^trace-resume-[0-9]+\\.json$", full.names = TRUE)))
+  files <- files[file.exists(files)]
+  traces <- lapply(files, function(f) tryCatch(hr_trace_read(f), error = function(e) NULL))
+  mods <- lapply(seq_along(traces), function(i) {
+    if (is.null(traces[[i]])) return(NULL)
+    m <- hr_module_indicators(traces[[i]])
+    if (!nrow(m)) return(NULL)
+    cbind(data.frame(run_dir = rep(dir, nrow(m)), segment = rep(i - 1L, nrow(m)),
+                     stringsAsFactors = FALSE), m)
+  })
+  mods <- Filter(Negate(is.null), mods)
+  steps <- ag_diag_steps(dir)
+  cfg_file <- file.path(dir, "config.rds")
+  cfg <- if (file.exists(cfg_file)) tryCatch(readRDS(cfg_file), error = function(e) NULL)
+  cap <- suppressWarnings(as.numeric(cfg$values[["context.max_tokens"]] %ag||% NA))
+  if (!length(cap)) cap <- NA_real_
+  prompt <- unlist(lapply(steps, function(s) {
+    if (is.null(s$prompt) || identical(s$kind %ag||% "model", "local")) return(NULL)
+    if (!startsWith(as.character(s$label %ag||% ""), "agent.step.")) return(NULL)
+    suppressWarnings(as.numeric(s$tokens$input %ag||% NA))
+  }))
+  fill <- if (length(prompt) && is.finite(cap) && cap > 0) prompt / cap else numeric(0)
+  fill <- fill[!is.na(fill)]
+  # Tool results by their text with runs of white space made one space: a
+  # result whose text an earlier one had is a repeat.
+  obs <- unlist(lapply(steps, function(s) {
+    d <- s$detail
+    if (!identical(s$label %ag||% "", "event.tool") || is.null(d$observation)) return(NULL)
+    as.character(d$observation)[1]
+  }))
+  norm <- gsub("[[:space:]]+", " ", trimws(obs %ag||% character(0)))
+  tok <- if (length(norm)) vapply(norm, function(t) as.numeric(hr_count_tokens(t)), numeric(1),
+                                  USE.NAMES = FALSE) else numeric(0)
+  dup <- duplicated(vapply(norm, function(t) hr_hash(t), character(1), USE.NAMES = FALSE))
+  list(modules = if (length(mods)) do.call(rbind, mods) else ag_diag_modules_rows(),
+       fill = data.frame(run_dir = dir, requests = length(prompt), max_tokens = cap,
+                         fill_max = if (length(fill)) max(fill) else NA_real_,
+                         share_over_half = if (length(fill)) mean(fill > 0.5) else NA_real_,
+                         stringsAsFactors = FALSE),
+       duplicate = data.frame(run_dir = dir, results = length(norm), tokens = sum(tok),
+                              duplicate_tokens = sum(tok[dup]),
+                              duplicate_share = if (sum(tok) > 0) sum(tok[dup]) / sum(tok)
+                                                else NA_real_,
+                              stringsAsFactors = FALSE))
 }
 
 #' @export

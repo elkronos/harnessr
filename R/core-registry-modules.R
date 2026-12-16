@@ -83,6 +83,10 @@ kind_access <- function(kind, need = c("get", "set", "check")) {
 #' @param version The module's own version, one string, kept in the
 #'   `version` field. `NULL` (the default) records `NA`, or, for a step, the
 #'   step's own version.
+#' @param card An [hr_card()] describing the module, or `NULL` (the
+#'   default) for none. [hr_module_card()] reads it back and
+#'   [hr_check_module()] holds the module to its rules. Registering a name
+#'   again without a card drops the old one.
 #' @return Invisibly, `name`.
 #' @seealso [hr_modules()], `vignette("compose")`, `vignette("extending")`
 #' @family harness
@@ -104,13 +108,18 @@ kind_access <- function(kind, need = c("get", "set", "check")) {
 #'
 #' # A kind the package does not know is refused.
 #' try(hr_register("ranker", "mine", fn = identity))
-hr_register <- function(kind, name, fn, ..., description = "", calls = NULL, version = NULL) {
+hr_register <- function(kind, name, fn, ..., description = "", calls = NULL, version = NULL,
+                        card = NULL) {
   set <- kind_access(kind, "set")
   if (!is.null(version) && !is_nonblank(version)) {
     gr_abort("`version` must be one non-empty string, or NULL.", class = "gr_bad_setting")
   }
+  if (!is.null(card) && !inherits(card, "hr_card")) {
+    gr_abort("`card` must come from hr_card(), or be NULL.", class = "gr_bad_setting")
+  }
   set(name = name, fn = fn, ..., description = description, calls = calls,
       version = version, contract = hr_contract_version())
+  card_set(kind, name, card)
   invisible(name)
 }
 
@@ -139,7 +148,9 @@ hr_register <- function(kind, name, fn, ..., description = "", calls = NULL, ver
 #'   extractor's `extensions`, is a list column. The last two columns are
 #'   always `version` and `contract` (character): the module's version and
 #'   the module contract it was registered under with [hr_register()], `NA`
-#'   for a module registered through its kind's own function.
+#'   for a module registered through its kind's own function. Just before
+#'   them comes `card`, a list column of each module's [hr_card()], `NULL`
+#'   for a module without one.
 #' @seealso [hr_register()], `vignette("compose")`, `vignette("extending")`
 #' @family harness
 #' @export
@@ -179,6 +190,7 @@ modules_frame <- function(kind, entries, own) {
     if (is.character(e$calls)) e$calls else character(0)
   })
   if (own) out <- modules_own_columns(out, entries)
+  out$card <- lapply(nms, function(n) card_get(as.character(kind), n))
   out$version <- vapply(entries, function(e) as_chr1(e$version, NA_character_),
                         character(1), USE.NAMES = FALSE)
   out$contract <- vapply(entries, function(e) as_chr1(e$contract, NA_character_),

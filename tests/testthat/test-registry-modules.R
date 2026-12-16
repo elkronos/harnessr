@@ -107,10 +107,12 @@ test_that("hr_modules() has one row per module and a list column of calls", {
   hr_register("step", "probe_step", fn = function(input, ctx) input)
   m <- hr_modules()
   expect_s3_class(m, "data.frame")
-  expect_identical(names(m), c("kind", "name", "description", "calls", "version", "contract"))
+  expect_identical(names(m), c("kind", "name", "description", "calls", "card", "version",
+                               "contract"))
   expect_identical(vapply(m, typeof, ""), c(kind = "character", name = "character",
                                             description = "character", calls = "list",
-                                            version = "character", contract = "character"))
+                                            card = "list", version = "character",
+                                            contract = "character"))
   expect_identical(attr(m, "row.names"), seq_len(nrow(m)))
   expect_identical(unique(m$kind), names(harnessr:::hr_kinds()))
   st <- harnessr:::gr_state

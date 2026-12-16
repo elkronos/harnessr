@@ -576,6 +576,10 @@
       "formals": ["client", "messages", "model = NULL", "max_output = NULL", "temperature = NULL", "schema = NULL", "schema_name = \"result\"", "trace = NULL", "label = \"call\"", "...", "effort = NULL", "draw_index = 0L", "closing = FALSE", "tools = NULL"],
       "type": "function"
     },
+    "hr_card": {
+      "formals": ["purpose", "trigger", "effect", "changes_requests", "extra_calls", "events", "switch", "default", "out_of_scope = NA_character_", "trigger_detail = NA_character_", "indicators = character(0)", "egress = \"none\"", "untrusted_input = FALSE", "uses_hidden_tests = FALSE", "optimizer_scope = \"none\"", "revalidate_on_model_change = TRUE", "evidence = NA_character_"],
+      "type": "function"
+    },
     "hr_chain": {
       "formals": ["...", "name", "version = \"0.0.1\""],
       "type": "function"
@@ -584,8 +588,12 @@
       "formals": ["conv", "text"],
       "type": "function"
     },
+    "hr_check_card_events": {
+      "formals": ["kind", "name", "run_on", "run_off"],
+      "type": "function"
+    },
     "hr_check_module": {
-      "formals": ["fn", "run", "rules = list()", "kind = \"module\"", "name = NA_character_"],
+      "formals": ["fn", "run", "rules = list()", "kind = \"module\"", "name = NA_character_", "card = NULL"],
       "type": "function"
     },
     "hr_client": {
@@ -868,6 +876,14 @@
       "formals": [],
       "type": "function"
     },
+    "hr_module_card": {
+      "formals": ["kind", "name"],
+      "type": "function"
+    },
+    "hr_module_indicators": {
+      "formals": ["trace"],
+      "type": "function"
+    },
     "hr_modules": {
       "formals": ["kind = NULL"],
       "type": "function"
@@ -925,7 +941,7 @@
       "type": "function"
     },
     "hr_register": {
-      "formals": ["kind", "name", "fn", "...", "description = \"\"", "calls = NULL", "version = NULL"],
+      "formals": ["kind", "name", "fn", "...", "description = \"\"", "calls = NULL", "version = NULL", "card = NULL"],
       "type": "function"
     },
     "hr_register_contrasts": {
@@ -1623,6 +1639,11 @@
     },
     "print.hr_calibration": {
       "class": "hr_calibration",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_card": {
+      "class": "hr_card",
       "formals": ["x", "..."],
       "generic": "print"
     },

@@ -25,6 +25,8 @@ removed or gains or loses its last caller.
 | `hr_budget()` | `cost_stuff()`, `gr_claims()`, `gr_synthesise()` and 14 more | test-adversarial.R, test-claims.R and 8 more |
 | `hr_call()` | `answer_request()`, `ledger_answer()`, `read_ensemble()` and 8 more | test-adversarial.R, test-backend.R and 39 more |
 | `hr_check_module()` | `gr_check_reader()`, `gr_check_segmenter()` | test-core-contract.R |
+| `hr_card()` | (none) | test-card.R |
+| `hr_check_card_events()` | (none) | test-card.R |
 | `hr_client()` | `answer_document()`, `doc_arm_run()`, `gr_claims()` and 4 more | test-adversarial.R, test-cache-replay.R and 26 more |
 | `hr_context_fit()` | `read_refine()`, under a read's `context_policy`; `fit_gap_lines()`, under `gr_synthesise()`'s | test-context-policy.R, test-synth-context.R |
 | `hr_context_policy()` | `check_context_policy()`, which resolves the `context_policy` of a read and of `gr_synthesise()` | test-context-policy.R, test-synth-context.R |
@@ -161,6 +163,8 @@ they are core. Each has tests of its own.
 | `hr_judge_validation_read()` | test-judge-validation-file.R | Reads a judge validation file as plain data, checks its SHA-256 and marks the record as from a file. |
 | `hr_judge_validation_save()` | test-judge-validation-file.R | Writes a judge validation record as a canonical JSON file another language can check. |
 | `hr_mdd()` | test-core-bench-ni.R | The minimum detectable difference of a paired, clustered design. |
+| `hr_module_card()` | test-card.R | Reads back the card a module of any kind was registered with; the core keeps cards apart from the kinds' own registries. |
+| `hr_module_indicators()` | test-agent-diagnose.R, test-card.R | Counts each carded module's events in any trace, by the card alone; `ag_diagnose()` lists it per run. |
 | `hr_modules()` | test-registry-modules.R | Lists the registered modules of every kind in one table, through each kind's `get` function; nothing in it names a kind. |
 | `hr_n_needed()` | test-core-bench-ni.R | The number of items needed to detect a given difference. |
 | `hr_observation_cap()` | test-observation-cap.R | Caps any tool output at a token count, keeping its start and end, and spills the full text to a file. |

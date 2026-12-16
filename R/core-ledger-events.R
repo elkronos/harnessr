@@ -18,7 +18,14 @@
   guard = c("guard", "outcome"),
   checkpoint = "ref",
   parameter = c("key", "old", "new", "bound"),
-  profile = c("name", "by"))
+  profile = c("name", "by"),
+  setup = c("key", "value", "source"),
+  repair = c("round", "outcome"))
+
+#' Where a setting recorded by a setup event came from, and who chose it.
+#' @noRd
+.hr_setup_actors <- c(argument = "user", config = "user", profile = "user", overlay = "user",
+                      preset = "harness", default = "harness")
 
 #' Record a typed event of a run
 #'
@@ -52,11 +59,25 @@
 #'     during the run, by a model within the bounds a person gave. Give
 #'     `reason` and `actor`.}
 #'   \item{`"checkpoint"`}{`ref`, what the checkpoint can be restored from.}
+#'   \item{`"setup"`}{`key`, `value` and `source`: a choice the run started
+#'     with, one event per setting, recorded before the first request.
+#'     `value` is text; `source` is where it came from: `"argument"` (an
+#'     argument of the call that started the run), `"config"` (set by name in
+#'     [hr_config()]), `"profile"` (a registered profile the run chose),
+#'     `"overlay"` (a model's overlay), `"preset"` (the run profile, such as
+#'     `"scale"`) or `"default"`. The first event carries `n_keys`, how many
+#'     there are.}
+#'   \item{`"repair"`}{`round` and `outcome` (`"start"`, `"passed"`,
+#'     `"failed"` or `"kept_best"`): a round of the test gate. Give
+#'     `outcome_code` (1 to 4 in that order), `tests` (`"visible"` or
+#'     `"hidden"`), `hidden`, a flag, and `tests_failed` and `tests_passed`,
+#'     counts or `NA`.}
 #' }
 #'
 #' @param trace A trace from [hr_trace()].
 #' @param type One of `"tool"`, `"policy"`, `"compaction"`, `"cap"`,
-#'   `"guard"`, `"checkpoint"`, `"parameter"` or `"profile"`.
+#'   `"guard"`, `"checkpoint"`, `"parameter"`, `"profile"`, `"setup"` or
+#'   `"repair"`.
 #' @param ... The event's fields, by name.
 #' @return The trace, invisibly.
 #' @seealso [hr_trace_events()], [hr_trace_html()], [hr_decisions()]
@@ -114,6 +135,9 @@ typed_event_note <- function(label, detail) {
     cap = sprintf("%s reached at %s", f("limit"), f("value")),
     guard = sprintf("%s: %s", f("guard"), f("outcome")),
     checkpoint = sprintf("checkpoint %s", f("ref")),
+    setup = sprintf("%s = %s (%s)", f("key"), f("value"), f("source")),
+    repair = sprintf("round %s: %s%s", f("round"), f("outcome"),
+                     if (isTRUE(detail$hidden)) ", hidden tests" else ""),
     NA_character_)
   if (is.na(txt)) return(txt)
   txt <- gsub("[[:space:][:cntrl:]]+", " ", txt)

@@ -66,7 +66,7 @@ test_that("a verifier that stops or returns no verdict gives an error verdict", 
 test_that("the built-ins pass their own controls", {
   res <- harnessr:::check_kind("verifier", "quote")
   expect_s3_class(res, "hr_conformance")
-  expect_identical(attr(res, "contract"), "0.3")
+  expect_identical(attr(res, "contract"), "0.4")
   expect_true(all(res$ok))
   skip_on_cran()
   res <- harnessr:::check_kind("verifier", "tests")
@@ -82,7 +82,7 @@ test_that("the controls catch a verifier that passes everything", {
   expect_false(res$ok[res$rule == "fails_control"])
   expect_match(res$detail[res$rule == "fails_control"], "'passed'")
   m <- hr_modules("verifier")
-  expect_identical(m$contract[m$name == "yes_man"], "0.3")
+  expect_identical(m$contract[m$name == "yes_man"], "0.4")
   # Controls given at check time stand in for the registered ones.
   hr_register("verifier", "nay", fn = function(candidate, ctx) hr_verdict("failed"))
   expect_error(harnessr:::check_kind("verifier", "nay"), "no controls",
