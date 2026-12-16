@@ -164,6 +164,9 @@ reference:
   - hr_trace
   - hr_trace_summary
   - hr_trace_cost
+  - hr_trace_requests
+  - hr_cache_sim
+  - hr_cache_sim_check
   - hr_trace_save
   - hr_trace_read
   - hr_trace_events

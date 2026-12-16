@@ -560,6 +560,14 @@
       "formals": ["client", "cache = hr_cache()"],
       "type": "function"
     },
+    "hr_cache_sim": {
+      "formals": ["requests", "prices", "ttl_s = 300", "min_prefix = 1024", "breakpoints = c(\"system\", \"last_tool\", \"last_message\")", "tool_tokens = 0", "model = NULL"],
+      "type": "function"
+    },
+    "hr_cache_sim_check": {
+      "formals": ["trace", "prices", "..."],
+      "type": "function"
+    },
     "hr_cache_stats": {
       "formals": ["cache"],
       "type": "function"
@@ -1182,6 +1190,10 @@
     },
     "hr_trace_read": {
       "formals": ["source"],
+      "type": "function"
+    },
+    "hr_trace_requests": {
+      "formals": ["trace"],
       "type": "function"
     },
     "hr_trace_save": {

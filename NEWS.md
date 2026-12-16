@@ -49,6 +49,18 @@
   `context.max_tokens`) and `duplicate_share` (the share of tool-result
   tokens that repeated an earlier result).
 
+## Cost
+
+* New `hr_trace_requests()` lays out the requests a trace recorded, in
+  order: each prompt, when it was sent, how long it took and the tokens
+  the provider reported, cached ones among them.
+* New `hr_cache_sim()` replays those requests against a prefix cache with
+  a time to live, a minimum prefix and the breakpoints you choose, and
+  prices each request: tokens read from the cache, written to it and sent
+  plain. It makes no model calls. `hr_cache_sim_check()` sets the
+  simulation beside what the provider reported, so you can judge it before
+  using its figures.
+
 ## Coding agent: test runs, paths and context
 
 * New `ag_task_set_review()` finds what a task's hidden tests need that its

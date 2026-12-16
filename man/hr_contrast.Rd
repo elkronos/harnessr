@@ -108,6 +108,8 @@ Other harness:
 \code{\link{hr_arm}()},
 \code{\link{hr_bench_save}()},
 \code{\link{hr_benchmark}()},
+\code{\link{hr_cache_sim}()},
+\code{\link{hr_cache_sim_check}()},
 \code{\link{hr_card}()},
 \code{\link{hr_chain}()},
 \code{\link{hr_check_card_events}()},
@@ -169,6 +171,7 @@ Other harness:
 \code{\link{hr_tool_fn}()},
 \code{\link{hr_tool_loop}()},
 \code{\link{hr_trace_event}()},
+\code{\link{hr_trace_requests}()},
 \code{\link{hr_verdict}()},
 \code{\link{hr_verify}()}
 }
