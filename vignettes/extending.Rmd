@@ -34,6 +34,16 @@ a step" in `vignette("compose")` covers them, with `hr_modules()` across every
 kind and `hr_check_module()` for a module of any kind. `vignette("harnessr")`
 introduces the package.
 
+Which section you need:
+
+- A document module: "Getting text in: extractors and cleaners" to
+  "Using what you registered".
+- A core or coding-agent module: "Registering any kind with hr_register()",
+  then [a tool](#tool), [a verifier](#verifier), [a sandbox or a
+  loop](#sandbox-loop), or [a kind of object in the run store](#store-kind).
+- What a module may do, and whether it fired in a run: [Module cards](#cards)
+  and [the contract](#contract).
+
 ## Setting up
 
 The examples run offline. `hr_mock_client()` returns a client whose handler
@@ -775,7 +785,7 @@ hr_check_module(in_range, function() {
    kind = "verifier", name = "in_range")
 ```
 
-### Module cards {#cards}
+## Module cards {#cards}
 
 A card says, in a fixed form, what a module is for and what it may do: when
 it acts, whether it changes the requests a run sends or makes extra model
@@ -792,6 +802,11 @@ hr_register("verifier", "in_range", fn = in_range, card = card,
             description = "value within its bounds")
 hr_module_card("verifier", "in_range")
 ```
+
+`hr_set_module_card()` gives a card to a module that is already registered,
+or takes it away with `card = NULL`. It is for a module a layer registers
+through a function of its own, such as the coding agent's built-in tools.
+Registering the module again drops the card.
 
 With a card, the conformance check adds three rules that read it:
 `card_events_known` (each event is a type `hr_trace_event()` takes),
@@ -822,7 +837,8 @@ hr_check_card_events("context_strategy", "clear_tool_outputs",
 
 `hr_module_indicators()` reads a trace by the cards: how often each carded
 module fired, and at which steps. A module that never fired has a row with
-0, so one switched on that did nothing shows.
+0, so one switched on that did nothing shows. It reads any trace, a saved
+coding-agent run included.
 
 ```{r}
 tr <- run("clear_tool_outputs")()
@@ -840,7 +856,11 @@ svg <- hr_module_graph(hr_config(), kind = c("context_strategy", "verifier"))
 substr(svg, 1, 4)
 ```
 
-### Module contract 0.4 {#contract}
+A printed `hr_config()` names the modules it switches on in its "Modules on:"
+line (`vignette("configuration")`). "What did each module change?" in
+`vignette("observe")` reads a coding-agent run by its cards.
+
+## Module contract 0.4 {#contract}
 
 The module contract is what the core requires of a module and what a
 conformance report says about it. Its version is 0.4, and it covers five
@@ -893,3 +913,5 @@ hr_options(old)
 - `vignette("agent")`: the coding agent that offers your tools, and
   `vignette("agent-safety")`: the sandbox and policy around them.
 - `vignette("sharing")`: the run store your stored kinds go into.
+- `vignette("observe")`: reading a run by its module cards: which modules a
+  configuration switched on, and whether they fired.

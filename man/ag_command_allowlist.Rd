@@ -31,6 +31,7 @@ Other agent:
 \code{\link{ag_reference_config}()},
 \code{\link{ag_replay}()},
 \code{\link{ag_report}()},
+\code{\link{ag_restart_brief_from_trace}()},
 \code{\link{ag_result}()},
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
@@ -43,6 +44,7 @@ Other agent:
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
-\code{\link{ag_tool}()}
+\code{\link{ag_tool}()},
+\code{\link{ag_trace_mine}()}
 }
 \concept{agent}

@@ -1381,7 +1381,8 @@ A run that calls tools builds its own message list: tool calls, their
 results and the model's replies. `hr_context_apply()` runs a context
 strategy on such a list and returns what the next request should carry. It
 leaves the list you give it unchanged, so keep the full history and apply
-the strategy again before each request. Four strategies are built in:
+the strategy again before each request. Four strategies for a message list
+are built in:
 
 - `"none"` sends every message as it is.
 - `"clear_tool_outputs"` replaces the oldest tool results with a stub that
@@ -1450,8 +1451,9 @@ attributes(capped)[c("truncated", "tokens")]
 
 A conversation's condense modes run through the same kind of module, each as
 a strategy's conversation method, and send the requests described in
-[Conversations](#conversation). `hr_register()` adds a strategy of your own
-(see `vignette("extending")`).
+[Conversations](#conversation). `hr_modules("context_strategy")` therefore
+lists a fifth, `"summary"`, a conversation's summary mode. `hr_register()`
+adds a strategy of your own (see `vignette("extending")`).
 
 The coding agent applies a strategy before each step. Three settings of
 `hr_config()` choose it: `context.strategy` (`"clear_tool_outputs"`, or `"clear_then_summary"`,
@@ -1460,6 +1462,12 @@ The coding agent applies a strategy before each step. Three settings of
 (240,000, or `"window"` for the model's whole window), the most tokens the
 agent plans its conversation for. `vignette("configuration")` covers them,
 and `vignette("agent")` the agent.
+
+To see what another strategy would have sent on a run you already recorded,
+without calling a model, see "Another context strategy, offline" in
+`vignette("observe")`: it covers `hr_context_replay()` and
+`hr_context_compare()`. `hr_context_removed()`, which reads back the text a
+compaction took out of a run, is in "What did each module change?" there.
 
 > These defaults are provisional: a measurement study now under way will
 > inform them, and any change will be announced in NEWS. See "Where

@@ -32,8 +32,11 @@ one the run started with: its hash is checked.
 }
 \examples{
 \dontrun{
-writeLines("stop", file.path(res$run_dir, "STOP"))
-res2 <- ag_resume(res$run_dir, client)
+# Not run: `run_dir` is the folder of a run in progress in another
+# session (the `run_dir` you gave ag_run()) and `client` the client it
+# was started with.
+writeLines("stop", file.path(run_dir, "STOP"))
+res2 <- ag_resume(run_dir, client)
 }
 }
 \seealso{
@@ -51,6 +54,7 @@ Other agent:
 \code{\link{ag_reference_config}()},
 \code{\link{ag_replay}()},
 \code{\link{ag_report}()},
+\code{\link{ag_restart_brief_from_trace}()},
 \code{\link{ag_result}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
@@ -62,6 +66,7 @@ Other agent:
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
-\code{\link{ag_tool}()}
+\code{\link{ag_tool}()},
+\code{\link{ag_trace_mine}()}
 }
 \concept{agent}

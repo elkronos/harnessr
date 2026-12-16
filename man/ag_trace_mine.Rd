@@ -69,6 +69,35 @@ m$failure_streaks
 m$has_visible_tests
 }
 \seealso{
-\code{\link[=ag_diagnose]{ag_diagnose()}} for a folder of runs, \code{\link[=hr_context_removed]{hr_context_removed()}},
+\code{\link[=ag_diagnose]{ag_diagnose()}} for a folder of runs, \code{\link[=ag_report]{ag_report()}} and
+\code{\link[=hr_trace_html]{hr_trace_html()}} for the page of one run, \code{\link[=hr_context_removed]{hr_context_removed()}},
 \code{\link[=hr_context_replay]{hr_context_replay()}}
+
+Other agent: 
+\code{\link{ag_audit}()},
+\code{\link{ag_calibrate}()},
+\code{\link{ag_command_allowlist}()},
+\code{\link{ag_diagnose}()},
+\code{\link{ag_experiment_runner}()},
+\code{\link{ag_mine_tasks}()},
+\code{\link{ag_policy}()},
+\code{\link{ag_policy_check}()},
+\code{\link{ag_reference_config}()},
+\code{\link{ag_replay}()},
+\code{\link{ag_report}()},
+\code{\link{ag_restart_brief_from_trace}()},
+\code{\link{ag_result}()},
+\code{\link{ag_resume}()},
+\code{\link{ag_run}()},
+\code{\link{ag_run_file}()},
+\code{\link{ag_sandbox}()},
+\code{\link{ag_sandbox_image}()},
+\code{\link{ag_sandbox_size}()},
+\code{\link{ag_seatbelt_profile}()},
+\code{\link{ag_task}()},
+\code{\link{ag_task_set}()},
+\code{\link{ag_task_set_review}()},
+\code{\link{ag_task_set_verify}()},
+\code{\link{ag_tool}()}
 }
+\concept{agent}

@@ -26,7 +26,8 @@
 #' @param kind `NULL` (the default) for every kind, or the kinds to draw,
 #'   as [hr_modules()] names them.
 #' @return The SVG as one string; with `path`, the path, invisibly.
-#' @seealso [hr_modules()], [hr_module_card()], [hr_module_indicators()]
+#' @seealso [hr_modules()], [hr_module_card()], [hr_card()], [hr_config()],
+#'   [hr_module_indicators()]
 #' @family modules
 #' @export
 #' @examples

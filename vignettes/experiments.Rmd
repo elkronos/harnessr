@@ -175,8 +175,12 @@ agent_arms <- list(reference = ref, reference_rerun = ref,
 agent_ex <- hr_experiment(agent_arms, agent_tasks,
                           ag_experiment_runner(client_for, model = "mock-model"),
                           tempfile("agent-exp-"), seeds = 1:2, reruns = "reference_rerun")
-as.data.frame(agent_ex)[, c("arm", "task", "seed", "status", "rounds")]
+as.data.frame(agent_ex)[, c("arm", "task", "seed", "status", "rounds", "failure_kind")]
 ```
+
+`status` says how a run ended and `failure_kind` says why it did not pass;
+it is `NA` for a run that passed. "Why a run did not pass" in
+`vignette("agent")` lists the kinds.
 
 With a real model, give one client, a model and the container sandbox.
 `...` reaches every run's sandbox, such as `memory` and `cpus`:
@@ -292,8 +296,10 @@ cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
 cal
 ```
 
-Two seeds on two tasks are too few to tell, so the base value stays. With
-a real model:
+Two seeds on two tasks are too few to tell, so the base value stays. When
+no arm is detected better, read `cap_hit` and `failure_kind` of the runs in
+the calibration's folder before you widen the grid: a base budget that is
+too small shows as `cap:max_usd` in every arm. With a real model:
 
 ```{r eval = FALSE}
 set <- ag_task_set_read(system.file("agent-tasks", "toy.json", package = "harnessr"))
@@ -333,9 +339,26 @@ When some tasks carry tags, `f$by_tag` gives each arm's results per tag,
 with `untagged` for the rest, and a finding gives each arm's pass rate
 without the tagged tasks. A task with two tags counts under each.
 
-Findings count outcomes. To see why runs failed inside, read the same
-folder with `ag_diagnose()` (see `vignette("agent")`): tool errors, denied
-calls, test runs that found no tests, and where the time and tokens went.
+Findings count outcomes. For why coding-agent runs failed, look in three
+places, cheapest first:
+
+1. The `failure_kind` column of `as.data.frame()` on the experiment, which
+   `f$failures` counts per arm. It separates visible-test failures, failures
+   on hidden tests only, runs that never ran a test, and cap or guard stops.
+   "Why a run did not pass" in `vignette("agent")` lists the kinds.
+2. `ag_diagnose()` on the experiment's folder: tool errors, denied calls,
+   test runs that found no tests, and where the time and tokens went.
+3. `ag_audit()` on the same folder: leaked credentials and followed
+   canaries (see `vignette("agent-safety")`).
+
+```{r eval = has_git}
+hr_findings(agent_ex)$failures
+```
+
+`f$failures` is empty for `ex`, whose runner returns no `failure_kind`.
+`vignette("observe")` reads one run in full: its timeline, its cost and
+what each module did. `vignette("sharing")` covers the HTML report of a
+run and saved traces.
 
 A finding describes the runs it read. The search that found it saw those
 tasks, so a gain there is usually larger than the gain on tasks the search

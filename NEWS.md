@@ -132,6 +132,9 @@
 * Fixed: `ag_replay()` and `ag_resume()` of a run started without `model`
   ended in error, because the run's model was read from run.json by a
   partial name. It is now read by its exact name.
+* The printed meaning of two terminal states is complete: `budget` names
+  tokens among the caps, and `submitted` covers a model that stopped to
+  ask questions.
 
 ## Coding agent: test runs, paths and context
 
@@ -327,6 +330,26 @@
   all twelve kinds of contract 0.3.
 
 ## Documentation
+
+* New guide `vignette("observe")`, "What a run did": one offline run read
+  back with every reader. What it did (events and decisions), the report
+  and its timeline, what it cost and what a prompt cache would have saved,
+  what each module changed, another context strategy replayed offline, and
+  why it failed.
+* The README and `vignette("harnessr")` now show a coding-agent run and how
+  to read a run back, beside the core and document examples, and open
+  their guide lists with a table from goal to guide. `vignette("articles")`
+  has the same table.
+* The reference index has a group "What a run did" for the functions that
+  read a recorded run; `?harnessr` gives each layer an example and has a
+  section on seeing what a run did.
+* `vignette("agent")` says why a run did not pass (the failure kinds), and
+  covers hidden tests, the parts of `ag_diagnose()`, `ag_trace_mine()`,
+  questions and stated confidence.
+* Corrections: `?ag_run` names all five default caps, its example uses a
+  client the run accepts, and its value lists `failure_kind`; `?ag_report`
+  says the page has no timeline and how to get one; the tighten-only table
+  in `vignette("configuration")` gains `safety.new_tests`.
 
 * Three new guides: `vignette("configuration")` (profiles, who sets what,
   caps and how to switch one off), `vignette("experiments")` (experiments,

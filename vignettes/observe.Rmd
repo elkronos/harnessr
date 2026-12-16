@@ -1,0 +1,491 @@
+---
+title: "What a run did"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{What a run did}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+has_git <- nzchar(Sys.which("git"))
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = has_git)
+```
+
+A run leaves a trace: every request, and every event between the requests.
+This guide reads one back. Each function here takes a trace;
+`hr_trace_read()` turns a saved trace file into one ("Later and
+elsewhere"), and `ag_diagnose()` takes a folder of runs. None of them calls
+a model, so you can ask the
+questions below long after the run, on a machine with no API key.
+
+| Question | Function | Section |
+|---|---|---|
+| What happened, in order? | `hr_trace_summary()`, `hr_trace_events()` | What did it do? |
+| What did the harness decide, and what did the run start with? | `hr_decisions()` | What did it do? |
+| Can I see it on a page? | `hr_trace_html(timeline = TRUE)` | The report and the timeline |
+| What did it cost? | `hr_trace_cost()`, `hr_trace_requests()` | What did it cost? |
+| What would a prompt cache have saved? | `hr_cache_sim()`, `hr_cache_sim_check()` | What did it cost? |
+| Which modules were on, and did they fire? | `hr_module_card()`, `hr_module_indicators()`, `hr_module_graph()` | What did each module change? |
+| What did a compaction cut? | `hr_context_removed()` | What did each module change? |
+| What would another context strategy have sent? | `hr_context_replay()`, `hr_context_compare()` | Another context strategy, offline |
+| Why did it fail? | `res$failure_kind`, `ag_trace_mine()`, `ag_diagnose()` | Why did it fail? |
+
+The example is a coding-agent run, because one such run records most types
+of event: its setup, tool calls, policy decisions, a compaction,
+checkpoints, the test gate and its repair rounds. The functions that start with `hr_` belong to the core and
+read any trace, whichever code wrote it. "The same readers on a core trace"
+below shows them on a trace made with `hr_call()` alone. The three functions
+that start with `ag_` read coding-agent runs.
+
+## Setting up
+
+Everything runs offline. A scripted client plays the model, and
+`hr_register_model()` gives the model id `"priced-mock"` prices, so the run
+has a cost to read. The agent chunks need git; where git is missing they
+are skipped.
+
+```{r, message = FALSE, eval = TRUE}
+library(harnessr)
+
+# Illustrative prices for a stand-in model, in US dollars per million tokens.
+hr_register_model("priced-mock", context_window = 128000, max_output = 4096,
+                  input_usd = 2, output_usd = 8,
+                  cached_input_usd = 0.2, cache_write_usd = 2.5)
+config <- hr_config("automated", context.max_tokens = 4000)
+```
+
+The repository is the one from `vignette("agent")`, with a long notes file
+added so that the context fills. `context.max_tokens = 4000` is far below
+the default of 240,000, so that a compaction fires in a run this short.
+
+```{r}
+make_repo <- function(files) {
+  dir <- tempfile("toy-")
+  for (f in names(files)) {
+    dir.create(dirname(file.path(dir, f)), recursive = TRUE, showWarnings = FALSE)
+    writeLines(files[[f]], file.path(dir, f))
+  }
+  git <- function(...) system2("git", c("-C", dir, ...), stdout = FALSE, stderr = FALSE)
+  git("init", "--quiet")
+  git("add", "-A")
+  git("-c", "user.name=you", "-c", "user.email=you@example.org", "commit", "--quiet",
+      "-m", "start")
+  dir
+}
+repo <- make_repo(list(
+  "R/a.R" = "f <- function(x) x + 0",
+  "NOTES.md" = c("# Notes", paste("Line", 1:150, "of the notes: f() feeds the billing report.")),
+  "tests/testthat/helper-load.R" =
+    "for (f in list.files('../../R', full.names = TRUE)) source(f)",
+  "tests/testthat/test-a.R" = "test_that('f adds one', expect_equal(f(1), 2))"))
+task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
+```
+
+The script reads the notes, reads the code, reads the notes again, makes a
+wrong edit and says it is done. The tests fail, the failure goes back, and
+the second edit is right.
+
+```{r}
+call <- function(id, name, ...) {
+  list(id = id, name = name, arguments = jsonlite::toJSON(list(...), auto_unbox = TRUE))
+}
+edit <- function(id, old, new) {
+  list(reply = "", tool_calls = list(call(id, "edit", path = "R/a.R",
+                                          old_text = old, new_text = new)))
+}
+view <- function(id, path) list(reply = "", tool_calls = list(call(id, "view", path = path)))
+
+model <- hr_script_client(list(
+  view("c1", "NOTES.md"), view("c2", "R/a.R"), view("c3", "NOTES.md"),
+  edit("c4", "x + 0", "x + 2"), "I changed f().",
+  edit("c5", "x + 2", "x + 1"), "Fixed."))
+
+runs <- tempfile("runs-")
+dir.create(runs)
+res <- ag_run(task, model, config, model = "priced-mock",
+              run_dir = file.path(runs, "repaired"))
+res
+tr <- res$trace
+```
+
+`res$trace` is the trace. The run folder holds the same trace as
+`trace.json`; "Later and elsewhere" reads it back.
+
+## What did it do?
+
+Printing the trace gives the counts: requests, tokens, the steps by label,
+the cost and where the time went. `hr_trace_summary()` returns the same
+numbers as one row of a data frame, to bind with other runs.
+
+```{r}
+tr
+hr_trace_summary(tr)[, c("calls", "steps", "tokens_in", "tokens_out", "errors", "elapsed_s")]
+```
+
+`as.data.frame(tr)` lists the requests ("The trace" in `vignette("core")`).
+`hr_trace_events()` lists everything else, one row each, in the order it
+happened. The first rows of this run are its setup events, one for each
+setting the agent records at its start; here are the rest.
+
+```{r}
+ev <- hr_trace_events(tr)
+ev[ev$label != "event.setup", c("step", "label", "note")]
+```
+
+Read down the `note` column: three views, a compaction that cut the
+history by almost half, an edit, a test gate that failed, a second edit,
+and a gate that passed. The step numbers missing from the list are the
+requests.
+
+Each row labelled `event.<type>` is a typed event. There are ten types:
+
+| Type | Recorded when | Main fields |
+|---|---|---|
+| `setup` | the run starts, one per recorded setting | `key`, `value`, `source` |
+| `profile` | a run chooses a registered profile | `name`, `by` |
+| `tool` | a tool call returns | `name`, `call_id`, `status`, `observation` |
+| `policy` | the policy rules on a tool call | `action`, `decision`, `rule` |
+| `compaction` | a context strategy changes the history | `strategy`, `tokens_before`, `tokens_after` |
+| `guard` | a guard fires, the test gate included | `guard`, `outcome` |
+| `repair` | a round of the test gate starts or ends | `round`, `outcome`, `tests_failed`, `tests_passed` |
+| `checkpoint` | the run saves its state | `ref` |
+| `cap` | a cap is reached | `limit`, `value` |
+| `parameter` | a model changes a setting it may change | `key`, `old`, `new`, `bound` |
+
+The coding agent records them for you. A loop of your own records one with
+`hr_trace_event()`; `?hr_trace_event` gives every field.
+
+`hr_decisions()` keeps only the events that are choices, and says who made
+each one and which setting governs it. Requests the governor refused are
+listed after them. The setup rows answer "what did this run start with":
+one row for each setting the run records at its start, with where its
+value came from. Not every setting is recorded: `context.max_tokens`, set
+above, is not. `config.rds` in the run folder holds the whole configuration.
+
+```{r}
+dec <- hr_decisions(tr)
+some <- c("model.actor", "context.strategy", "budget.max_usd")
+dec[dec$point == "setup" & dec$config_key %in% some, c("point", "choice", "reason", "actor")]
+dec[dec$point != "setup", c("step", "point", "choice", "reason", "config_key")]
+```
+
+A run can also carry signals, advisory numbers such as the model's stated
+confidence when `oversight.self_confidence` is on. `hr_signals(tr)` lists
+them; this run recorded none. See "Signals" in `vignette("core")`.
+
+### The same readers on a core trace
+
+None of this needs the coding agent. Here is a trace made with one
+`hr_call()` and one event recorded by hand, read with the same functions.
+
+```{r, eval = TRUE}
+small <- hr_trace()
+ans <- hr_call(hr_mock_client(function(messages, params) "Revenue was 45.2."),
+               "What was revenue?",
+               model = "priced-mock", trace = small, label = "ask")
+hr_trace_event(small, "tool", name = "lookup_revenue", call_id = "call_1",
+               status = "ok", observation = "45.2")
+hr_trace_events(small)[, c("step", "label", "note")]
+hr_trace_requests(small)[, c("step", "label", "tokens_in", "tokens_out")]
+hr_trace_cost(small)[, c("model", "calls", "paid_in", "paid_out", "usd")]
+```
+
+## The report and the timeline
+
+`hr_trace_html()` writes the run as one HTML file that opens without R.
+With `timeline = TRUE` the page starts with a drawing of the run from left
+to right.
+
+```{r}
+page <- hr_trace_html(tr, timeline = TRUE, path = tempfile(fileext = ".html"))
+file.exists(page)
+html <- paste(readLines(page), collapse = "\n")
+regmatches(html, regexpr("<desc id=\"timeline[^<]*", html))
+```
+
+The drawing has a bar for each request, taller for more tokens; a row of
+marks for each of these types the run recorded (tool calls, compactions,
+guards, run setup and repair rounds; policy decisions and checkpoints are
+in the tables only), so the compaction and the
+two test gates stand out among the tool calls; and a line for the cost so
+far. It is inline SVG with no script. Each mark names its step when you
+hover over it, and the tables below the drawing hold the same facts. Open
+the page with `utils::browseURL(page)`.
+
+The default, `text = "none"`, leaves every prompt and reply out of the
+page; `text = "collapsed"` puts them in, folded shut. "A report of a run"
+in `vignette("sharing")` covers both, several traces on one page and what
+is safe to share.
+
+A coding-agent run already has a page: `report.html` in its run folder,
+which `ag_report(res)` rebuilds. That page has no timeline. Call
+`hr_trace_html()` as above to get one.
+
+## What did it cost?
+
+`hr_trace_cost()` gives a row per model: the calls, the tokens paid for and
+the cost at the prices registered for the model.
+
+```{r}
+hr_trace_cost(tr)[, c("model", "calls", "paid_in", "paid_out", "usd", "priced")]
+```
+
+`hr_trace_requests()` gives a row per request, with when it started and the
+tokens it carried. The list columns `prompt` and `tools` hold what was sent.
+
+```{r}
+req <- hr_trace_requests(tr)
+req[, c("step", "label", "at_s", "tokens_in", "tokens_out", "cached_in")]
+```
+
+The prompt grows from request to request, so most of each prompt repeats
+the one before. A provider's prompt cache charges less for that repeated
+prefix. `hr_cache_sim()` replays the recorded requests against such a cache
+and prices each one. `prices` is a model id with registered prices, or a
+list of four prices per million tokens.
+
+```{r}
+sim <- hr_cache_sim(req, "priced-mock")
+sim[, c("step", "prompt_tokens", "hit_tokens", "write_tokens", "plain_tokens", "usd")]
+attr(sim, "summary")[c("total_usd", "hit_share")]
+```
+
+`hit_tokens` were read from the cache, `write_tokens` written to it and
+`plain_tokens` neither. Look at the fourth request: it reads nothing. The
+compaction just before it rewrote the history, so the cached prefix no
+longer matched.
+That is the price of a compaction under a prompt cache, and the simulation
+shows it per request.
+
+The simulation counts tokens locally and knows the tools only by name
+(`tool_tokens` gives their size), so it is an estimate. On a run with a
+real provider, `hr_cache_sim_check()` sets it beside what the provider
+reported. Judge the differences before you use the simulated figures. The
+scripted client reports no cache tokens, so `recorded_hit` and
+`recorded_write` are `NA` here; `recorded_prompt` is the prompt size
+counted locally.
+
+```{r}
+chk <- hr_cache_sim_check(tr, "priced-mock")
+chk[1:3, c("step", "recorded_prompt", "simulated_prompt", "recorded_hit", "simulated_hit")]
+```
+
+This prompt cache is the provider's. harnessr's own response cache, which
+answers a repeated request without sending it, is a different thing; see
+"Paying once" in `vignette("runs")`. "Prices" in `vignette("models")`
+covers registering prices.
+
+## What did each module change?
+
+A module is a registered part that a setting switches on: a tool, a context
+strategy, a verifier, a loop. Three things tell you what the modules did:
+the configuration says which are on, a card says what one may do, and the
+trace says how often each fired.
+
+Printing a configuration names the modules it switches on, on its second
+line.
+
+```{r, eval = TRUE}
+writeLines(utils::capture.output(print(config))[1:2])
+```
+
+`hr_module_card()` shows the card of one of them: when it acts, the setting
+that switches it, whether it changes requests or makes calls of its own,
+and the events it records.
+
+```{r, eval = TRUE}
+hr_module_card("context_strategy", "clear_tool_outputs")
+```
+
+`hr_module_indicators()` reads a trace by those cards. It has a row for
+every module with a card, with `fires`, the count of its events in this
+run, and the steps of the first and last.
+
+```{r}
+ind <- hr_module_indicators(tr)
+ind[ind$fires > 0 | ind$name %in% c("bash", "search", "run_tests", "tests"),
+    c("kind", "name", "fires", "first_step", "last_step")]
+```
+
+A row with 0 for a module that was on is the useful one: `bash`, `search`
+and `run_tests` were offered and never called. `react_min` is the loop;
+its count is the policy, checkpoint and repair events. Tool and compaction
+events are counted under the tool or strategy they name, and the two
+`test_gate` guard events under no module. Two cautions. The table also
+lists modules that were off; compare it with the "Modules on:" line. And a
+module is counted only by the events its card declares. The `tests`
+verifier declares none, so it reads 0 although the gate ran twice; the
+gate's rounds are the `repair` events, counted under the loop.
+
+`hr_module_graph()` draws every registered module as an SVG and returns it
+as one string. The modules a configuration switches on have a heavier
+outline and the word "on". Give `path` to write a file, or `kind` to draw
+some kinds only.
+
+```{r, eval = TRUE}
+svg <- hr_module_graph(config, kind = "context_strategy")
+regmatches(svg, regexpr("<desc[^<]*", svg))
+```
+
+For a compaction, the trace can say exactly what was cut.
+`hr_context_removed()` gives a row per message a compaction removed, cut to
+a stub or folded into a summary, with its full text read back from the
+last request that held it.
+
+```{r}
+gone <- hr_context_removed(tr)
+gone[, c("step", "request_ref", "source", "call_id", "tokens", "action", "found")]
+substr(gone$text, 1, 60)
+```
+
+The compaction replaced the first view of the notes, the largest message
+in the history, with a stub. "Module cards" in `vignette("extending")` covers
+writing a card for a module of your own, and "Defaults" in
+`vignette("configuration")` the settings behind the "Modules on:" line.
+
+## Another context strategy, offline
+
+The run used `clear_tool_outputs`. Would another strategy have sent fewer
+tokens, or kept something this one cut? `hr_context_replay()` answers from
+the recorded trace. It rebuilds the history the run grew, undoes the run's
+own compaction, and applies the strategy you name at each request, as the
+loop would. `plant` names strings to look for in what each request would
+have sent.
+
+```{r}
+rp <- hr_context_replay(tr, "none", budget = 4000,
+                        plant = c(notes = "Line 20 of the notes"))
+rp
+```
+
+Compare `tokens` with `tokens_in` in the table of requests above: with no
+strategy the last four requests would each have carried about 1,500 tokens
+more than the run sent. The planted line is in every request from the
+first view of the notes on.
+`hr_context_compare()` puts several strategies side by side, one row each.
+With `prices`, each replay is priced under the cache simulation above.
+
+```{r}
+hr_context_compare(tr, c("none", "clear_tool_outputs", "state_snapshot"),
+                   budget = 4000, prices = "priced-mock",
+                   plant = c(notes = "Line 20 of the notes", task = "add one"))
+```
+
+`plant_survival` is the share of planted strings that every request kept
+once they had appeared. Here it is 1 for every strategy: the run viewed
+the notes twice, and each strategy kept a copy in every request.
+
+Three limits. No model is called, so the replies are the recorded ones: the
+replay shows what each request would have carried, not what the model would
+have done with it. A strategy that writes summaries needs a model, so it is
+refused unless you pass `client = hr_mock_client()` to answer in its place.
+And a message the run's own strategy dropped before any request sent it
+cannot be restored.
+
+This is not `ag_replay()`, which runs the whole agent again on the recorded
+replies, tools and tests included ("Stopping, resuming and replaying" in
+`vignette("agent")`). "Context strategies" in `vignette("context")` covers
+the strategies themselves.
+
+## Why did it fail?
+
+Here is a run that fails: one wrong edit, and a model that says "Done."
+twice. One repair round is allowed.
+
+```{r}
+stubborn <- hr_script_client(list(edit("d1", "x + 0", "x + 2"), "Done.", "Still done."))
+res2 <- ag_run(task, stubborn, hr_config("automated", repair.rounds = 1),
+               model = "priced-mock", run_dir = file.path(runs, "failed"))
+c(status = res2$status, stop_reason = res2$stop_reason, failure_kind = res2$failure_kind)
+res$failure_kind
+```
+
+`status` is the terminal state and `stop_reason` what ended the loop.
+`failure_kind` says why a run that did not pass failed, and is `NA` for a
+run that passed. Here the tests the model could see still failed at the
+end. Other kinds are `"no_patch"`, `"tests_failed:hidden_only"` and
+`"cap:max_usd"`; "Why a run did not pass" in `vignette("agent")` lists
+every kind.
+
+`ag_trace_mine()` reads one run's trace for the patterns behind a failure:
+compactions and how much of what they cut was mentioned again, repeated
+tool results and calls, the largest turns, streaks of failed calls, and
+three kinds of surprise, such as a final reply that claims success when the
+last visible test result did not pass.
+
+```{r}
+mined <- ag_trace_mine(tr)
+names(mined)
+mined$repeated_steps
+mined$duplicates[, c("tools", "results", "duplicates", "duplicate_tokens", "share")]
+```
+
+The first run viewed the notes twice. The third view repeated the first
+while the first result was still in the history (`visible`), and half of
+its view tokens were duplicates.
+
+`ag_diagnose()` reads every run under a folder, at any depth. Printing it
+gives the statuses and the findings in words.
+
+```{r}
+d <- ag_diagnose(runs)
+d
+d$runs[, c("status", "stop_reason", "steps", "tool_calls", "compactions", "repeat_views")]
+```
+
+Besides `d$runs`, `d$issues` (a row per problem) and `d$findings`, it has
+three tables. `d$modules` is `hr_module_indicators()` for each run.
+`d$fill` says how full the requests were against `context.max_tokens`.
+`d$duplicate_share` gives the share of tool-result tokens that repeated an
+earlier result.
+
+```{r}
+cbind(run = basename(d$fill$run_dir),
+      d$fill[, c("requests", "max_tokens", "fill_max", "share_over_half")])
+cbind(run = basename(d$duplicate_share$run_dir),
+      d$duplicate_share[, c("results", "tokens", "duplicate_tokens", "duplicate_share")])
+```
+
+To try again after a failure, `ag_restart_brief_from_trace()` writes what a
+fresh run needs to know, in Markdown, from the trace alone: the task, the
+constraints, the files changed, the last test result the model was shown
+and what was tried. Hidden test output is never read.
+
+```{r}
+brief <- ag_restart_brief_from_trace(res2$trace)
+writeLines(grep("^## |^- ", strsplit(brief, "\n")[[1]], value = TRUE))
+```
+
+"What a run did" in `vignette("agent")` says more on reading many runs,
+"Auditing runs" in `vignette("agent-safety")` looks for credentials and
+planted markers in what runs kept, and "Findings" in
+`vignette("experiments")` reads findings over many runs.
+
+## Later and elsewhere
+
+`hr_trace_save()` writes a trace to a file and `hr_trace_read()` reads it
+back; a coding-agent run has already written `trace.json`. The readers in
+this guide work the same on a trace read from a file.
+
+```{r}
+saved <- hr_trace_read(file.path(res$run_dir, "trace.json"))
+nrow(hr_trace_events(saved)) == nrow(ev)
+```
+
+"Trace files" and "A run store" in `vignette("sharing")` cover keeping
+runs, and "Replaying a run" in `vignette("runs")` covers
+`hr_replay_client()`, which answers the same requests again from a saved
+trace.
+
+## Next
+
+- `vignette("core")`: the trace, typed events and signals.
+- `vignette("runs")`: limits, the response cache and replaying a run.
+- `vignette("sharing")`: trace files, the HTML report and the run store.
+- `vignette("agent")`: the coding agent, its run folder and its terminal
+  states.
+- `vignette("configuration")`: profiles, caps and every setting.
+- `vignette("context")`: context strategies.
+- `vignette("extending")`: modules of your own and their cards.
+- `vignette("experiments")`: from findings to a tested change.

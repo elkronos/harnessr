@@ -125,8 +125,12 @@
 #'   and the tables below it hold the same facts.
 #' @return `path`, invisibly. The file is UTF-8 whatever the session's
 #'   locale.
-#' @seealso [hr_trace_events()], [hr_trace_summary()], [hr_trace_cost()],
-#'   [hr_trace_read()], [hr_trace_save()]
+#' @seealso [hr_trace_events()] and [hr_trace_event()] for the events the
+#'   report lists, [hr_module_indicators()] for the same trace read by
+#'   module, [ag_report()] for the page of a coding-agent run, which
+#'   contains this report, [ag_diagnose()] for a folder of runs,
+#'   [hr_trace_summary()], [hr_trace_cost()], [hr_trace_read()],
+#'   [hr_trace_save()], and `vignette("observe")`
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")

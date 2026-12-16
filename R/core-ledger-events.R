@@ -29,12 +29,14 @@
 
 #' Record a typed event of a run
 #'
-#' `hr_trace_event()` records one event of an agent run on a trace: a tool
+#' `hr_trace_event()` records one typed event of a run on a trace: a tool
 #' call, a policy decision, a compaction, a cap reached, a guard that
-#' fired, a checkpoint, a profile chosen, or a setting a model changed. It
+#' fired, a checkpoint, a profile chosen, a setting a model changed, a
+#' setting the run started with, or a round of the test gate. It
 #' is kept as a step labelled `"event.<type>"`, so [hr_trace_events()]
 #' lists it in order with the rest, [hr_trace_save()] keeps it, and
-#' [hr_trace_html()] gives each type present a section of its own. A trace with no typed events reads and prints as before.
+#' [hr_trace_html()] gives each type present a section of its own. A trace
+#' with no typed events reads and prints as before.
 #'
 #' Each type needs some fields; any other named field is kept too.
 #'
@@ -80,7 +82,9 @@
 #'   `"repair"`.
 #' @param ... The event's fields, by name.
 #' @return The trace, invisibly.
-#' @seealso [hr_trace_events()], [hr_trace_html()], [hr_decisions()]
+#' @seealso [hr_trace_events()], [hr_trace_html()], [hr_decisions()],
+#'   [hr_module_indicators()] to count the events by module, and
+#'   `vignette("observe")`
 #' @family harness
 #' @export
 #' @examples

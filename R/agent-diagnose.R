@@ -65,14 +65,23 @@
 #'       text, white space aside, an earlier result in the run had) and
 #'       `duplicate_share`.}
 #'   }
-#' @seealso [ag_audit()], [ag_result()], [ag_report()], [hr_findings()]
+#' @seealso [ag_trace_mine()] for one run's compactions, repeats and
+#'   surprises, [ag_report()] and [hr_trace_html()] for the page of one run,
+#'   [hr_module_indicators()], [ag_audit()], [ag_result()], [hr_findings()],
+#'   and `vignette("observe")`
 #' @family agent
 #' @export
 #' @examples
 #' \dontrun{
-#' d <- ag_diagnose("dev/agent-runs")
+#' # Not run: `res` is the result of the scripted run in the examples of
+#' # ?ag_run, which needs git. A folder of run folders works the same way.
+#' d <- ag_diagnose(res$run_dir)
 #' d
+#' d$runs[, c("task", "status", "steps", "tool_calls", "tool_errors")]
 #' table(d$issues$kind, d$issues$what)
+#' # The modules that fired, and what stands out in words.
+#' d$modules[d$modules$fires > 0, c("kind", "name", "fires")]
+#' d$findings
 #' }
 ag_diagnose <- function(path) {
   if (!ag_is_string(path) || !dir.exists(path)) {

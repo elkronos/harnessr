@@ -16,14 +16,28 @@ sends requests to a model, holds them to limits and keeps the record of each
 one. The document layer, the `gr_` functions, reads files, cuts them into
 chunks and asks questions of them through the core. The coding-agent layer,
 the `ag_` functions, runs a model on a task in a copy of a repository, also
-through the core. Each paragraph below names one guide and
-the functions it shows. Every guide runs offline with no API key, and once
-the package is installed each one is also in R as `vignette("name")`. This
-page describes the version below:
+through the core. The table says where to start for each goal. Below it,
+each paragraph names one guide and the functions it shows. Every guide runs
+offline with no API key, and once the package is installed each one is also
+in R as `vignette("name")`. This page describes the version below:
 
 ```{r}
 packageVersion("harnessr")
 ```
+
+## Where to start
+
+| I want to | Start with | Then |
+|---|---|---|
+| call a model with limits and a record | `vignette("core")` | `vignette("runs")`, `vignette("models")` |
+| ask a question of one document | `vignette("harnessr")` (Get started) | `vignette("readers")` |
+| review a folder of documents | `vignette("review")` | `vignette("ingest")` |
+| run a coding agent on a repository | `vignette("agent")` | `vignette("configuration")`, `vignette("agent-safety")` |
+| see what a run did, what it cost and why it failed | `vignette("observe")` | `vignette("sharing")`, `vignette("agent")` |
+| see which modules a configuration switches on, and whether they fired | `vignette("observe")` | `vignette("configuration")`, `vignette("extending")` |
+| replay a recorded run offline | `vignette("observe")` | `vignette("runs")`, `vignette("agent")` |
+| compare settings before changing one | `vignette("evaluate")` | `vignette("compare")`, `vignette("experiments")` |
+| add a reader, tool or step of my own | `vignette("extending")` | `vignette("compose")` |
 
 ## Get started
 
@@ -40,8 +54,8 @@ glossary closes it.
 model with `hr_call()` and what its result holds, every kind of client
 (`hr_client()`, `hr_ellmer_client()`, `hr_backend_client()`,
 `hr_mock_client()`) and the trace that records a run (`hr_trace()`,
-`hr_trace_summary()`, `hr_trace_cost()`, `hr_trace_events()`). Later sections
-cover structured replies and the schemas that check settings, running a program
+`hr_trace_summary()`, `hr_trace_cost()`, `hr_trace_events()`) and the typed
+events a harness adds to it (`hr_trace_event()`). Later sections cover structured replies and the schemas that check settings, running a program
 to check a reply and the credentials that program cannot see, signals, and
 errors by class.
 
@@ -69,10 +83,22 @@ governor for a benchmark or a batch (`hr_governor()`), paying once with a cache
 (`hr_cache()`, `hr_cache_client()`), repeated draws, replaying a run from its
 trace with `hr_replay_client()`, and what each recipe costs.
 
+**What a run did**, `vignette("observe")`. Reading a recorded run back, with
+no model. What it did: its events and the choices it made
+(`hr_trace_events()`, `hr_decisions()`), and one HTML page with a timeline of
+its steps (`hr_trace_html()` with `timeline = TRUE`). What it cost, request by
+request (`hr_trace_requests()`), and what a prompt cache would have cost
+(`hr_cache_sim()`). Which modules the configuration switched on, how often
+each fired (`hr_module_indicators()`) and a drawing of them
+(`hr_module_graph()`). The same run under another context strategy
+(`hr_context_replay()`). And why a coding-agent run failed
+(`ag_trace_mine()` for one run, `ag_diagnose()` for a folder of them).
+
 **Saving and sharing runs**, `vignette("sharing")`. Keeping runs past the
 session and handing them on. Trace files (`hr_trace_save()`,
 `hr_trace_read()`), the HTML report of a run or a benchmark
-(`hr_trace_html()`), a methods paragraph for a paper (`gr_methods_text()`),
+(`hr_trace_html()`), with a timeline of a run's steps (`timeline = TRUE`), a
+methods paragraph for a paper (`gr_methods_text()`),
 the benchmark file (`hr_bench_save()`, `hr_bench_read()`) and the rubric,
 validation and registration files a judge needs. A run store (`hr_store()`,
 `hr_store_put()`, `hr_store_runs()`) keeps runs on one side and what they are
@@ -153,6 +179,12 @@ extractors, cleaners, segmenters, readers and embedders
 (`gr_register_reader()` and the others), declaring their calls and cost
 (`hr_cost()`), registering a module of any kind with `hr_register()`, and
 checking it against the contract (`gr_check_reader()`, `hr_check_module()`).
+The kinds beyond documents are here too: a read-only tool for the coding
+agent (`ag_tool()`), a verifier, sandboxes and loops, and a kind of object
+in the run store (`hr_register_store_kind()`). A module card (`hr_card()`,
+`hr_module_card()`) says what a module is for, the setting that switches it
+and the events it records; `hr_module_indicators()` counts from a trace how
+often each fired, and `hr_module_graph()` draws which are on.
 
 ## Coding agent
 
@@ -160,13 +192,15 @@ checking it against the contract (`gr_check_reader()`, `hr_check_module()`).
 task (`ag_task()`) run to a terminal state (`ag_run()`): the sandbox
 (`ag_sandbox()`), the tools, the policy on every call (`ag_policy()`), the
 test gate and repair rounds, the caps, stopping a run with a STOP file,
-resuming it (`ag_resume()`), replaying it (`ag_replay()`), the report
-(`ag_report()`), diagnosing finished runs (`ag_diagnose()`), and the container a real-model run needs
-(`ag_sandbox_image()`).
+resuming it (`ag_resume()`), replaying it (`ag_replay()`), the run folder
+and its report (`ag_report()`), why a run did not pass, reading one finished
+run (`ag_trace_mine()`) or a folder of them (`ag_diagnose()`), and the
+container a real-model run needs (`ag_sandbox_image()`).
 
 **Run configuration: profiles, caps and who sets what**,
 `vignette("configuration")`. The settings a coding-agent run reads
-(`hr_config()`), with their defaults; the three profiles
+(`hr_config()`), with their defaults and the "Modules on:" line a printed
+configuration shows above its settings; the three profiles
 (`hr_config_profile()`); the hash that names a configuration
 (`hr_config_hash()`) and the difference between two (`hr_config_diff()`);
 the caps a run holds to (`hr_config_governor()`) and how a person switches

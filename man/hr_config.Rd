@@ -44,7 +44,10 @@ values; each layer wins over the one before.
 \details{
 Almost every default is a starting value inferred from the literature,
 not one tested on your models; \code{\link[=print]{print()}} shows each setting's basis and
-groups the guesses. Caps are on by default. Set a cap to \code{Inf} to switch
+groups the guesses. The second printed line, "Modules on:", names every
+registered module with a card (see \code{\link[=hr_card]{hr_card()}}) that the configuration
+switches on, with its kind; \code{\link[=hr_module_graph]{hr_module_graph()}} draws the same as
+a picture. Caps are on by default. Set a cap to \code{Inf} to switch
 it off: the configuration lists it in \verb{$caps_off}, and its print says so.
 \verb{caps =} sets several at once by short name, and \code{caps = "off"} switches
 them all off.
@@ -68,6 +71,10 @@ cfg <- hr_config("laptop", budget.max_usd = 1)
 cfg$values$budget.max_usd
 hr_config_hash(cfg)
 
+# The first two printed lines: the profile and hash, then the modules the
+# configuration switches on. The settings follow.
+head(capture.output(print(hr_config("laptop", context.strategy = "none"))), 2)
+
 # A cap switched off is listed.
 hr_config("laptop", budget.max_steps = Inf)$caps_off
 
@@ -76,7 +83,10 @@ hr_config("laptop", caps = list(usd = 1, minutes = 10))$values$budget.max_wall_c
 hr_config("laptop", caps = "off")$caps_off
 }
 \seealso{
-\code{\link[=hr_config_hash]{hr_config_hash()}}, \code{\link[=hr_config_diff]{hr_config_diff()}}, \code{\link[=hr_config_profile]{hr_config_profile()}}
+\code{\link[=hr_config_hash]{hr_config_hash()}}, \code{\link[=hr_config_diff]{hr_config_diff()}}, \code{\link[=hr_config_profile]{hr_config_profile()}};
+\code{\link[=hr_module_graph]{hr_module_graph()}} and \code{\link[=hr_card]{hr_card()}} for the modules a configuration
+switches on, \code{\link[=hr_decisions]{hr_decisions()}} for the choices a run made, and
+\code{\link[=ag_run]{ag_run()}}, which takes one
 
 Other harness: 
 \code{\link{gr_arm}()},

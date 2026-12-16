@@ -441,7 +441,10 @@ config_caps <- function(caps) {
 #'
 #' Almost every default is a starting value inferred from the literature,
 #' not one tested on your models; [print()] shows each setting's basis and
-#' groups the guesses. Caps are on by default. Set a cap to `Inf` to switch
+#' groups the guesses. The second printed line, "Modules on:", names every
+#' registered module with a card (see [hr_card()]) that the configuration
+#' switches on, with its kind; [hr_module_graph()] draws the same as
+#' a picture. Caps are on by default. Set a cap to `Inf` to switch
 #' it off: the configuration lists it in `$caps_off`, and its print says so.
 #' `caps =` sets several at once by short name, and `caps = "off"` switches
 #' them all off.
@@ -477,13 +480,20 @@ config_caps <- function(caps) {
 #'   set by the profile, the overlay or you), `caps_off` (the caps set to
 #'   `Inf`), `given` (the names you set, by name or through `caps`) and, when
 #'   one was given, `overlay`.
-#' @seealso [hr_config_hash()], [hr_config_diff()], [hr_config_profile()]
+#' @seealso [hr_config_hash()], [hr_config_diff()], [hr_config_profile()];
+#'   [hr_module_graph()] and [hr_card()] for the modules a configuration
+#'   switches on, [hr_decisions()] for the choices a run made, and
+#'   [ag_run()], which takes one
 #' @family harness
 #' @export
 #' @examples
 #' cfg <- hr_config("laptop", budget.max_usd = 1)
 #' cfg$values$budget.max_usd
 #' hr_config_hash(cfg)
+#'
+#' # The first two printed lines: the profile and hash, then the modules the
+#' # configuration switches on. The settings follow.
+#' head(capture.output(print(hr_config("laptop", context.strategy = "none"))), 2)
 #'
 #' # A cap switched off is listed.
 #' hr_config("laptop", budget.max_steps = Inf)$caps_off

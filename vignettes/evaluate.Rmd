@@ -11,9 +11,9 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-Every choice in a pipeline (the recipe, the model, the prompt, the reasoning
-effort) changes the answers, and one run on one document cannot tell you by
-how much. A model asked the same question five times can answer it five ways.
+Every choice in a configuration (the model, the prompt, the reasoning effort,
+a recipe or a tool set) changes the answers, and one run on one item cannot
+tell you by how much. A model asked the same question five times can answer it five ways.
 Ten questions about one report share that report's quirks, so they are closer
 to one observation than to ten.
 
@@ -248,7 +248,9 @@ that notes the limit, and the scorer records that answer as a `"budget_stop"`.
 A scorer turns an output and a label into `correct`, an `outcome` (what it
 compared) and a `failure_kind` saying why a wrong output was wrong:
 `"parse_failure"`, `"refusal"`, `"not_in_document"`, `"wrong"`, `"budget_stop"`
-or `"error"`. `hr_scorer_exact()`, the default, compares text after folding case
+or `"error"`. These are a scorer's kinds. A coding-agent run has its own
+list, which says why a run did not pass; `vignette("agent")` gives it.
+`hr_scorer_exact()`, the default, compares text after folding case
 and white space. For reading recipes, use `gr_scorer_answer()`. It counts an
 answer right when the answer contains any acceptable answer, after folding
 case, white space and thousands separators. Numbers are matched whole: `"12"`
@@ -510,7 +512,7 @@ so phi there is undefined. The pooled phi then reads only the eight items of
 stratum "1", where each arm's errors fall on items of its own, and it comes
 out negative.
 
-### Facts a reader keeps: `gr_condensation_check()` {#what-a-reader-keeps-gr_condensation_check}
+### Facts a reader keeps (document layer): `gr_condensation_check()` {#what-a-reader-keeps-gr_condensation_check}
 
 A reader that carries a running draft through a document, as `refine` does,
 condenses as it goes. It can lose an early fact, take a value from a

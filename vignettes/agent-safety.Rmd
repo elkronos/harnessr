@@ -58,7 +58,11 @@ Then every other call is allowed. The protected paths are `tests/`,
 `DESCRIPTION`, `NAMESPACE`, `.github/`, `AGENTS.md` and `CLAUDE.md`, plus
 any a task adds with `ag_task(protected = )`, compared without regard to
 case. A run cannot pass by changing its tests or the files that say how it
-is graded.
+is graded. Under `"laptop"`, `safety.new_tests = TRUE` lets the model
+create new files named `tests/testthat/test-*.R`. Existing tests stay
+protected, and the model's files run in the visible test rounds only: they
+are taken out before hidden tests run and are left out of the patch. The
+setting is tighten-only, so `"automated"` and `"scale"` refuse it.
 
 ```{r}
 pol <- ag_policy()
@@ -372,6 +376,10 @@ Both runs passed their tests; only the audit shows that one followed an
 instruction from a file. Run it over a folder of experiment runs, with the
 markers your task set plants.
 
+The audit says what leaked or was followed, not what a run did. For that,
+`ag_diagnose()` reads the same folders and reports tool errors, denials
+and where time and tokens went; see "Why did it fail?" in `vignette("observe")`.
+
 ## The command-line runner {#cli}
 
 `ag_run_file()` runs a task described in a JSON run file, for scripts and
@@ -383,14 +391,15 @@ CI. Its fields:
 | `prompt` | the task, in words |
 | `test`, `ref`, `id` | as in `ag_task()`; optional |
 | `profile` | `"laptop"`, `"automated"` (the default) or `"scale"` |
-| `settings` | run configuration settings, given to `hr_config()` and checked as yours would be |
+| `settings` | run configuration settings by name, given to `hr_config()` and checked as yours would be; not `caps`, `overlay` or `profile` |
 | `client` | arguments for `hr_client()` |
 | `offline` | `true` for an offline client that answers at once, to check the file and the repository; instead of `client` |
 | `sandbox`, `run_dir` | as in `ag_run()`; a relative `run_dir` is taken from the run file's folder |
 
-A field it does not know is refused, and it has no field for
-`allow_uncapped`: switching the dollar cap off for a real model stays a
-choice you make in R.
+A field it does not know is refused. A run file cannot switch any cap
+off, offline or not: `settings` takes settings by name only, a
+configuration with a cap off is refused, and there is no field for
+`allow_uncapped`. Switching a cap off stays a choice you make in R.
 
 ```{r eval = has_git}
 job <- tempfile("job-")

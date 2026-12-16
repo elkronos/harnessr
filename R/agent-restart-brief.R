@@ -215,6 +215,7 @@ ag_restart_brief <- function(state, ctx) {
 #' @param constraints `NULL`, or the constraints to list, word for word.
 #' @return The brief, a string of class `"ag_brief"`, in Markdown.
 #' @seealso [ag_trace_mine()], [ag_resume()]
+#' @family agent
 #' @export
 #' @examples
 #' tr <- hr_trace()

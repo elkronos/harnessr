@@ -8,6 +8,7 @@ vignette: >
 ---
 
 ```{r setup, include = FALSE}
+has_git <- nzchar(Sys.which("git"))
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
@@ -25,9 +26,8 @@ harnessr is a harness for calls to large language models. It has three layers:
   patch with a record of every step.
 
 The document and agent layers are built on the core and use only its exported
-functions. Most of this guide covers the core and the document layer;
-"The coding-agent layer" near the end points to the guides for the third. You
-need no experience with language models.
+functions. This guide gives each layer one worked example, then shows how to
+read the record of a run. You need no experience with language models.
 
 The examples below that run use a stand-in model offline, so they need no
 account and cost nothing.
@@ -240,9 +240,31 @@ The trace `tr` now holds one row for the request. Its `label` is the row's
 as.data.frame(tr)[, c("stage", "model", "tokens_in", "tokens_out", "usd")]
 ```
 
+A trace also records events: things that happened in a run and were not
+requests, such as a request refused at a limit or a tool call of a coding
+agent. `hr_trace_events()` returns one row per event. One plain call that
+succeeded has none, so this shows only the columns; "What a run did" below
+reads the events of an agent run:
+
+```{r}
+hr_trace_events(tr)
+```
+
+`hr_trace_html()` writes a trace as one HTML page you can open in a browser or
+send to someone. `timeline = TRUE` adds a drawing of the run's steps from left
+to right, with a bar for each request and the cost so far as a line. It
+returns the path of the file:
+
+```{r}
+page <- hr_trace_html(tr, tempfile(fileext = ".html"), timeline = TRUE)
+file.exists(page)
+```
+
 `hr_trace_save()` writes a trace to a file, and `hr_replay_client()` answers
 the same calls from that file later, with no model and no key. "The trace" in
-`vignette("core")` covers what it records, and `vignette("runs")` covers replay.
+`vignette("core")` covers what it records, `vignette("runs")` covers replay,
+and `vignette("observe")` reads a run back for what it did, what it cost and
+why it failed.
 
 ### Prices and limits
 
@@ -653,7 +675,7 @@ which documents meet your criteria, `gr_extract()` builds a table of the details
 you ask for, and `gr_synthesise()` writes up the findings with each statement
 citing the study it came from. `vignette("review")` covers each of these.
 
-## The coding-agent layer
+## A coding-agent run
 
 The `ag_` functions point a model at a git repository. `ag_task()` says what to
 change and which tests check it, and `ag_run()` runs the task in a sandbox: a
@@ -664,18 +686,109 @@ ends in one of eight states, such as `"passed"` or `"budget"`, and returns its
 change as a patch. Your working tree changes only when you turn on applying
 patches and the tests pass.
 
-A run is set up by a run configuration from `hr_config()`. Its money, step,
-time, call and token caps are on by default. You can switch a cap off with an
-explicit argument, and the run then says so in its record and its report.
+The example needs git. Where git is not installed, the chunks in this section
+and the next are shown and not run. Here is a small repository: a function
+`f()` that should add one, and a test that says so.
 
-- `vignette("agent")`: tasks, sandboxes, tools and what a run returns.
-- `vignette("configuration")`: `hr_config()`, its profiles, its caps and who
-  may change each setting.
-- `vignette("experiments")`: running arms over a task set, reading what the
-  runs show, and testing a proposed change on held-out tasks before anyone
-  adopts it.
-- `vignette("agent-safety")`: the sandbox, the policy and what keeps
-  credentials out of a run.
+```{r eval = has_git}
+make_repo <- function(files) {
+  dir <- tempfile("toy-")
+  for (f in names(files)) {
+    dir.create(dirname(file.path(dir, f)), recursive = TRUE, showWarnings = FALSE)
+    writeLines(files[[f]], file.path(dir, f))
+  }
+  git <- function(...) system2("git", c("-C", dir, ...), stdout = FALSE, stderr = FALSE)
+  git("init", "--quiet")
+  git("add", "-A")
+  git("-c", "user.name=you", "-c", "user.email=you@example.org", "commit", "--quiet",
+      "-m", "start")
+  dir
+}
+repo <- make_repo(list(
+  "R/a.R" = "f <- function(x) x + 0",
+  "tests/testthat/helper-load.R" =
+    "for (f in list.files('../../R', full.names = TRUE)) source(f)",
+  "tests/testthat/test-a.R" = "test_that('f adds one', expect_equal(f(1), 2))"))
+task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
+```
+
+A real model decides which tools to call. Here `hr_script_client()` plays the
+part with replies written in advance: it views the file, edits it, then
+replies with no tool call, which means it thinks it is done.
+
+```{r eval = has_git}
+tool_call <- function(id, name, ...) {
+  list(id = id, name = name, arguments = jsonlite::toJSON(list(...), auto_unbox = TRUE))
+}
+model <- hr_script_client(list(
+  list(reply = "", tool_calls = list(tool_call("c1", "view", path = "R/a.R"))),
+  list(reply = "", tool_calls = list(tool_call("c2", "edit", path = "R/a.R",
+                                               old_text = "x + 0", new_text = "x + 1"))),
+  "I changed f() to add one."))
+```
+
+`ag_run()` runs the task under a run configuration from `hr_config()`. Its
+money, step, time, call and token caps are on by default. You can switch a cap
+off with an explicit argument, and the run then says so in its record and its
+report. The `"automated"` profile is the one for runs nobody watches.
+
+```{r eval = has_git}
+run_dir <- tempfile("run-")
+run <- ag_run(task, model, hr_config("automated"), model = "mock-model", run_dir = run_dir)
+run
+cat(run$patch)
+```
+
+The run passed: after the model finished, the tests ran in the sandbox and
+passed. The patch is the change against the commit the run started from, and
+nothing was written to `repo`. Every run also writes one folder, the *run
+folder*:
+
+```{r eval = has_git}
+list.files(run_dir)
+```
+
+`vignette("agent")` covers tasks, sandboxes, tools and each file of the run
+folder. `vignette("configuration")` covers `hr_config()`, its profiles, its
+caps and who may change each setting. `vignette("agent-safety")` covers the
+sandbox, the policy and what keeps credentials out of a run.
+`vignette("experiments")` covers running arms over a task set and testing a
+proposed change on held-out tasks before anyone adopts it.
+
+## What a run did
+
+The run folder and the trace answer what a run did after it has ended, with no
+model and no key. `ag_diagnose()` reads the trace of each run under a folder
+and changes nothing. Its `runs` data frame has one row per run:
+
+```{r eval = has_git}
+d <- ag_diagnose(run_dir)
+d$runs[, c("status", "steps", "tool_calls", "tool_errors", "denials", "usd")]
+```
+
+The result carries the run's trace in `run$trace`. Its events say what happened
+between the requests. Here they include the steps of the run's setup, a policy
+check and a tool call for each of the two calls the model made, and a
+checkpoint after each step.
+
+```{r eval = has_git}
+table(hr_trace_events(run$trace)$label)
+```
+
+A run configuration switches modules on: the tools, the loop, the way context
+is kept in bounds and the check on the result. Printing a configuration names
+them in its "Modules on:" line, above the table of settings:
+
+```{r}
+out <- capture.output(print(hr_config("automated")))
+writeLines(strwrap(grep("^Modules on:", out, value = TRUE), exdent = 2))
+```
+
+`report.html` in the run folder is a page for reading the run, and
+`ag_replay(run_dir)` runs it again from its recording, with no model, and
+checks that the patch comes out the same. `vignette("observe")` answers the
+questions in turn: what did it do, what did it cost, what did each module
+change, and why did it fail.
 
 ```{r include = FALSE}
 hr_options(old)
@@ -683,55 +796,30 @@ hr_options(old)
 
 ## Next {#where-to-go-next}
 
+Pick the row that matches what you want to do:
+
+| I want to | Start with | Then |
+|---|---|---|
+| call a model with limits and a record | `vignette("core")` | `vignette("runs")`, `vignette("models")` |
+| ask a question of one document | this guide (Get started) | `vignette("readers")` |
+| review a folder of documents | `vignette("review")` | `vignette("ingest")` |
+| run a coding agent on a repository | `vignette("agent")` | `vignette("configuration")`, `vignette("agent-safety")` |
+| see what a run did, what it cost and why it failed | `vignette("observe")` | `vignette("sharing")`, `vignette("agent")` |
+| see which modules a configuration switches on, and whether they fired | `vignette("observe")` | `vignette("configuration")`, `vignette("extending")` |
+| replay a recorded run offline | `vignette("observe")` | `vignette("runs")`, `vignette("agent")` |
+| compare settings before changing one | `vignette("evaluate")` | `vignette("compare")`, `vignette("experiments")` |
+| add a reader, tool or step of my own | `vignette("extending")` | `vignette("compose")` |
+
 `vignette("articles")` gives one paragraph per guide, with the functions each
-one shows.
-
-The core guides:
-
-- `vignette("core")`: the calls underneath every guide here: clients, what a
-  call returns, the trace, structured replies and errors by class.
-- `vignette("models")`: what harnessr knows about a model, the prices you set,
-  cost estimates and token counts.
-- `vignette("context")`: how a prompt is kept inside a model's context window,
-  and what is cut when it does not fit.
-- `vignette("effort")`: how hard a reasoning model reasons, by stage or raised
-  only when a stage goes wrong, and what that costs.
-- `vignette("runs")`: limits and the governor, caching a run so you pay for it
-  once, and replaying it.
-- `vignette("sharing")`: trace and benchmark files, an HTML page of a run, and
-  a store that keeps many runs and copies them into a database.
-- `vignette("compose")`: building a run of your own from steps, and comparing
-  it with the recipes.
-- `vignette("evaluate")` and `vignette("compare")`: benchmarks and
-  comparisons of configurations, with intervals.
-- `vignette("judges")`: a model judge, its rubric, and the human review that
-  validates it.
-- `vignette("settings")`: every setting of every stage, with its default and
-  where the default came from.
-- `?hr_options`: every option, with its default.
-
-The document guides:
-
-- `vignette("ingest")`: getting text out of PDFs, Word files, web pages and
-  scans, and cleaning it.
-- `vignette("segment")`: cutting documents into chunks, and comparing chunkings
-  before you spend anything.
-- `vignette("readers")`: the reading strategies and recipes, what each costs,
-  and how to choose.
-- `vignette("review")`: many documents and literature reviews, from a search
-  export to a written review.
-- `vignette("extending")`: adding your own extractors, cleaners, segmenters,
-  readers and embedders.
-
-The coding-agent guides are `vignette("agent")`, `vignette("configuration")`,
-`vignette("experiments")` and `vignette("agent-safety")`, listed in "The
-coding-agent layer" above.
-
-`browseVignettes("harnessr")` lists all the guides.
+one shows. `browseVignettes("harnessr")` lists all the guides, and
+`?hr_options` lists every option with its default.
 
 ## Glossary
 
 **API key**: a password identifying your account to a provider.
+
+**Cap**: a limit on money, steps, time, calls or tokens that ends a run when
+it is reached.
 
 **Chunk**: a piece of a document small enough to send to the model.
 
@@ -739,6 +827,9 @@ coding-agent layer" above.
 
 **Embedding**: a list of numbers standing for a piece of text, used to find
 chunks similar to a question.
+
+**Event**: something a trace records that is not a request, such as a tool
+call, a policy decision or a refused request. `hr_trace_events()` lists them.
 
 **Evidence**: the text an answer rests on, in `ans$evidence`.
 
@@ -752,6 +843,9 @@ and were left out, the run stopped early, a reading strategy fell back to a
 simpler method, or pages of the document never became text. Printing the answer
 says which.
 
+**Patch**: the change a coding-agent run returns, as a diff against the commit
+it started from.
+
 **Prompt**: the text sent to a model in one request.
 
 **Provider**: the company or program that runs the model.
@@ -760,9 +854,17 @@ says which.
 
 **Recipe**: a named combination of an ingest, a segmentation and a reader.
 
+**Run folder**: the files one coding-agent run writes, among them `run.json`,
+`trace.json`, `patch.diff`, `result.json` and `report.html`.
+
+**Sandbox**: the fresh copy of the repository a coding-agent run works in.
+
 **Segmenter**: a method of cutting text into chunks.
+
+**Terminal state**: how a coding-agent run ended, one of eight, such as
+`"passed"` or `"budget"`.
 
 **Token**: the unit models read and providers charge by, roughly four characters
 of English.
 
-**Trace**: the record of every request and reply in a run.
+**Trace**: the record of every request, reply and event in a run.

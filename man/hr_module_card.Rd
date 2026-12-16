@@ -17,13 +17,19 @@ does not know is an error of class \code{hr_unknown_kind}, and a name not
 registered under it an error of class \code{gr_bad_setting}.
 }
 \description{
-The card of a registered module
+Reads back the card a module was registered with: what it is for, when it
+acts, the setting that switches it and the typed events it records.
+\code{\link[=hr_modules]{hr_modules()}} holds the same cards in its \code{card} column.
 }
 \examples{
 hr_module_card("context_strategy", "clear_tool_outputs")
+
+# The setting that switches it, its default and the events it records.
+hr_module_card("context_strategy", "clear_tool_outputs")[c("switch", "default", "events")]
 }
 \seealso{
-\code{\link[=hr_card]{hr_card()}}, \code{\link[=hr_modules]{hr_modules()}}
+\code{\link[=hr_card]{hr_card()}}, \code{\link[=hr_modules]{hr_modules()}}, \code{\link[=hr_module_graph]{hr_module_graph()}},
+\code{\link[=hr_module_indicators]{hr_module_indicators()}}
 
 Other harness: 
 \code{\link{gr_arm}()},

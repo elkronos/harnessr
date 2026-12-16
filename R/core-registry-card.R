@@ -73,7 +73,9 @@
 #'   text, or `NA`.
 #' @return An object of class `hr_card`, a list of the fields above.
 #' @seealso [hr_register()], [hr_module_card()], [hr_check_card_events()],
-#'   [hr_module_indicators()], `vignette("extending")`
+#'   [hr_module_indicators()], [hr_module_graph()] to draw the modules and
+#'   which are on, [hr_config()] whose print lists them,
+#'   `vignette("extending")`
 #' @family harness
 #' @export
 #' @examples
@@ -193,16 +195,24 @@ card_get <- function(kind, name) {
 
 #' The card of a registered module
 #'
+#' Reads back the card a module was registered with: what it is for, when it
+#' acts, the setting that switches it and the typed events it records.
+#' [hr_modules()] holds the same cards in its `card` column.
+#'
 #' @param kind The kind of module, such as `"context_strategy"`.
 #' @param name The module's name.
 #' @return Its [hr_card()], or `NULL` when it has none. A kind the package
 #'   does not know is an error of class `hr_unknown_kind`, and a name not
 #'   registered under it an error of class `gr_bad_setting`.
-#' @seealso [hr_card()], [hr_modules()]
+#' @seealso [hr_card()], [hr_modules()], [hr_module_graph()],
+#'   [hr_module_indicators()]
 #' @family harness
 #' @export
 #' @examples
 #' hr_module_card("context_strategy", "clear_tool_outputs")
+#'
+#' # The setting that switches it, its default and the events it records.
+#' hr_module_card("context_strategy", "clear_tool_outputs")[c("switch", "default", "events")]
 hr_module_card <- function(kind, name) {
   entries <- kind_access(kind, "get")()
   if (!is_nonblank(name) || !name %in% names(entries)) {
@@ -421,7 +431,9 @@ register_builtin_verifier_cards <- function() {
 #'   trace steps of the first and last, `NA` when none), and `tokens` and
 #'   `usd`, the sums of those fields of its events, `NA` when no event
 #'   carries them. They are read, never estimated.
-#' @seealso [hr_card()], [hr_trace_events()], [hr_decisions()]
+#' @seealso [hr_card()], [hr_trace_events()], [hr_decisions()],
+#'   [hr_module_graph()], [ag_diagnose()] which reports this for every run in
+#'   a folder, [hr_trace_html()], and `vignette("observe")`
 #' @family harness
 #' @export
 #' @examples

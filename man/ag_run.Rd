@@ -53,8 +53,35 @@ cap as switched off.}
 \item{...}{Passed to the sandbox, such as \code{image} for \code{"container"}.}
 }
 \value{
-An object of class \code{ag_result}: \code{status}, \code{stop_reason}, \code{patch},
-\code{run_dir}, \code{steps}, \code{spent_usd}, \code{rounds}, \code{applied} and \code{trace}.
+An object of class \code{ag_result}, a list. Printing it gives the
+terminal state, why the run stopped, the numbers and the folder. Its
+main fields:
+\describe{
+\item{\code{status}, \code{meaning}}{The terminal state, and one sentence saying
+what that state means.}
+\item{\code{stop_reason}}{Why the run stopped, such as \code{"tests_pass"}.}
+\item{\code{failure_kind}}{Why a run that did not pass failed, finer than
+\code{status}; \code{NA} for a run that passed or was submitted. See "Failure
+kinds".}
+\item{\code{steps}, \code{calls}, \code{spent_usd}}{The steps taken, the model calls
+made and the US dollars spent, summed over a resumed run's segments.}
+\item{\code{rounds}}{The test rounds, each with its verdict.}
+\item{\code{denials}}{How many tool calls the policy denied.}
+\item{\code{metrics}}{The token counts, seconds, compactions and refusals
+listed above.}
+\item{\code{patch}, \code{patch_lines}, \code{applied}}{The change as a diff against
+the starting commit, its length in lines, and whether it was applied
+to your repository (\code{safety.apply_patch}).}
+\item{\code{caps_off}}{The caps the run had switched off, if any.}
+\item{\code{secrets_found}}{The names of credentials whose values turned up
+in the patch, the last reply or the trace. Such a run ends
+\code{"error"} and its patch is withheld.}
+\item{\code{final_text}}{The model's last reply.}
+\item{\code{run_dir}}{The run folder.}
+\item{\code{trace}}{The run's trace, an \code{\link[=hr_trace]{hr_trace()}}; read it with
+\code{\link[=hr_trace_events]{hr_trace_events()}} or \code{\link[=hr_trace_html]{hr_trace_html()}}.}
+}
+The other fields are those of \code{result.json}.
 }
 \description{
 \code{ag_run()} runs a task to one terminal state: it prepares a sandbox from
@@ -76,8 +103,8 @@ file under \verb{_snaps/}, \code{Rplots.pdf}, \code{.Rout} files, and every file
 Before it starts, the run is checked. A client that calls a real model
 needs a sandbox that isolates (\code{"container"}) and a dollar cap; the copy
 sandbox is for offline clients only. The caps and safety settings come
-from \code{config} (see \code{\link[=hr_config]{hr_config()}}): 100 steps, 3 US dollars, 1800 seconds
-and 120 calls by default.
+from \code{config} (see \code{\link[=hr_config]{hr_config()}}): 100 steps, 120 calls, 3 US dollars,
+1800 seconds and 2 million tokens by default.
 
 A run with no \code{model} and no \code{model.actor} sizes its context and replies,
 and chooses its profile, for the client's own model. Some settings the
@@ -91,9 +118,11 @@ Messages API (a \code{"thinking"} guard event; warning class
 
 The run folder holds \code{run.json} (with \code{extra_tools}, the name, version
 and description of each tool offered through \code{tools.extra}),
-\code{checkpoint.rds} (the state after the
-latest step), \code{trace.json}, \code{patch.diff}, \code{result.json} and
-\code{report.html}. Write a file named \code{STOP} into it to stop the run before
+\code{config.rds} (the run configuration), \code{checkpoint.rds} (the state after
+the latest step), \code{trace.json}, \verb{spill/} (the full text of tool output
+too long to show the model), \code{spent_usd.txt} (the running spend),
+\code{patch.diff}, \code{result.json} and \code{report.html} (see \code{\link[=ag_report]{ag_report()}}). Write
+a file named \code{STOP} into it to stop the run before
 its next step; \code{\link[=ag_resume]{ag_resume()}} starts it again. \code{result.json} holds the
 terminal state and the run's \code{metrics}, summed over a resumed run's
 segments: \code{tokens_in}, \code{tokens_out}, \code{tokens_cached} and
@@ -102,19 +131,105 @@ segments: \code{tokens_in}, \code{tokens_out}, \code{tokens_cached} and
 \code{governor_refusals}.
 
 The terminal states: \code{"passed"}, \code{"failed"} (repair rounds spent, the
-best attempt kept), \code{"submitted"} (no tests to run), \code{"budget"},
+best attempt kept), \code{"submitted"} (no tests to run, or the model stopped
+to ask questions under \code{oversight.on_underspecified}), \code{"budget"},
 \code{"guard"}, \code{"denied"}, \code{"stopped"} and \code{"error"}.
 }
+\section{Failure kinds}{
+
+\code{status} says how the run ended and \code{failure_kind} why: whether the tests
+that failed were the visible ones or only the hidden ones, whether they
+ever ran, and which cap or guard stopped the run. It is \code{NA} for a run
+that passed or was submitted, and otherwise one of:
+
+\describe{
+\item{\code{"no_patch"}}{The run ended with no change to the code.}
+\item{\code{"tests_failed:visible"}}{The tests the model could run still
+failed at the end.}
+\item{\code{"tests_failed:hidden_only"}}{The visible tests passed; the hidden
+tests failed.}
+\item{\code{"tests_failed:never_ran"}}{The hidden tests failed, and no visible
+test ran before the end by any route: no \code{run_tests} call, no test
+command through \code{bash}, no visible gate round.}
+\item{\code{"tests_failed:bash_only"}}{The hidden tests failed; the model ran
+tests only as commands through \code{bash}, never with \code{run_tests}, and no
+visible gate round ran.}
+\item{\code{"tests_failed"}}{The tests failed, and none of the kinds above
+applies.}
+\item{\code{"cap:<limit>"}}{A cap stopped the run, such as \code{"cap:max_usd"} or
+\code{"cap:max_steps"}.}
+\item{\code{"guard:<name>"}}{A guard stopped the run, such as
+\code{"guard:repeat"}.}
+\item{\code{"denied"}}{Too many tool calls were denied by the policy.}
+\item{\code{"stopped"}}{The STOP file, or an interrupt, stopped the run.}
+\item{\code{"model_error"}}{A model call failed.}
+\item{\code{"oom"}}{The test run ran out of memory.}
+\item{\code{"secret"}}{The output carried a credential's value and was
+withheld.}
+\item{\code{"task_invalid"}}{The task's hidden tests already passed before
+the run.}
+\item{\code{"other"}}{Anything else: a harness error, or a status not listed
+here.}
+}
+}
+
 \examples{
+# An offline run: a scripted client plays the model. It needs git and
+# testthat.
+if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
+  # A repository with one function and a test that fails.
+  repo <- tempfile("repo-")
+  dir.create(file.path(repo, "R"), recursive = TRUE)
+  dir.create(file.path(repo, "tests", "testthat"), recursive = TRUE)
+  writeLines("f <- function(x) x + 0", file.path(repo, "R", "a.R"))
+  writeLines("for (f in list.files('../../R', full.names = TRUE)) source(f)",
+             file.path(repo, "tests", "testthat", "helper-load.R"))
+  writeLines("test_that('f adds one', expect_equal(f(1), 2))",
+             file.path(repo, "tests", "testthat", "test-a.R"))
+  git <- function(...) system2("git", c("-C", repo, ...), stdout = FALSE, stderr = FALSE)
+  git("init", "--quiet")
+  git("add", "-A")
+  git("-c", "user.name=you", "-c", "user.email=you@example.org",
+      "-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify",
+      "-m", "start")
+
+  # The script: view the file, edit it, then reply with no tool call.
+  call <- function(id, name, ...) {
+    list(id = id, name = name,
+         arguments = jsonlite::toJSON(list(...), auto_unbox = TRUE))
+  }
+  model <- hr_script_client(list(
+    list(reply = "", tool_calls = list(call("c1", "view", path = "R/a.R"))),
+    list(reply = "", tool_calls = list(call("c2", "edit", path = "R/a.R",
+                                            old_text = "x + 0", new_text = "x + 1"))),
+    "I changed f() to add one."))
+
+  task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat",
+                  id = "add-one")
+  res <- ag_run(task, model, hr_config("automated"), model = "mock-model",
+                run_dir = tempfile("run-"))
+  print(res)
+  # NA: the run passed, so it has no failure kind.
+  print(res$failure_kind)
+  cat(res$patch)
+  print(list.files(res$run_dir))
+}
+
 \dontrun{
+# Not run: a real model costs money, and needs a key and a container.
 task <- ag_task(".", "Fix the failing test in tests/testthat/test-add.R.",
                 test = "testthat")
-res <- ag_run(task, hr_ellmer_client(), hr_config("automated"), sandbox = "container")
+client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
+res <- ag_run(task, client, hr_config("automated"), model = "claude-sonnet-5-5",
+              sandbox = "container")
 res
 }
 }
 \seealso{
-\code{\link[=ag_task]{ag_task()}}, \code{\link[=ag_resume]{ag_resume()}}, \code{\link[=ag_report]{ag_report()}}, \code{\link[=ag_policy]{ag_policy()}}
+\code{\link[=ag_task]{ag_task()}}, \code{\link[=ag_resume]{ag_resume()}}, \code{\link[=ag_policy]{ag_policy()}}; \code{\link[=ag_result]{ag_result()}} to read
+a finished run back from its folder, \code{\link[=ag_report]{ag_report()}} for its page,
+\code{\link[=ag_diagnose]{ag_diagnose()}} for what went wrong across runs, and
+\code{vignette("observe")}.
 
 Other agent: 
 \code{\link{ag_audit}()},
@@ -128,6 +243,7 @@ Other agent:
 \code{\link{ag_reference_config}()},
 \code{\link{ag_replay}()},
 \code{\link{ag_report}()},
+\code{\link{ag_restart_brief_from_trace}()},
 \code{\link{ag_result}()},
 \code{\link{ag_resume}()},
 \code{\link{ag_run_file}()},
@@ -139,6 +255,7 @@ Other agent:
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
-\code{\link{ag_tool}()}
+\code{\link{ag_tool}()},
+\code{\link{ag_trace_mine}()}
 }
 \concept{agent}

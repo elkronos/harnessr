@@ -69,13 +69,22 @@ session knows (see \code{\link[=hr_secrets_found]{hr_secrets_found()}}) is withh
 }
 \examples{
 \dontrun{
-d <- ag_diagnose("dev/agent-runs")
+# Not run: `res` is the result of the scripted run in the examples of
+# ?ag_run, which needs git. A folder of run folders works the same way.
+d <- ag_diagnose(res$run_dir)
 d
+d$runs[, c("task", "status", "steps", "tool_calls", "tool_errors")]
 table(d$issues$kind, d$issues$what)
+# The modules that fired, and what stands out in words.
+d$modules[d$modules$fires > 0, c("kind", "name", "fires")]
+d$findings
 }
 }
 \seealso{
-\code{\link[=ag_audit]{ag_audit()}}, \code{\link[=ag_result]{ag_result()}}, \code{\link[=ag_report]{ag_report()}}, \code{\link[=hr_findings]{hr_findings()}}
+\code{\link[=ag_trace_mine]{ag_trace_mine()}} for one run's compactions, repeats and
+surprises, \code{\link[=ag_report]{ag_report()}} and \code{\link[=hr_trace_html]{hr_trace_html()}} for the page of one run,
+\code{\link[=hr_module_indicators]{hr_module_indicators()}}, \code{\link[=ag_audit]{ag_audit()}}, \code{\link[=ag_result]{ag_result()}}, \code{\link[=hr_findings]{hr_findings()}},
+and \code{vignette("observe")}
 
 Other agent: 
 \code{\link{ag_audit}()},
@@ -88,6 +97,7 @@ Other agent:
 \code{\link{ag_reference_config}()},
 \code{\link{ag_replay}()},
 \code{\link{ag_report}()},
+\code{\link{ag_restart_brief_from_trace}()},
 \code{\link{ag_result}()},
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
@@ -100,6 +110,7 @@ Other agent:
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
-\code{\link{ag_tool}()}
+\code{\link{ag_tool}()},
+\code{\link{ag_trace_mine}()}
 }
 \concept{agent}

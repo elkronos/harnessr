@@ -173,6 +173,10 @@ sum(grepl("<svg", readLines(tl, encoding = "UTF-8"), fixed = TRUE))
 unlink(c(f, g, h, k, tl))
 }
 \seealso{
-\code{\link[=hr_trace_events]{hr_trace_events()}}, \code{\link[=hr_trace_summary]{hr_trace_summary()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}},
-\code{\link[=hr_trace_read]{hr_trace_read()}}, \code{\link[=hr_trace_save]{hr_trace_save()}}
+\code{\link[=hr_trace_events]{hr_trace_events()}} and \code{\link[=hr_trace_event]{hr_trace_event()}} for the events the
+report lists, \code{\link[=hr_module_indicators]{hr_module_indicators()}} for the same trace read by
+module, \code{\link[=ag_report]{ag_report()}} for the page of a coding-agent run, which
+contains this report, \code{\link[=ag_diagnose]{ag_diagnose()}} for a folder of runs,
+\code{\link[=hr_trace_summary]{hr_trace_summary()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}}, \code{\link[=hr_trace_read]{hr_trace_read()}},
+\code{\link[=hr_trace_save]{hr_trace_save()}}, and \code{vignette("observe")}
 }

@@ -27,6 +27,10 @@ with the model registry and token counts. `vignette("effort")` covers how much
 a reasoning model reasons, and effort that rises only when a stage needs it
 (`effort_mode`). `vignette("harnessr")` introduces the package and its ideas.
 
+Most examples here are document runs. `vignette("observe")` reads any run back,
+a tool loop or a coding-agent run included: its events, its cost, the modules
+that fired and why it failed.
+
 ## Setting up
 
 The examples run offline. `hr_mock_client()` plays the part of the model, and
@@ -51,7 +55,7 @@ old <- hr_options(verbose = FALSE, embedder = "lexical")
 cl <- hr_mock_client(function(messages, params) "Revenue was 45.2 million dollars.")
 ```
 
-## What a run records
+## What a document run records {#what-a-run-records}
 
 `print(ans)` sums up the record an answer carries: the cost, where the
 evidence came from and, for a partial answer, why.
@@ -812,6 +816,8 @@ hr_options(old)
 
 ## Next
 
+- `vignette("observe")`: reading back what any run did, what it cost, which
+  modules fired and why it failed.
 - `vignette("models")`: the model registry, setting the prices the limits
   count, and token counts.
 - `vignette("effort")`: how much a reasoning model reasons, and effort that

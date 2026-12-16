@@ -520,6 +520,11 @@ hr_estimate_cost("local-llama", 120000, 4000)
 hr_estimate_cost("gateway-embed", 1e6)
 ```
 
+These estimates take the cached tokens you give them. For a run you have
+already recorded, `hr_cache_sim()` replays its requests against a prompt cache
+and prices each one with the same four rates, without calling a model: "What
+did it cost?" in `vignette("observe")`.
+
 `detail = TRUE` returns a data frame that also says where the figure's prices
 came from: `priced` (whether the model has a price), `as_of` (the month of the
 price) and `certain` (`FALSE` when the entry was guessed from a pattern or the
@@ -533,7 +538,7 @@ hr_estimate_cost("acme-chat-7", 120000, 4000, detail = TRUE)
 The second call warned that `acme-chat-7` is not in the registry, and its row
 says why the figure is missing: no price, and an entry that is a guess. Every
 report of a cost in dollars, such as `hr_trace_cost()`, carries the same
-`priced`, `as_of` and `certain` columns, as "What a run records" in
+`priced`, `as_of` and `certain` columns, as "What a document run records" in
 `vignette("runs")` shows for a document run. The figure is an estimate: it
 uses the token counts you give and the prices you set, and it does not know
 about a provider's discounts, minimum charges or taxes.
@@ -873,12 +878,18 @@ The heuristic counts both texts highest, 25 and 27, since it is built to come
 out high; `"words"` and `"chars"` give 12 to 16. Keep the counter whose
 figures sit closest above your provider's reported prompt tokens.
 
-## The document layer builds on this {#where-the-document-layer-builds-on-this}
+## Where the layers build on this {#where-the-document-layer-builds-on-this}
 
 The segmenters size chunks with `hr_count_tokens()`, the readers fit each
 prompt to the model's window from `hr_model_info()`, and every cost the
 document layer reports comes from these prices. `vignette("runs")` shows the
 costs a whole document run reports.
+
+The coding agent reads the same entry. It plans its conversation for the
+model's `context_window` less its `max_output`, for no more than its
+`effective_window` when the entry has one, and for no more than
+`context.max_tokens`. Its cap in US dollars, `budget.max_usd`, counts with
+these prices (`vignette("configuration")`).
 
 ```{r include = FALSE}
 hr_options(old)

@@ -25,11 +25,15 @@ reproducible.
 }
 \examples{
 \dontrun{
+# Not run: `res` is the result of the scripted run in the examples of
+# ?ag_run, which needs git.
 ag_replay(res$run_dir)$same_patch
 }
 }
 \seealso{
-\code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_resume]{ag_resume()}}
+\code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_resume]{ag_resume()}}; \code{\link[=hr_context_replay]{hr_context_replay()}} and
+\code{\link[=hr_cache_sim]{hr_cache_sim()}} to replay a recorded trace under another context
+strategy or cache price, and \code{vignette("observe")}
 
 Other agent: 
 \code{\link{ag_audit}()},
@@ -42,6 +46,7 @@ Other agent:
 \code{\link{ag_policy_check}()},
 \code{\link{ag_reference_config}()},
 \code{\link{ag_report}()},
+\code{\link{ag_restart_brief_from_trace}()},
 \code{\link{ag_result}()},
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
@@ -54,6 +59,7 @@ Other agent:
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
-\code{\link{ag_tool}()}
+\code{\link{ag_tool}()},
+\code{\link{ag_trace_mine}()}
 }
 \concept{agent}
