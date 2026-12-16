@@ -25,8 +25,6 @@ removed or gains or loses its last caller.
 | `hr_budget()` | `cost_stuff()`, `gr_claims()`, `gr_synthesise()` and 14 more | test-adversarial.R, test-claims.R and 8 more |
 | `hr_call()` | `answer_request()`, `ledger_answer()`, `read_ensemble()` and 8 more | test-adversarial.R, test-backend.R and 39 more |
 | `hr_check_module()` | `gr_check_reader()`, `gr_check_segmenter()` | test-core-contract.R |
-| `hr_card()` | (none) | test-card.R |
-| `hr_check_card_events()` | (none) | test-card.R |
 | `hr_client()` | `answer_document()`, `doc_arm_run()`, `gr_claims()` and 4 more | test-adversarial.R, test-cache-replay.R and 26 more |
 | `hr_context_fit()` | `read_refine()`, under a read's `context_policy`; `fit_gap_lines()`, under `gr_synthesise()`'s | test-context-policy.R, test-synth-context.R |
 | `hr_context_policy()` | `check_context_policy()`, which resolves the `context_policy` of a read and of `gr_synthesise()` | test-context-policy.R, test-synth-context.R |
@@ -128,6 +126,8 @@ they are core. Each has tests of its own.
 | `hr_profiles()` | test-profiles.R | The registered profiles with their measured quality loss. |
 | `hr_profile_choose()` | test-profiles.R | The profile a run should use for an objective, within the quality loss it accepts. |
 | `hr_constraints()` | test-context-strategy.R | The hard rules of any run, restated after compaction. |
+| `hr_card()` | test-card.R | Describes a module of any kind in a fixed form, which the registry, the conformance check and the indicators read; nothing in it names a kind. |
+| `hr_check_card_events()` | test-card.R | Checks that a module of any kind records the events its card declares, from traces alone. |
 | `hr_context_apply()` | test-context-strategy.R | Runs a context strategy on any list of messages before a request; the history given is not changed. |
 | `hr_context_removed()` | test-context-strategy.R | Reads back the text a context strategy removed, from the prompts a trace stored; any layer that compacts a history needs it to audit what was cut. |
 | `hr_contrast()` | test-core-bench-ni.R, test-core-bench-sim.R | A non-inferiority contrast between arms, registered before scoring. |
