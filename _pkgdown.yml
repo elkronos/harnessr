@@ -279,6 +279,8 @@ reference:
   - hr_tests_verdict
   - hr_context_apply
   - hr_context_removed
+  - hr_context_replay
+  - hr_context_compare
   - hr_constraints
   - hr_observation_cap
   - hr_data_framing

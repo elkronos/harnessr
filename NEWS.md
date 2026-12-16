@@ -61,6 +61,18 @@
   simulation beside what the provider reported, so you can judge it before
   using its figures.
 
+## Context strategies, offline
+
+* New `hr_context_replay()` replays a recorded run under another context
+  strategy without calling a model. It undoes the run's own compaction,
+  applies the strategy at each request as the agent loop does, and reports
+  the tokens each request would send and whether strings you plant (an id,
+  a constraint, an early result) were still there. With prices it also
+  gives the cost under a prefix cache.
+* New `hr_context_compare()` puts several strategies side by side on one
+  run. A strategy that asks a model for summaries is replayed only with a
+  mock client.
+
 ## Coding agent: test runs, paths and context
 
 * New `ag_task_set_review()` finds what a task's hidden tests need that its

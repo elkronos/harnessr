@@ -648,6 +648,10 @@
       "formals": ["strategy", "messages", "budget", "trigger = 0.7", "keep = 0.5", "recent = 4L", "constraints = NULL", "client = NULL", "model = NULL", "trace = NULL", "summary_model = NULL"],
       "type": "function"
     },
+    "hr_context_compare": {
+      "formals": ["trace", "strategies", "..."],
+      "type": "function"
+    },
     "hr_context_fit": {
       "formals": ["pieces", "budget", "policy = hr_context_policy()", "scores = NULL", "trace = NULL", "where = \"context\"", "titles = NULL"],
       "type": "function"
@@ -658,6 +662,10 @@
     },
     "hr_context_removed": {
       "formals": ["trace", "event = NULL"],
+      "type": "function"
+    },
+    "hr_context_replay": {
+      "formals": ["trace", "strategy", "budget", "trigger = 0.7", "constraints = NULL", "task = NULL", "plant = NULL", "prices = NULL", "client = NULL", "..."],
       "type": "function"
     },
     "hr_contrast": {
