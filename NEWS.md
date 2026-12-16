@@ -73,6 +73,17 @@
   run. A strategy that asks a model for summaries is replayed only with a
   mock client.
 
+## Coding agent: what a run did
+
+* New `ag_trace_mine()` reads one run's trace and reports what it did:
+  compactions and how much of what they cut was mentioned again later (an
+  upper bound), repeated tool results and calls, the largest turns, whether
+  the run neared its budget, streaks of failed calls or test runs, and
+  three surprises: a visible repair round that passed fewer tests than an
+  earlier one, the same call failing twice in a row, and a final reply that
+  claims success when the last visible test run did not pass. It reads only
+  visible test results and calls no model.
+
 ## Coding agent: test runs, paths and context
 
 * New `ag_task_set_review()` finds what a task's hidden tests need that its

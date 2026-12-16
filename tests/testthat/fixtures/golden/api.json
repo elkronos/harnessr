@@ -108,6 +108,10 @@
       "formals": ["name", "fn", "description", "args = NULL", "version = NULL", "example = NULL"],
       "type": "function"
     },
+    "ag_trace_mine": {
+      "formals": ["trace"],
+      "type": "function"
+    },
     "answer_document": {
       "formals": ["source", "question", "recipe = \"auto\"", "client = NULL", "return = c(\"answer\", \"text\", \"json\")", "trace = NULL", "..."],
       "type": "function"
