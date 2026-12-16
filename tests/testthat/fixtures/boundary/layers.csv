@@ -15,6 +15,7 @@
 "ag_audit","agent","function"
 "ag_brief_bash_writes","agent","function"
 "ag_brief_cap","agent","function"
+"ag_brief_diff_files","agent","function"
 "ag_brief_last_tests","agent","function"
 "ag_brief_questions","agent","function"
 "ag_brief_text","agent","function"

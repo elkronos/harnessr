@@ -27,9 +27,10 @@ fresh start of the run could begin from. Its sections, in order:
 else the latest constraints a compaction restated, else none.}
 \item{Files changed so far}{From the workspace's git status when
 \code{workspace} is given; else the paths of successful \code{edit} and
-\code{create} calls and the files shell commands plainly wrote (\code{>},
-\verb{>>} and \code{tee}). Other writes by a shell command are not seen
-without a workspace.}
+\code{create} calls and the workspace files shell commands plainly wrote
+(\code{>}, \verb{>>} and \code{tee} to a relative path). Other writes by a shell
+command, such as a script that writes a file, are not seen without
+a workspace.}
 \item{Last visible test result}{The last test output the model was
 shown, from a \code{run_tests} call or the gate, cut to its head and tail
 past 1,500 tokens. Hidden test output is never read; with none

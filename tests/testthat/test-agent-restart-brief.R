@@ -49,7 +49,7 @@ test_that("every section is there, in order, with the task and constraints word 
 test_that("files come from edit, create and plain shell writes", {
   tr <- brief_run(list(brief_call("c1", "edit", '{"path":"R/a.R","old_text":"0","new_text":"1"}'),
                        brief_call("c2", "create", '{"path":"R/b.R","content":"x"}'),
-                       brief_call("c3", "bash", '{"command":"echo 1 > out.txt 2>/dev/null | tee -a log.txt"}'),
+                       brief_call("c3", "bash", '{"command":"echo 1 > out.txt 2>/dev/null | tee -a log.txt > /tmp/x.R"}'),
                        brief_call("c4", "edit", '{"path":"R/bad.R","old_text":"q","new_text":"r"}')),
                   obs = list("ok", "ok", "", "old_text not found"),
                   status = list("ok", "ok", "ok", "error"))
@@ -139,6 +139,11 @@ test_that("the loop's own brief shares the builder", {
     list(role = "tool", tool_call_id = "c2", content = "Tests: fail. 1 failed.")))
   ctx <- list(trace = tr, constraints = hr_constraints("Change the code, never the tests."))
   b <- harnessr:::ag_restart_brief(state, ctx)
+  # With a sandbox, the files come from its diff, which sees every write.
+  diff <- paste("diff --git a/R/a.R b/R/a.R", "--- a/R/a.R", "+++ b/R/a.R",
+                "diff --git a/R/made_by_script.R b/R/made_by_script.R", sep = "\n")
+  with_sb <- harnessr:::ag_restart_brief(state, c(ctx, list(sandbox = list(diff = function() diff))))
+  expect_identical(section(with_sb, "Files changed so far"), "- R/a.R\n- R/made_by_script.R")
   expect_identical(section(b, "Task"), brief_task)
   expect_identical(section(b, "Constraints"), "- Change the code, never the tests.")
   expect_identical(section(b, "Files changed so far"), "- R/a.R")

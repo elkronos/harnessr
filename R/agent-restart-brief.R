@@ -47,7 +47,18 @@ ag_brief_bash_writes <- function(cmd) {
   tee <- regmatches(cmd, gregexpr("\\btee\\s+(?:-a\\s+)?([^\\s;&|<>]+)", cmd, perl = TRUE))[[1]]
   tee <- sub("^tee\\s+(-a\\s+)?", "", tee)
   out <- gsub("^['\"]|['\"]$", "", c(redir, tee))
-  out[nzchar(out) & !out %in% c("/dev/null", "/dev/stderr", "/dev/stdout")]
+  # Paths outside the workspace (absolute, or under the home folder) are
+  # scratch files, not part of the change.
+  out[nzchar(out) & !startsWith(out, "/") & !startsWith(out, "~")]
+}
+
+#' The files a diff changes, from its `diff --git` headers.
+#' @noRd
+ag_brief_diff_files <- function(diff) {
+  if (!length(diff) || !nzchar(paste(diff, collapse = ""))) return(character(0))
+  lines <- strsplit(paste(diff, collapse = "\n"), "\n", fixed = TRUE)[[1]]
+  heads <- lines[startsWith(lines, "diff --git ")]
+  unique(sub("^diff --git a/.* b/", "", heads))
 }
 
 #' The files a run's trace shows it changed: the paths of edit and create
@@ -164,8 +175,12 @@ ag_restart_brief <- function(state, ctx) {
     vapply(Filter(function(cl) identical(cl$name, "run_tests"), m$tool_calls %ag||% list()),
            function(cl) as.character(cl$id), character(1))
   }))
+  # The workspace's own diff when there is one: a shell command can write
+  # files the trace does not name.
+  diff <- if (is.function(ctx$sandbox$diff)) tryCatch(ctx$sandbox$diff(), error = function(e) NULL)
+  files <- if (!is.null(diff)) ag_brief_diff_files(diff) else ag_brief_trace_files(steps)
   ag_brief_text(task, as.character(unclass(ctx$constraints %ag||% character(0))),
-                ag_brief_trace_files(steps), ag_brief_last_tests(msgs, ids %ag||% character(0)),
+                files, ag_brief_last_tests(msgs, ids %ag||% character(0)),
                 ag_brief_tried(steps), ag_brief_questions(steps))
 }
 
@@ -179,9 +194,10 @@ ag_restart_brief <- function(state, ctx) {
 #'     else the latest constraints a compaction restated, else none.}
 #'   \item{Files changed so far}{From the workspace's git status when
 #'     `workspace` is given; else the paths of successful `edit` and
-#'     `create` calls and the files shell commands plainly wrote (`>`,
-#'     `>>` and `tee`). Other writes by a shell command are not seen
-#'     without a workspace.}
+#'     `create` calls and the workspace files shell commands plainly wrote
+#'     (`>`, `>>` and `tee` to a relative path). Other writes by a shell
+#'     command, such as a script that writes a file, are not seen without
+#'     a workspace.}
 #'   \item{Last visible test result}{The last test output the model was
 #'     shown, from a `run_tests` call or the gate, cut to its head and tail
 #'     past 1,500 tokens. Hidden test output is never read; with none
