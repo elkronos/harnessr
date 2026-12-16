@@ -1,7 +1,7 @@
 # test-diagrams.R: the SVG diagrams in man/figures match the package.
 #
 # dev/build-diagrams.R writes layers.svg, document-run.svg, composition.svg,
-# registry.svg and request.svg from the code. The script is not part of the built
+# registry.svg, request.svg and agent-loop.svg from the code. The script is not part of the built
 # package, so these tests run from the source tree (run-tests.sh, the tests
 # workflow) and skip under R CMD check, as test-contract-files.R does. After
 # a change to anything a diagram shows, rerun the script from the repository
@@ -10,7 +10,7 @@
 #   Rscript dev/build-diagrams.R
 
 diagram_files <- c("layers.svg", "document-run.svg", "composition.svg", "registry.svg",
-                   "request.svg")
+                   "request.svg", "agent-loop.svg")
 
 diagram_root <- function() {
   root <- test_path("..", "..")
@@ -331,7 +331,7 @@ test_that("README and the guides show the diagrams, each with alt text", {
   }
 
   shown <- c(harnessr = "document-run.svg", compose = "composition.svg",
-             extending = "registry.svg", core = "request.svg")
+             extending = "registry.svg", core = "request.svg", agent = "agent-loop.svg")
   for (v in names(shown)) {
     lines <- readLines(file.path(root, "vignettes", paste0(v, ".Rmd")), warn = FALSE)
     call <- sprintf('knitr::include_graphics("../man/figures/%s")', shown[[v]])
@@ -390,4 +390,34 @@ test_that("the alt text of the guides states the same facts as the package", {
                fixed = TRUE)
   shown <- regmatches(alt, gregexpr("[a-z]+ with gr_[a-z]+\\(\\)", alt))[[1]]
   expect_identical(shown, sprintf("%s with gr_%s()", stages, stages))
+})
+
+test_that("agent-loop.svg shows the loop's steps, its terminal states and its settings", {
+  doc <- read_diagram("agent-loop.svg")
+  steps <- diagram_text(doc, "step")
+  expect_identical(sub("^([0-9]+)[.] .*$", "\\1", steps), as.character(seq_along(steps)))
+  expect_length(steps, 7L)
+  # Every state it names is a terminal state of a run, and every one is named.
+  states <- unique(unlist(strsplit(diagram_text(doc, "state"), ", or |, ")))
+  expect_setequal(states, names(harnessr:::ag_terminal_states()))
+  txt <- paste(diagram_text(doc), collapse = "\n")
+  values <- hr_config("laptop")$values
+  expect_match(txt, sprintf("repair.rounds = %d", values[["repair.rounds"]]), fixed = TRUE)
+  expect_match(diagram_text(doc, "trigger"),
+               sprintf("past %s of the context budget", values[["context.trigger_fraction"]]),
+               fixed = TRUE)
+  expect_match(txt, sprintf("one of its %d terminal states",
+                            length(harnessr:::ag_terminal_states())), fixed = TRUE)
+  # The guide's alt text counts the same steps and states.
+  alt <- vignette_alt("agent", "agent-loop.svg")
+  expect_match(alt, sprintf("repeats %s steps", number_words[length(steps)]), fixed = TRUE)
+  expect_match(alt, sprintf("one of its %s terminal states",
+                            number_words[length(harnessr:::ag_terminal_states())]), fixed = TRUE)
+  # Each state is named as an ending ("as budget"), not as a passing word.
+  for (s in names(harnessr:::ag_terminal_states())) {
+    expect_match(alt, sprintf("(\\bas|decide|passed or) %s\\b", s), info = s)
+  }
+  # The endings a step can reach from more than one place are all drawn.
+  expect_match(txt, "tests out of memory end it as error", fixed = TRUE)
+  expect_true("error, or budget" %in% diagram_text(doc, "state"))
 })

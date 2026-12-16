@@ -9,19 +9,28 @@
 #' for every call.
 #' @noRd
 ag_tool_card <- function(purpose, effect, switch, default, untrusted_input = TRUE,
-                         changes_requests = FALSE, out_of_scope = NA_character_) {
+                         changes_requests = FALSE, out_of_scope = NA_character_,
+                         switch_values = character(0), requires = character(0)) {
   hr_card(purpose = purpose, trigger = "model", effect = effect,
           changes_requests = changes_requests, extra_calls = FALSE, events = "tool",
           switch = switch, default = default, out_of_scope = out_of_scope,
           indicators = c("status", "seconds"), untrusted_input = untrusted_input,
-          revalidate_on_model_change = FALSE)
+          revalidate_on_model_change = FALSE, switch_values = switch_values,
+          requires = requires)
 }
 
 #' Attach the cards of the built-in tools and loop, run by .onLoad().
 #' @noRd
 register_builtin_agent_cards <- function() {
   cat_sw <- "tools.catalog"
-  set <- function(kind, name, card) hr_set_module_card(kind, name, card)
+  set <- function(kind, name, card) {
+    # A tool of the catalog is on in the tool sets that hold it.
+    if (identical(card$switch, cat_sw)) {
+      profiles <- ag_tool_profiles()
+      card$switch_values <- names(profiles)[vapply(profiles, function(p) name %in% p, logical(1))]
+    }
+    hr_set_module_card(kind, name, card)
+  }
   set("tool", "bash", ag_tool_card(
     "Runs a shell command in the workspace, with no network, and returns its exit code and output.",
     "changes_state", cat_sw, "on",
@@ -47,14 +56,14 @@ register_builtin_agent_cards <- function() {
   set("tool", "set_parameter", ag_tool_card(
     "Lets the model change a setting within the bounds a person gave, with a reason.",
     "changes_state", "params.model_may_set", "off", untrusted_input = FALSE,
-    changes_requests = TRUE,
+    changes_requests = TRUE, requires = "params.model_bounds",
     out_of_scope = "Caps and safety settings; settings a person did not list."))
   set("tool", "search_knowledge", ag_tool_card(
     "Searches the reference material a person provided, read-only.",
-    "read_only", "knowledge.sources", "off", changes_requests = TRUE))
+    "read_only", "knowledge.sources", "off", changes_requests = TRUE, switch_values = "*"))
   set("tool", "read_knowledge", ag_tool_card(
     "Reads a file of the reference material a person provided, in parts.",
-    "read_only", "knowledge.sources", "off", changes_requests = TRUE))
+    "read_only", "knowledge.sources", "off", changes_requests = TRUE, switch_values = "*"))
   set("loop", "react_min", hr_card(
     purpose = paste("Calls tools until the model finishes, then runs the test gate and the",
                     "repair rounds; the hidden tests, if any, decide the run."),

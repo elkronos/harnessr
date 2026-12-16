@@ -45,6 +45,16 @@
 #'   `"context.strategy"`, or `NA` for a module that is always on.
 #' @param default `"on"` or `"off"`: whether it is on at the setting's
 #'   default.
+#' @param switch_values The values of the switch at which the module is on,
+#'   when the plain rule does not say: a module is on when a `TRUE`/`FALSE`
+#'   switch is `TRUE`, or when the switch's value names it. Give the values
+#'   for a switch that names something else, such as a tool set, or `"*"`
+#'   for any value that is not empty (`FALSE`, `NA` and `""` count as
+#'   empty). `print()` of an [hr_config()] lists the modules that are on by
+#'   this rule.
+#' @param requires Other settings that must also be set, to `TRUE` or to a
+#'   value that is not empty, for the module to be on: a tool offered only
+#'   when one setting allows it and another says what it may do.
 #' @param out_of_scope What it does not do, or `NA`.
 #' @param trigger_detail The condition, for `trigger = "condition"`, or `NA`.
 #' @param indicators Names of the numbers a reader of a run may look at to
@@ -77,7 +87,8 @@ hr_card <- function(purpose, trigger, effect, changes_requests, extra_calls, eve
                     default, out_of_scope = NA_character_, trigger_detail = NA_character_,
                     indicators = character(0), egress = "none", untrusted_input = FALSE,
                     uses_hidden_tests = FALSE, optimizer_scope = "none",
-                    revalidate_on_model_change = TRUE, evidence = NA_character_) {
+                    revalidate_on_model_change = TRUE, evidence = NA_character_,
+                    switch_values = character(0), requires = character(0)) {
   bad <- function(msg) gr_abort(msg, class = c("hr_bad_card", "gr_bad_setting"))
   one_of <- function(x, nm, set) {
     if (!is.character(x) || length(x) != 1L || is.na(x) || !x %in% set) {
@@ -117,6 +128,13 @@ hr_card <- function(purpose, trigger, effect, changes_requests, extra_calls, eve
   one_of(optimizer_scope, "optimizer_scope", .hr_card_scopes)
   flag(revalidate_on_model_change, "revalidate_on_model_change")
   text_or_na(evidence, "evidence")
+  if (!is.character(switch_values) || anyNA(switch_values) || any(!nzchar(switch_values)) ||
+      ("*" %in% switch_values && length(switch_values) > 1L)) {
+    bad("`switch_values` must be values of the switch, \"*\" alone, or character(0).")
+  }
+  if (!is.character(requires) || anyNA(requires) || any(!nzchar(requires))) {
+    bad("`requires` must be names of settings, or character(0).")
+  }
   structure(list(
     purpose = mark_utf8(purpose), out_of_scope = as.character(out_of_scope),
     trigger = trigger, trigger_detail = as.character(trigger_detail), effect = effect,
@@ -125,7 +143,9 @@ hr_card <- function(purpose, trigger, effect, changes_requests, extra_calls, eve
     switch = as.character(switch), default = default, egress = as.character(egress),
     untrusted_input = untrusted_input, uses_hidden_tests = uses_hidden_tests,
     optimizer_scope = optimizer_scope, revalidate_on_model_change = revalidate_on_model_change,
-    evidence = as.character(evidence)), class = "hr_card")
+    evidence = as.character(evidence), switch_values = unique(switch_values),
+    requires = unique(requires)),
+    class = "hr_card")
 }
 
 #' @export
@@ -459,4 +479,48 @@ hr_module_indicators <- function(trace) {
   out <- do.call(rbind, rows)
   rownames(out) <- NULL
   out
+}
+
+#' Whether a carded module is on under a configuration's values: NA for a
+#' card with no switch, the card's default when the configuration has no
+#' such setting. Otherwise the card's `switch_values` decide when given
+#' ("*" for any value that is not empty or FALSE); without them a logical
+#' switch is on when TRUE, and any other when its value names the module.
+#' Every setting the card `requires` must be set as well.
+#' @noRd
+card_is_on <- function(card, name, values) {
+  sw <- card$switch
+  if (is.na(sw)) return(NA)
+  if (!sw %in% names(values)) return(identical(card$default, "on"))
+  for (r in card$requires %||% character(0)) {
+    if (!card_value_set(values[[r]])) return(FALSE)
+  }
+  v <- values[[sw]]
+  sv <- card$switch_values %||% character(0)
+  if (identical(sv, "*")) return(card_value_set(v))
+  if (length(sv)) return(any(as.character(unlist(v)) %in% sv))
+  if (is.logical(v)) return(isTRUE(v))
+  name %in% as.character(unlist(v))
+}
+
+#' Whether a setting's value is set: not NULL, empty, FALSE, NA or "".
+#' @noRd
+card_value_set <- function(v) {
+  if (!length(v) || isFALSE(v)) return(FALSE)
+  flat <- unlist(v)
+  if (!length(flat)) return(FALSE)
+  any(!is.na(flat) & nzchar(as.character(flat)) & !(is.logical(flat) & !flat %in% TRUE))
+}
+
+#' The carded modules a configuration switches on, as a data frame of
+#' `kind` and `name`, in the registry's order. Modules with no switch are
+#' left out: no setting turns them on or off.
+#' @noRd
+config_modules_on <- function(values) {
+  m <- hr_modules()
+  on <- vapply(seq_len(nrow(m)), function(i) {
+    card <- m$card[[i]]
+    !is.null(card) && isTRUE(card_is_on(card, m$name[i], values))
+  }, logical(1))
+  data.frame(kind = m$kind[on], name = m$name[on], stringsAsFactors = FALSE)
 }

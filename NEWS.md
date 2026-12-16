@@ -46,6 +46,16 @@
   first. Off, requests and configuration hashes are as before; each run
   records the setting as a setup event.
 
+* `hr_trace_html(timeline = TRUE)` adds a timeline to a trace's report:
+  the run's steps from left to right, a bar for each request (taller for
+  more tokens), a row of marks for each type of event recorded (tool
+  calls, compaction, guards, run setup, repair rounds) and the cost so
+  far. It is static inline SVG with no script, and off by default, so a
+  report is as before unless asked.
+* A sixth diagram, the coding-agent loop, is built from the code like the
+  others and opens `vignette("agent")`: the seven steps of a turn and the
+  terminal state each can end in.
+
 ## Modules
 
 * Module contract 0.4: a module may carry a card. `hr_card()` says what a
@@ -69,6 +79,16 @@
   for each run), `fill` (how full the agent's requests were against
   `context.max_tokens`) and `duplicate_share` (the share of tool-result
   tokens that repeated an earlier result).
+
+* A printed `hr_config()` has a "Modules on:" line: every module with a
+  card that its settings switch on, by kind, whatever switched it. A card
+  takes `switch_values`, the values of its switch at which the module is
+  on, for a switch that does not simply name it (a tool is on in the tool
+  sets that hold it); `"*"` means any value that is not empty. `requires`
+  names other settings that must be set too.
+* New `hr_module_graph()` draws every registered module as an SVG, kind by
+  kind: on, off, carded with no switch, or with no card, under a
+  configuration or by each card's default, with the events each records.
 
 ## Cost
 

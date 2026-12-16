@@ -159,3 +159,29 @@ test_that("an automated configuration hashes apart from the same values by hand"
   expect_identical(a$values, l$values)
   expect_false(identical(hr_config_hash(a), hr_config_hash(l)))
 })
+
+test_that("a printed configuration lists the carded modules its settings switch on", {
+  line <- function(cfg) grep("^Modules on: ", format(cfg), value = TRUE)
+  base <- line(hr_config("laptop"))
+  expect_length(base, 1L)
+  expect_match(base, "tests (verifier)", fixed = TRUE)
+  expect_match(base, "clear_tool_outputs (context_strategy)", fixed = TRUE)
+  expect_match(base, "bash, create, edit, run_tests, search, view (tool)", fixed = TRUE)
+  expect_match(base, "react_min (loop)", fixed = TRUE)
+  # Whatever switched it: a tool set, a strategy by name, a list that is not empty.
+  other <- line(hr_config("laptop", tools.catalog = "bash_only", context.strategy = "none",
+                          knowledge.sources = "docs"))
+  expect_match(other, "none (context_strategy)", fixed = TRUE)
+  expect_match(other, "bash, read_knowledge, search_knowledge (tool)", fixed = TRUE)
+  expect_false(grepl("clear_tool_outputs|view|edit", other))
+  # A tool that needs a second setting is listed only when both are set.
+  expect_false(grepl("set_parameter", line(hr_config("laptop", params.model_may_set = TRUE)),
+                     fixed = TRUE))
+  both <- hr_config("laptop", params.model_may_set = TRUE,
+                    params.model_bounds = list(context.trigger_fraction = c(0.5, 0.9)))
+  expect_match(line(both), "set_parameter", fixed = TRUE)
+  expect_false(grepl("knowledge", line(hr_config("laptop", knowledge.sources = "")), fixed = TRUE))
+  # A module with no switch is never listed.
+  expect_false(grepl("entailment|quote", base))
+  expect_output(print(hr_config("laptop")), "Modules on: ")
+})

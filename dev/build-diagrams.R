@@ -1,12 +1,12 @@
-# build-diagrams.R: write the five SVG diagrams in man/figures from the code.
+# build-diagrams.R: write the six SVG diagrams in man/figures from the code.
 #
 # Run from the repository root:
 #
 #   Rscript dev/build-diagrams.R             # writes man/figures
-#   Rscript dev/build-diagrams.R <out_dir>   # writes the five files there
+#   Rscript dev/build-diagrams.R <out_dir>   # writes the six files there
 #
-# It writes layers.svg, document-run.svg, composition.svg, registry.svg and
-# request.svg.
+# It writes layers.svg, document-run.svg, composition.svg, registry.svg,
+# request.svg and agent-loop.svg.
 # The markup is written as text with base R, never through a graphics
 # device: cairo turns glyphs into paths, which a screen reader cannot read
 # and which differ between machines. A rerun gives byte-identical files.
@@ -1046,11 +1046,139 @@ draw_request <- function() {
                   "smaller prompt. The call returns a gr_result."))
 }
 
+# ---------------------------------------------------------------------------
+# 6. agent-loop.svg
+# ---------------------------------------------------------------------------
+
+# The loop's steps are in this order in ag_loop_react_min(), and the gate
+# runs the visible tests before the hidden ones.
+must(calls_in_order(ns$ag_loop_react_min,
+                    c("hr_governor_tick(", "hr_context_apply(", "hr_call", "ag_loop_gate(",
+                      "ag_policy_check(")),
+     "ag_loop_react_min() no longer ticks the governor, fits the context and calls the model in that order, then runs the gate or checks the policy")
+must(calls_in_order(ns$ag_loop_gate_hidden, c("ag_gate_tests(ctx)", "hidden = TRUE")),
+     "ag_loop_gate_hidden() no longer runs the visible tests before the hidden ones")
+loop_states <- names(ns$ag_terminal_states())
+must(all(c("passed", "failed", "submitted", "budget", "guard", "denied", "stopped", "error") %in%
+           loop_states), "a terminal state the loop diagram names is gone")
+loop_repair_rounds <- ns$hr_config("laptop")$values[["repair.rounds"]]
+loop_trigger <- ns$hr_config("laptop")$values[["context.trigger_fraction"]]
+
+draw_agent_loop <- function() {
+  # The height is checked at the end, as for request.svg.
+  cv <- canvas("agent-loop", 881)
+  heading(cv, "The coding-agent loop",
+          sprintf("%s() repeats these steps until the run reaches one of its %d terminal states.",
+                  fn("ag_run", "agent"), length(loop_states)))
+  mx <- 24
+  mw <- 500
+  ox <- 564
+  ow <- 312
+  box(cv, mx, 84, mw, 40, list(ln(sprintf("%s(task, client, config)", fn("ag_run", "agent")), 14,
+                                  bold = TRUE, cls = "fn")), "agent")
+  step <- function(title, ...) c(list(ln(title, 14, bold = TRUE, cls = "step")), list(...))
+  state <- function(s) ln(s, 14, bold = TRUE, color = pal$accent$ink, cls = "state")
+  rows <- list(
+    list(main = step("1. the STOP file and the caps",
+                     ln("a STOP file in the run folder ends the run;", 13),
+                     ln(sprintf("%s() checks every cap before the step",
+                                fn("hr_governor_tick", "core")), 13, cls = "fn")),
+         out = list(state("stopped, or budget"),
+                    ln("a cap event names the limit", 13)), out_style = "accent"),
+    list(main = step(sprintf("2. context: %s()", fn("hr_context_apply", "core")),
+                     ln(sprintf("past %s of the context budget the strategy compacts", loop_trigger),
+                        13, cls = "trigger"),
+                     ln("the history and restates the constraints;", 13),
+                     ln("a compaction event lists each message it changed", 13)),
+         out = list(ln("close to a cap", 14, bold = TRUE),
+                    ln("the model is told once to wrap", 13),
+                    ln("up: a guard event, near_budget", 13)), out_style = "core"),
+    list(main = step(sprintf("3. request: %s()", fn("hr_call", "core")),
+                     ln("the messages and the tools offered go to the model;", 13),
+                     ln("a reply cut off at the output cap is asked for again", 13)),
+         out = list(state("error, or budget"),
+                    ln("a failed model call ends the run;", 13),
+                    ln("so does a cap the request meets", 13)), out_style = "accent"),
+    list(main = step("4. the reply asks for tool calls",
+                     ln(sprintf("%s() allows or denies each one;",
+                                fn("ag_policy_check", "agent", internal = TRUE)), 13, cls = "fn"),
+                     ln("an allowed call runs, a built-in tool in the sandbox;", 13),
+                     ln("a change to a protected path is put back; a policy", 13),
+                     ln("event and a tool event for each call, then step 1 again", 13)),
+         out = list(state("guard, or denied"),
+                    ln("repeated or bad calls, or too", 13),
+                    ln("many denials, end the run", 13)), out_style = "accent"),
+    list(main = step("5. the reply asks for none: the model is done",
+                     ln("with no file changed it is asked once to make", 13),
+                     ln(sprintf("the change; then the gate runs: %s()",
+                                fn("ag_loop_gate", "agent", internal = TRUE)), 13, cls = "fn")),
+         out = list(state("submitted"),
+                    ln("the task has no tests to run, or", 13),
+                    ln("the model was told to ask, and did", 13)), out_style = "accent"),
+    list(main = step("6. the gate: the tests the model may see",
+                     ln("they run in the sandbox; while repair rounds remain", 13),
+                     ln(sprintf("(repair.rounds = %d) a failure goes back to the model,", loop_repair_rounds),
+                        13, cls = "repair-rounds"),
+                     ln("and the loop goes on from step 1;", 13),
+                     ln("each round is a repair event", 13)),
+         out = list(state("passed, or failed"),
+                    ln("with no hidden tests these", 13),
+                    ln("decide; when the rounds are", 13),
+                    ln("spent the best attempt is kept;", 13),
+                    ln("tests out of memory end it as error", 13)), out_style = "accent"),
+    list(main = step("7. the gate: hidden tests, when the task has them",
+                     ln("they run once, after the visible tests pass or the", 13),
+                     ln("rounds are spent; their output never reaches the model", 13)),
+         out = list(state("passed, or failed"),
+                    ln("the hidden tests decide;", 13),
+                    ln("out of memory ends it as error", 13)), out_style = "accent"))
+  need <- function(lines) ceiling(12 + sum(vapply(lines, function(l) l$size * 1.3, numeric(1))))
+  y <- 124
+  for (r in rows) {
+    arrow(cv, c(mx + mw / 2, y, mx + mw / 2, y + 20), "agent")
+    y <- y + 20
+    h <- max(56, need(r$main), need(r$out))
+    box(cv, mx, y, mw, h, r$main, "agent")
+    arrow(cv, c(mx + mw, y + h / 2, ox, y + h / 2), r$out_style)
+    box(cv, ox, y, ow, h, r$out, r$out_style)
+    y <- y + h
+  }
+  arrow(cv, c(mx + mw / 2, y, mx + mw / 2, y + 20), "agent")
+  y <- y + 20
+  box(cv, mx, y, 852, 44, list(ln(
+    "the result: an ag_result with $status, $stop_reason, $failure_kind, $patch and $trace", 14)))
+  if (y + 44 + 20 != cv$height) stop(sprintf("Set the agent-loop height to %s.", fmt(y + 44 + 20)),
+                                     call. = FALSE)
+
+  svg_file(cv, "The coding-agent loop",
+           paste0("ag_run() repeats seven steps until the run reaches one of its ",
+                  length(loop_states), " terminal states (", paste(loop_states, collapse = ", "),
+                  "). 1: a STOP file ends the run as stopped, and hr_governor_tick() checks every ",
+                  "cap, ending it as budget. 2: hr_context_apply() compacts the history past ",
+                  loop_trigger, " of the context budget and restates the constraints; close to a ",
+                  "cap the model is told once to wrap up. 3: hr_call() sends the messages and the ",
+                  "tools; a failed model call ends the run as error, a cap the request meets as ",
+                  "budget. 4: when the reply asks for ",
+                  "tool calls, ag_policy_check() allows or denies each, allowed calls run, the ",
+                  "built-in tools in the sandbox, changes to protected paths are put back, and the loop returns to step ",
+                  "1; repeated or bad calls end the run as guard, too many denials as denied. 5: ",
+                  "when the reply asks for none the model is done; a task with no tests ends as ",
+                  "submitted, as does a model told to ask questions that asked; otherwise ag_loop_gate() runs. 6: the tests the model may see run; ",
+                  "while repair rounds remain (repair.rounds = ", loop_repair_rounds, ") a failure ",
+                  "goes back to the model and the loop goes on; with no hidden tests they decide ",
+                  "passed or failed, and the best attempt is kept. 7: hidden tests, when the task ",
+                  "has them, run once after the visible tests pass or the rounds are spent, their ",
+                  "output never reaches the model, and they decide passed or failed. A test run out ",
+                  "of memory ends the run as error. The run ",
+                  "returns an ag_result."))
+}
+
 written <- c(
   write_svg(draw_layers(), "layers.svg"),
   write_svg(draw_document_run(), "document-run.svg"),
   write_svg(draw_composition(), "composition.svg"),
   write_svg(draw_registry(), "registry.svg"),
-  write_svg(draw_request(), "request.svg"))
+  write_svg(draw_request(), "request.svg"),
+  write_svg(draw_agent_loop(), "agent-loop.svg"))
 ns$hr_options(old_opts)
 cat(paste0("Wrote ", written, "\n"), sep = "")

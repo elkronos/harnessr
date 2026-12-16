@@ -829,6 +829,17 @@ tr <- run("clear_tool_outputs")()
 hr_module_indicators(tr)[, c("kind", "name", "fires", "first_step")]
 ```
 
+`hr_module_graph()` draws every registered module, kind by kind, as an
+SVG: which are on, under a configuration or by each card's default, and
+the events each records. A card whose switch does not simply name its
+module, such as a tool offered by a tool set, lists the switch's values at
+which it is on in `switch_values`.
+
+```{r}
+svg <- hr_module_graph(hr_config(), kind = c("context_strategy", "verifier"))
+substr(svg, 1, 4)
+```
+
 ### Module contract 0.4 {#contract}
 
 The module contract is what the core requires of a module and what a

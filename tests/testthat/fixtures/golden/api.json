@@ -593,7 +593,7 @@
       "type": "function"
     },
     "hr_card": {
-      "formals": ["purpose", "trigger", "effect", "changes_requests", "extra_calls", "events", "switch", "default", "out_of_scope = NA_character_", "trigger_detail = NA_character_", "indicators = character(0)", "egress = \"none\"", "untrusted_input = FALSE", "uses_hidden_tests = FALSE", "optimizer_scope = \"none\"", "revalidate_on_model_change = TRUE", "evidence = NA_character_"],
+      "formals": ["purpose", "trigger", "effect", "changes_requests", "extra_calls", "events", "switch", "default", "out_of_scope = NA_character_", "trigger_detail = NA_character_", "indicators = character(0)", "egress = \"none\"", "untrusted_input = FALSE", "uses_hidden_tests = FALSE", "optimizer_scope = \"none\"", "revalidate_on_model_change = TRUE", "evidence = NA_character_", "switch_values = character(0)", "requires = character(0)"],
       "type": "function"
     },
     "hr_chain": {
@@ -904,6 +904,10 @@
       "formals": ["kind", "name"],
       "type": "function"
     },
+    "hr_module_graph": {
+      "formals": ["config = NULL", "path = NULL", "kind = NULL"],
+      "type": "function"
+    },
     "hr_module_indicators": {
       "formals": ["trace"],
       "type": "function"
@@ -1205,7 +1209,7 @@
       "type": "function"
     },
     "hr_trace_html": {
-      "formals": ["x", "path = NULL", "text = c(\"none\", \"collapsed\")", "conversation = NULL", "title = NULL"],
+      "formals": ["x", "path = NULL", "text = c(\"none\", \"collapsed\")", "conversation = NULL", "title = NULL", "timeline = FALSE"],
       "type": "function"
     },
     "hr_trace_read": {
