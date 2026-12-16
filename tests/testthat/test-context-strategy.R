@@ -293,7 +293,7 @@ test_that("folded messages are recorded as summarised", {
   msgs <- traced_history(tr)
   out <- hr_context_apply("clear_then_summary", msgs, budget = 300, recent = 1, keep = 0.2,
                           trigger = 0.3, client = cl, trace = tr)
-  skip_if_not("summary" %in% vapply(out$events, function(e) e$choice, ""))
+  expect_true("summary" %in% vapply(out$events, function(e) e$choice, ""))
   acts <- vapply(out$changes, function(ch) ch$action, "")
   expect_true("summarised" %in% acts)
   ev <- Filter(function(s) identical(s$label, "event.compaction"), tr$steps)[[1]]
