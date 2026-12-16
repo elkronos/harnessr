@@ -204,12 +204,12 @@ o
 #> attr(,"claims_fingerprint")
 #> [1] "28ca983a36369f10"
 #> attr(,"trace")
-#> <gr_trace run_20261216032735.434_cd06e3>  1 steps, 1 model calls, 240 in / 72 out tokens, 0 error(s)
+#> <gr_trace run_20261216050202.145_4c9240>  1 steps, 1 model calls, 240 in / 72 out tokens, 0 error(s)
 #>   steps: outline.derive x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.00 s (requests 22%, local 0%, overhead 78%)
+#>   time: 0.01 s (requests 17%, local 0%, overhead 83%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-16T03:27:35.434Z 
+#>   started: 2026-12-16T05:02:02.146Z 
 attr(o, "claims")
 #>         section claim_id
 #> 1 What it finds        1

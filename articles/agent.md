@@ -7,6 +7,30 @@ model says it is done, and sends failures back for repair. A run ends in
 one of eight states, with the change as a patch and a folder that
 records what happened. Your repository is only read.
 
+The diagram shows one turn of the loop and where a run can end. Each
+part has a section below.
+
+![ag_run() repeats seven steps until the run reaches one of its eight
+terminal states. 1, the STOP file and the caps: a STOP file ends the run
+as stopped, and hr_governor_tick() checks every cap, ending it as
+budget. 2, context: hr_context_apply() compacts the history past the
+trigger share of the context budget and restates the constraints; close
+to a cap the model is told once to wrap up. 3, request: hr_call() sends
+the messages and the tools; a failed model call ends the run as error, a
+cap the request meets as budget. 4, the reply asks for tool calls:
+ag_policy_check() allows or denies each, allowed calls run, the built-in
+tools in the sandbox, changes to protected paths are put back, and the
+loop returns to step 1; repeated or bad calls end the run as guard, too
+many denials as denied. 5, the reply asks for none: the model is done; a
+task with no tests ends as submitted, as does a model told to ask
+questions that asked; otherwise the gate runs. 6, the gate: the tests
+the model may see run, and while repair rounds remain a failure goes
+back to the model; with no hidden tests they decide passed or failed. 7,
+hidden tests, when the task has them, run once, their output never
+reaches the model, and they decide passed or failed. A test run out of
+memory ends the run as error. The run returns an
+ag_result.](../reference/figures/agent-loop.svg)
+
 The layer is built on the core and uses only its exported functions.
 Other layers and packages can add read-only tools to it through the core
 (see “Tools and the policy”). Its functions start with `ag_`. Everything
@@ -55,7 +79,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/Rtmp91Xw8K/toy-33d851b33b54 (HEAD)
+#> <ag_task> add-one at /tmp/RtmpCSaAic/toy-36051b12ece0 (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -98,7 +122,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/Rtmp91Xw8K/run-33d8551b5d9a
+#>   folder: /tmp/RtmpCSaAic/run-36051f679250
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -171,6 +195,11 @@ d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 #>   status steps tool_calls tool_errors tests_unrun
 #> 1 passed     3          2           0           0
 ```
+
+For one run, `hr_trace_html(trace, timeline = TRUE)` draws its steps
+from left to right: a bar for each request, taller for more tokens, a
+row of marks for the tool calls, compactions, guards and repair rounds,
+and the cost so far.
 
 Read over many runs, the findings point at faults no single run shows: a
 test command that never found its tests, a path the tools kept refusing,

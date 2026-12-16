@@ -216,8 +216,9 @@ hr_decisions(res$trace)[, c("point", "choice", "actor")]
 #> 15                 setup        budget.max_wall_clock_s = 1800 harness
 #> 16                 setup                budget.max_calls = 120 harness
 #> 17                 setup             budget.max_tokens = 2e+06 harness
-#> 18 guard: protected_diff                              reverted harness
-#> 19      guard: test_gate                                passed harness
+#> 18                 setup     oversight.self_confidence = FALSE harness
+#> 19 guard: protected_diff                              reverted harness
+#> 20      guard: test_gate                                passed harness
 ```
 
 The test was put back before the test gate ran, so the run passed on the

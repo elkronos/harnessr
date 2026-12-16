@@ -1092,6 +1092,15 @@ fired has a row with 0, so one switched on that did nothing shows.</p>
 <span><span class="co">#&gt; 19             tool      set_parameter     0         NA</span></span>
 <span><span class="co">#&gt; 20             tool               view     0         NA</span></span>
 <span><span class="co">#&gt; 21             loop          react_min     0         NA</span></span></code></pre></div>
+<p><code><a href="../reference/hr_module_graph.html">hr_module_graph()</a></code> draws every registered module, kind by
+kind, as an SVG: which are on, under a configuration or by each card’s
+default, and the events each records. A card whose switch does not
+simply name its module, such as a tool offered by a tool set, lists the
+switch’s values at which it is on in <code>switch_values</code>.</p>
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">svg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_module_graph.html">hr_module_graph</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="op">)</span>, kind <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"context_strategy"</span>, <span class="st">"verifier"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/substr.html" class="external-link">substr</a></span><span class="op">(</span><span class="va">svg</span>, <span class="fl">1</span>, <span class="fl">4</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "&lt;svg"</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="contract">Module contract 0.4<a class="anchor" aria-label="anchor" href="#contract"></a>
@@ -1120,7 +1129,7 @@ card rules. Nothing else changed. A module registered with
 <code><a href="../reference/hr_register.html">hr_register()</a></code> records the version in its
 <code>contract</code> field, and every report records it in its
 <code>contract</code> attribute:</p>
-<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_check_reader.html">gr_check_reader</a></span><span class="op">(</span><span class="st">"longest"</span><span class="op">)</span>, <span class="st">"contract"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "0.4"</span></span></code></pre></div>
 <p>Any change to the kinds, the entry fields, the report or a rule

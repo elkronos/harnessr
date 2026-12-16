@@ -45,7 +45,7 @@ arms <- list(reference = list(usd = 0.02), reference_rerun = list(usd = 0.02),
 dir <- tempfile("exp-")
 ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:5, reruns = "reference_rerun")
 ex
-#> <hr_experiment> 180 run(s) in /tmp/Rtmpb0j9lD/exp-41af589fbcf
+#> <hr_experiment> 180 run(s) in /tmp/Rtmp5aOZmt/exp-445e4ca0da06
 #>   reference             60 run(s), 50% solved, 1.2 US dollars
 #>   reference_rerun       60 run(s), 62% solved, 1.2 US dollars
 #>   cheaper               60 run(s), 55% solved, 0.6 US dollars
@@ -378,7 +378,7 @@ cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
                     max_usd = 1, base = hr_config("automated", budget.max_usd = 0.01),
                     seeds = 1:2, pairing_tasks = 1)
 cal
-#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/Rtmpb0j9lD/cal-41af5777f37
+#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/Rtmp5aOZmt/cal-445e3501015c
 #>   repair.rounds                3 -> keep  (too few seeds to tell: keep)
 #>   Nothing was changed; see proposals.json.
 ```
@@ -475,7 +475,7 @@ p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
 p
 #> <hr_proposal> cheaper: cheaper vs reference, margin 0.15, and cheaper
 #>   Summaries cost less a run and pass within 15 points.
-#>   registered 2026-12-16T03:33:08.635Z, at most 5 US dollars, 12 search task(s) held out
+#>   registered 2026-12-16T05:10:09.304Z, at most 5 US dollars, 12 search task(s) held out
 ```
 
 ### The gate

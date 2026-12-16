@@ -346,8 +346,9 @@ code:</p>
 <span><span class="co">#&gt; 15                 setup        budget.max_wall_clock_s = 1800 harness</span></span>
 <span><span class="co">#&gt; 16                 setup                budget.max_calls = 120 harness</span></span>
 <span><span class="co">#&gt; 17                 setup             budget.max_tokens = 2e+06 harness</span></span>
-<span><span class="co">#&gt; 18 guard: protected_diff                              reverted harness</span></span>
-<span><span class="co">#&gt; 19      guard: test_gate                                passed harness</span></span></code></pre></div>
+<span><span class="co">#&gt; 18                 setup     oversight.self_confidence = FALSE harness</span></span>
+<span><span class="co">#&gt; 19 guard: protected_diff                              reverted harness</span></span>
+<span><span class="co">#&gt; 20      guard: test_gate                                passed harness</span></span></code></pre></div>
 <p>The test was put back before the test gate ran, so the run passed on
 the real test and kept the tampering on record as a denial. The rules
 stop an honest model that wanders and record a tampering one; the

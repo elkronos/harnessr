@@ -102,7 +102,9 @@ a conformance check reports about it. Its version is what
     `"model"` or `"person"`), `trigger_detail`, `effect` (`"read_only"`
     or `"changes_state"`), `changes_requests`, `extra_calls`, `events`
     (the typed event types it records), `indicators`, `switch` (a
-    setting, or `NA`), `default` (`"on"` or `"off"`), `egress`,
+    setting, or `NA`), `requires` (other settings that must be set too),
+    `switch_values` (the switch’s values at which it is on, when they do
+    not simply name it), `default` (`"on"` or `"off"`), `egress`,
     `untrusted_input`, `uses_hidden_tests`, `optimizer_scope` (`"none"`,
     `"parameters"`, `"text"` or `"selection"`),
     `revalidate_on_model_change` and `evidence`. A carded module is held

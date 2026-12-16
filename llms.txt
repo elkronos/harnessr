@@ -693,6 +693,8 @@ with a reader.
   : The card of a registered module
 - [`hr_set_module_card()`](https://elkronos.github.io/harnessr/reference/hr_set_module_card.md)
   : Give a registered module a card
+- [`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md)
+  : Draw the registered modules and which of them are on
 - [`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md)
   : Check that a module records the events its card declares
 - [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)

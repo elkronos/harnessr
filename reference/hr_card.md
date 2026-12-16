@@ -37,7 +37,9 @@ hr_card(
   uses_hidden_tests = FALSE,
   optimizer_scope = "none",
   revalidate_on_model_change = TRUE,
-  evidence = NA_character_
+  evidence = NA_character_,
+  switch_values = character(0),
+  requires = character(0)
 )
 ```
 
@@ -119,6 +121,23 @@ hr_card(
 - evidence:
 
   Why it is built this way and on by default or not: free text, or `NA`.
+
+- switch_values:
+
+  The values of the switch at which the module is on, when the plain
+  rule does not say: a module is on when a `TRUE`/`FALSE` switch is
+  `TRUE`, or when the switch's value names it. Give the values for a
+  switch that names something else, such as a tool set, or `"*"` for any
+  value that is not empty (`FALSE`, `NA` and `""` count as empty).
+  [`print()`](https://rdrr.io/r/base/print.html) of an
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  lists the modules that are on by this rule.
+
+- requires:
+
+  Other settings that must also be set, to `TRUE` or to a value that is
+  not empty, for the module to be on: a tool offered only when one
+  setting allows it and another says what it may do.
 
 ## Value
 

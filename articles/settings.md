@@ -569,6 +569,7 @@ follow under “guesses, to calibrate”.
 
 hr_config()
 #> <hr_config 0.3> profile laptop, hash b48b755a34b8
+#> Modules on: tests (verifier); clear_tool_outputs (context_strategy); bash, create, edit, run_tests, search, view (tool); react_min (loop)
 #> Settings with evidence:
 #>   model.actor                    NULL                   inferred
 #>   model.summarizer               NULL                   inferred
@@ -598,6 +599,7 @@ hr_config()
 #>   objective.goal                 quality                inferred
 #>   controller.mode                off                    inferred
 #>   oversight.on_underspecified    none                   inferred
+#>   oversight.self_confidence      FALSE                  inferred
 #>   instructions.files             AGENTS.md, CLAUDE.md   inferred
 #>   knowledge.sources                                     inferred
 #>   scratch.file                   NULL                   inferred

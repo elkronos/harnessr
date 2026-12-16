@@ -123,8 +123,10 @@ passed or had no tests). <code><a href="hr_experiment_bench.html">hr_experiment_
 <code>"no_patch"</code> (no change to the code); <code>"tests_failed:visible"</code> (the
 tests the model could run still failed); <code>"tests_failed:hidden_only"</code>
 (the visible tests passed, the hidden ones failed);
-<code>"tests_failed:never_ran"</code> (no visible test ran before the end: no
-run_tests call, no visible gate round); <code>"tests_failed"</code> (none of
+<code>"tests_failed:never_ran"</code> (no visible test ran before the end by any
+route: no run_tests call, no test command through bash, no visible
+gate round); <code>"tests_failed:bash_only"</code> (tests ran only as commands
+through bash); <code>"tests_failed"</code> (none of
 those); <code>"cap:&lt;limit&gt;"</code>, such as <code>"cap:max_usd"</code>; <code>"guard:&lt;name&gt;"</code>,
 such as <code>"guard:repeat"</code>; <code>"denied"</code>; <code>"stopped"</code>; <code>"model_error"</code>;
 <code>"oom"</code> (the test run ran out of memory); <code>"secret"</code> (the output

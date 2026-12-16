@@ -14,6 +14,7 @@
   [`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md)
   reads the text back from the stored prompts, and says why when it
   cannot. A store with `content = "none"` keeps only the counts.
+
 - An agent run records the settings it starts with as `setup` events,
   one per setting, before its first request: the model, effort, loop,
   tools, context strategy, verifier, repair rounds, the sandbox it
@@ -23,11 +24,13 @@
   [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
   lists them, as the person’s choice or the harness’s, and the report
   opens with a “Run setup” section.
+
 - Each round of the test gate is a `repair` event: its start, when
   failures go back to the model, and its result, with the counts of
   tests failed and passed. A run of the hidden tests is marked as one;
   its counts stay on the trace. Keeping the best attempt is a repair
   event and a decision too. The report has a “Repair rounds” section.
+
 - A run that does not pass says why, finely: `failure_kind` in its
   result, in result.json and in its metrics, such as `"no_patch"`,
   `"tests_failed:visible"`, `"tests_failed:hidden_only"` (the visible
@@ -38,6 +41,37 @@
   [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md)
   uses a runner’s `failure_kind` where it gives one, and the status as
   before where it does not.
+
+- Tests run as a command through `bash`, such as
+  `Rscript -e 'testthat::test_dir("tests/testthat")'`, now count as
+  tests run. `"tests_failed:never_ran"` means no test ran by any route,
+  and a run that tested only through `bash`, never with `run_tests`, is
+  the new `"tests_failed:bash_only"`. Before, both were `never_ran`, and
+  every failed run of a tool set without `run_tests` read as one that
+  never tested.
+
+- New setting `oversight.self_confidence` (off by default) asks the
+  model to end its final message with “Confidence: N/5”, how likely it
+  thinks its change is to pass the tests. The run records the value as
+  the signal `ag.self_confidence`, with the run’s outcome, and as
+  `self_confidence` in result.json, or the signal
+  `ag.self_confidence_missing` when the line is absent. Nothing acts on
+  it: calibrate it with
+  [`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md)
+  first. Off, requests and configuration hashes are as before; each run
+  records the setting as a setup event.
+
+- `hr_trace_html(timeline = TRUE)` adds a timeline to a trace’s report:
+  the run’s steps from left to right, a bar for each request (taller for
+  more tokens), a row of marks for each type of event recorded (tool
+  calls, compaction, guards, run setup, repair rounds) and the cost so
+  far. It is static inline SVG with no script, and off by default, so a
+  report is as before unless asked.
+
+- A sixth diagram, the coding-agent loop, is built from the code like
+  the others and opens
+  [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md):
+  the seven steps of a turn and the terminal state each can end in.
 
 ### Modules
 
@@ -59,6 +93,7 @@
   module registered with
   [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md),
   and every conformance report, now says contract 0.4.
+
 - Every built-in tool, verifier and loop now carries a card, as the
   context strategies did: the six tools of the default catalog, the
   `tests` verifier and the `react_min` loop are on by default, and the
@@ -66,6 +101,7 @@
   [`hr_set_module_card()`](https://elkronos.github.io/harnessr/reference/hr_set_module_card.md)
   attaches a card to a module that is already registered, for modules a
   layer registers through its own function.
+
 - [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
   reads a trace by the cards: how often each carded module fired and
   where.
@@ -73,6 +109,21 @@
   gains `modules` (the same for each run), `fill` (how full the agent’s
   requests were against `context.max_tokens`) and `duplicate_share` (the
   share of tool-result tokens that repeated an earlier result).
+
+- A printed
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+  has a “Modules on:” line: every module with a card that its settings
+  switch on, by kind, whatever switched it. A card takes
+  `switch_values`, the values of its switch at which the module is on,
+  for a switch that does not simply name it (a tool is on in the tool
+  sets that hold it); `"*"` means any value that is not empty.
+  `requires` names other settings that must be set too.
+
+- New
+  [`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md)
+  draws every registered module as an SVG, kind by kind: on, off, carded
+  with no switch, or with no card, under a configuration or by each
+  card’s default, with the events each records.
 
 ### Cost
 

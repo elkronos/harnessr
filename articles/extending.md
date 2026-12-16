@@ -1161,6 +1161,20 @@ hr_module_indicators(tr)[, c("kind", "name", "fires", "first_step")]
 #> 21             loop          react_min     0         NA
 ```
 
+[`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md)
+draws every registered module, kind by kind, as an SVG: which are on,
+under a configuration or by each card’s default, and the events each
+records. A card whose switch does not simply name its module, such as a
+tool offered by a tool set, lists the switch’s values at which it is on
+in `switch_values`.
+
+``` r
+
+svg <- hr_module_graph(hr_config(), kind = c("context_strategy", "verifier"))
+substr(svg, 1, 4)
+#> [1] "<svg"
+```
+
 ### Module contract 0.4
 
 The module contract is what the core requires of a module and what a

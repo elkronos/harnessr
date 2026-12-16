@@ -347,8 +347,9 @@ hr_decisions(res$trace)[, c("point", "choice", "actor", "reason")]
 #> 15            setup           budget.max_wall_clock_s = 1800 harness
 #> 16            setup                   budget.max_calls = 120 harness
 #> 17            setup                budget.max_tokens = 2e+06 harness
-#> 18        parameter context.trigger_fraction from 0.7 to 0.8   model
-#> 19 guard: test_gate                                   passed harness
+#> 18            setup        oversight.self_confidence = FALSE harness
+#> 19        parameter context.trigger_fraction from 0.7 to 0.8   model
+#> 20 guard: test_gate                                   passed harness
 #>                reason
 #> 1   from the argument
 #> 2    from the default
@@ -367,8 +368,9 @@ hr_decisions(res$trace)[, c("point", "choice", "actor", "reason")]
 #> 15   from the default
 #> 16   from the default
 #> 17   from the default
-#> 18 The task is small.
-#> 19          1 passed.
+#> 18   from the default
+#> 19 The task is small.
+#> 20          1 passed.
 ```
 
 ## Objectives and measured profiles
@@ -533,12 +535,17 @@ experiments compare against
 Printing a configuration lists every run setting with its current value
 and the basis of its default (`tested`, `practice`, `inferred` or
 `guess`). Settings with evidence come first, then the guesses; `(set)`
-marks a value the profile or you gave.
+marks a value the profile or you gave. Above them, the “Modules on:”
+line names every module with a card that these settings switch on: the
+tools the model is offered, the context strategy, the verifier and the
+loop. `hr_module_graph(config)` draws the same thing, with the modules
+that are off beside them.
 
 ``` r
 
 hr_config()
 #> <hr_config 0.3> profile laptop, hash b48b755a34b8
+#> Modules on: tests (verifier); clear_tool_outputs (context_strategy); bash, create, edit, run_tests, search, view (tool); react_min (loop)
 #> Settings with evidence:
 #>   model.actor                    NULL                   inferred
 #>   model.summarizer               NULL                   inferred
@@ -568,6 +575,7 @@ hr_config()
 #>   objective.goal                 quality                inferred
 #>   controller.mode                off                    inferred
 #>   oversight.on_underspecified    none                   inferred
+#>   oversight.self_confidence      FALSE                  inferred
 #>   instructions.files             AGENTS.md, CLAUDE.md   inferred
 #>   knowledge.sources                                     inferred
 #>   scratch.file                   NULL                   inferred
