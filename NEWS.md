@@ -1,5 +1,34 @@
 # harnessr 0.7.0.9000
 
+## Fixes found by a second review
+
+A second review, by class of error and by edge case, found these.
+
+* A tool output over the cap is no longer written through a symbolic link.
+  The full text goes to `.harnessr/spill` in the workspace, written by the
+  harness itself; a model that made `.harnessr` or `.harnessr/spill` a link
+  could have a file written outside the workspace. With a link there the
+  text now goes to the run's folder alone. `hr_observation_cap()` also
+  removes a link standing at the file's own name before it writes, where it
+  used to write through it or take the file it pointed to as the copy.
+* The `search_docs` tool, offered through `tools.extra`, no longer reads
+  through a symbolic link, the fault fixed earlier for the built-in search
+  tool. It listed the workspace with a call that follows links, so a link to
+  a file or folder elsewhere was read by the harness and its text shown to
+  the model. Links are now left out of the listing, whether they lead
+  outside or back in, and a link that loops no longer makes the listing grow
+  without end.
+* `hr_experiment()` no longer loses a run whose record holds a byte that is
+  not valid UTF-8, such as tool output in an error message. The line in
+  `results.jsonl` was cut at that byte, so the result was dropped, a restart
+  ran the task again and the budget counted nothing for it. The byte is
+  replaced with U+FFFD and the line written whole.
+* Tool results and command output with a byte that is not valid UTF-8 (the
+  contents of a Latin-1 file, say) are made valid, each such byte replaced
+  with U+FFFD. Kept as they were, a coding-agent run ended `passed` with a
+  `trace.json` nothing could read: no report, no replay, and a diagnosis of
+  nothing. `hr_step_command()` returns valid text for the same reason.
+
 ## Coding agent: more command forms read by the policy
 
 These close forms the command checks behind `ag_policy()` did not read.

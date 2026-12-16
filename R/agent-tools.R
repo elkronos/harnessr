@@ -23,8 +23,23 @@ ag_tool_profiles <- function() {
 #' An observation: what a tool call gives back to the model.
 #' @noRd
 ag_observation <- function(text, ok = TRUE, kind = if (ok) "ok" else "error", data = NULL) {
-  structure(list(ok = isTRUE(ok), text = enc2utf8(paste(as.character(text), collapse = "\n")),
+  structure(list(ok = isTRUE(ok), text = ag_valid_utf8(paste(as.character(text), collapse = "\n")),
                  kind = kind, data = data), class = "ag_observation")
+}
+
+#' Text as valid UTF-8. A tool may hand back bytes that are not (the
+#' contents of a Latin-1 file, say); kept as they are they make the saved
+#' trace unreadable and the next request malformed, so each is replaced
+#' with U+FFFD.
+#' @noRd
+ag_valid_utf8 <- function(text) {
+  text <- enc2utf8(text)
+  if (is.na(text) || validUTF8(text)) return(text)
+  out <- iconv(text, "UTF-8", "UTF-8", sub = "\ufffd")
+  if (is.na(out) || !validUTF8(out)) out <- iconv(text, "UTF-8", "ASCII", sub = "?")
+  if (is.na(out)) out <- ""
+  Encoding(out) <- "UTF-8"
+  out
 }
 
 #' The tool definitions of a profile, for hr_call(tools =). With
@@ -341,7 +356,7 @@ ag_tool_run <- function(call, ctx) {
 ag_cap_observation <- function(obs, ctx) {
   n <- ctx$observation_cap %ag||% 2000
   root <- ctx$sandbox$root
-  in_ws <- ag_is_string(root) && dir.exists(root)
+  in_ws <- ag_is_string(root) && dir.exists(root) && ag_spill_is_real(root)
   dir <- if (in_ws) file.path(root, ag_spill_rel) else ctx$spill_dir
   capped <- hr_observation_cap(obs$text, n = n, dir = dir)
   spill <- attr(capped, "spill")
@@ -363,6 +378,21 @@ ag_cap_observation <- function(obs, ctx) {
   }
   obs$spill <- spill
   obs
+}
+
+#' Whether the spill folder is a real folder of the workspace. The full
+#' text is written by the harness itself, not through a tool, so a link the
+#' model put at `.harnessr` or `.harnessr/spill` would send the file
+#' wherever it points; the text then goes to the run's folder alone.
+#' @noRd
+ag_spill_is_real <- function(root) {
+  for (p in file.path(root, c(".harnessr", ag_spill_rel))) {
+    link <- Sys.readlink(p)
+    # NA is a name that does not exist yet, which is fine.
+    if (!is.na(link) && nzchar(link)) return(FALSE)
+    if (file.exists(p) && !dir.exists(p)) return(FALSE)
+  }
+  TRUE
 }
 
 #' Where tool output that was cut is kept inside the workspace. git ignores

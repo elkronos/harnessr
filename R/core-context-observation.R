@@ -56,6 +56,11 @@ hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"),
   if (!is.null(dir)) {
     dir.create(dir, recursive = TRUE, showWarnings = FALSE)
     spill <- file.path(dir, paste0("observation-", substr(hr_hash(text), 1L, 16L), ".txt"))
+    # A link at the file's name is removed, not written through or read: the
+    # file is this function's own, and the folder may be one a model can
+    # write to.
+    link <- Sys.readlink(spill)
+    if (!is.na(link) && nzchar(link)) unlink(spill)
     if (!file.exists(spill)) {
       con <- file(spill, open = "wb")
       writeBin(charToRaw(enc2utf8(text)), con)

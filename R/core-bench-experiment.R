@@ -932,7 +932,12 @@ exp_spent_so_far <- function(run_dir) {
 #' newline first, so it stays the one unreadable line.
 #' @noRd
 exp_append <- function(path, rec) {
-  line <- jsonlite::toJSON(rec, auto_unbox = TRUE, null = "null", na = "null", digits = NA)
+  # A string with a byte that is not UTF-8 (tool output in an error message,
+  # say) would cut the line at that byte and lose the record, and with it
+  # what the run spent; the byte is replaced first.
+  line <- jsonlite::toJSON(repair_utf8_deep(rec), auto_unbox = TRUE, null = "null", na = "null",
+                           digits = NA)
+  line <- repair_utf8(enc2utf8(as.character(line)))
   size <- file.size(path)
   if (!is.na(size) && size > 0) {
     rc <- file(path, open = "rb")
@@ -942,7 +947,7 @@ exp_append <- function(path, rec) {
     }, finally = close(rc))
     if (!identical(last, as.raw(10L))) line <- paste0("\n", line)
   }
-  con <- file(path, open = "a", encoding = "UTF-8")
+  con <- file(path, open = "ab")
   on.exit(close(con), add = TRUE)
-  writeLines(line, con, useBytes = TRUE)
+  writeBin(charToRaw(paste0(line, "\n")), con)
 }

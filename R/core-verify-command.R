@@ -686,7 +686,9 @@ command_read <- function(path) {
   n <- file.size(path)
   if (is.na(n) || n == 0) return("")
   b <- readBin(path, "raw", n)
-  rawToChar(b[b != as.raw(0L)])
+  # A command may print bytes that are not UTF-8 (a Latin-1 source file, a
+  # binary); they are replaced, so the text can be saved as JSON and sent.
+  repair_utf8(rawToChar(b[b != as.raw(0L)]))
 }
 
 #' The last 64 KB of a command's output.
