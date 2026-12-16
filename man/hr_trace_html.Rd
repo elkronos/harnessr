@@ -33,7 +33,18 @@ actor names (\code{owner}, \code{run_by}, \code{approved_by}), the \code{cache_d
 sent to, the host of either address and the folder of the source file;
 it keeps numbers, labels, models, errors, refusal reasons and notes.
 Errors and refusal reasons are shown as recorded, with only those names,
-paths and addresses replaced by \verb{[withheld]}. A provider's error can
+paths and addresses replaced by \verb{[withheld]}. A value is replaced
+whatever its length, and only as a whole word: an owner \code{"Ann"} is
+replaced in "Ann could not" and left alone in "Annual". A value with no
+letter or digit in it, such as a folder \code{"/"}, is not replaced. The
+kind and model of each step are kept as recorded even when one equals
+a withheld value, so the counts, the cost and the event sections are
+the run's own. A label is kept when the whole of it equals a withheld
+value, and has the value replaced when it only contains it: with an
+owner \code{"Annabel"}, a label \code{"draft for Annabel"} shows as
+\code{"draft for [withheld]"}. The type of a typed event is kept, and so is
+the status of a tool call that equals a withheld value; an event's
+other fields are withheld. A provider's error can
 quote the request, so it can hold part of a prompt. \code{"collapsed"} adds
 each prompt and reply inside a closed disclosure, and the detail of each
 event as a column, so the file then holds every prompt and reply of the
@@ -173,6 +184,10 @@ sum(grepl("<svg", readLines(tl, encoding = "UTF-8"), fixed = TRUE))
 unlink(c(f, g, h, k, tl))
 }
 \seealso{
-\code{\link[=hr_trace_events]{hr_trace_events()}}, \code{\link[=hr_trace_summary]{hr_trace_summary()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}},
-\code{\link[=hr_trace_read]{hr_trace_read()}}, \code{\link[=hr_trace_save]{hr_trace_save()}}
+\code{\link[=hr_trace_events]{hr_trace_events()}} and \code{\link[=hr_trace_event]{hr_trace_event()}} for the events the
+report lists, \code{\link[=hr_module_indicators]{hr_module_indicators()}} for the same trace read by
+module, \code{\link[=ag_report]{ag_report()}} for the page of a coding-agent run, which
+contains this report, \code{\link[=ag_diagnose]{ag_diagnose()}} for a folder of runs,
+\code{\link[=hr_trace_summary]{hr_trace_summary()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}}, \code{\link[=hr_trace_read]{hr_trace_read()}},
+\code{\link[=hr_trace_save]{hr_trace_save()}}, and \code{vignette("observe")}
 }

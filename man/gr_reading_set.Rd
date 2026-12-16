@@ -51,7 +51,12 @@ question: \code{id}, \code{document}, \code{document_ok} (found, with the record
 MD5), \code{quote_verified} (found verbatim in the document's text; \code{NA} for
 an unanswerable question), \code{answer_in_quote} and \code{ok}; it warns (class
 \code{gr_reading_set_unverified}) when a row is not \code{ok}. \code{gr_reading_tasks()}
-returns a named list of tasks.
+returns a named list of tasks. Each has a \code{hash} made of its question,
+answers and quote, the set's name and version, and the content of its
+document as it is under \code{root}, and not of where \code{root} is:
+\code{\link[=hr_experiment]{hr_experiment()}} records a task under it, so an experiment, or a
+\code{\link[=gr_route_calibrate]{gr_route_calibrate()}}, resumes after the document folder moved and
+refuses a question or a document that changed.
 }
 \description{
 A reading set is a frozen list of questions over documents that reading

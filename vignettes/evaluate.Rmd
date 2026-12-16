@@ -11,9 +11,9 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-Every choice in a pipeline (the recipe, the model, the prompt, the reasoning
-effort) changes the answers, and one run on one document cannot tell you by
-how much. A model asked the same question five times can answer it five ways.
+Every choice in a configuration (the model, the prompt, the reasoning effort,
+a recipe or a tool set) changes the answers, and one run on one item cannot
+tell you by how much. A model asked the same question five times can answer it five ways.
 Ten questions about one report share that report's quirks, so they are closer
 to one observation than to ten.
 
@@ -248,7 +248,9 @@ that notes the limit, and the scorer records that answer as a `"budget_stop"`.
 A scorer turns an output and a label into `correct`, an `outcome` (what it
 compared) and a `failure_kind` saying why a wrong output was wrong:
 `"parse_failure"`, `"refusal"`, `"not_in_document"`, `"wrong"`, `"budget_stop"`
-or `"error"`. `hr_scorer_exact()`, the default, compares text after folding case
+or `"error"`. These are a scorer's kinds. A coding-agent run has its own
+list, which says why a run did not pass; `vignette("agent")` gives it.
+`hr_scorer_exact()`, the default, compares text after folding case
 and white space. For reading recipes, use `gr_scorer_answer()`. It counts an
 answer right when the answer contains any acceptable answer, after folding
 case, white space and thousands separators. Numbers are matched whole: `"12"`
@@ -467,8 +469,10 @@ benchmark where most errors fall on a few items.
 
 **Where the defaults came from.** Three difficulty strata, a sample of ten and
 reading only held-out rows were set when the metric was added and have not
-been compared. `strata = NULL` reads difficulty from the same runs, and `seed`
-only makes the hand-check sample repeatable. All five are `untested`. These
+been compared. `strata = NULL` reads each pair's difficulty from the other
+arms' runs (with only two arms there are none, so one stratum is used and the
+result's `note` says so), and `seed` only makes the hand-check sample
+repeatable. All five are `untested`. These
 defaults are provisional: a measurement study now under way will inform them,
 and any change will be announced in NEWS. See "Where defaults come from" in
 `vignette("settings")`.
@@ -495,22 +499,39 @@ ec$check
 Every pair is positively correlated, and every pair that is wrong together
 gives the same wrong answer, "no". Most of that comes from the three items
 every arm gets wrong. With difficulty strata (`n_strata = 3`, the default),
-the function cuts the items by the share of runs that got them wrong:
+the function cuts the items, for each pair, by the share of the *other* arms'
+runs that got them wrong. The pair's own runs are left out: counting them
+would put the items both arms miss in a stratum of their own, where phi is
+undefined, and the pooled phi could then never be positive.
 
 ```{r}
 ec3 <- hr_error_correlation(eb)
-table(ec3$strata)
+ec3$stratified_by
+is.null(ec3$strata)
+table(ec3$pair_strata[, 1])
 ec3$phi[, c("arm_a", "arm_b", "stratum", "items", "both_wrong", "phi")]
+ec3$pairs[, c("arm_a", "arm_b", "phi_pooled", "items_pooled")]
+cat(strwrap(ec3$note), sep = "\n")
 ```
 
-Tied shares leave two strata, not three. Stratum "3" holds q01 to q03 and
-q12, which every-4 and every-6 get wrong as well. In it, one arm of each pair
-is wrong on all four items (every-5 is right on q12, but its partner is not),
-so phi there is undefined. The pooled phi then reads only the eight items of
-stratum "1", where each arm's errors fall on items of its own, and it comes
-out negative.
+Each pair has its own strata, in `ec3$pair_strata` (one column per pair), so
+`ec3$strata` is `NULL`. With three arms a pair's difficulty comes from the one
+remaining arm, which is either right or wrong on an item in all of its runs:
+two difficulties, so two strata, not three. For the first pair, every-4 and
+every-5, the other arm is every-6: stratum "2" holds the five items it gets
+wrong (q01 to q03, q06 and q12) and stratum "1" the other seven. The three
+items every arm misses now share a stratum with items only one arm misses,
+so phi is defined there. Every pair's pooled phi stays above zero and below
+the unstratified value: about 0.02, 0.47 and 0.20 against 0.17, 0.51 and
+0.31. `items_pooled` is 12 for each pair: no stratum was dropped.
 
-### Facts a reader keeps: `gr_condensation_check()` {#what-a-reader-keeps-gr_condensation_check}
+Read the adjusted figure with care. A difficulty taken from one other arm is
+a rough measure, so part of what the arms share through difficulty alone
+stays in the pooled phi, which is biased upward, toward the unstratified
+value. The bias shrinks as arms and runs are added. Strata from outside the
+runs (`strata`, as `hr_reference()` holds them) adjust without it.
+
+### Facts a reader keeps (document layer): `gr_condensation_check()` {#what-a-reader-keeps-gr_condensation_check}
 
 A reader that carries a running draft through a document, as `refine` does,
 condenses as it goes. It can lose an early fact, take a value from a
@@ -1098,7 +1119,13 @@ out stops every arm at the same place.
 `hr_report()`, on the task and seed pairs every arm finished. It labels each
 comparison "detected: better", "detected: worse", "equivalent within margin",
 "not detected" or "descriptive only", and claims equivalence only when
-`margin` (0.10 by default) is at least the design's MDD from `hr_mdd()`. A
+`margin` (0.10 by default) is at least the design's MDD from `hr_mdd()`.
+With two or more arms besides the rerun, those comparisons are one family
+(`adjust = "bonferroni"`, the default): each label is read from a wider
+interval, at level 1 - (1 - `conf`) / k for k comparisons, and that family
+interval is the one `print()` shows. `lower` and `upper` in `$comparisons`
+stay each comparison's own interval at `conf`, beside `lower_family` and
+`upper_family`. A
 rerun arm, the reference run a second time, shows how often a result flips
 by chance. These defaults are provisional: a measurement study now under way
 will inform them, and any change will be announced in NEWS. See "Where
@@ -1163,8 +1190,15 @@ risk below `alpha` with confidence 1 - `delta`. It tests thresholds from strict
 to loose with a one-sided Clopper-Pearson bound and stops at the first that
 fails. Errors from one document go together, so the bound is taken on an
 effective number of items, `n / deff`, where the design effect `deff` is
-measured over the calibration half's clusters at each threshold. `alpha` has no
-default, since you set it for the task:
+measured over the calibration half's clusters at each threshold. A threshold
+with no error among its items has no spread to measure, so there the bound
+counts clusters, not items (`zero_errors = "clusters"`, the default): it can
+pass only with at least `n_min = ceiling(log(delta) / log(1 - alpha))`
+clusters, 29 here, and the sequence starts at the strictest threshold that
+acts on that many items from that many clusters when one exists.
+`zero_errors = "items"` keeps the plain bound on items, and the record's
+`notes` say when a passing threshold rests on it. `alpha` has no default,
+since you set it for the task:
 
 ```{r}
 cal <- hr_gate_threshold(cal, "stop", alpha = 0.1)
@@ -1179,7 +1213,8 @@ if the items were independent).
 
 A record becomes `"gating"` only when it has all four of these:
 
-- a passing threshold;
+- a passing threshold, whose items are not all in one cluster (the bound
+  would then take them as independent with nothing to check it against);
 - at least 100 wrong items in the graded set;
 - a map that rises with the signal;
 - a calibration error over at least 5 bins.

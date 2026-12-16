@@ -17,7 +17,9 @@ hr_report(
   confirmatory = FALSE,
   registration = NULL,
   auto_bootstrap_at = c(items = 300, clusters = 30),
-  min_runs = 5L
+  min_runs = 5L,
+  budget_stops = c("withhold", "drop_items", "count_wrong"),
+  registered_items = c("require", "note")
 )
 
 \method{print}{hr_bench_report}(x, digits = 3, ...)
@@ -68,6 +70,20 @@ intervals that can undercover use the same two numbers.}
 \item{min_runs}{The fewest runs for which the report gives intervals;
 below it the report is descriptive only. A whole number, 2 or more;
 default 5, untested: no simulation backs that number.}
+
+\item{budget_stops}{What the registered non-inferiority test does when
+a reportable run of an arm the registration names ended in a budget
+stop: \code{"withhold"} (the default, the test is not run), \code{"drop_items"}
+(it runs on the items none of those arms was stopped on, and only when
+the stops look like the budget running out) or \code{"count_wrong"} (the
+stops count as wrong, as elsewhere in the report). See "Budget stops".
+Without a registration, or without such a stop, it changes nothing.}
+
+\item{registered_items}{What a report with a registration does when the
+table does not hold the items the registration was made for:
+\code{"require"} (the default) refuses it with \code{hr_registration_mismatch},
+\code{"note"} reports it and says so in a note. See "Registered items".
+Without a registration it changes nothing.}
 
 \item{x}{An \code{hr_bench_report}.}
 
@@ -125,7 +141,17 @@ contrast passes, found by bisection. The search stops at 1e-6, and
 for a contrast with \code{cost_test = TRUE} at 1 / (B + 1), the smallest
 level the B bootstrap resamples of the cost bound resolve (1 / 2001,
 about 5.0e-4, at B = 2000); a value at that floor means at most the
-floor. \code{NULL} without one.}
+floor. \code{NULL} without one. With budget stops, see \code{budget_stops}.}
+\item{\code{budget_stops}}{\code{NULL} when no reportable run ended in a budget
+stop. Otherwise a list: \code{runs} and \code{items}, the number of such runs
+and of items with at least one, over every arm; \code{handling}, the
+\code{budget_stops} argument; \code{ni_items}, the number of items the
+registered test ran on (0 when it was not run, \code{NA} without a
+registration); \code{registered_runs} and \code{registered_items}, the same
+counts as \code{runs} and \code{items} over the arms the registration names
+(\code{NA} without one); and \code{ran_out}, under \code{"drop_items"} whether those
+stops look like the budget running out (\code{NA} otherwise, and in a
+descriptive report).}
 \item{\code{registration}}{The registration's hash, time and reference
 hash, or \code{NULL}.}
 \item{\code{notes}}{Remarks on the report, among them the number of runs
@@ -328,6 +354,52 @@ interval is reported at the level the contrast was tested at, beside
 whether it reaches the same accuracy conclusion, and is not used in the
 verdict.
 
+\strong{Budget stops.} A run the governor stopped has
+\code{failure_kind = "budget_stop"} and counts as wrong (see \code{\link[=hr_benchmark]{hr_benchmark()}}).
+For one arm's accuracy that errs on the safe side. For a difference between
+two arms it does not: an item stopped for both arms has a paired
+difference of exactly 0 whatever the arms would have answered, which pulls
+the difference and its bound toward 0 and can turn a failed
+non-inferiority test into a pass, and an item stopped for one arm alone
+counts against that arm only. A report with any such run says so in a
+note and in \code{budget_stops}, and \code{budget_stops} (the argument) sets what
+the registered test does with them:
+\itemize{
+\item \code{"withhold"} (the default) does not run the registered test: every
+tested column of \code{ni}, \code{estimate} and \code{cost_diff} included, is \code{NA}, and
+the verdict prints as "not tested".
+\item \code{"drop_items"} runs it on the items on which no run of a registered arm
+was stopped, in the clusters that still have such an item, with cluster
+resamples of their own drawn from \code{seed}. That is a test on the complete
+items, fair only when what stopped an item is unrelated to how the arms
+differ on it, so it runs only when the stops look like the budget
+running out: the stopped items are the last ones in \code{bench} (the order
+\code{\link[=hr_benchmark]{hr_benchmark()}} ran them in), and at most the first of them has runs
+that were not stopped. A stop can also follow the item or the arm (a
+request over the output limit, a model that is not allowed or has no
+price, a reader's own cap on a long document); leaving those items out
+favours the arm that was stopped, so with any other pattern the test is
+withheld as under \code{"withhold"} and a note says the stops depend on the
+item or the arm. The pattern cannot prove the cause: even when it holds,
+the result stands for every item only if the order of the items is
+unrelated to how the arms differ, and the design MDD shown is still the
+one registered for every item. With fewer than two clusters left the
+test is not run.
+\item \code{"count_wrong"} runs it on every item with the stops counted as wrong,
+as the rest of the report does, and a note says the verdict may be the
+stops' doing.
+}
+
+Only stops on an arm the registration names count here: stops on another
+arm leave the registered test as it is, on every item. A descriptive
+report (fewer than \code{min_runs} runs, or one cluster) tests nothing; with
+such stops its \code{ni} table also leaves \code{estimate} and \code{cost_diff} \code{NA}
+unless \code{budget_stops} is \code{"count_wrong"}.
+
+Accuracy, the contrasts, cost and every other table count a stop as wrong
+under all three. The best remedy is to run the benchmark again with a
+governor sized for it.
+
 A registration, or \code{confirmatory = TRUE}, makes the report evidence: a
 \code{bench} with any row outside the test and final splits (dev, exploratory
 or calibration) or marked not reportable is then refused with an error of
@@ -338,6 +410,39 @@ and a registration changed after it was made is refused (class
 \code{hr_registration_changed}). A registration read back with
 \code{\link[=hr_store_get]{hr_store_get()}} has \code{origin = "file"} and is checked by the SHA-256 of
 its stored form, its \code{record_sha256}.
+
+\strong{Registered items.} A registration fixes the margin before the results are seen, and that
+holds only if the items are fixed too: a table cut down to chosen items
+after scoring can pass a margin the whole benchmark fails. So with a
+registration from \code{\link[=hr_register_contrasts]{hr_register_contrasts()}} the report checks two things.
+\itemize{
+\item An \code{\link[=hr_benchmark]{hr_benchmark()}} result keeps one trace for every run, and each
+names its item. Every item those traces name must still have rows in
+\code{bench}. Leaving out an arm keeps every item and is allowed. So is
+leaving out the rows of a split that is not evidence: a benchmark run
+on \code{split = c("dev", "test")} is reported from its test rows, and the
+items of the dev split are not counted as removed. This rests on the
+split each trace records; a trace that records none (a benchmark saved
+by an older version) is counted whatever its split was.
+\item The report must score at least as many items as the registered design,
+the \code{n_items} of the \code{\link[=hr_mdd]{hr_mdd()}} given to \code{\link[=hr_register_contrasts]{hr_register_contrasts()}}:
+the design MDD the margin was checked against assumes that many. A
+benchmark run on only part of the registered splits, or with unlabelled
+items left out, can fall short.
+}
+
+Under \code{registered_items = "require"}, the default, a table that fails
+either check is refused with an error of class
+\code{hr_registration_mismatch}. Under \code{"note"} the report is made and a note
+gives the counts and says the verdicts are not the registered test.
+
+The checks have limits. A table with no traces (a plain data frame given
+a reference hash, or a benchmark whose \code{traces} attribute was removed)
+has no record of the items it ran, so only the count is checked. A
+registration does not record which items it was made for, so a table
+with enough items, none of them known to be missing, passes. The post
+hoc registration \code{\link[=hr_effort_check]{hr_effort_check()}} makes has no design and is not
+checked.
 
 Below 5 runs (\code{min_runs}) the report is descriptive only: point estimates without
 intervals, resamples or rank intervals. Cost and pass^k intervals (BCa),

@@ -40,11 +40,23 @@ hr_probe_window(
 \value{
 An object of class \code{hr_window_probe}, a list with \code{model},
 \code{context_window} (nominal), \code{effective_window} (\code{NA} when the shortest
-length already fell short; when no length fell short, the longest one
-tried, a lower bound), \code{results} (one row per request: \code{length},
-\code{depth}, \code{correct}, \code{prompt_tokens}, \code{ok}), \code{estimate_usd},
-\code{spent_usd} and \code{stopped_at} (the first length that fell short, or
-\code{NA}).
+length already fell short, or when a limit refused a request
+before any length ran in full; when no length fell short, the longest
+one that ran in full, a lower bound; lowered to the provider's own count
+of those prompts when that is smaller), \code{results} (one row per request:
+\code{length}, \code{depth}, \code{correct} (\code{NA} for a request a limit
+refused), \code{prompt_tokens}, the count of the text sent,
+\code{input_tokens}, the provider's count or \code{NA} when it reported none, and
+\code{ok}), \code{estimate_usd},
+\code{spent_usd}, \code{stopped_at} (the first length that fell short, or
+\code{NA}), \code{stop_reason} (\code{"recall"} when a length fell short, \code{"budget"}
+when the spending limit refused a request, \code{"limit"} when another
+limit of the governor did, \code{"complete"} when every length ran),
+\code{refused_at} (the length at which a limit refused a request, or \code{NA}),
+\code{refused_by} (the limit that refused it, as the governor names it:
+\code{"cost"} for the spending limit, or \code{"model"}, \code{"tokens"}, \code{"output"},
+\code{"calls"}; \code{NA} when no request was refused) and \code{refusal} (the
+governor's message for that request, or \code{NA}).
 }
 \description{
 Asks the model, at each length in \code{lengths} (tokens) and each depth in
@@ -55,14 +67,54 @@ Lengths run shortest first, and the probe stops after the first length
 that falls short, so a model that degrades early costs little.
 }
 \details{
+Each prompt is built to its length as \code{\link[=hr_count_tokens]{hr_count_tokens()}} counts the text
+that is sent: never shorter than the length, and at most one filler
+sentence longer. That count is the \code{prompt_tokens} column. A provider
+counts with its own tokenizer, and where it reports the input of a request
+the figure is kept in \code{input_tokens}; when it counted fewer tokens than
+the length, the effective window is that lower figure, so the window
+reported is never above what the model was shown; the printed result then
+carries a line naming the provider's count and the length it was counted
+at, since the figure in its first line is none of the lengths listed.
+With a tokenizer that
+counts less than one token per filler sentence no prompt of a set length
+can be built, and the probe stops with an error of class
+\code{hr_probe_unsized}.
+
 Before any request, the probe estimates its cost (every length and depth,
-the prompt at its full length and a short reply) with
-\code{\link[=hr_estimate_cost]{hr_estimate_cost()}}. A model with no price is refused (class
+each prompt at the count of the text that will be sent, plus a margin of
+five percent, and a short reply) with
+\code{\link[=hr_estimate_cost]{hr_estimate_cost()}}. The reply is priced at the output cap a request can
+be billed up to: 32 tokens, or for a model registered with
+\code{reasoning = TRUE} the larger cap such a request is sent with
+(\code{hr_options("reasoning_floor")}, 2048 unless set, within the model's
+output limit), which is also what the governor counts. A model with no
+price is refused (class
 \code{hr_probe_unpriced}), and so is an estimate above \code{max_usd} (class
 \code{hr_probe_over_budget}, with the estimate in the message). Every request
 is also held to \code{max_usd} by a governor. A request that fails (a refused
 key, a bad request) stops the probe with an error of class
 \code{hr_probe_failed}, since a failure says nothing about recall.
+
+The estimate is not a promise: a provider that counts more tokens than
+the local tokenizer can still bring a request up against \code{max_usd}. The
+governor then refuses that request (the \code{hr_budget_refused} condition is
+signalled, as \code{\link[=hr_call]{hr_call()}} signals it) and the probe ends there and
+returns what it measured. A refusal says nothing about recall, so the
+length it interrupted is not scored: \code{stop_reason} is \code{"budget"},
+\code{refused_at} is that length, \code{stopped_at} stays \code{NA}, and the effective
+window is the longest length that ran in full, a lower bound.
+
+The governor is made with \code{\link[=hr_governor]{hr_governor()}}, so besides \code{max_usd} it holds
+the limits set for the session with \code{\link[=hr_options]{hr_options()}}: \code{allowed_models},
+\code{max_tokens_total}, \code{max_output_tokens}, \code{reserve_calls} and
+\code{reserve_usd}. When one of those refuses a request the probe ends in the
+same way, with \code{stop_reason} \code{"limit"} in place of \code{"budget"}:
+\code{refused_by} names the limit as the governor names it (\code{"model"},
+\code{"tokens"}, \code{"output"}, \code{"calls"}), \code{refusal} holds the governor's
+message, and the printed result gives both and does not advise raising
+\code{max_usd}, which was not the cause. A session \code{reserve_usd} is held back
+from \code{max_usd}; a refusal it causes is a spending refusal, \code{"budget"}.
 
 With \code{register = TRUE} the effective window is stored in the model's
 registry entry (\code{\link[=hr_register_model]{hr_register_model()}} with \code{effective_window}), where

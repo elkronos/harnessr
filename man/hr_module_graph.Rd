@@ -43,6 +43,7 @@ any(grepl("none", readLines(f), fixed = TRUE))
 unlink(f)
 }
 \seealso{
-\code{\link[=hr_modules]{hr_modules()}}, \code{\link[=hr_module_card]{hr_module_card()}}, \code{\link[=hr_module_indicators]{hr_module_indicators()}}
+\code{\link[=hr_modules]{hr_modules()}}, \code{\link[=hr_module_card]{hr_module_card()}}, \code{\link[=hr_card]{hr_card()}}, \code{\link[=hr_config]{hr_config()}},
+\code{\link[=hr_module_indicators]{hr_module_indicators()}}
 }
 \concept{modules}

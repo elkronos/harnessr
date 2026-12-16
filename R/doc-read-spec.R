@@ -229,9 +229,13 @@ gr_reader_signature <- function(reader) {
 #' @param restate Whether to repeat the question before the excerpts as well as
 #'   after them: `"auto"` when the body is long enough to bury the first ask,
 #'   `"always"`, or `"never"`. `"window"` repeats it once the excerpts pass the
-#'   length the model attends to reliably, its effective window; no model's
-#'   effective window is measured yet, so it repeats the question before
-#'   excerpts longer than 50,000 tokens and warns (`gr_window_unmeasured`). It is a setting because the benefit depends on
+#'   effective window recorded for the model, the length it attends to
+#'   reliably (`hr_register_model(effective_window = )`,
+#'   `hr_probe_window(register = TRUE)`). The window is read when the request
+#'   is built; with none recorded the question is repeated before excerpts
+#'   longer than 50,000 tokens, and `gr_read_spec()` warns
+#'   (`gr_window_unmeasured`). `restate_tokens` is not used under `"window"`.
+#'   It is a setting because the benefit depends on
 #'   your corpus and your model: run [gr_compare()] on two recipes that differ
 #'   only in `restate`.
 #' @param context_order Where the selected chunks sit in the prompt.
@@ -415,8 +419,10 @@ gr_reader_signature <- function(reader) {
 #'   lexical and uses cosine alone otherwise, and `iterative` uses cosine
 #'   alone, so on embeddings that are not lexical the two rank alike.
 #'   `"rrf"` is reciprocal rank fusion: each chunk scores the sum of `1 / (rrf_k + rank)`
-#'   over the two rankings, whatever the embeddings, and both readers fuse
-#'   alike. It costs no request. Under `"rrf"`, `min_score` applies to the
+#'   over the rankings it appears in, whatever the embeddings, and both
+#'   readers fuse alike. Every chunk is in the cosine ranking; a chunk is in
+#'   the BM25 ranking only when it shares a word with the query, so a chunk
+#'   that shares none gets nothing from it. It costs no request. Under `"rrf"`, `min_score` applies to the
 #'   fused score, which lies between 0 and `2 / (rrf_k + 1)`, about 0.033 at
 #'   the default `rrf_k`: a floor chosen for cosine, such as 0.1, passes no
 #'   chunk, so `retrieve` reads its best chunk alone and sets
@@ -729,10 +735,21 @@ gr_read_spec <- function(reader = "map_reduce", model = NULL, temperature = NULL
                     "verdict is asked for, so the setting has no effect."),
              class = "gr_bad_setting")
   }
-  if (identical(p$restate, "window")) {
+  # Only when no window is recorded for the model the spec names (or, when it
+  # names none, the `model` option): restate_how() reads the window again
+  # when the request is built, so this says what will happen then.
+  if (identical(p$restate, "window") && is.na(restate_window(p$model))) {
     gr_warn(paste0("restate = \"window\" repeats the question once the excerpts pass the ",
-                   "model's effective window. No model's effective window is measured yet, so ",
-                   "the question is repeated before excerpts longer than 50,000 tokens."),
+                   "model's effective window. ",
+                   if (is.null(p$model)) {
+                     paste0("The window is looked up when the request is built; if the model ",
+                            "then has none recorded,")
+                   } else {
+                     paste0("This model has no effective window recorded ",
+                            "(hr_register_model(effective_window = ), ",
+                            "hr_probe_window(register = TRUE)), so")
+                   },
+                   " the question is repeated before excerpts longer than 50,000 tokens."),
             class = "gr_window_unmeasured")
   }
   spec <- structure(c(list(

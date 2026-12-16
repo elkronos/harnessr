@@ -13,6 +13,13 @@
 
 #' Create a run trace
 #'
+#' A trace is the record of one run: every request with its prompt, reply,
+#' tokens, cost and timing, every local step, and the typed events a harness
+#' adds with [hr_trace_event()]. Pass one trace to every call of a run; they
+#' all record into it. Read it with [hr_trace_summary()],
+#' [hr_trace_events()] and [hr_trace_html()], and keep it with
+#' [hr_trace_save()].
+#'
 #' @param run_id Optional identifier; generated when omitted.
 #' @param meta Named list of run-level metadata.
 #' @param system,owner,run_by,purpose,approved_by Who the run is for and who
@@ -161,11 +168,23 @@
 #' @param x A `gr_trace`.
 #' @param row.names Optional row names for the result.
 #' @param optional,... Ignored; part of the [as.data.frame()] generic.
-#' @seealso [hr_trace_summary()], [as_json()], [gr_answer], [hr_cache()]
+#' @seealso To read a trace: [hr_trace_summary()], [hr_trace_cost()],
+#'   [hr_trace_events()], [hr_trace_html()] and [hr_module_indicators()]. To
+#'   add to one: [hr_trace_event()]. To keep one: [hr_trace_save()],
+#'   [hr_trace_read()] and [as_json()]. [hr_cache()]; [gr_answer] and
+#'   [ag_run()], whose results carry a trace; `vignette("observe")`.
 #' @export
 #' @examples
+#' # One call and one typed event, recorded into one trace.
 #' tr <- hr_trace(meta = list(purpose = "demo"))
 #' cl <- hr_mock_client(function(m, p) "an answer")
+#' invisible(hr_call(cl, "A question?", trace = tr, label = "ask"))
+#' hr_trace_event(tr, "tool", name = "search", call_id = "c1", status = "ok")
+#' print(tr)
+#' hr_trace_events(tr)[, c("step", "label", "note")]
+#'
+#' # A document read records its stages into the same kind of trace.
+#' tr <- hr_trace(meta = list(purpose = "demo"))
 #' ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 150))
 #' invisible(gr_read(ch, "What was revenue?", cl, "map_reduce", trace = tr))
 #' print(tr)

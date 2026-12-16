@@ -21,9 +21,12 @@
 #' holds whether or not the code that makes the call looks at it.
 #'
 #' The governor checks a request against its worst case: the most prompt tokens it can
-#' be billed for at the model's input price, plus its output cap as sent (for a
+#' be billed for at the model's input price (or at its `cache_write_usd`, when
+#' the model has one above the input price, since a provider may write the
+#' whole prompt to its cache), plus its output cap as sent (for a
 #' reasoning model the raised cap; see [hr_call()]) at the output price. The
-#' prompt is counted as the trace counts it, with the JSON schema and extra
+#' prompt is counted as the trace counts it, with the JSON schema, the
+#' definitions of the tools offered and the extra
 #' body fields the request carries, a few tokens for each message's framing,
 #' and `safety_margin` (see [hr_options()]) on top. It refuses one that would
 #' take the run past `max_cost_usd`, so a run ends at or under the limit. That
@@ -142,7 +145,12 @@
 #'   its run configuration.
 #' @param max_wall_clock_s Seconds the run may last from the start of its
 #'   trace, above 0; `NULL` or `Inf` for no limit. Checked before each request
-#'   and each loop step. Not read from the options.
+#'   and each loop step. A stage that keeps its own trace and folds it into
+#'   the run's (a reader's documents, a judge) is held to the seconds the
+#'   run has left when the stage starts, not to the whole limit again; its
+#'   refusal message and printed governor say so and name the run's limit.
+#'   Each item of a parallel batch is held to the seconds the run has left
+#'   when the item starts. Not read from the options.
 #' @return An object of class `hr_governor`: a list of the six limits, plus
 #'   `reserve_calls` and `reserve_usd` when either is above 0, and
 #'   `max_steps` and `max_wall_clock_s` when set.
@@ -259,7 +267,13 @@ print.hr_governor <- function(x, ...) {
   if (!is.null(x$reserve_usd)) cat(sprintf("  reserve_usd:       %s\n", lim(x$reserve_usd, "$")))
   if (!is.null(x$max_steps)) cat(sprintf("  max_steps:         %s\n", lim(x$max_steps)))
   if (!is.null(x$max_wall_clock_s)) {
-    cat(sprintf("  max_wall_clock_s:  %s\n", lim(x$max_wall_clock_s)))
+    # A stage's governor holds what the run had left (fork_governor()); say
+    # so, and name the run's own limit, so the remainder is not read as it.
+    run <- finite_limit(attr(x, "run_wall_clock_s", exact = TRUE))
+    cat(sprintf("  max_wall_clock_s:  %s%s\n",
+                if (wall_clock_spent(x)) "0" else lim(x$max_wall_clock_s),
+                if (is.null(run)) "" else
+                  sprintf(" (what was left of the run's %s)", format(run, scientific = FALSE))))
   }
   invisible(x)
 }
@@ -312,12 +326,75 @@ fork_governor <- function(parent) {
   if (!is.null(limit)) gov$max_cost_usd <- max(limit - budget_spent(parent), 0)
   tokens <- finite_limit(gov$max_tokens_total)
   if (!is.null(tokens)) gov$max_tokens_total <- max(tokens - tokens_used(parent), 0)
+  # The time limit runs from the start of the run's trace, and the stage's
+  # trace starts now, so the stage is given what the run has left. With none
+  # left it gets the smallest limit there is, which refuses its first request:
+  # a limit must be above 0, and dropping it would switch the limit off.
+  # The run's own limit is kept beside it as an attribute, for the refusal
+  # message and print() to quote: not a field, so a saved governor is unchanged.
+  left <- governor_time_left(parent)
+  if (!is.null(left)) {
+    attr(gov, "run_wall_clock_s") <- finite_limit(attr(gov, "run_wall_clock_s", exact = TRUE)) %||%
+      gov$max_wall_clock_s
+    gov$max_wall_clock_s <- max(left, .Machine$double.eps)
+  }
   gov
 }
 
+#' Whether a governor's time limit is the smallest there is: the mark of a
+#' stage that started when its run had no time left (fork_governor()).
+#' @noRd
+wall_clock_spent <- function(gov) {
+  lim <- finite_limit(gov$max_wall_clock_s)
+  !is.null(lim) && lim <= .Machine$double.eps
+}
+
+#' The message of a time-limit refusal. `late` is the seconds the trace has
+#' lasted (governor_late()), `what` the thing not started ("request" or
+#' "step"). A stage's governor holds what its run had left, so its message
+#' says that, and names the run's limit when the governor carries it, and does
+#' not quote the remainder as the limit that was set.
+#' @noRd
+wall_clock_message <- function(late, gov, label, what) {
+  num <- function(v) format(v, scientific = FALSE)
+  run <- finite_limit(attr(gov, "run_wall_clock_s", exact = TRUE))
+  verb <- if (identical(what, "step")) "started" else "sent"
+  tail <- sprintf("so the '%s' %s was not %s; raise max_wall_clock_s", label, what, verb)
+  of_run <- if (is.null(run)) "its max_wall_clock_s" else
+    sprintf("the %s seconds it may last", num(run))
+  if (wall_clock_spent(gov)) {
+    return(sprintf("time limit reached: the run had no time left of %s when this stage started, %s",
+                   of_run, tail))
+  }
+  if (!is.null(run)) {
+    return(sprintf(paste0("time limit reached: the run had %s seconds left of %s when this ",
+                          "stage started and the stage has lasted %s, %s"),
+                   num(signif(gov$max_wall_clock_s, 3)), of_run, num(round(late)), tail))
+  }
+  sprintf("time limit reached: the run has lasted %s of the %s seconds it may, %s",
+          num(round(late)), num(gov$max_wall_clock_s), tail)
+}
+
+#' The seconds a run has left of its `max_wall_clock_s`, measured from the
+#' start of its trace: 0 when the limit is reached, NULL when there is no
+#' limit, no governor attached or no start to measure from. For handing the
+#' limit on to a trace that starts later (fork_governor()).
+#' @noRd
+governor_time_left <- function(trace) {
+  gov <- if (inherits(trace, "gr_trace")) trace[["governor"]]
+  if (!inherits(gov, "hr_governor")) return(NULL)
+  lim <- finite_limit(gov$max_wall_clock_s)
+  if (is.null(lim) || !inherits(trace$started, "POSIXct")) return(NULL)
+  # A start ahead of the clock (the clock was set back, or the start set
+  # forward) counts as no time used: the stage never gets more than the limit.
+  took <- max(as.numeric(difftime(Sys.time(), trace$started, units = "secs")), 0)
+  max(lim - took, 0)
+}
+
 #' A governor that holds a request to both `a` and `b`: the lower of each
-#' limit, only the models both allow, and unpriced models only when both
-#' allow them. Either may be NULL, and then the other is returned as it is.
+#' limit (the loop limits `max_steps` and `max_wall_clock_s` included, so a
+#' limit only `b` sets is kept), only the models both allow, and unpriced
+#' models only when both allow them. Either may be NULL, and then the other is returned as it is.
 #'
 #' A reserve is combined so that an ordinary request is held to the lower of
 #' the two limits less their reserves, and a closing request to the lower of
@@ -327,9 +404,15 @@ governor_tighter <- function(a, b) {
   if (!inherits(a, "hr_governor")) return(if (inherits(b, "hr_governor")) b)
   if (!inherits(b, "hr_governor")) return(a)
   out <- a
-  for (f in c("max_calls", "max_cost_usd", "max_tokens_total", "max_output_tokens")) {
+  for (f in c("max_calls", "max_cost_usd", "max_tokens_total", "max_output_tokens",
+              "max_steps", "max_wall_clock_s")) {
     lim <- c(finite_limit(a[[f]]), finite_limit(b[[f]]))
     if (length(lim)) out[f] <- list(min(lim))
+  }
+  # The run's limit a remainder was taken from goes with the remainder kept.
+  from <- if (identical(out$max_wall_clock_s, finite_limit(a$max_wall_clock_s))) a else b
+  attr(out, "run_wall_clock_s") <- if (!is.null(out$max_wall_clock_s)) {
+    attr(from, "run_wall_clock_s", exact = TRUE)
   }
   for (f in c("calls", "usd")) {
     lf <- if (f == "calls") "max_calls" else "max_cost_usd"
@@ -351,17 +434,34 @@ governor_tighter <- function(a, b) {
   out
 }
 
-#' What one request could cost at worst: its prompt at the input price and its
-#' output cap at the output price. NA when the model has no price.
+#' What one request could cost at worst: its prompt at the dearest rate a
+#' prompt token is charged at, and its output cap at the output price. NA when
+#' the model has no price.
+#'
+#' The dearest prompt rate is the input price, or the model's
+#' `cache_write_usd` when it has one above the input price: a provider may
+#' write the whole prompt to its cache, and the ledger then charges all of it
+#' at that rate (usage_cost()). Priced at the input rate alone, a request was
+#' let through that the ledger then recorded above the limit. A model with no
+#' cache-write price is priced as before.
 #' @noRd
 worst_case_usd <- function(model, input_tokens, output_tokens) {
+  model <- as_chr1(model, "unknown")
+  tin <- max(as_num1(input_tokens, 0), 0)
+  tout <- max(as_num1(output_tokens, 0), 0)
   # Only the unknown-model warning is muffled: a stale price is worth hearing
   # the first time a request is priced from it.
-  tryCatch(suppressWarnings(as.numeric(hr_estimate_cost(as_chr1(model, "unknown"),
-                                                        max(as_num1(input_tokens, 0), 0),
-                                                        max(as_num1(output_tokens, 0), 0))),
-                            classes = "gr_unknown_model"),
-           error = function(e) NA_real_)
+  price <- function(written) {
+    tryCatch(suppressWarnings(as.numeric(hr_estimate_cost(model, tin, tout,
+                                                          cache_write_tokens = written)),
+                              classes = "gr_unknown_model"),
+             error = function(e) NA_real_)
+  }
+  plain <- price(0)
+  if (is.na(plain)) return(NA_real_)
+  # The higher of the two, so a write rate below the input rate lowers nothing.
+  written <- price(tin)
+  if (is.na(written)) plain else max(plain, written)
 }
 
 #' Check a request against the governor before it goes out.
@@ -397,11 +497,7 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
   if (stage %in% c("both", "call")) {
     late <- governor_late(trace, gov)
     if (!is.null(late)) {
-      return(refuse("wall_clock", sprintf(paste0(
-        "time limit reached: the run has lasted %s of the %s seconds it may, so the '%s' ",
-        "request was not sent; raise max_wall_clock_s"),
-        format(round(late), scientific = FALSE),
-        format(gov$max_wall_clock_s, scientific = FALSE), label)))
+      return(refuse("wall_clock", wall_clock_message(late, gov, label, "request")))
     }
     allowed <- gov$allowed_models
     if (!is.null(allowed) && !model %in% allowed) {
@@ -515,6 +611,11 @@ governor_refuse <- function(trace, cnd) {
 
 #' How long the run has lasted, in seconds, when that is past its time
 #' limit; NULL when it is not, or there is no limit or no live trace.
+#'
+#' A stage that started with no time left is given the smallest limit there is
+#' (fork_governor()). That limit is always past, whatever the clock reads: on
+#' a coarse clock no time may have passed since the stage's trace started,
+#' and the stage must still be refused.
 #' @noRd
 governor_late <- function(trace, gov) {
   lim <- finite_limit(gov$max_wall_clock_s)
@@ -522,7 +623,7 @@ governor_late <- function(trace, gov) {
     return(NULL)
   }
   took <- as.numeric(difftime(Sys.time(), trace$started, units = "secs"))
-  if (took >= lim) took else NULL
+  if (took >= lim || wall_clock_spent(gov)) max(took, 0) else NULL
 }
 
 #' Count a loop step against the run's limits
@@ -563,11 +664,7 @@ hr_governor_tick <- function(trace, label = "step") {
   late <- governor_late(trace, gov)
   cap <- finite_limit(gov$max_steps)
   cnd <- if (!is.null(late)) {
-    refusal("wall_clock", sprintf(paste0(
-      "time limit reached: the run has lasted %s of the %s seconds it may, so the '%s' ",
-      "step was not started; raise max_wall_clock_s"),
-      format(round(late), scientific = FALSE),
-      format(gov$max_wall_clock_s, scientific = FALSE), label))
+    refusal("wall_clock", wall_clock_message(late, gov, label, "step"))
   } else if (!is.null(cap) && taken + 1 > cap) {
     refusal("steps", sprintf(paste0(
       "step limit reached: the run has taken %s of the %s steps it may, so the '%s' step ",

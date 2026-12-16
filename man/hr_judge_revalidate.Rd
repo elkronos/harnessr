@@ -66,6 +66,23 @@ this sends \code{nrow(items)} times \code{judge_config$orders} requests, through
 A verdict that changes with the order counts as unresolved, as in
 \code{\link[=hr_scorer_judge]{hr_scorer_judge()}}.
 
+Every item must be judged. When the governor refuses a request, or a
+request fails without a reply, the function stops at that item with an
+error of class \code{hr_judge_revalidate_incomplete} and makes no record: an
+item with no verdict counts as one the judge did not pass, so a record
+from a run cut short would report a specificity earned on items the judge
+never saw. The condition holds \code{reason} (\code{"refused"} or
+\code{"request_failed"}), \code{limit} (the governor's limit, or \code{NA}), \code{item} (the
+row it stopped at), \code{judged} (the rows judged before it), \code{n_items} and
+\code{trace}, the judge's \code{gr_trace} so far, with what the requests cost. Give
+the governor room for \code{nrow(items)} times \code{judge_config$orders} requests.
+An empty reply counts as a failed request, and so does a response too
+long for the model, for which no request is sent. If the same item fails
+every time, take it out of \code{items} and \code{human} and run again.
+A reply that arrives and is not a valid verdict is the judge's own
+failure: it does not stop the run, and the item counts as one the judge
+did not pass.
+
 A new record shows what your judge says on those items. It cannot show
 that people made the human labels. Compare its figures with the shared
 record's: a large gap means the judge, the items or the labels are not

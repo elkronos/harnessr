@@ -8,11 +8,50 @@
 # How well it reads depends on the model, which may not use the tools at
 # all, so it is a reader to choose and measure, not a default.
 
-#' The agentic reader's tools over the chunks `d`. `seen` is an environment
-#' that collects the chunk ids each tool showed: `searched` (as a snippet) and
-#' `read` (whole).
+#' The longest tool result the agentic reader hands back, in characters: the
+#' spec's `max_tool_result_chars` when it carries one, and hr_tool_loop()'s
+#' own default otherwise. One number for the tools and for the loop, so what
+#' a tool records as shown is what the loop lets through.
 #' @noRd
-agentic_tools <- function(d, spec, seen) {
+agentic_result_chars <- function(spec) {
+  n <- suppressWarnings(as.numeric(spec[["max_tool_result_chars", exact = TRUE]] %||%
+                                     eval(formals(hr_tool_loop)$max_result_chars)))
+  # Above the integer range as.integer() gives NA, which the loop would then
+  # refuse under its own argument's name; it is refused here, under this one.
+  if (length(n) != 1L || is.na(n) || !is.finite(n) || n < 1 || n > .Machine$integer.max) {
+    gr_abort(sprintf(paste0("`max_tool_result_chars` must be one whole number of characters, ",
+                            "from 1 to %d."), .Machine$integer.max),
+             class = "gr_bad_setting")
+  }
+  as.integer(n)
+}
+
+#' Chunk ids as text, runs written as "8-16".
+#' @noRd
+agentic_id_text <- function(ids) {
+  ids <- sort(unique(as.integer(ids)))
+  if (!length(ids)) return("")
+  run <- cumsum(c(TRUE, diff(ids) != 1L))
+  paste(vapply(split(ids, run), function(g)
+    if (length(g) > 2L) sprintf("%d-%d", g[1], g[length(g)]) else paste(g, collapse = ", "),
+    character(1)), collapse = ", ")
+}
+
+#' The agentic reader's tools over the chunks `d`. `seen` is an environment
+#' that collects the chunk ids each tool showed: `searched` (as a snippet),
+#' `read` (whole) and `part` (a named list, by chunk id, of the number of
+#' characters shown of a chunk too long to show whole).
+#'
+#' hr_tool_loop() cuts a result longer than `max_chars`, so a tool records a
+#' chunk only when the result it returns has room for it. A section that does
+#' not fit is shown up to the last chunk that does, and the result ends by
+#' naming the chunks left out, which the model can ask for one at a time. A
+#' chunk longer than a result is shown from its start, cut, and recorded as
+#' shown in part, never as read. A first chunk that fits a result alone, but
+#' not with the line naming the rest of its section, is not cut: the result
+#' is that line alone, nothing is recorded, and read_chunk shows it whole.
+#' @noRd
+agentic_tools <- function(d, spec, seen, max_chars = agentic_result_chars(spec)) {
   snippet <- function(i) {
     txt <- gsub("[[:space:]]+", " ", d$text[i])
     if (nchar(txt) > 200) txt <- paste0(substr(txt, 1, 200), "...")
@@ -21,9 +60,47 @@ agentic_tools <- function(d, spec, seen) {
     sprintf("[chunk %d]%s %s", d$chunk_id[i],
             if (length(where)) paste0(" (", paste(where, collapse = ", "), ")") else "", txt)
   }
+  left_out <- function(rows) {
+    if (!length(rows)) return("")
+    sprintf("\n\n[not shown, for the length of one result: chunk(s) %s. Read each with read_chunk.]",
+            agentic_id_text(d$chunk_id[rows]))
+  }
   whole <- function(rows) {
-    seen$read <- union(seen$read, d$chunk_id[rows])
-    paste(sprintf("[chunk %d]\n%s", d$chunk_id[rows], d$text[rows]), collapse = "\n\n")
+    pieces <- sprintf("[chunk %d]\n%s", d$chunk_id[rows], d$text[rows])
+    # The most leading chunks that fit one result, with the line naming the
+    # rest. The sizes are of the text as it is returned, so nothing recorded
+    # here is cut by the loop afterwards.
+    size <- cumsum(nchar(pieces)) + 2L * (seq_along(pieces) - 1L)
+    n <- 0L
+    for (k in rev(seq_along(rows))) {
+      if (size[k] + nchar(left_out(rows[-seq_len(k)])) <= max_chars) { n <- k; break }
+    }
+    if (n > 0L) {
+      seen$read <- union(seen$read, d$chunk_id[rows[seq_len(n)]])
+      return(paste0(paste(pieces[seq_len(n)], collapse = "\n\n"), left_out(rows[-seq_len(n)])))
+    }
+    # The first chunk fits a result alone, but not with the line naming the
+    # others. Cutting it would call a chunk that read_chunk shows whole
+    # "longer than one result", so none is shown and none recorded: the
+    # result names them all, to be read one at a time.
+    if (length(rows) > 1L && nchar(pieces[1]) <= max_chars) {
+      none <- trimws(left_out(rows))
+      if (nchar(none) <= max_chars) return(none)
+    }
+    # The first chunk alone is longer than a result: its start is shown, and
+    # it is recorded as shown in part.
+    id <- d$chunk_id[rows[1]]
+    head <- sprintf("[chunk %d]\n", id)
+    tail <- paste0(sprintf("\n[cut: chunk %d has %d characters, more than one result holds; ",
+                           id, nchar(d$text[rows[1]])), "%d are shown]", left_out(rows[-1L]))
+    room <- max_chars - nchar(head) - nchar(tail) - 8L
+    if (room < 1L) {
+      stop(sprintf("chunk %d does not fit a result of %d characters, and none of it is shown",
+                   id, max_chars))
+    }
+    key <- as.character(id)
+    seen$part[[key]] <- max(room, seen$part[[key]] %||% 0L)
+    paste0(head, substr(d$text[rows[1]], 1L, room), sprintf(tail, room))
   }
   search <- hr_tool_fn(
     hr_tool("search_document",
@@ -42,8 +119,13 @@ agentic_tools <- function(d, spec, seen) {
       hit <- which(s > 0)
       if (!length(hit)) return("No chunk matches those words. Try other words.")
       hit <- hit[order(-s[hit])][seq_len(min(k, length(hit)))]
-      seen$searched <- union(seen$searched, d$chunk_id[hit])
-      paste(vapply(hit, snippet, character(1)), collapse = "\n")
+      # Only the matches the result has room for, so none is recorded as
+      # shown and then cut by the loop.
+      lines <- vapply(hit, snippet, character(1))
+      fits <- cumsum(nchar(lines) + 1L) - 1L <= max_chars
+      if (!any(fits)) stop(sprintf("no match fits a result of %d characters", max_chars))
+      seen$searched <- union(seen$searched, d$chunk_id[hit[fits]])
+      paste(lines[fits], collapse = "\n")
     })
   read_chunk <- hr_tool_fn(
     hr_tool("read_chunk", "Read one chunk of the document in full, by its id.",
@@ -111,36 +193,58 @@ read_agentic <- function(chunks, question, client, spec, trace) {
   seen <- new.env(parent = emptyenv())
   seen$read <- integer(0)
   seen$searched <- integer(0)
+  seen$part <- list()
+  # One cap for the tools and the loop: a tool fits its result to it and
+  # records only what it returns, so the loop has nothing left to cut.
+  max_chars <- agentic_result_chars(spec)
   # The run's own limits hold through the trace; these are the loop's
   # backstop, so the loop never runs on without one.
-  loop <- hr_tool_loop(client, agentic_messages(d, question), agentic_tools(d, spec, seen),
+  loop <- hr_tool_loop(client, agentic_messages(d, question),
+                       agentic_tools(d, spec, seen, max_chars),
                        model = spec$model,
                        max_steps = as.integer(spec$max_tool_steps %||% 8L),
                        max_usd = 5, max_tokens = 2e6,
-                       max_output = spec$max_answer_tokens, trace = trace,
+                       max_output = spec$max_answer_tokens, max_result_chars = max_chars,
+                       trace = trace,
                        label = "agentic.step", effort = spec$effort,
                        temperature = spec$temperature)
   read <- sort(seen$read)
-  shown <- sort(union(read, seen$searched))
+  # Chunks shown only from their start: too long for one result, and not read
+  # whole by any call. The model saw part of each, so it may cite one, but
+  # the evidence is the part shown and the answer is partial.
+  part <- sort(setdiff(as.integer(names(seen$part)), read))
+  shown <- sort(union(union(read, part), seen$searched))
   answered <- identical(loop$stop, "answered") && has_visible(loop$text)
   text <- if (answered) loop$text else .NOT_FOUND
-  cited <- intersect(cited_chunks(text), read)
-  used <- if (is_not_found(text)) integer(0) else if (length(cited)) cited else read
+  seen_text <- sort(union(read, part))
+  cited <- intersect(cited_chunks(text), seen_text)
+  used <- if (is_not_found(text)) integer(0) else if (length(cited)) cited else seen_text
   rows <- match(used, d$chunk_id)
+  ev_text <- reader_source_text(d[rows, , drop = FALSE])
+  cut_row <- used %in% part
+  if (any(cut_row)) {
+    ev_text[cut_row] <- substr(ev_text[cut_row], 1L,
+                               unlist(seen$part[as.character(used[cut_row])], use.names = FALSE))
+  }
   why <- if (answered) NULL
          else if (identical(loop$stop, "steps")) "the tool loop reached its step limit"
          else if (identical(loop$stop, "error")) paste("a request failed:", loop$error)
          else sprintf("the tool loop stopped at a limit (%s)", loop$stop)
+  if (is.null(why) && length(part)) {
+    why <- sprintf("chunk(s) %s are longer than one tool result (%d characters) and were shown in part",
+                   agentic_id_text(part), max_chars)
+  }
   new_answer(text, "agentic", question, used, trace,
              chunks_sent = shown,
-             evidence = evidence_table(d$chunk_id[rows], reader_source_text(d[rows, , drop = FALSE]),
+             evidence = evidence_table(d$chunk_id[rows], ev_text,
                                        d$page[rows], d$section[rows], kind = "verbatim"),
-             partial = !answered,
+             partial = !answered || length(part) > 0L,
              notes = c(list(tool_steps = loop$steps, tool_calls = nrow(loop$calls),
                             tool_stop = loop$stop,
                             searches = sum(loop$calls$name == "search_document"),
                             chunks_read = read,
                             failed_tool_calls = sum(!loop$calls$ok)),
+                       if (length(part)) list(chunks_cut = part),
                        if (!is.null(why)) list(reason = why),
                        if (identical(loop$stop, "error")) list(error = loop$error)))
 }

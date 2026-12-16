@@ -13,7 +13,8 @@ hr_effort_check(
   registration = NULL,
   cost_test = TRUE,
   B = 2000,
-  seed = 1
+  seed = 1,
+  budget_stops = c("withhold", "drop_items", "count_wrong")
 )
 
 \method{print}{hr_effort_check}(x, ...)
@@ -35,6 +36,14 @@ hr_effort_check(
 
 \item{B, seed}{Bootstrap resamples and seed, passed to \code{\link[=hr_report]{hr_report()}}.}
 
+\item{budget_stops}{What the test does when a run of an arm the
+registration names (without one: \code{candidate} or a comparator) ended in
+a budget stop, passed to \code{\link[=hr_report]{hr_report()}}:
+\code{"withhold"} (the default, the comparisons are not tested),
+\code{"drop_items"} or \code{"count_wrong"}. See "Budget stops" there. A
+comparison that was not tested has an \code{NA} verdict and prints as "not
+tested" with the reason.}
+
 \item{x}{An \code{hr_effort_check}.}
 
 \item{...}{Ignored.}
@@ -45,7 +54,9 @@ An object of class \code{hr_effort_check}, a list of
 \item{\code{contrasts}}{One row per comparison: \code{new}, \code{reference}, \code{label},
 \code{margin}, \code{estimate}, \code{lower}, \code{level}, \code{accuracy_holds},
 \code{cost_diff}, \code{cost_upper}, \code{cost_holds}, \code{verdict} and \code{p_value},
-from \code{\link[=hr_report]{hr_report()}}'s \code{ni} table.}
+from \code{\link[=hr_report]{hr_report()}}'s \code{ni} table. \code{verdict} is \code{NA} when the
+comparison was not tested (budget stops, or a report with no
+intervals); the reason is in \code{report$notes}.}
 \item{\code{cost}}{One row per arm: \code{arm}, \code{accuracy} (the mean of
 \code{correct} over reportable rows), \code{usd} (mean per run, \code{NA} when a run has no price), \code{calls} (model
 requests per run), \code{escalations} (raises per run), \code{escalated_calls}

@@ -201,6 +201,50 @@
 #' whether it reaches the same accuracy conclusion, and is not used in the
 #' verdict.
 #'
+#' **Budget stops.** A run the governor stopped has
+#' `failure_kind = "budget_stop"` and counts as wrong (see [hr_benchmark()]).
+#' For one arm's accuracy that errs on the safe side. For a difference between
+#' two arms it does not: an item stopped for both arms has a paired
+#' difference of exactly 0 whatever the arms would have answered, which pulls
+#' the difference and its bound toward 0 and can turn a failed
+#' non-inferiority test into a pass, and an item stopped for one arm alone
+#' counts against that arm only. A report with any such run says so in a
+#' note and in `budget_stops`, and `budget_stops` (the argument) sets what
+#' the registered test does with them:
+#' * `"withhold"` (the default) does not run the registered test: every
+#'   tested column of `ni`, `estimate` and `cost_diff` included, is `NA`, and
+#'   the verdict prints as "not tested".
+#' * `"drop_items"` runs it on the items on which no run of a registered arm
+#'   was stopped, in the clusters that still have such an item, with cluster
+#'   resamples of their own drawn from `seed`. That is a test on the complete
+#'   items, fair only when what stopped an item is unrelated to how the arms
+#'   differ on it, so it runs only when the stops look like the budget
+#'   running out: the stopped items are the last ones in `bench` (the order
+#'   [hr_benchmark()] ran them in), and at most the first of them has runs
+#'   that were not stopped. A stop can also follow the item or the arm (a
+#'   request over the output limit, a model that is not allowed or has no
+#'   price, a reader's own cap on a long document); leaving those items out
+#'   favours the arm that was stopped, so with any other pattern the test is
+#'   withheld as under `"withhold"` and a note says the stops depend on the
+#'   item or the arm. The pattern cannot prove the cause: even when it holds,
+#'   the result stands for every item only if the order of the items is
+#'   unrelated to how the arms differ, and the design MDD shown is still the
+#'   one registered for every item. With fewer than two clusters left the
+#'   test is not run.
+#' * `"count_wrong"` runs it on every item with the stops counted as wrong,
+#'   as the rest of the report does, and a note says the verdict may be the
+#'   stops' doing.
+#'
+#' Only stops on an arm the registration names count here: stops on another
+#' arm leave the registered test as it is, on every item. A descriptive
+#' report (fewer than `min_runs` runs, or one cluster) tests nothing; with
+#' such stops its `ni` table also leaves `estimate` and `cost_diff` `NA`
+#' unless `budget_stops` is `"count_wrong"`.
+#'
+#' Accuracy, the contrasts, cost and every other table count a stop as wrong
+#' under all three. The best remedy is to run the benchmark again with a
+#' governor sized for it.
+#'
 #' A registration, or `confirmatory = TRUE`, makes the report evidence: a
 #' `bench` with any row outside the test and final splits (dev, exploratory
 #' or calibration) or marked not reportable is then refused with an error of
@@ -211,6 +255,38 @@
 #' `hr_registration_changed`). A registration read back with
 #' [hr_store_get()] has `origin = "file"` and is checked by the SHA-256 of
 #' its stored form, its `record_sha256`.
+#'
+#' **Registered items.** A registration fixes the margin before the results are seen, and that
+#' holds only if the items are fixed too: a table cut down to chosen items
+#' after scoring can pass a margin the whole benchmark fails. So with a
+#' registration from [hr_register_contrasts()] the report checks two things.
+#'
+#' * An [hr_benchmark()] result keeps one trace for every run, and each
+#'   names its item. Every item those traces name must still have rows in
+#'   `bench`. Leaving out an arm keeps every item and is allowed. So is
+#'   leaving out the rows of a split that is not evidence: a benchmark run
+#'   on `split = c("dev", "test")` is reported from its test rows, and the
+#'   items of the dev split are not counted as removed. This rests on the
+#'   split each trace records; a trace that records none (a benchmark saved
+#'   by an older version) is counted whatever its split was.
+#' * The report must score at least as many items as the registered design,
+#'   the `n_items` of the [hr_mdd()] given to [hr_register_contrasts()]:
+#'   the design MDD the margin was checked against assumes that many. A
+#'   benchmark run on only part of the registered splits, or with unlabelled
+#'   items left out, can fall short.
+#'
+#' Under `registered_items = "require"`, the default, a table that fails
+#' either check is refused with an error of class
+#' `hr_registration_mismatch`. Under `"note"` the report is made and a note
+#' gives the counts and says the verdicts are not the registered test.
+#'
+#' The checks have limits. A table with no traces (a plain data frame given
+#' a reference hash, or a benchmark whose `traces` attribute was removed)
+#' has no record of the items it ran, so only the count is checked. A
+#' registration does not record which items it was made for, so a table
+#' with enough items, none of them known to be missing, passes. The post
+#' hoc registration [hr_effort_check()] makes has no design and is not
+#' checked.
 #'
 #' Below 5 runs (`min_runs`) the report is descriptive only: point estimates without
 #' intervals, resamples or rank intervals. Cost and pass^k intervals (BCa),
@@ -250,6 +326,18 @@
 #' @param min_runs The fewest runs for which the report gives intervals;
 #'   below it the report is descriptive only. A whole number, 2 or more;
 #'   default 5, untested: no simulation backs that number.
+#' @param budget_stops What the registered non-inferiority test does when
+#'   a reportable run of an arm the registration names ended in a budget
+#'   stop: `"withhold"` (the default, the test is not run), `"drop_items"`
+#'   (it runs on the items none of those arms was stopped on, and only when
+#'   the stops look like the budget running out) or `"count_wrong"` (the
+#'   stops count as wrong, as elsewhere in the report). See "Budget stops".
+#'   Without a registration, or without such a stop, it changes nothing.
+#' @param registered_items What a report with a registration does when the
+#'   table does not hold the items the registration was made for:
+#'   `"require"` (the default) refuses it with `hr_registration_mismatch`,
+#'   `"note"` reports it and says so in a note. See "Registered items".
+#'   Without a registration it changes nothing.
 #' @param x An `hr_bench_report`.
 #' @param digits Digits to print.
 #' @param pretty `TRUE` to indent the JSON.
@@ -301,7 +389,17 @@
 #'     for a contrast with `cost_test = TRUE` at 1 / (B + 1), the smallest
 #'     level the B bootstrap resamples of the cost bound resolve (1 / 2001,
 #'     about 5.0e-4, at B = 2000); a value at that floor means at most the
-#'     floor. `NULL` without one.}
+#'     floor. `NULL` without one. With budget stops, see `budget_stops`.}
+#'   \item{`budget_stops`}{`NULL` when no reportable run ended in a budget
+#'     stop. Otherwise a list: `runs` and `items`, the number of such runs
+#'     and of items with at least one, over every arm; `handling`, the
+#'     `budget_stops` argument; `ni_items`, the number of items the
+#'     registered test ran on (0 when it was not run, `NA` without a
+#'     registration); `registered_runs` and `registered_items`, the same
+#'     counts as `runs` and `items` over the arms the registration names
+#'     (`NA` without one); and `ran_out`, under `"drop_items"` whether those
+#'     stops look like the budget running out (`NA` otherwise, and in a
+#'     descriptive report).}
 #'   \item{`registration`}{The registration's hash, time and reference
 #'     hash, or `NULL`.}
 #'   \item{`notes`}{Remarks on the report, among them the number of runs
@@ -327,8 +425,12 @@
 hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3, 5),
                       seed = 1, method = c("auto", "bootstrap", "cluster_t", "bayes", "exact"),
                       confirmatory = FALSE, registration = NULL,
-                      auto_bootstrap_at = c(items = 300, clusters = 30), min_runs = 5L) {
+                      auto_bootstrap_at = c(items = 300, clusters = 30), min_runs = 5L,
+                      budget_stops = c("withhold", "drop_items", "count_wrong"),
+                      registered_items = c("require", "note")) {
   method <- match.arg(method)
+  budget_stops <- match.arg(budget_stops)
+  registered_items <- match.arg(registered_items)
   at <- auto_bootstrap_at
   if (!is.numeric(at) || length(at) != 2L || anyNA(at) || any(at < 1)) {
     gr_abort("`auto_bootstrap_at` must be two numbers, items and clusters, each 1 or more.",
@@ -363,10 +465,30 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
                     "registration does not apply to it."), class = "hr_registration_mismatch")
   }
   d <- report_design(bench)
+  if (!is.null(registration)) {
+    d$notes <- c(d$notes, report_registered_items(bench, d, registration, registered_items))
+  }
   arms <- d$arms
   A <- length(arms); I <- length(d$items); C <- length(d$n); R <- length(d$runs)
   pairs <- report_pairs(contrasts, arms)
   notes <- d$notes
+  # Runs the governor stopped. They are scored wrong, which understates an
+  # arm's accuracy and so errs on the safe side for one arm, but not for a
+  # difference between two arms: an item stopped for both arms has a paired
+  # difference of exactly 0, whatever the arms would have answered.
+  stop_cell <- array(d$failure %in% "budget_stop", dim(d$failure))
+  stop_item <- rowSums(stop_cell) > 0
+  n_stop_runs <- sum(stop_cell)
+  n_stop_items <- sum(stop_item)
+  ni_items <- NA_integer_
+  if (n_stop_runs) {
+    notes <- c(notes, sprintf(paste0(
+      "%d run(s) on %d of %d item(s) ended in a budget stop and count as wrong for their ",
+      "arm. An item stopped for both arms of a contrast adds a difference of 0 and one ",
+      "stopped for a single arm counts against that arm alone, so the contrasts here are ",
+      "not the difference the arms would show on every item. Run the benchmark again with ",
+      "a governor sized for it."), n_stop_runs, n_stop_items, I))
+  }
 
   descriptive <- R < min_runs
   intervals <- !descriptive && C >= 2L
@@ -681,12 +803,128 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   }
 
   ni <- NULL
+  reg_runs <- NA_integer_; reg_items <- NA_integer_; ran_out <- NA
   if (!is.null(registration)) {
-    ni <- report_ni(registration, arms, S, U, d$n, p, counts)
+    # Only stops on an arm the registration names can move a registered
+    # difference. An arm it names that the benchmark lacks is refused by
+    # report_ni() below, which every branch calls.
+    reg_arms <- intersect(unique(c(registration$contrasts$new, registration$contrasts$reference)),
+                          arms)
+    reg_cell <- stop_cell[, match(reg_arms, arms), , drop = FALSE]
+    reg_item <- rowSums(reg_cell) > 0
+    if (n_stop_runs) {
+      reg_runs <- as.integer(sum(reg_cell)); reg_items <- as.integer(sum(reg_item))
+    }
+    n_reg <- sum(reg_cell)
+    stops_txt <- sprintf(paste0("%d run(s) of the arms the registration names, on %d of %d ",
+                                "item(s), ended in a budget stop"), n_reg, sum(reg_item), I)
+    na_table <- function() {
+      # Fail closed: the rows of the table without a test or an estimate.
+      out <- report_ni(registration, arms, S, U, d$n, p, NULL)
+      out$estimate <- NA_real_
+      out$cost_diff <- NA_real_
+      out
+    }
+    tested <- intervals
     if (!intervals) {
-      notes <- c(notes, paste0("The registered contrasts were not tested: the report has no ",
-                               "intervals."))
+      notes <- c(notes, paste0("The registered contrasts were not tested: the report has ",
+                               "no intervals."))
+      if (n_stop_runs) ni_items <- 0L
+      if (n_reg && budget_stops != "count_wrong") {
+        # No verdict either way, but the difference with stops counted as
+        # wrong is not the arms' difference, so it is not shown as one.
+        ni <- na_table()
+        notes <- c(notes, paste0(
+          "The registered differences are not shown: ", stops_txt, ", and counting those ",
+          "runs as wrong pulls a difference toward 0 (budget_stops = \"count_wrong\" shows ",
+          "them so)."))
+      } else {
+        ni <- report_ni(registration, arms, S, U, d$n, p, counts)
+      }
+    } else if (!n_reg || budget_stops == "count_wrong") {
+      ni <- report_ni(registration, arms, S, U, d$n, p, counts)
+      if (n_stop_runs) ni_items <- I
+      if (n_reg) {
+        notes <- c(notes, paste0(
+          "The registered contrasts were tested with budget-stopped runs counted as wrong ",
+          "(budget_stops = \"count_wrong\"): ", stops_txt, ". An item stopped for both arms ",
+          "pulls the difference toward 0 and its bound with it, so a verdict of ",
+          "non-inferior here can be the stops' doing, not the arms'."))
+      } else if (n_stop_runs) {
+        notes <- c(notes, paste0(
+          "No budget-stopped run is on an arm the registration names, so the registered ",
+          "contrasts were tested on every item."))
+      }
+    } else if (budget_stops == "withhold") {
+      ni <- na_table()
+      ni_items <- 0L
+      tested <- FALSE
+      notes <- c(notes, paste0(
+        "The registered contrasts were not tested: ", stops_txt, ", and counting those runs ",
+        "as wrong pulls the difference toward 0, which can turn a failed test into a pass. ",
+        "Run the benchmark again with a governor sized for it, or pass ",
+        "budget_stops = \"drop_items\" to test the items run before the budget ran out, or ",
+        "budget_stops = \"count_wrong\" to count the stops as wrong."))
     } else {
+      # "drop_items" is a test on the complete items, fair only when what
+      # stopped an item is unrelated to how the arms differ on it. A budget
+      # that ran out stops the items run last, whatever they are; a stop
+      # that follows the item or the arm (a request over the output limit, a
+      # model not allowed, a reader's pre-flight cap) does not, and leaving
+      # those items out favours the arm that was stopped on them.
+      pat <- budget_stop_pattern(reg_cell)
+      ran_out <- pat$ran_out
+      keep_item <- !reg_item
+      n_keep <- sum(keep_item)
+      ci <- d$cluster_index[keep_item]
+      ci <- match(ci, sort(unique(ci)))
+      C_ni <- length(unique(ci))
+      if (!pat$ran_out) {
+        ni <- na_table()
+        ni_items <- 0L
+        tested <- FALSE
+        notes <- c(notes, sprintf(paste0(
+          "The registered contrasts were not tested: %s, and the stops do not look like ",
+          "the budget running out (%s). They may depend on the item or the arm, or the rows are not in the order they ran, so the items ",
+          "left are not a fair sample of all of them and a test on them would favour the ",
+          "arm that was stopped. budget_stops = \"drop_items\" tests only when the stopped ",
+          "items are the last ones in `bench`, at most the first of them stopped for some ",
+          "runs only. Run the benchmark again with limits every arm can meet."),
+          stops_txt,
+          paste(c(if (!pat$trailing) "the stopped items are not the last ones run",
+                  if (pat$partial > 0L) sprintf(
+                    "%d item(s) were stopped for some arms or runs and not others",
+                    pat$partial)), collapse = "; ")))
+      } else if (C_ni >= 2L) {
+        ni_items <- n_keep
+        p_ni <- p[keep_item, , drop = FALSE]
+        ni <- report_ni(registration, arms, rowsum(p_ni, ci, reorder = TRUE),
+                        rowsum(ubar[keep_item, , drop = FALSE], ci, reorder = TRUE),
+                        tabulate(ci, nbins = C_ni), p_ni,
+                        with_private_rng(seed, cluster_counts(C_ni, B)))
+        notes <- c(notes, sprintf(paste0(
+          "%s: those %d of %d item(s) were left out of the registered test for every arm ",
+          "(budget_stops = \"drop_items\"), which ran on the other %d item(s) in %d ",
+          "cluster(s). The stopped items are the last %d in `bench`%s, as when a budget ",
+          "runs out. If that is what happened, the test stands for every item only if the ",
+          "order of the items is unrelated to how the arms differ; if the stops followed ",
+          "the item or the arm instead, the test favours the stopped arm. The design MDD ",
+          "beside the verdict was registered for all %d item(s)."),
+          stops_txt, sum(reg_item), I, n_keep, C_ni, sum(reg_item),
+          if (pat$partial > 0L) ", the first of them stopped for some arms or runs only"
+          else "", I))
+      } else {
+        ni <- na_table()
+        ni_items <- 0L
+        tested <- FALSE
+        notes <- c(notes, sprintf(paste0(
+          "The registered contrasts were not tested: %s, and the %d item(s) in %d ",
+          "cluster(s) that none of those arms was stopped on are too few to test ",
+          "(budget_stops = \"drop_items\" needs 2 clusters or more)."),
+          stops_txt, n_keep, C_ni))
+      }
+    }
+    if (tested) {
       under <- ni$verdict %in% TRUE & (ni$mdd_achieved > ni$margin) %in% TRUE
       if (any(under)) {
         notes <- c(notes, sprintf(paste0(
@@ -739,6 +977,11 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
     variance = list(within = within, between = between, within_share = wshare,
                     by_arm = var_tab, recommend_runs = recommend),
     ni = ni,
+    budget_stops = if (n_stop_runs) {
+      list(runs = as.integer(n_stop_runs), items = as.integer(n_stop_items),
+           handling = budget_stops, ni_items = as.integer(ni_items),
+           registered_runs = reg_runs, registered_items = reg_items, ran_out = ran_out)
+    },
     registration = if (!is.null(registration)) {
       list(hash = registration$hash, registered_at = registration$registered_at,
            reference_hash = registration$reference_hash, alpha = registration$alpha,
@@ -785,6 +1028,25 @@ report_pairs <- function(contrasts, arms) {
     gr_abort("A contrast compares an arm with itself.", class = "gr_bad_setting")
   }
   unname(contrasts)
+}
+
+#' Whether budget stops look like the budget running out. `cell` is a logical
+#' array, item x arm x run, TRUE where the run was stopped, with the items in
+#' the order of the benchmark's rows (hr_benchmark() runs item by item, so
+#' that is the order they ran in). A budget that runs out stops every run
+#' from some point on: the stopped items are the last ones, and at most the
+#' first of them, the one the budget ran out on, has runs that were not
+#' stopped. Any other pattern is a stop that follows the item or the arm.
+#' @noRd
+budget_stop_pattern <- function(cell) {
+  I <- dim(cell)[1L]
+  per <- rowSums(cell)
+  hit <- per > 0
+  k <- sum(hit)
+  trailing <- k > 0L && all(hit[seq.int(I - k + 1L, I)])
+  partial <- which(hit & per < prod(dim(cell)[-1L]))
+  list(trailing = trailing, partial = length(partial),
+       ran_out = trailing && (!length(partial) || identical(partial, I - k + 1L)))
 }
 
 #' The reportable, labelled part of a benchmark as arrays: correctness,
@@ -1098,4 +1360,62 @@ as_json.hr_bench_report <- function(x, pretty = TRUE, ...) {
   out$arms <- I(out$arms)
   out$notes <- I(out$notes)
   as_json.default(out, pretty = pretty, ...)
+}
+
+#' With a registration: whether `bench` still holds the items the benchmark
+#' ran, and as many scored items as the registered design. Returns the notes
+#' to add (none when both hold), or stops with `hr_registration_mismatch`
+#' under `mode = "require"`. `d` is report_design()'s result.
+#'
+#' The items the benchmark ran come from its `traces` attribute, one trace
+#' per run with the item in its `meta`; row subsetting keeps that attribute
+#' whole, so an item it names with no row left was removed after scoring.
+#' A trace whose `meta` gives a split other than test or final is left out:
+#' its item is not evidence and its rows may be dropped. A
+#' table without traces has no such record and only its count is checked. A
+#' registration with no design (hr_effort_check()'s post hoc one) is not
+#' checked: it fixed nothing before scoring.
+#' @noRd
+report_registered_items <- function(bench, d, registration, mode) {
+  design <- registration[["mdd", exact = TRUE]]
+  if (is.null(design)) return(character(0))
+  problems <- character(0)
+  ran <- unique(unlist(lapply(attr(bench, "traces"), function(tr) {
+    if (!inherits(tr, "gr_trace")) return(NULL)
+    # Only the test and final splits are evidence (check_no_dev()), so an
+    # item run on another split is not one the registered test needs. A
+    # trace with no split in its meta is counted: it cannot be shown to be
+    # outside them.
+    split <- tr$meta[["split", exact = TRUE]]
+    if (length(split) == 1L && !is.na(split) && !split %in% c("test", "final")) return(NULL)
+    id <- tr$meta[["item", exact = TRUE]]
+    if (is.null(id) || length(id) != 1L || is.na(id)) NULL else as.character(id)
+  }), use.names = FALSE))
+  gone <- setdiff(ran, as.character(unclass(bench)$item))
+  if (length(gone)) {
+    problems <- c(problems, sprintf(paste0(
+      "%d of the %d item(s) the benchmark ran have no row left in the table (first: %s), ",
+      "so items were removed after scoring"), length(gone), length(ran), gone[[1L]]))
+  }
+  n_design <- as_num1(design[["n_items", exact = TRUE]], NA_real_)
+  n_scored <- length(d$items)
+  if (!is.na(n_design) && n_scored < n_design) {
+    problems <- c(problems, sprintf(paste0(
+      "the report scores %d item(s) and the registered design has %s, so the design MDD ",
+      "the margin was checked against does not hold for it"), n_scored, format(n_design)))
+  }
+  if (!length(problems)) return(character(0))
+  what <- paste(problems, collapse = "; and ")
+  if (identical(mode, "require")) {
+    gr_abort(sprintf(paste0(
+      "The table is not the benchmark the contrasts were registered for: %s. A margin ",
+      "registered before scoring holds for the registered items only. Report the whole ",
+      "benchmark, or pass registered_items = \"note\" to report this table with a note."),
+      what), class = "hr_registration_mismatch", items_removed = length(gone),
+      items_scored = n_scored, items_registered = n_design)
+  }
+  sprintf(paste0(
+    "registered_items = \"note\": %s. The non-inferiority verdicts below are not the ",
+    "registered test: they hold for the items in this table only, and the design MDD shown ",
+    "is the one registered for every item."), what)
 }

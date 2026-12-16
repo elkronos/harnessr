@@ -22,7 +22,9 @@ vector named by item, or one value per item in the order of
 
 \item{n_strata}{The number of difficulty strata, when \code{strata} is \code{NULL}: a
 whole number from 1 to 10, default 3. Fewer are made when the items take
-fewer distinct difficulties.}
+fewer distinct difficulties or many items tie at one difficulty (but two
+or more whenever the difficulties differ), and one is made when the
+benchmark has only two arms (see Details).}
 
 \item{n_check}{The number of items every arm got wrong to sample for a hand
 check: a whole number, 0 or more, default 10.}
@@ -39,12 +41,26 @@ A list of class \code{hr_error_correlation}:
 \item{\code{phi}}{One row per pair of arms and stratum: \code{arm_a}, \code{arm_b},
 \code{stratum}, \code{items}, \code{both_wrong}, \code{phi} (\code{NA} where undefined).}
 \item{\code{pairs}}{One row per pair of arms: \code{arm_a}, \code{arm_b}, \code{items},
-\code{phi_pooled}, \code{both_wrong}, \code{both_answered} (of those, the items
-where both gave an outcome), \code{same_wrong} and \code{same_wrong_rate}.}
+\code{phi_pooled}, \code{items_pooled} (the items \code{phi_pooled} rests on:
+those in strata where phi is defined, without the \code{"unrated"}
+stratum), \code{both_wrong}, \code{both_answered} (of those, the items where
+both gave an outcome), \code{same_wrong} and \code{same_wrong_rate}.}
 \item{\code{check}}{The hand-check sample: \code{item} and one column per arm
 holding its wrong outcome.}
 \item{\code{all_wrong}}{The number of items every arm got wrong.}
-\item{\code{strata}}{Each item's stratum, named by item.}
+\item{\code{strata}}{Each item's stratum, named by item, when every pair
+uses the same strata (\code{strata} given, one stratum, or two arms);
+\code{NULL} when each pair has its own, which are in \code{pair_strata}.}
+\item{\code{pair_strata}}{A character matrix, one row per item and one
+column per pair (named \code{"arm_a|arm_b"}): the stratum the item is in
+for that pair.}
+\item{\code{stratified_by}}{\code{"strata"} (the caller's), \code{"other_arms"}
+(difficulty read from the arms outside each pair) or \code{"none"} (one
+stratum).}
+\item{\code{note}}{What the strata are and what \code{phi_pooled} can bear: it
+says when \code{phi_pooled} is not adjusted for difficulty, that the
+adjustment from other arms is partial and which way the rest goes,
+and, only when some items are unrated, how many.}
 \item{\code{q3}}{The reason Yen's Q3 is not given.}
 }
 }
@@ -66,13 +82,35 @@ items) within each stratum of item difficulty. Two arms both wrong on
 the hard items are correlated for that reason alone; within a stratum
 of items of like difficulty, the correlation that remains measures
 errors the two arms share beyond difficulty.
-Difficulty is the share of all the arms' scored runs on an item that
-were wrong, cut into \code{n_strata} groups at its quantiles, unless
-\code{strata} gives each item's stratum (as \code{\link[=hr_reference]{hr_reference()}}'s \code{strata}
-do). \code{phi_pooled} is the mean of the strata's phi weighted by their
+Unless \code{strata} gives each item's stratum (as \code{\link[=hr_reference]{hr_reference()}}'s
+\code{strata} do), a pair's difficulty is the share of the \emph{other} arms'
+scored runs on an item that were wrong, cut into \code{n_strata} groups at
+its quantiles. The pair's own runs are left out on purpose: a
+difficulty that counts them puts the items both arms got wrong in a
+stratum of their own, where phi is undefined, and leaves no shared
+error anywhere else, so the pooled phi could never be positive however
+much the two arms share. Each pair therefore has its own strata
+(\verb{$pair_strata}). An item none of the other arms has a scored run of
+has no difficulty: it sits in a stratum named \code{"unrated"}, shown in
+\verb{$phi} and left out of \code{phi_pooled}.
+With only two arms there are no other arms to read difficulty from.
+Then, unless \code{strata} is given, \code{n_strata} is not used: every item is
+in one stratum, \code{phi_pooled} is the plain phi over the items, not
+adjusted for difficulty, and \verb{$note} says so.
+\code{phi_pooled} is the mean of the strata's phi weighted by their
 items, over strata where phi is defined (both arms right on some items
-and wrong on others). Because difficulty is read from the same runs,
-the strata give only a coarse adjustment.}
+and wrong on others); \code{items_pooled} counts the items in those
+strata, which can be far fewer than the items the pair shares.
+The adjustment is partial, and the bias that remains goes one way. A
+difficulty read from few other arms or few runs is a noisy measure of
+how hard an item is, so items of unlike difficulty still share a
+stratum, and two arms whose errors have nothing in common but item
+difficulty keep a \code{phi_pooled} above zero, between zero and the
+unstratified phi. With one or two other arms and one run most of the
+unstratified phi stays in; the bias shrinks as arms and runs are
+added. A positive default \code{phi_pooled} is therefore not by itself
+evidence of errors shared beyond difficulty: prefer \code{strata} from
+outside the runs when they exist. \verb{$note} repeats this.}
 \item{Same wrong answer}{For each pair, of the items both got wrong
 where both gave an answer (\code{outcome} not \code{NA}), the share where they
 gave the same wrong answer (each arm's most frequent wrong outcome on

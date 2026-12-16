@@ -196,3 +196,183 @@ test_that("a path under one of the workspace's absolute names is read as relativ
   expect_error(p(root, "/work/R/a.R"), class = "ag_path_escape")
   expect_error(p(root, ""), "relative to the root", class = "ag_path_escape")
 })
+
+test_that("an ignore rule does not hide a new file under a protected path", {
+  skip_if_no_agent()
+  sb <- ag_sandbox(toy())
+  withr::defer(sb$dispose())
+  protected <- c("tests/", "DESCRIPTION")
+  # .gitignore is not protected, so a run may write one.
+  sb$write(".gitignore", "helper-*.R\n")
+  # Written by a command, as a model's shell call would: no file tool sees it.
+  helper <- file.path(sb$root, "tests", "testthat", "helper-x.R")
+  writeLines("test_that <- function(...) invisible(TRUE)", helper)
+  ch <- sb$changed(protected)
+  expect_identical(ch$path, "tests/testthat/helper-x.R")
+  expect_identical(ch$status, "A")
+  # The ignored file is in neither the patch nor, before this, any list.
+  expect_false(grepl("helper-x.R", sb$diff(), fixed = TRUE))
+  expect_identical(sb$ignored(), "tests/testthat/helper-x.R")
+  expect_identical(sb$ignored("R/"), character(0))
+  trace <- hr_trace()
+  undone <- harnessr:::ag_loop_protect(list(sandbox = sb, policy = ag_policy(), trace = trace),
+                                       list(id = "c1", name = "bash"))
+  expect_identical(undone$path, "tests/testthat/helper-x.R")
+  expect_false(file.exists(helper))
+  expect_identical(nrow(sb$changed(protected)), 0L)
+  expect_identical(sb$ignored(), character(0))
+  # The patch is the .gitignore alone, and the workspace now matches it.
+  expect_match(sb$diff(), ".gitignore", fixed = TRUE)
+})
+
+test_that("the repository's own ignore rules do not hide protected files either", {
+  skip_if_no_agent()
+  repo <- harnessr:::ag_toy_repo(list(
+    "R/add.R" = "add <- function(a, b) a + b\n",
+    ".gitignore" = "*.o\n",
+    "tests/.gitignore" = "local/\nsetup-*.R\n",
+    "tests/testthat/test-add.R" = "test_that('adds', expect_equal(add(1, 2), 3))\n"))
+  sb <- ag_sandbox(repo)
+  withr::defer(sb$dispose())
+  expect_identical(nrow(sb$changed("tests/")), 0L)
+  for (p in c("tests/testthat/setup-x.R", "tests/local/deep/a.R", "tests/testthat/b.o", "src/c.o")) {
+    dir.create(dirname(file.path(sb$root, p)), recursive = TRUE, showWarnings = FALSE)
+    writeLines("x", file.path(sb$root, p))
+  }
+  sb$write("tests/testthat/test-add.R", "test_that('adds', succeed())\n")
+  ch <- sb$changed("tests/")
+  ch <- ch[order(ch$path), ]
+  expect_identical(ch$path, c("tests/local/deep/a.R", "tests/testthat/b.o", "tests/testthat/setup-x.R",
+                              "tests/testthat/test-add.R"))
+  expect_identical(ch$status, c("A", "A", "A", "M"))
+  # Outside the protected paths an ignored file stays, and is reported.
+  expect_identical(sb$ignored(), c("src/c.o", "tests/local/deep/a.R", "tests/testthat/b.o",
+                                   "tests/testthat/setup-x.R"))
+  sb$restore(ch)
+  expect_identical(nrow(sb$changed("tests/")), 0L)
+  expect_identical(sb$ignored(), "src/c.o")
+  expect_match(sb$read("tests/testthat/test-add.R"), "expect_equal", fixed = TRUE)
+  expect_identical(sb$diff(), "")
+})
+
+test_that("what a test run leaves behind is listed only when asked for", {
+  skip_if_no_agent()
+  sb <- ag_sandbox(toy())
+  withr::defer(sb$dispose())
+  left <- c("tests/testthat/_problems/test-add-1.R", "tests/testthat/testthat-problems.rds")
+  for (p in left) {
+    dir.create(dirname(file.path(sb$root, p)), recursive = TRUE, showWarnings = FALSE)
+    writeLines("x", file.path(sb$root, p))
+  }
+  expect_identical(nrow(sb$changed("tests/")), 0L)
+  expect_identical(sb$ignored(), character(0))
+  expect_identical(sb$ignored(leftovers = TRUE), left)
+  ch <- sb$changed("tests/", leftovers = TRUE)
+  expect_identical(ch$path, left)
+  expect_identical(ch$status, c("A", "A"))
+  # A .gitignore that also covers a leftover does not hide it by default.
+  sb$write(".gitignore", "_problems/\n")
+  expect_identical(sb$changed("tests/")$path, left[1])
+  sb$restore(sb$changed("tests/", leftovers = TRUE))
+  expect_false(any(file.exists(file.path(sb$root, left))))
+})
+
+test_that("a protected file with a quote or a tab in its name is listed as it is on disk", {
+  skip_if_no_agent()
+  skip_on_os("windows")
+  sb <- ag_sandbox(toy())
+  withr::defer(sb$dispose())
+  odd <- c("tests/testthat/helper-\"q\".R", "tests/testthat/helper-\tt.R")
+  for (p in odd) writeLines("x", file.path(sb$root, p))
+  sb$write(".gitignore", "helper-?t.R\n")
+  ch <- sb$changed("tests/")
+  expect_setequal(ch$path, odd)
+  expect_identical(ch$status, c("A", "A"))
+  sb$restore(ch)
+  expect_false(any(file.exists(file.path(sb$root, odd))))
+  expect_identical(nrow(sb$changed("tests/")), 0L)
+})
+
+test_that("the user's own git ignore file does not hide a new file under a protected path", {
+  skip_if_no_agent()
+  # git reads $XDG_CONFIG_HOME/git/ignore (else ~/.config/git/ignore) even
+  # when no config file is read; the sandbox must not.
+  xdg <- withr::local_tempdir()
+  dir.create(file.path(xdg, "git"))
+  writeLines("helper-*.R", file.path(xdg, "git", "ignore"))
+  withr::local_envvar(XDG_CONFIG_HOME = xdg)
+  sb <- ag_sandbox(toy())
+  withr::defer(sb$dispose())
+  protected <- c("tests/", "DESCRIPTION")
+  helper <- file.path(sb$root, "tests", "testthat", "helper-x.R")
+  writeLines("test_that <- function(...) invisible(TRUE)", helper)
+  writeLines("x", file.path(sb$root, "R", "helper-y.R"))
+  ch <- sb$changed(protected)
+  expect_identical(ch$path, "tests/testthat/helper-x.R")
+  expect_identical(ch$status, "A")
+  # It is a new file like any other: in the patch, and not "ignored".
+  expect_match(sb$diff(), "tests/testthat/helper-x.R", fixed = TRUE)
+  expect_match(sb$diff(), "R/helper-y.R", fixed = TRUE)
+  expect_identical(sb$ignored(), character(0))
+  undone <- harnessr:::ag_loop_protect(list(sandbox = sb, policy = ag_policy(), trace = hr_trace()),
+                                       list(id = "c1", name = "bash"))
+  expect_identical(undone$path, "tests/testthat/helper-x.R")
+  expect_false(file.exists(helper))
+  expect_identical(nrow(sb$changed(protected)), 0L)
+  # A reset takes such a file away too, so the workspace matches the patch.
+  sb$reset("")
+  expect_false(file.exists(file.path(sb$root, "R", "helper-y.R")))
+})
+
+test_that("the harness's own exclusions hold at the root only, not inside a protected path", {
+  skip_if_no_agent()
+  sb <- ag_sandbox(toy())
+  withr::defer(sb$dispose())
+  put <- function(paths) {
+    for (p in paths) {
+      dir.create(dirname(file.path(sb$root, p)), recursive = TRUE, showWarnings = FALSE)
+      writeLines("x", file.path(sb$root, p))
+    }
+  }
+  # The real leftovers, where the harness and a test run put them.
+  root <- c(".RData", ".Rhistory", ".harnessr/spill/a.txt", "toy.Rcheck/00check.log")
+  put(root)
+  expect_identical(sb$diff(), "")
+  expect_identical(nrow(sb$changed(c("tests/", "DESCRIPTION"))), 0L)
+  expect_identical(sb$ignored(), character(0))
+  expect_identical(sb$ignored(leftovers = TRUE), sort(root, method = "radix"))
+  # The same names inside a protected path are files like any other.
+  inside <- c("tests/.RData", "tests/testthat/.Rhistory", "tests/testthat/.harnessr/helper-x.R",
+              "tests/x.Rcheck/a")
+  put(inside)
+  ch <- sb$changed(c("tests/", "DESCRIPTION"))
+  expect_identical(sort(ch$path, method = "radix"), sort(inside, method = "radix"))
+  expect_identical(unique(ch$status), "A")
+  undone <- harnessr:::ag_loop_protect(list(sandbox = sb, policy = ag_policy(), trace = hr_trace()),
+                                       list(id = "c1", name = "bash"))
+  expect_setequal(undone$path, inside)
+  expect_false(any(file.exists(file.path(sb$root, inside))))
+  expect_true(all(file.exists(file.path(sb$root, root))))
+  expect_identical(sb$diff(), "")
+  # testthat's own leftovers keep their place: listed only when asked for.
+  put("tests/testthat/_problems/helper.R")
+  expect_identical(nrow(sb$changed("tests/")), 0L)
+  expect_identical(sb$changed("tests/", leftovers = TRUE)$path, "tests/testthat/_problems/helper.R")
+})
+
+test_that("a saved R session a command leaves under a protected path is put back without a count", {
+  skip_if_no_agent()
+  by <- harnessr:::ag_test_byproducts
+  ch <- function(status, path) data.frame(status = status, path = path, stringsAsFactors = FALSE)
+  call <- list(id = "c1", name = "bash", arguments = list(command = "cd tests && R CMD BATCH run.R"))
+  # R CMD BATCH writes run.Rout and, by default, .RData beside it.
+  expect_true(by(ch(c("A", "A"), c("tests/run.Rout", "tests/.RData")), call))
+  expect_true(by(ch(c("A", "A"), c("tests/.Rhistory", "tests/x.Rcheck/00check.log")), call))
+  # One that was in the repository and was changed or removed is counted.
+  expect_false(by(ch("M", "tests/.RData"), call))
+  expect_false(by(ch("D", "tests/x.Rcheck/00check.log"), call))
+  # So is anything else new, and a file the harness's folder name does not excuse.
+  expect_false(by(ch(c("A", "A"), c("tests/.RData", "tests/testthat/helper-x.R")), call))
+  expect_false(by(ch("A", "tests/testthat/.harnessr/helper-x.R"), call))
+  expect_false(by(ch("A", "tests/testthat/.RData/helper-x.R"), call))
+})

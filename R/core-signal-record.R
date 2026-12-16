@@ -240,13 +240,20 @@ signal_rows <- function(st, run_id) {
                       score = numeric(0), refs = character(0), stringsAsFactors = FALSE))
   }
   d <- st$detail
-  value <- d$value
+  # A signal has at least one value, and only a character signal may hold
+  # NA. A run read back from a store has NA as JSON null: an element that is
+  # NULL, or no value at all when the only one was NA.
+  value <- signal_flat(d$value)
+  if (!length(value)) value <- NA_character_
   n <- length(value)
   type <- as_chr1(d$type, "character")
+  # The score comes from the values as recorded, not from their text.
+  raw <- d$value
   score <- switch(type,
-                  logical = as.numeric(as.logical(value)),
-                  numeric = as.numeric(value),
+                  logical = as.numeric(as.logical(raw)),
+                  numeric = as.numeric(raw),
                   rep(NA_real_, n))
+  if (length(score) != n) score <- rep(NA_real_, n)
   refs <- d$refs
   ref_txt <- if (is.null(refs) || !length(refs)) rep(NA_character_, n) else {
     vapply(seq_len(n), function(i) {
@@ -261,12 +268,24 @@ signal_rows <- function(st, run_id) {
              recipe = as_chr1(st$recipe, NA_character_),
              signal = as_chr1(d$signal, NA_character_),
              type = type,
-             item_id = rep_len(as.character(d$item_id %||% NA_character_), n),
+             item_id = rep_len(signal_flat(d$item_id) %||% NA_character_, n),
              index = seq_len(n),
-             value = as.character(value),
+             value = value,
              score = score,
              refs = ref_txt,
              stringsAsFactors = FALSE)
+}
+
+#' The values of a signal field as a character vector. After a store round
+#' trip the field is a list in which NA was read back as NULL:
+#' as.character() on that list would give the text "NULL", so each empty
+#' element becomes NA. NULL stays NULL.
+#' @noRd
+signal_flat <- function(x) {
+  if (is.null(x)) return(NULL)
+  if (!is.list(x)) return(as.character(x))
+  vapply(x, function(v) if (length(v)) as.character(v)[[1L]] else NA_character_,
+         character(1), USE.NAMES = FALSE)
 }
 
 #' @export

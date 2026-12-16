@@ -12,14 +12,19 @@ hr_context_compare(trace, strategies, ...)
 \item{strategies}{The names of registered context strategies.}
 
 \item{...}{Passed to \code{\link[=hr_context_replay]{hr_context_replay()}}: \code{budget} and, as needed,
-\code{trigger}, \code{constraints}, \code{plant}, \code{prices} and \code{client}.}
+\code{trigger}, \code{constraints}, \code{plant}, \code{prices}, \code{client}, \code{labels} and
+\code{summary_output_tokens}.}
 }
 \value{
 A data frame with one row per strategy: \code{strategy},
-\code{total_tokens} (over every replayed request), \code{compactions},
+\code{total_tokens} (the prompts of every replayed request and of the
+requests the strategy made of its own), \code{compactions},
 \code{plant_survival} (the share of planted strings that every request
-kept once they had appeared, \code{NA} without plants) and \code{usd} (the cache
-simulation's total, \code{NA} without \code{prices}).
+kept once they had appeared, \code{NA} without plants), \code{usd} (the cache
+simulation's total plus the cost of the strategy's own requests, \code{NA}
+without \code{prices}), \code{summary_requests} (the requests the strategy made
+of its own) and \code{summary_tokens} (the tokens of their prompts, counted
+in \code{total_tokens}).
 }
 \description{
 \code{hr_context_compare()} replays a run under each strategy with

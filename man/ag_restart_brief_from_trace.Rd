@@ -51,4 +51,32 @@ ag_restart_brief_from_trace(tr, constraints = "Change the code, never the tests.
 }
 \seealso{
 \code{\link[=ag_trace_mine]{ag_trace_mine()}}, \code{\link[=ag_resume]{ag_resume()}}
+
+Other agent: 
+\code{\link{ag_audit}()},
+\code{\link{ag_calibrate}()},
+\code{\link{ag_command_allowlist}()},
+\code{\link{ag_diagnose}()},
+\code{\link{ag_experiment_runner}()},
+\code{\link{ag_mine_tasks}()},
+\code{\link{ag_policy}()},
+\code{\link{ag_policy_check}()},
+\code{\link{ag_reference_config}()},
+\code{\link{ag_replay}()},
+\code{\link{ag_report}()},
+\code{\link{ag_result}()},
+\code{\link{ag_resume}()},
+\code{\link{ag_run}()},
+\code{\link{ag_run_file}()},
+\code{\link{ag_sandbox}()},
+\code{\link{ag_sandbox_image}()},
+\code{\link{ag_sandbox_size}()},
+\code{\link{ag_seatbelt_profile}()},
+\code{\link{ag_task}()},
+\code{\link{ag_task_set}()},
+\code{\link{ag_task_set_review}()},
+\code{\link{ag_task_set_verify}()},
+\code{\link{ag_tool}()},
+\code{\link{ag_trace_mine}()}
 }
+\concept{agent}

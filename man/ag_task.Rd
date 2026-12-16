@@ -72,7 +72,14 @@ changes nothing about the run: experiment records carry it, and
 \code{.}, \verb{_} and \code{-}.}
 }
 \value{
-An object of class \code{ag_task}.
+An object of class \code{ag_task}. Its \code{hash} covers everything the
+task is made of except where the repository sits (\code{repo}):
+\code{\link[=hr_experiment]{hr_experiment()}} records a task under it, so an experiment, or an
+\code{\link[=ag_calibrate]{ag_calibrate()}}, resumes after the repository was moved or cloned
+again, and still refuses a task whose prompt, tests or other content
+changed. The hash is made here: a task changed by hand afterwards keeps
+the old one, so build a changed task with \code{ag_task()} again. What \code{ref}
+points at is not part of it.
 }
 \description{
 \code{ag_task()} says what a run should do: the repository and commit it starts
@@ -98,6 +105,7 @@ Other agent:
 \code{\link{ag_reference_config}()},
 \code{\link{ag_replay}()},
 \code{\link{ag_report}()},
+\code{\link{ag_restart_brief_from_trace}()},
 \code{\link{ag_result}()},
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
@@ -109,6 +117,7 @@ Other agent:
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
-\code{\link{ag_tool}()}
+\code{\link{ag_tool}()},
+\code{\link{ag_trace_mine}()}
 }
 \concept{agent}

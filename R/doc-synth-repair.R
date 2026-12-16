@@ -217,9 +217,13 @@ repair_propose <- function(client, pieces, flagged, x, mode, model, trace, round
     list(role = "user", content = paste0(
       "Sentences:\n", paste(lines, collapse = "\n"),
       "\n\nVerified quotes:\n", paste(quotes, collapse = "\n"))))
-  res <- gr_call_json(client, msgs, schema = repair_schema(ops), schema_name = "edits",
-                      model = model, trace = trace, label = sprintf("repair.round.%d", round),
-                      temperature = 0)
+  # The temperature is this step's own choice, so a model that takes none
+  # drops it without a warning to the caller, who never set one.
+  res <- withCallingHandlers(
+    gr_call_json(client, msgs, schema = repair_schema(ops), schema_name = "edits",
+                 model = model, trace = trace, label = sprintf("repair.round.%d", round),
+                 temperature = 0),
+    hr_temperature_dropped = function(w) invokeRestart("muffleWarning"))
   if (!isTRUE(res$ok)) return(NULL)
   e <- res$value$edits
   if (is.data.frame(e)) e <- lapply(seq_len(nrow(e)), function(i) as.list(e[i, , drop = FALSE]))

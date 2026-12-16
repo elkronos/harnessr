@@ -17,7 +17,9 @@ gr_register_cleaner(
 \item{name}{Step name.}
 
 \item{fn}{Function of \verb{(text, opts)} returning cleaned text. \code{opts} holds
-what \code{\link[=gr_clean]{gr_clean()}} was given, and \code{.blocks}, the whole document's blocks.}
+what \code{\link[=gr_clean]{gr_clean()}} was given, and \code{.blocks}, the whole document's blocks.
+A \code{"block"} step also finds \code{.index}, the position in \code{.blocks} of the
+block it was given.}
 
 \item{stage}{\code{"early"} (structure-preserving, e.g. boilerplate removal) or
 \code{"late"} (destructive normalisation, e.g. digit stripping). Early steps

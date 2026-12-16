@@ -631,7 +631,9 @@ else `hr_trace_read()` reads.
 
 `hr_trace_event()` records a typed event of an agent loop on a trace: a tool
 call and what it returned, a policy decision, a compaction, a cap reached, a
-guard that fired, a checkpoint, a setting a model changed or a profile chosen.
+guard that fired, a checkpoint, a setting a model changed, a profile chosen, a
+setting the run started with (`"setup"`) or a round of the test gate
+(`"repair"`).
 Each type needs a few fields by name
 (`?hr_trace_event` lists them), and each is a local step labelled
 `"event.<type>"`, so `hr_trace_events()` lists it with the rest:
@@ -647,6 +649,11 @@ hr_trace_events(events_tr)[, c("step", "kind", "label", "note")]
 `hr_decisions()` reads back the events that are choices. The coding agent
 records every tool call, policy decision and checkpoint this way
 (`vignette("agent")`).
+
+`vignette("observe")` reads a whole run back from these events: what it did,
+what it cost, which modules fired and why it failed. With `timeline = TRUE`,
+`hr_trace_html()` draws the steps in order ("A report of a run" in
+`vignette("sharing")`).
 
 ## Structured replies {#structured}
 
@@ -1412,13 +1419,20 @@ hr_trace()$actor[c("system", "owner", "run_by")]
 hr_options(prev)
 ```
 
-## Where the document layer builds on this
+## Where the layers build on this {#where-the-document-layer-builds-on-this}
 
 Every reading function in the document layer makes its chat requests with
 `hr_call()` and its embedding requests with `hr_embed()`, and records them in a
 trace, so everything above applies to a whole document. `answer_document()`
 takes the same clients and returns the trace of its run in `$trace`;
 `vignette("harnessr")` starts there.
+
+The coding agent builds on the same calls. `ag_run()` sends each request of
+its loop with `hr_call()`, on a trace whose governor `hr_config_governor()`
+built from the run's configuration. It records the settings the run started
+with, its tool calls, policy decisions, guards, checkpoints and repair rounds
+with `hr_trace_event()`, and returns the trace in `$trace`;
+`vignette("agent")` starts there.
 
 ```{r include = FALSE}
 hr_options(old)
@@ -1434,16 +1448,18 @@ hr_options(old)
   stage by stage.
 - `vignette("runs")`: limits, the governor, caching across sessions, and
   replaying a whole run.
-- `vignette("sharing")`: trace files, the HTML report of a run, and a store
-  that keeps many runs.
+- `vignette("observe")`: reading a run back from its trace: what it did, what
+  it cost, which modules fired and why it failed.
+- `vignette("sharing")`: trace files, the HTML report of a run with its
+  timeline, and a store that keeps many runs.
 - `vignette("compose")`: steps and chains built from calls like these, and a
   draft, check and revise chain for code a model writes.
 - `vignette("evaluate")`: benchmarks, checks that run a program, and
   calibrating signals.
 - `vignette("judges")`: a model judge, its rubric, and the people who check
   it.
-- `vignette("extending")`: registering your own modules and checking them
-  against the contract.
+- `vignette("extending")`: registering your own modules, the cards that say
+  what each may do, and checking them against the contract.
 - `vignette("agent")`: the coding agent, which runs its loop on these calls.
 - `vignette("configuration")`: one validated object for every setting of a
   run, with its caps on by default.

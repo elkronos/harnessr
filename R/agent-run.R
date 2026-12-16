@@ -26,8 +26,9 @@
 ag_terminal_states <- function() {
   c(passed = "The tests pass.",
     failed = "The tests still fail after the repair rounds; the best attempt is kept.",
-    submitted = "The model finished, and the task has no tests to check it with.",
-    budget = "A cap stopped the run: steps, calls, dollars or the wall clock.",
+    submitted = paste("The model finished and the task has no tests to check it with,",
+                      "or it stopped to ask questions."),
+    budget = "A cap stopped the run: steps, calls, dollars, tokens or the wall clock.",
     guard = "A guard stopped the run: repeated or malformed tool calls.",
     denied = "Too many tool calls were denied by the policy.",
     stopped = "The STOP file, or an interrupt, stopped the run.",
@@ -79,7 +80,14 @@ ag_terminal_states <- function() {
 #'   changes nothing about the run: experiment records carry it, and
 #'   [hr_findings()] reports tagged tasks apart. Each is letters, digits,
 #'   `.`, `_` and `-`.
-#' @return An object of class `ag_task`.
+#' @return An object of class `ag_task`. Its `hash` covers everything the
+#'   task is made of except where the repository sits (`repo`):
+#'   [hr_experiment()] records a task under it, so an experiment, or an
+#'   [ag_calibrate()], resumes after the repository was moved or cloned
+#'   again, and still refuses a task whose prompt, tests or other content
+#'   changed. The hash is made here: a task changed by hand afterwards keeps
+#'   the old one, so build a changed task with `ag_task()` again. What `ref`
+#'   points at is not part of it.
 #' @seealso [ag_run()]
 #' @family agent
 #' @export
@@ -124,11 +132,14 @@ ag_task <- function(repo, prompt, test = NULL, ref = "HEAD", id = NULL, protecte
     if (!is.null(v) && !ag_is_string(v)) ag_abort(sprintf("`%s` must be one string.", nm),
                                                  "gr_bad_setting")
   }
-  structure(list(repo = normalizePath(repo, winslash = "/"), prompt = prompt, test = test,
-                 ref = ref, id = id %ag||% "task", protected = protected %ag||% character(0),
-                 hidden = hidden, cluster = cluster %ag||% id %ag||% "task",
-                 replaced = replaced, family = family, size = size, tags = tags),
-            class = "ag_task")
+  task <- list(repo = normalizePath(repo, winslash = "/"), prompt = prompt, test = test,
+               ref = ref, id = id %ag||% "task", protected = protected %ag||% character(0),
+               hidden = hidden, cluster = cluster %ag||% id %ag||% "task",
+               replaced = replaced, family = family, size = size, tags = tags)
+  # The task's identity for hr_experiment(): all of it but the place of the
+  # repository, which differs between two clones of the same work.
+  task$hash <- hr_hash(task[setdiff(names(task), "repo")])
+  structure(task, class = "ag_task")
 }
 
 #' Check a task's tags: NULL, or distinct names, returned sorted.
@@ -218,8 +229,8 @@ ag_offline_client <- function(client) {
 #' Before it starts, the run is checked. A client that calls a real model
 #' needs a sandbox that isolates (`"container"`) and a dollar cap; the copy
 #' sandbox is for offline clients only. The caps and safety settings come
-#' from `config` (see [hr_config()]): 100 steps, 3 US dollars, 1800 seconds
-#' and 120 calls by default.
+#' from `config` (see [hr_config()]): 100 steps, 120 calls, 3 US dollars,
+#' 1800 seconds and 2 million tokens by default.
 #'
 #' A run with no `model` and no `model.actor` sizes its context and replies,
 #' and chooses its profile, for the client's own model. Some settings the
@@ -233,9 +244,11 @@ ag_offline_client <- function(client) {
 #'
 #' The run folder holds `run.json` (with `extra_tools`, the name, version
 #' and description of each tool offered through `tools.extra`),
-#' `checkpoint.rds` (the state after the
-#' latest step), `trace.json`, `patch.diff`, `result.json` and
-#' `report.html`. Write a file named `STOP` into it to stop the run before
+#' `config.rds` (the run configuration), `checkpoint.rds` (the state after
+#' the latest step), `trace.json`, `spill/` (the full text of tool output
+#' too long to show the model), `spent_usd.txt` (the running spend),
+#' `patch.diff`, `result.json` and `report.html` (see [ag_report()]). Write
+#' a file named `STOP` into it to stop the run before
 #' its next step; [ag_resume()] starts it again. `result.json` holds the
 #' terminal state and the run's `metrics`, summed over a resumed run's
 #' segments: `tokens_in`, `tokens_out`, `tokens_cached` and
@@ -244,8 +257,45 @@ ag_offline_client <- function(client) {
 #' `governor_refusals`.
 #'
 #' The terminal states: `"passed"`, `"failed"` (repair rounds spent, the
-#' best attempt kept), `"submitted"` (no tests to run), `"budget"`,
+#' best attempt kept), `"submitted"` (no tests to run, or the model stopped
+#' to ask questions under `oversight.on_underspecified`), `"budget"`,
 #' `"guard"`, `"denied"`, `"stopped"` and `"error"`.
+#'
+#' @section Failure kinds:
+#' `status` says how the run ended and `failure_kind` why: whether the tests
+#' that failed were the visible ones or only the hidden ones, whether they
+#' ever ran, and which cap or guard stopped the run. It is `NA` for a run
+#' that passed or was submitted, and otherwise one of:
+#'
+#' \describe{
+#'   \item{`"no_patch"`}{The run ended with no change to the code.}
+#'   \item{`"tests_failed:visible"`}{The tests the model could run still
+#'     failed at the end.}
+#'   \item{`"tests_failed:hidden_only"`}{The visible tests passed; the hidden
+#'     tests failed.}
+#'   \item{`"tests_failed:never_ran"`}{The hidden tests failed, and no visible
+#'     test ran before the end by any route: no `run_tests` call, no test
+#'     command through `bash`, no visible gate round.}
+#'   \item{`"tests_failed:bash_only"`}{The hidden tests failed; the model ran
+#'     tests only as commands through `bash`, never with `run_tests`, and no
+#'     visible gate round ran.}
+#'   \item{`"tests_failed"`}{The tests failed, and none of the kinds above
+#'     applies.}
+#'   \item{`"cap:<limit>"`}{A cap stopped the run, such as `"cap:max_usd"` or
+#'     `"cap:max_steps"`.}
+#'   \item{`"guard:<name>"`}{A guard stopped the run, such as
+#'     `"guard:repeat"`.}
+#'   \item{`"denied"`}{Too many tool calls were denied by the policy.}
+#'   \item{`"stopped"`}{The STOP file, or an interrupt, stopped the run.}
+#'   \item{`"model_error"`}{A model call failed.}
+#'   \item{`"oom"`}{The test run ran out of memory.}
+#'   \item{`"secret"`}{The output carried a credential's value and was
+#'     withheld.}
+#'   \item{`"task_invalid"`}{The task's hidden tests already passed before
+#'     the run.}
+#'   \item{`"other"`}{Anything else: a harness error, or a status not listed
+#'     here.}
+#' }
 #'
 #' @param task An [ag_task()].
 #' @param client A client that returns tool calls without running them,
@@ -271,16 +321,90 @@ ag_offline_client <- function(client) {
 #'   run records it in run.json, and the report and decision log list the
 #'   cap as switched off.
 #' @param ... Passed to the sandbox, such as `image` for `"container"`.
-#' @return An object of class `ag_result`: `status`, `stop_reason`, `patch`,
-#'   `run_dir`, `steps`, `spent_usd`, `rounds`, `applied` and `trace`.
-#' @seealso [ag_task()], [ag_resume()], [ag_report()], [ag_policy()]
+#' @return An object of class `ag_result`, a list. Printing it gives the
+#'   terminal state, why the run stopped, the numbers and the folder. Its
+#'   main fields:
+#'   \describe{
+#'     \item{`status`, `meaning`}{The terminal state, and one sentence saying
+#'       what that state means.}
+#'     \item{`stop_reason`}{Why the run stopped, such as `"tests_pass"`.}
+#'     \item{`failure_kind`}{Why a run that did not pass failed, finer than
+#'       `status`; `NA` for a run that passed or was submitted. See "Failure
+#'       kinds".}
+#'     \item{`steps`, `calls`, `spent_usd`}{The steps taken, the model calls
+#'       made and the US dollars spent, summed over a resumed run's segments.}
+#'     \item{`rounds`}{The test rounds, each with its verdict.}
+#'     \item{`denials`}{How many tool calls the policy denied.}
+#'     \item{`metrics`}{The token counts, seconds, compactions and refusals
+#'       listed above.}
+#'     \item{`patch`, `patch_lines`, `applied`}{The change as a diff against
+#'       the starting commit, its length in lines, and whether it was applied
+#'       to your repository (`safety.apply_patch`).}
+#'     \item{`caps_off`}{The caps the run had switched off, if any.}
+#'     \item{`secrets_found`}{The names of credentials whose values turned up
+#'       in the patch, the last reply or the trace. Such a run ends
+#'       `"error"` and its patch is withheld.}
+#'     \item{`final_text`}{The model's last reply.}
+#'     \item{`run_dir`}{The run folder.}
+#'     \item{`trace`}{The run's trace, an [hr_trace()]; read it with
+#'       [hr_trace_events()] or [hr_trace_html()].}
+#'   }
+#'   The other fields are those of `result.json`.
+#' @seealso [ag_task()], [ag_resume()], [ag_policy()]; [ag_result()] to read
+#'   a finished run back from its folder, [ag_report()] for its page,
+#'   [ag_diagnose()] for what went wrong across runs, and
+#'   `vignette("observe")`.
 #' @family agent
 #' @export
 #' @examples
+#' # An offline run: a scripted client plays the model. It needs git and
+#' # testthat.
+#' if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
+#'   # A repository with one function and a test that fails.
+#'   repo <- tempfile("repo-")
+#'   dir.create(file.path(repo, "R"), recursive = TRUE)
+#'   dir.create(file.path(repo, "tests", "testthat"), recursive = TRUE)
+#'   writeLines("f <- function(x) x + 0", file.path(repo, "R", "a.R"))
+#'   writeLines("for (f in list.files('../../R', full.names = TRUE)) source(f)",
+#'              file.path(repo, "tests", "testthat", "helper-load.R"))
+#'   writeLines("test_that('f adds one', expect_equal(f(1), 2))",
+#'              file.path(repo, "tests", "testthat", "test-a.R"))
+#'   git <- function(...) system2("git", c("-C", repo, ...), stdout = FALSE, stderr = FALSE)
+#'   git("init", "--quiet")
+#'   git("add", "-A")
+#'   git("-c", "user.name=you", "-c", "user.email=you@example.org",
+#'       "-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify",
+#'       "-m", "start")
+#'
+#'   # The script: view the file, edit it, then reply with no tool call.
+#'   call <- function(id, name, ...) {
+#'     list(id = id, name = name,
+#'          arguments = jsonlite::toJSON(list(...), auto_unbox = TRUE))
+#'   }
+#'   model <- hr_script_client(list(
+#'     list(reply = "", tool_calls = list(call("c1", "view", path = "R/a.R"))),
+#'     list(reply = "", tool_calls = list(call("c2", "edit", path = "R/a.R",
+#'                                             old_text = "x + 0", new_text = "x + 1"))),
+#'     "I changed f() to add one."))
+#'
+#'   task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat",
+#'                   id = "add-one")
+#'   res <- ag_run(task, model, hr_config("automated"), model = "mock-model",
+#'                 run_dir = tempfile("run-"))
+#'   print(res)
+#'   # NA: the run passed, so it has no failure kind.
+#'   print(res$failure_kind)
+#'   cat(res$patch)
+#'   print(list.files(res$run_dir))
+#' }
+#'
 #' \dontrun{
+#' # Not run: a real model costs money, and needs a key and a container.
 #' task <- ag_task(".", "Fix the failing test in tests/testthat/test-add.R.",
 #'                 test = "testthat")
-#' res <- ag_run(task, hr_ellmer_client(), hr_config("automated"), sandbox = "container")
+#' client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
+#' res <- ag_run(task, client, hr_config("automated"), model = "claude-sonnet-5-5",
+#'               sandbox = "container")
 #' res
 #' }
 ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run_dir = NULL,
@@ -630,7 +754,7 @@ ag_run_failed_early <- function(run_dir, meta, task, stage, e) {
                  stop_reason = sprintf("%s failed: %s", stage, conditionMessage(e)),
                  error_kind = stage, failure_kind = "other", steps = 0L, calls = 0L, spent_usd = 0, rounds = list(),
                  verdict = NA, denials = 0L, patch_lines = 0L, applied = FALSE, resumes = 0L,
-                 config_hash = meta$config_hash, sandbox = meta$sandbox, model = meta$model,
+                 config_hash = meta$config_hash, sandbox = meta$sandbox, model = meta[["model"]],
                  finished = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"))
   ag_write_json(result, file.path(run_dir, "result.json"))
   structure(c(result, list(patch = "", run_dir = run_dir, trace = NULL)), class = "ag_result")
@@ -812,6 +936,9 @@ ag_run_ctx <- function(task, client, config, model, sb, tr, run_dir, approve = N
                      constraints = constraints, test_argv = ag_task_test_argv(task, sb),
                      repair_rounds = v[["repair.rounds"]] %ag||% 3L,
                      keep_best = !isFALSE(v[["repair.keep_best"]]),
+                     # "passed" when the configuration does not hold the key (a
+                     # configuration saved before the key existed).
+                     best_by = v[["repair.best_by"]] %ag||% "passed",
                      repeat_threshold = v[["guards.repeat_threshold"]] %ag||% 3L,
                      max_bad = v[["loop.max_tool_retries"]] %ag||% 3L,
                      continue_truncated = !isFALSE(v[["guards.continue_truncated"]]),
@@ -993,7 +1120,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
                  applied = applied, resumes = segment,
                  failure_kind = failure_kind, metrics = metrics,
                  config_hash = meta$config_hash,
-                 sandbox = meta$sandbox, model = meta$model,
+                 sandbox = meta$sandbox, model = meta[["model"]],
                  finished = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
                  final_text = state$final_text, baseline = state$baseline,
                  error_kind = if (identical(state$status, "error")) {
@@ -1100,17 +1227,25 @@ ag_apply_patch <- function(repo, patch) {
 #' The result of a run
 #'
 #' `ag_result()` reads the result of a run from its folder: the terminal
-#' state, why it stopped, the numbers, and the patch.
+#' state, why it stopped, its failure kind (see "Failure kinds" in
+#' [ag_run()]), the numbers, and the patch.
 #'
 #' @param run_dir A run folder written by [ag_run()].
 #' @return An object of class `ag_result`, as [ag_run()] returns, without
-#'   the live trace.
-#' @seealso [ag_run()], [ag_report()]
+#'   the live trace: `trace` is `NULL`, so read `trace.json` in the folder
+#'   with [hr_trace_read()]. A field that was `NA` in the run's result, such
+#'   as the `failure_kind` of a run that passed, is `NULL` here.
+#' @seealso [ag_run()], [ag_report()] for the run's page, [ag_diagnose()] for
+#'   what went wrong in one run or a folder of them
 #' @family agent
 #' @export
 #' @examples
 #' \dontrun{
-#' ag_result(res$run_dir)
+#' # Not run: `res` is the result of the scripted run in the examples of
+#' # ?ag_run, which needs git.
+#' back <- ag_result(res$run_dir)
+#' back$status
+#' back$stop_reason
 #' }
 ag_result <- function(run_dir) {
   res <- ag_read_result(run_dir)
@@ -1143,8 +1278,17 @@ print.ag_result <- function(x, ...) {
 #' at the same commit with the checkpoint's patch applied, the conversation
 #' as it was, and the caps less what the run had used. A run that ended
 #' `"stopped"` or `"error"`, or that was killed while running, can resume;
-#' one that ended in another state is done. The configuration must be the
-#' one the run started with: its hash is checked.
+#' one that ended in another state is done, and so is one whose error is the
+#' harness's own verdict on the run: `stop_reason` `"task_invalid"` (the
+#' baseline found the hidden tests already pass) or `"secret_in_output"`.
+#' Those are refused with an error of class `ag_not_resumable`. The
+#' configuration must be the one the run started with: its hash is checked.
+#'
+#' A run stopped in the middle of a step (an interrupt, or an error inside
+#' a tool) has tool calls the model made and never got a result for. The
+#' resumed conversation answers each of them with a note that the call was
+#' interrupted and may or may not have taken effect, since a provider
+#' refuses a conversation with an unanswered tool call.
 #'
 #' @param run_dir The run folder.
 #' @param client The client to continue with.
@@ -1159,8 +1303,11 @@ print.ag_result <- function(x, ...) {
 #' @export
 #' @examples
 #' \dontrun{
-#' writeLines("stop", file.path(res$run_dir, "STOP"))
-#' res2 <- ag_resume(res$run_dir, client)
+#' # Not run: `run_dir` is the folder of a run in progress in another
+#' # session (the `run_dir` you gave ag_run()) and `client` the client it
+#' # was started with.
+#' writeLines("stop", file.path(run_dir, "STOP"))
+#' res2 <- ag_resume(run_dir, client)
 #' }
 ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ...) {
   ag_check_flag(allow_uncapped, "allow_uncapped")
@@ -1187,6 +1334,16 @@ ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ..
     ag_abort(sprintf("The run ended '%s', which is final; it cannot resume.", status),
              "ag_not_resumable")
   }
+  # Two errors are the harness's own verdict on the run, not a failure to
+  # carry on from. A resume would skip the check that gave the verdict (the
+  # baseline runs only when a run starts), so an invalid task could end as
+  # a pass.
+  reason <- prior$stop_reason %ag||% cp$stop_reason
+  if (identical(status, "error") && length(reason) == 1L && reason %in% .ag_final_errors) {
+    ag_abort(sprintf(paste("The run ended in the error '%s', which is the harness's verdict on",
+                           "the run and is final; it cannot resume. Start a new run instead."),
+                     reason), "ag_not_resumable")
+  }
   unlink(file.path(run_dir, "STOP"))
   task <- ag_task_from_meta(meta)
   pre <- ag_preflight(client, config, meta$sandbox, allow_uncapped)
@@ -1200,7 +1357,7 @@ ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ..
   segment <- (prior$resumes %ag||% 0L) + 1L
   tr <- hr_trace(run_id = meta$run_id, governor = governor, purpose = "agent run, resumed",
                  meta = list(task = task$id, config_hash = meta$config_hash, resume = segment))
-  ctx <- ag_run_ctx(task, client, config, meta$model %ag||% NULL, sb, tr, run_dir,
+  ctx <- ag_run_ctx(task, client, config, meta[["model"]] %ag||% NULL, sb, tr, run_dir,
                     prior = list(spent_usd = cp$spent_usd %ag||% 0, calls = cp$calls %ag||% 0,
                                  elapsed_s = cp$elapsed_s %ag||% 0, tokens = cp$tokens %ag||% 0))
   state <- ag_state_from_checkpoint(cp, ctx)
@@ -1215,6 +1372,12 @@ ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ..
   ag_finish(state, ctx, task, config, run_dir, list(tr), meta, segment = segment)
 }
 
+#' The stop reasons of an "error" run that are a verdict, not a failure: the
+#' baseline found the task invalid, or a credential's value was in what the
+#' run would have delivered. ag_resume() refuses them.
+#' @noRd
+.ag_final_errors <- c("task_invalid", "secret_in_output")
+
 #' run.json of a run folder, or an error saying it is not one.
 #' @noRd
 ag_read_run <- function(run_dir) {
@@ -1223,14 +1386,20 @@ ag_read_run <- function(run_dir) {
     ag_abort(sprintf("'%s' is not a run folder with a checkpoint.", run_dir), "gr_bad_setting")
   }
   meta <- jsonlite::fromJSON(f, simplifyVector = FALSE)
-  if (is.null(meta$model) || identical(meta$model, NA)) meta$model <- NULL
+  if (is.null(meta[["model"]]) || identical(meta[["model"]], NA)) meta[["model"]] <- NULL
   meta
 }
 
 #' The loop state a checkpoint holds, with the guards of `ctx` restored.
 #' @noRd
 ag_state_from_checkpoint <- function(cp, ctx) {
-  state <- ag_loop_state(cp$messages)
+  closed <- ag_close_open_calls(cp$messages)
+  state <- ag_loop_state(closed$messages)
+  if (closed$n > 0L) {
+    hr_trace_event(ctx$trace, "guard", guard = "open_tool_calls", outcome = "closed",
+                   detail = sprintf(paste("%d tool call(s) had no result when the run stopped;",
+                                          "each was answered with a note"), closed$n))
+  }
   for (f in c("step", "denials", "continuations", "round", "rounds", "best", "final_text",
               "verdict", "nudged_empty", "warned_budget", "max_output")) {
     if (!is.null(cp[[f]])) assign(f, cp[[f]], envir = state)
@@ -1245,6 +1414,51 @@ ag_state_from_checkpoint <- function(cp, ctx) {
     for (k in names(cp$live)) ctx$live[[k]] <- cp$live[[k]]
   }
   state
+}
+
+#' What a tool call is answered with when the run stopped before its result
+#' was recorded.
+#' @noRd
+.ag_open_call_note <- paste(
+  "The run was interrupted before this call returned a result, so there is none.",
+  "The call may or may not have taken effect: check before you repeat it.")
+
+#' Answer the tool calls a conversation leaves open. A run stopped inside a
+#' step (an interrupt, an error in a tool) is saved with an assistant message
+#' whose later calls have no tool message, and a provider refuses such a
+#' conversation. Each open call of the last assistant message that made
+#' calls gets a tool message saying so, placed with the results that are
+#' there. Calls and results are paired one to one, in order, so a repeated
+#' or missing id does not hide an open call. Returns `messages` and `n`, how many calls were answered.
+#' @noRd
+ag_close_open_calls <- function(messages) {
+  has_calls <- vapply(messages, function(m) {
+    identical(m$role, "assistant") && length(m$tool_calls) > 0L
+  }, logical(1))
+  if (!any(has_calls)) return(list(messages = messages, n = 0L))
+  at <- max(which(has_calls))
+  after <- if (at < length(messages)) seq.int(at + 1L, length(messages)) else integer(0)
+  is_tool <- vapply(messages[after], function(m) identical(m$role, "tool"), logical(1))
+  answered <- vapply(messages[after][is_tool],
+                     function(m) as.character(m$tool_call_id %ag||% NA_character_), "")
+  # Each result answers one call: ids come from the model, so they can repeat
+  # or be missing, and two calls with one id and one result leave one open.
+  left <- answered
+  open <- list()
+  for (cl in messages[[at]]$tool_calls) {
+    hit <- match(as.character(cl$id %ag||% NA_character_), left)
+    if (is.na(hit)) open[[length(open) + 1L]] <- cl else left <- left[-hit]
+  }
+  if (!length(open)) return(list(messages = messages, n = 0L))
+  notes <- lapply(open, function(cl) {
+    list(role = "tool", tool_call_id = cl$id, content = .ag_open_call_note,
+         source = paste0("tool:", cl$name))
+  })
+  # After the results already there, before anything that follows them.
+  last <- if (any(is_tool)) max(after[is_tool]) else at
+  list(messages = c(messages[seq_len(last)], notes,
+                    if (last < length(messages)) messages[seq.int(last + 1L, length(messages))]),
+       n = length(open))
 }
 
 #' The governor of a resumed run: the configuration's caps less what the run
@@ -1278,7 +1492,9 @@ ag_governor_left <- function(config, cp) {
 #' `ag_replay()` runs a recorded run again with no model: the model's replies
 #' come from the run's trace ([hr_replay_client()]), and the tools that
 #' change files (`bash`, `edit`, `create`) run again in a fresh sandbox,
-#' while the others hand back the observations recorded. It checks that the
+#' while the others hand back the observations recorded. A call the policy
+#' denied in the run is denied again and takes no recorded observation; a
+#' `set_parameter` call is applied again. It checks that the
 #' replay ends with the patch the run ended with, which is what makes a run
 #' reproducible.
 #'
@@ -1286,11 +1502,15 @@ ag_governor_left <- function(config, cp) {
 #' @param ... Passed to the sandbox.
 #' @return A list with `status`, the replay's terminal state; `patch`; and
 #'   `same_patch`, whether it equals the recorded `patch.diff`.
-#' @seealso [ag_run()], [ag_resume()]
+#' @seealso [ag_run()], [ag_resume()]; [hr_context_replay()] and
+#'   [hr_cache_sim()] to replay a recorded trace under another context
+#'   strategy or cache price, and `vignette("observe")`
 #' @family agent
 #' @export
 #' @examples
 #' \dontrun{
+#' # Not run: `res` is the result of the scripted run in the examples of
+#' # ?ag_run, which needs git.
 #' ag_replay(res$run_dir)$same_patch
 #' }
 ag_replay <- function(run_dir, ...) {
@@ -1315,7 +1535,7 @@ ag_replay <- function(run_dir, ...) {
   scratch <- tempfile("ag-replay-")
   dir.create(file.path(scratch, "spill"), recursive = TRUE)
   on.exit(unlink(scratch, recursive = TRUE), add = TRUE)
-  ctx <- ag_run_ctx(task, client, config, meta$model %ag||% NULL, sb, tr, scratch)
+  ctx <- ag_run_ctx(task, client, config, meta[["model"]] %ag||% NULL, sb, tr, scratch)
   ctx$checkpoint <- NULL
   pos <- 0L
   ctx$tool_runner <- function(call, ctx) {
@@ -1326,10 +1546,13 @@ ag_replay <- function(run_dir, ...) {
                        call$name, rec$name %ag||% "nothing"), "ag_replay_mismatch")
     }
     entry <- ag_state$tools[[call$name]]
-    if (isTRUE(entry$mutates)) ag_tool_run(call, ctx)
+    # set_parameter changes no file but changes how the rest of the run is
+    # packed, so it runs again too; its recorded observation is what the
+    # model is given either way.
+    if (isTRUE(entry$mutates) || identical(call$name, "set_parameter")) ag_tool_run(call, ctx)
     ag_observation(rec$observation, identical(rec$status, "ok"), rec$status)
   }
-  state <- ag_loop_state(ag_run_messages(task, sb, config$values, meta$model %ag||% NULL))
+  state <- ag_loop_state(ag_run_messages(task, sb, config$values, meta[["model"]] %ag||% NULL))
   ag_run_loop(state, ctx, config$values)
   pf <- file.path(run_dir, "patch.diff")
   want <- if (file.exists(pf)) rawToChar(readBin(pf, "raw", file.size(pf))) else ""
@@ -1337,15 +1560,30 @@ ag_replay <- function(run_dir, ...) {
   list(status = state$status, patch = patch, same_patch = identical(patch, want))
 }
 
-#' The tool events of a recorded trace, in order: name, status and the
-#' observation the model was given.
+#' The tool events of a recorded trace for the calls that ran, in order:
+#' name, status and the observation the model was given. A call the policy
+#' denied has a tool event too (its denial is what the model was told), but
+#' it never reached the tool runner, in the run or in a replay, so it is
+#' left out: queued, it put every later call one record behind. The policy
+#' event of a call comes just before its tool event; a trace with no policy
+#' events keeps every tool event.
 #' @noRd
 ag_recorded_observations <- function(trace) {
   steps <- trace$steps %ag||% list()
   out <- list()
+  decision <- NULL
   for (s in steps) {
+    if (identical(s$label, "event.policy")) {
+      decision <- list(call_id = s$detail$call_id, decision = s$detail$decision)
+      next
+    }
     if (!identical(s$label, "event.tool")) next
     d <- s$detail
+    mine <- !is.null(decision) && identical(as.character(decision$call_id %ag||% NA),
+                                            as.character(d$call_id %ag||% NA))
+    ran <- !mine || identical(decision$decision, "allow")
+    decision <- NULL
+    if (!ran) next
     out[[length(out) + 1L]] <- list(name = d$name, status = d$status,
                                     observation = d$observation %ag||% "")
   }

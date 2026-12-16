@@ -43,7 +43,17 @@ model is sent a reasoning effort (\code{effort} in \code{\link[=hr_call]{hr_call
 \code{\link[=gr_read_spec]{gr_read_spec()}}, \code{model.effort} in \code{\link[=hr_config]{hr_config()}}); for any other model
 the effort is left out of the request, since such a model refuses it.}
 
-\item{supports_temperature}{Whether the API accepts \code{temperature}.}
+\item{supports_temperature}{Whether the API accepts \code{temperature} for this
+model. This flag alone decides whether a request carries one: a model
+registered with \code{supports_temperature = FALSE} is sent none, whatever
+the call asked for. \code{TRUE} by default, except for a reasoning model: a
+call giving \code{reasoning = TRUE} and no \code{supports_temperature} registers
+\code{FALSE}, since the OpenAI reasoning models refuse a temperature, unless
+the model already is a reasoning model, which keeps the flag it has
+whether or not the limits are given again. Give
+\code{supports_temperature = TRUE} beside \code{reasoning = TRUE} for a reasoning
+model that takes one (several served through OpenAI-compatible gateways
+do).}
 
 \item{kind}{\code{"chat"} or \code{"embedding"}.}
 

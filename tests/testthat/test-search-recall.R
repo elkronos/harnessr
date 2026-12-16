@@ -202,10 +202,11 @@ test_that("two exports of one seed paper in a gr_records() count as one seed", {
   expect_identical(r$copies$seed, 2L)
   expect_identical(r$copies$copy_of, 1L)
   expect_output(print(r), "1 seed row(s) are copies of another seed", fixed = TRUE)
-  # A copy used to build the search makes its paper used; held_out counts rows of `known`.
+  # held_out counts rows of `known`, and a copy left off it does not make its
+  # held-out paper one used to build the search.
   u <- gr_search_recall(rec, k, held_out = c(1, 3))
-  expect_identical(u$recall$n, 1L)
-  expect_identical(u$excluded$seed, 1L)
+  expect_identical(u$recall$n, 2L)
+  expect_identical(u$excluded$seed, integer(0))
   # Copies given different tiers are refused.
   expect_error(gr_search_recall(rec, k, tier = c("a", "b", "a")),
                "copies of one paper", class = "gr_bad_seeds")

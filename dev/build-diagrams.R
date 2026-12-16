@@ -427,6 +427,17 @@ must(calls_in_order(get("client_dispatch.gr_client", envir = ns),
 # the reserve each stage holds back for closing requests, read through
 # governor_hold(gov, "name").
 gov_body <- paste(deparse(body(ns$governor_check), width.cutoff = 500L), collapse = "\n")
+# The time limit is read for governor_check() by governor_late(trace, gov),
+# so its name is not in governor_check()'s own body: the limits
+# governor_late() reads are counted where it is called.
+late_call <- "governor_late(trace, gov)"
+late_body <- paste(deparse(body(ns$governor_late), width.cutoff = 500L), collapse = "\n")
+late_reads <- unique(regmatches(late_body, gregexpr("gov\\$[a-z_]+", late_body))[[1]])
+must(identical(late_reads, "gov$max_wall_clock_s"),
+     "governor_late() reads max_wall_clock_s and no other limit")
+must(lengths(regmatches(gov_body, gregexpr(late_call, gov_body, fixed = TRUE))) == 1L,
+     "governor_check() asks governor_late() once whether the run is past its time limit")
+gov_body <- sub(late_call, paste(c(late_call, late_reads), collapse = " "), gov_body, fixed = TRUE)
 gov_split <- strsplit(gov_body, "if (stage %in% c(\"both\", \"send\"))", fixed = TRUE)[[1]]
 must(length(gov_split) == 2, "governor_check() has a call stage and a send stage")
 gov_limits <- lapply(gov_split, function(part) {

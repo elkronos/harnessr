@@ -6,7 +6,11 @@ fake_run <- function(root, name, patch = "", final = "", trace = "{}", status = 
   d <- file.path(root, name)
   dir.create(d, recursive = TRUE)
   writeLines(patch, file.path(d, "patch.diff"))
-  writeLines(trace, file.path(d, "trace.json"))
+  # A trace as a run saves one, with `trace` as a tool's result: a file that
+  # is not a trace cannot be split into what the model wrote and what it saw.
+  jsonlite::write_json(list(steps = list(list(label = "event.tool", kind = "local",
+                                              detail = list(observation = trace)))),
+                       file.path(d, "trace.json"), auto_unbox = TRUE)
   jsonlite::write_json(list(status = status, denials = denials, final_text = final),
                        file.path(d, "result.json"), auto_unbox = TRUE)
   d

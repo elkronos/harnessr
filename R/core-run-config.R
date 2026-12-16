@@ -136,6 +136,15 @@ config_schema_build <- function() hr_schema(
   hr_param("repair.keep_best", "boolean", default = TRUE,
            help = "Whether the best candidate is kept when repair runs out.",
            evidence = ev_config("cited", "common practice", "inferred")),
+  hr_param("repair.best_by", "enum", choices = c("passed", "fails"),
+           help = paste("How attempts are ranked when repair runs out: passed = most passed",
+                        "expectations, then fewest failed, the later attempt on a tie;",
+                        "fails = fewest failed alone, the earliest on a tie (the rule before",
+                        "the key existed)."),
+           evidence = ev_config("untested",
+                                paste("guess: passed expectations tell code that runs from",
+                                      "code that throws in every test"),
+                                "guess")),
   # Guards.
   hr_param("guards.repeat_threshold", "integer", default = 3L, min = 2, max = 20,
            help = paste("Identical tool calls in a row before the model is warned; twice",
@@ -441,7 +450,10 @@ config_caps <- function(caps) {
 #'
 #' Almost every default is a starting value inferred from the literature,
 #' not one tested on your models; [print()] shows each setting's basis and
-#' groups the guesses. Caps are on by default. Set a cap to `Inf` to switch
+#' groups the guesses. The second printed line, "Modules on:", names every
+#' registered module with a card (see [hr_card()]) that the configuration
+#' switches on, with its kind; [hr_module_graph()] draws the same as
+#' a picture. Caps are on by default. Set a cap to `Inf` to switch
 #' it off: the configuration lists it in `$caps_off`, and its print says so.
 #' `caps =` sets several at once by short name, and `caps = "off"` switches
 #' them all off.
@@ -477,13 +489,20 @@ config_caps <- function(caps) {
 #'   set by the profile, the overlay or you), `caps_off` (the caps set to
 #'   `Inf`), `given` (the names you set, by name or through `caps`) and, when
 #'   one was given, `overlay`.
-#' @seealso [hr_config_hash()], [hr_config_diff()], [hr_config_profile()]
+#' @seealso [hr_config_hash()], [hr_config_diff()], [hr_config_profile()];
+#'   [hr_module_graph()] and [hr_card()] for the modules a configuration
+#'   switches on, [hr_decisions()] for the choices a run made, and
+#'   [ag_run()], which takes one
 #' @family harness
 #' @export
 #' @examples
 #' cfg <- hr_config("laptop", budget.max_usd = 1)
 #' cfg$values$budget.max_usd
 #' hr_config_hash(cfg)
+#'
+#' # The first two printed lines: the profile and hash, then the modules the
+#' # configuration switches on. The settings follow.
+#' head(capture.output(print(hr_config("laptop", context.strategy = "none"))), 2)
 #'
 #' # A cap switched off is listed.
 #' hr_config("laptop", budget.max_steps = Inf)$caps_off
@@ -729,7 +748,8 @@ hr_config_hash <- function(config) {
 #' @noRd
 config_late_defaults <- function() {
   list(improve.mode = "off", improve.propose_tools = FALSE, tools.view_unchanged = FALSE,
-       safety.new_tests = FALSE, oversight.self_confidence = FALSE)
+       safety.new_tests = FALSE, oversight.self_confidence = FALSE,
+       repair.best_by = "passed")
 }
 
 #' The governor a run configuration sets

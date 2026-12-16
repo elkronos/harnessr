@@ -14,7 +14,9 @@ hr_context_replay(
   plant = NULL,
   prices = NULL,
   client = NULL,
-  ...
+  labels = NULL,
+  ...,
+  summary_output_tokens = NULL
 )
 }
 \arguments{
@@ -41,19 +43,43 @@ the replayed requests under a prefix cache.}
 \item{client}{\code{NULL}, or a mock client for a strategy that writes
 summaries.}
 
+\item{labels}{\code{NULL}, or a regular expression: the requests to replay
+are those whose label matches it. \code{".*"} replays every request the
+trace recorded; \code{"."} replays every request that has a label, since a
+request recorded with no label, or an empty one, is matched as the
+empty string. With \code{NULL}, the agent loop's own requests (labels
+starting \code{"agent.step."}) when the trace has any, otherwise every
+request except the summary ones: those labelled \code{"context.summary"}
+and those whose label ends \code{".summarise"}. A request that is history
+under such a label is replayed only when \code{labels} names it.}
+
 \item{...}{Passed to \code{\link[=hr_context_apply]{hr_context_apply()}}, such as \code{keep} or \code{recent}.}
+
+\item{summary_output_tokens}{\code{NULL} (the default) to count the tokens of
+each reply the mock client gave to a request the strategy made, or one
+number of 0 or more: the output tokens to assume for each such request.
+It comes after \code{...}, so it must be given by its full name.}
 }
 \value{
 A data frame with one row per request: \code{step}, \code{tokens} (the
 replayed prompt's tokens), \code{messages}, \code{compacted} (whether the strategy
-changed the messages at that step), and a logical column \verb{plant_<name>}
-for each planted string. Its attribute \code{summary} is a list with
-\code{strategy}, \code{total_tokens}, \code{compactions}, \code{plants} (a data frame of
-each plant's \code{name}, \code{first_step} it appeared in the history,
+changed the messages at that step), \code{summary_requests} (the requests
+the strategy made of its own at that step), \code{summary_tokens} (the
+tokens of their prompts), \code{summary_output_tokens} (the tokens of their
+replies, see \code{summary_output_tokens}), and a logical column
+\verb{plant_<name>} for each planted string. Its attribute \code{summary} is a
+list with \code{strategy}, \code{total_tokens} (the prompts of the replayed
+requests and of the strategy's own), \code{request_tokens} (the replayed
+requests alone), \code{summary_requests}, \code{summary_tokens},
+\code{summary_output_tokens}, \code{compactions}, \code{skipped} (the recorded
+requests left out of the replay, see \code{labels}), \code{plants} (a data frame
+of each plant's \code{name}, \code{first_step} it appeared in the history,
 \code{survived}, whether every request from then on kept it, and \code{kept},
-the share of those requests that did) and \code{usd} (the cache simulation's
-total, \code{NA} without \code{prices}). With \code{prices}, the attribute \code{cache}
-holds the \code{\link[=hr_cache_sim]{hr_cache_sim()}} result.
+the share of those requests that did), \code{usd} (the cache simulation's
+total plus \code{summary_usd}, \code{NA} without \code{prices}) and \code{summary_usd}
+(what the strategy's own requests cost, \code{NA} without \code{prices}). With
+\code{prices}, the attribute \code{cache} holds the \code{\link[=hr_cache_sim]{hr_cache_sim()}} result for
+the replayed requests.
 }
 \description{
 \code{hr_context_replay()} rebuilds, step by step, the history a recorded run
@@ -62,17 +88,48 @@ request the new messages are added to what the strategy kept at the step
 before, the strategy is applied with \code{\link[=hr_context_apply]{hr_context_apply()}}, and when it
 changes the messages, what it keeps is what that request and the later
 ones grow from. A request sends the kept messages, so a restatement of
-the constraints stays where the compaction that wrote it put it. The run's own compaction is
-undone first: a stubbed tool result is restored from the earlier prompt
-that held it, and the restatements, summaries and snapshots a strategy
-wrote are left out. A message the run's own strategy dropped before any
-request sent it cannot be restored, so a trace from a run that compacted
-is rebuilt from what its prompts held.
+the constraints stays where the compaction that wrote it put it.
 }
 \details{
+Only the run's own requests are history. A trace also holds the requests
+a run made on the side: a strategy that writes summaries records each
+request for one under the label \code{"context.summary"}, a conversation from
+\code{\link[=hr_conversation]{hr_conversation()}} records its summariser's under \code{"<label>.summarise"},
+and such a prompt (an instruction and the transcript being folded) was
+never part of what the agent saw. \code{labels} chooses the requests the
+history is rebuilt from; by default those are the agent loop's
+(\code{"agent.step.<n>"}) when the trace has any, and otherwise every request
+but the summary ones. The requests left out are counted in the result's
+\code{skipped}. A trace whose requests are all left out is refused.
+
+The run's own compaction is undone first: a stubbed tool result is
+restored from the earlier prompt that held it, and the restatements,
+summaries and snapshots a strategy wrote are left out. A message the
+run's own strategy dropped before any request sent it cannot be restored,
+so a trace from a run that compacted is rebuilt from what its prompts
+held.
+
 Nothing here calls a model. A strategy whose card says it makes extra
 calls (one that writes summaries) is refused unless \code{client} is a mock
 client (\code{\link[=hr_mock_client]{hr_mock_client()}}), which answers in its place.
+
+The requests a strategy makes of its own during the replay are costed
+with the requests it shortens, so that a strategy that buys shorter
+prompts with extra model calls is compared on equal terms. Each request
+the strategy records on the trace it is given (the built-in
+\code{"clear_then_summary"} records its summary requests) is counted at the
+step that made it: its prompt's tokens are in \code{summary_tokens} and in
+\code{total_tokens}, and with \code{prices} it is priced as a request that reads
+nothing from the cache, its prompt at the input price and its reply at
+the output price. The reply's length is the mock client's, which is not
+what a model would write: give \code{summary_output_tokens} for the tokens to
+assume for each reply. A strategy that calls a model without recording
+the request on the trace cannot be counted.
+
+These requests count against the session caps of \code{\link[=hr_options]{hr_options()}}, such as
+\code{max_calls}, over the whole replay. When one of them is refused at a cap
+the replay stops with an error, since a replay that went on would show a
+strategy that no longer compacts: raise the cap for the replay.
 }
 \examples{
 tr <- hr_trace()

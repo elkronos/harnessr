@@ -18,7 +18,8 @@ that returns one.}
 A function \verb{(arm, task, seed, run_dir)} returning the run's
 record: \code{correct}, \code{status} (\code{"passed"}, \code{"failed"} or \code{"budget"}),
 \code{failure_kind}, \code{spent_usd}, \code{calls}, \code{tokens_in}, \code{tokens_out},
-\code{tokens_cached}, \code{seconds}, \code{evidence_spans} and \code{evidence_verified}.
+\code{tokens_cached}, \code{seconds}, \code{evidence_spans}, \code{evidence_checked} and
+\code{evidence_verified}.
 }
 \description{
 \code{gr_experiment_runner()} returns the \code{runner} \code{\link[=hr_experiment]{hr_experiment()}} calls to
@@ -30,11 +31,25 @@ with the arm, under its own caps, and is scored by
 }
 \details{
 Besides the score, a run records whether the evidence its answer cites
-is in the document verbatim (\code{evidence_verified}, the share of its
-evidence spans found; \code{NA} when it cites none), the tokens and calls it
-used, and its answer and trace in \code{run_dir} (\code{answer.json},
-\code{trace.json}). It writes its running spend to \code{spent_usd.txt}, so a run
-that fails is still counted against the experiment's budget.
+is in the document: \code{evidence_spans} is how many spans it cites,
+\code{evidence_checked} how many of them are quotations that could be checked,
+and \code{evidence_verified} the share of the checked ones found. The kinds
+of span are those of \code{\link[=gr_verify_evidence]{gr_verify_evidence()}}: a span that is a chunk's own
+answer and not a quotation (what the \code{map_reduce}, \code{refine} and
+\code{hierarchical} readers cite) is not checked, so \code{evidence_verified} is
+\code{NA} for an answer that cites no quotation, as it is for one that cites
+nothing: compare the share between arms only where both have spans
+checked. A reader's own passage is compared whole, and a quotation its
+reader refused for an extracted value (found, but not stating the value)
+stays not found. Unlike \code{\link[=gr_verify_evidence]{gr_verify_evidence()}}, which checks a span
+against the chunk it cites, a span here is checked against the text its
+reader recorded for it and otherwise against the whole document as
+\code{\link[=gr_ingest]{gr_ingest()}} reads it by default: it counts as found when it is anywhere
+in that text, which for an arm with another cleaner may not be the text
+the arm read. A run also records the tokens and calls it used, and its
+answer and trace in \code{run_dir} (\code{answer.json}, \code{trace.json}). It writes
+its running spend to \code{spent_usd.txt}, so a run that fails is still
+counted against the experiment's budget.
 
 Caps are on by default. A person may raise one, or switch it off with
 \code{Inf}, on purpose.

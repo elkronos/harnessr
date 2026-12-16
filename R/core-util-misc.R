@@ -551,9 +551,20 @@ format_bytes <- function(b) {
 #' Replace key-shaped strings in `text` with the marker: each value in
 #' `values` of 8 characters or more, as it is, then each of
 #' .hr_secret_patterns. Returns the text and how many were replaced.
+#'
+#' Matching needs valid UTF-8: on a string with one stray byte gregexpr()
+#' finds nothing and only warns, and gsub() stops. Raw program output can
+#' hold any byte, so the text and the values are made valid first
+#' (mask_valid_utf8()), and a string in which something was masked comes back
+#' in that valid form. With nothing to mask the text is returned as given.
+#' A value that holds a stray byte is matched in that hex-code form, so text
+#' that already spells the value with the hex code written out is masked too.
 #' @noRd
 mask_secrets <- function(text, values = character(0)) {
   if (!is.character(text) || !length(text)) return(list(text = text, n = 0L))
+  given <- text
+  text <- mask_valid_utf8(text)
+  values <- mask_valid_utf8(as.character(values))
   n <- 0L
   count <- function(x, pat, fixed) {
     hits <- gregexpr(pat, x, fixed = fixed, perl = !fixed)
@@ -577,7 +588,35 @@ mask_secrets <- function(text, values = character(0)) {
       text <- gsub(p, .hr_secret_marker, text, perl = TRUE)
     }
   }
+  if (!n) return(list(text = given, n = 0L))
   list(text = text, n = as.integer(n))
+}
+
+#' Text as valid UTF-8, for matching: a string marked latin1 or in the native
+#' encoding is converted, and a byte that is still not UTF-8 is written as
+#' its hex code in angle brackets, such as `<ff>`, so it stays visible and
+#' cannot join the text on either side of it into something new. NA stays
+#' NA, and names and dimensions are kept.
+#' @noRd
+mask_valid_utf8 <- function(text) {
+  if (!is.character(text) || !length(text)) return(text)
+  at <- attributes(text)
+  # Convert only what needs it: a string marked latin1, or one that is not
+  # valid UTF-8 as it stands. Unmarked text that is already valid UTF-8 (raw
+  # program output) is left alone; enc2utf8() would read it in the native
+  # encoding, and in a C locale that turns each of its bytes into a hex code.
+  conv <- !is.na(text) & (Encoding(text) == "latin1" | !validUTF8(text))
+  text[conv] <- enc2utf8(text[conv])
+  bad <- !is.na(text) & !validUTF8(text)
+  if (any(bad)) {
+    fixed <- iconv(text[bad], "UTF-8", "UTF-8", sub = "byte")
+    # iconv() gives NA only when it could not convert at all: keep nothing
+    # of such a string, so no part of it is stored unmasked.
+    fixed[is.na(fixed)] <- ""
+    text[bad] <- fixed
+  }
+  attributes(text) <- at
+  text
 }
 
 #' The credential variables whose values a request must never carry: the

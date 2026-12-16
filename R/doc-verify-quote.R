@@ -450,9 +450,11 @@ char_kind <- function(cp) {
 #' ("the trial.5 patients"), and one after another full stop is an ellipsis
 #' ("...12 patients"); a Korean particle ends a word (.gr_hangul_particles).
 #' Letters of the scripts written without spaces are no boundary at all
-#' (.gr_unspaced).
+#' (.gr_unspaced). A number is not ended either while it carries on in a form
+#' quote_numbers() reads as one number (number_goes_on(), which `scale` is
+#' passed to).
 #' @noRd
-boundaries_ok <- function(at, sc, src) {
+boundaries_ok <- function(at, sc, src, scale = FALSE) {
   if (!length(at)) return(logical(0))
   n <- length(sc)
   cp <- src$cp
@@ -544,20 +546,113 @@ boundaries_ok <- function(at, sc, src) {
           if (grepl(pat, tail, perl = TRUE)) carries[i] <- FALSE
         }
       }
-      (k1 == 0L | mark) & !carries & !digit_group
+      (k1 == 0L | mark) & !carries & !digit_group & !number_goes_on(e, src, scale)
     }
   }
   rep_len(ok, length(at))
 }
 
+#' Does the number a span ends with carry on past the span, in one of the
+#' forms quote_numbers() reads as one number?
+#'
+#' `e` is where the span's last character, a digit, sits in the padded `cp`
+#' and `kind` of `src` (a match_source()); one answer for each. Beyond the
+#' decimal point, the comma and the grouping spaces boundaries_ok() reads
+#' itself, a number is not over where what follows it is:
+#' * a middle dot (U+00B7), a dot operator (U+22C5) or a bullet operator
+#'   (U+2219), or an apostrophe, and a digit: the Lancet's decimal point
+#'   ("3<middle dot>5 days") and the Swiss thousands mark ("3'500");
+#' * a caret or "**", with or without a space either side, and an exponent,
+#'   signed or in a round or curly bracket ("10^6", "10^-6", "10 ^ 6",
+#'   "10^(6)", "10^{-6}");
+#' * a multiplication sign (U+00D7, "x", "*" or one of the three dots), a
+#'   slash or a division sign (U+00F7), with or without a space either side,
+#'   and a digit: "5 x 10 mg", "5/100".
+#' A quotation that stops there states another number than the document
+#' does: "the mean stay was 3" is not what "The mean stay was 3<middle dot>5
+#' days." says, and quote_backs_value() certified the 3.
+#'
+#' With `scale = TRUE`, also where a scale word the number is a figure of
+#' follows, as digit_numbers() lists them ("5 million", "1,2 Mio.", "3 bn"),
+#' or a Chinese or Japanese one (3 and U+4E07). Off by default: "income was
+#' 6.9 million dollars against 4.1", cut before "million the year before",
+#' is the document's words and a quotation of them, and the labelled
+#' quotation set counts it as one. It is for a caller that certifies the
+#' number itself, where 4.1 is not what the document states.
+#'
+#' An ASCII space and three digits ("3 500") is not read here as a group: it
+#' is as often two numbers ("arm 1 200 patients", a table row "120 118"),
+#' quote_numbers() reads it both ways, and the test at the other end of a
+#' number leaves it alone for the same reason.
+#' @noRd
+number_goes_on <- function(e, src, scale = FALSE) {
+  cp <- src$cp
+  kind <- src$kind
+  # What is read past the end of the source is a space: the longest form
+  # looks further than match_source() pads.
+  at <- function(i) {
+    x <- cp[i]
+    x[is.na(x)] <- 32L
+    x
+  }
+  digit <- function(i) kind[i] %in% 2L
+  a1 <- at(e + 1L)
+  signed <- function(i) {
+    x <- at(i)
+    digit(i) | ((x == 45L | x == 43L | x == 0x2212L) & digit(i + 1L))
+  }
+  # An exponent: a number, signed or not, in a round or curly bracket or not.
+  exponent <- function(i) {
+    x <- at(i)
+    signed(i) | ((x == 40L | x == 123L) & signed(i + 1L))
+  }
+  spacing <- function(x) x == 32L | x == 10L | x == 0xa0L | x == 0x2007L | x == 0x2009L |
+    x == 0x202fL
+  dot <- function(x) x == 0xB7L | x == 0x22C5L | x == 0x2219L
+  out <- (dot(a1) | a1 == 39L | a1 == 0x2019L) & digit(e + 2L)
+  # An operator, past one space: where it is, and where what it applies to is.
+  o <- e + 1L + spacing(a1)
+  op <- at(o)
+  after <- function(i) i + spacing(at(i))
+  times <- op == 0xD7L | op == 42L | dot(op) | ((op == 120L | op == 88L) & spacing(a1))
+  out <- out | ((times | op == 47L | op == 0xF7L) & digit(after(o + 1L))) |
+    (op == 94L & exponent(after(o + 1L))) |
+    (op == 42L & at(o + 1L) == 42L & exponent(after(o + 2L)))
+  if (!isTRUE(scale)) return(out)
+  out <- out | a1 == 0x5343L | a1 == 0x4e07L | a1 == 0x842cL | a1 == 0x4ebfL | a1 == 0x5104L
+  # A scale word, past one space: only where a letter that starts one
+  # follows, so a number before any other word costs nothing more.
+  w <- e + 1L + spacing(a1)
+  first <- at(w)
+  first[first >= 65L & first <= 90L] <- first[first >= 65L & first <= 90L] + 32L
+  for (i in which(!out & spacing(a1) & first %in% .gr_scale_initials)) {
+    tail <- fold_numerals(intToUtf8(cp[w[i]:min(src$n + 2L, w[i] + 12L)]))
+    out[i] <- grepl(.gr_scale_follows, tail, perl = TRUE)
+  }
+  out
+}
+
+#' The scale words a figure is followed by, as digit_numbers() reads them
+#' (spelled as fold_numerals() leaves them), anchored where the word starts;
+#' and the letters one starts with.
+#' @noRd
+.gr_scale_follows <- paste0(
+  "^(?:hundred|thousands?|millions?|billions?|trillions?|lakhs?|crores?|millones|millon|",
+  "milhoes|milhao|millionen|milioni|milione|miljoen|miljoenen|mio|milliards|milliard|",
+  "milliarden|milliarde|miliardi|miliardo|miljard|miljarden|mrd|mn|bn)(?![a-z])")
+
+.gr_scale_initials <- utf8ToInt("htmblc")
+
 #' Where `s` first occurs in a source as whole words and whole numbers.
 #'
 #' `src` is a string or a match_source(); `s` is normalised already. Every
 #' occurrence at or after `from` is tried, in order, and the first that starts
-#' and ends on a boundary (boundaries_ok()) is the answer.
+#' and ends on a boundary (boundaries_ok()) is the answer. `scale = TRUE`
+#' also refuses an occurrence that ends with a number a scale word follows
+#' (number_goes_on()).
 #' @return A character position in the normalised source, or NA.
 #' @noRd
-found_at <- function(s, src, from = 1L) {
+found_at <- function(s, src, from = 1L, scale = FALSE) {
   if (!is.list(src)) src <- match_source(src)
   if (!nzchar(s)) return(NA_integer_)
   # The first occurrence first: one search, and for most spans it is the
@@ -567,18 +662,18 @@ found_at <- function(s, src, from = 1L) {
   at <- regexpr(s, src$text, fixed = TRUE)
   if (at < 0L) return(NA_integer_)
   sc <- utf8ToInt(s)
-  if (at >= from && boundaries_ok(at, sc, src)) return(as.integer(at))
+  if (at >= from && boundaries_ok(at, sc, src, scale)) return(as.integer(at))
   # Then the first not glued to an ASCII letter or digit, the cheap part of
   # the test, so "in" skips "within" in one search. Then all of those,
   # overlapping ones included, which gregexpr() with `fixed = TRUE` steps over.
   pat <- occurrence_patterns(s, sc)
   at <- regexpr(pat$first, src$text, perl = TRUE)
   if (at < 0L) return(NA_integer_)
-  if (at >= from && boundaries_ok(at, sc, src)) return(as.integer(at))
+  if (at >= from && boundaries_ok(at, sc, src, scale)) return(as.integer(at))
   at <- match_every(pat$every, src)
   at <- at[at >= from]
   if (!length(at)) return(NA_integer_)
-  hit <- at[boundaries_ok(at, sc, src)]
+  hit <- at[boundaries_ok(at, sc, src, scale)]
   if (length(hit)) hit[1] else NA_integer_
 }
 
@@ -637,9 +732,10 @@ found_every <- function(s, src) {
   at[boundaries_ok(at, sc, src)]
 }
 
-#' Does `s` occur in `src` as whole words and whole numbers? See found_at().
+#' Does `s` occur in `src` as whole words and whole numbers? See found_at(),
+#' which `scale` is passed to.
 #' @noRd
-found_whole <- function(s, src) !is.na(found_at(s, src))
+found_whole <- function(s, src, scale = FALSE) !is.na(found_at(s, src, scale = scale))
 
 #' Do the passages of one elided quotation all occur, in order, and joined
 #' only where an elision may join them?
@@ -862,7 +958,10 @@ gap_text <- function(src, prev, at) {
 #' after it starts. The rule passage_gaps_ok() holds an extracted value's
 #' quotation to: within one sentence, the words left out must not include a
 #' negation (gap_negated()), or "the drug did ... reduce mortality" is quoted
-#' from "the drug did not reduce mortality"; across a sentence end, the passage
+#' from "the drug did not reduce mortality", nor a word that turns the
+#' sentence to another subject or the opposite claim (gap_contrasted()), or
+#' "Mortality fell ... in the treatment arm" is quoted from "Mortality fell
+#' in the placebo arm but it rose in the treatment arm"; across a sentence end, the passage
 #' after the elision must start a sentence, or "Revenue ... rose 30%" is
 #' quoted from "Revenue fell 12%. Costs rose 30%.". A sentence ends as
 #' .gr_sentence_stop says, but not inside a bracketed aside (.gr_aside), and
@@ -877,7 +976,7 @@ elision_gap_ok <- function(src, prev, at) {
   opened <- sentence_opened(at, marks)
   opens <- !is.na(opened) && opened > prev
   if (opens || at - 1L >= stop_after(marks, prev)) return(opens)
-  at - prev <= 2001L && !gap_negated(gap_text(src, prev, at))
+  at - prev <= 2001L && !gap_turns(gap_text(src, prev, at))
 }
 
 #' elision_gap_ok() for the gap as a string, with only the asides inside it
@@ -887,7 +986,7 @@ elision_gap_text_ok <- function(gap) {
   if (nchar(gap) <= 20L && !wordy(gap)) return(TRUE)
   bare <- gsub(.gr_aside, " ", gap, perl = TRUE)
   if (!grepl(.gr_sentence_stop, bare, perl = TRUE)) {
-    return(nchar(gap) <= 2000L && !gap_negated(gap))
+    return(nchar(gap) <= 2000L && !gap_turns(gap))
   }
   # The passage after the gap starts a sentence when the gap ends with one's
   # end, past any space, quote mark or opening bracket.
@@ -1015,6 +1114,64 @@ gap_negated <- function(gap) {
   w <- if (wide) fold_case(w) else tolower(w)
   any(w %in% .gr_negations) || any(grepl("n't$|^n'", w))
 }
+
+#' Words that turn a sentence to another subject or the opposite claim, in
+#' the languages whose number words the package reads, lower case: what an
+#' elision inside one sentence may not leave out (gap_contrasted()). Not the
+#' list synthesis rechecks with (.gr_contrast_words), which marks a sentence
+#' that reports a disagreement ("mixed", "inconsistent", "conflict") and has
+#' words a faithful elision leaves out freely. An entry is a regular
+#' expression for one word, or for words that follow each other ("other
+#' hand").
+#'
+#' The check fails closed, and that has a cost that is not measured: the gap
+#' is read in lower case and every language's words are tried on every text,
+#' so a short word of one language refuses an honest elision in another. "A
+#' current ... was applied" is not verified from "A current of 5 mA was
+#' applied." (the Italian "ma"), nor is an elision over "MAS", "solo",
+#' "salvo" or "sino-atrial" (a hyphen is not a letter). The quotation is
+#' then reported as not verified, never as a wrong one verified.
+#' @noRd
+.gr_gap_contrasts <- c(
+  # English
+  "but", "however", "although", "though", "whereas", "while", "whilst", "except", "unlike",
+  "rather", "instead", "versus", "vs", "only", "compared", "yet", "despite", "albeit",
+  "contrast", "contrary", "opposed", "nevertheless", "nonetheless", "conversely", "otherwise",
+  "other[[:space:]]+hand",
+  # French
+  "mais", "cependant", "toutefois", "tandis", "sauf", "contrairement", "plut\u00f4t",
+  "seulement",
+  # Spanish, Portuguese, Italian
+  "pero", "sino", "aunque", "mientras", "excepto", "salvo", "solo", "s\u00f3lo", "mas",
+  "por\u00e9m", "embora", "enquanto", "exceto", "apenas", "somente", "ma", "per\u00f2",
+  "tuttavia", "sebbene", "mentre", "tranne", "invece", "soltanto",
+  # German, Dutch
+  "aber", "sondern", "jedoch", "obwohl", "w\u00e4hrend", "au\u00dfer", "nur", "statt",
+  "dagegen", "hingegen", "maar", "echter", "hoewel", "terwijl", "behalve", "alleen")
+
+.gr_gap_contrast_pattern <- paste0("(?<![\\p{L}\\p{M}'])(?:",
+                                   paste(.gr_gap_contrasts, collapse = "|"),
+                                   ")(?![\\p{L}\\p{M}'])")
+
+#' Does a stretch of one sentence, lower case, hold a word that turns it to
+#' another subject or the opposite claim (.gr_gap_contrasts)?
+#'
+#' "Mortality fell ... in the treatment arm" is not what "Mortality fell in
+#' the placebo arm but it rose in the treatment arm." says, and no negation
+#' stands in what it leaves out. A list of words is what this is: a clause
+#' joined with a bare "and" or a comma ("fell in one arm, and rose in the
+#' other") is not seen, so a verified elision is still a quotation to read,
+#' not a proof that nothing was changed.
+#' @noRd
+gap_contrasted <- function(gap) {
+  nzchar(gap) && grepl(.gr_gap_contrast_pattern, gap, perl = TRUE)
+}
+
+#' Does a stretch of one sentence, lower case, change what the passages
+#' either side of it say when it is left out: a negation (gap_negated()) or
+#' a turn to another subject or claim (gap_contrasted())?
+#' @noRd
+gap_turns <- function(gap) gap_negated(gap) || gap_contrasted(gap)
 
 #' The passages a model's quotation is made of.
 #'
@@ -1292,7 +1449,8 @@ sentence_starts_at <- function(s, src) {
 #' of `a` comes nearer to. Where one pair has nothing but spacing and
 #' punctuation between them, the quotation is that place, copied. Otherwise
 #' no pair may sit in one sentence with words between them (or, for an
-#' "elide" join, a negation between them); see quote_reading().
+#' "elide" join, a negation or a turn of the sentence between them,
+#' gap_turns()); see quote_reading().
 #' @noRd
 passages_join_ok <- function(a, b, join, src) {
   pa <- found_every(a, src)
@@ -1318,7 +1476,7 @@ passages_join_ok <- function(a, b, join, src) {
     }
     if (apart[i] || bad) next
     bad <- !identical(join, "elide") || len > 2000L ||
-      gap_negated(gap %||% gap_text(src, ea[i], nb[i]))
+      gap_turns(gap %||% gap_text(src, ea[i], nb[i]))
   }
   !bad
 }

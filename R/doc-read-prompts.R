@@ -146,16 +146,36 @@
 restate_how <- function(spec) {
   how <- as_chr1(spec$restate, "auto")
   # "window": repeat the question once the excerpts pass the length the model
-  # attends to reliably. No model's effective window is measured yet, so the
-  # fixed threshold below applies, and gr_read_spec() says so.
+  # attends to reliably: the effective window recorded for the spec's model
+  # (hr_register_model(effective_window = ), which hr_probe_window(register =
+  # TRUE) fills). A model with none recorded gets the fixed threshold below.
+  # The `window` attribute on the value says which of the two applied; no
+  # reader writes it to the run's notes or trace.
   if (identical(how, "window")) {
-    return(structure("auto", tokens = .gr_restate_window_tokens))
+    eff <- restate_window(spec$model)
+    return(structure("auto", tokens = if (is.na(eff)) .gr_restate_window_tokens else eff,
+                     window = if (is.na(eff)) "fixed (no effective window recorded)"
+                              else "effective_window"))
   }
   structure(how, tokens = as_num1(spec$restate_tokens, .gr_restate_tokens))
 }
 
-#' The threshold restate = "window" uses until a model's effective window is
-#' measured: the question is repeated before excerpts longer than this.
+#' The effective window recorded for `model`, in tokens, or NA when the model
+#' (the spec's, or the `model` option when the spec names none) is unset,
+#' unknown or has none recorded. Read when a request is built, so a
+#' window registered after the spec was made still counts.
+#' @noRd
+restate_window <- function(model) {
+  model <- as_chr1(model %||% hr_options("model"), NA_character_)
+  if (is.na(model) || !nzchar(model)) return(NA_integer_)
+  info <- tryCatch(suppressWarnings(hr_model_info(model), classes = "gr_unknown_model"),
+                   error = function(e) NULL)
+  eff <- as_num1(info[["effective_window", exact = TRUE]], NA_real_)
+  if (is.na(eff) || !is.finite(eff) || eff <= 0) NA_integer_ else as.integer(eff)
+}
+
+#' The threshold restate = "window" uses for a model with no effective window
+#' recorded: the question is repeated before excerpts longer than this.
 #' @noRd
 .gr_restate_window_tokens <- 50000L
 

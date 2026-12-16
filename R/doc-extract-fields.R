@@ -125,7 +125,7 @@ gr_fields <- function(...) {
 # thing you discover after the run rather than before it.
 .gr_reserved_fields <- c("document", "document_id", "status", "duplicate_of",
                          "error", "n_filled", "n_unverified", "conflicts", "model_picks",
-                         "field", "chunk_id", "page", "section", "quote",
+                         "unknown_fields", "field", "chunk_id", "page", "section", "quote",
                          "verified", "match")
 
 #' Reject a field name before it becomes a broken column.

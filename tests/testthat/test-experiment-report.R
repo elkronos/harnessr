@@ -70,3 +70,24 @@ test_that("bad arguments are refused", {
   expect_error(hr_experiment_report(ex, "ref", rerun = "ref_rerun", margin = 2),
                class = "gr_bad_setting")
 })
+
+test_that("balance reaches the table behind the report", {
+  ex <- synthetic(lift = 0.3, n_tasks = 6, seeds = 1:5)
+  # As after a budget stop inside seed 5: only t1 and t2 have it.
+  cut <- ex[!(ex$seed == 5 & !ex$task %in% c("t1", "t2")), ]
+  by_seeds <- hr_experiment_report(cut, "ref", rerun = "ref_rerun", B = 100)
+  expect_identical(by_seeds$report$n_items, 6L)
+  expect_identical(as.integer(by_seeds$report$runs), 4L)
+  expect_match(by_seeds$notes, "seed\\(s\\) that not every task has", all = FALSE)
+  expect_identical(sum(by_seeds$metrics$runs), 72L)
+  by_tasks <- hr_experiment_report(cut, "ref", rerun = "ref_rerun", B = 100, balance = "tasks")
+  expect_identical(by_tasks$report$n_items, 2L)
+  expect_identical(as.integer(by_tasks$report$runs), 5L)
+  expect_match(by_tasks$notes, "task\\(s\\) that lack some seed", all = FALSE)
+  expect_identical(sum(by_tasks$metrics$runs), 30L)
+  # The default is "seeds".
+  expect_identical(hr_experiment_report(cut, "ref", rerun = "ref_rerun", B = 100,
+                                        balance = "seeds")$comparisons, by_seeds$comparisons)
+  expect_error(hr_experiment_report(cut, "ref", rerun = "ref_rerun", balance = "most"),
+               class = "gr_bad_setting")
+})

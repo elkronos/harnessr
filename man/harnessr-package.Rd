@@ -14,10 +14,19 @@ for an API, a local backend or \href{https://ellmer.tidyverse.org}{ellmer} (see
 \code{\link[=hr_client]{hr_client()}}, \code{\link[=hr_backend_client]{hr_backend_client()}}, \code{\link[=hr_ellmer_client]{hr_ellmer_client()}}, and
 \code{\link[=hr_mock_client]{hr_mock_client()}} for offline work), spending and call limits checked
 before each request (\code{\link[=hr_options]{hr_options()}}), a response cache (\code{\link[=hr_cache]{hr_cache()}}),
-recordings that replay offline (\code{\link[=hr_replay_client]{hr_replay_client()}}), and a trace of every
-call (\code{\link[=hr_trace]{hr_trace()}}).
+recordings that replay offline (\code{\link[=hr_replay_client]{hr_replay_client()}}), a trace of every
+call (\code{\link[=hr_trace]{hr_trace()}}), one validated configuration for a run (\code{\link[=hr_config]{hr_config()}})
+and a registry of modules, some with a card that says when they act and
+what they record (\code{\link[=hr_card]{hr_card()}}). See
+\code{vignette("core")}.
 
-The document layer, built on that core, controls how a model reads a
+The coding-agent layer, built on that core, runs a model on a task in a
+copy of a repository, with tools, a policy, a sandbox and hard limits, and
+checks the change with the repository's tests: see \code{\link[=ag_run]{ag_run()}} and
+\code{vignette("agent")}. The core never calls either layer, and the two meet
+only through the core's registry, where tools pass between them.
+
+The document layer, also built on the core, controls how a model reads a
 document. It splits the three decisions that most affect answer quality
 into separate axes you can swap:
 
@@ -42,15 +51,30 @@ request, cache key or recording.
 Any ingest x any segmenter x any reader composes. \code{\link[=gr_recipe]{gr_recipe()}} binds one of
 each into a named pipeline; \code{\link[=answer_document]{answer_document()}} runs one; \code{\link[=gr_compare]{gr_compare()}} runs
 several over one document and reports how they differ.
-
-The coding-agent layer, also built on the core, runs a model on a task in a
-copy of a repository, with tools, a policy, a sandbox and hard limits, and
-checks the change with the repository's tests: see \code{\link[=ag_run]{ag_run()}} and
-\code{vignette("agent")}. The core never calls either layer, and the two meet
-only through the core's registry, where tools pass between them.
 }
 \section{Getting started}{
 
+One call, with a record of it. A mock client answers offline; swap in
+\code{\link[=hr_client]{hr_client()}} and a key for a real model.
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{client <- hr_mock_client(function(model, prompt) "Paris.")
+tr <- hr_trace()
+hr_call(client, "What is the capital of France?", trace = tr)$text
+hr_trace_summary(tr)   # calls, tokens, errors and time, in one row
+}\if{html}{\out{</div>}}
+
+A coding task in a repository, checked with its tests. This one asks a
+real model, so it needs a key and the container sandbox; the examples of
+\code{\link[=ag_run]{ag_run()}} run one offline with a scripted client.
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{task <- ag_task(".", "Fix the failing test.", test = "testthat")
+model <- hr_client(model = "claude-sonnet-5-5", api = "messages")
+res <- ag_run(task, model, hr_config("automated"),
+              model = "claude-sonnet-5-5", sandbox = "container")
+res                    # the terminal state, why it stopped, the patch
+}\if{html}{\out{</div>}}
+
+A question of one document.
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{Sys.setenv(OPENAI_API_KEY = "sk-...")
 
@@ -69,7 +93,7 @@ cmp$summary
 }\if{html}{\out{</div>}}
 }
 
-\section{Choosing a strategy}{
+\section{Choosing a reading strategy}{
 
 \tabular{ll}{
 \strong{your document} \tab \strong{start with} \cr
@@ -104,6 +128,12 @@ continuing to spend. A batch cannot stop part way, so harnessr holds a
 parallel read that sends batches to its worst case instead; see
 \code{\link[=hr_options]{hr_options()}}.
 
+A coding-agent run takes its caps from its run configuration instead
+(\code{\link[=hr_config]{hr_config()}}): 100 steps, 120 calls, 3 US dollars, 1800 seconds and 2
+million tokens by default. The run stops at the first one reached and
+ends \code{"budget"}. A cap switched off is listed in the configuration's
+\verb{$caps_off}, in run.json and in the run's report.
+
 Preview segmentation for free before committing to a reader:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{doc <- gr_ingest("report.pdf")
@@ -127,15 +157,34 @@ and read only; the comparison's \code{cmp$trace} has the ingestion and every
 recipe.
 }
 
+\section{Seeing what a run did}{
+
+Every run records into a trace. \code{\link[=hr_trace_summary]{hr_trace_summary()}} and
+\code{\link[=hr_trace_cost]{hr_trace_cost()}} give its numbers, \code{\link[=hr_trace_events]{hr_trace_events()}} its events in
+order, and \code{\link[=hr_trace_html]{hr_trace_html()}} one HTML page, with a timeline under
+\code{timeline = TRUE}. A harness records typed events with
+\code{\link[=hr_trace_event]{hr_trace_event()}}: tool calls, policy decisions, compactions, caps,
+guards, run setup and repair rounds. \code{\link[=hr_module_indicators]{hr_module_indicators()}} counts them
+by module card, and printing an \code{\link[=hr_config]{hr_config()}} lists the modules it
+switches on in its "Modules on:" line. For coding-agent runs,
+\code{\link[=ag_report]{ag_report()}} writes the page of one run, \code{\link[=ag_diagnose]{ag_diagnose()}} reads a folder
+of runs for what went wrong, and \code{\link[=ag_replay]{ag_replay()}}, \code{\link[=hr_context_replay]{hr_context_replay()}} and
+\code{\link[=hr_cache_sim]{hr_cache_sim()}} replay a recorded run offline. See \code{vignette("observe")}.
+}
+
 \section{Extending it}{
 
 Each axis is a registry, so additions behave exactly like built-ins:
 \code{\link[=gr_register_extractor]{gr_register_extractor()}}, \code{\link[=gr_register_cleaner]{gr_register_cleaner()}},
 \code{\link[=gr_register_segmenter]{gr_register_segmenter()}}, \code{\link[=gr_register_reader]{gr_register_reader()}}, \code{\link[=hr_register_model]{hr_register_model()}}.
+\code{\link[=hr_register]{hr_register()}} registers a module of any kind, and \code{\link[=ag_tool]{ag_tool()}} offers an
+R function of your own to the coding agent as a read-only tool. See
+\code{vignette("extending")}.
 }
 
 \seealso{
-\code{\link[=answer_document]{answer_document()}}, \code{\link[=gr_compare]{gr_compare()}}, \code{\link[=gr_recipes]{gr_recipes()}}, \code{\link[=hr_options]{hr_options()}}
+\code{\link[=answer_document]{answer_document()}}, \code{\link[=hr_call]{hr_call()}}, \code{\link[=ag_run]{ag_run()}}, \code{\link[=hr_config]{hr_config()}},
+\code{\link[=hr_trace_html]{hr_trace_html()}}, \code{\link[=hr_options]{hr_options()}}
 }
 \author{
 \strong{Maintainer}: Justin Chase \email{jchase.msu@gmail.com} [copyright holder]

@@ -125,14 +125,107 @@ after the latest step; `trace.json` every request and event; `spill/` the
 full output of tool calls too long to show the model whole;
 `spent_usd.txt` the running spend; `patch.diff` the change; `result.json`
 the terminal state and the numbers; and `report.html` a page for reading
-the run. `ag_result()`
-reads a folder back, and `ag_report()` rebuilds its page.
+the run. `ag_result()` reads a folder back as the object `ag_run()`
+returned. The next section says how to read what is in it.
 
 ```{r}
 str(jsonlite::fromJSON(file.path(run_dir, "result.json"))[c("status", "stop_reason", "steps")])
 ```
 
-## Diagnosing runs
+<a id="diagnosing-runs"></a>
+
+## What a run did {#what-a-run-did}
+
+A run leaves four things to read, from the shortest to the fullest. All of
+them read the record; none calls a model.
+
+1. The result, `res` or `ag_result(run_dir)`: how the run ended and why.
+2. `report.html` in the run folder: one page for a person.
+3. `hr_decisions(res$trace)`: who chose what, as a data frame.
+4. `hr_trace_html(res$trace, timeline = TRUE)`: a page with the run drawn
+   step by step.
+
+For many runs at once there is `ag_diagnose()`, and for one run in detail
+`ag_trace_mine()`; both are below. `vignette("observe")` walks through all
+of this on one run, with what it cost and what each module changed.
+
+The result says how the run ended, in which state and for what reason, and
+how much it used:
+
+```{r}
+res[c("status", "stop_reason", "failure_kind", "steps", "calls", "denials", "spent_usd")]
+```
+
+`report.html` holds the state and what it means, a table of the run's
+numbers, the test rounds, the settings that differ from the reference
+configuration, the decisions, the context at the end, any assumptions or
+questions the model listed, the final message and the patch. Below that
+comes the trace: cost, every request, and the typed events (run setup,
+tool calls, policy decisions, guards, checkpoints and repair rounds).
+`ag_report(res)` builds the page again, at another path if you give one.
+"A report of a run" in `vignette("sharing")` covers the trace part and its
+options.
+
+`hr_decisions()` lists each choice on the trace with its reason and who
+made it. Every run starts with one row for each of its main settings (the
+model, the loop, the tools, the context strategy, the verifier, the repair
+rounds, the sandbox and the caps), from the default, the profile, the
+configuration or an argument. The rows after
+that are the choices made while it ran: a test round's outcome, a cap that
+stopped it, a best attempt that was kept.
+
+```{r}
+dec <- hr_decisions(res$trace)
+dec[dec$actor == "user" | dec$point != "setup", c("step", "point", "choice", "reason", "actor")]
+```
+
+The report has no timeline. `hr_trace_html()` with `timeline = TRUE`
+writes a separate page that draws the steps from left to right: a bar for
+each request, taller for more tokens, a row of marks for the tool calls,
+compactions, guards and repair rounds, and the cost so far. It returns the
+path of the page.
+
+```{r}
+page <- hr_trace_html(res$trace, tempfile(fileext = ".html"), timeline = TRUE)
+file.exists(page)
+```
+
+### Why a run did not pass
+
+The status says how a run ended. The failure kind, `res$failure_kind`,
+says why, finely enough to group runs by it. It is `NA` for a run that
+ended `"passed"` or `"submitted"`, and it is also in `result.json`. It is
+worked out from the result and the events on the trace, so it needs
+nothing the run did not record.
+
+| Failure kind | What it means |
+|---|---|
+| `no_patch` | The run ended `"failed"` with no change to the code. |
+| `tests_failed:visible` | The tests the model could run still failed at the end. |
+| `tests_failed:hidden_only` | The visible tests passed; the hidden tests failed. |
+| `tests_failed:never_ran` | The hidden tests failed, and no visible test ran before the end by any route: no `run_tests` call, no test command through `bash`, no visible gate round. |
+| `tests_failed:bash_only` | The hidden tests failed; the model ran tests only as commands through `bash`, never with `run_tests`, and no visible gate round ran. |
+| `tests_failed` | The tests failed, and none of the kinds above applies. |
+| `cap:<limit>` | A cap stopped the run, such as `cap:max_usd` or `cap:max_steps`. |
+| `guard:<name>` | A guard stopped the run, such as `guard:repeat`. |
+| `denied` | Too many tool calls were denied by the policy. |
+| `stopped` | The `STOP` file, or an interrupt, stopped the run. |
+| `model_error` | A model call failed. |
+| `oom` | The test run ran out of memory. |
+| `secret` | The output carried a credential's value and was withheld. |
+| `task_invalid` | The task's hidden tests already passed before the run. |
+| `other` | Anything else: a harness error, or a status not listed here. |
+
+The three kinds that name hidden tests separate failures that look alike.
+`tests_failed:hidden_only` is a change that satisfied every test the model
+could see and still was not right. `tests_failed:never_ran` is a model
+that finished without checking its work at all, and
+`tests_failed:bash_only` one that checked it only with its own commands,
+which is what to expect under `tools.catalog = "bash_only"`. "The test
+gate and repair rounds" below shows a `tests_failed:visible` run and a
+`tests_failed:hidden_only` one.
+
+### A folder of runs
 
 A pass rate says how often runs passed, not why the others did not.
 `ag_diagnose()` reads the trace of each run under a folder, one run or many
@@ -148,17 +241,66 @@ d
 d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 ```
 
-For one run, `hr_trace_html(trace, timeline = TRUE)` draws its steps from
-left to right: a bar for each request, taller for more tokens, a row of
-marks for the tool calls, compactions, guards and repair rounds, and the
-cost so far.
-
 Read over many runs, the findings point at faults no single run shows: a
 test command that never found its tests, a path the tools kept refusing,
 a rule that denied useful work, or compactions that keep throwing away the
 prompt cache. `d$issues` lists each one, so `table(d$issues$kind,
 d$issues$what)` shows which kinds come up most. A text that holds a
 credential's value is withheld.
+
+Three more tables say what the parts of the harness did in each run:
+
+```{r}
+d$modules[d$modules$fires > 0, c("kind", "name", "fires", "first_step", "last_step")]
+d$fill[, c("requests", "max_tokens", "fill_max", "share_over_half")]
+d$duplicate_share[, c("results", "tokens", "duplicate_tokens", "duplicate_share")]
+```
+
+`d$modules` is `hr_module_indicators()` for each run: one row per module
+that has a card, with how often it fired and at which steps. It shows a
+context strategy that never fired, or a tool the model never called. A
+module with no fires is in the table with `fires` 0. "Module cards" in
+`vignette("extending")` says what a card holds, and a printed
+configuration lists the modules it switches on (see
+`vignette("configuration")`). `d$fill` says how close the prompts came to
+`context.max_tokens`: `fill_max` is the largest share one request filled,
+and `share_over_half` the share of requests past half. `d$duplicate_share`
+says how much of the tool output repeated an earlier result word for word,
+which is what `tools.view_unchanged` saves.
+
+### One run in detail
+
+`ag_trace_mine()` reads one run's trace and reports where it went wrong:
+compactions, repeated tool results and calls, the largest turns, whether
+the near-budget guard fired, streaks of failures, and three surprises.
+
+```{r}
+m <- ag_trace_mine(res$trace)
+names(m)
+m$duplicates
+m$surprises
+```
+
+This run was short and clean: no tool result repeated an earlier one, and
+there are no surprises. In a longer one, `m$failure_streaks` lists two or more failed tool calls or visible test
+runs in a row. `m$surprises` has three kinds: `regression`, a visible
+repair round that passed fewer tests than an earlier one;
+`repeat_failure`, the same call failing twice in a row; and
+`claimed_success`, a final reply that claims success when the last visible
+test result did not pass. Only test results the model was shown are read,
+never hidden ones. `m$recall_need` counts the tool results a compaction
+cut whose file paths or identifiers came up again later. It is an upper
+bound: a name mentioned again is not proof that the cut text was needed.
+
+`ag_restart_brief_from_trace()` writes what a fresh start would need to
+know as Markdown: the task, its constraints, the files changed so far, the
+last visible test result, what was tried and the open questions. It is not
+`ag_resume()`, which goes on from the checkpoint with the whole
+conversation.
+
+```{r}
+cat(ag_restart_brief_from_trace(res$trace), sep = "\n")
+```
 
 ## Tools and the policy
 
@@ -226,8 +368,14 @@ the sandboxes, how credentials are kept out, and auditing runs.
 
 The tests run once the model finishes. If they fail, the failures go back
 to the model and the loop goes on, up to `repair.rounds` (3) more times. If
-the rounds run out, the run ends `"failed"` and the best attempt, the one
-with the fewest failures, is put back.
+the rounds run out, the run ends `"failed"` and the best attempt is put
+back: the one with the most passed expectations, then the fewest failed,
+the later one on a tie (`repair.keep_best`, on by default; off leaves the
+last attempt; `repair.best_by = "fails"` restores the earlier rule, the
+fewest failed alone and the earliest on a tie). Keeping the best attempt
+is recorded as a decision, so `hr_decisions()` and the report show it. In
+the run below both attempts fail the same test, so the last one is the
+best, nothing is put back, and the decisions hold only the two test runs.
 
 ```{r}
 stubborn <- hr_script_client(list(
@@ -238,13 +386,59 @@ failed <- ag_run(task, stubborn, hr_config("automated", repair.rounds = 1),
                  model = "mock-model", run_dir = tempfile("run-"))
 failed$status
 vapply(failed$rounds, function(r) r$detail, "")
+failed$failure_kind
+dec <- hr_decisions(failed$trace)
+dec[dec$point != "setup", c("step", "point", "choice", "reason")]
 ```
+
+### Hidden tests
+
+A task can carry tests the model never sees. `ag_task(hidden = )` takes a
+named list of file contents, each name a path inside the repository. The
+files are written into the copy only while the gate runs, and their output
+is never sent to the model. Repair rounds use the visible tests. Once
+those pass, or the rounds run out, the hidden tests run once and decide
+`"passed"` or `"failed"`.
+
+Here the visible test checks one value and the hidden one checks two. The
+scripted model makes `f()` return 2 whatever it is given, which is enough
+for the test it can see:
+
+```{r}
+held <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one-held",
+  hidden = list("tests/testthat/test-hidden.R" =
+    "test_that('f adds one to each', expect_equal(f(c(1, 2)), c(2, 3)))"))
+shortcut <- hr_script_client(list(
+  list(reply = "", tool_calls = list(call("h1", "edit", path = "R/a.R",
+                                          old_text = "x + 0", new_text = "2"))),
+  "Done."))
+hid <- ag_run(held, shortcut, hr_config("automated"), model = "mock-model",
+              run_dir = tempfile("run-"))
+hid[c("status", "stop_reason", "failure_kind")]
+```
+
+A hidden file may replace a test file the repository already has. That
+file is taken out of the copy before the model starts, unless the task
+says `replaced = "keep"`, and is put back after the gate, so the patch
+holds only the model's changes. `vignette("experiments")` covers tasks
+mined from a package's history, which use hidden tests this way.
+
+Two more settings bear on hidden tests, and both are off by default.
+`verifier.baseline = TRUE` runs the deciding tests once on the untouched
+copy before the model starts; hidden tests that already pass mark the task
+invalid, and the run ends `"error"` with the failure kind `task_invalid`.
+`safety.new_tests = TRUE` lets the model create new files named
+`tests/testthat/test-*.R`. They run in the visible rounds, are taken out
+before the hidden tests run, and are left out of the patch; the existing
+tests stay protected. The `"automated"` profile refuses it.
 
 ## Guards and caps
 
 The loop watches for a model that is stuck. The same call three times in a
-row gets one warning, and three more in a row stop the run (`"guard"`);
-three malformed calls in a row stop it too. A reply cut off at the output
+row gets one warning, and three more in a row stop the run (`"guard"`).
+`guards.repeat_threshold` (3) sets the count: the warning comes at the
+threshold and the stop at twice it. Three malformed calls in a row stop
+the run too. A reply cut off at the output
 limit is continued; one cut off before anything in it could be kept, such
 as a tool call too large for the cap, is asked again with a larger cap, up
 to the model's limit, and then the model is asked to take smaller steps.
@@ -253,7 +447,11 @@ to the model's limit, and then the model is asked to take smaller steps.
 taken as the final reply, and a cut request that kept nothing ends the run
 as `"error"`. A
 model that finishes without changing anything is asked once whether it
-meant to. Near its budget the model is told to finish.
+meant to (`guards.empty_patch`, on by default). At
+`guards.near_budget_fraction` (0.9) of any cap the model is told, once, to
+finish now; that one request may use the governor's reserve. The trace
+records it as a guard event named `near_budget`, and
+`ag_trace_mine()$near_budget` says whether it fired.
 
 The governor counts every step, so whichever cap comes first stops the run
 cleanly, as `"budget"`. "Caps" in `vignette("configuration")` says how to
@@ -269,15 +467,55 @@ capped[c("status", "stop_reason", "steps")]
 ```
 
 The eight terminal states are `"passed"`, `"failed"`, `"submitted"` (the
-task has no tests), `"budget"`, `"guard"`, `"denied"`, `"stopped"` and
-`"error"`. Each writes its folder and its report.
+task has no tests, or the model was told to stop with its questions and
+did), `"budget"`, `"guard"`, `"denied"`, `"stopped"` and `"error"`. Each
+writes its folder and its report. For a run that did not pass,
+`failure_kind` says why (see "Why a run did not pass" above):
+
+```{r}
+capped$failure_kind
+```
+
+## Assumptions, questions and stated confidence
+
+Two settings ask the model to say more about its own work. Both are off by
+default, and switching either on changes the requests.
+
+`oversight.on_underspecified` says what the model is told to do with a
+task that leaves things open. `"none"`, the default, adds nothing.
+`"proceed_with_assumptions"` asks it to list its assumptions when it
+finishes. `"stop_with_questions"` asks it to stop with its questions
+instead of guessing; a run whose model does so ends `"submitted"` with the
+stop reason `"questions"`. The result and the report carry either list.
+
+```{r}
+asking <- hr_script_client(list(
+  "I changed nothing yet.\n\nQuestions:\n- Should f() accept character input?"))
+asked <- ag_run(task, asking,
+                hr_config("automated", oversight.on_underspecified = "stop_with_questions"),
+                model = "mock-model", run_dir = tempfile("run-"))
+asked[c("status", "stop_reason", "questions")]
+```
+
+`oversight.self_confidence = TRUE` asks the model to end its final message
+with a line such as `Confidence: 4/5`, how likely it thinks its change is
+to pass the tests. The run stores it as `self_confidence`, a share of 1,
+in the result and `result.json`, and as the signal `ag.self_confidence` on
+the trace (`ag.self_confidence_missing` when the line is absent). Nothing
+acts on it. Check it against outcomes with `hr_calibrate_signal()` before
+you trust it; `vignette("evaluate")` covers signals.
 
 ## Stopping, resuming and replaying
 
 To stop a run, write a file named `STOP` into its folder; the run stops
 before its next step, as `"stopped"`. `ag_resume()` starts it again from
-its checkpoint, with what is left of its caps. It refuses a configuration
-other than the one the run started with.
+its checkpoint, with what is left of its caps. A run that ended
+`"stopped"` or `"error"`, or that was killed while running, can resume;
+one that ended in any other state is done. So is a run whose error is the
+harness's own verdict, stop reason `"task_invalid"` or
+`"secret_in_output"`: it is final, and `ag_resume()` refuses it with an
+error of class `ag_not_resumable`. A configuration other than the one the
+run started with is an error of class `ag_config_mismatch`.
 
 ```{r eval = FALSE}
 writeLines("stop", file.path(run_dir, "STOP"))
@@ -291,6 +529,13 @@ whether the replay ended with the same patch.
 ```{r}
 ag_replay(run_dir)$same_patch
 ```
+
+`ag_replay()` checks that a recording reproduces its patch. A recorded
+trace also answers other questions with no model: `hr_context_replay()`
+says what another context strategy would have sent on the same run,
+`hr_context_removed()` what a compaction cut, and `hr_cache_sim()` what
+the prompt cache would have cost under other assumptions. "Another context
+strategy, offline" in `vignette("observe")` shows them.
 
 ## Running with a real model
 

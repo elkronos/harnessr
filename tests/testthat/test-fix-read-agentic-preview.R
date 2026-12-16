@@ -1,0 +1,419 @@
+# test-fix-read-agentic-preview.R: the agentic reader and the preview reader.
+#
+# Area: R/doc-read-agentic.R and R/doc-read-preview.R. Three defects:
+#   1. agentic recorded as read (and used, and as evidence) chunks that the
+#      tool loop cut out of the result before the model saw them;
+#   2. preview gave a passage a section skim extracted to the section's first
+#      chunk, wherever in the section it came from;
+#   3. preview sized a skimmed section from the answering model's window while
+#      sending it to skim_model, so a smaller skim model was refused the whole
+#      section.
+# Offline: every reply is scripted.
+
+fx_chunks <- function(texts, section = NA_character_) {
+  n <- length(texts)
+  d <- data.frame(chunk_id = seq_len(n), text = texts, page = NA_integer_,
+                  section = rep(section, length.out = n),
+                  tokens = as.integer(vapply(texts, hr_count_tokens, numeric(1))),
+                  stringsAsFactors = FALSE)
+  structure(list(chunks = d, method = "test", source = "mem", spec = list()),
+            class = "gr_chunks")
+}
+fx_tc <- function(id, name, args) {
+  list(reply = "", tool_calls = list(list(id = id, name = name, arguments = args)))
+}
+fx_filler <- function(i, n = 1100L) {
+  paste0(sprintf("Filler paragraph %d says nothing of note. ", i),
+         strrep("lorem ipsum dolor sit amet ", n %/% 27L))
+}
+# A client that records every tool result it is handed.
+fx_tool_client <- function(script) {
+  seen <- new.env()
+  seen$tool <- character(0)
+  i <- 0L
+  cl <- hr_mock_client(function(messages, params) {
+    last <- messages[[length(messages)]]
+    if (identical(last$role, "tool")) seen$tool <- c(seen$tool, last$content)
+    i <<- i + 1L
+    step <- script[[min(i, length(script))]]
+    if (is.list(step)) {
+      return(harnessr:::gr_result(TRUE, text = "", tool_calls = step$tool_calls))
+    }
+    step
+  })
+  list(client = cl, seen = seen)
+}
+
+# ---------------------------------------------------------------------------
+# 1. agentic: what is recorded as read is what the model was shown
+# ---------------------------------------------------------------------------
+
+test_that("agentic records only the chunks of a section that one result showed", {
+  texts <- c(vapply(1:15, fx_filler, character(1)),
+             "The secret figure is 99 units for the year.")
+  ch <- fx_chunks(texts, section = "Results")
+  expect_gt(sum(nchar(texts)), 16000)
+  m <- fx_tool_client(list(fx_tc("a", "read_section", '{"section": "results"}'),
+                           "The section is filler."))
+  ans <- quiet(gr_read(ch, "What is the secret figure?", m$client, "agentic"))
+  shown <- m$seen$tool[1]
+  # The result is within the loop's cap, so the loop cut nothing off it.
+  expect_lte(nchar(shown), 8000L)
+  expect_false(grepl("[cut: the result had", shown, fixed = TRUE))
+  in_result <- which(vapply(ch$chunks$chunk_id, function(id)
+    grepl(sprintf("[chunk %d]\n", id), shown, fixed = TRUE), logical(1)))
+  expect_true(length(in_result) >= 1L && length(in_result) < 16L)
+  # Every chunk recorded was shown whole. Before: 1..16 for all three.
+  expect_identical(ans$notes$chunks_read, in_result)
+  expect_identical(ans$chunks_used, in_result)
+  expect_identical(ans$evidence$chunk_id, in_result)
+  for (id in in_result) expect_true(grepl(texts[id], shown, fixed = TRUE))
+  expect_false(grepl("secret figure", shown, fixed = TRUE))
+  # The model is told which chunks it was not shown, by id.
+  expect_match(shown, sprintf("not shown.*%d-16", max(in_result) + 1L))
+})
+
+test_that("agentic catches a citation of a chunk the section read left out", {
+  texts <- c(vapply(1:15, fx_filler, character(1)),
+             "The secret figure is 99 units for the year.")
+  ch <- fx_chunks(texts, section = "Results")
+  m <- fx_tool_client(list(fx_tc("a", "read_section", '{"section": "results"}'),
+                           "The secret figure is 99 units [chunk 16]."))
+  ans <- quiet(gr_read(ch, "What is the secret figure?", m$client, "agentic"))
+  # Before: chunk 16 counted as read, so the citation passed.
+  expect_true(16L %in% ans$notes$cited_unknown)
+  expect_true(ans$partial)
+})
+
+test_that("agentic reads on from the chunks a section read left out", {
+  texts <- c(vapply(1:15, fx_filler, character(1)),
+             "The secret figure is 99 units for the year.")
+  ch <- fx_chunks(texts, section = "Results")
+  m <- fx_tool_client(list(fx_tc("a", "read_section", '{"section": "results"}'),
+                           fx_tc("b", "read_chunk", '{"chunk_id": 16}'),
+                           "The secret figure is 99 units [chunk 16]."))
+  ans <- quiet(gr_read(ch, "What is the secret figure?", m$client, "agentic"))
+  expect_identical(ans$chunks_used, 16L)
+  expect_null(ans$notes$cited_unknown)
+  expect_false(isTRUE(ans$partial))
+})
+
+test_that("agentic marks a chunk longer than one result as shown in part", {
+  long <- paste0("The opening line names the topic. ", strrep("lorem ipsum dolor sit amet ", 400L),
+                 "The secret figure is 99 units for the year.")
+  expect_gt(nchar(long), 8000)
+  ch <- fx_chunks(c("A short first chunk about nothing.", long), section = "Results")
+  m <- fx_tool_client(list(fx_tc("a", "read_chunk", '{"chunk_id": 2}'),
+                           "The chunk is filler [chunk 2]."))
+  ans <- quiet(gr_read(ch, "What is the secret figure?", m$client, "agentic"))
+  shown <- m$seen$tool[1]
+  expect_lte(nchar(shown), 8000L)
+  expect_match(shown, "cut: chunk 2 has")
+  expect_false(grepl("secret figure", shown, fixed = TRUE))
+  # Before: partial FALSE, chunks_read 2, and the whole chunk as evidence.
+  expect_true(ans$partial)
+  expect_identical(ans$notes$chunks_read, integer(0))
+  expect_identical(ans$notes$chunks_cut, 2L)
+  expect_match(ans$notes$reason, "shown in part")
+  expect_identical(ans$chunks_used, 2L)
+  expect_null(ans$notes$cited_unknown)
+  # The evidence is the part shown, not the part cut off.
+  expect_false(grepl("secret figure", ans$evidence$text, fixed = TRUE))
+  expect_true(grepl(ans$evidence$text, shown, fixed = TRUE))
+})
+
+test_that("the agentic result length is a setting, and the loop is given the same one", {
+  texts <- sprintf("Budget line %d totalled %d dollars in the year, as the board had planned.",
+                   1:6, 1000L + 1:6)
+  ch <- fx_chunks(texts, section = "Budget")
+  m <- fx_tool_client(list(fx_tc("a", "read_section", '{"section": "budget"}'),
+                           "Budget lines are listed."))
+  ans <- quiet(gr_read(ch, "What did line 6 total?", m$client,
+                       list(reader = "agentic", max_tool_result_chars = 300L)))
+  shown <- m$seen$tool[1]
+  expect_lte(nchar(shown), 300L)
+  expect_false(grepl("[cut: the result had", shown, fixed = TRUE))
+  expect_true(length(ans$notes$chunks_read) >= 1L && length(ans$notes$chunks_read) < 6L)
+  for (id in ans$notes$chunks_read) expect_true(grepl(texts[id], shown, fixed = TRUE))
+  # The default shows this small section whole, as it always did.
+  m <- fx_tool_client(list(fx_tc("a", "read_section", '{"section": "budget"}'),
+                           "Budget lines are listed."))
+  ans <- quiet(gr_read(ch, "What did line 6 total?", m$client, "agentic"))
+  expect_identical(ans$notes$chunks_read, 1:6)
+  expect_false(grepl("not shown", m$seen$tool[1], fixed = TRUE))
+  expect_false(isTRUE(ans$partial))
+  # A value that is no length is refused, not read as "no cap".
+  expect_error(quiet(gr_read(ch, "Q?", m$client,
+                             list(reader = "agentic", max_tool_result_chars = 0))),
+               class = "gr_bad_setting")
+})
+
+test_that("agentic records only the search matches a short result showed", {
+  texts <- sprintf("Budget line %d totalled %d dollars in the year, as the board had planned.",
+                   1:6, 1000L + 1:6)
+  ch <- fx_chunks(texts)
+  m <- fx_tool_client(list(fx_tc("a", "search_document", '{"query": "budget dollars", "k": 6}'),
+                           "Lines [chunk 1], [chunk 2], [chunk 3], [chunk 4], [chunk 5], [chunk 6]."))
+  ans <- quiet(gr_read(ch, "Q?", m$client,
+                       list(reader = "agentic", max_tool_result_chars = 200L)))
+  shown <- m$seen$tool[1]
+  expect_lte(nchar(shown), 200L)
+  in_result <- which(vapply(1:6, function(id) grepl(sprintf("[chunk %d]", id), shown, fixed = TRUE),
+                            logical(1)))
+  expect_true(length(in_result) >= 1L && length(in_result) < 6L)
+  # A match the result had no room for was not shown, so citing it is caught.
+  # Before: all six counted as shown.
+  expect_identical(sort(ans$notes$cited_unknown), setdiff(1:6, in_result))
+})
+
+# ---------------------------------------------------------------------------
+# 2. preview: a skimmed passage belongs to the chunk it is found in
+# ---------------------------------------------------------------------------
+
+fx_skim_client <- function(treatments, skim_reply, answer = "The figure is 99 units.") {
+  seen <- new.env()
+  seen$answer <- NULL
+  cl <- hr_mock_client(function(messages, params) {
+    sys <- messages[[1]]$content
+    if (grepl("You plan how to read a document", sys, fixed = TRUE)) {
+      return(preview_plan_json(treatments))
+    }
+    if (grepl("extract evidence, not answers", sys, fixed = TRUE)) return(skim_reply)
+    seen$answer <- paste(vapply(messages, function(m) as_chr1(m$content, ""), character(1)),
+                         collapse = "\n")
+    answer
+  })
+  list(client = cl, seen = seen)
+}
+fx_skim_doc <- function() {
+  fx_chunks(c("The introduction says what the report is for and who wrote it.",
+              "The first results paragraph describes the method of counting used.",
+              "The second results paragraph lists the sites that took part in it.",
+              "The secret figure is 99 units for the year.",
+              "The appendix thanks the staff of every office for their work."),
+            section = c("Intro", "Results", "Results", "Results", "Appendix"))
+}
+
+test_that("preview gives a skimmed passage to the chunk that holds it", {
+  ch <- fx_skim_doc()
+  m <- fx_skim_client(c("skip", "skim", "skip"), "The secret figure is 99 units for the year.")
+  ans <- quiet(gr_read(ch, "What is the secret figure?", m$client, "preview"))
+  # Before: "[chunk 2]", evidence row chunk 2 and chunks_used 2.
+  expect_true(grepl("[chunk 4]\nThe secret figure is 99 units for the year.", m$seen$answer,
+                    fixed = TRUE))
+  expect_false(grepl("[chunk 2]", m$seen$answer, fixed = TRUE))
+  expect_identical(ans$evidence$chunk_id, 4L)
+  expect_true(ans$evidence$verified)
+  expect_identical(ans$evidence$kind, "extracted")
+  expect_identical(ans$chunks_used, 4L)
+  expect_null(ans$notes$skim_unlocated)
+  # The chunk the row names holds the passage.
+  expect_true(grepl(ans$evidence$text, ch$chunks$text[ans$evidence$chunk_id], fixed = TRUE))
+})
+
+test_that("preview splits a skim reply whose passages are in different chunks", {
+  ch <- fx_skim_doc()
+  reply <- paste("- The secret figure is 99 units for the year.",
+                 "- The first results paragraph describes the method of counting used.",
+                 sep = "\n")
+  m <- fx_skim_client(c("skip", "skim", "skip"), reply)
+  ans <- quiet(gr_read(ch, "What is the secret figure?", m$client, "preview"))
+  expect_identical(ans$evidence$chunk_id, c(4L, 2L))
+  expect_true(all(ans$evidence$verified))
+  expect_identical(sort(ans$chunks_used), c(2L, 4L))
+  for (i in seq_len(nrow(ans$evidence))) {
+    expect_match(m$seen$answer, sprintf("\\[chunk %d\\]\n[^\n]*%s", ans$evidence$chunk_id[i],
+                                        c("secret figure", "method of counting")[i]))
+  }
+})
+
+test_that("preview does not give a passage no chunk holds to a chunk", {
+  ch <- fx_skim_doc()
+  m <- fx_skim_client(c("skip", "skim", "skip"),
+                      "Roughly a hundred units were reported, give or take.")
+  ans <- quiet(gr_read(ch, "What is the secret figure?", m$client, "preview"))
+  # Shown under the section's chunks, in the form a citation of them is read.
+  expect_true(grepl("[chunks 2-4]\nRoughly a hundred units", m$seen$answer, fixed = TRUE))
+  expect_identical(harnessr:::cited_chunks("[chunks 2-4]"), 2:4)
+  # Before: chunks_used 2 alone, as if chunk 2 held it.
+  expect_identical(sort(ans$chunks_used), 2:4)
+  expect_identical(ans$notes$skim_unlocated, 1L)
+  expect_false(isTRUE(ans$evidence$verified))
+})
+
+# ---------------------------------------------------------------------------
+# 3. preview: a skimmed section is cut to the room of the model it is sent to
+# ---------------------------------------------------------------------------
+
+test_that("preview cuts a skimmed section to the skim model's window", {
+  local_registries()
+  hr_register_model("fx-big", context_window = 100000, max_output = 4000)
+  hr_register_model("fx-small", context_window = 4000, max_output = 1000)
+  body <- vapply(1:8, function(i) fx_filler(i, 4400L), character(1))
+  ch <- fx_chunks(c("The introduction says what the report is for.", body,
+                    "The appendix thanks the staff."),
+                  section = c("Intro", rep("Results", 8), "Appendix"))
+  expect_gt(sum(ch$chunks$tokens[2:9]), 5000)
+  skims <- list()
+  cl <- hr_mock_client(function(messages, params) {
+    sys <- messages[[1]]$content
+    if (grepl("You plan how to read a document", sys, fixed = TRUE)) {
+      return(preview_plan_json(c("read", "skim", "read")))
+    }
+    if (grepl("extract evidence, not answers", sys, fixed = TRUE)) {
+      skims[[length(skims) + 1L]] <<- list(model = params$model, messages = messages)
+      return("NONE")
+    }
+    "The report is for the board."
+  })
+  ans <- quiet(gr_read(ch, "What is the report for?", cl,
+                       list(reader = "preview", model = "fx-big", skim_model = "fx-small")))
+  # Before: the request was refused before it was sent (failed_calls 1,
+  # tokens_truncated 0) and no part of the section reached a model.
+  expect_length(skims, 1L)
+  expect_identical(skims[[1]]$model, "fx-small")
+  expect_identical(ans$notes$failed_calls, 0L)
+  expect_gt(ans$notes$tokens_truncated, 0L)
+  expect_true(ans$partial)
+  sent <- sum(vapply(skims[[1]]$messages, function(m) as.numeric(hr_count_tokens(m$content)),
+                     numeric(1)))
+  expect_lt(sent, 4000)
+  expect_true(any(grepl("Filler paragraph 1 ", vapply(skims[[1]]$messages, function(m) m$content,
+                                                      character(1)), fixed = TRUE)))
+})
+
+test_that("preview's skim cap is unchanged when the skim model has the room", {
+  local_registries()
+  hr_register_model("fx-big", context_window = 100000, max_output = 4000)
+  body <- vapply(1:8, function(i) fx_filler(i, 4400L), character(1))
+  ch <- fx_chunks(c("The introduction says what the report is for.", body,
+                    "The appendix thanks the staff."),
+                  section = c("Intro", rep("Results", 8), "Appendix"))
+  n_skim <- 0L
+  cl <- hr_mock_client(function(messages, params) {
+    sys <- messages[[1]]$content
+    if (grepl("You plan how to read a document", sys, fixed = TRUE)) {
+      return(preview_plan_json(c("read", "skim", "read")))
+    }
+    if (grepl("extract evidence, not answers", sys, fixed = TRUE)) {
+      n_skim <<- n_skim + 1L
+      return("NONE")
+    }
+    "The report is for the board."
+  })
+  ans <- quiet(gr_read(ch, "What is the report for?", cl,
+                       list(reader = "preview", model = "fx-big")))
+  expect_identical(n_skim, 1L)
+  expect_identical(ans$notes$tokens_truncated, 0L)
+  expect_identical(ans$notes$failed_calls, 0L)
+})
+
+test_that("preview drops a chunk header a skim reply copied, and keeps the passage", {
+  ch <- fx_skim_doc()
+  reply <- paste("[chunk 3]", "The second results paragraph lists the sites that took part in it.",
+                 "[chunk 4]", "The secret figure is 99 units for the year.", sep = "\n\n")
+  m <- fx_skim_client(c("skip", "skim", "skip"), reply)
+  ans <- quiet(gr_read(ch, "What is the secret figure?", m$client, "preview"))
+  expect_identical(ans$evidence$chunk_id, c(3L, 4L))
+  expect_true(all(ans$evidence$verified))
+  expect_false(any(grepl("[chunk", ans$evidence$text, fixed = TRUE)))
+  expect_null(ans$notes$skim_unlocated)
+})
+
+# ---------------------------------------------------------------------------
+# 4. Points of the second review
+# ---------------------------------------------------------------------------
+
+test_that("an agentic result length above the integer range is refused under its own name", {
+  ch <- fx_chunks("One short chunk.", section = "Only")
+  for (big in list(2^31, 1e10, "99999999999")) {
+    m <- fx_tool_client(list("Nothing."))
+    # Before: a coercion warning, then the loop's refusal of `max_result_chars`,
+    # a setting the caller never wrote.
+    expect_warning(
+      expect_error(quiet(gr_read(ch, "Q?", m$client,
+                           list(reader = "agentic", max_tool_result_chars = big))),
+                   "max_tool_result_chars", class = "gr_bad_setting"),
+      NA)
+  }
+  # The largest integer is a length like any other.
+  expect_identical(harnessr:::agentic_result_chars(
+    list(max_tool_result_chars = .Machine$integer.max)), .Machine$integer.max)
+})
+
+test_that("agentic does not cut a first chunk that fits a result on its own", {
+  first <- substr(paste0("The opening chunk is long but fits. ", strrep("lorem ipsum dolor ", 20L)),
+                  1L, 280L)
+  texts <- c(first, "The secret figure is 99 units for the year.")
+  ch <- fx_chunks(texts, section = "Results")
+  spec <- list(reader = "agentic", max_tool_result_chars = 300L)
+  # Chunk 1 with its header fits 300 characters; with the line naming chunk 2
+  # it does not.
+  expect_lte(nchar(first) + nchar("[chunk 1]\n"), 300L)
+  m <- fx_tool_client(list(fx_tc("a", "read_section", '{"section": "results"}'),
+                           "The section is long."))
+  ans <- quiet(gr_read(ch, "What is the secret figure?", m$client, spec))
+  shown <- m$seen$tool[1]
+  expect_lte(nchar(shown), 300L)
+  # Before: chunk 1 was shown cut, listed in chunks_cut, and the reason said it
+  # was longer than one tool result, which read_chunk would have shown whole.
+  expect_false(grepl("cut: chunk", shown, fixed = TRUE))
+  expect_false(grepl("opening chunk", shown, fixed = TRUE))
+  expect_match(shown, "^\\[not shown.*chunk\\(s\\) 1, 2\\. Read each with read_chunk")
+  expect_null(ans$notes$chunks_cut)
+  expect_identical(ans$notes$chunks_read, integer(0))
+  expect_identical(ans$chunks_used, integer(0))
+  expect_false(grepl("longer than one tool result", ans$notes$reason %||% "", fixed = TRUE))
+  # Reading each as the result says shows both whole, and nothing is partial.
+  m <- fx_tool_client(list(fx_tc("a", "read_section", '{"section": "results"}'),
+                           fx_tc("b", "read_chunk", '{"chunk_id": 1}'),
+                           fx_tc("c", "read_chunk", '{"chunk_id": 2}'),
+                           "The secret figure is 99 units [chunk 2]."))
+  ans <- quiet(gr_read(ch, "What is the secret figure?", m$client, spec))
+  expect_true(grepl(first, m$seen$tool[2], fixed = TRUE))
+  expect_identical(ans$notes$chunks_read, 1:2)
+  expect_null(ans$notes$chunks_cut)
+  expect_false(isTRUE(ans$partial))
+})
+
+test_that("agentic still shows in part a first chunk that no result holds", {
+  long <- paste0("The opening line names the topic. ", strrep("lorem ipsum dolor sit amet ", 30L))
+  ch <- fx_chunks(c(long, "A short second chunk."), section = "Results")
+  m <- fx_tool_client(list(fx_tc("a", "read_section", '{"section": "results"}'),
+                           "The section is filler [chunk 1]."))
+  ans <- quiet(gr_read(ch, "Q?", m$client,
+                       list(reader = "agentic", max_tool_result_chars = 400L)))
+  shown <- m$seen$tool[1]
+  expect_lte(nchar(shown), 400L)
+  expect_match(shown, "cut: chunk 1 has")
+  expect_match(shown, "not shown.*chunk\\(s\\) 2\\.")
+  expect_identical(ans$notes$chunks_cut, 1L)
+  expect_true(ans$partial)
+})
+
+test_that("preview's evidence says which chunks hold a skimmed passage", {
+  ch <- fx_skim_doc()
+  # One passage that runs across chunks 3 and 4: no single chunk holds it.
+  across <- paste("The second results paragraph lists the sites that took part in it.",
+                  "The secret figure is 99 units for the year.")
+  m <- fx_skim_client(c("read", "skim", "skip"), across)
+  ans <- quiet(gr_read(ch, "What is the secret figure?", m$client, "preview"))
+  skim <- ans$evidence[ans$evidence$kind == "extracted", , drop = FALSE]
+  expect_identical(nrow(skim), 1L)
+  expect_identical(ans$notes$skim_unlocated, 1L)
+  # The row's one id is still the section's first chunk; before, nothing in
+  # the row said the passage is not in that chunk.
+  expect_identical(skim$chunk_id, 2L)
+  expect_identical(skim$chunks, "2-4")
+  expect_false(grepl(skim$text, ch$chunks$text[skim$chunk_id], fixed = TRUE))
+  # It matches the header the answer prompt shows the passage under.
+  expect_true(grepl(sprintf("[chunks %s]\n", skim$chunks), m$seen$answer, fixed = TRUE))
+  # Rows of chunks read in full have no range to give.
+  expect_true(all(is.na(ans$evidence$chunks[ans$evidence$kind == "verbatim"])))
+  # A passage one chunk holds names that chunk in both columns.
+  m <- fx_skim_client(c("skip", "skim", "skip"), "The secret figure is 99 units for the year.")
+  ans <- quiet(gr_read(ch, "What is the secret figure?", m$client, "preview"))
+  expect_identical(ans$evidence$chunk_id, 4L)
+  expect_identical(ans$evidence$chunks, "4")
+  expect_identical(harnessr:::preview_skim_header(c(2L, 3L, 7L)), "[chunks 2, 3, 7]")
+})

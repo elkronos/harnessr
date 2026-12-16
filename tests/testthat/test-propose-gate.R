@@ -1,7 +1,7 @@
 # test-propose-gate.R: proposals registered before they are tested, a gate
 # on held-out tasks, and a sign-off that changes nothing.
 
-gate_runs <- function(n_tasks = 12, new_rate = 1, ref_rate = 1, new_usd = 0.01, ref_usd = 0.02,
+gate_runs <- function(n_tasks = 72, new_rate = 1, ref_rate = 1, new_usd = 0.01, ref_usd = 0.02,
                       started = format(Sys.time() + 5, "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"),
                       prefix = "h") {
   set.seed(1)
@@ -37,8 +37,8 @@ test_that("a held-out experiment that holds up passes, and a sign-off records it
   g <- hr_gate(p, gate_runs(new_rate = 1, ref_rate = 1))
   expect_s3_class(g, "hr_gate")
   expect_identical(g$verdict, "pass")
-  expect_identical(g$tasks, 12L)
-  expect_identical(g$clusters, 6L)
+  expect_identical(g$tasks, 72L)
+  expect_identical(g$clusters, 36L)
   expect_equal(g$cost[["new"]], 0.01)
   expect_output(print(g), "PASS")
   s <- hr_signoff(g, by = "A. Person", note = "Read the runs.")
@@ -54,7 +54,7 @@ test_that("a worse or dearer arm fails, and a failed gate cannot be signed", {
   expect_identical(worse$verdict, "fail")
   expect_match(worse$reasons[1], "lower end")
   expect_error(hr_signoff(worse, by = "A. Person"), class = "hr_gate_failed")
-  dear <- hr_gate(p, gate_runs(new_usd = 0.05))
+  dear <- hr_gate(p, gate_runs(new_usd = 0.04))
   expect_identical(dear$verdict, "fail")
   expect_match(dear$reasons, "did not cost less")
   tampered <- dear

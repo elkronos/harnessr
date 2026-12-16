@@ -125,7 +125,14 @@ test_that("a handler is given the temperature an HTTP request would carry", {
   tr <- hr_trace()
   hr_call(cl, "hi", model = "gpt-4o", trace = tr)
   hr_call(cl, "hi", model = "gpt-4o", temperature = 0.2, trace = tr)
-  hr_call(cl, "hi", model = "gpt-5", temperature = 0.2, trace = tr)
+  # The once per model record is cleared first, so the warning is raised here
+  # whatever ran before.
+  state <- harnessr:::hr_state
+  seen <- state$temperature_dropped_warned
+  state$temperature_dropped_warned <- NULL
+  on.exit(state$temperature_dropped_warned <- seen, add = TRUE)
+  expect_warning(hr_call(cl, "hi", model = "gpt-5", temperature = 0.2, trace = tr),
+                 class = "hr_temperature_dropped")
   expect_identical(got[[1]]$temperature, 0.7)
   expect_identical(got[[2]]$temperature, 0.2)
   expect_null(got[[3]]$temperature)

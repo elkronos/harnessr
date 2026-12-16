@@ -15,7 +15,10 @@ hr_context_apply(
   client = NULL,
   model = NULL,
   trace = NULL,
-  summary_model = NULL
+  summary_model = NULL,
+  summary_max_output = NULL,
+  test_tools = "run_tests",
+  write_tools = c("edit", "create")
 )
 }
 \arguments{
@@ -46,6 +49,19 @@ messages changed (see \code{\link[=hr_trace_event]{hr_trace_event()}}), are reco
 
 \item{summary_model}{The model that writes a summary, or \code{NULL} for the
 client's own.}
+
+\item{summary_max_output}{\code{NULL} (the default) for the client's output
+cap, or the most tokens the summary request of \code{"clear_then_summary"}
+may write. A summary cut off at the cap is not used.}
+
+\item{test_tools}{The names of the tools whose calls are test runs, for
+\code{"state_snapshot"}. \code{"run_tests"} by default, the coding agent's tool.
+A name must match in full. \code{character(0)} for none.}
+
+\item{write_tools}{The names of the tools that change the file their
+\code{path} argument names, for \code{"state_snapshot"}: a call of one makes the
+earlier results on that file stale. \code{c("edit", "create")} by default,
+the coding agent's tools. \code{character(0)} for none.}
 }
 \value{
 A list with \code{messages}, the messages to send; \code{changed}, whether
@@ -79,15 +95,31 @@ stub that names the call's id and the tokens left out. The call and
 its id stay, so the model can ask for the output again.}
 \item{\code{"clear_then_summary"}}{Clears tool outputs first. If the messages
 are still over \code{keep}, the oldest are folded into one summary message
-written by \code{client}. Without a client, or when the summary request
-fails, it stops after clearing and says so in its events.}
+written by \code{client}. The trigger is decided once, on the messages
+given: clearing that brings them under \code{trigger} but not under \code{keep}
+does not stop the fold. The summary is used only when it is complete
+and shorter than the messages it replaces. Without a client, or when
+the summary request fails, is cut off at the output cap
+(\code{summary_max_output}, or the client's own) or comes back no shorter,
+it stops after clearing and says so in an event with choice
+\code{"summary_skipped"} and the \code{reason}.}
 \item{\code{"state_snapshot"}}{Clears first the tool results a later call
-made stale: an earlier read of a file that was read or changed again,
-or an earlier test run. Then, if the messages are still over \code{keep},
-the oldest results go as in \code{"clear_tool_outputs"}. Last, one user
+made stale. A result is stale when a later call is the same call
+again (the same tool with the same arguments), when the call named a
+file in its \code{path} argument and a later call of a tool in
+\code{write_tools} names the same file. A test run (a call of a tool in
+\code{test_tools}) is stale only when the same test run, with the same
+arguments, came later: a later run of other tests does not replace
+it. Two reads of one file with different arguments, such as two line
+ranges, are both kept, and so are two test runs with different
+arguments. Then, if the messages are still over \code{keep}, the
+oldest results go as in \code{"clear_tool_outputs"}. Last, one user
 message (source \code{"snapshot"}) states the current state: each file the
 calls touched, with the last call that did, and the start of the last
-test run's result. A snapshot from an earlier request is replaced.}
+test run's result, read before anything is cleared. When that result
+was already cleared at an earlier request, the line is carried over
+from the snapshot written then, or says that the result was cleared.
+A snapshot from an earlier request is replaced.}
 }
 
 When the messages change and \code{constraints} holds any, one user message at

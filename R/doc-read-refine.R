@@ -15,6 +15,10 @@ read_refine <- function(chunks, question, client, spec, trace) {
   ledger <- character(0)
   cut <- 0L
   dropped <- 0L
+  # Ledger replies: lines that were neither an edit nor NONE, and edits that
+  # named a finding the ledger does not have or carried no text.
+  unparsed <- 0L
+  ignored <- 0L
   # The draft grows with every revision, so unlike the other readers this one
   # can outgrow the context window mid-run. Budget for it explicitly.
   # Two different system prompts go out of this reader (answer_messages() for
@@ -139,7 +143,20 @@ read_refine <- function(chunks, question, client, spec, trace) {
         failures <- failures + 1L; next
       }
       before <- ledger
-      ledger <- ledger_apply(ledger, res$text)
+      edits <- ledger_edits(ledger, res$text)
+      unparsed <- unparsed + edits$unparsed
+      ignored <- ignored + edits$ignored
+      # A reply from which no edit took effect and that does not say NONE:
+      # lines the code could not read, or edits it read but could not apply
+      # (no text, or a finding the ledger does not have). Whatever the model
+      # found is lost, so the chunk counts as not read, as a failed call
+      # does, and the answer is partial. Stray lines beside an applied edit
+      # or a NONE are counted in the notes and the chunk counts as read.
+      if (edits$applied == 0L && edits$none == 0L && (edits$unparsed + edits$ignored) > 0L) {
+        trace_state(trace, from, step_label, tokens_in = state_in, tokens_out = state_in)
+        failures <- failures + 1L; next
+      }
+      ledger <- edits$ledger
       trace_state(trace, from, step_label, tokens_in = state_in,
                   tokens_out = hr_count_tokens(ledger_text(ledger)))
       if (reply_cut_off(res)) cut <- cut + 1L
@@ -178,7 +195,9 @@ read_refine <- function(chunks, question, client, spec, trace) {
                           revisions = revisions, failed_calls = failures,
                           truncated_calls = cut, truncations = truncated,
                           tokens_truncated = dropped,
-                          ledger_items = if (is_ledger) length(ledger)),
+                          ledger_items = if (is_ledger) length(ledger),
+                          ledger_unparsed_lines = if (is_ledger) unparsed,
+                          ledger_ignored_edits = if (is_ledger) ignored),
              premise = out$premise)
 }
 
@@ -238,31 +257,124 @@ ledger_messages <- function(question, ledger, excerpt, premise = FALSE) {
       "DROP <n>. Reply NONE if the excerpt changes nothing.")))
 }
 
-#' Apply a reply's edits to a ledger. Lines that are not edits are ignored;
-#' an edit that names a finding the ledger does not have is ignored too.
+#' Read a reply's edits and apply them to a ledger.
+#'
+#' One edit per line: `ADD: <finding>`, `REPLACE <n>: <finding>`, `DROP <n>`,
+#' or `NONE`. The forms a model commonly wraps these in are read too: a
+#' bullet or a list number before the edit (`- ADD:`, `1. ADD:`), markdown
+#' emphasis around the keyword or the whole line (`**ADD:** x`, `**ADD: x**`),
+#' a dash with white space on both sides in place of the colon after REPLACE's
+#' number (`REPLACE 3 - x`), and several numbers or a range on one DROP line
+#' (`DROP 1 and 2`, `DROP 1, 2`, `DROP 1-3`, `DROP 1 to 3`). Numbers always
+#' name findings as the request showed them, whatever the order of the lines.
+#'
+#' A finding's own text is kept word for word, its markdown included. Only
+#' the markers that belong to a wrapped keyword are taken off: those directly
+#' after the colon (`**ADD:** x`), and, when the line opened with emphasis
+#' that was not closed next to the keyword, the same markers at its end
+#' (`**ADD: x**`).
+#'
+#' Nothing is guessed: a line that is none of these is left out and counted.
+#' @return A list: `ledger`, the ledger after the edits; `applied`, the edits
+#'   that changed it or added to it; `ignored`, edits that were read but named
+#'   a finding the ledger does not have, or carried no text; `none`, the NONE
+#'   lines; `recognised`, the lines read as an edit or as NONE; `unparsed`,
+#'   the non-blank lines that were neither.
 #' @noRd
-ledger_apply <- function(ledger, reply) {
+ledger_edits <- function(ledger, reply) {
   lines <- trimws(strsplit(as_chr1(reply, ""), "\n", fixed = TRUE)[[1]])
-  lines <- sub("^[-*]\\s*", "", lines)
+  lines <- lines[nzchar(lines)]
   n <- length(ledger)
   keep <- rep(TRUE, n)
   out <- ledger
   added <- character(0)
+  applied <- 0L; ignored <- 0L; none <- 0L; unparsed <- 0L
+  em <- "[*_`]*"
+  # A bullet, then a list number, then emphasis, each optional. The list
+  # number is taken off only when a keyword follows it, so a line that is
+  # prose starting with a number stays what it is.
+  lead <- paste0("^(?:[-+]\\s*|\\*\\s+)?(?:\\(?[0-9]+[.)]\\s+)?(?=", em,
+                 "\\s*(?:ADD|REPLACE|DROP|NONE)\\b)")
+  # The finding after a keyword. `rest` is the line after the keyword's
+  # separator, untrimmed; `opening` the emphasis markers the line opened with
+  # ("" for none); `kw_closed` whether markers sat between the keyword and
+  # its separator (`**ADD**: x`), which closes that emphasis there.
+  finding <- function(rest, opening, kw_closed) {
+    if (grepl("^[*_`]+(\\s|$)", rest)) {
+      rest <- sub("^[*_`]+", "", rest)
+    } else if (nzchar(opening) && !kw_closed) {
+      rest <- trimws(rest, "right")
+      closing <- paste(rev(strsplit(opening, "", fixed = TRUE)[[1]]), collapse = "")
+      if (endsWith(rest, closing)) rest <- substr(rest, 1L, nchar(rest) - nchar(closing))
+    }
+    trimws(rest)
+  }
+  # The part of `ln` that `pattern` matches at its start, and what follows.
+  split_at <- function(pattern, ln) {
+    head <- regmatches(ln, regexpr(pattern, ln, perl = TRUE, ignore.case = TRUE))
+    list(head = head, rest = substr(ln, nchar(head) + 1L, nchar(ln)))
+  }
+  sep_add <- paste0("^ADD", em, "\\s*:")
+  # A colon, or a dash with white space on both sides: `REPLACE 2 -5 degrees`
+  # is not a replacement.
+  sep_replace <- paste0("^REPLACE", em, "\\s+#?([0-9]+)", em,
+                        "(?:\\s*:|\\s+(?:-|\u2013|\u2014)(?=", em, "(?:\\s|$)))")
+  drop_item <- "#?[0-9]+(?:\\s*(?:-|\u2013|\u2014|to\\b|through\\b)\\s*#?[0-9]+)?"
+  drop_nums <- paste0("^((?:\\s*(?:,|&|and\\b)?\\s*", drop_item, ")+)")
   for (ln in lines) {
-    if (grepl("^ADD\\s*:", ln, ignore.case = TRUE)) {
-      f <- trimws(sub("^ADD\\s*:", "", ln, ignore.case = TRUE))
-      if (nzchar(f)) added <- c(added, f)
-    } else if (grepl("^REPLACE\\s+[0-9]+\\s*:", ln, ignore.case = TRUE)) {
-      k <- as.integer(sub("^REPLACE\\s+([0-9]+).*$", "\\1", ln, ignore.case = TRUE))
-      f <- trimws(sub("^REPLACE\\s+[0-9]+\\s*:", "", ln, ignore.case = TRUE))
-      if (!is.na(k) && k >= 1L && k <= n && nzchar(f)) out[k] <- f
-    } else if (grepl("^DROP\\s+[0-9]+", ln, ignore.case = TRUE)) {
-      k <- as.integer(sub("^DROP\\s+([0-9]+).*$", "\\1", ln, ignore.case = TRUE))
-      if (!is.na(k) && k >= 1L && k <= n) keep[k] <- FALSE
+    ln <- sub(lead, "", ln, perl = TRUE, ignore.case = TRUE)
+    opening <- ""
+    if (grepl("^[*_`]+\\s*(?:ADD|REPLACE|DROP|NONE)\\b", ln, perl = TRUE, ignore.case = TRUE)) {
+      opening <- regmatches(ln, regexpr("^[*_`]+", ln))
+      ln <- sub("^[*_`]+\\s*", "", ln)
+    }
+    if (grepl(paste0("^NONE", em, "[.]?", em, "$"), ln, ignore.case = TRUE)) {
+      none <- none + 1L
+    } else if (grepl(sep_add, ln, ignore.case = TRUE)) {
+      at <- split_at(sep_add, ln)
+      f <- finding(at$rest, opening, grepl("[*_`]", at$head))
+      if (nzchar(f)) { added <- c(added, f); applied <- applied + 1L } else ignored <- ignored + 1L
+    } else if (grepl(sep_replace, ln, ignore.case = TRUE, perl = TRUE)) {
+      at <- split_at(sep_replace, ln)
+      k <- suppressWarnings(as.integer(sub(sep_replace, "\\1", at$head,
+                                           ignore.case = TRUE, perl = TRUE)))
+      f <- finding(at$rest, opening, grepl("[*_`]", at$head))
+      if (!is.na(k) && k >= 1L && k <= n && nzchar(f)) {
+        out[k] <- f; applied <- applied + 1L
+      } else ignored <- ignored + 1L
+    } else if (grepl(paste0("^DROP", em, "\\s*:?\\s*#?[0-9]"), ln, ignore.case = TRUE)) {
+      rest <- sub(paste0("^DROP", em, "\\s*:?"), "", ln, ignore.case = TRUE)
+      nums <- regmatches(rest, regexpr(drop_nums, rest, perl = TRUE, ignore.case = TRUE))
+      items <- regmatches(nums, gregexpr(drop_item, nums, perl = TRUE, ignore.case = TRUE))[[1]]
+      for (item in items) {
+        ks <- suppressWarnings(as.integer(regmatches(item, gregexpr("[0-9]+", item))[[1]]))
+        if (length(ks) == 2L) {
+          # A range: every finding from the first number to the second. One
+          # that runs backwards, or past what the ledger holds, is counted
+          # once as ignored for the part that names nothing.
+          if (anyNA(ks) || ks[2] < ks[1]) { ignored <- ignored + 1L; next }
+          if (ks[1] < 1L || ks[2] > n) ignored <- ignored + 1L
+          ks <- if (ks[1] <= n && ks[2] >= 1L) seq.int(max(ks[1], 1L), min(ks[2], n)) else integer(0)
+        }
+        for (k in ks) {
+          if (!is.na(k) && k >= 1L && k <= n && keep[k]) {
+            keep[k] <- FALSE; applied <- applied + 1L
+          } else ignored <- ignored + 1L
+        }
+      }
+    } else {
+      unparsed <- unparsed + 1L
     }
   }
-  c(out[keep], added)
+  list(ledger = c(out[keep], added), applied = applied, ignored = ignored, none = none,
+       recognised = applied + ignored + none, unparsed = unparsed)
 }
+
+#' Apply a reply's edits to a ledger and return the ledger. Lines that are
+#' not edits are left out; an edit that names a finding the ledger does not
+#' have is left out too. ledger_edits() counts both.
+#' @noRd
+ledger_apply <- function(ledger, reply) ledger_edits(ledger, reply)$ledger
 
 #' The answer from a finished ledger: one request, or NOT_IN_DOCUMENT with
 #' none when the ledger is empty.

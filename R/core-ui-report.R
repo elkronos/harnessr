@@ -105,7 +105,18 @@
 #'   sent to, the host of either address and the folder of the source file;
 #'   it keeps numbers, labels, models, errors, refusal reasons and notes.
 #'   Errors and refusal reasons are shown as recorded, with only those names,
-#'   paths and addresses replaced by `[withheld]`. A provider's error can
+#'   paths and addresses replaced by `[withheld]`. A value is replaced
+#'   whatever its length, and only as a whole word: an owner `"Ann"` is
+#'   replaced in "Ann could not" and left alone in "Annual". A value with no
+#'   letter or digit in it, such as a folder `"/"`, is not replaced. The
+#'   kind and model of each step are kept as recorded even when one equals
+#'   a withheld value, so the counts, the cost and the event sections are
+#'   the run's own. A label is kept when the whole of it equals a withheld
+#'   value, and has the value replaced when it only contains it: with an
+#'   owner `"Annabel"`, a label `"draft for Annabel"` shows as
+#'   `"draft for [withheld]"`. The type of a typed event is kept, and so is
+#'   the status of a tool call that equals a withheld value; an event's
+#'   other fields are withheld. A provider's error can
 #'   quote the request, so it can hold part of a prompt. `"collapsed"` adds
 #'   each prompt and reply inside a closed disclosure, and the detail of each
 #'   event as a column, so the file then holds every prompt and reply of the
@@ -125,8 +136,12 @@
 #'   and the tables below it hold the same facts.
 #' @return `path`, invisibly. The file is UTF-8 whatever the session's
 #'   locale.
-#' @seealso [hr_trace_events()], [hr_trace_summary()], [hr_trace_cost()],
-#'   [hr_trace_read()], [hr_trace_save()]
+#' @seealso [hr_trace_events()] and [hr_trace_event()] for the events the
+#'   report lists, [hr_module_indicators()] for the same trace read by
+#'   module, [ag_report()] for the page of a coding-agent run, which
+#'   contains this report, [ag_diagnose()] for a folder of runs,
+#'   [hr_trace_summary()], [hr_trace_cost()], [hr_trace_read()],
+#'   [hr_trace_save()], and `vignette("observe")`
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
@@ -309,14 +324,20 @@ report_prepare <- function(item, text, title = NULL, k = NULL) {
                 urls, report_url_hosts(urls),
                 if (!is.na(item$path)) dirname(item$path))
   withheld <- unique(as.character(withheld))
-  withheld <- withheld[!is.na(withheld) & nchar(withheld) >= 4L & withheld != "."]
+  # No floor on length: report_withhold() replaces whole tokens only, so a
+  # short name such as "Ann" leaves "Annual" alone. A value with no letter or
+  # digit in it ("/", ".", "..", "~") names nothing and would match every
+  # separator on the page, so it is left out.
+  withheld <- withheld[!is.na(withheld) & grepl("[\\p{L}\\p{N}]", withheld, perl = TRUE)]
   withheld <- withheld[order(-nchar(withheld))]
   # Withhold in the whole trace before any view reads it, so a view that cuts
   # long text (the events view stops a detail at 200 characters) never cuts a
-  # withheld value in two and leaves part of it on the page.
+  # withheld value in two and leaves part of it on the page. The fields the
+  # views count, price and group by are left as recorded; see
+  # report_withhold_trace().
   body <- m$value$trace
   if (identical(text, "none")) {
-    body <- report_withhold_walk(body, list(text = text, withheld = withheld))
+    body <- report_withhold_trace(body, list(text = text, withheld = withheld))
   }
   masked <- trace_from_json(body, m$value$source)
   run_id <- as_chr1(masked$run_id, NA_character_)
@@ -329,6 +350,79 @@ report_prepare <- function(item, text, title = NULL, k = NULL) {
        saved = saved, masked_here = as.integer(m$n),
        version = as_chr1(masked$legacy_version, NA_character_),
        withheld = withheld)
+}
+
+#' The fields of a saved trace that report_withhold_trace() leaves as
+#' recorded, by where they sit: at the top of the trace, in a step, in a
+#' step's `params` or `params_sent`, and in an entry of `errors` or
+#' `refusals`. They are the kinds, models and limit names the views branch
+#' on. A `label` is not among them: report_withhold_trace() keeps it only
+#' when the whole of it is a withheld value, since a label a caller wrote
+#' can quote a name or a path.
+#' @noRd
+.report_structural <- list(
+  top = c("run_id", "stop_reason"),
+  step = c("kind", "model", "served_model", "tokens"),
+  params = "model",
+  entry = c("kind", "model", "limit")
+)
+
+#' A parsed trace with the withheld values replaced in its free text and
+#' nowhere else.
+#'
+#' Every string is replaced as report_withhold_walk() would, except the
+#' fields in .report_structural. The summary, the cost, the events and the
+#' typed-event sections are computed from those fields: an owner named
+#' "local" would otherwise turn every local step's kind into "[withheld]",
+#' so the page would count it as a request, and an owner with a model's
+#' name would leave that model without a price. Everything else is still
+#' replaced: errors, messages, details, prompts, replies, parameter values,
+#' the actor, the configuration and `meta`.
+#'
+#' Three fields are kept only when the whole value is one the views branch
+#' on, and are replaced like any other text otherwise:
+#' - a `label` (of a step, an error or a refusal) that equals a withheld
+#'   value, such as "local" or "event.tool"; a label that only contains one,
+#'   such as "draft for Annabel", has the value replaced;
+#' - the `event` in the detail of a step labelled "event.<type>", when it is
+#'   that same type and one of the names in .hr_event_fields;
+#' - the `status` in the detail of a step labelled "event.tool", when it
+#'   equals a withheld value, so a successful call is not drawn as a failed
+#'   one.
+#' @noRd
+report_withhold_trace <- function(obj, rp) {
+  if (!is.list(obj)) return(report_withhold_walk(obj, rp))
+  walk <- function(x, keep, inner = list()) {
+    if (!is.list(x)) return(report_withhold_walk(x, rp))
+    nm <- names(x) %||% character(length(x))
+    for (i in seq_along(x)) {
+      if (nm[i] %in% keep) next
+      f <- inner[[nm[i], exact = TRUE]]
+      x[i] <- list(if (is.null(f) || is.na(nm[i])) report_withhold_walk(x[[i]], rp)
+                   else f(x[[i]]))
+    }
+    x
+  }
+  each <- function(f) function(x) if (is.list(x)) lapply(x, f) else report_withhold_walk(x, rp)
+  one <- function(v) is.character(v) && length(v) == 1L && !is.na(v)
+  whole <- function(v) if (one(v) && v %in% rp$withheld) v else report_withhold_walk(v, rp)
+  params <- function(p) walk(p, .report_structural$params)
+  step <- function(s) {
+    lab <- if (is.list(s)) s[["label", exact = TRUE]] else NULL
+    type <- if (one(lab) && startsWith(lab, "event.")) substring(lab, 7L) else ""
+    detail <- function(d) {
+      if (!is.list(d) || !type %in% names(.hr_event_fields)) return(report_withhold_walk(d, rp))
+      walk(d, character(),
+           c(list(event = function(v) if (one(v) && identical(v, type)) v
+                                      else report_withhold_walk(v, rp)),
+             if (identical(type, "tool")) list(status = whole)))
+    }
+    walk(s, .report_structural$step,
+         list(label = whole, detail = detail, params = params, params_sent = params))
+  }
+  entry <- function(e) walk(e, .report_structural$entry, list(label = whole))
+  walk(obj, .report_structural$top,
+       list(steps = each(step), errors = each(entry), refusals = each(entry)))
 }
 
 #' `x`, a list read from JSON, with report_withhold() applied to every string
@@ -622,8 +716,12 @@ report_params <- function(st, rp) {
   if (!"effort" %in% names(p)) extra <- c(extra[1], list(effort = effort), extra[-1])
   rows <- c(stats::setNames(vapply(p, val, character(1)), names(p)),
             vapply(extra, val, character(1)))
+  # A model's name is kept, as in the header and the cost table.
+  is_model <- names(rows) %in% c("model", "served_model")
+  value <- unname(rows)
+  value[!is_model] <- report_withhold(value[!is_model], rp)
   data.frame(parameter = names(rows),
-             value = report_withhold(unname(rows), rp),
+             value = value,
              source = c(rep(if (sent) "as sent" else "as requested", length(p)),
                         rep("recorded", length(extra))),
              stringsAsFactors = FALSE)
@@ -787,9 +885,10 @@ report_multi_page <- function(items, text, title, conversation = NULL, timeline 
 #' @noRd
 report_trace_name <- function(rp) {
   meta <- if (is.list(rp$trace$meta)) rp$trace$meta else list()
-  arm <- as_chr1(meta$recipe, NA_character_)
-  item <- as_chr1(meta$item, NA_character_)
-  run <- as_int1(meta$run, NA_integer_)
+  # Exact names: `$` on a list would read `recipes` as `recipe`.
+  arm <- as_chr1(meta[["recipe", exact = TRUE]], NA_character_)
+  item <- as_chr1(meta[["item", exact = TRUE]], NA_character_)
+  run <- as_int1(meta[["run", exact = TRUE]], NA_integer_)
   parts <- c(if (!is.na(arm)) sprintf("arm %s", arm), if (!is.na(item)) sprintf("item %s", item),
              if (!is.na(run)) sprintf("run %d", run))
   if (!length(parts)) return(sprintf("Trace %d", rp$k))
@@ -817,10 +916,10 @@ report_runs <- function(rps) {
       "ok"
     }
     usd <- if (!nrow(cost)) 0 else if (anyNA(cost$usd)) NA_real_ else sum(cost$usd)
-    data.frame(arm = as_chr1(meta$recipe, NA_character_), trace = rp$k,
+    data.frame(arm = as_chr1(meta[["recipe", exact = TRUE]], NA_character_), trace = rp$k,
                run_id = as_chr1(tr$run_id, NA_character_),
-               item = as_chr1(meta$item, NA_character_),
-               run = as_int1(meta$run, NA_integer_), status = status,
+               item = as_chr1(meta[["item", exact = TRUE]], NA_character_),
+               run = as_int1(meta[["run", exact = TRUE]], NA_integer_), status = status,
                calls = as_int1(s$calls, NA_integer_), errors = as_int1(s$errors, NA_integer_),
                tokens_in = as_int1(s$tokens_in, NA_integer_),
                tokens_out = as_int1(s$tokens_out, NA_integer_),

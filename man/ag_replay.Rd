@@ -19,17 +19,23 @@ A list with \code{status}, the replay's terminal state; \code{patch}; and
 \code{ag_replay()} runs a recorded run again with no model: the model's replies
 come from the run's trace (\code{\link[=hr_replay_client]{hr_replay_client()}}), and the tools that
 change files (\code{bash}, \code{edit}, \code{create}) run again in a fresh sandbox,
-while the others hand back the observations recorded. It checks that the
+while the others hand back the observations recorded. A call the policy
+denied in the run is denied again and takes no recorded observation; a
+\code{set_parameter} call is applied again. It checks that the
 replay ends with the patch the run ended with, which is what makes a run
 reproducible.
 }
 \examples{
 \dontrun{
+# Not run: `res` is the result of the scripted run in the examples of
+# ?ag_run, which needs git.
 ag_replay(res$run_dir)$same_patch
 }
 }
 \seealso{
-\code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_resume]{ag_resume()}}
+\code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_resume]{ag_resume()}}; \code{\link[=hr_context_replay]{hr_context_replay()}} and
+\code{\link[=hr_cache_sim]{hr_cache_sim()}} to replay a recorded trace under another context
+strategy or cache price, and \code{vignette("observe")}
 
 Other agent: 
 \code{\link{ag_audit}()},
@@ -42,6 +48,7 @@ Other agent:
 \code{\link{ag_policy_check}()},
 \code{\link{ag_reference_config}()},
 \code{\link{ag_report}()},
+\code{\link{ag_restart_brief_from_trace}()},
 \code{\link{ag_result}()},
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
@@ -54,6 +61,7 @@ Other agent:
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
-\code{\link{ag_tool}()}
+\code{\link{ag_tool}()},
+\code{\link{ag_trace_mine}()}
 }
 \concept{agent}

@@ -112,8 +112,10 @@ ag_mine_streaks <- function(x) {
 #'     failed twice in a row. `claimed_success`: the final reply claims
 #'     success and the last visible test result did not pass.}
 #' }
-#' @seealso [ag_diagnose()] for a folder of runs, [hr_context_removed()],
+#' @seealso [ag_diagnose()] for a folder of runs, [ag_report()] and
+#'   [hr_trace_html()] for the page of one run, [hr_context_removed()],
 #'   [hr_context_replay()]
+#' @family agent
 #' @export
 #' @examples
 #' tr <- hr_trace()

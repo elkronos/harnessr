@@ -10,7 +10,8 @@ hr_gate_threshold(
   risk = c("error_among_accepted", "miss_rate"),
   alpha,
   delta = 0.05,
-  grid = NULL
+  grid = NULL,
+  zero_errors = c("clusters", "items")
 )
 }
 \arguments{
@@ -30,16 +31,21 @@ default: it is a decision about the task, made before the data are seen.}
 \item{grid}{Thresholds on the probability scale, in any order; they are
 tested from the highest down. \code{NULL} uses 20 quantiles of \code{p} on the fit
 half (\code{cal$grid}).}
+
+\item{zero_errors}{What the bound counts at a threshold with no error
+among its units: \code{"clusters"} (the default; see "Clustered items") or
+\code{"items"}, the plain Clopper-Pearson bound on items.}
 }
 \value{
 \code{cal} with \verb{$gate} set: a list of \code{action}, \code{risk}, \code{alpha},
 \code{delta}, \code{n_min}, \code{threshold} (\code{NA} when none passed), \code{n}, \code{k},
 \code{deff} (the design effect), \code{n_eff} (\code{n / deff}), \code{ucb} and \code{coverage}
 (the share of the calibration half acted on) at that threshold, \code{status}
-(\code{"passed"}, \code{"none passed"} or \code{"too few items"}) and \code{path}, a data
-frame of every threshold with its \code{n}, \code{k}, \code{deff}, \code{ucb},
-whether it was \code{tested} and whether it \code{passed}. \verb{$status} and
-\verb{$reasons} are updated.
+(\code{"passed"}, \code{"none passed"} or \code{"too few items"}), \code{zero_errors} and
+\code{path}, a data
+frame of every threshold with its \code{n}, \code{k}, \code{clusters} (those holding
+units), \code{deff}, \code{ucb}, whether it was \code{tested} and whether it \code{passed}.
+\verb{$status}, \verb{$reasons} and \verb{$notes} are updated.
 }
 \description{
 Finds the loosest threshold on a calibrated signal at which acting on the
@@ -85,18 +91,49 @@ where \code{deff}, the design effect at that threshold, is the cluster
 \code{cluster}s divided by the variance the same formula gives with each item
 its own cluster, and is never below 1. In the draws above the
 gate then passed in 2.4 percent of them. Items with no cluster, or in
-clusters of one, give \code{deff = 1} and the exact Clopper-Pearson bound. A
-single cluster, and a threshold with no error (or no right item) among
-its units, give the same, since there is no spread to measure; the bound is then
-only as good as the assumption that the items are independent. With few
-clusters \code{deff} is itself noisy and the guarantee is approximate.
+clusters of one, give \code{deff = 1} and the exact Clopper-Pearson bound.
+With few clusters \code{deff} is itself noisy and the guarantee is approximate.
+
+A threshold with no error among its units (\code{k = 0}) has no spread to
+measure, and it is also where a bound passes most easily. Taking the
+items as independent there breaks the guarantee when errors come a
+document at a time: with 10 documents of 30 items, each wholly wrong
+with probability 0.12, such a gate at \code{alpha = 0.10} and \code{delta = 0.05}
+passed in 29 percent of draws. So with \code{zero_errors = "clusters"}, the
+default, the bound at \code{k = 0} counts clusters, not items:
+\code{deff = n / G} and \code{ucb = 1 - delta^(1 / G)}, with \code{G} the number of
+clusters holding units. That is the bound for errors that are perfectly
+clustered, the worst case, and it needs \code{G >= n_min} clusters to pass;
+with every item its own cluster it is the Clopper-Pearson bound
+unchanged. \code{zero_errors = "items"} keeps the bound on items
+(\code{deff = 1}), for a set whose errors are known not to cluster or to
+measure what the choice costs; the record's \code{notes} then say when the
+threshold that passed rests on it. The clustered bound is the stricter of
+the two, so a threshold with one error may pass where one with none does
+not.
+
+A single cluster gives no spread between clusters to measure: \code{deff = 1}
+whatever \code{k}, and the bound is only as good as the assumption that the
+items are independent. A record made without a \code{cluster} column has one
+cluster per item, so a single cluster means the items were said to share
+one. When such a threshold passes, the gate's \code{status} is \code{"passed"} but
+the record gets a \verb{gate:} reason and stays \code{"advisory"}; with
+\code{zero_errors = "items"}, where the person chose to take items as
+independent, it is a line in \code{notes} instead. A threshold with no right
+item among its units (\code{k = n}) has a bound of 1.
 
 Even with no errors the bound reaches \code{alpha} only from
 \code{n_min = ceiling(log(delta) / log(1 - alpha))} items: 59 at \code{alpha = 0.05}
 and 299 at \code{alpha = 0.01}, with \code{delta = 0.05}. For
 \code{"error_among_accepted"} the sequence therefore starts at the strictest
-threshold that acts on at least \code{n_min} items; that count uses only the
-scores, not the labels, so starting there keeps the guarantee. For
+threshold that acts on at least \code{n_min} items and, with
+\code{zero_errors = "clusters"}, on items from at least \code{n_min} clusters (or
+from a single cluster), since with no error a bound that counts clusters
+cannot pass on fewer and the sequence would stop at its first test. When
+no threshold has that many clusters it starts at the strictest with
+\code{n_min} items, as \code{zero_errors = "items"} always does. Both counts use
+only the scores and the clusters, not the labels, so starting there keeps
+the guarantee. For
 \code{"miss_rate"} the set needs at least \code{n_min} items on which acting is
 wrong.
 

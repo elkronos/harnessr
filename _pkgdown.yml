@@ -13,6 +13,8 @@ navbar:
       menu:
       - text: All articles
         href: articles/articles.html
+      - text: Map of harnessr
+        href: articles/map.html
       - text: -------
       - text: Core
       - text: "The core: calls, clients and results"
@@ -25,6 +27,8 @@ navbar:
         href: articles/effort.html
       - text: Limits, caching and replay
         href: articles/runs.html
+      - text: What a run did
+        href: articles/observe.html
       - text: Saving and sharing runs
         href: articles/sharing.html
       - text: Composing steps into chains
@@ -69,18 +73,22 @@ articles:
   desc: >
     The ideas, installing, connecting a model, the core in brief, and a first
     question about a document checked from start to finish. "All articles"
-    says what every guide covers and where each feature lives.
+    says what every guide covers and where each feature lives. The map shows
+    the main functions of each layer; choose one for its arguments and the
+    guide that explains it.
   contents:
   - harnessr
   - articles
+  - articles/map
 
 - title: Core
   navbar: Core
   desc: >
-    Model calls with or without a document. What a call returns and the trace
+    The harness both layers are built on. What a call returns and the trace
     that records it; the model registry, the prices you set and token counts;
     keeping a prompt inside the context window; how hard a reasoning model
-    reasons; spending limits, the cache and replay; saving and sharing runs;
+    reasons; spending limits, the cache and replay; reading back what a run
+    did, what it cost and why it failed; saving and sharing runs;
     composing steps into chains; measuring and comparing configurations;
     judges and the people who check them; and every setting with its
     default.
@@ -90,6 +98,7 @@ articles:
   - context
   - effort
   - runs
+  - observe
   - sharing
   - compose
   - evaluate
@@ -136,8 +145,9 @@ articles:
 reference:
 - title: Core
   desc: >
-    The harness for model calls, with or without a document: calls and
-    clients, models and prices, context, effort, limits, caching and replay,
+    The harness both layers are built on: calls and clients, the trace of a
+    run and the reports that read it, models and prices, context, effort,
+    limits, caching and replay, run configuration, modules and their cards,
     composition and measurement. The groups follow the core guides in order,
     starting with `vignette("core")`.
 
@@ -148,7 +158,8 @@ reference:
     function you write, and an offline stand-in for practice and tests.
     Signals a run records about its own work, and the schemas that check
     settings. See `vignette("core")`, and `vignette("sharing")` for trace
-    files and the HTML report.
+    files. The functions that read a trace back are in the next group, "What
+    a run did".
   contents:
   - hr_call
   - hr_tool
@@ -162,20 +173,37 @@ reference:
   - hr_mock_client
   - hr_embed
   - hr_trace
-  - hr_trace_summary
-  - hr_trace_cost
-  - hr_trace_requests
-  - hr_cache_sim
-  - hr_cache_sim_check
   - hr_trace_save
   - hr_trace_read
-  - hr_trace_events
-  - hr_trace_html
   - as_json
   - hr_signal
   - hr_param
   - hr_schema
   - hr_validate
+
+- subtitle: What a run did
+  desc: >
+    Read a recorded run back: its events and decisions, an HTML report with a
+    timeline, which modules fired, and what another context strategy or a
+    prompt cache would have cost. `hr_trace_event()` records the typed events
+    the others read. None of these calls a model. For a coding-agent run see
+    also `ag_report()`, `ag_diagnose()` and `ag_trace_mine()`. See
+    `vignette("observe")`.
+  contents:
+  - hr_trace_summary
+  - hr_trace_cost
+  - hr_trace_requests
+  - hr_trace_events
+  - hr_trace_event
+  - hr_decisions
+  - hr_trace_html
+  - hr_module_indicators
+  - hr_module_graph
+  - hr_context_removed
+  - hr_context_replay
+  - hr_context_compare
+  - hr_cache_sim
+  - hr_cache_sim_check
 
 - subtitle: Models, prices and tokens
   desc: >
@@ -278,25 +306,22 @@ reference:
   - hr_verdict
   - hr_tests_verdict
   - hr_context_apply
-  - hr_context_removed
-  - hr_context_replay
-  - hr_context_compare
   - hr_constraints
   - hr_observation_cap
   - hr_data_framing
   - hr_secrets_found
   - hr_instructions
-  - hr_trace_event
   - hr_skill
 
 - subtitle: Run configuration
   desc: >
     Hold every setting of a harness run in one validated object, with the
     evidence for each default and who may change it; start from a profile,
-    compare two configurations and hash one for the record. Read back the
-    choices a run made, with their reasons. See `vignette("configuration")`,
-    and "Coding-agent run settings" in `vignette("settings")` for every
-    default.
+    compare two configurations and hash one for the record. Printing a
+    configuration names the modules it switches on. See
+    `vignette("configuration")`, and "Coding-agent run settings" in
+    `vignette("settings")` for every default. `hr_decisions()`, under "What a
+    run did", reads back the choices a run made, with their reasons.
   contents:
   - hr_config
   - hr_config_profile
@@ -308,14 +333,18 @@ reference:
   - hr_config_diff
   - hr_config_governor
   - hr_config_options
-  - hr_decisions
 
 - subtitle: Modules and the registry
   desc: >
     Register and list modules of any kind, check a module against rules of
-    your own, and declare what a module's run costs. See "Registering a step"
-    in `vignette("compose")`. "Declaring cost" in `vignette("extending")`, a
-    document guide, covers `hr_cost()` with a reader.
+    your own, and give each a card: what it is for, when it acts, the setting
+    that switches it and the typed events it records.
+    `hr_check_card_events()` checks a card against what the module records.
+    Declare what a module's run costs with `hr_cost()`. See "Registering a
+    step" in `vignette("compose")`, and "Module cards" and "Declaring cost"
+    in `vignette("extending")`. `hr_module_indicators()` and
+    `hr_module_graph()`, under "What a run did", read a run and a
+    configuration by these cards.
   contents:
   - hr_register
   - hr_register_kind
@@ -324,9 +353,7 @@ reference:
   - hr_card
   - hr_module_card
   - hr_set_module_card
-  - hr_module_graph
   - hr_check_card_events
-  - hr_module_indicators
   - hr_cost
 
 - subtitle: Benchmarks

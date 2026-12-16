@@ -60,22 +60,44 @@ too old to say.}
 \item{\code{tests_unrun}}{A test run that could not run the tests, such as
 one that found no test files; the model saw no result.}
 \item{\code{cache_rewrite}}{A model request whose prompt cache was mostly
-lost, so the prompt was written to the cache again; \code{what} says
-whether a compaction came just before.}
+lost, so the prompt was written to the cache again; \code{what} is
+\code{after_compaction} when a compaction came since the request before
+it, and \code{other} when none did.}
 }
+
+The prompt cache is followed through the run's own requests only: those
+labelled \code{"agent.step.<n>"} when the trace has any, and otherwise every
+request but a summariser's. A request made on the side, such as the one
+a summary strategy makes (\code{"context.summary"}), has a different prompt,
+and a request that failed or recorded no cache figures says nothing
+about the cache, so none of these is read as a lost cache; all of them
+still count in \code{steps} and in the token totals. \code{tokens_rewritten} is
+what the requests with a lost cache wrote to it, each up to the amount
+that request lost. It is 0 for a request whose provider reports no cache
+writes; the lost cache is still counted in \code{cache_rewrites}, listed in
+\code{issues} and named in \code{findings}.
 
 A line of text from a run that holds the value of a credential this
 session knows (see \code{\link[=hr_secrets_found]{hr_secrets_found()}}) is withheld.
 }
 \examples{
 \dontrun{
-d <- ag_diagnose("dev/agent-runs")
+# Not run: `res` is the result of the scripted run in the examples of
+# ?ag_run, which needs git. A folder of run folders works the same way.
+d <- ag_diagnose(res$run_dir)
 d
+d$runs[, c("task", "status", "steps", "tool_calls", "tool_errors")]
 table(d$issues$kind, d$issues$what)
+# The modules that fired, and what stands out in words.
+d$modules[d$modules$fires > 0, c("kind", "name", "fires")]
+d$findings
 }
 }
 \seealso{
-\code{\link[=ag_audit]{ag_audit()}}, \code{\link[=ag_result]{ag_result()}}, \code{\link[=ag_report]{ag_report()}}, \code{\link[=hr_findings]{hr_findings()}}
+\code{\link[=ag_trace_mine]{ag_trace_mine()}} for one run's compactions, repeats and
+surprises, \code{\link[=ag_report]{ag_report()}} and \code{\link[=hr_trace_html]{hr_trace_html()}} for the page of one run,
+\code{\link[=hr_module_indicators]{hr_module_indicators()}}, \code{\link[=ag_audit]{ag_audit()}}, \code{\link[=ag_result]{ag_result()}}, \code{\link[=hr_findings]{hr_findings()}},
+and \code{vignette("observe")}
 
 Other agent: 
 \code{\link{ag_audit}()},
@@ -88,6 +110,7 @@ Other agent:
 \code{\link{ag_reference_config}()},
 \code{\link{ag_replay}()},
 \code{\link{ag_report}()},
+\code{\link{ag_restart_brief_from_trace}()},
 \code{\link{ag_result}()},
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
@@ -100,6 +123,7 @@ Other agent:
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
-\code{\link{ag_tool}()}
+\code{\link{ag_tool}()},
+\code{\link{ag_trace_mine}()}
 }
 \concept{agent}

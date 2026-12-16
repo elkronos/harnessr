@@ -94,12 +94,17 @@ An object of class \code{gr_extraction}:
 \describe{
 \item{\code{table}}{One row per document: \code{document}, one column per field in
 the schema and of that field's type, then \code{n_filled}, \code{n_unverified},
-\code{conflicts}, \code{status}, \code{duplicate_of}, \code{error} (with
+\code{unknown_fields}, \code{conflicts}, \code{status}, \code{duplicate_of}, \code{error} (with
 \code{agreement_columns = TRUE}, a \verb{<field>_agreement} and a
 \verb{<field>_conflict} column for each field after the field columns;
 with \code{resolve = "model"}, a \code{model_picks} column after \code{error}: the
 fields whose value a model call chose, comma-separated, or \code{NA} when
-none was). \code{status} is the run
+none was). \code{unknown_fields} names the fields whose empty cell in
+that row is unknown and not a finding, comma-separated, or \code{NA} when
+there is none: a value was given that could not be read as the
+field's type ("120 (60 per arm)" in an integer field), or a request
+failed and the field may sit in the part that was not read.
+\code{\link[=gr_extract_agreement]{gr_extract_agreement()}} leaves those cells out. \code{status} is the run
 status from \code{summary}, except that a document some of whose extraction
 requests failed is \code{"incomplete"} (or \code{"failed"} if all did), and one
 whose extraction requests all succeeded is not \code{"failed"} for another

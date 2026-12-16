@@ -39,7 +39,9 @@ invisible(hr_context_apply("clear_tool_outputs", msgs, budget = 400, recent = 1,
 hr_module_indicators(tr)
 }
 \seealso{
-\code{\link[=hr_card]{hr_card()}}, \code{\link[=hr_trace_events]{hr_trace_events()}}, \code{\link[=hr_decisions]{hr_decisions()}}
+\code{\link[=hr_card]{hr_card()}}, \code{\link[=hr_trace_events]{hr_trace_events()}}, \code{\link[=hr_decisions]{hr_decisions()}},
+\code{\link[=hr_module_graph]{hr_module_graph()}}, \code{\link[=ag_diagnose]{ag_diagnose()}} which reports this for every run in
+a folder, \code{\link[=hr_trace_html]{hr_trace_html()}}, and \code{vignette("observe")}
 
 Other harness: 
 \code{\link{gr_arm}()},

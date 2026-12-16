@@ -422,8 +422,21 @@ worker_item <- function(fn, ctx, state) {
       if (!is.null(ctx$regs$core[[nm]])) assign(nm, ctx$regs$core[[nm]], envir = hr_state)
     }
     for (layer in ctx$regs$layers) layer$restore(layer$values)
-    # Held to the item's share of the run's limits (batch_share()).
-    sub <- hr_trace(meta = ctx$parent_meta, governor = ctx$governor)
+    # Held to the item's share of the run's limits (batch_share()). The time
+    # limit is the run's, not a share: the item's trace starts now, which for
+    # an item that waited behind others on its worker is later than when the
+    # share was made, so it is given what is left until the run's time is up,
+    # and never more than the share held. With none left it gets the smallest
+    # limit there is, which refuses its first request. Written out here, not
+    # as a package helper, for the reason given in gr_lapply().
+    gov <- ctx$governor
+    due <- attr(gov, "wall_clock_due", exact = TRUE)
+    if (inherits(due, "POSIXct") && !is.null(gov$max_wall_clock_s)) {
+      left <- as.numeric(difftime(due, Sys.time(), units = "secs"))
+      if (is.na(left)) left <- 0
+      gov$max_wall_clock_s <- max(min(gov$max_wall_clock_s, left), .Machine$double.eps)
+    }
+    sub <- hr_trace(meta = ctx$parent_meta, governor = gov)
     # The run's draw, so each item's request is the draw the run's would be.
     if (!is.null(ctx$draw$index)) sub$draw_index <- ctx$draw$index
     if (!is.null(ctx$draw$scope)) sub$draw_scope <- ctx$draw$scope
@@ -477,9 +490,12 @@ worker_functions <- function(client, opts) {
 #' has spent it, even when the run has calls left, and batch_collect() then
 #' warns. `item_usd`, when known, prices each at its worst. A run with
 #' nothing left to spend sends no batch either: every worker's share would be
-#' nothing.
+#' nothing. Nor does a run whose time is up: its items run in this process,
+#' where the run's own trace refuses the first.
 #' @noRd
 batch_shortfall <- function(trace, n, item_usd = NULL) {
+  left <- governor_time_left(trace)
+  if (!is.null(left) && (is.na(left) || left <= 0)) return("time limit")
   room <- governor_headroom(trace)
   if (n > room$calls) return("call cap")
   if (room$tokens <= 0) return("token ceiling")
@@ -497,17 +513,43 @@ batch_shortfall <- function(trace, n, item_usd = NULL) {
 #' calls and dollars the run has left outside its reserve (a batch's requests
 #' are never closing ones), with the run's other limits and no reserve. NULL when
 #' there is no run trace, so the items read the options as the run does.
+#'
+#' The time limit is not shared out: the items run side by side, so each is
+#' held to the seconds the run has left, as a stage is (fork_governor()). With
+#' none left the share holds the smallest limit there is, which refuses an
+#' item's first request; leaving the limit out would switch it off. An item's
+#' own trace starts when the item does, which may be well after the share is
+#' made, so the moment the run's time is up goes with the share as the
+#' attribute `wall_clock_due`, and worker_item() measures what is left from
+#' it. The run's own limit goes with it as `run_wall_clock_s`, for the refusal
+#' message to quote. Neither is a field, so the share's fields are a
+#' governor's.
+#'
+#' `max_steps` is passed on whole, as fork_governor() passes it.
 #' @noRd
 batch_share <- function(trace, n) {
   if (!inherits(trace, "gr_trace")) return(NULL)
   gov <- trace_governor(trace)
   room <- governor_headroom(trace)
   n <- max(as.integer(n), 1L)
-  hr_governor(max_calls = if (is.finite(room$calls)) floor(room$calls / n) else Inf,
-              max_cost_usd = if (is.finite(room$usd)) room$usd / n else Inf,
-              max_tokens_total = if (is.finite(room$tokens)) floor(room$tokens / n) else Inf,
-              max_output_tokens = gov$max_output_tokens, allowed_models = gov$allowed_models,
-              allow_unpriced = gov$allow_unpriced, reserve_calls = 0, reserve_usd = 0)
+  left <- governor_time_left(trace)
+  # A start that cannot be read leaves nothing to measure: no time left.
+  if (!is.null(left) && is.na(left)) left <- 0
+  share <- hr_governor(max_calls = if (is.finite(room$calls)) floor(room$calls / n) else Inf,
+                       max_cost_usd = if (is.finite(room$usd)) room$usd / n else Inf,
+                       max_tokens_total = if (is.finite(room$tokens)) floor(room$tokens / n) else Inf,
+                       max_output_tokens = gov$max_output_tokens,
+                       allowed_models = gov$allowed_models,
+                       allow_unpriced = gov$allow_unpriced, reserve_calls = 0, reserve_usd = 0,
+                       max_steps = gov$max_steps,
+                       max_wall_clock_s = if (is.null(left)) NULL else
+                         max(left, .Machine$double.eps))
+  if (!is.null(left)) {
+    attr(share, "wall_clock_due") <- Sys.time() + left
+    attr(share, "run_wall_clock_s") <- finite_limit(attr(gov, "run_wall_clock_s", exact = TRUE)) %||%
+      finite_limit(gov$max_wall_clock_s)
+  }
+  share
 }
 
 # The limits batch_share() narrows. A refusal for any other is the run's own.

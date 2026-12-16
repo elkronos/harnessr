@@ -74,12 +74,22 @@
 #' @return An object of class `hr_arm`: a list of `name`, `run`, `params`,
 #'   `derived_from`, `version` and `hash`, a SHA-256 hash of the other five
 #'   that changes when the arm's code, settings or version do. The code is
-#'   hashed as text, with the values it names from the environment it was
-#'   made in: the workspace for an arm written at top level, or the function
-#'   of yours that built it. An arm that reads a global prompt therefore has
-#'   a new hash when that prompt changes, and the same arm has the same hash in
+#'   hashed as text, with the values it names where it would find them: in
+#'   the environment it was made in (the workspace for an arm written at top
+#'   level, or the function of yours that built it) and in the environments
+#'   around that one, out to the workspace. A helper function of yours found
+#'   that way is hashed the same way, with the values it reads in turn. An
+#'   arm that reads a global prompt therefore has a new hash when that prompt
+#'   changes, whether it reads it itself, through a helper, or from inside a
+#'   function that built the arm, and the same arm has the same hash in
 #'   every session and after [saveRDS()]. A function from a package is hashed
-#'   by its code and the package's name.
+#'   by its code and the package's name, and what it reads inside the
+#'   package is not followed. A value the code assigns with `<<-` (a call
+#'   counter, a log, a cache) is its state, not a setting, and is not
+#'   hashed, so using a helper before the arm is built does not change the
+#'   hash. A value the code reaches some other way (with [get()], from a
+#'   file, from an option) is not seen: change `version` when such a value
+#'   changes.
 #' @seealso [hr_benchmark()], [hr_reference()], [hr_scorer()]
 #' @family harness
 #' @export
@@ -139,25 +149,38 @@ hr_arm <- function(name, run, params = list(), derived_from = NULL, version = "0
 #' hashed as text, a named environment by its name, and an unnamed one or the
 #' global environment by the values its code names there, which are what make
 #' one closure from a factory, or one top-level arm reading a global prompt,
-#' differ from another. With `values = FALSE` those values are left
-#' out: that is the arm's shape, which check_arms() compares.
+#' differ from another. The values are looked up as R would look them up
+#' (see fp_lookup()), and a function among them is followed into what it
+#' reads in turn, so a prompt read through a helper or from outside a
+#' factory is part of the hash too. With `values = FALSE` those values are
+#' left out: that is the arm's shape, which check_arms() compares.
 #' @noRd
 arm_parts <- function(arm, values = TRUE) {
   arm <- unclass(arm)[c("name", "run", "params", "derived_from", "version")]
-  arm$run <- fn_fingerprint(arm$run, values)
+  arm$run <- fn_fingerprint(arm$run, values, follow = values)
   arm$params <- fingerprint_value(arm$params)
   arm
 }
 
 #' A function as code plus where it runs, without any address.
 #'
-#' With `follow = TRUE` (what arm_config() uses), a function found among the
-#' values is hashed with the values its own code reads, and so on down, so a
-#' run function that calls a helper closure holding a prompt differs from one
-#' whose helper holds another prompt. `seen` stops a function that calls
-#' itself, and `depth` stops a chain longer than eight.
+#' The values are those the code names, each taken from where R would find
+#' it: the function's own environment or one around it, out to the global
+#' environment (fp_lookup()). With `follow = TRUE` (what hr_arm() and
+#' arm_config() use), a function found among the values is hashed with the
+#' values its own code reads, and so on down, so a run function that calls a
+#' helper closure holding a prompt differs from one whose helper holds
+#' another prompt. A name the function assigns with `<<-` is left out: it
+#' is state the code keeps as it runs (a counter, a log, a cache), and with
+#' it the hash would depend on whether the function had been used yet.
+#' `visited` is one environment for the whole walk, holding every function
+#' already followed: a function met again, through itself or through
+#' another helper, is given by its code alone, so helpers that call each
+#' other cost one visit each and not one per path. Names are visited in
+#' sorted order, so which meeting is the first is the same every time.
+#' `depth` stops a chain longer than eight.
 #' @noRd
-fn_fingerprint <- function(f, values = FALSE, follow = FALSE, seen = list(), depth = 0L) {
+fn_fingerprint <- function(f, values = FALSE, follow = FALSE, visited = NULL, depth = 0L) {
   code <- deparse(f)
   env <- environment(f)
   if (is.null(env)) return(list(code = code, env = "<primitive>"))
@@ -175,21 +198,74 @@ fn_fingerprint <- function(f, values = FALSE, follow = FALSE, seen = list(), dep
   # environment, so a global `item` or `ctx` left over from testing is not
   # part of the arm.
   used <- setdiff(used, names(formals(f)))
-  used <- sort(intersect(used, ls(env, all.names = TRUE)))
-  seen <- c(seen, list(f))
-  vals <- lapply(used, function(v) {
-    x <- tryCatch(get(v, envir = env, inherits = FALSE),
-                  error = function(e) "<unavailable>")
+  # A name the code writes with `<<-` is its state, not a setting.
+  used <- setdiff(used, fp_written(f))
+  used <- used[nzchar(used)]
+  found <- lapply(stats::setNames(sort(used), sort(used)), fp_lookup, env = env)
+  found <- found[!vapply(found, is.null, logical(1))]
+  used <- names(found)
+  if (is.null(visited)) visited <- new.env(parent = emptyenv())
+  if (is.null(visited$fns)) visited$fns <- list()
+  visited$fns <- c(visited$fns, list(f))
+  vals <- lapply(found, function(hit) {
+    x <- hit$value
     if (follow && is.function(x)) {
-      if (depth >= 8L || any(vapply(seen, identical, logical(1), x))) {
+      if (depth >= 8L || any(vapply(visited$fns, identical, logical(1), x))) {
         return(fn_fingerprint(x, values = FALSE))
       }
-      return(fn_fingerprint(x, values = TRUE, follow = TRUE, seen = seen,
+      return(fn_fingerprint(x, values = TRUE, follow = TRUE, visited = visited,
                             depth = depth + 1L))
     }
     fingerprint_value(x)
   })
   list(code = code, env = stats::setNames(vals, used))
+}
+
+#' Where a function's code finds a name: the first of its own environment
+#' and the ones around it that holds the name, as R's own lookup goes, out
+#' to and including the global environment. The search stops at a package's
+#' namespace or any other named environment: what a package or base R
+#' defines is the installed code, not the arm's settings. Returns
+#' `list(value = )`, or NULL when the name is not found on the way.
+#' @noRd
+fp_lookup <- function(v, env) {
+  e <- env
+  repeat {
+    global <- identical(e, globalenv())
+    if (identical(e, emptyenv()) || (!global && nzchar(environmentName(e)))) return(NULL)
+    if (exists(v, envir = e, inherits = FALSE)) {
+      return(list(value = tryCatch(get(v, envir = e, inherits = FALSE),
+                                   error = function(err) "<unavailable>")))
+    }
+    if (global) return(NULL)
+    e <- parent.env(e)
+  }
+}
+
+#' The names a function assigns with `<<-`, in its body or in a default of
+#' an argument: for `n <<- n + 1L` that is `n`, and for `log[[k]] <<- x`,
+#' `memo$key <<- v` or `names(seen)[1] <<- "a"` the variable at the root of
+#' the left side (`log`, `memo`, `seen`). `->>` is the same call once
+#' parsed. A string on the left (`"n" <<- 1`) names a variable too.
+#' @noRd
+fp_written <- function(f) {
+  root <- function(lhs) {
+    while (is.call(lhs) && length(lhs) >= 2L) lhs <- lhs[[2L]]
+    if (is.name(lhs)) return(as.character(lhs))
+    if (is.character(lhs) && length(lhs) == 1L) return(lhs)
+    character()
+  }
+  walk <- function(e) {
+    if (is.call(e)) {
+      own <- if (identical(e[[1L]], as.name("<<-")) && length(e) == 3L) root(e[[2L]])
+      return(c(own, unlist(lapply(as.list(e), walk), use.names = FALSE)))
+    }
+    if (is.pairlist(e) || is.expression(e)) {
+      return(unlist(lapply(as.list(e), walk), use.names = FALSE))
+    }
+    character()
+  }
+  unique(c(walk(body(f)), unlist(lapply(formals(f), walk), use.names = FALSE)))
 }
 
 #' The names an expression reads, as all.names() gives them, but without the

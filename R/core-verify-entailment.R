@@ -61,10 +61,11 @@ verifier_entailment <- function(candidate, ctx) {
     return(hr_verdict("error", "No client to ask: give one in `ctx$client`."))
   }
   res <- tryCatch(
-    gr_call_json(client, entailment_messages(claim, source), schema = entailment_schema(),
-                 schema_name = "entailment", model = ctx$model, trace = ctx$trace,
-                 label = "verify.entailment", max_output = ctx$max_output %||% 400L,
-                 temperature = 0),
+    quiet_temperature_drop(
+      gr_call_json(client, entailment_messages(claim, source), schema = entailment_schema(),
+                   schema_name = "entailment", model = ctx$model, trace = ctx$trace,
+                   label = "verify.entailment", max_output = ctx$max_output %||% 400L,
+                   temperature = 0)),
     error = function(e) list(ok = FALSE, problem = conditionMessage(e)))
   if (!isTRUE(res$ok)) {
     return(hr_verdict("error", paste("The check could not be read:",

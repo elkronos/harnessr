@@ -99,7 +99,12 @@ short, and \code{refusals} and \code{governor} when there are any.
 \code{as.data.frame()} on a trace returns one row per request; see below.
 }
 \description{
-Create a run trace
+A trace is the record of one run: every request with its prompt, reply,
+tokens, cost and timing, every local step, and the typed events a harness
+adds with \code{\link[=hr_trace_event]{hr_trace_event()}}. Pass one trace to every call of a run; they
+all record into it. Read it with \code{\link[=hr_trace_summary]{hr_trace_summary()}},
+\code{\link[=hr_trace_events]{hr_trace_events()}} and \code{\link[=hr_trace_html]{hr_trace_html()}}, and keep it with
+\code{\link[=hr_trace_save]{hr_trace_save()}}.
 }
 \section{Steps}{
 
@@ -184,8 +189,16 @@ otherwise.
 }
 
 \examples{
+# One call and one typed event, recorded into one trace.
 tr <- hr_trace(meta = list(purpose = "demo"))
 cl <- hr_mock_client(function(m, p) "an answer")
+invisible(hr_call(cl, "A question?", trace = tr, label = "ask"))
+hr_trace_event(tr, "tool", name = "search", call_id = "c1", status = "ok")
+print(tr)
+hr_trace_events(tr)[, c("step", "label", "note")]
+
+# A document read records its stages into the same kind of trace.
+tr <- hr_trace(meta = list(purpose = "demo"))
 ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 150))
 invisible(gr_read(ch, "What was revenue?", cl, "map_reduce", trace = tr))
 print(tr)
@@ -195,5 +208,9 @@ reqs <- as.data.frame(tr)
 reqs[, c("step", "stage", "tokens_in", "tokens_out", "usd", "seconds")]
 }
 \seealso{
-\code{\link[=hr_trace_summary]{hr_trace_summary()}}, \code{\link[=as_json]{as_json()}}, \link{gr_answer}, \code{\link[=hr_cache]{hr_cache()}}
+To read a trace: \code{\link[=hr_trace_summary]{hr_trace_summary()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}},
+\code{\link[=hr_trace_events]{hr_trace_events()}}, \code{\link[=hr_trace_html]{hr_trace_html()}} and \code{\link[=hr_module_indicators]{hr_module_indicators()}}. To
+add to one: \code{\link[=hr_trace_event]{hr_trace_event()}}. To keep one: \code{\link[=hr_trace_save]{hr_trace_save()}},
+\code{\link[=hr_trace_read]{hr_trace_read()}} and \code{\link[=as_json]{as_json()}}. \code{\link[=hr_cache]{hr_cache()}}; \link{gr_answer} and
+\code{\link[=ag_run]{ag_run()}}, whose results carry a trace; \code{vignette("observe")}.
 }

@@ -11,19 +11,27 @@ ag_result(run_dir)
 }
 \value{
 An object of class \code{ag_result}, as \code{\link[=ag_run]{ag_run()}} returns, without
-the live trace.
+the live trace: \code{trace} is \code{NULL}, so read \code{trace.json} in the folder
+with \code{\link[=hr_trace_read]{hr_trace_read()}}. A field that was \code{NA} in the run's result, such
+as the \code{failure_kind} of a run that passed, is \code{NULL} here.
 }
 \description{
 \code{ag_result()} reads the result of a run from its folder: the terminal
-state, why it stopped, the numbers, and the patch.
+state, why it stopped, its failure kind (see "Failure kinds" in
+\code{\link[=ag_run]{ag_run()}}), the numbers, and the patch.
 }
 \examples{
 \dontrun{
-ag_result(res$run_dir)
+# Not run: `res` is the result of the scripted run in the examples of
+# ?ag_run, which needs git.
+back <- ag_result(res$run_dir)
+back$status
+back$stop_reason
 }
 }
 \seealso{
-\code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_report]{ag_report()}}
+\code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_report]{ag_report()}} for the run's page, \code{\link[=ag_diagnose]{ag_diagnose()}} for
+what went wrong in one run or a folder of them
 
 Other agent: 
 \code{\link{ag_audit}()},
@@ -37,6 +45,7 @@ Other agent:
 \code{\link{ag_reference_config}()},
 \code{\link{ag_replay}()},
 \code{\link{ag_report}()},
+\code{\link{ag_restart_brief_from_trace}()},
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
@@ -48,6 +57,7 @@ Other agent:
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
-\code{\link{ag_tool}()}
+\code{\link{ag_tool}()},
+\code{\link{ag_trace_mine}()}
 }
 \concept{agent}

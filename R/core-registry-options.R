@@ -432,7 +432,8 @@ check_option <- function(name, value) {
 #'     stage. In an interactive session, also keep one line up to date with how
 #'     many chunks a long read has done and what the run has spent.}
 #'   \item{`model` ("gpt-5.6-terra")}{Default chat model. The default is a
-#'     reasoning model, which does not accept `temperature`.}
+#'     reasoning model registered with `supports_temperature = FALSE`, so its
+#'     requests carry no `temperature`.}
 #'   \item{`embedding_model` ("text-embedding-3-small")}{Default embedding model.}
 #'   \item{`tokenizer` ("heuristic")}{Token counter: `"heuristic"` (conservative,
 #'     no dependencies), `"words"`, `"chars"`, `"tiktoken"` (needs reticulate),

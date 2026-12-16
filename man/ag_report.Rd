@@ -19,17 +19,30 @@ when \code{NULL}.}
 \description{
 \code{ag_report()} writes one HTML page for a run: its terminal state and why
 it stopped, the steps, calls and dollars, the test rounds, the patch, and
-then the trace's report (\code{\link[=hr_trace_html]{hr_trace_html()}}) with every request and the
-tool, policy, guard and checkpoint events. \code{\link[=ag_run]{ag_run()}} writes it to
+then the trace's report (\code{\link[=hr_trace_html]{hr_trace_html()}}) with every request and a
+section for each type of typed event the run recorded, such as run
+setup, tool calls, policy decisions, compactions, caps, guards, repair
+rounds and checkpoints (see \code{\link[=hr_trace_event]{hr_trace_event()}}). \code{\link[=ag_run]{ag_run()}} writes it to
 \code{report.html} in the run folder.
+}
+\details{
+The page has no timeline. For one, write the trace's own report:
+\code{hr_trace_html(file.path(run_dir, "trace.json"), timeline = TRUE)}.
 }
 \examples{
 \dontrun{
+# Not run: `res` is the result of the scripted run in the examples of
+# ?ag_run, which needs git.
 browseURL(ag_report(res))
+
+# The same trace with a timeline of its steps.
+browseURL(hr_trace_html(file.path(res$run_dir, "trace.json"), timeline = TRUE))
 }
 }
 \seealso{
-\code{\link[=ag_run]{ag_run()}}, \code{\link[=hr_trace_html]{hr_trace_html()}}
+\code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_result]{ag_result()}}, \code{\link[=ag_diagnose]{ag_diagnose()}} for what went wrong
+across runs, \code{\link[=ag_trace_mine]{ag_trace_mine()}}, \code{\link[=hr_trace_html]{hr_trace_html()}}, and
+\code{vignette("observe")}
 
 Other agent: 
 \code{\link{ag_audit}()},
@@ -42,6 +55,7 @@ Other agent:
 \code{\link{ag_policy_check}()},
 \code{\link{ag_reference_config}()},
 \code{\link{ag_replay}()},
+\code{\link{ag_restart_brief_from_trace}()},
 \code{\link{ag_result}()},
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
@@ -54,6 +68,7 @@ Other agent:
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},
 \code{\link{ag_task_set_verify}()},
-\code{\link{ag_tool}()}
+\code{\link{ag_tool}()},
+\code{\link{ag_trace_mine}()}
 }
 \concept{agent}

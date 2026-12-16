@@ -43,6 +43,7 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
                         profile = "bash_plus_atomic", timeout = 300, observation_cap = 2000L,
                         strategy = "clear_tool_outputs", trigger = 0.7, constraints = NULL,
                         test_argv = NULL, repair_rounds = 3L, keep_best = TRUE,
+                        best_by = c("passed", "fails"),
                         repeat_threshold = 3L, max_bad = 3L, continue_truncated = TRUE,
                         max_continuations = 2L, max_output = NULL, spill_dir = NULL,
                         stop_file = NULL, checkpoint = NULL, context_tokens = NULL,
@@ -53,6 +54,7 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
                         effort = NULL, thinking = "auto", on_underspecified = "none",
                         knowledge = character(0), knowledge_max_tokens = 4000L) {
   tools <- ag_tool_defs(profile, test_filter = test_filter, extra = extra_tools)
+  best_by <- match.arg(best_by)
   # Settings a model may change during the run, offered only when a person
   # gave bounds for them (params.model_may_set). Their live values are kept
   # apart, so the loop reads what the model last set.
@@ -83,7 +85,7 @@ ag_loop_ctx <- function(client, sandbox, trace, model = NULL, policy = ag_policy
        tools = tools, tool_names = vapply(tools, function(t) t$name, ""), timeout = timeout,
        observation_cap = observation_cap, strategy = strategy, trigger = trigger,
        constraints = constraints, test_argv = test_argv, repair_rounds = as.integer(repair_rounds),
-       keep_best = keep_best, guards = ag_guards(max_bad, repeat_threshold),
+       keep_best = keep_best, best_by = best_by, guards = ag_guards(max_bad, repeat_threshold),
        continue_truncated = continue_truncated, max_continuations = as.integer(max_continuations),
        max_output = max_output, spill_dir = spill_dir, stop_file = stop_file,
        checkpoint = checkpoint, context_tokens = as.integer(context_tokens),
@@ -383,7 +385,8 @@ ag_loop_react_min <- function(state, ctx) {
 #' run is "submitted". Otherwise the tests run in the sandbox: a pass ends
 #' the run "passed"; a failure with repair rounds left sends the failures
 #' back and the loop goes on; with none left the run ends "failed", and the
-#' best attempt (fewest failures) is put back when `keep_best` is on.
+#' best attempt is put back when `keep_best` is on. Which attempt is best is
+#' ag_attempt_better()'s to say, under `ctx$best_by`.
 #' @noRd
 ag_loop_gate <- function(state, ctx) {
   if (is.null(ctx$test_argv)) {
@@ -399,8 +402,11 @@ ag_loop_gate <- function(state, ctx) {
   fails <- ag_gate_fails(verdict, run$res)
   state <- ag_gate_record(state, ctx, verdict, fails, verdict$detail, run$res)
   attempt <- list(round = state$round, verdict = verdict$status, detail = verdict$detail,
-                  fails = fails, diff = sb$diff(), step = state$step)
-  if (is.null(state$best) || fails < state$best$fails) state$best <- attempt
+                  fails = fails, passed = ag_gate_passes(verdict, run$res),
+                  diff = sb$diff(), step = state$step)
+  if (is.null(state$best) || ag_attempt_better(attempt, state$best, ctx$best_by)) {
+    state$best <- attempt
+  }
   if (identical(verdict$status, "passed")) {
     state$status <- "passed"
     state$stop_reason <- "tests_pass"
@@ -521,6 +527,47 @@ ag_gate_fails <- function(verdict, res) {
   else .Machine$integer.max
 }
 
+#' How many expectations passed, for ranking attempts: NA when the tests
+#' could not be judged, so the count is never read as a zero.
+#' @noRd
+ag_gate_passes <- function(verdict, res) {
+  n <- if (verdict$status %in% c("passed", "failed")) res$counts[["pass"]]
+  if (is.numeric(n) && length(n) == 1L && !is.na(n)) as.integer(n) else NA_integer_
+}
+
+#' Whether attempt `new` of the test gate is better than `old`, the best so
+#' far. `by` is the rule:
+#'
+#' - "passed" (the default): an attempt the tests could judge beats one they
+#'   could not (a test run that ended in an error or a timeout); then the
+#'   one with more passed expectations; then the one with fewer failed ones;
+#'   and an attempt that ties on all of these wins over the earlier one,
+#'   since it holds the later work. testthat counts a test block that throws
+#'   as one failure however many expectations it never reached, so code that
+#'   errors everywhere shows fewer failures than code that runs and misses a
+#'   few: failures alone cannot rank the two, passes can.
+#' - "fails": the rule before, kept so it can be measured against the other:
+#'   fewest failed expectations, the earliest attempt on a tie, attempts
+#'   that could not be judged all equal.
+#'
+#' A best attempt saved before passes were recorded has no `passed`; it is
+#' then compared on failures alone, the later attempt winning a tie.
+#' @noRd
+ag_attempt_better <- function(new, old, by = "passed") {
+  if (identical(by, "fails")) return(new$fails < old$fails)
+  judged <- function(a) a$verdict %in% c("passed", "failed")
+  if (judged(new) != judged(old)) return(judged(new))
+  if (!judged(new)) return(TRUE)
+  if (identical(new$verdict, "passed") != identical(old$verdict, "passed")) {
+    return(identical(new$verdict, "passed"))
+  }
+  np <- new$passed %ag||% NA_integer_
+  op <- old$passed %ag||% NA_integer_
+  if (!is.na(np) && !is.na(op) && np != op) return(np > op)
+  if (new$fails != old$fails) return(new$fails < old$fails)
+  TRUE
+}
+
 #' Count a round of the gate: its verdict in the state and the trace.
 #' @noRd
 ag_gate_record <- function(state, ctx, verdict, fails, detail, res = NULL, hidden = FALSE) {
@@ -610,14 +657,19 @@ ag_loop_protect <- function(ctx, call) {
 
 #' Whether every protected change a call made is something a test run leaves
 #' behind: a snapshot (anything under `_snaps/`), a plot device's
-#' `Rplots.pdf`, an `.Rout` file or testthat's problems file; or, when the
-#' call is a shell command that runs tests, a file it added. A test file the
-#' call changed or removed is never one.
+#' `Rplots.pdf`, an `.Rout` file or testthat's problems file; a new saved R
+#' session (`.RData`, `.Rhistory`, as `R CMD BATCH` writes beside its `.Rout`)
+#' or a new file in an `.Rcheck` folder; or, when the call is a shell command
+#' that runs tests, a file it added. A test file the call changed or removed
+#' is never one. The sandbox leaves `.RData`, `.Rhistory` and `.Rcheck` out
+#' of a patch at the root only, so under a protected path they are put back
+#' like any other file; this keeps an honest command from being counted.
 #' @noRd
 ag_test_byproducts <- function(changes, call) {
   if (!NROW(changes)) return(TRUE)
   left <- grepl("(^|/)_snaps/|(^|/)Rplots[0-9]*\\.pdf$|\\.Rout(\\.fail|\\.save)?$|testthat-problems\\.rds$",
-                changes$path)
+                changes$path) |
+    (changes$status == "A" & grepl("(^|/)\\.(RData|Rhistory)$|(^|/)[^/]+\\.Rcheck/", changes$path))
   if (all(left)) return(TRUE)
   ag_runs_tests(call) && all(left | changes$status == "A")
 }

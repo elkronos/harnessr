@@ -49,18 +49,49 @@
 #' `cluster`s divided by the variance the same formula gives with each item
 #' its own cluster, and is never below 1. In the draws above the
 #' gate then passed in 2.4 percent of them. Items with no cluster, or in
-#' clusters of one, give `deff = 1` and the exact Clopper-Pearson bound. A
-#' single cluster, and a threshold with no error (or no right item) among
-#' its units, give the same, since there is no spread to measure; the bound is then
-#' only as good as the assumption that the items are independent. With few
-#' clusters `deff` is itself noisy and the guarantee is approximate.
+#' clusters of one, give `deff = 1` and the exact Clopper-Pearson bound.
+#' With few clusters `deff` is itself noisy and the guarantee is approximate.
+#'
+#' A threshold with no error among its units (`k = 0`) has no spread to
+#' measure, and it is also where a bound passes most easily. Taking the
+#' items as independent there breaks the guarantee when errors come a
+#' document at a time: with 10 documents of 30 items, each wholly wrong
+#' with probability 0.12, such a gate at `alpha = 0.10` and `delta = 0.05`
+#' passed in 29 percent of draws. So with `zero_errors = "clusters"`, the
+#' default, the bound at `k = 0` counts clusters, not items:
+#' `deff = n / G` and `ucb = 1 - delta^(1 / G)`, with `G` the number of
+#' clusters holding units. That is the bound for errors that are perfectly
+#' clustered, the worst case, and it needs `G >= n_min` clusters to pass;
+#' with every item its own cluster it is the Clopper-Pearson bound
+#' unchanged. `zero_errors = "items"` keeps the bound on items
+#' (`deff = 1`), for a set whose errors are known not to cluster or to
+#' measure what the choice costs; the record's `notes` then say when the
+#' threshold that passed rests on it. The clustered bound is the stricter of
+#' the two, so a threshold with one error may pass where one with none does
+#' not.
+#'
+#' A single cluster gives no spread between clusters to measure: `deff = 1`
+#' whatever `k`, and the bound is only as good as the assumption that the
+#' items are independent. A record made without a `cluster` column has one
+#' cluster per item, so a single cluster means the items were said to share
+#' one. When such a threshold passes, the gate's `status` is `"passed"` but
+#' the record gets a `gate:` reason and stays `"advisory"`; with
+#' `zero_errors = "items"`, where the person chose to take items as
+#' independent, it is a line in `notes` instead. A threshold with no right
+#' item among its units (`k = n`) has a bound of 1.
 #'
 #' Even with no errors the bound reaches `alpha` only from
 #' `n_min = ceiling(log(delta) / log(1 - alpha))` items: 59 at `alpha = 0.05`
 #' and 299 at `alpha = 0.01`, with `delta = 0.05`. For
 #' `"error_among_accepted"` the sequence therefore starts at the strictest
-#' threshold that acts on at least `n_min` items; that count uses only the
-#' scores, not the labels, so starting there keeps the guarantee. For
+#' threshold that acts on at least `n_min` items and, with
+#' `zero_errors = "clusters"`, on items from at least `n_min` clusters (or
+#' from a single cluster), since with no error a bound that counts clusters
+#' cannot pass on fewer and the sequence would stop at its first test. When
+#' no threshold has that many clusters it starts at the strictest with
+#' `n_min` items, as `zero_errors = "items"` always does. Both counts use
+#' only the scores and the clusters, not the labels, so starting there keeps
+#' the guarantee. For
 #' `"miss_rate"` the set needs at least `n_min` items on which acting is
 #' wrong.
 #'
@@ -83,14 +114,18 @@
 #' @param grid Thresholds on the probability scale, in any order; they are
 #'   tested from the highest down. `NULL` uses 20 quantiles of `p` on the fit
 #'   half (`cal$grid`).
+#' @param zero_errors What the bound counts at a threshold with no error
+#'   among its units: `"clusters"` (the default; see "Clustered items") or
+#'   `"items"`, the plain Clopper-Pearson bound on items.
 #' @return `cal` with `$gate` set: a list of `action`, `risk`, `alpha`,
 #'   `delta`, `n_min`, `threshold` (`NA` when none passed), `n`, `k`,
 #'   `deff` (the design effect), `n_eff` (`n / deff`), `ucb` and `coverage`
 #'   (the share of the calibration half acted on) at that threshold, `status`
-#'   (`"passed"`, `"none passed"` or `"too few items"`) and `path`, a data
-#'   frame of every threshold with its `n`, `k`, `deff`, `ucb`,
-#'   whether it was `tested` and whether it `passed`. `$status` and
-#'   `$reasons` are updated.
+#'   (`"passed"`, `"none passed"` or `"too few items"`), `zero_errors` and
+#'   `path`, a data
+#'   frame of every threshold with its `n`, `k`, `clusters` (those holding
+#'   units), `deff`, `ucb`, whether it was `tested` and whether it `passed`.
+#'   `$status`, `$reasons` and `$notes` are updated.
 #' @seealso [hr_calibrate_signal()], [hr_apply_signal()]
 #' @family signals
 #' @export
@@ -108,7 +143,8 @@
 #' cal <- hr_gate_threshold(cal, "stop", alpha = 0.1)
 #' cal$gate[c("threshold", "n", "k", "ucb", "status")]
 hr_gate_threshold <- function(cal, action, risk = c("error_among_accepted", "miss_rate"),
-                              alpha, delta = 0.05, grid = NULL) {
+                              alpha, delta = 0.05, grid = NULL,
+                              zero_errors = c("clusters", "items")) {
   if (!inherits(cal, "hr_calibration")) {
     gr_abort("`cal` must come from hr_calibrate_signal().", class = "gr_bad_setting")
   }
@@ -116,6 +152,7 @@ hr_gate_threshold <- function(cal, action, risk = c("error_among_accepted", "mis
     gr_abort("`action` must be one non-blank string.", class = "gr_bad_setting")
   }
   risk <- match.arg(risk)
+  zero_errors <- match.arg(zero_errors)
   if (missing(alpha)) {
     gr_abort("`alpha` has no default: choose the risk you will tolerate before looking at the data.",
              class = "gr_bad_setting")
@@ -146,13 +183,23 @@ hr_gate_threshold <- function(cal, action, risk = c("error_among_accepted", "mis
   k <- vapply(seq_along(grid), function(i) sum(unit[[i]] & p >= grid[i] & wrong), numeric(1))
   deff <- vapply(seq_along(grid), function(i) {
     u <- unit[[i]]
-    gate_deff(tapply(u & p >= grid[i] & wrong, cluster, sum), tapply(u, cluster, sum))
+    gate_deff(tapply(u & p >= grid[i] & wrong, cluster, sum), tapply(u, cluster, sum),
+              zero_errors)
   }, numeric(1))
+  clusters <- vapply(unit, function(u) length(unique(cluster[u])), numeric(1))
   ucb <- ifelse(n <= 0, NA_real_,
                 ifelse(k >= n, 1, stats::qbeta(1 - delta, k / deff + 1, pmax((n - k) / deff, 1e-8))))
   tested <- passed <- logical(length(grid))
-  start <- if (risk == "error_among_accepted") which(n >= n_min)[1] else if (n[1] >= n_min) 1L
-           else NA_integer_
+  # Where the sequence starts depends on the scores and the clusters only,
+  # never on the labels. With a bound that counts clusters at k = 0, a
+  # threshold with fewer than n_min clusters and no error fails by
+  # construction, so the start also waits for n_min clusters when some
+  # threshold has them.
+  start <- if (risk == "error_among_accepted") {
+    enough <- n >= n_min
+    ok <- enough & (zero_errors == "items" | clusters < 2 | clusters >= n_min)
+    if (any(ok)) which(ok)[1] else which(enough)[1]
+  } else if (n[1] >= n_min) 1L else NA_integer_
   if (!is.na(start)) {
     for (i in seq.int(start, length(grid))) {
       tested[i] <- TRUE
@@ -168,9 +215,9 @@ hr_gate_threshold <- function(cal, action, risk = c("error_among_accepted", "mis
     threshold = at(grid), n = at(n), k = at(k), deff = at(deff), n_eff = at(n / deff),
     ucb = at(ucb),
     coverage = if (is.na(best)) NA_real_ else acted[best] / length(p),
-    status = status,
-    path = data.frame(threshold = grid, n = n, k = k, deff = deff, ucb = ucb, tested = tested,
-                      passed = passed))
+    status = status, zero_errors = zero_errors,
+    path = data.frame(threshold = grid, n = n, k = k, clusters = clusters, deff = deff,
+                      ucb = ucb, tested = tested, passed = passed))
 
   reasons <- setdiff(cal$reasons, c("no gate threshold has been set",
                                     grep("^gate: ", cal$reasons, value = TRUE)))
@@ -182,7 +229,32 @@ hr_gate_threshold <- function(cal, action, risk = c("error_among_accepted", "mis
   } else if (status == "none passed") {
     reasons <- c(reasons, sprintf("gate: no threshold kept the upper bound on %s at or below %.3g",
                                   risk, alpha))
+    if (zero_errors == "clusters" && k[start] <= 0 && clusters[start] >= 2 &&
+        clusters[start] < n[start] && clusters[start] < n_min) {
+      reasons <- c(reasons, sprintf(
+        paste0("gate: the first threshold tested has no error among %d items in %d clusters, ",
+               "and a bound that counts clusters needs %d of them"),
+        n[start], clusters[start], n_min))
+    }
   }
+  # Remarks on what the threshold that passed rests on. Items all in one
+  # cluster give a bound that takes them as independent with nothing to
+  # check it against: that keeps the record advisory, unless the person
+  # chose `zero_errors = "items"`, which is a note.
+  notes <- cal$notes[!grepl("^gate: ", cal$notes)]
+  if (!is.na(best) && clusters[best] < n[best]) {
+    if (clusters[best] < 2) {
+      one <- sprintf(paste0("gate: the %d items behind the threshold are in one cluster, so its ",
+                            "bound takes them as independent"), n[best])
+      if (zero_errors == "clusters") reasons <- c(reasons, one) else notes <- c(notes, one)
+    } else if (zero_errors == "items" && k[best] <= 0) {
+      notes <- c(notes, sprintf(
+        paste0("gate: the threshold has no error among %d items in %d clusters, and with ",
+               "zero_errors = \"items\" its bound takes them as independent"),
+        n[best], clusters[best]))
+    }
+  }
+  cal$notes <- notes
   cal$reasons <- reasons
   cal$status <- if (status == "passed" && !length(reasons)) "gating" else "advisory"
   cal
@@ -193,13 +265,17 @@ hr_gate_threshold <- function(cal, action, risk = c("error_among_accepted", "mis
 #' gives with each item its own cluster, so that items in clusters of one
 #' give exactly 1. `k_j` and `n_j` are the per-cluster counts; clusters
 #' with no units drop out. Never below 1; 1 with fewer than two clusters
-#' holding units, or with k = 0 or k = n, where there is no spread to
-#' measure.
+#' holding units, or with k = n, where there is no spread to measure. With
+#' k = 0 there is none either, and the data cannot say how far errors
+#' cluster: `zero = "clusters"` then returns n / g, so that the effective
+#' sample is the g clusters (errors perfectly clustered, the worst case),
+#' and `zero = "items"` returns 1.
 #' @noRd
-gate_deff <- function(k_j, n_j) {
+gate_deff <- function(k_j, n_j, zero = "clusters") {
   keep <- !is.na(n_j) & n_j > 0
   k_j <- as.numeric(k_j[keep]); n_j <- as.numeric(n_j[keep])
   n <- sum(n_j); k <- sum(k_j); g <- length(n_j)
+  if (g >= 2L && k <= 0 && n > 0 && identical(zero, "clusters")) return(n / g)
   if (g < 2L || k <= 0 || k >= n) return(1)
   r <- k / n
   v_cluster <- g / (g - 1) * sum((k_j - r * n_j)^2)

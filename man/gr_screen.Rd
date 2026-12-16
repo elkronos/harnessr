@@ -80,8 +80,11 @@ sends its own draws. Untested.}
 \code{"include_if_any"} (the default) includes a document any draw included,
 excludes one only when every draw was read and excluded it, and sends
 the rest to a person as \code{"unclear"}, so a study one draw would keep is
-not lost to the others. \code{"majority"} takes the decision most draws gave,
-\code{"unclear"} on a tie. \code{"k_of_n"} includes a document when at least
+not lost to the others. \code{"majority"} takes the decision more than half of
+all the draws sent gave, where a draw that was not read counts toward the
+total and toward no decision, and sends the rest to a person as
+\code{"unclear"}: a tie, a three-way split, or too few draws read to make a
+majority. \code{"k_of_n"} includes a document when at least
 \code{sample_k} draws included it, excludes one only when every draw was read
 and excluded it, and sends the rest to a person as \code{"unclear"}. The
 reason, criterion and quote are the first draw's that gave the decision

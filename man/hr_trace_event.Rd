@@ -19,12 +19,14 @@ hr_trace_event(trace, type, ...)
 The trace, invisibly.
 }
 \description{
-\code{hr_trace_event()} records one event of an agent run on a trace: a tool
+\code{hr_trace_event()} records one typed event of a run on a trace: a tool
 call, a policy decision, a compaction, a cap reached, a guard that
-fired, a checkpoint, a profile chosen, or a setting a model changed. It
+fired, a checkpoint, a profile chosen, a setting a model changed, a
+setting the run started with, or a round of the test gate. It
 is kept as a step labelled \code{"event.<type>"}, so \code{\link[=hr_trace_events]{hr_trace_events()}}
 lists it in order with the rest, \code{\link[=hr_trace_save]{hr_trace_save()}} keeps it, and
-\code{\link[=hr_trace_html]{hr_trace_html()}} gives each type present a section of its own. A trace with no typed events reads and prints as before.
+\code{\link[=hr_trace_html]{hr_trace_html()}} gives each type present a section of its own. A trace
+with no typed events reads and prints as before.
 }
 \details{
 Each type needs some fields; any other named field is kept too.
@@ -74,7 +76,9 @@ hr_trace_event(tr, "policy", action = "edit tests/a.R", decision = "deny",
 hr_trace_events(tr)[, c("label", "note")]
 }
 \seealso{
-\code{\link[=hr_trace_events]{hr_trace_events()}}, \code{\link[=hr_trace_html]{hr_trace_html()}}, \code{\link[=hr_decisions]{hr_decisions()}}
+\code{\link[=hr_trace_events]{hr_trace_events()}}, \code{\link[=hr_trace_html]{hr_trace_html()}}, \code{\link[=hr_decisions]{hr_decisions()}},
+\code{\link[=hr_module_indicators]{hr_module_indicators()}} to count the events by module, and
+\code{vignette("observe")}
 
 Other harness: 
 \code{\link{gr_arm}()},

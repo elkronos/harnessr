@@ -24,12 +24,46 @@
 #'     rerun, on every task and seed, through [hr_experiment()], so an
 #'     interrupted calibration resumes.
 #'   \item **Proposals.** [hr_experiment_report()] compares each arm with
-#'     the reference. A setting is proposed only when an arm with it was
-#'     `"detected: better"`; otherwise the base value is kept, and the
-#'     proposal says whether the arms were shown equivalent or the
-#'     experiment was too small to tell. Each proposal has
-#'     `basis = "tested"` and the numbers behind it.
+#'     the reference. There is one proposal per setting, and an arm is
+#'     evidence about a setting only when the arm changes it away from the
+#'     base value. A setting is proposed as `"detected: better"` when an
+#'     arm that differs from the base in that setting alone was
+#'     `"detected: better"` there and its estimate is above the size of the
+#'     rerun's difference from the reference. The label allows for every
+#'     arm of the grid (see `adjust`), so the chance that a grid of arms no
+#'     better than the base yields any proposal stays at the report's
+#'     level however many arms it has. An arm detected better whose
+#'     estimate is no larger than the rerun's is noise by the report's own
+#'     reading: the value is kept, with the label
+#'     `"detected: better, but no larger than the rerun's difference: keep"`.
+#'     When only an arm that changes several settings
+#'     at once was better, each of them is proposed with the label
+#'     `"detected: better together with ... (not separable)"` and
+#'     `separable = FALSE`: the experiment supports the arm as a whole, not
+#'     one setting of it. A setting is not credited when the same arm
+#'     without its change was tested and was better too. Otherwise the base
+#'     value is kept, and the proposal says whether the arms were shown
+#'     equivalent, the experiment was too small to tell, the setting was
+#'     never varied from the base (`"not varied from the base: keep"`), or
+#'     the grid varied it but none of those arms could be compared, as when
+#'     the budget ran out before they had a run
+#'     (`"not compared (no runs): keep"`). Each proposal has
+#'     `basis = "tested"` and the numbers behind it; a kept row names in
+#'     `arm` the arm it rests on, and has `NA` there and in the numbers
+#'     only when no arm that changes the setting was compared.
 #' }
+#' The numbers of a proposal are those of one arm, the one with the highest
+#' estimate among the arms the row's label speaks of, chosen on the same
+#' tasks and seeds that measured it. `selected_from` counts the compared
+#' arms that change the setting, whether or not they were detected: above
+#' 1, the estimate of a proposed change is therefore optimistic, so confirm
+#' it on other tasks or seeds before relying on its size. `lower` and `upper` are the family interval of
+#' [hr_experiment_report()] (`lower_family`, `upper_family`), which allows
+#' for every arm of the grid and so still holds for the arm picked.
+#'
+#' A calibration with fewer seeds than `min_runs` can detect nothing: every
+#' comparison is `"descriptive only"` and every value is kept. It warns
+#' (class `ag_too_few_seeds`) before any run is made.
 #' The proposals are written to `proposals.json` in `dir` and returned.
 #' No default and no configuration is changed.
 #'
@@ -44,7 +78,8 @@
 #' @param max_usd The budget for the whole calibration, in US dollars.
 #' @param base The configuration calibrated against; [ag_reference_config()]
 #'   by default.
-#' @param seeds The seeds of the grid runs.
+#' @param seeds The seeds of the grid runs. Fewer than `min_runs` of them
+#'   give estimates only, and no proposal to change anything.
 #' @param margin The equivalence margin for [hr_experiment_report()].
 #' @param pairing_tasks How many tasks the pairing check runs.
 #' @param sandbox The sandbox kind, as in [ag_run()].
@@ -54,12 +89,36 @@
 #'   when `workers` is above 1.
 #' @param repo The repository of an [ag_task_set()] mined with
 #'   [ag_mine_tasks()].
+#' @param min_runs The fewest seeds for intervals, passed to
+#'   [hr_experiment_report()]: a whole number, 2 or more. The default is 3,
+#'   so that the default `seeds` can detect a difference;
+#'   [hr_experiment_report()]'s own default is 5, and no simulation backs
+#'   either number. For the stricter reading give `seeds = 1:5` and
+#'   `min_runs = 5`.
+#' @param adjust How the labels allow for the several arms of the grid,
+#'   passed to [hr_experiment_report()]: `"bonferroni"` (the default) or
+#'   `"none"`, which reads each arm on its own and proposes more often by
+#'   chance as the grid grows.
+#' @param tasks_changed What to do when the calibration is run again with
+#'   the same `dir` and a task has other content than the one first run
+#'   under its id, passed to both [hr_experiment()] calls (the pairing check
+#'   and the grid): `"error"` (the default) refuses, `"warning"` goes on
+#'   with a warning of class `hr_experiment_task_changed`, which is shown
+#'   although the calibration hides the experiments' other warnings, and
+#'   `"ignore"` goes on silently. An [ag_task()] is told apart by its
+#'   content, not by where its repository sits, so a moved or newly cloned
+#'   repository needs none of this.
 #' @return A list of class `ag_calibration` with `pairing` (the pairing
 #'   runs), `experiment` (the [hr_experiment()]), `report` (the
 #'   [hr_experiment_report()], or `NULL` when the budget left too little to
 #'   compare), `proposals` (a data frame: `setting`, `current`, `proposed`,
 #'   `change`, `basis`, `label`, `estimate`, `lower`, `upper`, `arm`,
-#'   `n_tasks`, `seeds`) and `spent_usd`.
+#'   `n_tasks`, `seeds`, `separable`: `TRUE` when a proposed change
+#'   rests on an arm that changes that setting alone, `FALSE` when it rests
+#'   on an arm that changes other settings too, `NA` when the value is
+#'   kept, and `selected_from`: how many compared arms change this setting,
+#'   `NA` when none was compared) and
+#'   `spent_usd`.
 #' @seealso [hr_experiment()], [hr_experiment_report()],
 #'   [ag_reference_config()]
 #' @family agent
@@ -74,12 +133,30 @@
 #' }
 ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, seeds = 1:3,
                          margin = 0.10, pairing_tasks = 2L, sandbox = NULL, workers = 1L,
-                         repo = NULL, worker_setup = NULL) {
+                         repo = NULL, worker_setup = NULL, min_runs = 3L,
+                         adjust = c("bonferroni", "none"),
+                         tasks_changed = c("error", "warning", "ignore")) {
   if (missing(max_usd) || !is.numeric(max_usd) || length(max_usd) != 1L || is.na(max_usd) ||
       max_usd <= 0) {
     ag_abort("`max_usd` must be one positive number: calibration calls the model.",
              "gr_bad_setting")
   }
+  if (!is.numeric(min_runs) || length(min_runs) != 1L || !is.finite(min_runs) ||
+      min_runs < 2 || min_runs != round(min_runs) || min_runs > .Machine$integer.max) {
+    ag_abort("`min_runs` must be one whole number, 2 or more.", "gr_bad_setting")
+  }
+  min_runs <- as.integer(min_runs)
+  if (!is.character(adjust) || !length(adjust) || anyNA(adjust) ||
+      !adjust[1L] %in% c("bonferroni", "none")) {
+    ag_abort("`adjust` must be \"bonferroni\" or \"none\".", "gr_bad_setting")
+  }
+  adjust <- adjust[1L]
+  if (!is.character(tasks_changed) || !length(tasks_changed) || anyNA(tasks_changed) ||
+      !tasks_changed[1L] %in% c("error", "warning", "ignore")) {
+    ag_abort("`tasks_changed` must be \"error\", \"warning\" or \"ignore\".",
+             "gr_bad_setting")
+  }
+  tasks_changed <- tasks_changed[1L]
   base <- base %ag||% ag_reference_config()
   if (!inherits(base, "hr_config")) ag_abort("`base` must come from hr_config().", "gr_bad_setting")
   if (inherits(tasks, "ag_task_set")) tasks <- ag_task_set_tasks(tasks, repo)
@@ -111,6 +188,18 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
     arms <- arms[setdiff(names(arms), same)]
     settings <- settings[setdiff(names(settings), same)]
   }
+  # Said before anything is spent: below `min_runs` seeds the report gives
+  # no interval, so no arm can be detected and no change proposed.
+  n_seeds <- length(unique(seeds))
+  if (n_seeds < min_runs) {
+    warning(structure(
+      class = c("ag_too_few_seeds", "gr_warning", "warning", "condition"),
+      list(message = sprintf(paste0(
+        "%d seed(s) are fewer than `min_runs` = %d: every comparison will be descriptive ",
+        "only, so this calibration can estimate but cannot propose a change. Give %d ",
+        "seeds or more, or lower `min_runs`."), n_seeds, min_runs, min_runs),
+        call = sys.call())))
+  }
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   run_usd <- base$values[["budget.max_usd"]]
   run_usd <- if (is.numeric(run_usd) && is.finite(run_usd)) run_usd else NULL
@@ -118,9 +207,10 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
 
   # 1. Pairing: the base configuration on a few tasks, once.
   pt <- tasks[seq_len(min(as.integer(pairing_tasks), length(tasks)))]
-  pairing <- suppressWarnings(hr_experiment(list(pairing = base), pt, runner,
-                                            file.path(dir, "pairing"), seeds = 1L,
-                                            max_usd = max_usd, run_usd = run_usd))
+  pairing <- ag_calibrate_quiet(hr_experiment(list(pairing = base), pt, runner,
+                                              file.path(dir, "pairing"), seeds = 1L,
+                                              max_usd = max_usd, run_usd = run_usd,
+                                              tasks_changed = tasks_changed))
   bad <- pairing$status %in% "error" |
     (pairing$status %in% "guard" & grepl("malformed|bad", pairing$stop_reason %ag||% ""))
   if (any(bad)) {
@@ -136,19 +226,22 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
 
   # 2. The grid, under what the budget has left.
   left <- max_usd - spent_pairing
-  ex <- suppressWarnings(hr_experiment(arms, tasks, runner, file.path(dir, "grid"),
-                                       seeds = seeds, max_usd = max(left, 1e-9),
-                                       run_usd = run_usd, workers = workers,
-                                       worker_setup = worker_setup,
-                                       reruns = "reference_rerun"))
+  ex <- ag_calibrate_quiet(hr_experiment(arms, tasks, runner, file.path(dir, "grid"),
+                                         seeds = seeds, max_usd = max(left, 1e-9),
+                                         run_usd = run_usd, workers = workers,
+                                         worker_setup = worker_setup,
+                                         reruns = "reference_rerun",
+                                         tasks_changed = tasks_changed))
   spent <- spent_pairing + sum(as.numeric(ex$spent_usd), na.rm = TRUE)
 
   # 3. Proposals.
   report <- tryCatch(suppressWarnings(hr_experiment_report(ex, "reference",
                                                            rerun = "reference_rerun",
-                                                           margin = margin)),
+                                                           margin = margin,
+                                                           min_runs = min_runs,
+                                                           adjust = adjust)),
                      error = function(e) NULL)
-  props <- ag_calibrate_proposals(report, settings, base, ex, seeds)
+  props <- ag_calibrate_proposals(report, settings, base, ex, seeds, arms = arms)
   out <- structure(list(pairing = pairing, experiment = ex, report = report, proposals = props,
                         spent_usd = spent, dir = dir), class = "ag_calibration")
   jsonlite::write_json(list(made = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"), model = model,
@@ -157,6 +250,16 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                        file.path(dir, "proposals.json"), auto_unbox = TRUE, pretty = TRUE,
                        digits = NA, na = "null")
   out
+}
+
+#' Run an experiment of the calibration without its warnings, except the one
+#' that says a task changed: with `tasks_changed = "warning"` the person
+#' asked to be told, and hidden it would be the same as "ignore".
+#' @noRd
+ag_calibrate_quiet <- function(expr) {
+  withCallingHandlers(expr, warning = function(w) {
+    if (!inherits(w, "hr_experiment_task_changed")) invokeRestart("muffleWarning")
+  })
 }
 
 #' @rdname ag_calibrate
@@ -174,6 +277,10 @@ print.ag_calibration <- function(x, ...) {
       cat(sprintf("  %-28s %s -> %s  (%s)\n", p$setting[i], p$current[i],
                   if (p$change[i]) p$proposed[i] else "keep", p$label[i]))
     }
+  }
+  if (any(p$change & !is.na(p$selected_from) & p$selected_from > 1L)) {
+    cat("  A proposed arm picked from several compared arms has an optimistic estimate:\n",
+        "  confirm it on other tasks or seeds.\n", sep = "")
   }
   cat("  Nothing was changed; see proposals.json.\n")
   invisible(x)
@@ -212,34 +319,157 @@ ag_config_overrides <- function(cfg) {
   stats::setNames(lapply(d$setting, function(s) cfg$values[[s]]), d$setting)
 }
 
-#' One proposal per setting of the grid.
+#' One proposal per setting of the grid, each resting only on arms in which
+#' that setting differs from the base.
+#'
+#' An arm is evidence about a setting only when the arm changes it. A
+#' setting is "detected: better" when an arm that differs from the base in
+#' that setting alone was detected better and its estimate is above the
+#' size of the rerun's difference from the reference (the report reads a
+#' difference no larger than the rerun's as noise). The numbers of a row
+#' are the family interval of the report when it has one, which holds for
+#' an arm picked by its estimate; `selected_from` counts every compared arm
+#' that changes the setting, detected or not, since the pick was made among
+#' all of them. A kept row names an arm its label speaks of. An arm that changes several
+#' settings at once and was detected better supports each of them only
+#' jointly (`separable = FALSE`), and not at all when the same arm without
+#' this setting's change was tested and detected better too: the gain is
+#' then explained without it.
+#'
+#' A setting the grid never moves from the base is "not varied from the
+#' base"; one the grid moves only in arms the report has no comparison for
+#' is "not compared (no runs)". Neither is a tested result, and the two are
+#' not the same statement.
+#'
+#' `arms` holds the configurations by arm name; without it the values are
+#' those of `settings`, compared as given.
 #' @noRd
-ag_calibrate_proposals <- function(report, settings, base, ex, seeds) {
+ag_calibrate_proposals <- function(report, settings, base, ex, seeds, arms = NULL) {
   empty <- data.frame(setting = character(0), current = character(0), proposed = character(0),
                       change = logical(0), basis = character(0), label = character(0),
                       estimate = numeric(0), lower = numeric(0), upper = numeric(0),
                       arm = character(0), n_tasks = integer(0), seeds = integer(0),
+                      separable = logical(0), selected_from = integer(0),
                       stringsAsFactors = FALSE)
   if (is.null(report)) return(empty)
   cmp <- report$comparisons
+  cmp <- cmp[cmp$arm %in% names(settings), , drop = FALSE]
+  # The interval the labels were read from, which allows for every arm.
+  if (!is.null(cmp$lower_family) && !is.null(cmp$upper_family)) {
+    cmp$lower <- cmp$lower_family
+    cmp$upper <- cmp$upper_family
+  }
+  # The size of the rerun's difference from the reference: what the same
+  # configuration run twice shows on these tasks. 0 when there is none.
+  noise <- suppressWarnings(abs(as.numeric(report$rerun$estimate %ag||% 0)[1L]))
+  if (is.na(noise)) noise <- 0
   show <- function(v) paste(format(v), collapse = "+")
   names_all <- unique(unlist(lapply(settings, names)))
-  rows <- lapply(names_all, function(s) {
-    arms <- names(settings)[vapply(settings, function(v) s %in% names(v), logical(1))]
-    c2 <- cmp[cmp$arm %in% arms, , drop = FALSE]
-    better <- c2[c2$label == "detected: better", , drop = FALSE]
-    pick <- if (nrow(better)) better[which.max(better$estimate), , drop = FALSE] else
-      c2[which.max(c2$estimate), , drop = FALSE]
-    change <- nrow(better) > 0L
-    data.frame(setting = s, current = show(base$values[[s]]),
-               proposed = show(settings[[pick$arm]][[s]]), change = change, basis = "tested",
-               label = if (change) "detected: better" else
-                 if (all(c2$label == "equivalent within margin")) "equivalent: keep" else
-                   if (all(c2$label == "descriptive only")) "too few seeds to tell: keep" else
-                     "no difference detected: keep",
-               estimate = pick$estimate, lower = pick$lower, upper = pick$upper, arm = pick$arm,
+  # No arm left to speak of (every grid row equalled the base): no proposals.
+  if (!length(names_all)) return(empty)
+  # The value an arm has for a setting: the configuration's own (normalised)
+  # value, so 5 and 5L are one value; a setting an arm does not name is at
+  # the base value.
+  val <- function(a, s) {
+    if (!is.null(arms[[a]])) return(arms[[a]]$values[[s]])
+    if (s %in% names(settings[[a]])) settings[[a]][[s]] else base$values[[s]]
+  }
+  same <- function(x, y) identical(x, y) || isTRUE(all.equal(x, y, check.attributes = FALSE))
+  differs <- lapply(stats::setNames(names(settings), names(settings)), function(a) {
+    names_all[!vapply(names_all, function(s) same(val(a, s), base$values[[s]]), logical(1))]
+  })
+  said_better <- function(a) any(cmp$label[cmp$arm == a] %in% "detected: better")
+  is_better <- function(a) {
+    k <- which(cmp$arm == a)
+    any(cmp$label[k] %in% "detected: better" & !is.na(cmp$estimate[k]) &
+          cmp$estimate[k] > noise)
+  }
+  # The arm equal to `a` except that setting `s` is back at the base value,
+  # or NULL when the grid has none.
+  without <- function(a, s) {
+    for (b in setdiff(names(settings), a)) {
+      if (s %in% differs[[b]]) next
+      if (all(vapply(setdiff(names_all, s), function(t) same(val(a, t), val(b, t)),
+                     logical(1)))) return(b)
+    }
+    NULL
+  }
+  # The arm a row rests on: the highest estimate, or, when no arm has an
+  # estimate (descriptive only), the first of them, so the row still names
+  # the arm that was the evidence.
+  best <- function(a) {
+    c2 <- cmp[cmp$arm %in% a, , drop = FALSE]
+    if (!nrow(c2)) return(c2)
+    if (all(is.na(c2$estimate))) return(c2[1L, , drop = FALSE])
+    c2[which.max(c2$estimate), , drop = FALSE]
+  }
+  row <- function(s, proposed, change, label, pick, separable, selected_from) {
+    one <- function(x) if (length(x)) x[[1]] else NA_real_
+    data.frame(setting = s, current = show(base$values[[s]]), proposed = proposed,
+               change = change, basis = "tested", label = label,
+               estimate = one(pick$estimate), lower = one(pick$lower), upper = one(pick$upper),
+               arm = if (nrow(pick)) pick$arm[[1]] else NA_character_,
                n_tasks = as.integer(report$report$n_items), seeds = length(seeds),
+               separable = separable,
+               selected_from = as.integer(selected_from),
                stringsAsFactors = FALSE)
+  }
+  rows <- lapply(names_all, function(s) {
+    in_grid <- names(settings)[vapply(differs, function(d) s %in% d, logical(1))]
+    varied <- in_grid[in_grid %in% cmp$arm]
+    if (!length(varied)) {
+      # Two different facts: the grid never moved the setting, or it did and
+      # none of those arms has a comparison (no runs before the budget ended).
+      return(row(s, show(base$values[[s]]), FALSE,
+                 if (length(in_grid)) "not compared (no runs): keep" else
+                   "not varied from the base: keep",
+                 cmp[0, , drop = FALSE], NA, NA_integer_))
+    }
+    alone <- varied[vapply(differs[varied], length, integer(1)) == 1L]
+    joint <- setdiff(varied, alone)
+    good <- alone[vapply(alone, is_better, logical(1))]
+    if (length(good)) {
+      pick <- best(good)
+      return(row(s, show(val(pick$arm, s)), TRUE, "detected: better", pick, TRUE,
+                 length(varied)))
+    }
+    jgood <- joint[vapply(joint, is_better, logical(1))]
+    explained <- vapply(jgood, function(a) {
+      b <- without(a, s)
+      !is.null(b) && is_better(b)
+    }, logical(1))
+    if (any(!explained)) {
+      pick <- best(jgood[!explained])
+      others <- setdiff(differs[[pick$arm]], s)
+      return(row(s, show(val(pick$arm, s)), TRUE,
+                 sprintf("detected: better together with %s (not separable)",
+                         paste(others, collapse = ", ")), pick, FALSE, length(varied)))
+    }
+    # Kept. The evidence is the arms that change this setting alone when the
+    # grid has any, else every arm that changes it.
+    ev <- if (length(alone)) alone else varied
+    c2 <- cmp[cmp$arm %in% ev, , drop = FALSE]
+    explained_only <- !length(alone) && length(jgood)
+    # The arms the report called better (none of them beat the rerun's
+    # difference, or the row would not be here).
+    sb <- ev[vapply(ev, said_better, logical(1))]
+    # The row names an arm its label speaks of: a label about arms that were
+    # detected rests on one of those, not on an undetected arm that happens
+    # to have a higher estimate.
+    pick <- best(if (explained_only) jgood else if (length(sb)) sb else ev)
+    label <- if (explained_only) {
+      "better only in arms that are also better without this change: keep"
+    } else if (length(sb)) {
+      "detected: better, but no larger than the rerun's difference: keep"
+    } else if (all(c2$label %in% "equivalent within margin")) {
+      "equivalent: keep"
+    } else if (all(c2$label %in% "descriptive only")) {
+      "too few seeds to tell: keep"
+    } else {
+      "no difference detected: keep"
+    }
+    row(s, if (nrow(pick)) show(val(pick$arm, s)) else show(base$values[[s]]), FALSE, label,
+        pick, NA, length(varied))
   })
   out <- do.call(rbind, rows)
   rownames(out) <- NULL

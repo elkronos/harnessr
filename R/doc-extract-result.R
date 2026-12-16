@@ -83,12 +83,17 @@
 #'   \describe{
 #'     \item{`table`}{One row per document: `document`, one column per field in
 #'       the schema and of that field's type, then `n_filled`, `n_unverified`,
-#'       `conflicts`, `status`, `duplicate_of`, `error` (with
+#'       `unknown_fields`, `conflicts`, `status`, `duplicate_of`, `error` (with
 #'       `agreement_columns = TRUE`, a `<field>_agreement` and a
 #'       `<field>_conflict` column for each field after the field columns;
 #'       with `resolve = "model"`, a `model_picks` column after `error`: the
 #'       fields whose value a model call chose, comma-separated, or `NA` when
-#'       none was). `status` is the run
+#'       none was). `unknown_fields` names the fields whose empty cell in
+#'       that row is unknown and not a finding, comma-separated, or `NA` when
+#'       there is none: a value was given that could not be read as the
+#'       field's type ("120 (60 per arm)" in an integer field), or a request
+#'       failed and the field may sit in the part that was not read.
+#'       [gr_extract_agreement()] leaves those cells out. `status` is the run
 #'       status from `summary`, except that a document some of whose extraction
 #'       requests failed is `"incomplete"` (or `"failed"` if all did), and one
 #'       whose extraction requests all succeeded is not `"failed"` for another
@@ -501,6 +506,22 @@ extraction_table <- function(docs, answers, fields, summary, agreement_columns =
     length(setdiff(here, supported)) + length(a$notes$dropped_unverified) +
       length(a$notes$unreadable)
   }, integer(1), USE.NAMES = FALSE)
+  # Which of the row's empty cells are unknown rather than not reported: a
+  # value was given that could not be read as the field's type, or a request
+  # failed and the field may sit in the part that was not read. The answers are
+  # dropped by default and nothing else in the table names these cells, so
+  # without this column gr_extract_agreement() scores each as "not reported".
+  # `notes$unreadable` is read too: a store written before `unknown` was
+  # recorded still carries it, and a cell left off this list is counted as a
+  # finding. Field names only, so a note holding anything else adds nothing.
+  tab$unknown_fields <- vapply(docs, function(d) {
+    a <- answers[[d]]
+    u <- if (is.null(a)) NULL else {
+      union(as.character(unlist(a$notes$unknown)), as.character(unlist(a$notes$unreadable)))
+    }
+    u <- names(fields)[names(fields) %in% u]
+    if (!length(u)) NA_character_ else paste(u, collapse = ", ")
+  }, character(1), USE.NAMES = FALSE)
   tab$conflicts <- vapply(docs, function(d) {
     a <- answers[[d]]
     cf <- if (is.null(a)) NULL else a$notes$conflicts

@@ -1,0 +1,213 @@
+---
+title: "Map of harnessr"
+description: >
+  The main functions of each layer, grouped by what they do. Choose one for
+  what it does, its arguments and where it is explained.
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, results = "asis", comment = NA)
+library(harnessr)
+```
+
+This page shows the main functions of each layer, in the order a piece of
+work meets them. Choose a function to see what it does, its arguments with
+their defaults, and links to its help page and to the guide section that
+explains it. It is not every function: the
+[reference index](../reference/index.html) lists all of them by what they
+do, and [All articles](articles.html) says what each guide covers.
+
+```{r build}
+esc <- function(x) {
+  x <- gsub("&", "&amp;", x, fixed = TRUE)
+  x <- gsub("<", "&lt;", x, fixed = TRUE)
+  x <- gsub(">", "&gt;", x, fixed = TRUE)
+  gsub('"', "&quot;", x, fixed = TRUE)
+}
+# The map: one row per function shown. map.csv sits beside this file.
+map <- utils::read.csv("map.csv", stringsAsFactors = FALSE, na.strings = character(0))
+
+# Help pages, for each function's title, description and arguments.
+db <- tools::Rd_db("harnessr")
+rd_tag <- function(x) attr(x, "Rd_tag") %||% ""
+`%||%` <- function(a, b) if (is.null(a)) b else a
+rd_text <- function(x) {
+  if (is.character(x)) return(paste(x, collapse = ""))
+  if (rd_tag(x) %in% c("\\Sexpr", "\\out", "\\if", "\\ifelse")) return("")
+  if (identical(rd_tag(x), "\\href") && length(x) == 2L) return(rd_text(x[[2]]))
+  paste(vapply(x, rd_text, character(1)), collapse = "")
+}
+squash <- function(s) trimws(gsub("[[:space:]]+", " ", s))
+rd_part <- function(rd, tag) Filter(function(p) identical(rd_tag(p), tag), rd)
+rd_aliases <- lapply(db, function(rd) vapply(rd_part(rd, "\\alias"), rd_text, character(1)))
+topic_of <- function(fn) {
+  hit <- names(rd_aliases)[vapply(rd_aliases, function(a) fn %in% a, logical(1))]
+  if (length(hit) != 1L) stop(sprintf("The map names %s(), which has no single help page.", fn))
+  hit
+}
+first_sentences <- function(s, max_chars = 320L) {
+  s <- squash(s)
+  parts <- strsplit(s, "(?<=[.])\\s+(?=[A-Z`])", perl = TRUE)[[1]]
+  out <- parts[1]
+  for (p in parts[-1]) if (nchar(out) + nchar(p) < max_chars) out <- paste(out, p) else break
+  out
+}
+rd_args <- function(rd) {
+  sec <- rd_part(rd, "\\arguments")
+  if (!length(sec)) return(character(0))
+  items <- Filter(function(p) identical(rd_tag(p), "\\item"), sec[[1]])
+  out <- character(0)
+  for (it in items) {
+    nm <- strsplit(squash(rd_text(it[[1]])), ",\\s*")[[1]]
+    out[nm] <- squash(rd_text(it[[2]]))
+  }
+  out
+}
+default_of <- function(v) {
+  if (is.symbol(v) && !nzchar(as.character(v))) return("")
+  s <- paste(deparse(v, width.cutoff = 500L), collapse = " ")
+  if (nchar(s) > 60L) paste0(substr(s, 1, 57), "...") else s
+}
+
+# Where a guide's section is: its explicit id, or the id pandoc gives it.
+guide_ids <- function(guide) {
+  lines <- readLines(file.path("..", paste0(guide, ".Rmd")), warn = FALSE, encoding = "UTF-8")
+  heads <- sub("^#{2,3}\\s+", "", grep("^#{2,3}\\s", lines, value = TRUE))
+  id <- ifelse(grepl("\\{#[^}]+\\}\\s*$", heads),
+               sub("^.*\\{#([^}]+)\\}\\s*$", "\\1", heads), NA_character_)
+  text <- trimws(sub("\\s*\\{#[^}]+\\}\\s*$", "", heads))
+  auto <- tolower(gsub("`", "", text, fixed = TRUE))
+  auto <- gsub("[^a-z0-9 _.-]", "", auto)
+  auto <- gsub("\\s+", "-", trimws(auto))
+  stats::setNames(ifelse(is.na(id), auto, id), text)
+}
+guide_title <- function(guide) {
+  lines <- readLines(file.path("..", paste0(guide, ".Rmd")), warn = FALSE, encoding = "UTF-8")
+  sub('^title: "(.*)"\\s*$', "\\1", grep("^title:", lines, value = TRUE)[1])
+}
+guide_link <- function(guide, section) {
+  if (!nzchar(section)) return(list(href = paste0(guide, ".html"), text = guide_title(guide)))
+  ids <- guide_ids(guide)
+  if (!section %in% names(ids)) {
+    stop(sprintf("The map names the section '%s' of the %s guide, which has no such heading.",
+                 section, guide))
+  }
+  list(href = sprintf("%s.html#%s", guide, ids[[section]]),
+       text = sprintf("“%s” in %s", gsub("`", "", section, fixed = TRUE),
+                      guide_title(guide)))
+}
+
+ns <- asNamespace("harnessr")
+exports <- getNamespaceExports("harnessr")
+panel <- function(fn, guide, section) {
+  if (!fn %in% exports) stop(sprintf("The map names %s(), which harnessr does not export.", fn))
+  topic <- topic_of(fn)
+  rd <- db[[topic]]
+  title <- squash(rd_text(rd_part(rd, "\\title")[[1]]))
+  desc <- first_sentences(rd_text(rd_part(rd, "\\description")[[1]]))
+  f <- get(fn, envir = ns)
+  fm <- formals(f)
+  docs <- rd_args(rd)
+  rows <- vapply(names(fm), function(a) {
+    d <- default_of(fm[[a]])
+    sprintf("<tr><td><code>%s</code></td><td>%s</td><td>%s</td></tr>", esc(a),
+            if (nzchar(d)) sprintf("<code>%s</code>", esc(d)) else "",
+            esc(first_sentences(docs[a] %||% "", 200L) %||% ""))
+  }, character(1))
+  rows[is.na(rows)] <- ""
+  g <- guide_link(guide, section)
+  # An article, not a section: the site builder moves a section's id onto
+  # its heading, and the panel opens by its own id.
+  c(sprintf("<article class=\"map-panel\" id=\"fn-%s\" aria-label=\"%s()\">", fn, esc(fn)),
+    "<a class=\"map-close\" href=\"#map\" aria-label=\"Close\">Close</a>",
+    sprintf("<h3 data-toc-skip><code>%s()</code></h3>", esc(fn)),
+    sprintf("<p class=\"map-title\">%s</p>", esc(title)),
+    sprintf("<p>%s</p>", esc(desc)),
+    sprintf("<p class=\"map-links\"><a href=\"../reference/%s\">Help page</a> <a href=\"%s\">%s</a></p>",
+            sub("[.]Rd$", ".html", topic), g$href, esc(g$text)),
+    if (length(rows)) c("<table class=\"map-args\"><caption>Arguments</caption>",
+                        "<thead><tr><th scope=\"col\">Argument</th><th scope=\"col\">Default</th>",
+                        "<th scope=\"col\">What it is</th></tr></thead><tbody>", rows,
+                        "</tbody></table>"),
+    "</article>")
+}
+
+ref_anchor <- c(Core = "core", Documents = "documents", `Coding agent` = "coding-agent")
+prefix <- c(Core = "hr_", Documents = "gr_", `Coding agent` = "ag_")
+out <- "<nav id=\"map\" class=\"map\" aria-label=\"Main functions, by layer\">"
+for (layer in unique(map$layer)) {
+  rows <- map[map$layer == layer, , drop = FALSE]
+  n_all <- sum(startsWith(exports, prefix[[layer]]))
+  out <- c(out, sprintf("<section class=\"map-layer\"><h2>%s</h2>", esc(layer)))
+  for (g in unique(rows$group)) {
+    fns <- rows$fn[rows$group == g]
+    out <- c(out, sprintf("<section class=\"map-group\"><h3 data-toc-skip>%s</h3><ul>", esc(g)),
+             sprintf("<li><a class=\"map-box\" href=\"#fn-%s\"><code>%s()</code></a></li>", fns, esc(fns)),
+             "</ul></section>")
+  }
+  out <- c(out,
+           sprintf(paste0("<p class=\"map-all\"><a href=\"../reference/index.html#%s\">See all %d ",
+                          "<code>%s</code> functions, by what they do</a></p>"),
+                   ref_anchor[[layer]], n_all, prefix[[layer]]),
+           "</section>")
+}
+out <- c(out, "</nav>", "<aside class=\"map-panels\" aria-label=\"The chosen function\">")
+for (i in seq_len(nrow(map))) out <- c(out, panel(map$fn[i], map$guide[i], map$section[i]))
+out <- c(out, "</aside>")
+cat(c("```{=html}", out, "```"), sep = "\n")
+```
+
+```{=html}
+<style>
+.map-layer { display: flex; flex-wrap: wrap; gap: 0.75rem; border: 1px solid var(--bs-border-color, #c9d1d9); border-radius: 8px; padding: 0.75rem 1rem; margin: 1rem 0; }
+.map-layer > h2 { flex: 1 0 100%; font-size: 1.15rem; margin: 0; border: 0; padding: 0; }
+.map-group { flex: 1 1 13rem; min-width: 13rem; }
+.map-group h3 { font-size: 0.95rem; margin: 0 0 0.35rem; }
+.map-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.map-box { display: block; padding: 0.3rem 0.5rem; border: 1px solid var(--bs-border-color, #c9d1d9); border-radius: 6px; text-decoration: none; background: var(--bs-tertiary-bg, #f6f8fa); overflow-wrap: anywhere; }
+.map-box code { font-size: 0.85rem; background: none; padding: 0; }
+.map-box:hover, .map-box:focus, .map-box[aria-current="true"] { border-color: var(--bs-link-color, #0969da); outline: 2px solid var(--bs-link-color, #0969da); outline-offset: 1px; }
+.map-all { flex: 1 0 100%; margin: 0; font-size: 0.9rem; }
+.map-panel { display: none; position: fixed; left: 0; right: 0; bottom: 0; max-height: 55vh; overflow: auto; z-index: 1030; padding: 1rem 1.25rem; background: var(--bs-body-bg, #fff); border-top: 2px solid var(--bs-link-color, #0969da); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.15); }
+.map-panel:target { display: block; }
+.map-panel h3 { margin-top: 0; }
+.map-title { font-weight: 600; }
+.map-close { float: right; }
+.map-links a { display: inline-block; margin-right: 1.25rem; }
+.map-args { width: 100%; font-size: 0.9rem; }
+.map-args caption { caption-side: top; font-weight: 600; }
+.map-args td, .map-args th { padding: 0.2rem 0.5rem 0.2rem 0; vertical-align: top; }
+@media print { .map-panel { display: block; position: static; max-height: none; box-shadow: none; } .map-close { display: none; } }
+</style>
+<script>
+(function () {
+  // The panels open through the address alone (:target), so this is only a
+  // refinement: keep the page where it is, mark the chosen box, close on Escape.
+  var boxes = document.querySelectorAll(".map-box");
+  function mark() {
+    var id = location.hash;
+    boxes.forEach(function (b) {
+      if (b.getAttribute("href") === id) b.setAttribute("aria-current", "true");
+      else b.removeAttribute("aria-current");
+    });
+  }
+  function go(hash) {
+    var y = window.scrollY;
+    location.hash = hash;
+    window.scrollTo(window.scrollX, y);
+    mark();
+  }
+  boxes.forEach(function (b) {
+    b.addEventListener("click", function (e) { e.preventDefault(); go(b.getAttribute("href")); });
+  });
+  document.querySelectorAll(".map-close").forEach(function (c) {
+    c.addEventListener("click", function (e) { e.preventDefault(); go("#map"); });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && /^#fn-/.test(location.hash)) go("#map");
+  });
+  window.addEventListener("hashchange", mark);
+  mark();
+})();
+</script>
+```

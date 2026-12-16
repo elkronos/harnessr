@@ -9,21 +9,33 @@
 #'
 #' `ag_report()` writes one HTML page for a run: its terminal state and why
 #' it stopped, the steps, calls and dollars, the test rounds, the patch, and
-#' then the trace's report ([hr_trace_html()]) with every request and the
-#' tool, policy, guard and checkpoint events. [ag_run()] writes it to
+#' then the trace's report ([hr_trace_html()]) with every request and a
+#' section for each type of typed event the run recorded, such as run
+#' setup, tool calls, policy decisions, compactions, caps, guards, repair
+#' rounds and checkpoints (see [hr_trace_event()]). [ag_run()] writes it to
 #' `report.html` in the run folder.
+#'
+#' The page has no timeline. For one, write the trace's own report:
+#' `hr_trace_html(file.path(run_dir, "trace.json"), timeline = TRUE)`.
 #'
 #' @param result An `ag_result` from [ag_run()] or [ag_result()], or a run
 #'   folder.
 #' @param path Where to write the page; `report.html` in the run folder
 #'   when `NULL`.
 #' @return `path`, invisibly.
-#' @seealso [ag_run()], [hr_trace_html()]
+#' @seealso [ag_run()], [ag_result()], [ag_diagnose()] for what went wrong
+#'   across runs, [ag_trace_mine()], [hr_trace_html()], and
+#'   `vignette("observe")`
 #' @family agent
 #' @export
 #' @examples
 #' \dontrun{
+#' # Not run: `res` is the result of the scripted run in the examples of
+#' # ?ag_run, which needs git.
 #' browseURL(ag_report(res))
+#'
+#' # The same trace with a timeline of its steps.
+#' browseURL(hr_trace_html(file.path(res$run_dir, "trace.json"), timeline = TRUE))
 #' }
 ag_report <- function(result, path = NULL) {
   if (ag_is_string(result)) result <- ag_result(result)

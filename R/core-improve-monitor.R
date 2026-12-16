@@ -11,9 +11,30 @@
 #'
 #' `hr_monitor()` compares the last `window` runs with the `window` runs
 #' before them, in the order given: the pass rate (a difference of two
-#' proportions with a Wald interval), the mean cost per run and the mean
+#' proportions with a Wald interval, or a Newcombe interval when
+#' `pass_interval` asks for one), the mean cost per run and the mean
 #' denials per run (Welch intervals). A metric drifted when its interval
 #' leaves out zero.
+#'
+#' An interval can have no width: the Wald interval when every run of each
+#' window passed or every run failed, a Welch interval when the value is the
+#' same for every run of each window. Such an interval is the change itself,
+#' so it leaves out zero whenever the two windows differ, and the metric
+#' drifted: all passing then all failing is a drift, and so is a constant
+#' cost that became another constant cost.
+#'
+#' A zero-width interval claims more certainty than a few runs can give: two
+#' known costs of 0.1 followed by two of 0.2 give the interval 0.1 to 0.1.
+#' So a zero-width interval counts as a drift only when each window has at
+#' least `min_known` known (non-missing) values of the metric. With fewer,
+#' the metric is not marked as drifted, no proposal is drafted from it, and
+#' it is listed in `undecided` and named in the printed report: the monitor
+#' could not judge it. The table still shows the change and the interval as
+#' computed. `min_known` applies to zero-width intervals only; an interval
+#' with width already reflects how many values it was built from. For the
+#' pass rate, `pass_interval = "newcombe"` gives an interval that keeps its
+#' width at 0 and 1, so it never needs the floor. A window with no known
+#' outcome has no interval, and the metric is not marked as drifted.
 #'
 #' With `mode = "report"` the result says what drifted. With
 #' `mode = "propose"` it also drafts, for each drift, a hypothesis to test
@@ -27,13 +48,34 @@
 #' @param window How many runs each window holds.
 #' @param mode `"report"`, `"propose"` or `"off"`. When not given, the
 #'   `improve.mode` of `config`, or `"report"` without one.
-#' @param conf The confidence level of the intervals.
+#' @param conf The confidence level of the intervals, a number strictly
+#'   between 0 and 1.
 #' @param config A run configuration from [hr_config()], or `NULL`. Its
 #'   `improve.mode` sets `mode` when `mode` is not given.
+#' @param pass_interval The interval for the change in pass rate: `"wald"`
+#'   (the default), or `"newcombe"`, the hybrid score interval built from the
+#'   Wilson interval of each window (Newcombe 1998, method 10), which does
+#'   not collapse to a point when a pass rate is 0 or 1.
+#' @param min_known The fewest known (non-missing) values each window must
+#'   have before a zero-width interval may count as a drift: a whole number
+#'   of at least 1, or `NULL` (the default) for the floor that matches
+#'   `conf`. That floor is the smallest count `n` at which two constant
+#'   windows of `n` values that differ are significant at level `1 - conf`
+#'   under an exact two-sided permutation test, whose p-value is
+#'   `2 / choose(2 * n, n)` (for the pass rate this is Fisher's exact test of
+#'   all passing against all failing): 3 at `conf = 0.9`, 4 at 0.95, 5 at
+#'   0.99. It is chosen so that a zero-width interval is not trusted where
+#'   an exact test at the same level would not reject. `min_known = 1` lets
+#'   every zero-width interval count. The cost and denial metrics need two
+#'   known values in each window to have an interval at all, whatever
+#'   `min_known` is.
 #' @return An object of class `hr_monitor`: a list with `table` (one row per
 #'   metric: `metric`, `before`, `recent`, `change`, `lower`, `upper`,
-#'   `drifted`), `drifted` (the metrics that drifted), `proposals` (under
-#'   `"propose"`, a data frame of `metric` and `hypothesis`) and `mode`.
+#'   `drifted`), `drifted` (the metrics that drifted), `undecided` (the
+#'   metrics whose zero-width interval leaves out zero but has fewer than
+#'   `min_known` known values in a window, so they were not judged),
+#'   `min_known` (the floor used), `proposals` (under `"propose"`, a data
+#'   frame of `metric` and `hypothesis`), `mode` and `window`.
 #'   `NULL`, invisibly, under `"off"`.
 #' @seealso [hr_propose()], [hr_gate()], [hr_drift_check()] for drift of a
 #'   frozen benchmark
@@ -47,7 +89,8 @@
 #' # The mode a run configuration sets.
 #' hr_monitor(runs, window = 20, config = hr_config(improve.mode = "propose"))$proposals
 hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"), conf = 0.95,
-                       config = NULL) {
+                       config = NULL, pass_interval = c("wald", "newcombe"), min_known = NULL) {
+  pass_interval <- match.arg(pass_interval)
   if (!is.null(config)) {
     config_check(config)
     if (missing(mode)) mode <- config$values[["improve.mode"]] %||% "off"
@@ -70,6 +113,17 @@ hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"),
     gr_abort(sprintf("The monitor needs %d runs for two windows of %d; there are %d.",
                      2L * window, window, nrow(runs)), class = "gr_bad_setting")
   }
+  if (!is.numeric(conf) || length(conf) != 1L || is.na(conf) || conf <= 0 || conf >= 1) {
+    gr_abort("`conf` must be a number strictly between 0 and 1.", class = "gr_bad_setting")
+  }
+  if (is.null(min_known)) {
+    min_known <- monitor_min_known(conf)
+  } else if (!is.numeric(min_known) || length(min_known) != 1L || is.na(min_known) ||
+             min_known < 1 || min_known != round(min_known)) {
+    gr_abort("`min_known` must be a whole number of at least 1, or NULL for the floor that matches `conf`.",
+             class = "gr_bad_setting")
+  }
+  min_known <- as.integer(min_known)
   n <- nrow(runs)
   recent <- seq.int(n - window + 1L, n)
   before <- seq.int(n - 2L * window + 1L, n - window)
@@ -78,8 +132,20 @@ hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"),
   p <- as.logical(pass)
   pb <- mean(p[before], na.rm = TRUE)
   pr <- mean(p[recent], na.rm = TRUE)
-  se <- sqrt(pb * (1 - pb) / sum(!is.na(p[before])) + pr * (1 - pr) / sum(!is.na(p[recent])))
-  rows[[1]] <- monitor_row("pass_rate", pb, pr, se, z)
+  nb <- sum(!is.na(p[before]))
+  nr <- sum(!is.na(p[recent]))
+  if (pass_interval == "newcombe") {
+    wb <- monitor_wilson(pb, nb, z)
+    wr <- monitor_wilson(pr, nr, z)
+    rows[[1]] <- monitor_row("pass_rate", pb, pr,
+                             lower = (pr - pb) - sqrt((pr - wr[[1]])^2 + (wb[[2]] - pb)^2),
+                             upper = (pr - pb) + sqrt((wr[[2]] - pr)^2 + (pb - wb[[1]])^2),
+                             known = min(nb, nr), min_known = min_known)
+  } else {
+    se <- sqrt(pb * (1 - pb) / nb + pr * (1 - pr) / nr)
+    rows[[1]] <- monitor_row("pass_rate", pb, pr, (pr - pb) - z * se, (pr - pb) + z * se,
+                             known = min(nb, nr), min_known = min_known)
+  }
   welch <- function(nm, v) {
     v <- suppressWarnings(as.numeric(v))
     a <- v[before][!is.na(v[before])]
@@ -89,12 +155,15 @@ hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"),
     df <- if (se > 0) se^4 / ((stats::var(a) / length(a))^2 / (length(a) - 1) +
                                 (stats::var(b) / length(b))^2 / (length(b) - 1)) else Inf
     q <- if (is.finite(df)) stats::qt(1 - (1 - conf) / 2, df) else z
-    monitor_row(nm, mean(a), mean(b), se, q)
+    monitor_row(nm, mean(a), mean(b), (mean(b) - mean(a)) - q * se, (mean(b) - mean(a)) + q * se,
+                known = min(length(a), length(b)), min_known = min_known)
   }
   if (!is.null(runs$spent_usd)) rows[[length(rows) + 1L]] <- welch("usd_per_run", runs$spent_usd)
   if (!is.null(runs$denials)) rows[[length(rows) + 1L]] <- welch("denials_per_run", runs$denials)
   tab <- do.call(rbind, Filter(Negate(is.null), rows))
   drifted <- tab$metric[tab$drifted]
+  undecided <- tab$metric[tab$undecided]
+  tab$undecided <- NULL
   proposals <- NULL
   if (mode == "propose") {
     say <- c(pass_rate = "the pass rate", usd_per_run = "the cost per run",
@@ -109,17 +178,59 @@ hr_monitor <- function(runs, window = 20L, mode = c("report", "propose", "off"),
       }, character(1)), stringsAsFactors = FALSE, row.names = NULL)
   }
   structure(list(table = tab, drifted = drifted, proposals = proposals, mode = mode,
-                 window = window), class = "hr_monitor")
+                 window = window, undecided = undecided, min_known = min_known),
+            class = "hr_monitor")
 }
 
 #' One metric's row: the two means, the change and its interval.
+#'
+#' The metric drifted when the interval leaves out zero. That holds for an
+#' interval with no width too (two windows, each constant): it is the change
+#' itself, so the metric drifted when the windows differ. Two constants that
+#' differ only by rounding in their means are the same constant. An interval
+#' that could not be computed marks nothing.
+#'
+#' A zero-width interval is trusted only when the smaller window has at
+#' least `min_known` known values (`known` is that smaller count). With
+#' fewer, a change that would have been a drift is `undecided` instead: not
+#' a drift, and not a finding of no drift either. The caller takes the
+#' `undecided` column off the table.
 #' @noRd
-monitor_row <- function(metric, before, recent, se, q) {
+monitor_row <- function(metric, before, recent, lower, upper, known = Inf, min_known = 1L) {
   change <- recent - before
+  computed <- is.finite(lower) && is.finite(upper)
+  point <- computed && lower == upper
+  rounding <- point && abs(change) <= 8 * .Machine$double.eps * max(abs(before), abs(recent))
+  out <- computed && !rounding && (lower > 0 || upper < 0)
+  thin <- point && !(known >= min_known)
   data.frame(metric = metric, before = before, recent = recent, change = change,
-             lower = change - q * se, upper = change + q * se,
-             drifted = is.finite(se) && se > 0 && (change - q * se > 0 || change + q * se < 0),
+             lower = lower, upper = upper,
+             drifted = out && !thin, undecided = out && thin,
              stringsAsFactors = FALSE)
+}
+
+#' The default floor of known values a window for a zero-width interval.
+#'
+#' The smallest `n` at which two constant windows of `n` values that differ
+#' are significant at `1 - conf` under an exact two-sided permutation test:
+#' of the `choose(2n, n)` ways to split the pooled values into two windows,
+#' two are as extreme as the one seen, so the p-value is `2 / choose(2n, n)`.
+#' @noRd
+monitor_min_known <- function(conf) {
+  # The small tolerance keeps 2 / 20 at conf = 0.9 from failing on rounding
+  # in `1 - conf`.
+  n <- 1L
+  while (2 / choose(2 * n, n) > (1 - conf) * (1 + 1e-9)) n <- n + 1L
+  n
+}
+
+#' The Wilson score interval of a proportion `p` of `n`, at quantile `z`.
+#' @noRd
+monitor_wilson <- function(p, n, z) {
+  if (!is.finite(p) || n < 1L) return(c(NA_real_, NA_real_))
+  mid <- (p + z^2 / (2 * n)) / (1 + z^2 / n)
+  half <- z * sqrt(p * (1 - p) / n + z^2 / (4 * n^2)) / (1 + z^2 / n)
+  c(max(0, mid - half), min(1, mid + half))
 }
 
 #' @export
@@ -127,6 +238,10 @@ print.hr_monitor <- function(x, ...) {
   cat(sprintf("<hr_monitor> %s, two windows of %d runs: %s\n", x$mode, x$window,
               if (length(x$drifted)) paste("drifted:", paste(x$drifted, collapse = ", "))
               else "no drift"))
+  if (length(x$undecided)) {
+    cat(sprintf("not judged, too few known values (fewer than %d in a window): %s\n",
+                x$min_known, paste(x$undecided, collapse = ", ")))
+  }
   print(x$table, row.names = FALSE, digits = 3)
   invisible(x)
 }

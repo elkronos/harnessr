@@ -32,7 +32,8 @@ applies to the next run.
 stage. In an interactive session, also keep one line up to date with how
 many chunks a long read has done and what the run has spent.}
 \item{\code{model} ("gpt-5.6-terra")}{Default chat model. The default is a
-reasoning model, which does not accept \code{temperature}.}
+reasoning model registered with \code{supports_temperature = FALSE}, so its
+requests carry no \code{temperature}.}
 \item{\code{embedding_model} ("text-embedding-3-small")}{Default embedding model.}
 \item{\code{tokenizer} ("heuristic")}{Token counter: \code{"heuristic"} (conservative,
 no dependencies), \code{"words"}, \code{"chars"}, \code{"tiktoken"} (needs reticulate),

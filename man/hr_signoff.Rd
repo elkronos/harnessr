@@ -15,7 +15,12 @@ hr_signoff(gate, by, note = "")
 }
 \value{
 An object of class \code{hr_signoff}: a list with \code{proposal},
-\code{proposal_hash}, \code{gate_hash}, \code{by}, \code{note}, \code{signed_at} and \code{hash}.
+\code{proposal_hash}, \code{gate_hash}, \code{registration_checked} (from the gate:
+\code{FALSE} when some run carried no start time, so the gate could not check
+it was made after the proposal was registered), \code{budget_checked} (from
+the gate: \code{FALSE} when some run did not say what it cost, so the gate
+could not check the proposal's budget), \code{by}, \code{note}, \code{signed_at} and
+\code{hash}.
 }
 \description{
 \code{hr_signoff()} records that a person read a passed \code{\link[=hr_gate]{hr_gate()}} and accepts
@@ -28,8 +33,8 @@ decided.
 p <- hr_propose("short", hr_contrast("short", "long", margin = 0.1),
                 change = list(prompt = "short"), hypothesis = "As good, and cheaper.",
                 max_usd = 5)
-runs <- data.frame(arm = rep(c("short", "long"), 6), task = rep(paste0("h", 1:6), each = 2),
-                   correct = TRUE, spent_usd = rep(c(0.01, 0.02), 6))
+runs <- data.frame(arm = rep(c("short", "long"), 40), task = rep(paste0("h", 1:40), each = 2),
+                   correct = TRUE, spent_usd = rep(c(0.01, 0.02), 40))
 hr_signoff(hr_gate(p, runs), by = "A. Person", note = "Read the runs.")
 }
 \seealso{

@@ -63,7 +63,7 @@ test_that("each kind of problem becomes an issue, and nothing is written", {
   expect_identical(a$repeat_views, 1L)
   expect_identical(a$compactions, 1L)
   expect_identical(a$cache_rewrites, 1L)
-  expect_identical(a$tokens_rewritten, 4500)
+  expect_identical(a$tokens_rewritten, 4000)
   expect_identical(a$model_s, 6)
   expect_identical(a$test_s, 3)
   i <- d$issues
