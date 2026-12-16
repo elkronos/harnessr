@@ -1,0 +1,64 @@
+layer,group,fn,guide,section
+Core,Call a model,hr_call,core,A first call
+Core,Call a model,hr_client,core,Clients
+Core,Call a model,hr_mock_client,core,Clients
+Core,Call a model,hr_schema,core,Structured replies
+Core,Call a model,hr_tool_loop,core,Tool calls
+Core,Limit and pay once,hr_governor,runs,Limits
+Core,Limit and pay once,hr_options,runs,Limits
+Core,Limit and pay once,hr_cache_client,runs,Paying once
+Core,Limit and pay once,hr_replay_client,runs,Replaying a run
+Core,Models and context,hr_register_model,models,Adding a model or changing one
+Core,Models and context,hr_estimate_cost,models,Reading a cost estimate: `hr_estimate_cost()`
+Core,Models and context,hr_count_tokens,models,Counting tokens
+Core,Models and context,hr_budget,context,How much room a prompt has: `hr_budget()`
+Core,Models and context,hr_context_fit,context,Fitting pieces into a budget: `hr_context_fit()`
+Core,Models and context,hr_context_apply,context,Context strategies
+Core,Record a run,hr_trace,core,The trace
+Core,Record a run,hr_trace_save,sharing,Trace files
+Core,Record a run,hr_store,sharing,A run store
+Core,Read a run back,hr_trace_events,observe,What did it do?
+Core,Read a run back,hr_trace_html,observe,The report and the timeline
+Core,Read a run back,hr_trace_cost,observe,What did it cost?
+Core,Read a run back,hr_module_indicators,observe,What did each module change?
+Core,Read a run back,hr_context_replay,observe,"Another context strategy, offline"
+Core,Compose and configure,hr_step,compose,Steps
+Core,Compose and configure,hr_chain,compose,Chains
+Core,Compose and configure,hr_config,configuration,Building a configuration
+Core,Compose and configure,hr_register,extending,Registering any kind with hr_register()
+Core,Measure and compare,hr_benchmark,evaluate,Running a benchmark
+Core,Measure and compare,hr_report,evaluate,Reading the report
+Core,Measure and compare,hr_experiment,experiments,Running an experiment
+Core,Measure and compare,hr_judge,judges,Asking a judge
+Core,Measure and compare,hr_gate,experiments,From runs to a change
+Documents,Ask a question,answer_document,harnessr,
+Documents,Ask a question,gr_recipe,readers,Recipes
+Documents,Ingest,gr_ingest,ingest,What ingestion produces
+Documents,Ingest,gr_clean,ingest,Cleaning
+Documents,Ingest,gr_inventory,ingest,Before reading a whole folder
+Documents,Segment,gr_segment,segment,What segmentation produces
+Documents,Segment,gr_chunk_stats,segment,Comparing segmentations
+Documents,Read,gr_read,readers,The readers
+Documents,Read,gr_readers,readers,Listing the readers
+Documents,Read,gr_verify_evidence,readers,Checking what an answer rests on
+Documents,Review many documents,gr_read_many,review,Reading many documents
+Documents,Review many documents,gr_search,review,From a search to a review
+Documents,Review many documents,gr_screen,review,"The review: protocol, screen, extract, write"
+Documents,Review many documents,gr_extract,review,"The review: protocol, screen, extract, write"
+Documents,Review many documents,gr_synthesise,review,"The review: protocol, screen, extract, write"
+Documents,Review many documents,gr_audit_report,review,Counting and reporting the run
+Coding agent,Task and run,ag_task,agent,A repository and a task
+Coding agent,Task and run,ag_run,agent,A run
+Coding agent,Task and run,ag_resume,agent,"Stopping, resuming and replaying"
+Coding agent,Task and run,ag_replay,agent,"Stopping, resuming and replaying"
+Coding agent,Policy and sandbox,ag_policy,agent-safety,The policy
+Coding agent,Policy and sandbox,ag_sandbox,agent-safety,Sandboxes
+Coding agent,Policy and sandbox,ag_audit,agent-safety,Auditing runs
+Coding agent,Policy and sandbox,ag_tool,extending,A read-only tool for the coding agent
+Coding agent,Read a run back,ag_result,agent,The run folder
+Coding agent,Read a run back,ag_report,agent,What a run did
+Coding agent,Read a run back,ag_diagnose,agent,What a run did
+Coding agent,Read a run back,ag_trace_mine,agent,What a run did
+Coding agent,Compare settings,ag_task_set,experiments,Task sets
+Coding agent,Compare settings,ag_experiment_runner,experiments,Coding-agent runs as experiment runs
+Coding agent,Compare settings,ag_calibrate,experiments,Calibration

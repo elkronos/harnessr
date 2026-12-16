@@ -71,6 +71,10 @@ test_that("the articles groups list every vignette once, and the Articles menu f
   groups <- pkgdown_article_groups(yml)
   listed <- unlist(lapply(groups, `[[`, "contents"))
   vignettes <- sub("\\.Rmd$", "", list.files(vig, pattern = "\\.Rmd$"))
+  # Pages of the site only, left out of the built package, sit in articles/.
+  site_only <- file.path("articles", sub("\\.Rmd$", "", list.files(file.path(vig, "articles"),
+                                                                 pattern = "\\.Rmd$")))
+  vignettes <- c(vignettes, site_only)
 
   expect_gt(length(groups), 1L)
   expect_false(anyDuplicated(listed) > 0L, info = paste(listed[duplicated(listed)], collapse = ", "))
@@ -80,7 +84,7 @@ test_that("the articles groups list every vignette once, and the Articles menu f
   # The get started guide has its own navbar link, and the overview of every
   # guide sits beside it; every other group is a heading in the Articles
   # menu, named as on the articles index.
-  expect_identical(groups[[1]]$contents, c("harnessr", "articles"))
+  expect_identical(groups[[1]]$contents, c("harnessr", "articles", "articles/map"))
   for (g in groups[-1]) expect_identical(g$navbar, g$title, info = g$title)
 
   # The Articles menu starts with the overview and lists every group in
@@ -91,8 +95,8 @@ test_that("the articles groups list every vignette once, and the Articles menu f
 
   # "All articles" comes first and goes to the overview; pkgdown's own
   # "More articles..." link is gone.
-  expect_identical(texts[1], "All articles")
-  expect_identical(hrefs[1], "articles/articles.html")
+  expect_identical(texts[1:2], c("All articles", "Map of harnessr"))
+  expect_identical(hrefs[1:2], c("articles/articles.html", "articles/map.html"))
   expect_false(any(grepl("More articles", texts, fixed = TRUE)))
 
   # Then each group after the first: a divider, its title, and its guides in
@@ -101,8 +105,8 @@ test_that("the articles groups list every vignette once, and the Articles menu f
     rmd <- readLines(file.path(vig, paste0(name, ".Rmd")), warn = FALSE, encoding = "UTF-8")
     sub('^title: "(.*)"\\s*$', "\\1", grep("^title:", rmd, value = TRUE)[1])
   }
-  want_text <- "All articles"
-  want_href <- "articles/articles.html"
+  want_text <- c("All articles", "Map of harnessr")
+  want_href <- c("articles/articles.html", "articles/map.html")
   for (g in groups[-1]) {
     want_text <- c(want_text, "-------", g$title, vapply(g$contents, title_of, ""))
     want_href <- c(want_href, NA, NA, sprintf("articles/%s.html", g$contents))
@@ -130,7 +134,9 @@ test_that("the README lists the guides under the site's groups, in the same orde
     to <- c(heads[-1] - 1L, length(sec))[i]
     items <- grep("^- \\[", sec[heads[i]:to], value = TRUE)
     names <- sub("^.*\\(`([A-Za-z0-9_.-]+)`\\):.*$", "\\1", items)
-    expect_identical(names, groups[[i]]$contents, info = groups[[i]]$title)
+    # A page of the site only is listed under its own name ("articles/map"
+    # is `map`).
+    expect_identical(names, basename(groups[[i]]$contents), info = groups[[i]]$title)
     # Each link goes to that guide's page on the site.
     links <- sub("^- \\[[^]]+\\]\\(([^)]+)\\).*$", "\\1", items)
     expect_identical(links, sprintf("https://elkronos.github.io/harnessr/articles/%s.html", names),

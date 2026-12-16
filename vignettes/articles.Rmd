@@ -39,6 +39,10 @@ packageVersion("harnessr")
 | compare settings before changing one | `vignette("evaluate")` | `vignette("compare")`, `vignette("experiments")` |
 | add a reader, tool or step of my own | `vignette("extending")` | `vignette("compose")` |
 
+On the website, the [map of harnessr](map.html) shows the main functions of
+each layer; choose one for what it does, its arguments and the guide
+section that explains it.
+
 ## Get started
 
 **Get started with harnessr**, `vignette("harnessr")`. Start here. It gives

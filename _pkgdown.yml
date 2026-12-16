@@ -13,6 +13,8 @@ navbar:
       menu:
       - text: All articles
         href: articles/articles.html
+      - text: Map of harnessr
+        href: articles/map.html
       - text: -------
       - text: Core
       - text: "The core: calls, clients and results"
@@ -71,10 +73,13 @@ articles:
   desc: >
     The ideas, installing, connecting a model, the core in brief, and a first
     question about a document checked from start to finish. "All articles"
-    says what every guide covers and where each feature lives.
+    says what every guide covers and where each feature lives. The map shows
+    the main functions of each layer; choose one for its arguments and the
+    guide that explains it.
   contents:
   - harnessr
   - articles
+  - articles/map
 
 - title: Core
   navbar: Core

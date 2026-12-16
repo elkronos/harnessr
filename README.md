@@ -188,7 +188,8 @@ Each guide runs offline, without a key. All are on the website,
 <https://elkronos.github.io/harnessr/>, under the same groups as here, with the
 reference for every function. Once installed, each is also in R as
 `vignette("name")`. The table says where to start for each goal; the lists
-below give every guide.
+below give every guide. For a picture of the main functions, see the
+[map](https://elkronos.github.io/harnessr/articles/map.html).
 
 | I want to | Start with | Then |
 |---|---|---|
@@ -206,6 +207,7 @@ below give every guide.
 
 - [Get started](https://elkronos.github.io/harnessr/articles/harnessr.html) (`harnessr`): the ideas, installing, connecting, the core in brief (a call, its trace, prices and limits, context, effort), then a first question about a document checked from start to finish, cost, a glossary.
 - [All articles](https://elkronos.github.io/harnessr/articles/articles.html) (`articles`): one paragraph per guide saying what it covers and which functions it shows.
+- [Map of harnessr](https://elkronos.github.io/harnessr/articles/map.html) (`map`): on the website only. The main functions of each layer, grouped by what they do; choose one for what it does, its arguments and the guide section that explains it.
 
 ### Core
 

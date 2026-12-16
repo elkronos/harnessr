@@ -331,6 +331,11 @@
 
 ## Documentation
 
+* The website has a map of harnessr: the main functions of each layer,
+  grouped by what they do. Choosing one shows what it does, its arguments
+  with their defaults, and links to its help page and the guide section
+  that explains it, all read from the help pages when the site is built.
+  The reference index still lists every function.
 * New guide `vignette("observe")`, "What a run did": one offline run read
   back with every reader. What it did (events and decisions), the report
   and its timeline, what it cost and what a prompt cache would have saved,
