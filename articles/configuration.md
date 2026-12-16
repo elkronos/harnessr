@@ -329,12 +329,46 @@ res <- ag_run(task, model, cfg, model = "mock-model", run_dir = tempfile("run-")
 res$status
 #> [1] "passed"
 hr_decisions(res$trace)[, c("point", "choice", "actor", "reason")]
-#>              point                                   choice   actor
-#> 1        parameter context.trigger_fraction from 0.7 to 0.8   model
-#> 2 guard: test_gate                                   passed harness
-#>               reason
-#> 1 The task is small.
-#> 2          1 passed.
+#>               point                                   choice   actor
+#> 1             setup                 model.actor = mock-model    user
+#> 2             setup          model.effort = provider_default harness
+#> 3             setup                    model.thinking = auto harness
+#> 4             setup                    loop.kind = react_min harness
+#> 5             setup         tools.catalog = bash_plus_atomic harness
+#> 6             setup                       tools.extra = none harness
+#> 7             setup             tools.view_unchanged = FALSE harness
+#> 8             setup    context.strategy = clear_tool_outputs harness
+#> 9             setup           context.trigger_fraction = 0.7 harness
+#> 10            setup                    verifier.kind = tests harness
+#> 11            setup                        repair.rounds = 3 harness
+#> 12            setup                    safety.sandbox = copy harness
+#> 13            setup                   budget.max_steps = 100 harness
+#> 14            setup                       budget.max_usd = 3 harness
+#> 15            setup           budget.max_wall_clock_s = 1800 harness
+#> 16            setup                   budget.max_calls = 120 harness
+#> 17            setup                budget.max_tokens = 2e+06 harness
+#> 18        parameter context.trigger_fraction from 0.7 to 0.8   model
+#> 19 guard: test_gate                                   passed harness
+#>                reason
+#> 1   from the argument
+#> 2    from the default
+#> 3    from the default
+#> 4    from the default
+#> 5    from the default
+#> 6    from the default
+#> 7    from the default
+#> 8    from the default
+#> 9    from the default
+#> 10   from the default
+#> 11   from the default
+#> 12   from the default
+#> 13   from the default
+#> 14   from the default
+#> 15   from the default
+#> 16   from the default
+#> 17   from the default
+#> 18 The task is small.
+#> 19          1 passed.
 ```
 
 ## Objectives and measured profiles

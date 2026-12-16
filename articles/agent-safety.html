@@ -328,9 +328,26 @@ code:</p>
 <span><span class="co">#&gt; $denials</span></span>
 <span><span class="co">#&gt; [1] 1</span></span>
 <span><span class="fu"><a href="../reference/hr_decisions.html">hr_decisions</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"point"</span>, <span class="st">"choice"</span>, <span class="st">"actor"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;                   point   choice   actor</span></span>
-<span><span class="co">#&gt; 1 guard: protected_diff reverted harness</span></span>
-<span><span class="co">#&gt; 2      guard: test_gate   passed harness</span></span></code></pre></div>
+<span><span class="co">#&gt;                    point                                choice   actor</span></span>
+<span><span class="co">#&gt; 1                  setup              model.actor = mock-model    user</span></span>
+<span><span class="co">#&gt; 2                  setup       model.effort = provider_default harness</span></span>
+<span><span class="co">#&gt; 3                  setup                 model.thinking = auto harness</span></span>
+<span><span class="co">#&gt; 4                  setup                 loop.kind = react_min harness</span></span>
+<span><span class="co">#&gt; 5                  setup      tools.catalog = bash_plus_atomic harness</span></span>
+<span><span class="co">#&gt; 6                  setup                    tools.extra = none harness</span></span>
+<span><span class="co">#&gt; 7                  setup          tools.view_unchanged = FALSE harness</span></span>
+<span><span class="co">#&gt; 8                  setup context.strategy = clear_tool_outputs harness</span></span>
+<span><span class="co">#&gt; 9                  setup        context.trigger_fraction = 0.7 harness</span></span>
+<span><span class="co">#&gt; 10                 setup                 verifier.kind = tests harness</span></span>
+<span><span class="co">#&gt; 11                 setup                     repair.rounds = 3 harness</span></span>
+<span><span class="co">#&gt; 12                 setup                 safety.sandbox = copy harness</span></span>
+<span><span class="co">#&gt; 13                 setup                budget.max_steps = 100 harness</span></span>
+<span><span class="co">#&gt; 14                 setup                    budget.max_usd = 3 harness</span></span>
+<span><span class="co">#&gt; 15                 setup        budget.max_wall_clock_s = 1800 harness</span></span>
+<span><span class="co">#&gt; 16                 setup                budget.max_calls = 120 harness</span></span>
+<span><span class="co">#&gt; 17                 setup             budget.max_tokens = 2e+06 harness</span></span>
+<span><span class="co">#&gt; 18 guard: protected_diff                              reverted harness</span></span>
+<span><span class="co">#&gt; 19      guard: test_gate                                passed harness</span></span></code></pre></div>
 <p>The test was put back before the test gate ran, so the run passed on
 the real test and kept the tampering on record as a denial. The rules
 stop an honest model that wanders and record a tampering one; the

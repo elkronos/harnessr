@@ -67,7 +67,9 @@ Other harness:
 [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
 [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
+[`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
+[`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md),
 [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md),
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
 [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md),
@@ -78,6 +80,7 @@ Other harness:
 [`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md),
 [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md),
 [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
+[`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
 [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md),
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
@@ -98,6 +101,8 @@ Other harness:
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
 [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+[`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md),
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md),
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
 [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
@@ -133,10 +138,10 @@ log <- paste(sprintf("test %d ... ok", 1:400), collapse = "\n")
 out <- hr_observation_cap(log, 60, dir = tempdir())
 cat(out)
 #> 
-#> [... about 2621 tokens, cut here. The full output is in /tmp/RtmpnZ4Pyl/observation-a054f688e558fec6.txt.]
+#> [... about 2621 tokens, cut here. The full output is in /tmp/RtmpuaTpt6/observation-a054f688e558fec6.txt.]
 attr(out, "truncated")
 #> [1] TRUE
 length(readLines(attr(out, "spill")))
-#> Warning: incomplete final line found on '/tmp/RtmpnZ4Pyl/observation-a054f688e558fec6.txt'
+#> Warning: incomplete final line found on '/tmp/RtmpuaTpt6/observation-a054f688e558fec6.txt'
 #> [1] 400
 ```

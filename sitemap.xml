@@ -161,8 +161,10 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_calibration_valid.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_call.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_card.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_chain.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_chat_turn.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_check_card_events.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_check_module.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_client.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_command_digest.html</loc></url>
@@ -177,6 +179,7 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_context_apply.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_context_fit.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_context_policy.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_context_removed.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_contrast.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_conversation.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_cost.html</loc></url>
@@ -226,6 +229,8 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_model_info.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_model_limits.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_models.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_module_card.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/hr_module_indicators.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_modules.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_monitor.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/hr_observation_cap.html</loc></url>

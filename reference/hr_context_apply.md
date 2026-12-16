@@ -83,9 +83,16 @@ hr_context_apply(
 ## Value
 
 A list with `messages`, the messages to send; `changed`, whether any
-were cut; `tokens_before` and `tokens_after`; and `events`, a list of
-the decisions made, each a list with `point` ("compaction"), `choice`,
-and the numbers behind it.
+were cut; `tokens_before` and `tokens_after`; `events`, a list of the
+decisions made, each a list with `point` ("compaction"), `choice`, and
+the numbers behind it; and `changes`, one list for each message given
+that is gone or whose text changed: its `index`, `role`, `source`,
+`call_id`, `tokens`, the `sha256` of its text, and `action`
+(`"removed"`, `"stubbed"` or `"summarised"`). The compaction event on
+`trace` carries the same `changes`, with `request_ref`, the label of the
+last request recorded before it, whose prompt held them in full; read
+their text back with
+[`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md).
 
 ## Details
 
@@ -144,7 +151,9 @@ Other harness:
 [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
 [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
+[`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
+[`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md),
 [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md),
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
 [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md),
@@ -154,6 +163,7 @@ Other harness:
 [`hr_config_profile()`](https://elkronos.github.io/harnessr/reference/hr_config_profile.md),
 [`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md),
 [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md),
+[`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
 [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md),
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
@@ -174,6 +184,8 @@ Other harness:
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
 [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+[`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md),
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md),
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
 [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),

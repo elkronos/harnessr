@@ -561,7 +561,7 @@ own function would refuse:</p>
 <code><a href="../reference/hr_register.html">hr_register()</a></code> stores an entry with its version and
 contract, and a lookup such as <code><a href="../reference/gr_read.html">gr_read()</a></code> finds the entry by
 name and calls its function:</p>
-<p><img src="../reference/figures/registry.svg" class="r-plt" alt="hr_register(kind, name, fn, ..., version) stores an entry in the registry under one of twelve kinds: extractor, cleaner, segmenter, reader, embedder, protocol, step, verifier, context_strategy, tool, sandbox and loop. The document layer registers the first six, the core the next three and the coding-agent layer the last three. hr_register() stamps each entry it stores with its version and module contract 0.3. A lookup such as gr_read() calls registry_get() with the kind and name and calls the entry's fn; an unknown name raises gr_unknown_method and an unknown kind hr_unknown_kind. Signal calibrations keep their own contract, 0.1." width="100%"></p>
+<p><img src="../reference/figures/registry.svg" class="r-plt" alt="hr_register(kind, name, fn, ..., version) stores an entry in the registry under one of twelve kinds: extractor, cleaner, segmenter, reader, embedder, protocol, step, verifier, context_strategy, tool, sandbox and loop. The document layer registers the first six, the core the next three and the coding-agent layer the last three. hr_register() stamps each entry it stores with its version and module contract 0.4. A lookup such as gr_read() calls registry_get() with the kind and name and calls the entry's fn; an unknown name raises gr_unknown_method and an unknown kind hr_unknown_kind. Signal calibrations keep their own contract, 0.1." width="100%"></p>
 <p><code>hr_modules("reader")</code> lists the readers with the columns
 of their kind and the call stems each declares:</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
@@ -593,7 +593,7 @@ and the listings show which version of your module is in place:</p>
 <span><span class="va">r</span><span class="op">[</span><span class="va">r</span><span class="op">$</span><span class="va">name</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"longest"</span>, <span class="st">"shortest"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"version"</span>, <span class="st">"contract"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;        name version contract</span></span>
 <span><span class="co">#&gt; 7   longest    &lt;NA&gt;     &lt;NA&gt;</span></span>
-<span><span class="co">#&gt; 14 shortest   1.1.0      0.3</span></span></code></pre></div>
+<span><span class="co">#&gt; 14 shortest   1.1.0      0.4</span></span></code></pre></div>
 <p>A step from <code><a href="../reference/hr_step.html">hr_step()</a></code> registers the same way, under the
 kind <code>"step"</code>; “Registering a step” in
 <code><a href="../articles/compose.html">vignette("compose")</a></code> shows it.</p>
@@ -650,8 +650,8 @@ conformance check:</p>
 <span><span class="va">t</span><span class="op">[</span><span class="va">t</span><span class="op">$</span><span class="va">name</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"bash"</span>, <span class="st">"count_lines"</span>, <span class="st">"word_count"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"mutates"</span>, <span class="st">"version"</span>, <span class="st">"contract"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;           name mutates      version contract</span></span>
 <span><span class="co">#&gt; 1         bash    TRUE         &lt;NA&gt;     &lt;NA&gt;</span></span>
-<span><span class="co">#&gt; 2  count_lines   FALSE 0dc826489f2b      0.3</span></span>
-<span><span class="co">#&gt; 13  word_count   FALSE        1.0.0      0.3</span></span></code></pre></div>
+<span><span class="co">#&gt; 2  count_lines   FALSE 0dc826489f2b      0.4</span></span>
+<span><span class="co">#&gt; 13  word_count   FALSE        1.0.0      0.4</span></span></code></pre></div>
 <p>A tool from outside the agent layer works under these rules:</p>
 <ul>
 <li>
@@ -731,7 +731,7 @@ verifiers are described in <code><a href="../reference/hr_verify.html">?hr_verif
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_modules.html">hr_modules</a></span><span class="op">(</span><span class="st">"verifier"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"has_controls"</span>, <span class="st">"version"</span>, <span class="st">"contract"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;         name has_controls version contract</span></span>
 <span><span class="co">#&gt; 1 entailment         TRUE    &lt;NA&gt;     &lt;NA&gt;</span></span>
-<span><span class="co">#&gt; 2   in_range         TRUE   1.0.0      0.3</span></span>
+<span><span class="co">#&gt; 2   in_range         TRUE   1.0.0      0.4</span></span>
 <span><span class="co">#&gt; 3      quote         TRUE    &lt;NA&gt;     &lt;NA&gt;</span></span>
 <span><span class="co">#&gt; 4      tests         TRUE    &lt;NA&gt;     &lt;NA&gt;</span></span></code></pre></div>
 </div>
@@ -850,7 +850,7 @@ before. Every built-in reader and segmenter passes.</p>
 rules:</p>
 <div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_check_reader.html">gr_check_reader</a></span><span class="op">(</span><span class="st">"longest"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_conformance&gt; reader 'longest', contract 0.3</span></span>
+<span><span class="co">#&gt; &lt;hr_conformance&gt; reader 'longest', contract 0.4</span></span>
 <span><span class="co">#&gt;   passes all 9 rules</span></span>
 <span><span class="co">#&gt;   ok    is_function</span></span>
 <span><span class="co">#&gt;   ok    runs</span></span>
@@ -876,7 +876,7 @@ chunk that does not exist:</p>
 <span>  <span class="op">}</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/gr_check_reader.html">gr_check_reader</a></span><span class="op">(</span><span class="st">"loose"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_conformance&gt; reader 'loose', contract 0.3</span></span>
+<span><span class="co">#&gt; &lt;hr_conformance&gt; reader 'loose', contract 0.4</span></span>
 <span><span class="co">#&gt;   fails 3 of 9 rules</span></span>
 <span><span class="co">#&gt;   FAIL  chunks_used: chunk id(s) 99 are not in the chunks</span></span>
 <span><span class="co">#&gt;   FAIL  calls_declared: label(s) 'other.answer' not under the declared stems loose.answer</span></span>
@@ -916,7 +916,7 @@ a single chunk over the 150-token cap the check cuts with, and
 <code><a href="../reference/gr_segment.html">gr_segment()</a></code> has to split it:</p>
 <div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_check_segmenter.html">gr_check_segmenter</a></span><span class="op">(</span><span class="st">"by_bullet"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_conformance&gt; segmenter 'by_bullet', contract 0.3</span></span>
+<span><span class="co">#&gt; &lt;hr_conformance&gt; segmenter 'by_bullet', contract 0.4</span></span>
 <span><span class="co">#&gt;   fails 1 of 8 rules</span></span>
 <span><span class="co">#&gt;   FAIL  within_cap: 1 chunk(s) over the 150-token cap</span></span>
 <span><span class="co">#&gt;   ok    is_function</span></span>
@@ -936,7 +936,7 @@ the cap:</p>
 <span>  <span class="op">}</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/gr_check_segmenter.html">gr_check_segmenter</a></span><span class="op">(</span><span class="st">"by_bullet"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_conformance&gt; segmenter 'by_bullet', contract 0.3</span></span>
+<span><span class="co">#&gt; &lt;hr_conformance&gt; segmenter 'by_bullet', contract 0.4</span></span>
 <span><span class="co">#&gt;   passes all 8 rules</span></span>
 <span><span class="co">#&gt;   ok    is_function</span></span>
 <span><span class="co">#&gt;   ok    runs</span></span>
@@ -979,7 +979,7 @@ first two calls and answers every one after.</li>
 cost, when every request is rate limited:</p>
 <div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/gr_check_reader.html">gr_check_reader</a></span><span class="op">(</span><span class="st">"longest"</span>, client <span class="op">=</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span>mode <span class="op">=</span> <span class="fl">429</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_conformance&gt; reader 'longest', contract 0.3</span></span>
+<span><span class="co">#&gt; &lt;hr_conformance&gt; reader 'longest', contract 0.4</span></span>
 <span><span class="co">#&gt;   passes all 9 rules</span></span>
 <span><span class="co">#&gt;   ok    is_function</span></span>
 <span><span class="co">#&gt;   ok    runs</span></span>
@@ -1004,17 +1004,85 @@ with rules of your own:</p>
 <span><span class="op">}</span>, rules <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>passes_control <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">out</span><span class="op">)</span> <span class="va">out</span><span class="op">$</span><span class="va">pass</span><span class="op">$</span><span class="va">status</span> <span class="op">==</span> <span class="st">"passed"</span>,</span>
 <span>                fails_control <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">out</span><span class="op">)</span> <span class="va">out</span><span class="op">$</span><span class="va">fail</span><span class="op">$</span><span class="va">status</span> <span class="op">==</span> <span class="st">"failed"</span><span class="op">)</span>,</span>
 <span>   kind <span class="op">=</span> <span class="st">"verifier"</span>, name <span class="op">=</span> <span class="st">"in_range"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_conformance&gt; verifier 'in_range', contract 0.3</span></span>
+<span><span class="co">#&gt; &lt;hr_conformance&gt; verifier 'in_range', contract 0.4</span></span>
 <span><span class="co">#&gt;   passes all 4 rules</span></span>
 <span><span class="co">#&gt;   ok    is_function</span></span>
 <span><span class="co">#&gt;   ok    runs</span></span>
 <span><span class="co">#&gt;   ok    passes_control</span></span>
 <span><span class="co">#&gt;   ok    fails_control</span></span></code></pre></div>
 <div class="section level3">
-<h3 id="contract">Module contract 0.3<a class="anchor" aria-label="anchor" href="#contract"></a>
+<h3 id="cards">Module cards<a class="anchor" aria-label="anchor" href="#cards"></a>
+</h3>
+<p>A card says, in a fixed form, what a module is for and what it may
+do: when it acts, whether it changes the requests a run sends or makes
+extra model calls, which typed events it records (see
+<code><a href="../reference/hr_trace_event.html">?hr_trace_event</a></code>) and which setting switches it. Give one to
+<code><a href="../reference/hr_register.html">hr_register()</a></code> as <code>card</code>:</p>
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">card</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_card.html">hr_card</a></span><span class="op">(</span></span>
+<span>  purpose <span class="op">=</span> <span class="st">"Passes a candidate whose value lies between its bounds."</span>,</span>
+<span>  trigger <span class="op">=</span> <span class="st">"always"</span>, effect <span class="op">=</span> <span class="st">"read_only"</span>,</span>
+<span>  changes_requests <span class="op">=</span> <span class="cn">FALSE</span>, extra_calls <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  events <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>, switch <span class="op">=</span> <span class="st">"verifier.kind"</span>, default <span class="op">=</span> <span class="st">"off"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_register.html">hr_register</a></span><span class="op">(</span><span class="st">"verifier"</span>, <span class="st">"in_range"</span>, fn <span class="op">=</span> <span class="va">in_range</span>, card <span class="op">=</span> <span class="va">card</span>,</span>
+<span>            description <span class="op">=</span> <span class="st">"value within its bounds"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_module_card.html">hr_module_card</a></span><span class="op">(</span><span class="st">"verifier"</span>, <span class="st">"in_range"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;hr_card&gt;</span></span>
+<span><span class="co">#&gt;   purpose:   Passes a candidate whose value lies between its bounds.</span></span>
+<span><span class="co">#&gt;   acts:      always</span></span>
+<span><span class="co">#&gt;   switch:    verifier.kind, off by default</span></span>
+<span><span class="co">#&gt;   effect:    read_only; changes requests: no; extra calls: no</span></span>
+<span><span class="co">#&gt;   events:    none</span></span>
+<span><span class="co">#&gt;   egress:    none; untrusted input: no; hidden tests: no</span></span>
+<span><span class="co">#&gt;   optimiser: none; measure again on a new model: yes</span></span></code></pre></div>
+<p>With a card, the conformance check adds three rules that read it:
+<code>card_events_known</code> (each event is a type
+<code><a href="../reference/hr_trace_event.html">hr_trace_event()</a></code> takes), <code>card_default_quiet</code> (a
+module on by default neither changes requests nor makes extra calls) and
+<code>card_hidden_quiet</code> (a module that reads a task’s hidden
+tests does not change requests). A module without a card gets no new
+rows, and still conforms.</p>
+<p><code><a href="../reference/hr_check_card_events.html">hr_check_card_events()</a></code> runs the module’s work twice, on
+and off, and checks that the events the card declares are recorded with
+it on and not with it off. The built-in context strategies carry
+cards:</p>
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">msgs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>role <span class="op">=</span> <span class="st">"user"</span>, content <span class="op">=</span> <span class="st">"Fix the bug."</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>role <span class="op">=</span> <span class="st">"assistant"</span>, content <span class="op">=</span> <span class="st">""</span>,</span>
+<span>       tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>id <span class="op">=</span> <span class="st">"c1"</span>, name <span class="op">=</span> <span class="st">"read_file"</span>, arguments <span class="op">=</span> <span class="st">"{}"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>role <span class="op">=</span> <span class="st">"tool"</span>, tool_call_id <span class="op">=</span> <span class="st">"c1"</span>, content <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/strrep.html" class="external-link">strrep</a></span><span class="op">(</span><span class="st">"x &lt;- 1\n"</span>, <span class="fl">200</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>role <span class="op">=</span> <span class="st">"assistant"</span>, content <span class="op">=</span> <span class="st">"Found it."</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">run</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">strategy</span><span class="op">)</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/hr_context_apply.html">hr_context_apply</a></span><span class="op">(</span><span class="va">strategy</span>, <span class="va">msgs</span>, budget <span class="op">=</span> <span class="fl">400</span>, recent <span class="op">=</span> <span class="fl">1</span>, trace <span class="op">=</span> <span class="va">tr</span><span class="op">)</span></span>
+<span>  <span class="va">tr</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu"><a href="../reference/hr_check_card_events.html">hr_check_card_events</a></span><span class="op">(</span><span class="st">"context_strategy"</span>, <span class="st">"clear_tool_outputs"</span>,</span>
+<span>                     <span class="fu">run</span><span class="op">(</span><span class="st">"clear_tool_outputs"</span><span class="op">)</span>, <span class="fu">run</span><span class="op">(</span><span class="st">"none"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;               kind               name     events fired_on fired_off missing_on</span></span>
+<span><span class="co">#&gt; 1 context_strategy clear_tool_outputs compaction        1         0           </span></span>
+<span><span class="co">#&gt;   present_off   ok</span></span>
+<span><span class="co">#&gt; 1             TRUE</span></span></code></pre></div>
+<p><code><a href="../reference/hr_module_indicators.html">hr_module_indicators()</a></code> reads a trace by the cards: how
+often each carded module fired, and at which steps. A module that never
+fired has a row with 0, so one switched on that did nothing shows.</p>
+<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu">run</span><span class="op">(</span><span class="st">"clear_tool_outputs"</span><span class="op">)</span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_module_indicators.html">hr_module_indicators</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kind"</span>, <span class="st">"name"</span>, <span class="st">"fires"</span>, <span class="st">"first_step"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;               kind               name fires first_step</span></span>
+<span><span class="co">#&gt; 1 context_strategy clear_then_summary     0         NA</span></span>
+<span><span class="co">#&gt; 2 context_strategy clear_tool_outputs     1          1</span></span>
+<span><span class="co">#&gt; 3 context_strategy               none     0         NA</span></span>
+<span><span class="co">#&gt; 4 context_strategy     state_snapshot     0         NA</span></span>
+<span><span class="co">#&gt; 5 context_strategy            summary     0         NA</span></span>
+<span><span class="co">#&gt; 6         verifier           in_range     0         NA</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="contract">Module contract 0.4<a class="anchor" aria-label="anchor" href="#contract"></a>
 </h3>
 <p>The module contract is what the core requires of a module and what a
-conformance report says about it. Its version is 0.3, and it covers four
+conformance report says about it. Its version is 0.4, and it covers five
 things:</p>
 <ul>
 <li>the kinds of module, the twelve listed in “Registering any kind with
@@ -1026,17 +1094,20 @@ with <code>rule</code>, <code>ok</code> and <code>detail</code>, the
 attributes <code>kind</code>, <code>name</code>, <code>contract</code>
 and <code>warnings</code>, and <code>is_function</code> and
 <code>runs</code> as its first two rows;</li>
-<li>the rules of each kind.</li>
+<li>the rules of each kind;</li>
+<li>module cards and the three rules a carded module is held to.</li>
 </ul>
 <p>Version 0.3 added the verifier, context strategy, tool, sandbox and
 loop kinds with their rules, and the entry fields only those kinds have,
-such as a verifier’s <code>has_controls</code>. Nothing else changed. A
-module registered with <code><a href="../reference/hr_register.html">hr_register()</a></code> records the version in
-its <code>contract</code> field, and every report records it in its
+such as a verifier’s <code>has_controls</code>. Version 0.4 added module
+cards, the <code>card</code> column of <code><a href="../reference/hr_modules.html">hr_modules()</a></code> and the
+card rules. Nothing else changed. A module registered with
+<code><a href="../reference/hr_register.html">hr_register()</a></code> records the version in its
+<code>contract</code> field, and every report records it in its
 <code>contract</code> attribute:</p>
-<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_check_reader.html">gr_check_reader</a></span><span class="op">(</span><span class="st">"longest"</span><span class="op">)</span>, <span class="st">"contract"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "0.3"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "0.4"</span></span></code></pre></div>
 <p>Any change to the kinds, the entry fields, the report or a rule
 raises the minor version. Signal calibrations
 (<code><a href="../reference/hr_calibrate_signal.html">hr_calibrate_signal()</a></code>) keep a contract of their own, at

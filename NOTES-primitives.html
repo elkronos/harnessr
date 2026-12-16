@@ -382,9 +382,18 @@
 </tr><tr><td><code><a href="reference/hr_constraints.html">hr_constraints()</a></code></td>
 <td>test-context-strategy.R</td>
 <td>The hard rules of any run, restated after compaction.</td>
+</tr><tr><td><code><a href="reference/hr_card.html">hr_card()</a></code></td>
+<td>test-card.R</td>
+<td>Describes a module of any kind in a fixed form, which the registry, the conformance check and the indicators read; nothing in it names a kind.</td>
+</tr><tr><td><code><a href="reference/hr_check_card_events.html">hr_check_card_events()</a></code></td>
+<td>test-card.R</td>
+<td>Checks that a module of any kind records the events its card declares, from traces alone.</td>
 </tr><tr><td><code><a href="reference/hr_context_apply.html">hr_context_apply()</a></code></td>
 <td>test-context-strategy.R</td>
 <td>Runs a context strategy on any list of messages before a request; the history given is not changed.</td>
+</tr><tr><td><code><a href="reference/hr_context_removed.html">hr_context_removed()</a></code></td>
+<td>test-context-strategy.R</td>
+<td>Reads back the text a context strategy removed, from the prompts a trace stored; any layer that compacts a history needs it to audit what was cut.</td>
 </tr><tr><td><code><a href="reference/hr_contrast.html">hr_contrast()</a></code></td>
 <td>test-core-bench-ni.R, test-core-bench-sim.R</td>
 <td>A non-inferiority contrast between arms, registered before scoring.</td>
@@ -484,6 +493,12 @@
 </tr><tr><td><code><a href="reference/hr_mdd.html">hr_mdd()</a></code></td>
 <td>test-core-bench-ni.R</td>
 <td>The minimum detectable difference of a paired, clustered design.</td>
+</tr><tr><td><code><a href="reference/hr_module_card.html">hr_module_card()</a></code></td>
+<td>test-card.R</td>
+<td>Reads back the card a module of any kind was registered with; the core keeps cards apart from the kinds’ own registries.</td>
+</tr><tr><td><code><a href="reference/hr_module_indicators.html">hr_module_indicators()</a></code></td>
+<td>test-agent-diagnose.R, test-card.R</td>
+<td>Counts each carded module’s events in any trace, by the card alone; <code><a href="reference/ag_diagnose.html">ag_diagnose()</a></code> lists it per run.</td>
 </tr><tr><td><code><a href="reference/hr_modules.html">hr_modules()</a></code></td>
 <td>test-registry-modules.R</td>
 <td>Lists the registered modules of every kind in one table, through each kind’s <code>get</code> function; nothing in it names a kind.</td>

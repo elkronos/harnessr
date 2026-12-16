@@ -11,7 +11,14 @@ use it with the rules for readers and segmenters.
 ## Usage
 
 ``` r
-hr_check_module(fn, run, rules = list(), kind = "module", name = NA_character_)
+hr_check_module(
+  fn,
+  run,
+  rules = list(),
+  kind = "module",
+  name = NA_character_,
+  card = NULL
+)
 ```
 
 ## Arguments
@@ -36,6 +43,17 @@ hr_check_module(fn, run, rules = list(), kind = "module", name = NA_character_)
 - name:
 
   The module's name, for the report.
+
+- card:
+
+  The module's
+  [`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
+  or `NULL` (the default) for the card registered for `kind` and `name`,
+  if any. With a card, three rows follow the rules: `card_events_known`,
+  `card_default_quiet` and `card_hidden_quiet` (see
+  [`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md)).
+  They read the card, not the run, so they are checked even when the
+  module did not run.
 
 ## Value
 
@@ -78,7 +96,7 @@ hr_check_module(double_it, function() double_it(2),
   rules = list(numeric = function(v) is.numeric(v),
                above_three = function(v) list(ok = v > 3, detail = sprintf("got %s", v))),
   kind = "function", name = "double_it")
-#> <hr_conformance> function 'double_it', contract 0.3
+#> <hr_conformance> function 'double_it', contract 0.4
 #>   passes all 4 rules
 #>   ok    is_function
 #>   ok    runs

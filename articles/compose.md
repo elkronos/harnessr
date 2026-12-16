@@ -232,7 +232,7 @@ hr_register("step", "shout", fn = hr_step("shout", function(input, ctx) toupper(
                                           version = "0.2.0"))
 hr_modules("step")[, c("name", "input", "output", "version", "contract")]
 #>    name  input output version contract
-#> 1 shout answer  state   0.2.0      0.3
+#> 1 shout answer  state   0.2.0      0.4
 ```
 
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md)
@@ -278,7 +278,7 @@ hr_check_module(double_it, function() double_it(2),
   rules = list(numeric = function(v) is.numeric(v),
                above_three = function(v) list(ok = v > 3, detail = sprintf("got %s", v))),
   kind = "function", name = "double_it")
-#> <hr_conformance> function 'double_it', contract 0.3
+#> <hr_conformance> function 'double_it', contract 0.4
 #>   passes all 4 rules
 #>   ok    is_function
 #>   ok    runs

@@ -279,7 +279,7 @@ an error of class <code>hr_unknown_kind</code>.</p>
 <span>                                          version <span class="op">=</span> <span class="st">"0.2.0"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_modules.html">hr_modules</a></span><span class="op">(</span><span class="st">"step"</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"name"</span>, <span class="st">"input"</span>, <span class="st">"output"</span>, <span class="st">"version"</span>, <span class="st">"contract"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;    name  input output version contract</span></span>
-<span><span class="co">#&gt; 1 shout answer  state   0.2.0      0.3</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 shout answer  state   0.2.0      0.4</span></span></code></pre></div>
 <p><code><a href="../reference/hr_modules.html">hr_modules()</a></code> with no kind lists the modules of every
 kind in one table, with the call stems each declares as a list column.
 Give it a kind, as above, to add that kind’s own columns:</p>
@@ -316,7 +316,7 @@ the <code>runs</code> rule reports any error the closure raises.</p>
 <span>  rules <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>numeric <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">is.numeric</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span>,</span>
 <span>               above_three <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ok <span class="op">=</span> <span class="va">v</span> <span class="op">&gt;</span> <span class="fl">3</span>, detail <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"got %s"</span>, <span class="va">v</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  kind <span class="op">=</span> <span class="st">"function"</span>, name <span class="op">=</span> <span class="st">"double_it"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_conformance&gt; function 'double_it', contract 0.3</span></span>
+<span><span class="co">#&gt; &lt;hr_conformance&gt; function 'double_it', contract 0.4</span></span>
 <span><span class="co">#&gt;   passes all 4 rules</span></span>
 <span><span class="co">#&gt;   ok    is_function</span></span>
 <span><span class="co">#&gt;   ok    runs</span></span>

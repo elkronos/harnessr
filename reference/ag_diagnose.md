@@ -45,6 +45,26 @@ An object of class `ag_diagnosis`, a list with:
 
   A character vector: what stands out, in words.
 
+- `modules`:
+
+  [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
+  for each run, one row per carded module and trace segment (`segment` 0
+  is the first, then each resume), with `run_dir`: how often each module
+  fired.
+
+- `fill`:
+
+  One row per run: `requests` (the agent's model requests), `max_tokens`
+  (its `context.max_tokens`), `fill_max`, the largest share of it a
+  request's prompt filled, and `share_over_half`, the share of requests
+  past half. `NA` when the cap is off or no request recorded its tokens.
+
+- `duplicate_share`:
+
+  One row per run: `results` (tool results), their `tokens`,
+  `duplicate_tokens` (the tokens of results whose text, white space
+  aside, an earlier result in the run had) and `duplicate_share`.
+
 ## Details
 
 Each problem is one row of `issues`, with the run, the step, the tool

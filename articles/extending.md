@@ -546,7 +546,7 @@ registry under one of twelve kinds: extractor, cleaner, segmenter,
 reader, embedder, protocol, step, verifier, context_strategy, tool,
 sandbox and loop. The document layer registers the first six, the core
 the next three and the coding-agent layer the last three. hr_register()
-stamps each entry it stores with its version and module contract 0.3. A
+stamps each entry it stores with its version and module contract 0.4. A
 lookup such as gr_read() calls registry_get() with the kind and name and
 calls the entry's fn; an unknown name raises gr_unknown_method and an
 unknown kind hr_unknown_kind. Signal calibrations keep their own
@@ -588,7 +588,7 @@ r <- gr_readers()
 r[r$name %in% c("longest", "shortest"), c("name", "version", "contract")]
 #>        name version contract
 #> 7   longest    <NA>     <NA>
-#> 14 shortest   1.1.0      0.3
+#> 14 shortest   1.1.0      0.4
 ```
 
 A step from
@@ -658,8 +658,8 @@ t <- hr_modules("tool")
 t[t$name %in% c("bash", "count_lines", "word_count"), c("name", "mutates", "version", "contract")]
 #>           name mutates      version contract
 #> 1         bash    TRUE         <NA>     <NA>
-#> 2  count_lines   FALSE 0dc826489f2b      0.3
-#> 13  word_count   FALSE        1.0.0      0.3
+#> 2  count_lines   FALSE 0dc826489f2b      0.4
+#> 13  word_count   FALSE        1.0.0      0.4
 ```
 
 A tool from outside the agent layer works under these rules:
@@ -748,7 +748,7 @@ are described in
 hr_modules("verifier")[, c("name", "has_controls", "version", "contract")]
 #>         name has_controls version contract
 #> 1 entailment         TRUE    <NA>     <NA>
-#> 2   in_range         TRUE   1.0.0      0.3
+#> 2   in_range         TRUE   1.0.0      0.4
 #> 3      quote         TRUE    <NA>     <NA>
 #> 4      tests         TRUE    <NA>     <NA>
 ```
@@ -890,7 +890,7 @@ The `longest` reader above passes all nine reader rules:
 ``` r
 
 gr_check_reader("longest")
-#> <hr_conformance> reader 'longest', contract 0.3
+#> <hr_conformance> reader 'longest', contract 0.4
 #>   passes all 9 rules
 #>   ok    is_function
 #>   ok    runs
@@ -920,7 +920,7 @@ gr_register_reader("loose", signature = "one|2|none", calls = "loose.answer",
   })
 
 gr_check_reader("loose")
-#> <hr_conformance> reader 'loose', contract 0.3
+#> <hr_conformance> reader 'loose', contract 0.4
 #>   fails 3 of 9 rules
 #>   FAIL  chunks_used: chunk id(s) 99 are not in the chunks
 #>   FAIL  calls_declared: label(s) 'other.answer' not under the declared stems loose.answer
@@ -955,7 +955,7 @@ has to split it:
 ``` r
 
 gr_check_segmenter("by_bullet")
-#> <hr_conformance> segmenter 'by_bullet', contract 0.3
+#> <hr_conformance> segmenter 'by_bullet', contract 0.4
 #>   fails 1 of 8 rules
 #>   FAIL  within_cap: 1 chunk(s) over the 150-token cap
 #>   ok    is_function
@@ -979,7 +979,7 @@ gr_register_segmenter("by_bullet", description = "one chunk per bullet or paragr
   })
 
 gr_check_segmenter("by_bullet")
-#> <hr_conformance> segmenter 'by_bullet', contract 0.3
+#> <hr_conformance> segmenter 'by_bullet', contract 0.4
 #>   passes all 8 rules
 #>   ok    is_function
 #>   ok    runs
@@ -1024,7 +1024,7 @@ every request is rate limited:
 ``` r
 
 gr_check_reader("longest", client = hr_mock_client(mode = 429))
-#> <hr_conformance> reader 'longest', contract 0.3
+#> <hr_conformance> reader 'longest', contract 0.4
 #>   passes all 9 rules
 #>   ok    is_function
 #>   ok    runs
@@ -1056,7 +1056,7 @@ hr_check_module(in_range, function() {
 }, rules = list(passes_control = function(out) out$pass$status == "passed",
                 fails_control = function(out) out$fail$status == "failed"),
    kind = "verifier", name = "in_range")
-#> <hr_conformance> verifier 'in_range', contract 0.3
+#> <hr_conformance> verifier 'in_range', contract 0.4
 #>   passes all 4 rules
 #>   ok    is_function
 #>   ok    runs
@@ -1064,10 +1064,92 @@ hr_check_module(in_range, function() {
 #>   ok    fails_control
 ```
 
-### Module contract 0.3
+### Module cards
+
+A card says, in a fixed form, what a module is for and what it may do:
+when it acts, whether it changes the requests a run sends or makes extra
+model calls, which typed events it records (see
+[`?hr_trace_event`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md))
+and which setting switches it. Give one to
+[`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
+as `card`:
+
+``` r
+
+card <- hr_card(
+  purpose = "Passes a candidate whose value lies between its bounds.",
+  trigger = "always", effect = "read_only",
+  changes_requests = FALSE, extra_calls = FALSE,
+  events = character(0), switch = "verifier.kind", default = "off")
+hr_register("verifier", "in_range", fn = in_range, card = card,
+            description = "value within its bounds")
+hr_module_card("verifier", "in_range")
+#> <hr_card>
+#>   purpose:   Passes a candidate whose value lies between its bounds.
+#>   acts:      always
+#>   switch:    verifier.kind, off by default
+#>   effect:    read_only; changes requests: no; extra calls: no
+#>   events:    none
+#>   egress:    none; untrusted input: no; hidden tests: no
+#>   optimiser: none; measure again on a new model: yes
+```
+
+With a card, the conformance check adds three rules that read it:
+`card_events_known` (each event is a type
+[`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
+takes), `card_default_quiet` (a module on by default neither changes
+requests nor makes extra calls) and `card_hidden_quiet` (a module that
+reads a task’s hidden tests does not change requests). A module without
+a card gets no new rows, and still conforms.
+
+[`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md)
+runs the module’s work twice, on and off, and checks that the events the
+card declares are recorded with it on and not with it off. The built-in
+context strategies carry cards:
+
+``` r
+
+msgs <- list(
+  list(role = "user", content = "Fix the bug."),
+  list(role = "assistant", content = "",
+       tool_calls = list(list(id = "c1", name = "read_file", arguments = "{}"))),
+  list(role = "tool", tool_call_id = "c1", content = strrep("x <- 1\n", 200)),
+  list(role = "assistant", content = "Found it."))
+run <- function(strategy) function() {
+  tr <- hr_trace()
+  hr_context_apply(strategy, msgs, budget = 400, recent = 1, trace = tr)
+  tr
+}
+hr_check_card_events("context_strategy", "clear_tool_outputs",
+                     run("clear_tool_outputs"), run("none"))
+#>               kind               name     events fired_on fired_off missing_on
+#> 1 context_strategy clear_tool_outputs compaction        1         0           
+#>   present_off   ok
+#> 1             TRUE
+```
+
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
+reads a trace by the cards: how often each carded module fired, and at
+which steps. A module that never fired has a row with 0, so one switched
+on that did nothing shows.
+
+``` r
+
+tr <- run("clear_tool_outputs")()
+hr_module_indicators(tr)[, c("kind", "name", "fires", "first_step")]
+#>               kind               name fires first_step
+#> 1 context_strategy clear_then_summary     0         NA
+#> 2 context_strategy clear_tool_outputs     1          1
+#> 3 context_strategy               none     0         NA
+#> 4 context_strategy     state_snapshot     0         NA
+#> 5 context_strategy            summary     0         NA
+#> 6         verifier           in_range     0         NA
+```
+
+### Module contract 0.4
 
 The module contract is what the core requires of a module and what a
-conformance report says about it. Its version is 0.3, and it covers four
+conformance report says about it. Its version is 0.4, and it covers five
 things:
 
 - the kinds of module, the twelve listed in “Registering any kind with
@@ -1077,12 +1159,15 @@ things:
 - the conformance report: an `hr_conformance` data frame with `rule`,
   `ok` and `detail`, the attributes `kind`, `name`, `contract` and
   `warnings`, and `is_function` and `runs` as its first two rows;
-- the rules of each kind.
+- the rules of each kind;
+- module cards and the three rules a carded module is held to.
 
 Version 0.3 added the verifier, context strategy, tool, sandbox and loop
 kinds with their rules, and the entry fields only those kinds have, such
-as a verifier’s `has_controls`. Nothing else changed. A module
-registered with
+as a verifier’s `has_controls`. Version 0.4 added module cards, the
+`card` column of
+[`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md)
+and the card rules. Nothing else changed. A module registered with
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
 records the version in its `contract` field, and every report records it
 in its `contract` attribute:
@@ -1090,7 +1175,7 @@ in its `contract` attribute:
 ``` r
 
 attr(gr_check_reader("longest"), "contract")
-#> [1] "0.3"
+#> [1] "0.4"
 ```
 
 Any change to the kinds, the entry fields, the report or a rule raises

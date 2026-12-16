@@ -19,7 +19,8 @@ hr_register(
   ...,
   description = "",
   calls = NULL,
-  version = NULL
+  version = NULL,
+  card = NULL
 )
 ```
 
@@ -72,6 +73,17 @@ hr_register(
   The module's own version, one string, kept in the `version` field.
   `NULL` (the default) records `NA`, or, for a step, the step's own
   version.
+
+- card:
+
+  An
+  [`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md)
+  describing the module, or `NULL` (the default) for none.
+  [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md)
+  reads it back and
+  [`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)
+  holds the module to its rules. Registering a name again without a card
+  drops the old one.
 
 ## Value
 
@@ -149,7 +161,9 @@ Other harness:
 [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
 [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
+[`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
+[`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md),
 [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md),
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
 [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md),
@@ -160,6 +174,7 @@ Other harness:
 [`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md),
 [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md),
 [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
+[`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
 [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md),
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
@@ -180,6 +195,8 @@ Other harness:
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
 [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+[`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md),
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md),
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
 [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),
@@ -219,7 +236,7 @@ hr_register("segmenter", "by_line", description = "one chunk per line",
   })
 subset(hr_modules("segmenter"), name == "by_line")[, c("kind", "name", "cost", "contract")]
 #>        kind    name cost contract
-#> 2 segmenter by_line free      0.3
+#> 2 segmenter by_line free      0.4
 nrow(gr_segment(gr_example(), list(method = "by_line"))$chunks)
 #> Using cached ingestion for this document + settings.
 #> Segmenting with 'by_line' (cap 1200 tokens, overlap 0).
@@ -230,7 +247,7 @@ hr_register("step", "shout", fn = function(input, ctx) toupper(input),
   input = "answer", output = "state")
 hr_modules("step")[, c("name", "input", "output", "version", "contract")]
 #>    name  input output version contract
-#> 1 shout answer  state   0.0.1      0.3
+#> 1 shout answer  state   0.0.1      0.4
 
 # A kind the package does not know is refused.
 try(hr_register("ranker", "mine", fn = identity))

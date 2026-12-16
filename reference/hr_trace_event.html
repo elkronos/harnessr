@@ -101,7 +101,8 @@ lists it in order with the rest, <code><a href="hr_trace_save.html">hr_trace_sav
 
 <dt id="arg-type">type<a class="anchor" aria-label="anchor" href="#arg-type"></a></dt>
 <dd><p>One of <code>"tool"</code>, <code>"policy"</code>, <code>"compaction"</code>, <code>"cap"</code>,
-<code>"guard"</code>, <code>"checkpoint"</code>, <code>"parameter"</code> or <code>"profile"</code>.</p></dd>
+<code>"guard"</code>, <code>"checkpoint"</code>, <code>"parameter"</code>, <code>"profile"</code>, <code>"setup"</code> or
+<code>"repair"</code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -125,7 +126,13 @@ the tool returned, so a replay can hand it back, and <code>seconds</code>.</p></
 <code>"ask"</code>) and <code>rule</code>, the rule that decided.</p></dd>
 
 <dt><code>"compaction"</code></dt>
-<dd><p><code>strategy</code>, <code>tokens_before</code> and <code>tokens_after</code>.</p></dd>
+<dd><p><code>strategy</code>, <code>tokens_before</code> and <code>tokens_after</code>.
+<code><a href="hr_context_apply.html">hr_context_apply()</a></code> adds <code>changes</code>, one record for each message it
+removed, cut to a stub or folded into a summary (see its value);
+<code>changed</code> and <code>tokens_changed</code>, their count and tokens; and
+<code>request_ref</code> and <code>request_step</code>, the last request recorded before
+it, whose prompt held them in full. <code><a href="hr_context_removed.html">hr_context_removed()</a></code> reads
+their text back.</p></dd>
 
 <dt><code>"cap"</code></dt>
 <dd><p><code>limit</code> and <code>value</code>.</p></dd>
@@ -145,6 +152,23 @@ during the run, by a model within the bounds a person gave. Give
 <dt><code>"checkpoint"</code></dt>
 <dd><p><code>ref</code>, what the checkpoint can be restored from.</p></dd>
 
+<dt><code>"setup"</code></dt>
+<dd><p><code>key</code>, <code>value</code> and <code>source</code>: a choice the run started
+with, one event per setting, recorded before the first request.
+<code>value</code> is text; <code>source</code> is where it came from: <code>"argument"</code> (an
+argument of the call that started the run), <code>"config"</code> (set by name in
+<code><a href="hr_config.html">hr_config()</a></code>), <code>"profile"</code> (a registered profile the run chose),
+<code>"overlay"</code> (a model's overlay), <code>"preset"</code> (the run profile, such as
+<code>"scale"</code>) or <code>"default"</code>. The first event carries <code>n_keys</code>, how many
+there are.</p></dd>
+
+<dt><code>"repair"</code></dt>
+<dd><p><code>round</code> and <code>outcome</code> (<code>"start"</code>, <code>"passed"</code>,
+<code>"failed"</code> or <code>"kept_best"</code>): a round of the test gate. Give
+<code>outcome_code</code> (1 to 4 in that order), <code>tests</code> (<code>"visible"</code> or
+<code>"hidden"</code>), <code>hidden</code>, a flag, and <code>tests_failed</code> and <code>tests_passed</code>,
+counts or <code>NA</code>.</p></dd>
+
 
 </dl></div>
     <div class="section level2">
@@ -161,7 +185,9 @@ during the run, by a model within the bounds a person gave. Give
 <code><a href="hr_arm.html">hr_arm()</a></code>,
 <code><a href="hr_bench_save.html">hr_bench_save()</a></code>,
 <code><a href="hr_benchmark.html">hr_benchmark()</a></code>,
+<code><a href="hr_card.html">hr_card()</a></code>,
 <code><a href="hr_chain.html">hr_chain()</a></code>,
+<code><a href="hr_check_card_events.html">hr_check_card_events()</a></code>,
 <code><a href="hr_command_digest.html">hr_command_digest()</a></code>,
 <code><a href="hr_config.html">hr_config()</a></code>,
 <code><a href="hr_config_diff.html">hr_config_diff()</a></code>,
@@ -172,6 +198,7 @@ during the run, by a model within the bounds a person gave. Give
 <code><a href="hr_config_profile_apply.html">hr_config_profile_apply()</a></code>,
 <code><a href="hr_constraints.html">hr_constraints()</a></code>,
 <code><a href="hr_context_apply.html">hr_context_apply()</a></code>,
+<code><a href="hr_context_removed.html">hr_context_removed()</a></code>,
 <code><a href="hr_contrast.html">hr_contrast()</a></code>,
 <code><a href="hr_data_framing.html">hr_data_framing()</a></code>,
 <code><a href="hr_decisions.html">hr_decisions()</a></code>,
@@ -192,6 +219,8 @@ during the run, by a model within the bounds a person gave. Give
 <code><a href="hr_gate.html">hr_gate()</a></code>,
 <code><a href="hr_instructions.html">hr_instructions()</a></code>,
 <code><a href="hr_mdd.html">hr_mdd()</a></code>,
+<code><a href="hr_module_card.html">hr_module_card()</a></code>,
+<code><a href="hr_module_indicators.html">hr_module_indicators()</a></code>,
 <code><a href="hr_modules.html">hr_modules()</a></code>,
 <code><a href="hr_monitor.html">hr_monitor()</a></code>,
 <code><a href="hr_observation_cap.html">hr_observation_cap()</a></code>,

@@ -193,7 +193,9 @@ hash or that names another reference.</p>
 <code><a href="hr_arm.html">hr_arm()</a></code>,
 <code><a href="hr_bench_save.html">hr_bench_save()</a></code>,
 <code><a href="hr_benchmark.html">hr_benchmark()</a></code>,
+<code><a href="hr_card.html">hr_card()</a></code>,
 <code><a href="hr_chain.html">hr_chain()</a></code>,
+<code><a href="hr_check_card_events.html">hr_check_card_events()</a></code>,
 <code><a href="hr_command_digest.html">hr_command_digest()</a></code>,
 <code><a href="hr_config.html">hr_config()</a></code>,
 <code><a href="hr_config_diff.html">hr_config_diff()</a></code>,
@@ -204,6 +206,7 @@ hash or that names another reference.</p>
 <code><a href="hr_config_profile_apply.html">hr_config_profile_apply()</a></code>,
 <code><a href="hr_constraints.html">hr_constraints()</a></code>,
 <code><a href="hr_context_apply.html">hr_context_apply()</a></code>,
+<code><a href="hr_context_removed.html">hr_context_removed()</a></code>,
 <code><a href="hr_data_framing.html">hr_data_framing()</a></code>,
 <code><a href="hr_decisions.html">hr_decisions()</a></code>,
 <code><a href="hr_design_study.html">hr_design_study()</a></code>,
@@ -223,6 +226,8 @@ hash or that names another reference.</p>
 <code><a href="hr_gate.html">hr_gate()</a></code>,
 <code><a href="hr_instructions.html">hr_instructions()</a></code>,
 <code><a href="hr_mdd.html">hr_mdd()</a></code>,
+<code><a href="hr_module_card.html">hr_module_card()</a></code>,
+<code><a href="hr_module_indicators.html">hr_module_indicators()</a></code>,
 <code><a href="hr_modules.html">hr_modules()</a></code>,
 <code><a href="hr_monitor.html">hr_monitor()</a></code>,
 <code><a href="hr_observation_cap.html">hr_observation_cap()</a></code>,
@@ -266,11 +271,11 @@ hash or that names another reference.</p>
 <span class="r-in"><span>  <span class="fu">hr_contrast</span><span class="op">(</span><span class="st">"short"</span>, <span class="st">"long"</span>, margin <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  <span class="fu">hr_contrast</span><span class="op">(</span><span class="st">"skim"</span>, <span class="st">"long"</span>, margin <span class="op">=</span> <span class="fl">0.05</span>, confirmatory <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span>, <span class="va">design</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">reg</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_contrast_registration&gt; 2 contrast(s), 1 confirmatory; registered 2026-12-15T22:20:02.244Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_contrast_registration&gt; 2 contrast(s), 1 confirmatory; registered 2026-12-16T01:57:58.645Z</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  contrast      label        margin mdd cost_test</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  short vs long confirmatory 10.0   8.2 yes      </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  skim vs long  exploratory  5.0    8.2 yes      </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Margins and MDD in points; reference db69600f91ae; hash 66fc3158cc5a</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Margins and MDD in points; reference db69600f91ae; hash e290ef03a22b</span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu">hr_register_contrasts</span><span class="op">(</span><span class="va">ref</span>, <span class="fu">hr_contrast</span><span class="op">(</span><span class="st">"skim"</span>, <span class="st">"long"</span>, margin <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span>, <span class="va">design</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Error in hr_register_contrasts(ref, hr_contrast("skim", "long", margin = 0.05),  : </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   The margin of skim vs long (5.0 points) is below the design MDD of 8.2 points (80% power, one-sided alpha 0.025 after Holm over 1 contrast(s)), so the design cannot support a non-inferiority claim at it. Widen the margin, enlarge the design, or register the contrast with confirmatory = FALSE as exploratory.</span>

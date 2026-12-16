@@ -448,12 +448,46 @@ and <code>run.json</code> records <code>model_may_set</code>.</p>
 <span><span class="va">res</span><span class="op">$</span><span class="va">status</span></span>
 <span><span class="co">#&gt; [1] "passed"</span></span>
 <span><span class="fu"><a href="../reference/hr_decisions.html">hr_decisions</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"point"</span>, <span class="st">"choice"</span>, <span class="st">"actor"</span>, <span class="st">"reason"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;              point                                   choice   actor</span></span>
-<span><span class="co">#&gt; 1        parameter context.trigger_fraction from 0.7 to 0.8   model</span></span>
-<span><span class="co">#&gt; 2 guard: test_gate                                   passed harness</span></span>
-<span><span class="co">#&gt;               reason</span></span>
-<span><span class="co">#&gt; 1 The task is small.</span></span>
-<span><span class="co">#&gt; 2          1 passed.</span></span></code></pre></div>
+<span><span class="co">#&gt;               point                                   choice   actor</span></span>
+<span><span class="co">#&gt; 1             setup                 model.actor = mock-model    user</span></span>
+<span><span class="co">#&gt; 2             setup          model.effort = provider_default harness</span></span>
+<span><span class="co">#&gt; 3             setup                    model.thinking = auto harness</span></span>
+<span><span class="co">#&gt; 4             setup                    loop.kind = react_min harness</span></span>
+<span><span class="co">#&gt; 5             setup         tools.catalog = bash_plus_atomic harness</span></span>
+<span><span class="co">#&gt; 6             setup                       tools.extra = none harness</span></span>
+<span><span class="co">#&gt; 7             setup             tools.view_unchanged = FALSE harness</span></span>
+<span><span class="co">#&gt; 8             setup    context.strategy = clear_tool_outputs harness</span></span>
+<span><span class="co">#&gt; 9             setup           context.trigger_fraction = 0.7 harness</span></span>
+<span><span class="co">#&gt; 10            setup                    verifier.kind = tests harness</span></span>
+<span><span class="co">#&gt; 11            setup                        repair.rounds = 3 harness</span></span>
+<span><span class="co">#&gt; 12            setup                    safety.sandbox = copy harness</span></span>
+<span><span class="co">#&gt; 13            setup                   budget.max_steps = 100 harness</span></span>
+<span><span class="co">#&gt; 14            setup                       budget.max_usd = 3 harness</span></span>
+<span><span class="co">#&gt; 15            setup           budget.max_wall_clock_s = 1800 harness</span></span>
+<span><span class="co">#&gt; 16            setup                   budget.max_calls = 120 harness</span></span>
+<span><span class="co">#&gt; 17            setup                budget.max_tokens = 2e+06 harness</span></span>
+<span><span class="co">#&gt; 18        parameter context.trigger_fraction from 0.7 to 0.8   model</span></span>
+<span><span class="co">#&gt; 19 guard: test_gate                                   passed harness</span></span>
+<span><span class="co">#&gt;                reason</span></span>
+<span><span class="co">#&gt; 1   from the argument</span></span>
+<span><span class="co">#&gt; 2    from the default</span></span>
+<span><span class="co">#&gt; 3    from the default</span></span>
+<span><span class="co">#&gt; 4    from the default</span></span>
+<span><span class="co">#&gt; 5    from the default</span></span>
+<span><span class="co">#&gt; 6    from the default</span></span>
+<span><span class="co">#&gt; 7    from the default</span></span>
+<span><span class="co">#&gt; 8    from the default</span></span>
+<span><span class="co">#&gt; 9    from the default</span></span>
+<span><span class="co">#&gt; 10   from the default</span></span>
+<span><span class="co">#&gt; 11   from the default</span></span>
+<span><span class="co">#&gt; 12   from the default</span></span>
+<span><span class="co">#&gt; 13   from the default</span></span>
+<span><span class="co">#&gt; 14   from the default</span></span>
+<span><span class="co">#&gt; 15   from the default</span></span>
+<span><span class="co">#&gt; 16   from the default</span></span>
+<span><span class="co">#&gt; 17   from the default</span></span>
+<span><span class="co">#&gt; 18 The task is small.</span></span>
+<span><span class="co">#&gt; 19          1 passed.</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="objectives">Objectives and measured profiles<a class="anchor" aria-label="anchor" href="#objectives"></a>

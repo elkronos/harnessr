@@ -85,7 +85,14 @@ readers and segmenters.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">hr_check_module</span><span class="op">(</span><span class="va">fn</span>, <span class="va">run</span>, rules <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, kind <span class="op">=</span> <span class="st">"module"</span>, name <span class="op">=</span> <span class="cn">NA_character_</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">hr_check_module</span><span class="op">(</span></span>
+<span>  <span class="va">fn</span>,</span>
+<span>  <span class="va">run</span>,</span>
+<span>  rules <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  kind <span class="op">=</span> <span class="st">"module"</span>,</span>
+<span>  name <span class="op">=</span> <span class="cn">NA_character_</span>,</span>
+<span>  card <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -112,6 +119,14 @@ returns what the rules are to check.</p></dd>
 
 <dt id="arg-name">name<a class="anchor" aria-label="anchor" href="#arg-name"></a></dt>
 <dd><p>The module's name, for the report.</p></dd>
+
+
+<dt id="arg-card">card<a class="anchor" aria-label="anchor" href="#arg-card"></a></dt>
+<dd><p>The module's <code><a href="hr_card.html">hr_card()</a></code>, or <code>NULL</code> (the default) for the card
+registered for <code>kind</code> and <code>name</code>, if any. With a card, three rows follow
+the rules: <code>card_events_known</code>, <code>card_default_quiet</code> and
+<code>card_hidden_quiet</code> (see <code><a href="hr_card.html">hr_card()</a></code>). They read the card, not the run,
+so they are checked even when the module did not run.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -149,7 +164,7 @@ raises an error is reported as broken, with the error as its detail. When
 <span class="r-in"><span>  rules <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>numeric <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">is.numeric</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>               above_three <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ok <span class="op">=</span> <span class="va">v</span> <span class="op">&gt;</span> <span class="fl">3</span>, detail <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"got %s"</span>, <span class="va">v</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  kind <span class="op">=</span> <span class="st">"function"</span>, name <span class="op">=</span> <span class="st">"double_it"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_conformance&gt; function 'double_it', contract 0.3</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_conformance&gt; function 'double_it', contract 0.4</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   passes all 4 rules</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   ok    is_function</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   ok    runs</span>

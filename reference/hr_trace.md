@@ -309,12 +309,12 @@ ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 150))
 invisible(gr_read(ch, "What was revenue?", cl, "map_reduce", trace = tr))
 #> Reading with 'map_reduce' (all|N+logN|tree) over 5 chunk(s).
 print(tr)
-#> <gr_trace run_20261215222043.595_0afb4b>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
+#> <gr_trace run_20261216015837.726_db7f36>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
 #>   steps: map.answer x5, preflight x1, reduce x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.08 s (requests 7%, local 0%, overhead 93%)
+#>   time: 0.06 s (requests 10%, local 0%, overhead 90%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-15T22:20:43.595Z 
+#>   started: 2026-12-16T01:58:37.727Z 
 
 # One row per request, with what each cost and how long it took.
 reqs <- as.data.frame(tr)

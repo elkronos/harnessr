@@ -28,7 +28,7 @@ hr_trace_event(trace, type, ...)
 - type:
 
   One of `"tool"`, `"policy"`, `"compaction"`, `"cap"`, `"guard"`,
-  `"checkpoint"`, `"parameter"` or `"profile"`.
+  `"checkpoint"`, `"parameter"`, `"profile"`, `"setup"` or `"repair"`.
 
 - ...:
 
@@ -56,6 +56,14 @@ Each type needs some fields; any other named field is kept too.
 - `"compaction"`:
 
   `strategy`, `tokens_before` and `tokens_after`.
+  [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)
+  adds `changes`, one record for each message it removed, cut to a stub
+  or folded into a summary (see its value); `changed` and
+  `tokens_changed`, their count and tokens; and `request_ref` and
+  `request_step`, the last request recorded before it, whose prompt held
+  them in full.
+  [`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md)
+  reads their text back.
 
 - `"cap"`:
 
@@ -79,6 +87,24 @@ Each type needs some fields; any other named field is kept too.
 
   `ref`, what the checkpoint can be restored from.
 
+- `"setup"`:
+
+  `key`, `value` and `source`: a choice the run started with, one event
+  per setting, recorded before the first request. `value` is text;
+  `source` is where it came from: `"argument"` (an argument of the call
+  that started the run), `"config"` (set by name in
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)),
+  `"profile"` (a registered profile the run chose), `"overlay"` (a
+  model's overlay), `"preset"` (the run profile, such as `"scale"`) or
+  `"default"`. The first event carries `n_keys`, how many there are.
+
+- `"repair"`:
+
+  `round` and `outcome` (`"start"`, `"passed"`, `"failed"` or
+  `"kept_best"`): a round of the test gate. Give `outcome_code` (1 to 4
+  in that order), `tests` (`"visible"` or `"hidden"`), `hidden`, a flag,
+  and `tests_failed` and `tests_passed`, counts or `NA`.
+
 ## See also
 
 [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md),
@@ -96,7 +122,9 @@ Other harness:
 [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
 [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
+[`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
+[`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md),
 [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md),
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
 [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md),
@@ -107,6 +135,7 @@ Other harness:
 [`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md),
 [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md),
 [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
+[`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
 [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md),
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
@@ -127,6 +156,8 @@ Other harness:
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
 [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+[`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md),
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md),
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
 [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),

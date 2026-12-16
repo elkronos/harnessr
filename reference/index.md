@@ -270,6 +270,8 @@ and turn that program’s result into text for a prompt. See
   : The verdict on a test run's result
 - [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)
   : Apply a context strategy to the messages of a request
+- [`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md)
+  : What compaction took out of a run's messages, with its text
 - [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md)
   : Constraints a run must keep
 - [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md)
@@ -341,6 +343,14 @@ with a reader.
   : List the registered modules of every kind
 - [`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)
   : Check a module against a set of rules
+- [`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md)
+  : A module card
+- [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md)
+  : The card of a registered module
+- [`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md)
+  : Check that a module records the events its card declares
+- [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
+  : What each carded module did in a run
 - [`hr_cost()`](https://elkronos.github.io/harnessr/reference/hr_cost.md)
   : The cost of one run of a module
 

@@ -108,8 +108,10 @@ seed, and <code>correct</code>, <code>failure_kind</code>, <code>usd</code>, <co
 finished (an experiment the budget stopped, or a run still to do) is left
 out, and so is a task scored on some seeds but not others (<code>correct</code> is
 <code>NA</code> on some). Both are counted in the <code>notes</code> attribute.</p>
-<p>A wrong run's <code>failure_kind</code> is its <code>status</code> (<code>"failed"</code>, <code>"budget"</code>,
-<code>"error"</code> and so on), or <code>"wrong"</code> when it has none.</p>
+<p>A wrong run's <code>failure_kind</code> is the runner's own <code>failure_kind</code> when it
+gives one (the coding agent's runner, <code><a href="ag_experiment_runner.html">ag_experiment_runner()</a></code>, does),
+else its <code>status</code> (<code>"failed"</code>, <code>"budget"</code>, <code>"error"</code> and so on), or
+<code>"wrong"</code> when it has neither.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -125,7 +127,9 @@ out, and so is a task scored on some seeds but not others (<code>correct</code> 
 <code><a href="hr_arm.html">hr_arm()</a></code>,
 <code><a href="hr_bench_save.html">hr_bench_save()</a></code>,
 <code><a href="hr_benchmark.html">hr_benchmark()</a></code>,
+<code><a href="hr_card.html">hr_card()</a></code>,
 <code><a href="hr_chain.html">hr_chain()</a></code>,
+<code><a href="hr_check_card_events.html">hr_check_card_events()</a></code>,
 <code><a href="hr_command_digest.html">hr_command_digest()</a></code>,
 <code><a href="hr_config.html">hr_config()</a></code>,
 <code><a href="hr_config_diff.html">hr_config_diff()</a></code>,
@@ -136,6 +140,7 @@ out, and so is a task scored on some seeds but not others (<code>correct</code> 
 <code><a href="hr_config_profile_apply.html">hr_config_profile_apply()</a></code>,
 <code><a href="hr_constraints.html">hr_constraints()</a></code>,
 <code><a href="hr_context_apply.html">hr_context_apply()</a></code>,
+<code><a href="hr_context_removed.html">hr_context_removed()</a></code>,
 <code><a href="hr_contrast.html">hr_contrast()</a></code>,
 <code><a href="hr_data_framing.html">hr_data_framing()</a></code>,
 <code><a href="hr_decisions.html">hr_decisions()</a></code>,
@@ -155,6 +160,8 @@ out, and so is a task scored on some seeds but not others (<code>correct</code> 
 <code><a href="hr_gate.html">hr_gate()</a></code>,
 <code><a href="hr_instructions.html">hr_instructions()</a></code>,
 <code><a href="hr_mdd.html">hr_mdd()</a></code>,
+<code><a href="hr_module_card.html">hr_module_card()</a></code>,
+<code><a href="hr_module_indicators.html">hr_module_indicators()</a></code>,
 <code><a href="hr_modules.html">hr_modules()</a></code>,
 <code><a href="hr_monitor.html">hr_monitor()</a></code>,
 <code><a href="hr_observation_cap.html">hr_observation_cap()</a></code>,

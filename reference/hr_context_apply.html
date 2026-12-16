@@ -154,9 +154,15 @@ client's own.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list with <code>messages</code>, the messages to send; <code>changed</code>, whether
-any were cut; <code>tokens_before</code> and <code>tokens_after</code>; and <code>events</code>, a list of
+any were cut; <code>tokens_before</code> and <code>tokens_after</code>; <code>events</code>, a list of
 the decisions made, each a list with <code>point</code> ("compaction"), <code>choice</code>,
-and the numbers behind it.</p>
+and the numbers behind it; and <code>changes</code>, one list for each message
+given that is gone or whose text changed: its <code>index</code>, <code>role</code>, <code>source</code>,
+<code>call_id</code>, <code>tokens</code>, the <code>sha256</code> of its text, and <code>action</code>
+(<code>"removed"</code>, <code>"stubbed"</code> or <code>"summarised"</code>). The compaction event on
+<code>trace</code> carries the same <code>changes</code>, with <code>request_ref</code>, the label of the
+last request recorded before it, whose prompt held them in full; read
+their text back with <code><a href="hr_context_removed.html">hr_context_removed()</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -208,7 +214,9 @@ conversation that condenses its own history</p>
 <code><a href="hr_arm.html">hr_arm()</a></code>,
 <code><a href="hr_bench_save.html">hr_bench_save()</a></code>,
 <code><a href="hr_benchmark.html">hr_benchmark()</a></code>,
+<code><a href="hr_card.html">hr_card()</a></code>,
 <code><a href="hr_chain.html">hr_chain()</a></code>,
+<code><a href="hr_check_card_events.html">hr_check_card_events()</a></code>,
 <code><a href="hr_command_digest.html">hr_command_digest()</a></code>,
 <code><a href="hr_config.html">hr_config()</a></code>,
 <code><a href="hr_config_diff.html">hr_config_diff()</a></code>,
@@ -218,6 +226,7 @@ conversation that condenses its own history</p>
 <code><a href="hr_config_profile.html">hr_config_profile()</a></code>,
 <code><a href="hr_config_profile_apply.html">hr_config_profile_apply()</a></code>,
 <code><a href="hr_constraints.html">hr_constraints()</a></code>,
+<code><a href="hr_context_removed.html">hr_context_removed()</a></code>,
 <code><a href="hr_contrast.html">hr_contrast()</a></code>,
 <code><a href="hr_data_framing.html">hr_data_framing()</a></code>,
 <code><a href="hr_decisions.html">hr_decisions()</a></code>,
@@ -238,6 +247,8 @@ conversation that condenses its own history</p>
 <code><a href="hr_gate.html">hr_gate()</a></code>,
 <code><a href="hr_instructions.html">hr_instructions()</a></code>,
 <code><a href="hr_mdd.html">hr_mdd()</a></code>,
+<code><a href="hr_module_card.html">hr_module_card()</a></code>,
+<code><a href="hr_module_indicators.html">hr_module_indicators()</a></code>,
 <code><a href="hr_modules.html">hr_modules()</a></code>,
 <code><a href="hr_monitor.html">hr_monitor()</a></code>,
 <code><a href="hr_observation_cap.html">hr_observation_cap()</a></code>,

@@ -117,7 +117,19 @@ that returns one, for arms that differ in model.</p></dd>
 record: <code>correct</code>, <code>status</code>, <code>stop_reason</code>, <code>spent_usd</code>, <code>steps</code>,
 <code>calls</code>, <code>rounds</code> (test rounds), <code>denials</code>, <code>patch_lines</code>, and the
 metrics of <code>result.json</code> (tokens, seconds, compactions, refusals),
-with <code>cap_hit</code> naming the cap that stopped a <code>"budget"</code> run.</p>
+with <code>cap_hit</code> naming the cap that stopped a <code>"budget"</code> run, and
+<code>failure_kind</code>, why a run that did not pass failed (<code>NA</code> for one that
+passed or had no tests). <code><a href="hr_experiment_bench.html">hr_experiment_bench()</a></code> uses it. The kinds:
+<code>"no_patch"</code> (no change to the code); <code>"tests_failed:visible"</code> (the
+tests the model could run still failed); <code>"tests_failed:hidden_only"</code>
+(the visible tests passed, the hidden ones failed);
+<code>"tests_failed:never_ran"</code> (no visible test ran before the end: no
+run_tests call, no visible gate round); <code>"tests_failed"</code> (none of
+those); <code>"cap:&lt;limit&gt;"</code>, such as <code>"cap:max_usd"</code>; <code>"guard:&lt;name&gt;"</code>,
+such as <code>"guard:repeat"</code>; <code>"denied"</code>; <code>"stopped"</code>; <code>"model_error"</code>;
+<code>"oom"</code> (the test run ran out of memory); <code>"secret"</code> (the output
+carried a credential and was withheld); <code>"task_invalid"</code>; and
+<code>"other"</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

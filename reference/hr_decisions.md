@@ -6,11 +6,15 @@ written as such, and the typed events of
 [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
 that are choices (a compaction, a guard that fired, a policy decision
 other than allow, a stop file, a cap switched off, a setting a model
-changed). An event may carry `reason`, `actor` and `config_key`; without
-them the row says what the event shows and names the setting that
-governs it. Then come the requests and loop steps the governor refused
-(point `"cap"`, `step` the number of trace steps at the time), then the
-effort raises of
+changed, each setting a run started with, and a repair round that kept
+the best attempt). An event may carry `reason`, `actor` and
+`config_key`; without them the row says what the event shows and names
+the setting that governs it. A setting a run started with is the
+person's choice (`actor` `"user"`) when it came from an argument, the
+configuration, a profile or an overlay, and the harness's when it is a
+default or the run profile's preset. Then come the requests and loop
+steps the governor refused (point `"cap"`, `step` the number of trace
+steps at the time), then the effort raises of
 [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md).
 Columns: `step` (the trace step, NA for an effort raise), `at`, `point`
 (where the choice was made), `choice`, `options`, `reason`, `actor`
@@ -49,7 +53,9 @@ Other harness:
 [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
 [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
+[`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
+[`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md),
 [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md),
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
 [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md),
@@ -60,6 +66,7 @@ Other harness:
 [`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md),
 [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md),
 [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
+[`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md),
 [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
 [`hr_data_framing()`](https://elkronos.github.io/harnessr/reference/hr_data_framing.md),
 [`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md),
@@ -79,6 +86,8 @@ Other harness:
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
 [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+[`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md),
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md),
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_monitor()`](https://elkronos.github.io/harnessr/reference/hr_monitor.md),
 [`hr_observation_cap()`](https://elkronos.github.io/harnessr/reference/hr_observation_cap.md),

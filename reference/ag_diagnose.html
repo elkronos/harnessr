@@ -119,6 +119,24 @@ the count).</p></dd>
 <dt><code>findings</code></dt>
 <dd><p>A character vector: what stands out, in words.</p></dd>
 
+<dt><code>modules</code></dt>
+<dd><p><code><a href="hr_module_indicators.html">hr_module_indicators()</a></code> for each run, one row per
+carded module and trace segment (<code>segment</code> 0 is the first, then
+each resume), with <code>run_dir</code>: how often each module fired.</p></dd>
+
+<dt><code>fill</code></dt>
+<dd><p>One row per run: <code>requests</code> (the agent's model
+requests), <code>max_tokens</code> (its <code>context.max_tokens</code>), <code>fill_max</code>, the
+largest share of it a request's prompt filled, and
+<code>share_over_half</code>, the share of requests past half. <code>NA</code> when the
+cap is off or no request recorded its tokens.</p></dd>
+
+<dt><code>duplicate_share</code></dt>
+<dd><p>One row per run: <code>results</code> (tool results),
+their <code>tokens</code>, <code>duplicate_tokens</code> (the tokens of results whose
+text, white space aside, an earlier result in the run had) and
+<code>duplicate_share</code>.</p></dd>
+
 
 </dl></div>
     <div class="section level2">

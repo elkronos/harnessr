@@ -8,7 +8,7 @@ a conformance check reports about it. Its version is what
 `hr_contract_version()` returns (internal, in
 `R/core-registry-contract.R`):
 
-**Current version: 0.3**
+**Current version: 0.4**
 
 ## What the version covers
 
@@ -24,6 +24,7 @@ a conformance check reports about it. Its version is what
     package may register a tool into that registry through
     `hr_register("tool", ...)`. Models are not a kind: the model
     registry stays outside the module registry.
+
 2.  **The entry fields.** An entry registered with
     [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
     has `version` and `contract`: the version you give (for a step, the
@@ -43,6 +44,7 @@ a conformance check reports about it. Its version is what
     [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md))
     shows them as its last two columns, `version` then `contract`, and
     keeps its other columns, their types, their order and its row names.
+
 3.  **The conformance report.**
     `hr_check_module(fn, run, rules, kind, name)` returns an
     `hr_conformance` data frame with the columns `rule`, `ok` (`TRUE`,
@@ -50,7 +52,11 @@ a conformance check reports about it. Its version is what
     `""` when there is nothing to say), and the attributes `kind`,
     `name`, `contract` (this version) and `warnings`. The first two rows
     are always `is_function` and `runs`. A rule returns `TRUE`, `FALSE`
-    or `NA`, or a list with `ok` and `detail`.
+    or `NA`, or a list with `ok` and `detail`. A module with a card
+    ([`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md))
+    gets three more rows, which read the card: `card_events_known`,
+    `card_default_quiet` and `card_hidden_quiet`.
+
 4.  **The reader rules**
     ([`gr_check_reader()`](https://elkronos.github.io/harnessr/reference/gr_check_reader.md)):
     `answer_class`, `answer_fields` (the answer has `answer`, `reader`,
@@ -58,11 +64,13 @@ a conformance check reports about it. Its version is what
     and `signature`, and `partial` is one `TRUE` or `FALSE`),
     `answer_text`, `evidence`, `chunks_used`, `calls_declared` and
     `calls_within_cost`.
+
 5.  **The segmenter rules**
     ([`gr_check_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_check_segmenter.md)):
     `chunks_class`, `chunk_columns` (`chunk_id`, `text`, `tokens`,
     `chars`, `page`, `section` and `block_id`), `chunk_text`,
     `chunk_ids`, `within_cap` and `calls_declared`.
+
 6.  **The rules for the other kinds** (internal; the conformance tests
     run them on every registered module): extractor `blocks_shape`,
     `block_text`, `block_columns`, `unread_pages`; cleaner `text_class`,
@@ -83,6 +91,27 @@ a conformance check reports about it. Its version is what
     (the loop is run on a toy task with a scripted client); and, for a
     reader under a call cap, `within_max_calls`, `stops_cleanly`,
     `partial_when_capped`.
+
+7.  **Module cards.** A module may carry a card, given to
+    [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
+    as `card` and read back with
+    [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md);
+    [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md)
+    lists it in a `card` column just before `version`. A card has
+    `purpose`, `out_of_scope`, `trigger` (`"always"`, `"condition"`,
+    `"model"` or `"person"`), `trigger_detail`, `effect` (`"read_only"`
+    or `"changes_state"`), `changes_requests`, `extra_calls`, `events`
+    (the typed event types it records), `indicators`, `switch` (a
+    setting, or `NA`), `default` (`"on"` or `"off"`), `egress`,
+    `untrusted_input`, `uses_hidden_tests`, `optimizer_scope` (`"none"`,
+    `"parameters"`, `"text"` or `"selection"`),
+    `revalidate_on_model_change` and `evidence`. A carded module is held
+    to three rules: `card_events_known` (its events are types
+    [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md)
+    takes), `card_default_quiet` (a module on by default neither changes
+    requests nor makes extra calls) and `card_hidden_quiet` (a module
+    that reads hidden tests does not change requests). A module without
+    a card still conforms. The built-in context strategies carry cards.
 
 The version is recorded where a result depends on it: in the `contract`
 attribute of every conformance report, and in the `contract` field of
@@ -112,6 +141,30 @@ and its key stays byte-identical, when the module contract moves.
   fields are frozen, and 1.0 follows.
 
 ## Changelog
+
+### 0.4 (2026-12-15)
+
+- Module cards:
+  [`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
+  the `card` argument of
+  [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md),
+  [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md),
+  and
+  [`hr_check_card_events()`](https://elkronos.github.io/harnessr/reference/hr_check_card_events.md),
+  which checks that a module records the events its card declares, on
+  with the module on and off with it off.
+- Rules: `card_events_known`, `card_default_quiet` and
+  `card_hidden_quiet`, checked by
+  [`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)
+  for a module with a card. A module without one gets no new rows.
+- Listings:
+  [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md)
+  gains a `card` list column just before `version`. The six `gr_*()`
+  listings are unchanged.
+- The kinds, the entry fields and the other rules are unchanged; a
+  report’s `contract` attribute and a module registered with
+  [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
+  now say 0.4.
 
 ### 0.3 (2026-12-07)
 
