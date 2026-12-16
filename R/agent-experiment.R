@@ -28,7 +28,19 @@
 #'   record: `correct`, `status`, `stop_reason`, `spent_usd`, `steps`,
 #'   `calls`, `rounds` (test rounds), `denials`, `patch_lines`, and the
 #'   metrics of `result.json` (tokens, seconds, compactions, refusals),
-#'   with `cap_hit` naming the cap that stopped a `"budget"` run.
+#'   with `cap_hit` naming the cap that stopped a `"budget"` run, and
+#'   `failure_kind`, why a run that did not pass failed (`NA` for one that
+#'   passed or had no tests). [hr_experiment_bench()] uses it. The kinds:
+#'   `"no_patch"` (no change to the code); `"tests_failed:visible"` (the
+#'   tests the model could run still failed); `"tests_failed:hidden_only"`
+#'   (the visible tests passed, the hidden ones failed);
+#'   `"tests_failed:never_ran"` (no visible test ran before the end: no
+#'   run_tests call, no visible gate round); `"tests_failed"` (none of
+#'   those); `"cap:<limit>"`, such as `"cap:max_usd"`; `"guard:<name>"`,
+#'   such as `"guard:repeat"`; `"denied"`; `"stopped"`; `"model_error"`;
+#'   `"oom"` (the test run ran out of memory); `"secret"` (the output
+#'   carried a credential and was withheld); `"task_invalid"`; and
+#'   `"other"`.
 #' @seealso [hr_experiment()], [ag_run()], [ag_task_set()]
 #' @family agent
 #' @export

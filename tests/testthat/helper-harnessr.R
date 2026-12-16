@@ -103,7 +103,8 @@ quiet <- function(expr) suppressWarnings(suppressMessages(force(expr)))
 .gr_registry_slots <- c("extractors", "cleaners", "segmenters", "readers",
                         "embedders", "protocols")
 .ag_registry_slots <- c("tools", "sandboxes", "loops")
-.hr_registry_slots <- c("models", "model_patterns", "steps", "verifiers", "context_strategies")
+.hr_registry_slots <- c("models", "model_patterns", "steps", "verifiers", "context_strategies",
+                        "cards")
 
 # Every registry slot with the environment it lives in.
 registry_snapshot <- function() {

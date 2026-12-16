@@ -4,7 +4,14 @@
 \alias{hr_check_module}
 \title{Check a module against a set of rules}
 \usage{
-hr_check_module(fn, run, rules = list(), kind = "module", name = NA_character_)
+hr_check_module(
+  fn,
+  run,
+  rules = list(),
+  kind = "module",
+  name = NA_character_,
+  card = NULL
+)
 }
 \arguments{
 \item{fn}{The module's function. The \code{is_function} rule checks that it is
@@ -18,6 +25,12 @@ returns what the rules are to check.}
 \item{kind}{The kind of module, such as \code{"reader"}, for the report.}
 
 \item{name}{The module's name, for the report.}
+
+\item{card}{The module's \code{\link[=hr_card]{hr_card()}}, or \code{NULL} (the default) for the card
+registered for \code{kind} and \code{name}, if any. With a card, three rows follow
+the rules: \code{card_events_known}, \code{card_default_quiet} and
+\code{card_hidden_quiet} (see \code{\link[=hr_card]{hr_card()}}). They read the card, not the run,
+so they are checked even when the module did not run.}
 }
 \value{
 An object of class \code{hr_conformance}: a data frame with one row per

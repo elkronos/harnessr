@@ -397,7 +397,7 @@ ag_loop_gate <- function(state, ctx) {
   if (isTRUE(run$res$oom)) return(ag_loop_oom(state, ctx, run$verdict))
   verdict <- run$verdict
   fails <- ag_gate_fails(verdict, run$res)
-  state <- ag_gate_record(state, ctx, verdict, fails, verdict$detail)
+  state <- ag_gate_record(state, ctx, verdict, fails, verdict$detail, run$res)
   attempt <- list(round = state$round, verdict = verdict$status, detail = verdict$detail,
                   fails = fails, diff = sb$diff(), step = state$step)
   if (is.null(state$best) || fails < state$best$fails) state$best <- attempt
@@ -411,6 +411,7 @@ ag_loop_gate <- function(state, ctx) {
       sb$reset(state$best$diff)
       hr_trace_event(ctx$trace, "checkpoint", ref = sprintf("best attempt, round %d",
                                                             state$best$round))
+      ag_log_repair(ctx$trace, state$best$round, "kept_best")
       state$verdict <- state$best$verdict
     }
     state$status <- "failed"
@@ -438,13 +439,22 @@ ag_loop_gate_hidden <- function(state, ctx) {
   stuck <- no_tests || identical(vis$res$status, "timeout")
   if (!identical(vis$verdict$status, "passed") && !stuck && repairs < ctx$repair_rounds) {
     state <- ag_gate_record(state, ctx, vis$verdict, ag_gate_fails(vis$verdict, vis$res),
-                            paste0("visible tests: ", vis$verdict$detail))
+                            paste0("visible tests: ", vis$verdict$detail), vis$res)
     return(ag_gate_ask_repair(state, ctx, repairs + 1L, vis))
+  }
+  # The visible run that sends the run on to the hidden tests is recorded
+  # with the round the hidden run decides, so a reader can tell a hidden
+  # failure after a visible pass from one after visible failures. A run with
+  # no visible tests, or one that timed out, has nothing to record.
+  if (!stuck) {
+    ag_log_repair(ctx$trace, state$round + 1L,
+                  if (identical(vis$verdict$status, "passed")) "passed" else "failed",
+                  res = vis$res)
   }
   run <- ag_gate_tests(ctx, hidden = TRUE)
   if (isTRUE(run$res$oom)) return(ag_loop_oom(state, ctx, run$verdict))
   state <- ag_gate_record(state, ctx, run$verdict, ag_gate_fails(run$verdict, run$res),
-                          paste0("hidden tests: ", run$verdict$detail))
+                          paste0("hidden tests: ", run$verdict$detail), run$res, hidden = TRUE)
   if (identical(run$verdict$status, "passed")) {
     state$status <- "passed"
     state$stop_reason <- "tests_pass"
@@ -513,19 +523,41 @@ ag_gate_fails <- function(verdict, res) {
 
 #' Count a round of the gate: its verdict in the state and the trace.
 #' @noRd
-ag_gate_record <- function(state, ctx, verdict, fails, detail) {
+ag_gate_record <- function(state, ctx, verdict, fails, detail, res = NULL, hidden = FALSE) {
   state$round <- state$round + 1L
   state$rounds <- c(state$rounds, list(list(round = state$round, verdict = verdict$status,
                                             detail = detail, fails = fails, step = state$step)))
   hr_trace_event(ctx$trace, "guard", guard = "test_gate", outcome = verdict$status,
                  round = state$round, detail = detail)
+  ag_log_repair(ctx$trace, state$round,
+                if (identical(verdict$status, "passed")) "passed" else "failed",
+                hidden = hidden, res = res)
   state$verdict <- verdict$status
   state
+}
+
+#' Record a round of the test gate as a repair event: `"start"` when
+#' failures go back to the model, its result when the gate runs, and
+#' `"kept_best"` when the best attempt is put back. The counts of a hidden
+#' run are kept on the trace only; nothing the model reads carries them.
+#' @noRd
+ag_log_repair <- function(tr, round, outcome, hidden = FALSE, res = NULL) {
+  counts <- if (is.list(res)) res$counts else NULL
+  n <- function(k) {
+    v <- if (!is.null(counts) && k %in% names(counts)) counts[[k]] else NA
+    as.integer(v)
+  }
+  codes <- c(start = 1L, passed = 2L, failed = 3L, kept_best = 4L)
+  hr_trace_event(tr, "repair", round = as.integer(round), outcome = outcome,
+                 outcome_code = codes[[outcome]],
+                 tests = if (isTRUE(hidden)) "hidden" else "visible", hidden = isTRUE(hidden),
+                 tests_failed = n("fail"), tests_passed = n("pass"))
 }
 
 #' Send failing tests back to the model for repair round `n`.
 #' @noRd
 ag_gate_ask_repair <- function(state, ctx, n, run) {
+  ag_log_repair(ctx$trace, state$round + 1L, "start")
   state$messages <- c(state$messages, list(list(role = "user", content = paste0(
     "The tests do not pass yet (repair round ", n, " of ", ctx$repair_rounds, "). ",
     run$verdict$detail, "\n\n", hr_command_digest(run$res),

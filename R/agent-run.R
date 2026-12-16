@@ -294,6 +294,10 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   # The model the run's sizes and profile are chosen for: the one asked
   # for, else the configuration's, else the client's own.
   info_model <- model %ag||% config$values[["model.actor"]] %ag||% ag_client_model(client)
+  # Kept to tell, for the setup events, what a chosen profile changed and
+  # which settings came as arguments.
+  config_given <- config
+  args_given <- c(if (!is.null(model)) "model.actor", if (!is.null(sandbox)) "safety.sandbox")
   chosen <- ag_choose_profile(config, task, info_model)
   config <- chosen$config
   pre <- ag_preflight(client, config, sandbox, allow_uncapped)
@@ -347,6 +351,9 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
     }
     tr <- hr_trace(run_id = run_id, governor = hr_config_governor(config), purpose = "agent run",
                    meta = list(task = task$id, config_hash = meta$config_hash))
+    ag_log_setup(tr, config, config_given,
+                 list(model.actor = model %ag||% ag_client_model(client), safety.sandbox = pre$sandbox),
+                 args_given)
     ag_log_caps_off(tr, config)
     if (!is.null(chosen$name)) hr_trace_event(tr, "profile", name = chosen$name, by = chosen$by)
     ag_log_profile_fallback(tr, chosen)
@@ -541,6 +548,55 @@ ag_log_thinking_dropped <- function(tr, client, values) {
   invisible(NULL)
 }
 
+#' The settings a run records as setup events at its start, in order. Later
+#' features append theirs.
+#' @noRd
+.ag_setup_keys <- c("model.actor", "model.effort", "model.thinking", "loop.kind",
+                    "tools.catalog", "tools.extra", "tools.view_unchanged",
+                    "context.strategy", "context.trigger_fraction", "verifier.kind",
+                    "repair.rounds", "safety.sandbox", "budget.max_steps", "budget.max_usd",
+                    "budget.max_wall_clock_s", "budget.max_calls", "budget.max_tokens")
+
+#' A setting's value as one line of text for a setup event.
+#' @noRd
+ag_setup_text <- function(v) {
+  if (is.null(v) || !length(v)) return("none")
+  if (is.numeric(v) && length(v) == 1L && is.infinite(v)) return("off")
+  if (is.list(v)) v <- unlist(v, use.names = FALSE)
+  paste(format(v, trim = TRUE), collapse = ",")
+}
+
+#' Record the settings a run starts with as setup events, before its first
+#' request: each with its value and where it came from. `resolved` holds
+#' values the run worked out itself (the model, the sandbox kind) and
+#' `args` the settings given as arguments of the call that started it.
+#' @noRd
+ag_log_setup <- function(tr, config, given, resolved = list(), args = character(0)) {
+  keys <- .ag_setup_keys
+  defaults <- hr_config("laptop")$values
+  for (i in seq_along(keys)) {
+    k <- keys[[i]]
+    v <- if (k %in% names(resolved)) resolved[[k]] else config$values[[k]]
+    source <- if (k %in% args) {
+      "argument"
+    } else if (k %in% (config$given %ag||% character(0))) {
+      "config"
+    } else if (!identical(config$values[[k]], given$values[[k]])) {
+      "profile"
+    } else if (k %in% names(config$overlay)) {
+      "overlay"
+    } else if (identical(config$values[[k]], defaults[[k]])) {
+      "default"
+    } else {
+      "preset"
+    }
+    fields <- list(tr, "setup", key = k, value = ag_setup_text(v), source = source)
+    if (i == 1L) fields$n_keys <- length(keys)
+    do.call(hr_trace_event, fields)
+  }
+  invisible(tr)
+}
+
 #' Write each cap the configuration switches off to the trace, as a choice
 #' a person made, so the decision log lists it.
 #' @noRd
@@ -571,7 +627,7 @@ ag_run_failed_early <- function(run_dir, meta, task, stage, e) {
   result <- list(run_id = meta$run_id, task = task$id, status = "error",
                  meaning = unname(ag_terminal_states()["error"]),
                  stop_reason = sprintf("%s failed: %s", stage, conditionMessage(e)),
-                 error_kind = stage, steps = 0L, calls = 0L, spent_usd = 0, rounds = list(),
+                 error_kind = stage, failure_kind = "other", steps = 0L, calls = 0L, spent_usd = 0, rounds = list(),
                  verdict = NA, denials = 0L, patch_lines = 0L, applied = FALSE, resumes = 0L,
                  config_hash = meta$config_hash, sandbox = meta$sandbox, model = meta$model,
                  finished = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"))
@@ -916,6 +972,12 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
                                           auto_unbox = TRUE, null = "null", na = "null",
                                           digits = NA)))
   }
+  failure_kind <- ag_failure_kind(list(status = state$status, stop_reason = state$stop_reason,
+                                       error_kind = state$error_kind,
+                                       patch_lines = if (nzchar(patch)) 1L else 0L),
+                                  c(earlier, list(tr)))
+  metrics <- ag_run_metrics(tr, run_dir, segment, meta$started)
+  metrics$failure_kind <- failure_kind
   result <- list(run_id = meta$run_id, task = task$id, status = state$status,
                  meaning = unname(ag_terminal_states()[state$status]),
                  stop_reason = state$stop_reason, steps = state$step, calls = calls,
@@ -923,7 +985,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
                  verdict = state$verdict %ag||% NA, denials = state$denials,
                  patch_lines = if (nzchar(patch)) length(strsplit(patch, "\n")[[1]]) else 0L,
                  applied = applied, resumes = segment,
-                 metrics = ag_run_metrics(tr, run_dir, segment, meta$started),
+                 failure_kind = failure_kind, metrics = metrics,
                  config_hash = meta$config_hash,
                  sandbox = meta$sandbox, model = meta$model,
                  finished = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),

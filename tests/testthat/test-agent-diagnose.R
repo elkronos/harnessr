@@ -103,3 +103,46 @@ test_that("a real offline run is read, and a bad path is refused", {
   empty <- withr::local_tempdir()
   expect_identical(ag_diagnose(empty)$findings, "No runs found.")
 })
+
+test_that("a run's carded modules, fill and repeated results are read", {
+  skip_if_no_agent()
+  big <- paste(sprintf("v%d <- %d  # a line of a long file", 1:400, 1:400), collapse = "\n")
+  repo <- ag_toy_fix_repo(list("R/big.R" = paste0(big, "\n")))
+  script <- list(ag_turn(ag_tc("b1", "view", path = "R/big.R")),
+                 ag_turn(ag_tc("b2", "search", pattern = "v399")),
+                 ag_turn(ag_tc("b3", "view", path = "R/big.R")),
+                 ag_turn(ag_tc("c1", "view", path = "R/a.R")),
+                 ag_turn(ag_tc("c2", "edit", path = "R/a.R", old_text = "x + 0",
+                               new_text = "x + 1")),
+                 "Fixed f.")
+  res <- ag_toy_run(script, repo = repo,
+                    config = hr_config("automated", context.max_tokens = 4000,
+                                       tools.output_tokens = 4000L))
+  labels <- vapply(res$trace$steps, function(s) as.character(s$label), "")
+  expect_true(any(labels == "event.compaction"))
+  m <- hr_module_indicators(res$trace)
+  used <- m[m$kind == "context_strategy" & m$name == "clear_tool_outputs", ]
+  expect_gt(used$fires, 0L)
+  expect_false(is.na(used$first_step))
+  expect_true(is.na(used$tokens))
+  idle <- m[m$kind == "context_strategy" & m$name == "state_snapshot", ]
+  expect_identical(idle$fires, 0L)
+  expect_true(is.na(idle$first_step))
+
+  d <- ag_diagnose(res$run_dir)
+  dm <- d$modules[d$modules$segment == 0L, c("kind", "name", "fires")]
+  rownames(dm) <- NULL
+  expect_identical(dm, m[, c("kind", "name", "fires")])
+  expect_identical(d$fill$max_tokens, 4000)
+  expect_gt(d$fill$fill_max, 0)
+  expect_gte(d$fill$share_over_half, 0)
+  expect_lte(d$fill$share_over_half, 1)
+  # The second view of the same file repeats the first.
+  expect_gt(d$duplicate_share$duplicate_tokens, 0)
+  expect_gt(d$duplicate_share$duplicate_share, 0)
+  expect_lt(d$duplicate_share$duplicate_share, 1)
+  empty <- ag_diagnose(withr::local_tempdir())
+  expect_identical(nrow(empty$modules), 0L)
+  expect_identical(names(empty$fill), c("run_dir", "requests", "max_tokens", "fill_max",
+                                        "share_over_half"))
+})

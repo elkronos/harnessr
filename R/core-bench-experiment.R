@@ -404,8 +404,10 @@ print.hr_experiment <- function(x, ...) {
 #' out, and so is a task scored on some seeds but not others (`correct` is
 #' `NA` on some). Both are counted in the `notes` attribute.
 #'
-#' A wrong run's `failure_kind` is its `status` (`"failed"`, `"budget"`,
-#' `"error"` and so on), or `"wrong"` when it has none.
+#' A wrong run's `failure_kind` is the runner's own `failure_kind` when it
+#' gives one (the coding agent's runner, `ag_experiment_runner()`, does),
+#' else its `status` (`"failed"`, `"budget"`, `"error"` and so on), or
+#' `"wrong"` when it has neither.
 #'
 #' @param x An [hr_experiment()] or [hr_experiment_read()] result.
 #' @param arms The arms to keep, or `NULL` for all.
@@ -454,8 +456,13 @@ hr_experiment_bench <- function(x, arms = NULL) {
   num <- function(name) if (name %in% names(df)) as.numeric(df[[name]]) else rep(NA_real_, nrow(df))
   chr <- function(name) if (name %in% names(df)) as.character(df[[name]]) else rep(NA_character_, nrow(df))
   status <- chr("status")
+  # A runner may say why a run failed, in a `failure_kind` column; where it
+  # does not, the run's status stands in for it.
+  given <- chr("failure_kind")
   fk <- ifelse(df$correct %in% TRUE | is.na(df$correct), NA_character_,
-               ifelse(is.na(status) | status %in% c("passed", "submitted"), "wrong", status))
+               ifelse(!is.na(given), given,
+                      ifelse(is.na(status) | status %in% c("passed", "submitted"), "wrong",
+                             status)))
   out <- data.frame(cluster = ifelse(is.na(chr("cluster")), df$task, chr("cluster")),
                     item = df$task, arm = df$arm, run = df$seed, split = "test",
                     correct = df$correct, failure_kind = fk, usd = num("spent_usd"),

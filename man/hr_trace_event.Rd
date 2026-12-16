@@ -10,7 +10,8 @@ hr_trace_event(trace, type, ...)
 \item{trace}{A trace from \code{\link[=hr_trace]{hr_trace()}}.}
 
 \item{type}{One of \code{"tool"}, \code{"policy"}, \code{"compaction"}, \code{"cap"},
-\code{"guard"}, \code{"checkpoint"}, \code{"parameter"} or \code{"profile"}.}
+\code{"guard"}, \code{"checkpoint"}, \code{"parameter"}, \code{"profile"}, \code{"setup"} or
+\code{"repair"}.}
 
 \item{...}{The event's fields, by name.}
 }
@@ -34,7 +35,13 @@ Each type needs some fields; any other named field is kept too.
 the tool returned, so a replay can hand it back, and \code{seconds}.}
 \item{\code{"policy"}}{\code{action}, \code{decision} (\code{"allow"}, \code{"deny"} or
 \code{"ask"}) and \code{rule}, the rule that decided.}
-\item{\code{"compaction"}}{\code{strategy}, \code{tokens_before} and \code{tokens_after}.}
+\item{\code{"compaction"}}{\code{strategy}, \code{tokens_before} and \code{tokens_after}.
+\code{\link[=hr_context_apply]{hr_context_apply()}} adds \code{changes}, one record for each message it
+removed, cut to a stub or folded into a summary (see its value);
+\code{changed} and \code{tokens_changed}, their count and tokens; and
+\code{request_ref} and \code{request_step}, the last request recorded before
+it, whose prompt held them in full. \code{\link[=hr_context_removed]{hr_context_removed()}} reads
+their text back.}
 \item{\code{"cap"}}{\code{limit} and \code{value}.}
 \item{\code{"guard"}}{\code{guard} and \code{outcome}.}
 \item{\code{"profile"}}{\code{name} and \code{by} (\code{"objective"} or \code{"rules"}): the
@@ -43,6 +50,19 @@ registered profile a run chose at its start.}
 during the run, by a model within the bounds a person gave. Give
 \code{reason} and \code{actor}.}
 \item{\code{"checkpoint"}}{\code{ref}, what the checkpoint can be restored from.}
+\item{\code{"setup"}}{\code{key}, \code{value} and \code{source}: a choice the run started
+with, one event per setting, recorded before the first request.
+\code{value} is text; \code{source} is where it came from: \code{"argument"} (an
+argument of the call that started the run), \code{"config"} (set by name in
+\code{\link[=hr_config]{hr_config()}}), \code{"profile"} (a registered profile the run chose),
+\code{"overlay"} (a model's overlay), \code{"preset"} (the run profile, such as
+\code{"scale"}) or \code{"default"}. The first event carries \code{n_keys}, how many
+there are.}
+\item{\code{"repair"}}{\code{round} and \code{outcome} (\code{"start"}, \code{"passed"},
+\code{"failed"} or \code{"kept_best"}): a round of the test gate. Give
+\code{outcome_code} (1 to 4 in that order), \code{tests} (\code{"visible"} or
+\code{"hidden"}), \code{hidden}, a flag, and \code{tests_failed} and \code{tests_passed},
+counts or \code{NA}.}
 }
 }
 \examples{
@@ -67,7 +87,9 @@ Other harness:
 \code{\link{hr_arm}()},
 \code{\link{hr_bench_save}()},
 \code{\link{hr_benchmark}()},
+\code{\link{hr_card}()},
 \code{\link{hr_chain}()},
+\code{\link{hr_check_card_events}()},
 \code{\link{hr_command_digest}()},
 \code{\link{hr_config}()},
 \code{\link{hr_config_diff}()},
@@ -78,6 +100,7 @@ Other harness:
 \code{\link{hr_config_profile_apply}()},
 \code{\link{hr_constraints}()},
 \code{\link{hr_context_apply}()},
+\code{\link{hr_context_removed}()},
 \code{\link{hr_contrast}()},
 \code{\link{hr_data_framing}()},
 \code{\link{hr_decisions}()},
@@ -98,6 +121,8 @@ Other harness:
 \code{\link{hr_gate}()},
 \code{\link{hr_instructions}()},
 \code{\link{hr_mdd}()},
+\code{\link{hr_module_card}()},
+\code{\link{hr_module_indicators}()},
 \code{\link{hr_modules}()},
 \code{\link{hr_monitor}()},
 \code{\link{hr_observation_cap}()},

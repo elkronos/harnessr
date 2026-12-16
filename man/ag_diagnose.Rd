@@ -24,6 +24,18 @@ the count).}
 \item{\code{issues}}{One row per problem: \code{run_dir}, \code{task}, \code{step},
 \code{tool}, \code{kind}, \code{what} and \code{detail}.}
 \item{\code{findings}}{A character vector: what stands out, in words.}
+\item{\code{modules}}{\code{\link[=hr_module_indicators]{hr_module_indicators()}} for each run, one row per
+carded module and trace segment (\code{segment} 0 is the first, then
+each resume), with \code{run_dir}: how often each module fired.}
+\item{\code{fill}}{One row per run: \code{requests} (the agent's model
+requests), \code{max_tokens} (its \code{context.max_tokens}), \code{fill_max}, the
+largest share of it a request's prompt filled, and
+\code{share_over_half}, the share of requests past half. \code{NA} when the
+cap is off or no request recorded its tokens.}
+\item{\code{duplicate_share}}{One row per run: \code{results} (tool results),
+their \code{tokens}, \code{duplicate_tokens} (the tokens of results whose
+text, white space aside, an earlier result in the run had) and
+\code{duplicate_share}.}
 }
 }
 \description{

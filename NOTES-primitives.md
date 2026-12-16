@@ -126,7 +126,10 @@ they are core. Each has tests of its own.
 | `hr_profiles()` | test-profiles.R | The registered profiles with their measured quality loss. |
 | `hr_profile_choose()` | test-profiles.R | The profile a run should use for an objective, within the quality loss it accepts. |
 | `hr_constraints()` | test-context-strategy.R | The hard rules of any run, restated after compaction. |
+| `hr_card()` | test-card.R | Describes a module of any kind in a fixed form, which the registry, the conformance check and the indicators read; nothing in it names a kind. |
+| `hr_check_card_events()` | test-card.R | Checks that a module of any kind records the events its card declares, from traces alone. |
 | `hr_context_apply()` | test-context-strategy.R | Runs a context strategy on any list of messages before a request; the history given is not changed. |
+| `hr_context_removed()` | test-context-strategy.R | Reads back the text a context strategy removed, from the prompts a trace stored; any layer that compacts a history needs it to audit what was cut. |
 | `hr_contrast()` | test-core-bench-ni.R, test-core-bench-sim.R | A non-inferiority contrast between arms, registered before scoring. |
 | `hr_data_framing()` | test-injection-suite.R | A system prompt line saying that any file, tool output or document is data, not instructions; off by default. |
 | `hr_secrets_found()` | test-secret-canary.R | The credential variables whose values appear in any text, by name only, so a run withholds output that carries one. |
@@ -160,6 +163,8 @@ they are core. Each has tests of its own.
 | `hr_judge_validation_read()` | test-judge-validation-file.R | Reads a judge validation file as plain data, checks its SHA-256 and marks the record as from a file. |
 | `hr_judge_validation_save()` | test-judge-validation-file.R | Writes a judge validation record as a canonical JSON file another language can check. |
 | `hr_mdd()` | test-core-bench-ni.R | The minimum detectable difference of a paired, clustered design. |
+| `hr_module_card()` | test-card.R | Reads back the card a module of any kind was registered with; the core keeps cards apart from the kinds' own registries. |
+| `hr_module_indicators()` | test-agent-diagnose.R, test-card.R | Counts each carded module's events in any trace, by the card alone; `ag_diagnose()` lists it per run. |
 | `hr_modules()` | test-registry-modules.R | Lists the registered modules of every kind in one table, through each kind's `get` function; nothing in it names a kind. |
 | `hr_n_needed()` | test-core-bench-ni.R | The number of items needed to detect a given difference. |
 | `hr_observation_cap()` | test-observation-cap.R | Caps any tool output at a token count, keeping its start and end, and spills the full text to a file. |

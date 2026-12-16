@@ -78,6 +78,11 @@ test_that("the effective window sets the cut-off only when asked and recorded", 
 })
 
 test_that("calibration finds where whole-document reading stops paying", {
+  # The mock model, registered with the limits an unknown model falls back
+  # to, so each read does not warn that it is unknown.
+  local_registries()
+  hr_register_model("mock", context_window = 128000L, max_output = 4096L,
+                    input_usd = 0, output_usd = 0)
   root <- cal_root()
   dir <- tempfile("cal-run-")
   on.exit(unlink(c(root, dir), recursive = TRUE))

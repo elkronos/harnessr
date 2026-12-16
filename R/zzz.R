@@ -28,6 +28,7 @@
   register_builtin_protocols()
   register_builtin_verifiers()
   register_builtin_context_strategies()
+  register_builtin_context_cards()
   # The agent layer last: it uses only core exports, all loaded by now.
   register_agent_layer()
   # The document layer's tools for the agent, through the core's tool

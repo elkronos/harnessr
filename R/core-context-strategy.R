@@ -119,9 +119,15 @@ print.hr_constraints <- function(x, ...) {
 #' @param summary_model The model that writes a summary, or `NULL` for the
 #'   client's own.
 #' @return A list with `messages`, the messages to send; `changed`, whether
-#'   any were cut; `tokens_before` and `tokens_after`; and `events`, a list of
+#'   any were cut; `tokens_before` and `tokens_after`; `events`, a list of
 #'   the decisions made, each a list with `point` ("compaction"), `choice`,
-#'   and the numbers behind it.
+#'   and the numbers behind it; and `changes`, one list for each message
+#'   given that is gone or whose text changed: its `index`, `role`, `source`,
+#'   `call_id`, `tokens`, the `sha256` of its text, and `action`
+#'   (`"removed"`, `"stubbed"` or `"summarised"`). The compaction event on
+#'   `trace` carries the same `changes`, with `request_ref`, the label of the
+#'   last request recorded before it, whose prompt held them in full; read
+#'   their text back with [hr_context_removed()].
 #' @seealso [hr_constraints()], [hr_register()], [hr_conversation()] for a
 #'   conversation that condenses its own history
 #' @family harness
@@ -154,14 +160,127 @@ hr_context_apply <- function(strategy, messages, budget, trigger = 0.7, keep = 0
     gr_abort("`summary_model` must be one model name, or NULL.", class = "gr_bad_setting")
   }
   ctx$summary_model <- summary_model
+  # The request whose prompt holds these messages in full, found before a
+  # strategy's own summary request is recorded.
+  req <- trace_last_request(trace)
   out <- context_run(entry$fn, strategy, messages, ctx)
-  # A change is recorded on the trace as a compaction event.
+  # A change is recorded on the trace as a compaction event: what changed and
+  # where its text is. The text is not copied here; hr_context_removed()
+  # reads it back from the stored prompts.
   if (out$changed && inherits(trace, "gr_trace")) {
     hr_trace_event(trace, "compaction", strategy = strategy,
                    tokens_before = out$tokens_before, tokens_after = out$tokens_after,
                    choices = vapply(out$events, function(e) e$choice, character(1)),
-                   sources = context_sources_text(out$messages))
+                   sources = context_sources_text(out$messages),
+                   changes = out$changes, changed = length(out$changes),
+                   tokens_changed = sum(vapply(out$changes, function(ch) ch$tokens, integer(1))),
+                   request_ref = req$label, request_step = req$step)
   }
+  out
+}
+
+#' What compaction took out of a run's messages, with its text
+#'
+#' `hr_context_removed()` lists each message that a context strategy removed,
+#' cut to a stub or folded into a summary during a run, and reads its full
+#' text back from the prompts the trace stored. A compaction event records
+#' what changed (see [hr_context_apply()]) but not the text itself: the text
+#' is already in the prompt of an earlier request, and is found there by its
+#' role, its call id and the SHA-256 of its text.
+#'
+#' A trace from a store created with `content = "none"` keeps no text and no
+#' step labels, so nothing can be read back: the result has no rows.
+#'
+#' @param trace A trace from [hr_trace()], or one read back with
+#'   [hr_trace_read()].
+#' @param event `NULL` (the default) for every compaction event, or the step
+#'   numbers of some of them.
+#' @return A data frame with one row for each changed message: `step`, the
+#'   compaction event's step; `request_ref`, the label of the last request
+#'   before it; `index`, the message's place in the list the strategy was
+#'   given; `role`; `source`; `call_id` (`NA` for a message that is not a
+#'   tool result); `tokens`; `action` (`"removed"`, `"stubbed"` or
+#'   `"summarised"`); `found`, whether its text was found with a matching
+#'   hash; `why_missing`, `NA` when found, else `"no_request"` (no earlier
+#'   request holds a message with that hash); and `text`, the full text, `NA`
+#'   when not found.
+#' @seealso [hr_context_apply()], [hr_trace_events()]
+#' @family harness
+#' @export
+#' @examples
+#' tr <- hr_trace()
+#' msgs <- list(
+#'   list(role = "user", content = "Fix the bug."),
+#'   list(role = "assistant", content = "",
+#'        tool_calls = list(list(id = "c1", name = "read_file", arguments = "{}"))),
+#'   list(role = "tool", tool_call_id = "c1", content = strrep("x <- 1\n", 200)),
+#'   list(role = "assistant", content = "Found it."))
+#' hr_call(hr_mock_client("Done."), msgs, trace = tr, label = "step.1")
+#' out <- hr_context_apply("clear_tool_outputs", msgs, budget = 400, recent = 1, trace = tr)
+#' gone <- hr_context_removed(tr)
+#' gone[, c("step", "request_ref", "call_id", "action", "found")]
+#' nchar(gone$text)
+hr_context_removed <- function(trace, event = NULL) {
+  if (!inherits(trace, "gr_trace")) {
+    gr_abort("`trace` must be a trace from hr_trace().", class = "gr_bad_setting")
+  }
+  if (!is.null(event) && (!is.numeric(event) || anyNA(event))) {
+    gr_abort("`event` must be NULL or step numbers.", class = "gr_bad_setting")
+  }
+  empty <- data.frame(step = integer(0), request_ref = character(0), index = integer(0),
+                      role = character(0), source = character(0), call_id = character(0),
+                      tokens = integer(0), action = character(0), found = logical(0),
+                      why_missing = character(0), text = character(0), stringsAsFactors = FALSE)
+  steps <- trace$steps %||% list()
+  is_req <- vapply(steps, function(s) {
+    is.list(s) && !is.null(s[["prompt", exact = TRUE]]) && is.null(s[["kind", exact = TRUE]])
+  }, logical(1))
+  # Hashes of each request's prompt, worked out once and only when needed.
+  hashes <- list()
+  prompt_hashes <- function(i) {
+    key <- as.character(i)
+    if (is.null(hashes[[key]])) {
+      hashes[[key]] <<- vapply(steps[[i]]$prompt, function(m) {
+        digest::digest(as_chr1(m$content, ""), algo = "sha256", serialize = FALSE)
+      }, character(1))
+    }
+    hashes[[key]]
+  }
+  rows <- list()
+  for (i in seq_along(steps)) {
+    s <- steps[[i]]
+    if (!is.list(s) || !identical(s[["label", exact = TRUE]], "event.compaction")) next
+    st <- as_int1(s$step, i)
+    if (!is.null(event) && !st %in% event) next
+    d <- s$detail %||% list()
+    for (ch in d$changes %||% list()) {
+      sha <- as_chr1(ch$sha256, NA_character_)
+      role <- as_chr1(ch$role, NA_character_)
+      id <- as_chr1(ch$call_id, NA_character_)
+      text <- NA_character_
+      for (j in rev(which(is_req[seq_len(i - 1L)]))) {
+        hit <- which(prompt_hashes(j) == sha)
+        for (h in hit) {
+          m <- steps[[j]]$prompt[[h]]
+          if (!identical(as_chr1(m$role, NA_character_), role)) next
+          if (!is.na(id) && !identical(as_chr1(m$tool_call_id, NA_character_), id)) next
+          text <- as_chr1(m$content, "")
+          break
+        }
+        if (!is.na(text)) break
+      }
+      rows[[length(rows) + 1L]] <- data.frame(
+        step = st, request_ref = as_chr1(d$request_ref, NA_character_),
+        index = as_int1(ch$index, NA_integer_), role = role,
+        source = as_chr1(ch$source, NA_character_), call_id = id,
+        tokens = as_int1(ch$tokens, NA_integer_), action = as_chr1(ch$action, NA_character_),
+        found = !is.na(text), why_missing = if (is.na(text)) "no_request" else NA_character_,
+        text = text, stringsAsFactors = FALSE)
+    }
+  }
+  if (!length(rows)) return(empty)
+  out <- do.call(rbind, rows)
+  rownames(out) <- NULL
   out
 }
 
@@ -224,8 +343,75 @@ context_run <- function(fn, name, messages, ctx) {
                                             constraints = length(ctx$constraints))
     }
   }
+  changes <- if (!changed) list() else if (is.list(out$changes)) out$changes else {
+    context_changes(base, out$messages, ctx$model)
+  }
   list(messages = msgs, changed = changed, tokens_before = before,
-       tokens_after = context_tokens(msgs, ctx$model), events = events)
+       tokens_after = context_tokens(msgs, ctx$model), events = events, changes = changes)
+}
+
+#' The actions a change to a message is recorded as, and their codes: a
+#' store that keeps numbers only keeps the code.
+#' @noRd
+.hr_change_actions <- c(removed = 1L, stubbed = 2L, summarised = 3L)
+
+#' What a strategy changed: one record for each message given that is gone
+#' from its output or whose text changed. A tool result is matched by its
+#' call id; any other message by its role and text. Messages that went when
+#' a summary came are recorded as summarised.
+#' @noRd
+context_changes <- function(before, after, model) {
+  text <- function(m) as_chr1(m$content, "")
+  call_id <- function(m) as_chr1(m[["tool_call_id", exact = TRUE]], NA_character_)
+  key <- function(m) paste(as_chr1(m$role, ""), text(m), sep = "\r")
+  after_ids <- vapply(after, call_id, character(1))
+  after_keys <- vapply(after, key, character(1))
+  before_keys <- vapply(before, key, character(1))
+  summarised <- any(vapply(after, function(m) identical(m$source, "summary"), logical(1))) &&
+    !any(vapply(before, function(m) identical(m$source, "summary") &&
+                  key(m) %in% after_keys, logical(1)))
+  # An untouched message that is not a tool result is matched once, so two
+  # equal messages of which one went are told apart.
+  left <- table(after_keys[is.na(after_ids)])
+  out <- list()
+  for (i in seq_along(before)) {
+    m <- before[[i]]
+    id <- call_id(m)
+    action <- if (!is.na(id) && identical(m$role, "tool")) {
+      j <- match(id, after_ids)
+      if (is.na(j)) "removed" else if (identical(text(after[[j]]), text(m))) NA else "stubbed"
+    } else {
+      k <- before_keys[[i]]
+      if (!is.na(left[k]) && left[k] > 0L) {
+        left[k] <- left[k] - 1L
+        NA
+      } else {
+        "removed"
+      }
+    }
+    if (is.na(action)) next
+    if (identical(action, "removed") && summarised) action <- "summarised"
+    out[[length(out) + 1L]] <- list(
+      index = i, role = as_chr1(m$role, "user"),
+      source = as_chr1(m[["source", exact = TRUE]], as_chr1(m$role, "user")),
+      call_id = id, tokens = context_tokens(list(m), model),
+      sha256 = digest::digest(text(m), algo = "sha256", serialize = FALSE),
+      action = action, action_code = .hr_change_actions[[action]])
+  }
+  out
+}
+
+#' The label and step number of the last request a trace recorded, or NA.
+#' @noRd
+trace_last_request <- function(trace) {
+  steps <- if (inherits(trace, "gr_trace")) trace$steps %||% list() else list()
+  for (i in rev(seq_along(steps))) {
+    s <- steps[[i]]
+    if (is.list(s) && !is.null(s[["prompt", exact = TRUE]]) && is.null(s[["kind", exact = TRUE]])) {
+      return(list(label = as_chr1(s$label, NA_character_), step = as_int1(s$step, i)))
+    }
+  }
+  list(label = NA_character_, step = NA_integer_)
 }
 
 #' Whether each message is a restatement of the constraints.

@@ -53,6 +53,8 @@ decision_event <- function(d) {
          guard = TRUE,
          parameter = TRUE,
          profile = TRUE,
+         setup = TRUE,
+         repair = identical(as_chr1(d$outcome, ""), "kept_best"),
          policy = !identical(as_chr1(d$decision, ""), "allow"),
          cap = identical(as_chr1(d$limit, ""), "stop_file") ||
            identical(as_chr1(d$value, ""), "off"),
@@ -67,6 +69,16 @@ decision_event <- function(d) {
                     truncated = "guards.max_continuations", baseline = "verifier.baseline",
                     questions = "oversight.on_underspecified",
                     secret_in_output = "safety.secret_guard")
+
+#' Who made the choice a typed event records, when the event does not say.
+#' @noRd
+decision_actor <- function(d) {
+  if (identical(as_chr1(d$event, ""), "setup")) {
+    a <- .hr_setup_actors[as_chr1(d$source, "")]
+    if (!is.na(a)) return(unname(a))
+  }
+  "harness"
+}
 
 #' A decision row's point, choice, reason and setting from a typed event.
 #' @noRd
@@ -86,6 +98,11 @@ decision_from_event <- function(d) {
            reason = why(as_chr1(d$detail, sprintf("the %s guard fired", g))),
            config_key = as_chr1(key, NA_character_))
     },
+    setup = list(point = "setup", choice = sprintf("%s = %s", f("key"), f("value")),
+                 reason = why(sprintf("from the %s", f("source"))), config_key = f("key")),
+    repair = list(point = "repair", choice = f("outcome"),
+                  reason = why(sprintf("round %s: the best attempt was kept", f("round"))),
+                  config_key = "repair.rounds"),
     profile = list(point = "profile", choice = f("name"),
                    reason = why(sprintf("chosen by the %s", f("by"))),
                    config_key = if (identical(f("by"), "rules")) "controller.rules"
@@ -112,9 +129,14 @@ decision_from_event <- function(d) {
 #' recorded on its trace, in the order they were made: decisions written as
 #' such, and the typed events of [hr_trace_event()] that are choices (a
 #' compaction, a guard that fired, a policy decision other than allow, a
-#' stop file, a cap switched off, a setting a model changed). An event may
-#' carry `reason`, `actor` and `config_key`; without them the row says what the event shows and names the setting that governs
-#' it. Then come the requests and
+#' stop file, a cap switched off, a setting a model changed, each setting
+#' a run started with, and a repair round that kept the best attempt). An
+#' event may carry `reason`, `actor` and `config_key`; without them the row
+#' says what the event shows and names the setting that governs it. A
+#' setting a run started with is the person's choice (`actor` `"user"`)
+#' when it came from an argument, the configuration, a profile or an
+#' overlay, and the harness's when it is a default or the run profile's
+#' preset. Then come the requests and
 #' loop steps the governor refused (point `"cap"`, `step` the number of trace
 #' steps at the time), then the effort raises of [hr_effort_log()]. Columns:
 #' `step` (the trace step, NA for an effort raise), `at`, `point` (where the
@@ -156,7 +178,7 @@ hr_decisions <- function(trace) {
     r <- decision_from_event(d)
     data.frame(step = as_int1(s$step, NA_integer_), at = as_chr1(s$at, NA_character_),
                point = r$point, choice = r$choice, options = NA_character_,
-               reason = r$reason, actor = as_chr1(d$actor, "harness"),
+               reason = r$reason, actor = as_chr1(d$actor, decision_actor(d)),
                config_key = as_chr1(d$config_key, r$config_key), stringsAsFactors = FALSE)
   }))
   if (length(rows)) {

@@ -275,6 +275,7 @@ reference:
   - hr_verdict
   - hr_tests_verdict
   - hr_context_apply
+  - hr_context_removed
   - hr_constraints
   - hr_observation_cap
   - hr_data_framing
@@ -315,6 +316,10 @@ reference:
   - hr_register_kind
   - hr_modules
   - hr_check_module
+  - hr_card
+  - hr_module_card
+  - hr_check_card_events
+  - hr_module_indicators
   - hr_cost
 
 - subtitle: Benchmarks

@@ -11,7 +11,8 @@ hr_register(
   ...,
   description = "",
   calls = NULL,
-  version = NULL
+  version = NULL,
+  card = NULL
 )
 }
 \arguments{
@@ -47,6 +48,11 @@ not declare calls is an error of class \code{gr_bad_setting}.}
 \item{version}{The module's own version, one string, kept in the
 \code{version} field. \code{NULL} (the default) records \code{NA}, or, for a step, the
 step's own version.}
+
+\item{card}{An \code{\link[=hr_card]{hr_card()}} describing the module, or \code{NULL} (the
+default) for none. \code{\link[=hr_module_card]{hr_module_card()}} reads it back and
+\code{\link[=hr_check_module]{hr_check_module()}} holds the module to its rules. Registering a name
+again without a card drops the old one.}
 }
 \value{
 Invisibly, \code{name}.
@@ -119,7 +125,9 @@ Other harness:
 \code{\link{hr_arm}()},
 \code{\link{hr_bench_save}()},
 \code{\link{hr_benchmark}()},
+\code{\link{hr_card}()},
 \code{\link{hr_chain}()},
+\code{\link{hr_check_card_events}()},
 \code{\link{hr_command_digest}()},
 \code{\link{hr_config}()},
 \code{\link{hr_config_diff}()},
@@ -130,6 +138,7 @@ Other harness:
 \code{\link{hr_config_profile_apply}()},
 \code{\link{hr_constraints}()},
 \code{\link{hr_context_apply}()},
+\code{\link{hr_context_removed}()},
 \code{\link{hr_contrast}()},
 \code{\link{hr_data_framing}()},
 \code{\link{hr_decisions}()},
@@ -150,6 +159,8 @@ Other harness:
 \code{\link{hr_gate}()},
 \code{\link{hr_instructions}()},
 \code{\link{hr_mdd}()},
+\code{\link{hr_module_card}()},
+\code{\link{hr_module_indicators}()},
 \code{\link{hr_modules}()},
 \code{\link{hr_monitor}()},
 \code{\link{hr_observation_cap}()},

@@ -239,3 +239,17 @@ test_that("a run that fails is charged what it wrote down as spent", {
   expect_identical(ex$status, "error")
   expect_equal(as.numeric(ex$spent_usd), 0.42)
 })
+
+test_that("a runner's failure_kind is used where it gives one, the status where not", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) {
+    i <- task$answer
+    list(correct = i == 1L, status = c("passed", "failed", "budget")[i],
+         failure_kind = c(NA, "tests_failed:hidden_only", NA)[i], spent_usd = 0)
+  }
+  ex <- hr_experiment(list(a = list(k = 1)), exp_tasks(), runner, d, seeds = 1)
+  b <- hr_experiment_bench(ex)
+  expect_identical(b$failure_kind[b$item == "t1"], NA_character_)
+  expect_identical(b$failure_kind[b$item == "t2"], "tests_failed:hidden_only")
+  expect_identical(b$failure_kind[b$item == "t3"], "budget")
+})

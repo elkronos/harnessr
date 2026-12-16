@@ -10,7 +10,7 @@ test_that("result.json holds the run's metrics", {
   m <- jsonlite::fromJSON(file.path(res$run_dir, "result.json"))$metrics
   expect_setequal(names(m), c("tokens_in", "tokens_out", "tokens_cached", "tokens_cache_write",
                               "tokens_reasoning", "seconds", "compactions", "refusals",
-                              "governor_refusals"))
+                              "governor_refusals", "failure_kind"))
   # Three replies of 50 tokens in and 10 out.
   expect_identical(as.integer(m$tokens_in), 150L)
   expect_identical(as.integer(m$tokens_out), 30L)

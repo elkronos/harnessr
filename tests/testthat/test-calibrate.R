@@ -100,7 +100,7 @@ test_that("a pairing run whose tests never pass says what the tests said", {
   # script runs out: the error must carry the test rounds, not the turn alone.
   quitter <- hr_script_client(list("Done.", "Done."))
   e <- tryCatch(ag_calibrate(function(arm, seed) quitter, "mock-model", cal_tasks(1),
-                             grid = list(repair.rounds = 2), dir = withr::local_tempdir(),
+                             grid = list(repair.rounds = 3), dir = withr::local_tempdir(),
                              max_usd = 5, base = hr_config("automated", repair.rounds = 2),
                              pairing_tasks = 1),
                 error = function(e) e)

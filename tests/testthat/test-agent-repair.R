@@ -91,3 +91,97 @@ test_that("changing the tests is refused, so a run cannot pass by editing them",
                    paste0("test_that('f adds one', expect_equal(f(1), 2))\n",
                           "test_that('g doubles', expect_equal(g(2), 4))\n"))
 })
+
+repair_events <- function(tr) {
+  ev <- Filter(function(s) identical(s$label, "event.repair"), tr$steps)
+  data.frame(round = vapply(ev, function(s) s$detail$round, 1L),
+             outcome = vapply(ev, function(s) s$detail$outcome, ""),
+             code = vapply(ev, function(s) s$detail$outcome_code, 1L),
+             hidden = vapply(ev, function(s) s$detail$hidden, NA),
+             failed = vapply(ev, function(s) s$detail$tests_failed, 1L),
+             passed = vapply(ev, function(s) s$detail$tests_passed, 1L),
+             stringsAsFactors = FALSE)
+}
+
+test_that("each repair round is recorded: its start and its result", {
+  skip_if_no_git()
+  r <- repair_run(list(edit_to("e1", "x + 0", "x + 1"), "First fix.",
+                       edit_to("e2", "x * 0", "x * 2"), "Second fix."))
+  expect_identical(r$state$status, "passed")
+  ev <- repair_events(r$trace)
+  expect_identical(ev$outcome, c("failed", "start", "passed"))
+  expect_identical(ev$round, c(1L, 2L, 2L))
+  expect_identical(ev$code, c(3L, 1L, 2L))
+  expect_false(any(ev$hidden))
+  expect_identical(ev$failed[1], 1L)
+  expect_identical(ev$passed[1], 1L)
+  expect_true(is.na(ev$failed[2]))
+  # The guard event is still there, one per gate run.
+  g <- Filter(function(s) identical(s$detail$guard, "test_gate"), r$trace$steps)
+  expect_length(g, 2L)
+  d <- hr_decisions(r$trace)
+  expect_false("repair" %in% d$point)
+  html <- paste(readLines(hr_trace_html(r$trace, withr::local_tempfile(fileext = ".html")),
+                          warn = FALSE), collapse = "\n")
+  expect_match(html, "<h2>Repair rounds</h2>", fixed = TRUE)
+})
+
+test_that("keeping the best attempt is a repair event and a decision", {
+  skip_if_no_git()
+  r <- repair_run(list(edit_to("e1", "x + 0", "x + 1"), "Fixed f.",
+                       edit_to("e2", "x + 1", "x + 5"), "Changed f."), rounds = 1L)
+  expect_identical(r$state$status, "failed")
+  ev <- repair_events(r$trace)
+  expect_identical(ev$outcome[nrow(ev)], "kept_best")
+  expect_identical(ev$round[nrow(ev)], 1L)
+  d <- hr_decisions(r$trace)
+  row <- d[d$point == "repair", ]
+  expect_identical(row$choice, "kept_best")
+  expect_identical(row$actor, "harness")
+  expect_identical(row$config_key, "repair.rounds")
+})
+
+test_that("a hidden gate run is marked hidden, and no visible tests means no repair rounds", {
+  skip_if_no_agent()
+  hidden <- list("tests/testthat/test-hidden.R" = "test_that('h', expect_equal(f(1), 3))\n")
+  script <- list(ag_turn(ag_tc("c1", "edit", path = "R/a.R", old_text = "x + 0",
+                               new_text = "x + 1")), "Fixed.")
+  run <- function(task) {
+    ag_run(task, hr_script_client(script, fallback = function(m, p) "Done."), hr_config(),
+           model = "mock-model", run_dir = tempfile("ag-run-"))
+  }
+  res <- run(ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "vh",
+                     hidden = hidden))
+  expect_identical(res$status, "failed")
+  ev <- repair_events(res$trace)
+  expect_true(ev$hidden[nrow(ev)])
+  expect_identical(ev$outcome[nrow(ev)], "failed")
+  expect_identical(ev$failed[nrow(ev)], 1L)
+  # Nothing the model saw carries the hidden counts.
+  last <- Filter(function(s) !is.null(s$prompt), res$trace$steps)
+  sent <- paste(vapply(last[[length(last)]]$prompt, function(m) m$content, ""), collapse = "\n")
+  expect_false(grepl("hidden", sent, fixed = TRUE))
+
+  bare <- harnessr:::ag_toy_repo(list("R/a.R" = "f <- function(x) x + 0\n",
+                                      "tests/testthat/helper-load.R" = harnessr:::ag_toy_helper()))
+  res <- run(ag_task(bare, "Make f add one.", test = "testthat", id = "bare", hidden = hidden))
+  ev <- repair_events(res$trace)
+  expect_false("start" %in% ev$outcome)
+  expect_identical(nrow(ev), 1L)
+  expect_true(ev$hidden)
+})
+
+test_that("a store with no text keeps the repair codes and counts", {
+  tr <- hr_trace()
+  harnessr:::ag_log_repair(tr, 1L, "failed", res = list(counts = c(pass = 2L, fail = 1L)))
+  dir <- withr::local_tempdir("repair-none")
+  s <- hr_store(file.path(dir, "s"), content = "none")
+  hr_store_put(s, tr)
+  f <- list.files(file.path(dir, "s"), recursive = TRUE, full.names = TRUE)
+  bytes <- paste(vapply(f, function(x) rawToChar(readBin(x, "raw", file.size(x))), ""),
+                 collapse = "")
+  for (k in c("outcome_code", "tests_failed", "tests_passed", "hidden", "round")) {
+    expect_match(bytes, sprintf("\"%s\"", k), fixed = TRUE, info = k)
+  }
+  expect_false(grepl("\"failed\"", bytes, fixed = TRUE))
+})

@@ -119,7 +119,7 @@ test_that("a step can be registered by kind, listed and checked", {
 
 test_that("a conformance report records the current contract, 0.3 since the verifier kind", {
   res <- hr_check_module(identity, function() 1, kind = "function", name = "identity")
-  expect_identical(attr(res, "contract"), "0.3")
+  expect_identical(attr(res, "contract"), "0.4")
 })
 
 test_that("a calibration key keeps contract version 0.1, so a saved record stays valid", {
