@@ -1,5 +1,79 @@
 # harnessr 0.7.0.9000
 
+## Coding agent: more command forms read by the policy
+
+These close forms the command checks behind `ag_policy()` did not read.
+Default results change: the forms below were allowed and are now asked
+about or denied, except where a bullet says a line is no longer asked about.
+
+* `ag_policy()` reads more spellings of the standard input as a script name:
+  `/dev/./stdin`, `//dev/stdin`, `/dev/fd/../stdin`, `/dev/fd//0`, any
+  number of `name/..` steps, upper case (`/DEV/stdin`), a pattern the shell
+  fills in (`/dev/stdi?`), and a name an expansion may complete
+  (`/dev/std${x}in`). `.` followed by `--` and a file is read as `. file`.
+* A shell with no script and no `-c` is now asked about (`shell_reads_pipe`)
+  wherever it stands, not only after a pipe: inside `sh -c 'sh'`, `eval sh`,
+  a function body, a find `-exec`, or after `exec` with a here-document. It
+  is denied when a protected path is named anywhere on the line,
+  here-document text included. `sh < run.sh` with no pipe, `bash --version`
+  and `bash --help` are not asked about; `sh < f <&3` is, since the last
+  redirection is the one read. A bare `sh`, `bash`, `bash -s` or `.
+  /dev/stdin` with nothing feeding it is asked about.
+* A shell whose option or script word is an expansion is asked about
+  (`dynamic_command`) when the word may be `-c`, the standard input or
+  nothing at all: `x=-c; sh $x 'cmd'`, `sh -${x:-c} 'cmd'`, `sh $x` on a
+  pipe, `sh "$arg"`. A variable the line sets for sure to a plain name, and
+  a quoted variable the line only reads, are scripts like any other, so `for
+  f in *.sh; do bash "$f"; done` and `bash "$script"` are not asked about;
+  `bash $script` without quotes is.
+* `BASH_ENV=` before a command, under `env` or in `export` is read as naming
+  a script; a value that is the standard input reads the here-document or is
+  asked about. Any other mention of `BASH_ENV` (`+=`, `for BASH_ENV in`,
+  `read`, `printf -v`, braces, a bare `export BASH_ENV`) is asked about;
+  `$BASH_ENV` and `unset BASH_ENV` are not. `ENV` is treated the same way
+  only on a line that names a shell, so `ENV=$arg make` is not asked about.
+* `xargs awk` with no program and `xargs find` without `-I` are asked about
+  (`dynamic_command`), and an awk program that holds the text xargs replaces
+  is asked about (`brace_expansion`). `-I` is seen inside a bundle
+  (`-tI{}`), `-J` is read as putting every word in one place, and the
+  replaced text standing where find expects `-exec` is followed. The lines
+  of a here-document given to xargs are judged as the words of a pipe are.
+* The protected-path rule now reads awk programs: a command given to
+  `system()` or a pipe is judged as a command, and one the program builds is
+  denied when a protected path is named on the line.
+* `eval` after any run of leading `--` and `-`, the text after `=` in an
+  `alias`, and the command after `env -P dir` are read as commands. Where a
+  later command starts with an alias set on the line, the alias's text is
+  read with the rest of the words (`alias g=git` then `g push`). An alias
+  whose name the shell builds, and zsh's `alias -g`, are asked about.
+* Words built by unquoted brace expansion are asked about
+  (`brace_expansion`) where they may be an option or a command: among a
+  wrapper's options, in a shell's options, `-c` string or script name, in
+  the words of `eval` and `trap`, and in a find where they may give `-exec`.
+  One result: `bash scripts/{a,b}.sh` is now asked about.
+* The protected-path rule judges a path built by braces as each word it
+  comes out as, for writing commands, `cd`, `find`, `dd`, `git` and
+  redirection targets: `rm t{ests,mp}/a.R` is denied when `tests/` is
+  protected. A word that comes to more than 64 words is denied only when its
+  letters could spell a protected name.
+* A find `-exec` given or completed by an expansion is read: `-exec$x`,
+  `-ex$e`, `${x}ec`, and a variable set on the line (`x='-exec sh'; find .
+  $x -c 'cmd' ';'`). An unquoted expansion among find's tests that may
+  supply an `-exec` the scanner cannot follow is asked about
+  (`dynamic_command`). An argument of a written-out `-exec` command (`-exec
+  grep "$pat" {} +`), the value of a test (`-name "$pat"`) and a start path
+  (`find $dir ...`) are not.
+* The words of a `case` pattern are no longer read as commands, so an arm
+  named `sh)` or `*/bash)` is not asked about.
+* `command -v name` and `command -V name` are no longer read as running the
+  name, so `command -v curl` is not reported as a fetch and `command -v sh`
+  is not asked about.
+* A command word longer than the system's longest path is read as any other.
+* The scanner stays fast on one long find with many variables and on one
+  long pipeline of xargs commands.
+* The checks stay fast on a find with thousands of `-exec` words: past a
+  bound the line is asked about and, with a protected path on it, denied.
+
 ## Fixes to safety checks and to measurement
 
 A review of the code found these. Several change default results; each

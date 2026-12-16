@@ -389,9 +389,155 @@ ag_shell_work <- function(work, cmd) {
     work <- new.env(parent = emptyenv())
     work$left <- 16 * size + 20000
     ag_shell_scan$left <- 40 * size + 20000
+    # What the whole line says, for the readings nested in it: the text
+    # without quotes, backslashes and joined lines (so `s\h` and `'s'h`
+    # count), whether it names a shell at all, whether it sets BASH_ENV or
+    # ENV in a way that is not read, the aliases it has set so far, and how
+    # many words brace expansion may still be written out into.
+    plain <- if (size > 0L) gsub("\\\\\n|['\"\\\\]", "", cmd) else ""
+    work$line <- plain
+    work$shell <- grepl("(^|[^A-Za-z0-9_.])(sh|bash|dash|ksh|zsh)([^A-Za-z0-9_]|$)", plain)
+    work$env_unread <- size > 0L && (ag_shell_bash_env_unread(cmd, plain) ||
+                                       (work$shell && ag_shell_env_set(plain)))
+    work$aliases <- list()
+    work$alias_off <- character(0)
+    work$braces <- 4096L
+    work$mentions <- list()
   }
   work$left <- work$left - size - 20
   work
+}
+
+#' Whether a line mentions `BASH_ENV` in a way that is not read
+#'
+#' bash runs the file `BASH_ENV` names before a `-c` string or a script.
+#' Only `BASH_ENV=file` with a plain value is followed (see
+#' ag_shell_env_script()). Any other mention may set it some other way
+#' (`+=`, `for BASH_ENV in`, `read`, `printf -v`, `${BASH_ENV:=...}`, braces,
+#' a name in a variable) and is not read. `$BASH_ENV`, `unset BASH_ENV` and
+#' `env -u BASH_ENV` set nothing.
+#' @param cmd The line.
+#' @param plain The line without quotes, backslashes and joined lines.
+#' @return `TRUE` when a mention is not the plain form.
+#' @noRd
+ag_shell_bash_env_unread <- function(cmd, plain) {
+  if (!grepl("BASH_ENV", plain, fixed = TRUE)) return(FALSE)
+  count <- function(pat, x) {
+    m <- gregexpr(pat, x, perl = TRUE)[[1]]
+    if (m[1] < 0L) 0L else length(m)
+  }
+  value <- "[A-Za-z0-9_./~:@%,+-]*"
+  ok <- paste0("(?<![A-Za-z0-9_$])BASH_ENV=(?:", value, "|'", value, "'|\"", value,
+               "\")(?=[\\s;&|)<>]|$)")
+  # Reading it or unsetting it sets nothing.
+  off <- paste0("\\$BASH_ENV(?![A-Za-z0-9_])|\\$\\{BASH_ENV\\}|",
+                "(?<![A-Za-z0-9_])unset(?:[ \t]+-v)?(?:[ \t]+[A-Za-z_][A-Za-z0-9_]*)*[ \t]+",
+                "BASH_ENV(?![A-Za-z0-9_=+])|",
+                "(?<![A-Za-z0-9_-])(?:-u[ \t]*|--unset[= \t])BASH_ENV(?![A-Za-z0-9_=+])")
+  count("(?<![A-Za-z0-9_])BASH_ENV(?![A-Za-z0-9_])", plain) > count(ok, cmd) + count(off, plain)
+}
+
+#' Whether a line sets `ENV` in a way that is not read
+#'
+#' A shell started for a person runs the file `ENV` names. `ENV=value`
+#' before a command or in `export` is read where it stands (see
+#' ag_shell_env_script()); this looks for the other ways to set it: `+=`,
+#' `${ENV:=...}`, `for ENV in`, braces, and the bare name given to `read`,
+#' `printf -v`, `export` and the like. The caller counts it only on a line
+#' that names a shell.
+#' @param plain The line without quotes, backslashes and joined lines.
+#' @noRd
+ag_shell_env_set <- function(plain) {
+  if (!grepl("ENV", plain, fixed = TRUE)) return(FALSE)
+  name <- "(?<![A-Za-z0-9_$])ENV(?![A-Za-z0-9_=])"
+  setters <- "(read|printf|getopts|declare|typeset|local|readonly|export|mapfile|readarray|let)"
+  grepl(paste0("(?<![A-Za-z0-9_])ENV\\+=|\\$\\{ENV:?=|[{,]ENV[,}]|",
+               "(?<![A-Za-z0-9_])for[ \t]+ENV(?![A-Za-z0-9_])|",
+               "(?<![A-Za-z0-9_])", setters, "[ \t][^;&|\n]*", name), plain, perl = TRUE)
+}
+
+#' Note the aliases an `alias` command sets, for the rest of the line
+#'
+#' sh, dash and zsh put an alias's text in place of its name where a later
+#' command starts with it.
+#' @param args,adyn The words after `alias`, and whether each is left to
+#'   the shell.
+#' @param work The line's state (see ag_shell_work()): `aliases` gains the
+#'   texts by name.
+#' @return Whether a definition is one the reader does not follow: a name
+#'   the shell builds (`alias $n=rm`), and zsh's `-g` (the name is replaced
+#'   anywhere on a line) and `-s`.
+#' @noRd
+ag_shell_alias_note <- function(args, adyn, work) {
+  opts <- cumsum(!startsWith(args, "-")) == 0L
+  built <- FALSE
+  for (k in which(grepl("^[^=]+=", args))) {
+    name <- sub("=.*$", "", args[k])
+    if (grepl("[$`]", name)) {
+      built <- TRUE
+      next
+    }
+    text <- sub("^[^=]*=", "", args[k])
+    work$aliases[[name]] <- utils::head(unique(c(text, work$aliases[[name]])), 8L)
+  }
+  built || any(grepl("^[-+][A-Za-z]*[gs]", args[opts]))
+}
+
+#' The commands a command stands for when its first word is an alias
+#' @param w,d The words of a command, and whether each is left to the
+#'   shell.
+#' @param work The line's state (see ag_shell_work()).
+#' @return A list: `texts`, each alias text with the rest of the words
+#'   after it (a text that ends in a blank has the next word read as an
+#'   alias too), and `off`, the names used, which are not followed again
+#'   inside those texts.
+#' @noRd
+ag_shell_alias_texts <- function(w, d, work) {
+  al <- work$aliases
+  none <- list(texts = character(0), off = character(0))
+  if (!length(al) || !length(w) || d[1]) return(none)
+  quote <- function(x, dyn) {
+    if (!length(x)) return("")
+    paste(ifelse(dyn, paste0("\"", gsub("([\"\\\\])", "\\\\\\1", x), "\""),
+                 paste0("'", gsub("'", "'\\\\''", x), "'")), collapse = " ")
+  }
+  texts <- character(0)
+  off <- character(0)
+  if (w[1] %in% names(al) && !w[1] %in% work$alias_off) {
+    off <- w[1]
+    heads <- al[[w[1]]]
+    rest <- w[-1]
+    rd <- d[-1]
+    # A text that ends in a blank: the next word is an alias too.
+    while (any(grepl("[ \t]$", heads)) && length(rest) && !rd[1] && rest[1] %in% names(al) &&
+           !rest[1] %in% c(off, work$alias_off)) {
+      heads <- utils::head(as.vector(outer(heads, al[[rest[1]]], paste)), 8L)
+      off <- c(off, rest[1])
+      rest <- rest[-1]
+      rd <- rd[-1]
+    }
+    texts <- paste(heads, quote(rest, rd))
+  }
+  list(texts = texts, off = off)
+}
+
+#' Whether the file `.` or `source` is given may be the standard input
+#' @param w,dyn,quoted The file's word, whether it is left to the shell
+#'   and whether it held a quote.
+#' @param assigned From ag_shell_assigned().
+#' @param work The line's state (see ag_shell_work()).
+#' @noRd
+ag_shell_source_stdin <- function(w, dyn, quoted, assigned, work) {
+  if (!dyn) return(ag_shell_is_stdin(w))
+  vals <- ag_shell_var_values(w, assigned, work)
+  if (!is.null(vals)) return(any(ag_shell_is_stdin(vals)))
+  refs <- regmatches(w, gregexpr(ag_shell_expansion, w))[[1]]
+  simple <- grepl("^\\$([A-Za-z_][A-Za-z0-9_]*|\\{[A-Za-z_][A-Za-z0-9_]*\\})$", refs)
+  if (length(refs) && all(simple) &&
+      all(vapply(gsub("[${}]", "", refs), ag_shell_from_env, NA, work = work))) {
+    return(ag_shell_is_stdin(ag_shell_bare(w)))
+  }
+  ag_shell_is_stdin(w, loose = TRUE)
 }
 
 #' A command line as a shell without `$'...'` reads it
@@ -486,6 +632,16 @@ ag_shell_reads_process <- function(cm) {
   }, logical(1)))
 }
 
+#' Arguments without each leading `--` (or the `-` zsh takes for it; zsh
+#' takes several in a row), which ends the options of `eval` and is not a
+#' command
+#' @param args Words after the command's name.
+#' @noRd
+ag_shell_after_dashes <- function(args) {
+  while (length(args) && args[1] %in% c("--", "-")) args <- args[-1]
+  args
+}
+
 #' The command a `trap` sets to run, from its arguments
 #' @param args The words after `trap`.
 #' @return The command text, or `""` when the call sets none.
@@ -533,9 +689,16 @@ ag_shell_env_split <- function(w) {
 #'   ag_shell_close_paren().
 #' @return A list: `cmds`, one entry per simple command, each a list of
 #'   `words`, `dyn` (whether each word holds an unresolved `$` or backtick,
-#'   or a `$'...'` string with a character given by its code),
+#'   or a `$'...'` string with a character given by its code), `brace`
+#'   (whether each word holds `{a,b}` or `{a..b}` outside quotes, which sh,
+#'   bash and zsh expand into several words), `quoted` (whether each word
+#'   held a quote or a backslash), `pattern` (`TRUE` for the words of a
+#'   `case` pattern, which the shell matches and does not run), `seq`
+#'   (whether the command stands in no group, with `;`, a new line or
+#'   nothing on both sides, so that it runs once the line reaches it),
 #'   `redirs` (a list of `c(op, target)`), `redir_dyn` (whether each
-#'   redirection target holds an unresolved `$` or backtick), `here`
+#'   redirection target holds an unresolved `$` or backtick), `redir_fd`
+#'   (the descriptor written before each, `""` when none), `here`
 #'   (here-document and here-string text fed to the command), `here_dyn`
 #'   (whether the shell expands each of those: a here-string with an
 #'   unresolved `$` or backtick, or a here-document whose delimiter was not
@@ -558,15 +721,20 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close") {
   ch <- strsplit(cmd, "", fixed = TRUE)[[1]]
   n <- length(ch)
   cmds <- list()
-  new_cmd <- function() list(words = character(0), dyn = logical(0), redirs = list(),
-                             redir_dyn = logical(0), here = character(0),
-                             here_dyn = logical(0), pipe = 0L, after_pipe = FALSE)
+  new_cmd <- function() list(words = character(0), dyn = logical(0), brace = logical(0),
+                             quoted = logical(0), redirs = list(), redir_dyn = logical(0), redir_fd = character(0),
+                             here = character(0), here_dyn = logical(0), pipe = 0L,
+                             after_pipe = FALSE)
   cur <- new_cmd()
   word <- character(0)
   in_word <- FALSE
   wdyn <- FALSE
   wquoted <- FALSE       # the word held a quote or a backslash
+  wbrace <- FALSE        # the word holds `{a,b}` or `{a..b}` outside quotes
+  bopen <- logical(0)    # open `{` outside quotes: whether each has a `,` or `..` yet
+  last_dot <- 0L         # where the last `.` outside quotes stood
   pending <- NULL        # an operator waiting for its target word
+  pending_fd <- ""       # the descriptor written before that operator, if any
   heres <- list()        # here-documents waiting for the next new line
   pipe_id <- 1L
   dynamic <- FALSE
@@ -581,6 +749,10 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close") {
   openers <- c("{", "if", "while", "until", "for", "case", "select")
   closers <- c("}", "fi", "done", "esac")
   skip <- logical(n)     # characters inside here-document bodies
+  case_open <- 0L        # `case` commands not yet closed by `esac`
+  case_head <- FALSE     # the command just ended was `case word in`
+  pat_from <- 0L         # the first command of a case pattern being read, if any
+  prev_op <- ""          # the operator before the command being read
 
   finish_word <- function() {
     if (!in_word) return(invisible())
@@ -598,22 +770,52 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close") {
       } else {
         cur$redirs[[length(cur$redirs) + 1L]] <<- c(pending, w)
         cur$redir_dyn <<- c(cur$redir_dyn, wdyn)
+        cur$redir_fd <<- c(cur$redir_fd, pending_fd)
       }
       pending <<- NULL
     } else {
       cur$words <<- c(cur$words, w)
       cur$dyn <<- c(cur$dyn, wdyn)
+      cur$brace <<- c(cur$brace, wbrace)
+      cur$quoted <<- c(cur$quoted, wquoted)
     }
     word <<- character(0)
     in_word <<- FALSE
     wdyn <<- FALSE
     wquoted <<- FALSE
+    wbrace <<- FALSE
+    bopen <<- logical(0)
   }
   # `piped` says the operator that ends this command is `|`.
-  finish_cmd <- function(next_pipe = TRUE, piped = FALSE) {
+  # Gives back whether a command ended here.
+  # `op` is the operator that ends it.
+  finish_cmd <- function(next_pipe = TRUE, piped = FALSE, op = ";") {
     finish_word()
     pending <<- NULL
-    if (length(cur$words) || length(cur$redirs) || length(cur$here)) {
+    ended <- length(cur$words) || length(cur$redirs) || length(cur$here)
+    case_head <<- FALSE
+    # Whether the command runs for sure, in this shell, once the line
+    # reaches it: in no group, after `;`, `&`, a new line or nothing, and
+    # before `;`, a new line or nothing.
+    cur$seq <<- !length(grp_kind) && prev_op %in% c("", ";", "\n", "&") &&
+      op %in% c("", ";", "\n")
+    if (ended || op != "\n") prev_op <<- op
+    if (ended) {
+      # A `case` written out as the command's first word, after `do`,
+      # `then` and the like, opens one, and `esac` closes it.
+      plain <- !cur$dyn & !cur$quoted
+      lead <- cumsum(!(plain & cur$words %in% c("do", "then", "else", "elif", "{", "!",
+                                                "time"))) == 0L
+      head <- which(!lead)[1]
+      if (!is.na(head) && plain[head]) {
+        nw <- length(cur$words)
+        if (cur$words[head] == "case") {
+          case_open <<- case_open + 1L
+          case_head <<- nw > head && plain[nw] && cur$words[nw] == "in"
+        } else if (cur$words[head] == "esac") {
+          case_open <<- max(case_open - 1L, 0L)
+        }
+      }
       cur$pipe <<- pipe_id
       cur$after_pipe <<- op_pipe || any(grp_fed)
       first <- if (length(cur$words) && !cur$dyn[1]) cur$words[1] else ""
@@ -630,6 +832,18 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close") {
     cur <<- new_cmd()
     op_pipe <<- piped
     if (next_pipe) pipe_id <<- pipe_id + 1L
+    # Only a `|` leaves a case pattern open: `sh|bash)`.
+    if (!piped) pat_from <<- 0L
+    ended
+  }
+  # The commands read since a `;;`, or since `case word in` and a new line,
+  # are a pattern when a `)` ends them: the shell matches them and runs
+  # nothing. One with a redirection or a here-document is left a command.
+  end_pattern <- function(from) {
+    if (case_open < 1L || from < 1L || from > length(cmds) || length(heres)) return(invisible())
+    for (k in from:length(cmds)) {
+      if (!length(cmds[[k]]$redirs) && !length(cmds[[k]]$here)) cmds[[k]]$pattern <<- TRUE
+    }
   }
   # A `(` opens a group; `fed` says a pipe feeds it. A `)` closes the
   # nearest one (the `)` of a case pattern has none to close).
@@ -836,7 +1050,10 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close") {
       finish_word()
       i <- i + 1L
     } else if (c1 == "\n") {
-      finish_cmd()
+      # A new line that ends no command leaves a pattern open.
+      from <- pat_from
+      ended <- finish_cmd(op = "\n")
+      pat_from <- if (!ended) from else if (case_head && case_open > 0L) length(cmds) + 1L else 0L
       i <- read_heres(i + 1L)
     } else if (c1 == ";" || c1 == "(" || c1 == ")") {
       # A `(` right after `|` is a group the pipe feeds.
@@ -846,15 +1063,18 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close") {
         e <- ag_shell_close_paren(ch, i + 1L, arith = TRUE)
         arith_span(if (!is.na(e) && e < n && ch[e + 1L] == ")") e + 1L else NA_integer_)
       }
-      finish_cmd()
+      from <- pat_from
+      finish_cmd(op = c1)
+      if (c1 == ")") end_pattern(from)
+      if (c1 == ";" && c2 == ";" && case_open > 0L) pat_from <- length(cmds) + 1L
       if (c1 == "(") open_paren(fed) else if (c1 == ")") close_paren()
       i <- i + (if (c1 == ";" && c2 == ";") 2L else 1L)
     } else if (c1 == "|") {
       if (c2 == "|") {
-        finish_cmd()
+        finish_cmd(op = "||")
         i <- i + 2L
       } else {
-        finish_cmd(next_pipe = FALSE, piped = TRUE)
+        finish_cmd(next_pipe = FALSE, piped = TRUE, op = "|")
         i <- i + (if (c2 == "&") 2L else 1L)
       }
     } else if (c1 == "&") {
@@ -864,7 +1084,7 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close") {
         pending <- if (app) "&>>" else "&>"
         i <- i + (if (app) 3L else 2L)
       } else {
-        finish_cmd()
+        finish_cmd(op = if (c2 == "&") "&&" else "&")
         i <- i + (if (c2 == "&") 2L else 1L)
       }
     } else if (shift && c1 == "<" && c2 == "<" && i < arith_to) {
@@ -876,10 +1096,12 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close") {
     } else if (c1 == ">" || c1 == "<") {
       # A run of digits just before is the descriptor: 2>/dev/null.
       if (in_word && all(grepl("^[0-9]$", word)) && !wdyn) {
+        pending_fd <- paste(word, collapse = "")
         word <- character(0)
         in_word <- FALSE
       } else {
         finish_word()
+        pending_fd <- ""
       }
       rest <- paste(ch[i:min(i + 2L, n)], collapse = "")
       ops <- if (c1 == ">") c(">>", ">|", ">&", ">(", ">") else c("<<<", "<<-", "<<", "<&", "<>", "<(", "<")
@@ -890,7 +1112,7 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close") {
         add(c1)
         wdyn <- TRUE
         finish_word()
-        finish_cmd(next_pipe = FALSE)
+        finish_cmd(next_pipe = FALSE, op = "<(")
         # What is written to `>(cmd)` is that command's input.
         open_paren(c1 == ">")
         i <- i + 2L
@@ -914,11 +1136,24 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close") {
           grepl("^[A-Za-z_][A-Za-z0-9_]*$", paste(word, collapse = "")) && may_look(i)) {
         arith_span(bracket_end(i))
       }
+      # Braces outside quotes that sh, bash and zsh expand into words:
+      # `{a,b}` and `{a..b}`.
+      if (c1 == "{") {
+        bopen <- c(bopen, FALSE)
+      } else if (length(bopen)) {
+        if (c1 == "," || (c1 == "." && last_dot == i - 1L)) {
+          bopen[length(bopen)] <- TRUE
+        } else if (c1 == "}") {
+          if (bopen[length(bopen)]) wbrace <- TRUE
+          bopen <- bopen[-length(bopen)]
+        }
+      }
+      if (c1 == ".") last_dot <- i
       add(c1)
       i <- i + 1L
     }
   }
-  finish_cmd()
+  finish_cmd(op = "")
   if (length(heres)) read_heres(n + 1L)
   list(cmds = cmds, dynamic = dynamic, unclosed = unclosed, ambiguous = ambiguous,
        alt_docs = alt_docs, text = paste(ch[!skip], collapse = ""))
@@ -929,7 +1164,7 @@ ag_shell_parse <- function(cmd, shift = TRUE, docs = "close") {
 # command's name. Options whose value is optional and attached (`xargs -i`,
 # `xargs -l`) are not here: their next word is the command.
 ag_shell_opts_with_arg <- list(
-  env = c("-u", "-C", "-S", "--unset", "--chdir", "--split-string"),
+  env = c("-u", "-C", "-S", "-P", "--unset", "--chdir", "--split-string"),
   timeout = c("-s", "-k", "--signal", "--kill-after"),
   nice = c("-n", "--adjustment"),
   xargs = c("-I", "-n", "-P", "-L", "-s", "-d", "-E", "-a", "-J", "-R", "-S",
@@ -960,28 +1195,716 @@ ag_shell_opt_takes <- function(opt, takes) {
   l[length(l)] %in% takes && !any(l[-length(l)] %in% takes)
 }
 
+#' The last step of a path, as text
+#'
+#' `ag_shell_base()` cuts a word longer than the host's longest path and warns;
+#' a command word may be longer than that.
+#' @param x Words.
+#' @noRd
+ag_shell_base <- function(x) sub("^.*/", "", sub("/+$", "", x))
+
+# One expansion the shell makes in a word: `${...}`, `$(...)`, backticks,
+# `$name` or a special parameter.
+ag_shell_expansion <- paste0("\\$\\{[^}]*\\}|\\$\\([^)]*\\)|`[^`]*`|",
+                             "\\$[A-Za-z_][A-Za-z0-9_]*|\\$[0-9@*#?!$-]")
+
 #' Whether a word names the standard input as a file (`/dev/stdin`,
 #' `/dev/fd/0`, `/proc/self/fd/0`): a shell or `source` given one reads its
 #' commands from there
+#'
+#' The name is read as the system reads it: upper case counts as lower (a
+#' Mac does not tell `/DEV` from `/dev`), a doubled `/` and a `/./` step
+#' count for nothing (`//dev/stdin`, `/dev/./stdin`, `/dev/fd//0`), each
+#' `name/..` pair is taken out, however many there are, and steps up from
+#' the working folder may reach the root (`../../dev/stdin`). A name with
+#' `*`, `?` or `[` is a pattern the shell fills in, and is one when it can
+#' match a spelling of the standard input (`/dev/stdi?`).
+#' @param x Words.
+#' @param loose Whether each expansion in a word (`$x`, `$(...)`) may stand
+#'   for any text.
+#' @noRd
+ag_shell_is_stdin <- function(x, loose = FALSE) {
+  if (!length(x)) return(logical(0))
+  x <- tolower(x)
+  if (loose) x <- gsub(ag_shell_expansion, "\001", x)
+  out <- logical(length(x))
+  # Only a name with `dev` or `proc` in it, or one the shell fills in, can
+  # be one.
+  for (k in which(grepl("dev|proc|[*?[\001]", x))) out[k] <- ag_shell_is_stdin_one(x[k])
+  out
+}
+
+#' ag_shell_is_stdin() for one word, in lower case, with `\001` where an
+#' expansion stood
+#' @noRd
+ag_shell_is_stdin_one <- function(x) {
+  parts <- strsplit(x, "/", fixed = TRUE)[[1]]
+  parts <- parts[nzchar(parts) & parts != "."]
+  if (any(parts == "..")) {
+    # A `..` takes back the step before it; one with no step before it
+    # climbs from the working folder, which may be the root.
+    keep <- character(length(parts))
+    n <- 0L
+    for (s in parts) {
+      if (s != "..") {
+        n <- n + 1L
+        keep[n] <- s
+      } else if (n > 0L) {
+        n <- n - 1L
+      }
+    }
+    parts <- keep[seq_len(n)]
+  }
+  y <- paste(parts, collapse = "/")
+  if (!grepl("[*?[\001]", y)) {
+    return(grepl("^dev/(stdin|fd/[0-9]+)$|^proc/[^/]+/fd/[0-9]+$", y))
+  }
+  # A pattern: read as a regular expression and tried on each spelling.
+  # More than fourteen characters that must each match one cannot fit.
+  y <- gsub("\001+", "\001", gsub("\\*+", "*", y))
+  ch <- strsplit(y, "", fixed = TRUE)[[1]]
+  rx <- character(length(ch))
+  need <- 0L
+  i <- 1L
+  while (i <= length(ch)) {
+    c1 <- ch[i]
+    if (c1 == "*") {
+      rx[i] <- "[^/]*"
+    } else if (c1 == "\001") {
+      rx[i] <- ".*"
+    } else {
+      need <- need + 1L
+      if (need > 14L) return(FALSE)
+      close <- if (c1 == "[") match("]", ch[-seq_len(i + 1L)]) + i + 1L else NA_integer_
+      if (c1 == "?") {
+        rx[i] <- "[^/]"
+      } else if (!is.na(close)) {
+        set <- paste(ch[(i + 1L):(close - 1L)], collapse = "")
+        rx[i] <- paste0("[", sub("^!", "^", gsub("\\\\", "\\\\\\\\", set)), "]")
+        i <- close
+      } else {
+        rx[i] <- if (grepl("[A-Za-z0-9_/]", c1)) c1 else paste0("\\", c1)
+      }
+    }
+    i <- i + 1L
+  }
+  rx <- paste0("^", paste(rx, collapse = ""), "$")
+  spellings <- c("dev/stdin", paste0("dev/fd/", 0:9), paste0("proc/self/fd/", 0:9))
+  # A set the reader cannot follow is taken to match.
+  tryCatch(any(grepl(rx, spellings, perl = TRUE)), error = function(e) TRUE,
+           warning = function(w) TRUE)
+}
+
+#' Words with the expansions of variables taken out (`$x`, `${x}`, `$(...)`,
+#' backticks): what is left when each comes to nothing
 #' @param x Words.
 #' @noRd
-ag_shell_is_stdin <- function(x) {
-  grepl("^/dev/(stdin|fd/[0-9]+)$|^/proc/[^/]+/fd/[0-9]+$", x)
+ag_shell_bare <- function(x) {
+  gsub(ag_shell_expansion, "", x)
+}
+
+#' The variables a list of commands sets
+#'
+#' @param cmds `ag_shell_parse()$cmds`.
+#' @param vars The variables known from the command these are nested in.
+#' @return A list of the values given to each name (an assignment, or the
+#'   list of a `for name in`, with `""` added). Three more entries tell what
+#'   a word that is nothing but one variable holds. `" known"` has, by name,
+#'   the values written out for it; `NA` stands for a value that is not
+#'   known (the shell builds it, it is added with `+=`, or the assignment
+#'   stands before a command and so does not reach that command's own
+#'   words). `" sure"` has, by name, the place of the first command that
+#'   sets it for sure to a value that is not empty (see `seq` in
+#'   ag_shell_parse()). `" loops"` has, by command, the variables of the
+#'   `for` loops whose body the command stands in.
+#' @noRd
+ag_shell_assigned <- function(cmds, vars = list()) {
+  assigned <- vars
+  known <- vars[[" known"]] %ag||% list()
+  sure <- list()
+  loops <- vector("list", length(cmds))
+  open <- character(0)   # open loops: the variable of a `for`, or ""
+  setters <- c("export", "declare", "typeset", "readonly", "local")
+  lead <- c("do", "then", "else", "elif", "{", "!", "time")
+  for (k in seq_along(cmds)) {
+    cm <- cmds[[k]]
+    w <- cm$words
+    if (!length(w)) next
+    plain_word <- !cm$dyn & !(cm$quoted %ag||% FALSE)
+    head <- which(!(plain_word & w %in% lead))[1]
+    first <- if (!is.na(head) && plain_word[head]) w[head] else ""
+    if (first == "done" && length(open)) open <- open[-length(open)]
+    if (length(open)) loops[[k]] <- open[nzchar(open)]
+    is_set <- grepl("^[A-Za-z_][A-Za-z0-9_]*\\+?=", w)
+    alone <- all(is_set[-1]) && (is_set[1] || w[1] %in% setters)
+    for (j in which(is_set)) {
+      m <- regmatches(w[j], regexec("^([A-Za-z_][A-Za-z0-9_]*)(\\+?)=(.*)$", w[j]))[[1]]
+      assigned[[m[2]]] <- c(assigned[[m[2]]], m[4])
+      plain <- alone && !cm$dyn[j] && !nzchar(m[3]) && !grepl("[$`]", m[4])
+      known[[m[2]]] <- c(known[[m[2]]], if (plain) m[4] else NA_character_)
+      if (plain && nzchar(m[4]) && isTRUE(cm$seq) && is.null(sure[[m[2]]])) sure[[m[2]]] <- k
+    }
+    if (first %in% c("for", "select", "while", "until")) {
+      name <- ""
+      if (first == "for" && head + 2L <= length(w) && w[head + 2L] == "in") {
+        at <- seq_along(w) > head + 2L
+        name <- w[head + 1L]
+        plain <- any(at) && !any(cm$dyn[at] | cm$brace[at]) && !any(grepl("[$`]", w[at]))
+        known[[name]] <- c(known[[name]], if (plain) w[at] else NA_character_)
+      }
+      open <- c(open, name)
+    }
+    for (j in which(w == "for")) {
+      if (j + 2L <= length(w) && w[j + 2L] == "in") {
+        assigned[[w[j + 1L]]] <- c(assigned[[w[j + 1L]]], w[-seq_len(j + 2L)], "")
+        # A `for` that is not the command's first word is not followed.
+        if (j != head || !plain_word[j]) known[[w[j + 1L]]] <- NA_character_
+      }
+    }
+  }
+  assigned[[" known"]] <- known
+  assigned[[" sure"]] <- sure
+  assigned[[" loops"]] <- loops
+  assigned
+}
+
+#' The values a word that is nothing but one variable is known to have
+#'
+#' Known when every assignment of the variable on the line gives it a
+#' written-out value, and the line says nothing else about the name that
+#' could set it (see ag_shell_only_set()).
+#' @param w One word (`$x` or `${x}`).
+#' @param assigned From ag_shell_assigned().
+#' @param work The line's state (see ag_shell_work()).
+#' @param at The place of the command the word stands in, if known.
+#' @return The values, or NULL when the word is something else or a value
+#'   is not known. The attribute `sure` says the variable is set by then,
+#'   to a value that is not empty: by an assignment that runs for sure
+#'   before the command, or by the `for` loop the command stands in.
+#' @noRd
+ag_shell_var_values <- function(w, assigned, work, at = NA_integer_) {
+  if (!grepl("^\\$([A-Za-z_][A-Za-z0-9_]*|\\{[A-Za-z_][A-Za-z0-9_]*\\})$", w)) return(NULL)
+  name <- gsub("[${}]", "", w)
+  v <- assigned[[" known"]][[name]]
+  if (is.null(v) || anyNA(v) || !ag_shell_only_set(name, work)) return(NULL)
+  v <- unique(v)
+  first <- assigned[[" sure"]][[name]]
+  attr(v, "sure") <- !is.na(at) && all(nzchar(v)) &&
+    ((!is.null(first) && first < at) || name %in% assigned[[" loops"]][at][[1]])
+  v
+}
+
+#' Count the places a pattern matches in the line
+#' @noRd
+ag_shell_count <- function(pat, x) {
+  m <- gregexpr(pat, x, perl = TRUE)[[1]]
+  if (m[1] < 0L) 0L else length(m)
+}
+
+#' Whether the words of the line may spell a variable's name that is not
+#' written out: an `eval`, or a command that sets or unsets a variable
+#' whose name the shell builds (`export $n=...`, `printf -v "$n"`)
+#' @param work The line's state (see ag_shell_work()).
+#' @noRd
+ag_shell_names_built <- function(work) {
+  if (is.null(work$evals)) {
+    setters <- paste0("(read|declare|typeset|local|readonly|export|getopts|mapfile|readarray|",
+                      "let|unset)")
+    work$evals <- grepl(paste0("(?<![A-Za-z0-9_])(eval|", setters,
+                               "[ \t]([^;&|\n]*[ \t])?[A-Za-z0-9_]*[$`]|",
+                               "printf[ \t]+-v[ \t]*[A-Za-z0-9_]*[$`])"),
+                        work$line %ag||% "", perl = TRUE)
+  }
+  work$evals
+}
+
+#' Whether the line sets a variable only by plain assignment or `for`
+#'
+#' True when every mention of the name is `$x`, `${x}`, `x=...` or `for x
+#' in`. Any other mention may set or unset it (`read x`, `unset x`,
+#' `printf -v x`, `${x:=...}`, `x+=`).
+#' @param name A variable's name.
+#' @param work The line's state (see ag_shell_work()).
+#' @noRd
+ag_shell_only_set <- function(name, work) {
+  if (ag_shell_names_built(work)) return(FALSE)
+  key <- paste("set", name)
+  if (is.null(work$mentions[[key]])) {
+    line <- work$line %ag||% ""
+    reads <- paste0("\\$", name, "(?![A-Za-z0-9_])|\\$\\{", name, "\\}|",
+                    "(?<![A-Za-z0-9_$])", name, "=|",
+                    "(?<![A-Za-z0-9_])for[ \t]+", name, "[ \t]+in(?![A-Za-z0-9_])")
+    work$mentions[[key]] <-
+      ag_shell_count(paste0("(?<![A-Za-z0-9_])", name, "(?![A-Za-z0-9_])"), line) ==
+      ag_shell_count(reads, line)
+  }
+  work$mentions[[key]]
+}
+
+#' Whether a variable can only come from outside the line: the line reads
+#' it and says nothing else about it
+#'
+#' Such a value is not one the line chose. Any mention of the name that is
+#' not `$x`, `${x}` or `${x:-word}` (or `+`, `?`) may set it (`read x`, `printf -v x`, `${x:=...}`,
+#' `for x`), and so may an `eval` or a command given a name the shell
+#' builds (`export $n=...`), which may spell any name.
+#' @param name A variable's name.
+#' @param work The line's state (see ag_shell_work()).
+#' @noRd
+ag_shell_from_env <- function(name, work) {
+  if (ag_shell_names_built(work)) return(FALSE)
+  key <- paste("env", name)
+  if (is.null(work$mentions[[key]])) {
+    line <- work$line %ag||% ""
+    work$mentions[[key]] <-
+      ag_shell_count(paste0("(?<![A-Za-z0-9_])", name, "(?![A-Za-z0-9_])"), line) ==
+      ag_shell_count(paste0("\\$", name, "(?![A-Za-z0-9_])|\\$\\{", name, "(\\}|:?[-+?])"), line)
+  }
+  work$mentions[[key]]
+}
+
+#' How a word the shell expands may come out, where a shell looks for its
+#' options and its script
+#'
+#' @param w One word that holds an expansion.
+#' @param quoted Whether the word held a quote (so it stays one word, and
+#'   is a word even when empty).
+#' @param assigned From ag_shell_assigned().
+#' @param work The line's state (see ag_shell_work()).
+#' @param at The place of the command the word stands in, if known.
+#' @return `"plain"`: a word that is not empty, no option and no spelling of
+#'   the standard input (every variable in it is set on the line to such a
+#'   value, or comes from outside the line and cannot give an option).
+#'   `"vanish"`: such a word that may also come to no word at all, being
+#'   nothing but variables, not quoted, and not set for sure by then.
+#'   `"unknown"`: anything else.
+#' @noRd
+ag_shell_word_kind <- function(w, quoted, assigned, work, at = NA_integer_) {
+  bare <- ag_shell_bare(w)
+  if (grepl("^[-+]", bare)) return("unknown")
+  refs <- regmatches(w, gregexpr(ag_shell_expansion, w))[[1]]
+  if (!length(refs) || grepl("[$`]", bare)) return("unknown")
+  # `${x:-word}` with `x` from outside the line: that value, or the word.
+  m <- regmatches(w, regexec("^\\$\\{([A-Za-z_][A-Za-z0-9_]*):?-([^$`{}]*)\\}$", w))[[1]]
+  if (length(m) && ag_shell_from_env(m[2], work)) {
+    ok <- nzchar(m[3]) && !grepl("^[-+]", m[3]) && !ag_shell_is_stdin(m[3]) &&
+      (quoted || !grepl("[ \t\n]", m[3]))
+    return(if (ok) "plain" else "unknown")
+  }
+  simple <- grepl("^\\$([A-Za-z_][A-Za-z0-9_]*|\\{[A-Za-z_][A-Za-z0-9_]*\\})$", refs)
+  if (all(simple)) {
+    vals <- lapply(refs, ag_shell_var_values, assigned = assigned, work = work, at = at)
+    if (!any(vapply(vals, is.null, NA))) {
+      sure <- all(vapply(vals, function(v) isTRUE(attr(v, "sure")), NA))
+      if (length(refs) > 1L && any(lengths(vals) > 1L)) return("unknown")
+      s <- w
+      if (length(refs) == 1L) {
+        s <- vapply(vals[[1]], function(v) sub(refs, v, w, fixed = TRUE), "")
+      } else {
+        for (k in seq_along(refs)) s <- sub(refs[k], vals[[k]], s, fixed = TRUE)
+      }
+      ok <- all(nzchar(s)) && !any(grepl("^[-+]", s)) && !any(ag_shell_is_stdin(s)) &&
+        (quoted || !any(grepl("[ \t\n]", s)))
+      if (!ok) return("unknown")
+      return(if (quoted || nzchar(bare) || sure) "plain" else "vanish")
+    }
+    outside <- vapply(gsub("[${}]", "", refs), ag_shell_from_env, NA, work = work)
+    if (all(outside | !vapply(vals, is.null, NA))) {
+      if (any(ag_shell_is_stdin(bare))) return("unknown")
+      return(if (quoted || nzchar(bare)) "plain" else "vanish")
+    }
+    return("unknown")
+  }
+  # A substitution, a `${x:-word}` or a positional parameter may give any
+  # text. Kept whole by quotes, with text beside it that no option holds,
+  # the word is a name all the same.
+  named <- quoted && grepl("[^A-Za-z+-]", bare) && !grepl("\\$[@*]|\\[[@*]\\]", w) &&
+    !any(ag_shell_is_stdin(w, loose = TRUE))
+  if (named) "plain" else "unknown"
+}
+
+#' The words a word with braces outside quotes comes out as
+#'
+#' Comma lists (`{a,b}`), ranges (`{1..3}`, `{a..c}`) and braces inside
+#' braces, as bash and zsh expand them.
+#' @param w One word.
+#' @param max The most words to give.
+#' @return The words, or NULL when there are more than `max` or the braces
+#'   nest deeper than 20.
+#' @noRd
+ag_shell_braces <- function(w, max = 64L) {
+  ch <- strsplit(w, "", fixed = TRUE)[[1]]
+  n <- length(ch)
+  pair <- integer(n)
+  open <- integer(0)
+  for (i in which(ch == "{" | ch == "}")) {
+    if (ch[i] == "{") {
+      open <- c(open, i)
+      if (length(open) > 20L) return(NULL)
+    } else if (length(open)) {
+      pair[open[length(open)]] <- i
+      open <- open[-length(open)]
+    }
+  }
+  range <- function(x) {
+    m <- regmatches(x, regexec("^(-?[0-9]+)\\.\\.(-?[0-9]+)(\\.\\.-?[0-9]+)?$", x))[[1]]
+    if (length(m)) {
+      a <- suppressWarnings(as.numeric(m[2:3]))
+      if (anyNA(a) || abs(a[2] - a[1]) >= max) return(NULL)
+      v <- seq(a[1], a[2])
+      width <- if (any(grepl("^-?0[0-9]", m[2:3]))) max(nchar(m[2:3])) else 0L
+      # A step leaves some out; all are judged.
+      padded <- if (width > 0L) formatC(v, width = width, flag = "0", format = "d")
+      return(unique(c(as.character(v), padded)))
+    }
+    m <- regmatches(x, regexec("^([A-Za-z])\\.\\.([A-Za-z])(\\.\\.-?[0-9]+)?$", x))[[1]]
+    if (length(m)) return(intToUtf8(seq(utf8ToInt(m[2]), utf8ToInt(m[3])), multiple = TRUE))
+    NA
+  }
+  expand <- function(lo, hi) {
+    out <- ""
+    i <- lo
+    while (i <= hi) {
+      j <- if (ch[i] == "{") pair[i] else 0L
+      alts <- NA
+      if (j > 0L && j <= hi) {
+        # The commas of this pair, those of pairs inside it left out.
+        cuts <- integer(0)
+        k <- i + 1L
+        while (k < j) {
+          if (ch[k] == "{" && pair[k] > 0L) k <- pair[k]
+          else if (ch[k] == ",") cuts <- c(cuts, k)
+          k <- k + 1L
+        }
+        if (length(cuts)) {
+          from <- c(i, cuts) + 1L
+          to <- c(cuts, j) - 1L
+          alts <- character(0)
+          for (s in seq_along(from)) {
+            one <- if (from[s] > to[s]) "" else expand(from[s], to[s])
+            if (is.null(one)) return(NULL)
+            alts <- c(alts, one)
+            if (length(alts) > max) return(NULL)
+          }
+        } else if (j > i + 1L) {
+          alts <- range(paste(ch[(i + 1L):(j - 1L)], collapse = ""))
+          if (is.null(alts)) return(NULL)
+        }
+      }
+      if (length(alts) == 1L && is.na(alts)) {
+        # No expansion starts here: the text up to the next `{` is itself.
+        e <- i + 1L
+        while (e <= hi && ch[e] != "{") e <- e + 1L
+        out <- paste0(out, paste(ch[i:(e - 1L)], collapse = ""))
+        i <- e
+      } else {
+        out <- as.vector(outer(out, alts, paste0))
+        if (length(out) > max) return(NULL)
+        i <- j + 1L
+      }
+    }
+    out
+  }
+  if (!n) return(w)
+  expand(1L, n)
+}
+
+#' Words with each one that holds braces outside quotes replaced by what
+#' the shell makes of it
+#' @param w,d,b,q Words, and whether each is left to the shell, holds
+#'   braces outside quotes, and held a quote.
+#' @param work The line's state (see ag_shell_work()); `braces` is how many
+#'   words may still be made on this line.
+#' @return A list of `w`, `d`, `b` and `q` (`b` now `FALSE` throughout),
+#'   and `many`, the words that came to more words than are written out;
+#'   those are left as they were.
+#' @noRd
+ag_shell_brace_words <- function(w, d, b, q, work) {
+  if (!any(b)) return(list(w = w, d = d, b = b, q = q, many = character(0)))
+  made <- lapply(seq_along(w), function(k) {
+    if (!b[k]) return(w[k])
+    if (work$braces < 0L) return(NULL)
+    e <- ag_shell_braces(w[k])
+    work$braces <- work$braces - length(e)
+    e
+  })
+  lost <- vapply(made, is.null, NA)
+  made[lost] <- as.list(w[lost])
+  times <- lengths(made)
+  list(w = unlist(made), d = rep(d, times), b = rep(FALSE, sum(times)), q = rep(q, times),
+       many = w[lost])
+}
+
+#' Whether a word built by brace expansion may come out as an option
+#'
+#' `{-c,'cmd'}`, `-c{,}` and `-{c,x}` each give a word that starts with `-`.
+#' The test is on the safe side: a `-` at the start of the word or right
+#' after a `{`, a `,` or a `}`, or an expansion anywhere in the word
+#' (`{$x,}` with `x=-exec`).
+#' @param w Words.
+#' @param b Whether each holds braces outside quotes (see ag_shell_parse()).
+#' @noRd
+ag_shell_brace_option <- function(w, b) {
+  b & (grepl("(^|[{},])-", ag_shell_bare(w)) | grepl("[$`]", w))
+}
+
+#' The worse of two readings of `BASH_ENV` or `ENV` (see
+#' ag_shell_env_script()): two variables may both be set, and the one that
+#' is not read counts
+#' @noRd
+ag_shell_env_worse <- function(a, b) {
+  rank <- c("none", "file", "stdin", "unread")
+  rank[max(match(a, rank), match(b, rank))]
+}
+
+#' What an assignment of `BASH_ENV` or `ENV` names
+#'
+#' bash runs the file `BASH_ENV` names before a script or a `-c` string, and
+#' a shell started for a person runs the file `ENV` names. `ENV` is a
+#' common name for other things, so it counts only on a line that names a
+#' shell at all.
+#' @param w Words that may be assignments.
+#' @param d Whether each holds an unresolved `$` or backtick.
+#' @param shell Whether the line names a shell (see ag_shell_work()).
+#' @return `"none"` when no word sets either, `"file"` for a file by name,
+#'   `"stdin"` for a spelling of the standard input and `"unread"` for a
+#'   value the shell builds (an expansion, braces, `+=`).
+#' @noRd
+ag_shell_env_script <- function(w, d, shell = TRUE) {
+  at <- grepl(if (shell) "^(BASH_ENV|ENV)\\+?=" else "^BASH_ENV\\+?=", w)
+  if (!any(at)) return("none")
+  v <- sub("^[^=]*=", "", w[at])
+  if (any(d[at] | grepl("[$`<{]", v) | grepl("^[A-Z_]+\\+=", w[at]))) return("unread")
+  if (any(ag_shell_is_stdin(v))) return("stdin")
+  if (any(nzchar(v))) "file" else "none"
+}
+
+#' Whether a parsed command takes its standard input from a file by name,
+#' `cmd < file`: a shell with no script then reads that file, as it would a
+#' script given as an operand
+#'
+#' Every redirection of the standard input counts, since the last one is
+#' what the command reads (`sh < f <&3` reads descriptor 3): each must be a
+#' `<` from a name that is written out and is no spelling of the standard
+#' input. A descriptor other than the standard input (`3< file`) is not it.
+#' @param cm One entry of `ag_shell_parse()$cmds`.
+#' @noRd
+ag_shell_reads_file <- function(cm) {
+  dyn <- cm$redir_dyn %ag||% logical(0)
+  fd <- cm$redir_fd %ag||% character(0)
+  ops <- vapply(cm$redirs, `[`, "", 1L)
+  at <- which(ops %in% c("<", "<&", "<>") & (fd %in% c("", "0"))[seq_along(ops)])
+  if (!length(at)) return(FALSE)
+  all(vapply(at, function(k) {
+    r <- cm$redirs[[k]]
+    r[1] == "<" && !isTRUE(dyn[k]) && !ag_shell_is_stdin(r[2]) && !grepl("[$`]", r[2])
+  }, logical(1)))
+}
+
+# Primaries of find that take no value: a word after one of them is not
+# its value.
+ag_shell_find_bare <- c("-print", "-print0", "-delete", "-prune", "-quit", "-ls", "-depth",
+                        "-empty", "-o", "-or", "-a", "-and", "-not", "-nouser", "-nogroup",
+                        "-mount", "-xdev", "-follow", "-daystart", "-noleaf", "-true",
+                        "-false", "-readable", "-writable", "-executable", "-d", "-E", "-H",
+                        "-L", "-P", "-X", "-s", "-x", "-nowarn", "-warn")
+
+#' The words of a find as far as the line tells what its variables hold
+#'
+#' A word that is one variable given one written-out value on the line is
+#' replaced by that value, split at blanks when the word was not quoted
+#' (`x='-exec rm'; find . $x a ';'`). The text an `xargs -I` replaces is
+#' written as an expansion that stays one word.
+#' @param args,adyn,ab,aq The words given to find, and whether each is
+#'   left to the shell, holds braces outside quotes, and held a quote.
+#' @param assigned From ag_shell_assigned().
+#' @param token The texts an xargs before the find replaces, if any.
+#' @param work The line's state (see ag_shell_work()).
+#' @return A list of `args`, `adyn`, `ab` and `aq`, and `loose`: whether a
+#'   word may give find an `-exec` and its command that the reader cannot
+#'   follow. That is a word that is nothing but an expansion, not quoted
+#'   (so the shell may split it into several words), not set as above and
+#'   not from outside the line, standing among find's tests where it is
+#'   neither the value of the test before it nor a word of a written-out
+#'   `-exec` command.
+#' @noRd
+ag_shell_find_words <- function(args, adyn, ab, aq, assigned, token, work) {
+  for (tk in token[nzchar(token)]) {
+    at <- grepl(tk, args, fixed = TRUE)
+    args[at] <- gsub(tk, "${found}", args[at], fixed = TRUE)
+    adyn <- adyn | at
+    aq <- aq | at
+  }
+  whole <- adyn & !nzchar(ag_shell_bare(args))
+  if (!any(whole)) return(list(args = args, adyn = adyn, ab = ab, aq = aq, loose = FALSE))
+  n <- length(args)
+  at <- seq_len(n)
+  lit <- !adyn
+  # Among the tests: after the first written-out word that starts one.
+  tests <- cumsum(lit & grepl("^[-(!]", args)) > 0L
+  prev <- c("", args[-n])[at]
+  value <- c(FALSE, lit[-n])[at] & startsWith(prev, "-") & !prev %in% ag_shell_find_bare
+  # Inside a written-out `-exec`: after it and before its `;` or `+`.
+  execs <- cummax(ifelse(lit & args %in% c("-exec", "-execdir", "-ok", "-okdir"), at, 0L))
+  ends <- cummax(ifelse(args %in% c(";", "+", "\\;"), at, 0L))
+  inside <- c(0L, execs[-n])[at] > c(0L, ends[-n])[at]
+  loose <- FALSE
+  for (k in which(whole & !aq & tests & !value & !inside)) {
+    if (!is.null(ag_shell_var_values(args[k], assigned, work))) next
+    refs <- regmatches(args[k], gregexpr(ag_shell_expansion, args[k]))[[1]]
+    simple <- grepl("^\\$([A-Za-z_][A-Za-z0-9_]*|\\{[A-Za-z_][A-Za-z0-9_]*\\})$", refs)
+    if (!all(simple) ||
+        !all(vapply(gsub("[${}]", "", refs), ag_shell_from_env, NA, work = work))) {
+      loose <- TRUE
+      break
+    }
+  }
+  # The one value written out for a variable is put in its place, also
+  # where the line may set it some other way as well: the words are then
+  # read both ways.
+  vals <- lapply(at, function(k) {
+    one <- whole[k] && args[k] != "${found}" &&
+      grepl("^\\$([A-Za-z_][A-Za-z0-9_]*|\\{[A-Za-z_][A-Za-z0-9_]*\\})$", args[k])
+    v <- if (one) unique(assigned[[" known"]][[gsub("[${}]", "", args[k])]])
+    if (length(v) != 1L || is.na(v)) return(NULL)
+    if (aq[k]) return(v)
+    v <- strsplit(v, "[ \t\n]+")[[1]]
+    v[nzchar(v)]
+  })
+  set <- !vapply(vals, is.null, NA)
+  if (any(set)) {
+    made <- lapply(at, function(k) if (set[k]) vals[[k]] else args[k])
+    times <- lengths(made)
+    args <- unlist(made) %ag||% character(0)
+    adyn <- rep(adyn & !set, times)
+    ab <- rep(ab & !set, times)
+    aq <- rep(aq, times)
+  }
+  list(args = args, adyn = adyn, ab = ab, aq = aq, loose = loose)
+}
+
+#' Where the `-exec`, `-execdir`, `-ok` and `-okdir` of a find stand
+#'
+#' The words are compared with the expansions of variables taken out, so
+#' `-exec$x` is one, and so is a word that an expansion may complete
+#' (`-ex$e`, `${x}ec`, `-$e`). A word that is nothing but an expansion may be
+#' one too (`x=-exec; find . $x sh -c 'cmd' ';'`): it is taken for one when
+#' the word after it is no option and a `;` or `+` comes later, unless it is
+#' an argument of a written-out `-exec` command that ends in `{}` and the
+#' terminator (`-exec grep "$pat" {} +`). At most four such words are
+#' followed.
+#' @param args The words given to find.
+#' @param adyn Whether each holds an unresolved `$` or backtick.
+#' @return Indices into `args`, with the attribute `many` when more words
+#'   than are followed may be one.
+#' @noRd
+ag_shell_find_execs <- function(args, adyn) {
+  n <- length(args)
+  if (!n) return(integer(0))
+  names4 <- c("-exec", "-execdir", "-ok", "-okdir")
+  bare <- ifelse(adyn, ag_shell_bare(args), args)
+  is_exec <- bare %in% names4
+  # A word partly written: each expansion may be any text.
+  for (k in which(adyn & !is_exec & nzchar(bare) & nchar(bare) <= 8L)) {
+    rx <- gsub("([^A-Za-z0-9_\001])", "\\\\\\1", gsub(ag_shell_expansion, "\001", args[k]))
+    is_exec[k] <- any(grepl(paste0("^", gsub("\001", ".*", rx, fixed = TRUE), "$"), names4,
+                            perl = TRUE))
+  }
+  ends <- args %in% c(";", "+", "\\;")
+  at <- seq_len(n)
+  nxt <- c(args[-1], "")
+  nxt2 <- c(args[-(1:2)], "", "")[at]
+  last_end <- if (any(ends)) max(which(ends)) else 0L
+  maybe <- adyn & !nzchar(bare) & at < n & !grepl("^[-(!)]", nxt) & at < last_end - 1L
+  if (any(maybe)) {
+    last_exec <- cummax(ifelse(!adyn & args %in% names4, at, 0L))
+    seen_end <- cummax(ifelse(ends, at, 0L))
+    inside <- c(0L, last_exec[-n])[at] > c(0L, seen_end[-n])[at]
+    maybe <- maybe & !(inside & nxt == "{}" & nxt2 %in% c(";", "+", "\\;"))
+  }
+  built <- adyn & is_exec
+  cand <- maybe | built
+  many <- sum(cand) > 4L
+  if (many) {
+    drop <- which(cand)[-(1:4)]
+    maybe[drop] <- FALSE
+    is_exec[drop] <- FALSE
+  }
+  out <- which(is_exec | maybe)
+  # The words read again for each position: bounded, so a line of many
+  # unterminated positions stays linear.
+  if (length(out) > 4L) {
+    end_at <- rev(cummin(rev(ifelse(ends, at, n + 1L))))
+    span <- end_at[out] - out
+    keep <- cumsum(span) <= max(4096L, 2L * n)
+    if (!all(keep)) {
+      out <- out[keep]
+      many <- TRUE
+    }
+  }
+  if (many) attr(out, "many") <- TRUE
+  out
+}
+
+#' The program of an awk call
+#' @param args The words given to awk.
+#' @return The first operand; `NA` when the program is a file (`-f file`);
+#'   `""` when the call carries none.
+#' @noRd
+ag_shell_awk_program <- function(args) {
+  i <- 1L
+  while (i <= length(args)) {
+    a <- args[i]
+    if (a %in% c("-f", "--file") || grepl("^(-f.|--file=)", a)) return(NA_character_)
+    if (a == "--") return(if (i < length(args)) args[i + 1L] else "")
+    if (a %in% c("-F", "-v", "--field-separator", "--assign")) i <- i + 2L
+    else if (startsWith(a, "-") && nchar(a) > 1L) i <- i + 1L
+    else return(a)
+  }
+  ""
+}
+
+#' Whether xargs gives an awk call its program: the call carries none, so
+#' the program is among the words xargs reads, or the program holds the
+#' text xargs replaces
+#' @param args The words given to awk.
+#' @param token The texts xargs replaces, if any.
+#' @return `"none"`, `"read"` (the program is read by xargs) or `"pasted"`.
+#' @noRd
+ag_shell_awk_fed <- function(args, token) {
+  prog <- ag_shell_awk_program(args)
+  if (is.na(prog)) return("none")
+  if (!nzchar(prog)) return("read")
+  for (tk in token[nzchar(token)]) if (grepl(tk, prog, fixed = TRUE)) return("pasted")
+  "none"
 }
 
 #' The text xargs replaces with each item it reads, when an option sets one
+#'
+#' `-I` and `-J` may close a bundle of other letters (`-tI {}`) and may
+#' carry the text attached (`-tI{}`).
 #' @param w Words, the option first.
 #' @return The text (`{}` unless given), or `NA` when the first word is not
-#'   such an option.
+#'   such an option. With `-J`, which puts every word read in place of the
+#'   text and not one item, the attribute `all` is set.
 #' @noRd
 ag_shell_xargs_token <- function(w) {
   a <- w[1]
-  if (grepl("^-[0-9A-Za-z]*[IJ]$", a)) return(if (length(w) > 1L) w[2] else "{}")
-  if (grepl("^-[IJ].", a)) return(substring(a, 3L))
-  if (a %in% c("-i", "--replace")) return("{}")
-  if (grepl("^-i.", a)) return(substring(a, 3L))
-  if (startsWith(a, "--replace=")) return(sub("^[^=]*=", "", a))
-  NA_character_
+  tk <- NA_character_
+  if (grepl("^-[0-9A-Za-z]*[IJ]$", a)) {
+    tk <- if (length(w) > 1L) w[2] else "{}"
+  } else if (grepl("^-[0-9A-Za-z]*?[IJ].", a, perl = TRUE)) {
+    tk <- sub("^-[0-9A-Za-z]*?[IJ]", "", a, perl = TRUE)
+  } else if (a %in% c("-i", "--replace")) {
+    tk <- "{}"
+  } else if (grepl("^-i.", a)) {
+    tk <- substring(a, 3L)
+  } else if (startsWith(a, "--replace=")) {
+    tk <- sub("^[^=]*=", "", a)
+  }
+  if (!is.na(tk) && grepl("^-[0-9A-Za-z]*?J", a, perl = TRUE) &&
+      !grepl("^-[0-9A-Za-z]*?I", sub("J.*$", "", a), perl = TRUE)) attr(tk, "all") <- TRUE
+  tk
 }
 
 #' What a shell (`sh`, `bash` and the like) runs, from its arguments
@@ -993,9 +1916,13 @@ ag_shell_xargs_token <- function(w) {
 #' @param here Here-document and here-string text fed to it.
 #' @return A list: `inner`, the command text it runs when that is known (the
 #'   `-c` string, or the here text when it reads standard input), else `""`;
-#'   and `stdin`, whether it reads its commands from standard input (no
+#'   `stdin`, whether it reads its commands from standard input (no
 #'   script operand, `-s`, or a script operand that names the standard
-#'   input, `/dev/stdin`).
+#'   input, `/dev/stdin`; not with `--version` or `--help`, which print and
+#'   stop); `has_c`, whether `-c` was given; `at`, the place of the first
+#'   operand among the arguments (one past them when there is none); and
+#'   `dyn_at`, the places of the words with an expansion read before `-c`
+#'   was seen, among the options or as the script name.
 #' @noRd
 ag_shell_script <- function(args, here = character(0)) {
   n <- length(args)
@@ -1003,19 +1930,23 @@ ag_shell_script <- function(args, here = character(0)) {
   has_c <- FALSE
   has_s <- FALSE
   maybe <- FALSE
+  quits <- FALSE
+  dyn_at <- integer(0)
   while (i <= n) {
     a <- args[i]
     if (grepl("[$`]", a)) {
       # A word the shell expands may come to nothing (`sh $x -c '...'`) or
       # to the rest of the word (`sh ${x}-c '...'`).
-      a <- gsub("\\$\\{[^}]*\\}|\\$\\([^)]*\\)|`[^`]*`|\\$[A-Za-z_][A-Za-z0-9_]*|\\$[0-9@*#?!$-]", "", a)
+      a <- ag_shell_bare(a)
+      if (!nzchar(a) && has_c) break
+      if (!has_c) dyn_at <- c(dyn_at, i)
       if (!nzchar(a)) {
-        if (has_c) break
         maybe <- TRUE; i <- i + 1L; next
       }
     }
     if (a == "--" || a == "-") { i <- i + 1L; break }
     if (startsWith(a, "--")) {
+      if (a %in% c("--version", "--help")) quits <- TRUE
       i <- i + (if (a %in% c("--rcfile", "--init-file")) 2L else 1L)
     } else if (grepl("^[-+][A-Za-z]+$", a)) {
       if (startsWith(a, "-")) {
@@ -1028,11 +1959,38 @@ ag_shell_script <- function(args, here = character(0)) {
     }
   }
   ops <- if (i <= n) args[i:n] else character(0)
-  if (has_c) return(list(inner = if (length(ops)) ops[1] else "", stdin = FALSE))
+  res <- function(inner, stdin) list(inner = inner, stdin = stdin, has_c = has_c, at = i,
+                                     dyn_at = dyn_at)
+  if (has_c) return(res(if (length(ops)) ops[1] else "", FALSE))
   # With no `-c` after it, the expanded word was the script.
-  if (maybe) return(list(inner = "", stdin = FALSE))
-  if (length(ops) && !has_s && !ag_shell_is_stdin(ops[1])) return(list(inner = "", stdin = FALSE))
-  list(inner = paste(here, collapse = "\n"), stdin = TRUE)
+  if (maybe || quits) return(res("", FALSE))
+  if (length(ops) && !has_s && !ag_shell_is_stdin(ops[1])) return(res("", FALSE))
+  res(paste(here, collapse = "\n"), TRUE)
+}
+
+#' Whether the expansions among a shell's options and script name leave
+#' what it runs unknown
+#'
+#' Unknown when one of them may be an option (`x=-c; sh $x 'cmd'`), the
+#' standard input, or nothing at all with no script after it (`sh $x`
+#' reads the pipe when `x` is empty). See ag_shell_word_kind().
+#' @param sc From ag_shell_script().
+#' @param args,aq The shell's words, and whether each held a quote.
+#' @param assigned From ag_shell_assigned().
+#' @param work The line's state (see ag_shell_work()).
+#' @param at The place of the shell's command, if known.
+#' @noRd
+ag_shell_script_unknown <- function(sc, args, aq, assigned, work, at = NA_integer_) {
+  if (!length(sc$dyn_at)) return(FALSE)
+  kinds <- vapply(sc$dyn_at, function(j) {
+    ag_shell_word_kind(args[j], isTRUE(aq[j]), assigned, work, at)
+  }, "")
+  if (any(kinds == "unknown")) return(TRUE)
+  if (sc$has_c || !any(kinds == "vanish")) return(FALSE)
+  # Words that may vanish: the script is then the first operand, if one
+  # is sure to be there.
+  if (sc$at > length(args)) return(TRUE)
+  sc$at %in% sc$dyn_at && kinds[match(sc$at, sc$dyn_at)] != "plain"
 }
 
 #' The commands an awk program hands to a shell
@@ -1082,12 +2040,33 @@ ag_shell_awk <- function(args) {
 #' expands. A variable the line set is known inside a substitution, `eval`
 #' and `trap`, which run in the same shell, and not inside `sh -c`.
 #' Substitutions nested more than three deep are not read and are denied
-#' when a protected name is on the line. A shell with no script that a
-#' pipe feeds (`/dev/stdin` as the script included) is denied when a
-#' protected name is on the line, and so is a command that xargs takes
-#' whole from what it reads (`xargs env`, `xargs sh -c`). The text xargs
+#' when a protected name is on the line. A shell with no script
+#' (`/dev/stdin` as the script included, in any spelling) runs what its
+#' standard input sends, a pipe or the input of the command around it, and
+#' is denied when a protected name is on the line, the text of a
+#' here-document included; a file given by name as its input (`sh <
+#' run.sh`) is a script like an operand. So is a command that xargs takes
+#' whole from what it reads (`xargs env`, `xargs sh -c`, `xargs awk`,
+#' `xargs find`), a value of `BASH_ENV` or `ENV` that is the standard input
+#' or that the shell builds, and a word built by brace expansion where it
+#' may be an option or a command: among a wrapper's options, in a shell's
+#' options, `-c` string or script name, in the words of `eval` and `trap`,
+#' and in a find where it may give `-exec`. The text after `=` in an
+#' `alias` is read as a command, and again with the words after it where a
+#' later command starts with the alias's name. A path a writing command,
+#' `cd`, `find`, `dd`, `git` or a redirection is given with braces outside
+#' quotes is judged as each word it comes out as (`rm t{ests,mp}/a.R`);
+#' with more than 64 words it is denied when its letters could spell a
+#' protected name. A shell's option or script name that an expansion may
+#' turn into `-c`, the standard input or nothing (`sh $x`), a find word
+#' that may be an `-exec` the reader cannot follow, an awk program that
+#' runs a command it builds, and `BASH_ENV` (or `ENV` on a line that names
+#' a shell) set in any way but a plain `NAME=file` are denied when a
+#' protected name is on the line. The words of a `case` pattern are not
+#' commands. The text xargs
 #' replaces (`-I {}`) stands for an unknown word in a shell script it is
-#' pasted into, and the words of the pipeline are judged as commands
+#' pasted into, and the words of the pipeline, and the lines of a
+#' here-document given to xargs, are judged as commands
 #' there. A line that holds `$'` is judged a second time as a shell without
 #' ANSI-C quoting reads it (see ag_shell_plain_quote()). Where
 #' a `<<` is a shift to one shell and a here-document to another (see
@@ -1113,13 +2092,17 @@ ag_shell_awk <- function(args) {
 #'   list of their values by name.
 #' @param work The work the readings may still use (see ag_shell_work());
 #'   callers leave it alone.
+#' @param named_all Whether the line this command is nested in names a
+#'   protected path anywhere, the text of a here-document included.
 #' @return A list: `deny` and `inside`.
 #' @noRd
 ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
                                       named_outer = FALSE, depth = 0L, roots = NULL,
                                       away = FALSE, shift = TRUE, docs = "close", vars = list(),
-                                      work = NULL) {
+                                      work = NULL, named_all = FALSE) {
+  top <- is.null(work)
   work <- ag_shell_work(work, cmd)
+  aliases_in <- work$aliases
   inside_in <- inside
   away_in <- away
   names_protected <- function(x) {
@@ -1176,22 +2159,17 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
   # A substitution that never closes swallowed the words after it: a write
   # there cannot be ruled out.
   # The name may stand in a here-document body, which `p$text` leaves out.
-  named_line <- function() named_any || inside || names_protected(paste(cmd, collapse = "\n"))
+  named_text <- NA   # whether the whole text names one, found when first asked
+  named_line <- function() {
+    if (named_all || named_any || inside) return(TRUE)
+    if (is.na(named_text)) named_text <<- names_protected(paste(cmd, collapse = "\n"))
+    named_text
+  }
   unclosed_deny <- isTRUE(p$unclosed) && named_line()
 
   # Variables this command sets, so `L=$(mktemp -d); cat > $L/t.R` is known
   # not to name a protected path. A variable set from a loop list counts too.
-  assigned <- vars
-  for (cm in p$cmds) {
-    w <- cm$words
-    for (j in seq_along(w)) {
-      m <- regmatches(w[j], regexec("^([A-Za-z_][A-Za-z0-9_]*)\\+?=(.*)$", w[j]))[[1]]
-      if (length(m)) assigned[[m[2]]] <- c(assigned[[m[2]]], m[3])
-      if (w[j] == "for" && j + 2L <= length(w) && w[j + 2L] == "in") {
-        assigned[[w[j + 1L]]] <- c(assigned[[w[j + 1L]]], w[-seq_len(j + 2L)], "")
-      }
-    }
-  }
+  assigned <- ag_shell_assigned(p$cmds, vars)
   # Whether text left for the shell to expand cannot name a protected path:
   # it names none itself, and every variable it uses was set here to values
   # that name none. `$1`, `$@` and variables from outside are not known.
@@ -1243,6 +2221,39 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
   shells <- c("sh", "bash", "zsh", "dash", "ksh")
 
   deny <- unclosed_deny
+  # `BASH_ENV`, or `ENV` on a line that names a shell, set in a way that is
+  # not read: a shell may run a script the line names nowhere else.
+  if (top && isTRUE(work$env_unread) && named_line()) deny <- TRUE
+  # Whether a word braces build may name a protected path, when its words
+  # are too many to write out: every character of the path must be one the
+  # word holds or a range gives.
+  could_name <- function(x) {
+    if (!length(x)) return(FALSE)
+    if (inside) return(TRUE)
+    have <- unique(strsplit(tolower(paste(x, collapse = "")), "", fixed = TRUE)[[1]])
+    if (any(grepl("..", x, fixed = TRUE))) have <- c(have, 0:9, "-")
+    if (any(grepl("[A-Za-z]\\.\\.[A-Za-z]", x))) have <- c(have, letters)
+    any(vapply(tolower(sub("/+$", "", protected)), function(pr) {
+      all(strsplit(pr, "", fixed = TRUE)[[1]] %in% have)
+    }, logical(1)))
+  }
+  # The words of each pipeline, found once: a command fed by xargs takes
+  # its paths from them.
+  pipe_ids <- vapply(p$cmds, function(o) o$pipe, 0L)
+  pipes <- list()
+  words_of <- function(o) c(o$words, vapply(o$redirs, `[`, "", 2))
+  pipe_words <- function(id) {
+    key <- as.character(id)
+    if (is.null(pipes[[key]])) {
+      same <- which(pipe_ids == id)
+      per <- lapply(p$cmds[same], words_of)
+      all_words <- unlist(per) %ag||% character(0)
+      pipes[[key]] <<- list(same = same, per = per, words = all_words,
+                            uniq = unique(all_words), named = NA, hit = list(),
+                            denied = list())
+    }
+    pipes[[key]]
+  }
   for (k in seq_along(p$cmds)) {
     cm <- p$cmds[[k]]
     w <- cm$words
@@ -1252,7 +2263,14 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       op <- r[1]
       if (op %in% c("<", "<&")) next
       if (op == ">&" && grepl("^([0-9]+-?|-)$", r[2])) next
-      if (hits(r[2], grepl("[$`]", r[2]))) deny <- TRUE
+      to <- r[2]
+      # zsh writes to every word a target with braces comes out as.
+      if (grepl("\\{[^{}]*(,|\\.\\.)", to)) {
+        made <- ag_shell_braces(to)
+        if (is.null(made) && could_name(to)) deny <- TRUE
+        to <- made %ag||% to
+      }
+      if (hits(to, grepl("[$`]", to))) deny <- TRUE
     }
     # Commands in a substitution the shell expands (a word, a redirection
     # target, a here-string, a here-document with an unquoted delimiter)
@@ -1269,30 +2287,54 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       }
       if (ag_shell_writes_protected(s, protected, inside = inside, named_outer = named_any,
                                     depth = depth + 1L, roots = roots, away = away,
-                                    vars = assigned, work = work)$deny) {
+                                    vars = assigned, work = work, named_all = named_line())$deny) {
         deny <- TRUE
       }
     }
+    # A case pattern is matched, not run.
+    if (isTRUE(cm$pattern)) next
     # Leading keywords, assignments and wrappers before the command itself.
+    b <- cm$brace
+    q <- cm$quoted %ag||% rep(FALSE, length(w))
     fed <- FALSE
     token <- NULL        # what xargs replaces with each item, if set
+    pastes <- FALSE      # xargs puts every word it reads in one place (`-J`)
     last <- ""           # the wrapper read last
+    env_script <- "none" # what an assignment of BASH_ENV or ENV names
+    built <- FALSE       # a wrapper's option or value came from braces
+    describes <- FALSE   # `command -v`: the words after it are not run
+    cut <- function(n) {
+      drop <- seq_len(min(n, length(w)))
+      if (any(b[drop])) built <<- TRUE
+      w <<- w[-drop]; d <<- d[-drop]; b <<- b[-drop]; q <<- q[-drop]
+    }
+    note_env <- function(x, dyn) {
+      env_script <<- ag_shell_env_worse(env_script,
+                                        ag_shell_env_script(x, dyn, !isFALSE(work$shell)))
+    }
+    # A command read from text, in a shell of its own unless `vars` says
+    # which variables it knows.
+    nested <- function(text, vars = list()) {
+      ag_shell_writes_protected(text, protected, inside = inside, named_outer = named_any,
+                                depth = depth + 1L, roots = roots, away = away, vars = vars,
+                                work = work, named_all = named_line())$deny
+    }
     repeat {
       if (!length(w)) break
       if (w[1] == "function" && !d[1]) {
         # `function name { ...; }`: the body runs when the name is called.
-        drop <- seq_len(min(2L, length(w)))
-        w <- w[-drop]; d <- d[-drop]
+        cut(2L)
       } else if (w[1] %in% keywords && !d[1]) {
-        w <- w[-1]; d <- d[-1]
+        cut(1L)
       } else if (grepl("^[A-Za-z_][A-Za-z0-9_]*\\+?=", w[1]) && !(w[1] %in% keywords)) {
-        w <- w[-1]; d <- d[-1]
-      } else if (basename(w[1]) %in% c("env", "nohup", "nice", "timeout", "stdbuf", "command",
+        note_env(w[1], d[1])
+        cut(1L)
+      } else if (ag_shell_base(w[1]) %in% c("env", "nohup", "nice", "timeout", "stdbuf", "command",
                                        "builtin", "exec", "xargs", "sudo", "doas", "time")) {
-        verb <- basename(w[1])
+        verb <- ag_shell_base(w[1])
         if (verb == "xargs") fed <- TRUE
         last <- verb
-        w <- w[-1]; d <- d[-1]
+        cut(1L)
         takes <- opts_with_arg[[verb]]
         # A wrapper's options, and for env its assignments and a lone `-`.
         while (length(w) && ((startsWith(w[1], "-") && nchar(w[1]) > 1L) ||
@@ -1301,17 +2343,32 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
           # `env -S 'cmd args'` runs the string as a command.
           sp <- if (verb == "env") ag_shell_env_split(w) else list(text = NA_character_,
                                                                    separate = FALSE)
-          if (!is.na(sp$text) && nzchar(sp$text) &&
-              ag_shell_writes_protected(sp$text, protected, inside = inside,
-                                        named_outer = named_any, depth = depth + 1L,
-                                        roots = roots, away = away, work = work)$deny) deny <- TRUE
-          if (verb == "xargs" && !is.na(tk <- ag_shell_xargs_token(w))) token <- c(token, tk)
-          drop <- if (ag_shell_opt_takes(w[1], takes) || sp$separate) 2L else 1L
-          w <- w[-seq_len(min(drop, length(w)))]; d <- d[-seq_len(min(drop, length(d)))]
+          if (!is.na(sp$text) && nzchar(sp$text) && nested(sp$text)) deny <- TRUE
+          if (verb == "xargs" && !is.na(tk <- ag_shell_xargs_token(w))) {
+            token <- c(token, tk)
+            if (isTRUE(attr(tk, "all"))) pastes <- TRUE
+          }
+          if (verb == "env") note_env(w[1], d[1])
+          if (verb == "command" && grepl("^-[A-Za-z]*[vV]", w[1])) describes <- TRUE
+          cut(if (ag_shell_opt_takes(w[1], takes) || sp$separate) 2L else 1L)
         }
-        if (verb == "timeout" && length(w)) { w <- w[-1]; d <- d[-1] }
+        if (verb == "timeout" && length(w)) cut(1L)
+        # `command -v name` says what the name is and runs nothing.
+        if (describes) cut(length(w))
       } else {
         break
+      }
+    }
+    # A wrapper's option or value built from braces may be any words.
+    if (built && named_line()) deny <- TRUE
+    # `BASH_ENV=file` and `ENV=file` name a script a shell runs first: the
+    # here-document when it is the standard input, else not read.
+    if (env_script %in% c("stdin", "unread")) {
+      text <- paste(cm$here, collapse = "\n")
+      if (env_script == "stdin" && nzchar(text)) {
+        if (nested(text)) deny <- TRUE
+      } else if (named_line()) {
+        deny <- TRUE
       }
     }
     if (!length(w)) {
@@ -1320,19 +2377,84 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
       if (fed && last != "xargs" && named_line()) deny <- TRUE
       next
     }
-    verb <- basename(w[1])
+    verb <- ag_shell_base(w[1])
     args <- w[-1]
     adyn <- d[-1]
-    # A command fed by xargs takes its paths from the rest of the pipeline.
-    piped <- if (fed) {
-      same <- Filter(function(o) o$pipe == cm$pipe, p$cmds)
-      unlist(lapply(same, function(o) c(o$words, vapply(o$redirs, `[`, "", 2))))
-    } else character(0)
-    hits_fed <- function(paths, dyn) hits(c(paths, piped), c(dyn, rep(FALSE, length(piped)))) ||
-      (fed && inside)
+    ab <- b[-1]
+    aq <- q[-1]
+    # Where the first word is an alias set earlier on the line, the text
+    # it stands for is judged too, with the rest of the words after it.
+    al <- ag_shell_alias_texts(w, d, work)
+    if (length(al$texts)) {
+      off <- work$alias_off
+      work$alias_off <- c(off, al$off)
+      for (text in al$texts) if (nested(text, assigned)) deny <- TRUE
+      work$alias_off <- off
+    }
+    # The paths a writing command is given are judged as the shell makes
+    # them: a word with braces stands for each word it comes out as.
+    args_in <- args
+    adyn_in <- adyn
+    ab_in <- ab
+    if (any(ab) && !d[1] && !b[1] &&
+        verb %in% c(any_verbs, dest_verbs, "cd", "pushd", "find", "dd", "git", "sed", "perl",
+                    "ruby")) {
+      bw <- ag_shell_brace_words(args, adyn, ab, aq, work)
+      if (could_name(bw$many)) deny <- TRUE
+      args <- bw$w
+      adyn <- bw$d
+      ab <- bw$b
+      aq <- bw$q
+    }
+    # A command fed by xargs takes its paths from the rest of the pipeline,
+    # and from a here-document or here-string given to xargs.
+    lines <- if (fed) unlist(strsplit(cm$here, "\n", fixed = TRUE)) else character(0)
+    # Whether a word of the pipeline, or a line given to xargs, is a
+    # protected path.
+    piped_hit <- function() {
+      if (!fed) return(FALSE)
+      pw <- pipe_words(cm$pipe)
+      key <- paste(inside, away)
+      if (is.null(pw$hit[[key]])) {
+        pw$hit[[key]] <- hits(pw$uniq)
+        pipes[[as.character(cm$pipe)]] <<- pw
+      }
+      pw$hit[[key]] || hits(lines)
+    }
+    # Whether one names a protected path.
+    piped_named <- function() {
+      if (!fed) return(FALSE)
+      pw <- pipe_words(cm$pipe)
+      if (is.na(pw$named)) {
+        pw$named <- names_protected(pw$uniq)
+        pipes[[as.character(cm$pipe)]] <<- pw
+      }
+      pw$named || names_protected(lines)
+    }
+    # Whether a word another command of the pipeline holds, or a line
+    # given to xargs, is a protected write when read as a command. Each
+    # word of the pipeline is judged once.
+    sent_denied <- function() {
+      pw <- pipe_words(cm$pipe)
+      key <- paste(inside, away)
+      if (is.null(pw$denied[[key]])) {
+        pw$denied[[key]] <- pw$uniq[vapply(pw$uniq, nested, NA)]
+        pipes[[as.character(cm$pipe)]] <<- pw
+      }
+      own <- pw$per[[match(k, pw$same)]]
+      for (x in pw$denied[[key]]) if (sum(pw$words == x) > sum(own == x)) return(TRUE)
+      any(vapply(unique(lines), nested, NA))
+    }
+    hits_fed <- function(paths, dyn) hits(paths, dyn) || piped_hit() || (fed && inside)
+    # Whether something feeds the command's standard input beside a file
+    # given by name: a pipe, or a process substitution.
+    pipe_fed <- isTRUE(cm$after_pipe) || ag_shell_reads_process(cm) ||
+      (k > 1L && identical(p$cmds[[k - 1L]]$pipe, cm$pipe))
+    from_file <- ag_shell_reads_file(cm) && !pipe_fed
 
-    if (d[1]) {
-      # The command itself is not resolved: it may be any write.
+    if (d[1] || b[1]) {
+      # The command itself is not resolved, or the shell builds it from
+      # braces: it may be any write.
       if (named_any || inside) deny <- TRUE
     } else if (verb %in% c("cd", "pushd")) {
       if (names_protected(args)) inside <- TRUE
@@ -1357,7 +2479,7 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
               else character(0)
       ddyn <- if (length(dest)) grepl("[$`]", dest) else logical(0)
       if (length(dest) && hits(dest, ddyn)) deny <- TRUE
-      if (fed && (inside || names_protected(piped))) deny <- TRUE
+      if (fed && (inside || piped_named())) deny <- TRUE
     } else if (verb == "dd") {
       of <- sub("^of=", "", grep("^of=", args, value = TRUE))
       if (length(of) && hits(of, grepl("[$`]", of))) deny <- TRUE
@@ -1389,17 +2511,33 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         if (names_protected(c(rest, cm$here)) || inside || suspect(rest, rdyn)) deny <- TRUE
       }
     } else if (verb == "find") {
+      # Braces may build `-exec` and its command, and so may the words
+      # xargs reads. The braces are judged on the words as written.
+      execs_in <- ag_shell_find_execs(args_in, adyn_in)
+      brace_built <- any(ag_shell_brace_option(args_in, ab_in)) ||
+        (length(execs_in) && any(ab_in[seq_along(ab_in) > min(execs_in)]))
+      fw <- ag_shell_find_words(args, adyn, ab, aq, assigned, if (!pastes) token, work)
+      args <- fw$args
+      adyn <- fw$adyn
+      ab <- fw$ab
       first_expr <- which(grepl("^[-(!]", args))[1]
       paths <- if (is.na(first_expr)) args else args[seq_len(first_expr - 1L)]
       pdyn <- if (is.na(first_expr)) adyn else adyn[seq_len(first_expr - 1L)]
-      exec_at <- which(args %in% c("-exec", "-execdir", "-ok", "-okdir"))
+      exec_at <- ag_shell_find_execs(args, adyn)
+      # A word that may give `-exec` and its command and cannot be
+      # followed, or more such words than are followed.
+      if ((brace_built || fw$loose || isTRUE(attr(exec_at, "many")) ||
+           (fed && (!length(token) || pastes))) && named_line()) {
+        deny <- TRUE
+      }
       exec_writes <- any(vapply(exec_at, function(e) {
         tail_w <- args[-seq_len(e)]
         end <- which(tail_w %in% c(";", "+", "\\;"))[1]
         inner <- if (is.na(end)) tail_w else tail_w[seq_len(end - 1L)]
-        length(inner) > 0L && basename(inner[1]) %in% c(any_verbs, dest_verbs, "sed", "perl")
+        length(inner) > 0L && ag_shell_base(inner[1]) %in% c(any_verbs, dest_verbs, "sed", "perl")
       }, logical(1)))
-      found_protected <- names_protected(c(paths, piped)) || inside || suspect(paths, pdyn)
+      found_protected <- names_protected(paths) || piped_named() || inside ||
+        suspect(paths, pdyn)
       if (("-delete" %in% args || exec_writes) && found_protected) deny <- TRUE
       # The command of each `-exec` is judged as a command too, so a shell
       # or a wrapper given there is read (`-exec sh -c 'rm ...' \;`).
@@ -1411,7 +2549,7 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
           tail_d <- tail_d[seq_len(end - 1L)]
           tail_w <- tail_w[seq_len(end - 1L)]
         }
-        if (!length(tail_w) || basename(tail_w[1]) == "find") next
+        if (!length(tail_w) || ag_shell_base(tail_w[1]) == "find") next
         # `{}` stands for a path found: unknown when the search may reach a
         # protected path.
         if (found_protected) {
@@ -1421,40 +2559,59 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         }
         text <- paste(ifelse(tail_d, paste0("\"", gsub("([\"\\\\])", "\\\\\\1", tail_w), "\""),
                              paste0("'", gsub("'", "'\\\\''", tail_w), "'")), collapse = " ")
-        if (ag_shell_writes_protected(text, protected, inside = inside, named_outer = named_any,
-                                      depth = depth + 1L, roots = roots, away = away,
-                                      vars = assigned[names(assigned) != "found"],
-                                      work = work)$deny) {
-          deny <- TRUE
-        }
+        if (nested(text, assigned[names(assigned) != "found"])) deny <- TRUE
       }
     } else if (verb %in% c("source", ".")) {
       # `source <(...)` runs what the command inside prints.
       if (any(args == "<" & adyn) && named_line()) deny <- TRUE
-      # `. /dev/stdin` runs a here-document given to it, or what a pipe sends.
-      if (length(args) && !adyn[1] && ag_shell_is_stdin(args[1])) {
+      # A `--` before the file ends the options.
+      first <- if (length(args) && args[1] == "--" && !adyn[1]) 2L else 1L
+      if (length(args) >= first && ab[first] && named_line()) deny <- TRUE
+      # `. /dev/stdin` runs a here-document given to it, or what its
+      # standard input sends: a pipe, or the input of the command around it.
+      if (length(args) >= first &&
+          ag_shell_source_stdin(args[first], adyn[first], aq[first], assigned, work)) {
         text <- paste(cm$here, collapse = "\n")
-        if (nzchar(text) &&
-            ag_shell_writes_protected(text, protected, inside = inside, named_outer = named_any,
-                                      depth = depth + 1L, roots = roots, away = away,
-                                      vars = assigned, work = work)$deny) deny <- TRUE
-        if ((isTRUE(cm$after_pipe) || ag_shell_reads_process(cm) ||
-               (k > 1L && identical(p$cmds[[k - 1L]]$pipe, cm$pipe))) && named_line()) {
-          deny <- TRUE
-        }
+        if (nzchar(text) && nested(text, assigned)) deny <- TRUE
+        if ((pipe_fed || (!nzchar(text) && !from_file)) && named_line()) deny <- TRUE
       }
+    } else if (verb == "alias") {
+      # `alias name='cmd'`: the text runs where the name stands later.
+      if (ag_shell_alias_note(args, adyn, work) && named_line()) deny <- TRUE
+      for (a in grep("^[^=]+=.", args, value = TRUE)) {
+        if (nested(sub("^[^=]*=", "", a), assigned)) deny <- TRUE
+      }
+    } else if (verb %in% c("export", "declare", "typeset", "readonly", "local")) {
+      # A later shell runs the script an exported BASH_ENV names.
+      if (ag_shell_env_script(args, adyn, !isFALSE(work$shell)) %in% c("stdin", "unread") &&
+          named_line()) deny <- TRUE
+    } else if (verb %in% c("awk", "gawk", "mawk", "nawk")) {
+      # The commands an awk program hands to a shell are judged as
+      # commands; one it builds is not read.
+      aw <- ag_shell_awk(args)
+      for (text in aw$cmds) if (nested(text)) deny <- TRUE
+      if (aw$opaque && named_line()) deny <- TRUE
+      # Under xargs, an awk with no program takes it from what xargs reads,
+      # and a program that holds the replaced text has it pasted in.
+      if (fed && ag_shell_awk_fed(args, token) != "none" && named_line()) deny <- TRUE
     } else if (verb %in% shells || verb %in% c("eval", "trap")) {
       sc <- if (verb %in% shells) ag_shell_script(args, cm$here) else NULL
-      inner <- if (verb == "eval") paste(args, collapse = " ")
+      inner <- if (verb == "eval") paste(ag_shell_after_dashes(args), collapse = " ")
                else if (verb == "trap") ag_shell_trap(args)
                else sc$inner
-      # A shell with no script that a pipe feeds runs what the pipe sends,
-      # which is not read here; so does one whose script is `<(...)`.
+      # Braces the shell expands in the words of eval or trap, or in a
+      # shell's options, `-c` string or script name, are not read.
+      if (any(if (verb %in% shells) ab[seq_len(min(sc$at, length(ab)))] else ab) &&
+          named_line()) deny <- TRUE
+      # An expansion among a shell's options, or as its script, that may
+      # be `-c`, the standard input or nothing at all.
+      if (verb %in% shells && ag_shell_script_unknown(sc, args, aq, assigned, work, k) &&
+          named_line()) deny <- TRUE
+      # A shell with no script runs what its standard input sends, which is
+      # not read here: a pipe, or the input of the command around it. So
+      # does one whose script is `<(...)`.
       if (!nzchar(inner) && verb %in% shells &&
-          ((isTRUE(sc$stdin) &&
-              (isTRUE(cm$after_pipe) || ag_shell_reads_process(cm) ||
-                 (k > 1L && identical(p$cmds[[k - 1L]]$pipe, cm$pipe)))) ||
-             any(args == "<" & adyn)) &&
+          ((isTRUE(sc$stdin) && !from_file) || any(args == "<" & adyn)) &&
           named_line()) {
         deny <- TRUE
       }
@@ -1470,32 +2627,21 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
         }
         # What the pipeline sends is pasted into the script: a word of it
         # that reads as a write is one.
-        if (pasted) {
-          for (x in unique(piped)) {
-            if (ag_shell_writes_protected(x, protected, inside = inside, named_outer = named_any,
-                                          depth = depth + 1L, roots = roots,
-                                          away = away, work = work)$deny) deny <- TRUE
-          }
-        }
+        if (pasted && sent_denied()) deny <- TRUE
       }
       if (nzchar(inner)) {
-        sub_res <- ag_shell_writes_protected(inner, protected, inside = inside,
-                                             named_outer = named_any, depth = depth + 1L,
-                                             roots = roots, away = away,
-                                             vars = if (verb %in% shells) list() else assigned,
-                                             work = work)
-        if (sub_res$deny) deny <- TRUE
-        if (fed && (inside || names_protected(piped)) &&
-            ag_shell_any_write(inner, work)) deny <- TRUE
+        if (nested(inner, if (verb %in% shells) list() else assigned)) deny <- TRUE
+        if (fed && (inside || piped_named()) && ag_shell_any_write(inner, work)) deny <- TRUE
       }
     }
   }
   # A `<<` read as a shift opens a here-document in a shell without that
   # arithmetic form: a write in that reading counts too.
   again <- function(shift, docs) {
+    work$aliases <- aliases_in
     ag_shell_writes_protected(cmd, protected, inside = inside_in, named_outer = named_outer,
                               depth = depth, roots = roots, away = away_in, shift = shift,
-                              docs = docs, vars = vars, work = work)$deny
+                              docs = docs, vars = vars, work = work, named_all = named_all)$deny
   }
   if (isTRUE(p$ambiguous) && shift && !deny) deny <- again(FALSE, docs)
   # And so does a write in each other reading of a here-document inside a
@@ -1505,10 +2651,11 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
   if (!deny && shift && docs == "close") {
     plain <- ag_shell_plain_quote(cmd)
     if (!is.na(plain)) {
+      work$aliases <- aliases_in
       deny <- ag_shell_writes_protected(plain, protected, inside = inside_in,
                                         named_outer = named_outer, depth = depth,
                                         roots = roots, away = away_in, vars = vars,
-                                        work = work)$deny
+                                        work = work, named_all = named_all)$deny
     }
   }
   list(deny = deny, inside = inside)
@@ -1527,9 +2674,11 @@ ag_shell_any_write <- function(cmd, work = NULL) {
 #' each wrapper (`env`, `sudo`, `timeout`, `xargs` and the like) given as a
 #' command of its own; a wrapper's options are dropped with their values
 #' (see `ag_shell_opts_with_arg`). Read inside: a shell given `-c` text (in
-#' any bundle, `-ce` included, and after `--`) or a here-document, `eval`,
-#' `trap`, `env -S`, the command of each `find -exec`, `-execdir`, `-ok` and
-#' `-okdir`, the string an awk program gives to `system()` or a pipe, and
+#' any bundle, `-ce` included, and after `--`) or a here-document, `eval`
+#' (after a leading `--`), `trap`, `env -S`, the text after `=` in an
+#' `alias`, the command of each `find -exec`, `-execdir`, `-ok` and
+#' `-okdir` (`-exec$x` included), the string an awk program gives to
+#' `system()` or a pipe, and
 #' every command substitution (`$(...)` or backticks) the shell expands: in
 #' any word, an assignment's value included, in a redirection target, in a
 #' here-string and in a here-document whose delimiter is not quoted. The
@@ -1539,23 +2688,49 @@ ag_shell_any_write <- function(cmd, work = NULL) {
 #' ag_shell_close_paren()), the commands of every reading are given, and
 #' so are those of a line with `$'` as a shell without ANSI-C quoting reads
 #' it (see ag_shell_plain_quote()). A shell or `source` given `/dev/stdin`
-#' as its script reads a here-document fed to it. Text
+#' as its script reads a here-document fed to it, and so does a shell with
+#' `BASH_ENV=/dev/stdin` before it. The words after `command -v` are
+#' looked up, not run, and are not commands, and neither are the words of
+#' a `case` pattern. Where a command starts with the name of an alias set
+#' earlier on the line, the alias's text is read with the rest of the
+#' words after it. A find word that is one variable given one written-out
+#' value on the line is read as that value. Text
 #' written to a file and never
 #' expanded (a here-document with a quoted delimiter fed to `cat`, say) and
 #' words inside code are not commands.
 #'
-#' A command whose name cannot be read comes back with `dyn = TRUE` and, for
-#' the cases found here, a `why`: `shell_reads_pipe` (a shell with no script
-#' that is fed by a pipe, directly or inside a group the pipe feeds, or by
-#' a process substitution, `source <(...)`, a shell or `source` that reads
-#' `/dev/stdin` from a pipe, and `xargs sh -c` with no script),
+#' A command whose name cannot be read comes back with `dyn = TRUE`. With no
+#' `why` it is reported as `dynamic_command`: a shell with an expansion
+#' among its options or as its script that may be `-c`, the standard input
+#' or nothing at all (`x=-c; sh $x 'cmd'`, `sh $x`; not a variable the line
+#' sets for sure to a plain name, nor one only the world outside the line
+#' can have set when it cannot come to nothing), a find with a word that
+#' may be an `-exec` the reader cannot follow (see ag_shell_find_words()
+#' and ag_shell_find_execs()), and an `alias` with a name the shell builds
+#' or zsh's `-g` or `-s`. For
+#' the other cases found here it has a `why`: `shell_reads_pipe` (a shell with no script
+#' and no `-c`, wherever it stands: under the tool its standard input is
+#' never a terminal, so it runs what a pipe, a process substitution or the
+#' command around it feeds it, as in `sh -c 'sh'`, `eval sh`, a function
+#' body or a find `-exec`; not when a file given by name is its input and
+#' no pipe feeds it, `sh < run.sh`, and not with `--version` or `--help`;
+#' `source <(...)`; a shell or `source` that reads `/dev/stdin`, in any
+#' spelling, with no here-document; `BASH_ENV` or `ENV` set to the standard
+#' input or to a value the shell builds, `ENV` only on a line that names a
+#' shell; `BASH_ENV` mentioned in any way but `BASH_ENV=file`, `$BASH_ENV`
+#' and `unset BASH_ENV`; and `xargs sh -c` with no script),
 #' `unclosed_substitution` (a `$(`, `${` or backtick with no close, after
 #' which the words cannot be told apart), `brace_expansion` (a name the shell builds from
-#' braces, `{}` filled in by `find` or `xargs`, or a shell script that
-#' xargs pastes what it reads into) and `awk_command` (an awk
+#' braces, `{}` filled in by `find` or `xargs`, a shell script or awk
+#' program that xargs pastes what it reads into, or a word built by braces
+#' outside quotes where it may be an option or a command: among a wrapper's
+#' options and values, in a shell's options, `-c` string or script name, in
+#' the words of `eval` and `trap`, and in a find where it may give `-exec`)
+#' and `awk_command` (an awk
 #' program that runs a command it builds). A wrapper that xargs runs with
 #' no command of its own (`xargs env`) takes the command from what xargs
-#' reads and comes back with no `why`.
+#' reads and comes back with no `why`, and so do an awk with no program
+#' and a find under xargs (`xargs awk`, `xargs find`).
 #' @param cmd A command line.
 #' @param depth Nesting depth, to stop at 4.
 #' @param work The work the readings may still use (see ag_shell_work());
@@ -1565,13 +2740,18 @@ ag_shell_any_write <- function(cmd, work = NULL) {
 #'   second reading is made here, so callers leave it alone.
 #' @param docs How a here-document inside a substitution is read (see
 #'   ag_shell_close_paren()); the other readings are made here too.
+#' @param vars Variables set by the command this one is nested in (see
+#'   ag_shell_assigned()).
 #' @return A list of commands, each a list of `verb` (the command's name
 #'   without its folder), `args` (its words after the name), `dyn` (whether
 #'   the name itself is left to the shell) and `here` (here-document text fed
 #'   to it).
 #' @noRd
-ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", work = NULL) {
+ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", work = NULL,
+                              vars = list()) {
+  top <- is.null(work)
   work <- ag_shell_work(work, cmd)
+  aliases_in <- work$aliases
   # Deeper than this is not read, and neither is a line whose readings
   # have used up the work allowed; it comes back as one command whose name
   # is unknown, so the risk check cannot pass it by having seen nothing.
@@ -1580,6 +2760,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
   }
   p <- ag_shell_parse(cmd, shift, docs)
   alt_docs <- p$alt_docs
+  assigned <- ag_shell_assigned(p$cmds, vars)
   wrappers <- c("env", "nohup", "nice", "timeout", "stdbuf", "command", "builtin", "exec",
                 "xargs", "sudo", "doas", "time")
   keywords <- c("!", "{", "}", "if", "then", "else", "elif", "fi", "do", "done", "while",
@@ -1598,31 +2779,46 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
     one$why <- why
     list(one)
   }
-  # The commands of one simple command, given as words. `piped` says whether
-  # an earlier command of the same pipeline feeds it.
+  # The commands of one simple command, given as words. `b` says which
+  # words hold braces outside quotes, `piped` whether an earlier command of
+  # the same pipeline feeds it, and `file_in` whether its standard input is
+  # a file given by name.
   # `execs` says whether the commands of a find's `-exec` are read: they are
   # not when the words are themselves one, since the loop that gave them
-  # reads every `-exec` of the line.
-  emit <- function(w, d, here, piped, execs = TRUE) {
+  # reads every `-exec` of the line. `k` is the command's place on the line.
+  emit <- function(w, d, b, q, here, piped, file_in = FALSE, execs = TRUE, k = NA_integer_) {
     out <- list()
     token <- NULL        # what an xargs before the command replaces, if set
+    pastes <- FALSE      # xargs puts every word it reads in one place (`-J`)
     by_xargs <- FALSE    # an xargs runs the command, with words it reads
     last <- ""           # the wrapper read last
+    env_script <- "none" # what an assignment of BASH_ENV or ENV names
+    built <- FALSE       # a wrapper's option or value came from braces
+    describes <- FALSE   # `command -v`: the words after it are not run
+    cut <- function(k) {
+      drop <- seq_len(min(k, length(w)))
+      if (any(b[drop])) built <<- TRUE
+      w <<- w[-drop]; d <<- d[-drop]; b <<- b[-drop]; q <<- q[-drop]
+    }
+    note_env <- function(x, dyn) {
+      env_script <<- ag_shell_env_worse(env_script,
+                                        ag_shell_env_script(x, dyn, !isFALSE(work$shell)))
+    }
     repeat {
       if (!length(w)) break
       if (w[1] == "function" && !d[1]) {
         # `function name { ...; }`: the name is defined here, not run.
-        drop <- seq_len(min(2L, length(w)))
-        w <- w[-drop]; d <- d[-drop]
+        cut(2L)
       } else if (w[1] %in% keywords && !d[1]) {
-        w <- w[-1]; d <- d[-1]
+        cut(1L)
       } else if (grepl("^[A-Za-z_][A-Za-z0-9_]*\\+?=", w[1])) {
-        w <- w[-1]; d <- d[-1]
-      } else if (!d[1] && basename(w[1]) %in% wrappers) {
-        verb <- basename(w[1])
+        note_env(w[1], d[1])
+        cut(1L)
+      } else if (!d[1] && ag_shell_base(w[1]) %in% wrappers) {
+        verb <- ag_shell_base(w[1])
         out[[length(out) + 1L]] <- list(verb = verb, args = w[-1], dyn = FALSE,
                                          here = character(0))
-        w <- w[-1]; d <- d[-1]
+        cut(1L)
         last <- verb
         if (verb == "xargs") by_xargs <- TRUE
         takes <- ag_shell_opts_with_arg[[verb]]
@@ -1634,14 +2830,32 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
           sp <- if (verb == "env") ag_shell_env_split(w) else list(text = NA_character_,
                                                                    separate = FALSE)
           if (!is.na(sp$text)) out <- c(out, ag_shell_commands(sp$text, depth + 1L, work = work))
-          if (verb == "xargs" && !is.na(tk <- ag_shell_xargs_token(w))) token <- c(token, tk)
-          drop <- seq_len(min(if (ag_shell_opt_takes(w[1], takes) || sp$separate) 2L else 1L,
-                              length(w)))
-          w <- w[-drop]; d <- d[-drop]
+          if (verb == "xargs" && !is.na(tk <- ag_shell_xargs_token(w))) {
+            token <- c(token, tk)
+            if (isTRUE(attr(tk, "all"))) pastes <- TRUE
+          }
+          if (verb == "env") note_env(w[1], d[1])
+          if (verb == "command" && grepl("^-[A-Za-z]*[vV]", w[1])) describes <- TRUE
+          cut(if (ag_shell_opt_takes(w[1], takes) || sp$separate) 2L else 1L)
         }
-        if (verb == "timeout" && length(w)) { w <- w[-1]; d <- d[-1] }
+        if (verb == "timeout" && length(w)) cut(1L)
+        # `command -v name` says what the name is and runs nothing.
+        if (describes) return(out)
       } else {
         break
+      }
+    }
+    # An option or a value of a wrapper that the shell builds from braces
+    # may be any words: `env {-S,'cmd'}`, `timeout {5,sh} -c 'cmd'`.
+    if (built) out <- c(out, unread(last, character(0), "brace_expansion"))
+    # `BASH_ENV=file` and `ENV=file` name a script a shell runs first. One
+    # that is the standard input is the here-document, or is not read.
+    if (env_script %in% c("stdin", "unread")) {
+      text <- paste(here, collapse = "\n")
+      if (env_script == "stdin" && nzchar(text)) {
+        out <- c(out, ag_shell_commands(text, depth + 1L, work = work))
+      } else {
+        out <- c(out, unread("", character(0), "shell_reads_pipe"))
       }
     }
     if (!length(w)) {
@@ -1650,9 +2864,22 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
       if (by_xargs && last != "xargs") out <- c(out, unread(last, character(0), NULL))
       return(out)
     }
-    verb <- basename(w[1])
+    verb <- ag_shell_base(w[1])
     args <- w[-1]
     adyn <- d[-1]
+    ab <- b[-1]
+    aq <- q[-1]
+    # Where the first word is an alias set earlier on the line, the text
+    # it stands for is read too, with the rest of the words after it.
+    al <- ag_shell_alias_texts(w, d, work)
+    if (length(al$texts)) {
+      off <- work$alias_off
+      work$alias_off <- c(off, al$off)
+      for (text in al$texts) {
+        out <- c(out, ag_shell_commands(text, depth + 1L, work = work, vars = assigned))
+      }
+      work$alias_off <- off
+    }
     # A name the shell builds from braces, `{curl,http://x}`, or one that
     # find or xargs fills in, `{}`, is not known here.
     braces <- !d[1] && (grepl("\\{[^}]*(,|\\.\\.)[^}]*\\}", w[1]) || grepl("{}", w[1], fixed = TRUE))
@@ -1660,8 +2887,25 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
     if (braces) one$why <- "brace_expansion"
     out[[length(out) + 1L]] <- one
     if (d[1] || braces) return(out)
+    # The standard input is a file given by name, which a shell with no
+    # script reads as it would a script operand. zsh gives the command the
+    # pipe as well when both are there.
+    from_file <- file_in && !piped
+    # The file of `.` or `source`: a `--` before it ends the options.
+    src <- if (length(args) && args[1] == "--" && !adyn[1]) 2L else 1L
     if (verb %in% shells) {
       sc <- ag_shell_script(args, here)
+      # Braces the shell expands in the options, the `-c` string or the
+      # script name give words that are not read here: `sh {-c,'cmd'}`.
+      if (any(ab[seq_len(min(sc$at, length(ab)))])) {
+        out <- c(out, unread(verb, args, "brace_expansion"))
+      }
+      # An expansion among the options, or as the script, that may be
+      # `-c`, the standard input or nothing at all: `x=-c; sh $x 'cmd'`,
+      # `sh $x` with a pipe.
+      if (ag_shell_script_unknown(sc, args, aq, assigned, work, k)) {
+        out <- c(out, unread(verb, args, NULL))
+      }
       # Under xargs, a `-c` with no script takes it from what xargs reads,
       # and a script that holds the replaced text has it pasted in.
       if (by_xargs && !sc$stdin && any(grepl("^-[A-Za-z]*c", args)) && !nzchar(sc$inner)) {
@@ -1671,42 +2915,93 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
         out <- c(out, unread(verb, args, "brace_expansion"))
       }
       if (nzchar(sc$inner)) out <- c(out, ag_shell_commands(sc$inner, depth + 1L, work = work))
-      # A shell with no script that reads a pipe runs whatever the pipe
-      # sends: `echo 'git push' | bash -s`.
+      # A shell with no script runs whatever its standard input sends, and
+      # under the tool that is never a terminal: a pipe (`echo 'git push' |
+      # bash -s`), or the input of the command around it (`sh -c 'sh'`,
+      # `eval sh`, a function body, a find `-exec`, after `exec <<E`).
       # So does one whose script is a process substitution, `sh <(...)`.
-      else if ((sc$stdin && piped) || any(args == "<" & adyn)) {
+      else if ((sc$stdin && !from_file) || any(args == "<" & adyn)) {
         out <- c(out, unread(verb, args, "shell_reads_pipe"))
       }
     } else if (verb == "eval") {
-      inner <- paste(args, collapse = " ")
-      if (nzchar(inner)) out <- c(out, ag_shell_commands(inner, depth + 1L, work = work))
+      if (any(ab)) out <- c(out, unread(verb, args, "brace_expansion"))
+      inner <- paste(ag_shell_after_dashes(args), collapse = " ")
+      if (nzchar(inner)) {
+        out <- c(out, ag_shell_commands(inner, depth + 1L, work = work, vars = assigned))
+      }
     } else if (verb == "trap") {
+      if (any(ab)) out <- c(out, unread(verb, args, "brace_expansion"))
       inner <- ag_shell_trap(args)
-      if (nzchar(inner)) out <- c(out, ag_shell_commands(inner, depth + 1L, work = work))
+      if (nzchar(inner)) {
+        out <- c(out, ag_shell_commands(inner, depth + 1L, work = work, vars = assigned))
+      }
+    } else if (verb == "alias") {
+      # `alias name='cmd'`: sh, dash and zsh put the text in place of the
+      # name where a later command starts with it. zsh's `-g` and `-s`
+      # forms are not followed.
+      if (ag_shell_alias_note(args, adyn, work)) out <- c(out, unread(verb, args, NULL))
+      for (a in grep("^[^=]+=.", args, value = TRUE)) {
+        out <- c(out, ag_shell_commands(sub("^[^=]*=", "", a), depth + 1L, work = work,
+                                        vars = assigned))
+      }
+    } else if (verb %in% c("export", "declare", "typeset", "readonly", "local")) {
+      # A later shell runs the script an exported BASH_ENV names.
+      if (ag_shell_env_script(args, adyn, !isFALSE(work$shell)) %in% c("stdin", "unread")) {
+        out <- c(out, unread(verb, args, "shell_reads_pipe"))
+      }
     } else if (verb %in% c("source", ".") && any(args == "<" & adyn)) {
       # `source <(...)` runs what the command inside prints.
       out <- c(out, unread(verb, args, "shell_reads_pipe"))
-    } else if (verb %in% c("source", ".") && length(args) && !adyn[1] &&
-               ag_shell_is_stdin(args[1])) {
-      # `. /dev/stdin` runs a here-document given to it, or what a pipe sends.
+    } else if (verb %in% c("source", ".") && length(args) >= src && ab[src]) {
+      out <- c(out, unread(verb, args, "brace_expansion"))
+    } else if (verb %in% c("source", ".") && length(args) >= src &&
+               ag_shell_source_stdin(args[src], adyn[src], aq[src], assigned, work)) {
+      # `. /dev/stdin` runs a here-document given to it, or what its
+      # standard input sends: a pipe, or the input of the command around it.
       text <- paste(here, collapse = "\n")
-      if (nzchar(text)) out <- c(out, ag_shell_commands(text, depth + 1L, work = work))
-      if (piped) out <- c(out, unread(verb, args, "shell_reads_pipe"))
-    } else if (verb == "find" && execs) {
-      for (e in which(args %in% c("-exec", "-execdir", "-ok", "-okdir") & !adyn)) {
-        at <- seq_along(args) > e
-        end <- which(at & args %in% c(";", "+", "\\;"))[1]
-        if (!is.na(end)) at <- at & seq_along(args) < end
-        if (any(at)) out <- c(out, emit(args[at], adyn[at], character(0), FALSE, execs = FALSE))
+      if (nzchar(text)) {
+        out <- c(out, ag_shell_commands(text, depth + 1L, work = work, vars = assigned))
+      }
+      if (piped || (!nzchar(text) && !from_file)) {
+        out <- c(out, unread(verb, args, "shell_reads_pipe"))
+      }
+    } else if (verb == "find") {
+      # Braces may build `-exec` and its command: `find . {-exec,sh,-c,'cmd',';'}`.
+      if (any(ag_shell_brace_option(args, ab))) out <- c(out, unread(verb, args, "brace_expansion"))
+      # Under xargs the words it reads may be an `-exec` and its command.
+      if (by_xargs && (!length(token) || pastes)) out <- c(out, unread(verb, args, NULL))
+      fw <- ag_shell_find_words(args, adyn, ab, aq, assigned, if (!pastes) token, work)
+      exec_at <- if (execs) ag_shell_find_execs(fw$args, fw$adyn)
+      # A word that may give `-exec` and its command and cannot be
+      # followed, or more such words than are followed.
+      if (execs && (fw$loose || isTRUE(attr(exec_at, "many")))) {
+        out <- c(out, unread(verb, args, NULL))
+      }
+      for (e in exec_at) {
+        at <- seq_along(fw$args) > e
+        end <- which(at & fw$args %in% c(";", "+", "\\;"))[1]
+        if (!is.na(end)) at <- at & seq_along(fw$args) < end
+        if (any(at)) {
+          out <- c(out, emit(fw$args[at], fw$adyn[at], fw$ab[at], fw$aq[at], character(0), FALSE,
+                             execs = FALSE, k = k))
+        }
       }
     } else if (verb %in% awks) {
       aw <- ag_shell_awk(args)
       for (s in aw$cmds) out <- c(out, ag_shell_commands(s, depth + 1L, work = work))
       if (aw$opaque) out <- c(out, unread(verb, args, "awk_command"))
+      # Under xargs, an awk with no program takes it from what xargs reads,
+      # and a program that holds the replaced text has it pasted in.
+      fed_awk <- if (by_xargs) ag_shell_awk_fed(args, token) else "none"
+      if (fed_awk == "read") out <- c(out, unread(verb, args, NULL))
+      if (fed_awk == "pasted") out <- c(out, unread(verb, args, "brace_expansion"))
     }
     out
   }
   out <- list()
+  # `BASH_ENV`, or `ENV` on a line that names a shell, set in a way that is
+  # not read: a shell may run a script the line names nowhere else.
+  if (top && isTRUE(work$env_unread)) out <- unread("", character(0), "shell_reads_pipe")
   for (k in seq_along(p$cmds)) {
     cm <- p$cmds[[k]]
     w <- cm$words
@@ -1720,15 +3015,23 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
     targets <- vapply(cm$redirs, `[`, "", 2L)
     live <- c(w[d], targets[cm$redir_dyn %ag||% logical(0)],
               cm$here[cm$here_dyn %ag||% logical(0)])
-    for (s in substitutions(live)) out <- c(out, ag_shell_commands(s, depth + 1L, work = work))
-    # The list of a `for`, `select` or `case` is words, not a command.
-    if (length(w) && !d[1] && w[1] %in% c("for", "select", "case")) next
+    for (s in substitutions(live)) {
+      out <- c(out, ag_shell_commands(s, depth + 1L, work = work, vars = assigned))
+    }
+    # A case pattern is matched, not run.
+    if (isTRUE(cm$pattern)) next
+    # The list of a `for`, `select` or `case` is words, not a command, also
+    # after `do`, `then` and the like.
+    head <- which(d | cm$quoted %ag||% FALSE |
+                    !w %in% c("do", "then", "else", "elif", "{", "!", "time"))[1]
+    if (!is.na(head) && !d[head] && w[head] %in% c("for", "select", "case")) next
     # Fed by a pipe: the command after `|`, and any command in a group the
     # pipe feeds (`... | (sh)`, `... | while read l; do sh; done`).
     # A process substitution as standard input (`sh < <(...)`) feeds it too.
     piped <- isTRUE(cm$after_pipe) || (k > 1L && identical(p$cmds[[k - 1L]]$pipe, cm$pipe)) ||
       ag_shell_reads_process(cm)
-    out <- c(out, emit(w, d, cm$here, piped))
+    out <- c(out, emit(w, d, cm$brace, cm$quoted %ag||% rep(FALSE, length(w)), cm$here, piped,
+                       ag_shell_reads_file(cm), k = k))
   }
   # The words after a substitution with no close were not told apart: say
   # so, so that a risk check cannot pass the line by having seen nothing.
@@ -1736,19 +3039,26 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
   # A `<<` read as a shift opens a here-document in a shell without that
   # arithmetic form: the commands of that reading count too.
   if (isTRUE(p$ambiguous) && shift) {
-    out <- c(out, ag_shell_commands(cmd, depth, shift = FALSE, docs = docs, work = work))
+    work$aliases <- aliases_in
+    out <- c(out, ag_shell_commands(cmd, depth, shift = FALSE, docs = docs, work = work,
+                                    vars = vars))
   }
   # So do the commands of each other reading of a here-document inside a
   # substitution, where it closes the substitution somewhere else.
   if (docs == "close") {
     for (m in alt_docs) {
-      out <- c(out, ag_shell_commands(cmd, depth, shift = shift, docs = m, work = work))
+      work$aliases <- aliases_in
+      out <- c(out, ag_shell_commands(cmd, depth, shift = shift, docs = m, work = work,
+                                      vars = vars))
     }
   }
   # And the commands of the line as a shell without `$'...'` reads it.
   if (shift && docs == "close") {
     plain <- ag_shell_plain_quote(cmd)
-    if (!is.na(plain)) out <- c(out, ag_shell_commands(plain, depth, work = work))
+    if (!is.na(plain)) {
+      work$aliases <- aliases_in
+      out <- c(out, ag_shell_commands(plain, depth, work = work, vars = vars))
+    }
   }
   out
 }
