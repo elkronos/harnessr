@@ -73,10 +73,28 @@ A pull request runs these workflows:
 | Workflow | Check names | What it runs |
 |---|---|---|
 | `R-CMD-check.yaml` | `macos-latest (R release)`, `ubuntu-latest (R release)`, `ubuntu-latest (R oldrel-1)` | `R CMD check` with hard dependencies; a warning fails it |
-| `tests.yaml` | `tests` | the suite with `future`, `future.apply`, `ellmer` and `xml2` installed, from the source tree, then the README and guide checks described above |
+| `tests.yaml` | `tests`, `container` | four source test groups with `future`, `future.apply`, `ellmer` and `xml2`, a separate group for the README and guides, and the Docker sandbox check |
 | `pr-checks.yaml` | `pull request checks` | the `tests`, `deps`, `namespace`, `commits` and `dashes` modes, one step each; every step runs even when an earlier one fails, and the step name says which check failed |
 | `pr-lint.yaml` | `lint changed R files` | the `lint` mode |
 | `pkgdown.yaml` | `pkgdown` | builds the site without publishing it, only when the pull request changes a file the site is built from (the list is in the workflow) |
+
+For an early failure, open the failed `source` job. Its log names the
+test file or guide. The required `tests` check waits for all four source
+groups and the guides. The container check runs independently. Each
+package check still runs its own suite in one session and rebuilds the
+guides.
+
+After installing the current source, run `Rscript dev/ci/test-groups.R 2 4`
+from the repository root to repeat group 2 of 4. Set `NOT_CRAN=true`
+to include the offline tests that skip on CRAN. To check the grouping
+and the final result for a missing or failed job, run
+`Rscript dev/ci/check-test-groups.R` with `yaml` and `testthat` installed.
+
+The runner discovers test files on each run. It uses the durations in
+`dev/ci/test-times.csv` to balance the groups. A new file gets the median
+duration until someone updates the timings. When the jobs drift apart,
+compare the file timestamps in the source job logs and update the weights
+in seconds. Keep tests that exercise shared state in the same group.
 
 Two more workflows never run on pull requests. `ellmer-devel.yaml` runs
 weekly and by hand: it installs ellmer from its GitHub repository and runs

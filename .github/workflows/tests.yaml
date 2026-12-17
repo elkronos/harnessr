@@ -1,18 +1,8 @@
 name: tests
 
-# The suite and the checks R CMD check does not make. R-CMD-check.yaml
-# installs hard dependencies only, so there the future, future.apply, ellmer
-# and xml2 tests skip, and so do the tests that read files from the source
-# tree. This job installs those packages and runs the suite from the source
-# tree. It then runs the README's code blocks, except those that need a PDF,
-# a live model or ellmer, and compares their documented output with real
-# output, knits every guide with no key and checks the output for signs of a
-# failed call, checks the registry counts the get started guide states
-# against the registries, and fails if any step left a file in the package
-# directory.
-#
-# It takes about as long as one R-CMD-check job: a median of 13.2 minutes
-# over 8 runs in November 2026, mostly the suite and the guide knits.
+# The source suite exercises optional dependencies and files omitted from
+# the built package. Run four groups alongside the README and guide checks.
+# Each group reports separately. The tests job keeps the required check name.
 
 on:
   push:
@@ -31,10 +21,23 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  tests:
+  source:
+    name: source (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['1', '2', '3', '4', 'guides']
+    # Each destination has a single writer, so job order does not matter.
+    outputs:
+      part_1: ${{ steps.complete.outputs.part_1 }}
+      part_2: ${{ steps.complete.outputs.part_2 }}
+      part_3: ${{ steps.complete.outputs.part_3 }}
+      part_4: ${{ steps.complete.outputs.part_4 }}
+      part_guides: ${{ steps.complete.outputs.part_guides }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      PART: ${{ matrix.part }}
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       OPENAI_API_KEY: ''
       # The tests that skip on CRAN (the agent's, which need git, among them)
@@ -73,6 +76,7 @@ jobs:
             any::testthat
             any::withr
             any::knitr
+            any::yaml
             any::future
             any::future.apply
             any::ellmer
@@ -82,20 +86,21 @@ jobs:
         run: R CMD INSTALL . --no-byte-compile
         shell: bash
 
-      - name: Run test suite
-        run: |
-          Rscript -e '
-            suppressPackageStartupMessages({library(harnessr); library(testthat)})
-            hr_options(verbose = FALSE)
-            res <- as.data.frame(test_dir("tests/testthat", package = "harnessr",
-                                          reporter = "summary", stop_on_failure = FALSE))
-            cat(sprintf("\nPASS %d  FAIL %d  ERROR %d\n",
-                        sum(res$passed), sum(res$failed), sum(res$error)))
-            if (sum(res$failed) + sum(res$error) > 0) quit(status = 1)
-          '
+      - name: Run source tests
+        if: matrix.part != 'guides'
+        # The guides occupy one slot in the matrix.
+        env:
+          MATRIX_SIZE: ${{ strategy.job-total }}
+        run: Rscript dev/ci/test-groups.R "$PART" "$((MATRIX_SIZE - 1))"
+        shell: bash
+
+      - name: Check test grouping and the required result
+        if: matrix.part == 'guides'
+        run: Rscript dev/ci/check-test-groups.R
         shell: bash
 
       - name: Verify every README code block runs
+        if: matrix.part == 'guides'
         env:
           # Any block that reaches a real endpoint is a bug in the README, not a
           # thing to pay for. Point the client at a closed local port so an
@@ -164,6 +169,7 @@ jobs:
         shell: bash
 
       - name: Verify README output blocks still match real output
+        if: matrix.part == 'guides'
         run: |
           Rscript -e '
             suppressPackageStartupMessages(library(harnessr))
@@ -204,6 +210,7 @@ jobs:
         shell: bash
 
       - name: Verify every vignette runs with no key and no network
+        if: matrix.part == 'guides'
         env:
           OPENAI_API_KEY: ''
         run: |
@@ -255,6 +262,7 @@ jobs:
         shell: bash
 
       - name: Verify documented counts match the registries
+        if: matrix.part == 'guides'
         run: |
           Rscript -e '
             suppressPackageStartupMessages(library(harnessr))
@@ -284,12 +292,8 @@ jobs:
           '
         shell: bash
 
-      # Runs last, after the suite, the README blocks and the guide knits. A
-      # test or a guide that writes into the package directory leaves files
-      # there that the next run, or the next commit, picks up. Results belong
-      # in tempdir() or a user directory. Files .gitignore names are not
-      # reported.
       - name: Verify the runs left the package directory unchanged
+        if: always()
         run: |
           changed=$(git status --porcelain --untracked-files=all)
           if [ -n "$changed" ]; then
@@ -299,6 +303,35 @@ jobs:
             exit 1
           fi
           echo "The package directory is unchanged."
+        shell: bash
+
+      - name: Record completion
+        id: complete
+        run: echo "part_$PART=passed" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+  tests:
+    needs: source
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all test groups and guides
+        env:
+          RESULT: ${{ needs.source.result }}
+          PART_1: ${{ needs.source.outputs.part_1 }}
+          PART_2: ${{ needs.source.outputs.part_2 }}
+          PART_3: ${{ needs.source.outputs.part_3 }}
+          PART_4: ${{ needs.source.outputs.part_4 }}
+          PART_GUIDES: ${{ needs.source.outputs.part_guides }}
+        run: |
+          failed=0
+          for part in PART_1 PART_2 PART_3 PART_4 PART_GUIDES; do
+            if [[ "${!part:-}" != passed ]]; then
+              echo "::error::$part did not finish successfully."
+              failed=1
+            fi
+          done
+          [[ "$RESULT" == success && "$failed" == 0 ]]
         shell: bash
 
   # The container sandbox: no network, a read-only root, the workspace the
